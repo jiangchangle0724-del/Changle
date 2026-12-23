@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 from drama_table import (  # noqa: E402
-    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, fails, finish, me, next_act, ok, one_phone, past_lots,
+    LANG, MAIN, PICKS, SHOWS, ballot, clear_stamps, cut, errors, fails, finish, me, member, next_act, ok, one_phone, past_lots,
     phase, pick_show, press, read_cards, room_points, shot, sides, table, turn_card, until, view,
 )
 
@@ -173,6 +173,7 @@ def other(b, mode):
 def own(b):
     """现编一出: ideas in, the typewriter, and the curtain goes up on it."""
     pg = one_phone(b, 5, name="own")
+    member(pg)
     asks = []
     pg.on("request", lambda r: asks.append(json.loads(r.post_data)) if r.url.endswith("/ai/scene") and r.method == "POST" else None)
     pick_show(pg, "own")
@@ -244,7 +245,8 @@ def taps(b):
     press(pg)
     pg.wait_for_timeout(900)
     first = pg.locator(".dm-card-holder").inner_text()
-    turn_card(pg)
+    pg.locator(".dm-card-back").click()
+    pg.wait_for_timeout(1000)
 
     def twice():
         box = pg.locator(MAIN).last.bounding_box()
@@ -254,6 +256,9 @@ def taps(b):
         pg.touchscreen.tap(x, y)
         pg.wait_for_timeout(500)
 
+    twice()
+    ok(pg.locator(".dm-card-front.is-side1").count() == 1, "翻过来 twice: the other side of the paper, still in the same hands")
+    pg.wait_for_timeout(600)
     twice()
     ok(pg.locator(".dm-card-back").count() == 1 and pg.locator(".dm-card-holder").inner_text() != first and pg.locator(".dm-card.is-flipped").count() == 0, "看好了 twice: the next card, still face down")
     cards(pg)
@@ -372,7 +377,7 @@ def watch(b):
     """Five phones and a TV, two acts: volunteers, whose turn it is, who may turn the page, the ballots."""
     tv, P = table(b, 5)
     host = P[0]
-    ok(tv.locator(".tvd-bill").count() == 1, "the TV: tonight's poster")
+    ok(until(lambda: tv.locator(".tvd-bill").count() == 1, 5000), "the TV: tonight's poster")
     P[1].locator(".dm-who-me button").first.click()
     P[2].locator(".dm-who-me button").first.click()
     ok(until(lambda: view(host)["next"]["lo"] >= 2, 3000), "two volunteers, and everyone sees who")
@@ -447,6 +452,7 @@ def own_table(b):
     """现编一出 at a table: everyone's ideas, one typewriter on every screen."""
     tv, P = table(b, 4)
     host = P[0]
+    member(host)
     pick_show(host, "own")
     ok(until(lambda: bool(view(P[1]).get("own")), 3000), "everyone's asked for ideas")
     ok(until(lambda: view(host)["own"].get("only") == LANG, 3000), "every phone has said what it reads, and it's the same")

@@ -303,13 +303,14 @@
   --out: 1.05;
   --line: calc(var(--seat) * 0.06 + 22px);
   --side: calc(var(--space-6) + var(--space-1));
+  --hats: calc(var(--seat) * var(--cap, 0));
   --d: min(
     (100cqw - var(--seat) - var(--side)) / (var(--out) * var(--wide, 1)),
     88cqw,
-    (100cqh - var(--seat) - 2 * var(--line)) * 2 / (var(--out) * (1 + var(--low, 1))),
-    (100cqh - var(--seat) / 2 - 1.5 * var(--line)) * 2 / (var(--out) + 1)
+    (100cqh - var(--seat) - var(--hats) - 2 * var(--line)) * 2 / (var(--out) * (1 + var(--low, 1))),
+    (100cqh - var(--seat) / 2 - var(--hats) - 1.5 * var(--line)) * 2 / (var(--out) + 1)
   );
-  --above: calc((var(--d) * var(--out) + var(--seat)) / 2 + var(--line));
+  --above: calc((var(--d) * var(--out) + var(--seat)) / 2 + var(--hats) + var(--line));
   --below: max(var(--d) / 2 + var(--line) / 2, (var(--d) * var(--out) * var(--low, 1) + var(--seat)) / 2 + var(--line));
   position: relative;
   top: calc((var(--above) - var(--below)) / 2);
@@ -447,7 +448,7 @@
 }
 .td-seat[data-up] .td-seat-name {
   top: auto;
-  bottom: calc(100% + 1px);
+  bottom: calc(100% * (1 + var(--hat, 0)) + 1px);
 }
 .td-table[data-many] .td-seat-name {
   font-size: var(--text-xs);
@@ -499,7 +500,7 @@
 /* (their name stays clear of the finger) */
 .td-table[data-seating] .td-seat[data-held] .td-seat-name {
   top: auto;
-  bottom: calc(100% + 1px);
+  bottom: calc(100% * (1 + var(--hat, 0)) + 1px);
   transform: translateX(-50%);
 }
 /* (in place of the settings line, and as tall: the table must not move) */
@@ -633,6 +634,18 @@
   max-width: none;
   height: 142.86%;
   opacity: 0;
+}
+/* what they wear: the lobby's own picture (art/v1/guest) of the same toy, which stands a little lower in it */
+.dp-hat {
+  position: absolute;
+  top: -38.9%;
+  left: -21.2%;
+  width: 142.86%;
+  max-width: none;
+  height: 142.86%;
+}
+.td-doll[data-shades] :is(.dp-look, .dp-wide, .dp-glad, .dp-ouch, .dp-shut) {
+  visibility: hidden;
 }
 .td-doll[data-body] .dp-flat {
   display: none;
@@ -1074,6 +1087,51 @@
   overflow-wrap: break-word;
   text-wrap: balance;
 }
+/* whom it means by 左边的人: their face, looking out of a tag of its own, and who they are */
+.td-whom {
+  --who: calc(var(--tap) + var(--space-1));
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--tap);
+  /* (a hat reaches out of it) */
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 12%, transparent);
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1.2;
+}
+/* (two of them, two names) */
+.td-whom:has(.td-whom-faces > :nth-child(2)) {
+  --who: var(--tap);
+  font-size: var(--text-md);
+}
+/* (it's whoever holds this phone) */
+.td-whom[data-me] {
+  background: var(--night);
+  color: var(--moon);
+}
+.td-whom-faces {
+  display: inline-flex;
+  flex: none;
+  /* (they stand on its lower edge) */
+  margin-top: calc(var(--space-2) * -1);
+}
+.td-whom-faces > span {
+  width: var(--who);
+  height: var(--who);
+}
+.td-whom-faces > span + span {
+  margin-left: calc(var(--space-1) * -1);
+}
+.td-whom-faces .avatar {
+  width: 100% !important;
+  height: 100% !important;
+}
 .td-note {
   position: relative;
   margin: 0;
@@ -1179,6 +1237,15 @@
   .td-face {
     gap: var(--space-1);
     padding-block: var(--space-2) var(--space-3);
+  }
+  .td-whom {
+    --who: var(--space-8);
+    min-height: var(--space-8);
+    margin-top: 0;
+    font-size: var(--text-md);
+  }
+  .td-whom-faces {
+    margin-top: 0;
   }
   .td-note {
     padding: var(--space-1) var(--space-2);
@@ -1687,7 +1754,7 @@
 }
 
 /* 这桌的人: who came, who left, their names, their limits, their seats */
-.people {
+.td-people {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -2165,14 +2232,15 @@ span.people-name {
   .td-glass .td-drawn {
     transition: opacity var(--dur-emphasis) var(--ease-out);
   }
-  /* everyone sits down, one just after the other (and whoever comes later, on their own) */
-  .td-seat {
+  /* everyone sits down, one just after the other (and whoever comes later, on their own); once: a
+     change of seats moves them on the page too, which would start it again */
+  .td-seat:not(.is-sat) {
     animation: td-sit 420ms var(--ease-pop) calc(var(--i, 0) * 240ms / var(--n, 1)) backwards;
   }
   .td-seat[data-face="near"] .td-doll {
     animation: td-shiver 160ms linear infinite;
   }
-  .td-table[data-seating] .td-seat:not([data-held]) .td-doll {
+  .td-table[data-seating] .td-seat:not([data-held], [data-own]) .td-doll {
     animation: td-wiggle 260ms ease-in-out calc(var(--i) * -90ms) infinite alternate;
   }
   .td-seat[data-face="laugh"] .td-seat-face {

@@ -105,8 +105,9 @@ export const copied = (page: Page) => page.evaluate(() => (window as unknown as 
 export async function still(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // (what ends may set off something else, and a page may still be drawing: again, until two frames go by with nothing new)
-    for (let quiet = 0, tries = 0; quiet < 2 && tries < 40; tries++) {
-      let moved = false;
+    for (let quiet = 0, tries = 0; quiet < 2 && tries < 120; tries++) {
+      // (a page being turned, src/client/nav.ts: the next one is drawn, and rises in, only once the last one is taken down)
+      let moved = document.documentElement.hasAttribute("data-flip");
       for (const motion of document.getAnimations()) {
         // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
         if (motion.timeline !== document.timeline || motion.playState === "finished") continue;
@@ -122,6 +123,12 @@ export async function still(page: Page): Promise<void> {
       await new Promise((done) => requestAnimationFrame(() => done(undefined)));
     }
   });
+}
+
+/** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
+export async function unfold(page: Page, name: string): Promise<void> {
+  const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });
+  if (!(await fold.evaluate((one) => (one as HTMLDetailsElement).open))) await fold.locator("summary").click();
 }
 
 /**

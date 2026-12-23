@@ -4,7 +4,7 @@
 // What's on the page is a whole plan all along: checked here as the server checks it, then saved in one go.
 import "../i18n-book";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingSetup } from "../../api";
 import { BASE } from "../../base";
 import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
@@ -19,6 +19,7 @@ import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PosterView } from "./PosterView";
 import { billText } from "./Times";
+import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
 const DAY = 24 * 60;
 
@@ -142,12 +143,10 @@ export function BookSetup({ slug }: { slug: string }) {
   useLang();
   useTitle(t("bsTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/booking`, () => getBookSetup(slug));
-  const [plan, setPlan] = useState<BookingPlan | null>(null);
+  // (what's typed stays while the page is read again; what the shop has already is where it starts)
+  const edits = useEdits<BookingPlan>(`${slug}.booking`, page?.plan);
+  const plan = edits.now;
   const [toast, setToast] = useState<string | null>(null);
-  // (what's typed is kept while the page is read again; what the shop has already is where it starts)
-  useEffect(() => {
-    if (page?.plan && !plan) setPlan(page.plan);
-  }, [page]);
   useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
   useEffect(() => {
     if (!toast) return;
@@ -155,7 +154,7 @@ export function BookSetup({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
   return (
-    <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
+    <div class={edits.changed ? "page page-grouped page-with-dock" : page && !plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
         {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
       </header>
@@ -164,9 +163,9 @@ export function BookSetup({ slug }: { slug: string }) {
       ) : !page ? (
         <Skeleton />
       ) : !plan ? (
-        page.plan ? <Skeleton /> : <First name={page.name} onPick={(preset) => (felt(), scrollTo(0, 0), setPlan(presetPlan(preset, PLACES[preset].kinds.map((key) => t(key)))))} />
+        <First name={page.name} onPick={(preset) => (felt(), scrollTo(0, 0), edits.set(presetPlan(preset, PLACES[preset].kinds.map((key) => t(key)))))} />
       ) : (
-        <Setup slug={slug} page={page} plan={plan} onPlan={setPlan} say={setToast} onSaved={(saved) => (setPage(saved), setPlan(saved.plan))} />
+        <Setup slug={slug} page={page} plan={plan} edits={edits} say={setToast} onSaved={(saved) => (setPage(saved), edits.drop())} />
       )}
       <Toast text={toast} />
     </div>
@@ -229,17 +228,16 @@ function Pick({ name, label, value, options, hint, onChange }: { name: string; l
   );
 }
 
-function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page: BookingSetup; plan: BookingPlan; onPlan: (plan: BookingPlan) => void; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
+function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: BookingSetup; plan: BookingPlan; edits: ReturnType<typeof useEdits<BookingPlan>>; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   // (from the first steps on 今天: straight to the sign for the door)
   const [sign, setSign] = useState(() => new URLSearchParams(location.search).has("sign"));
   const fresh = page.plan === null;
-  const changed = useMemo(() => JSON.stringify(page.plan) !== JSON.stringify(plan), [page.plan, plan]);
   const set = (next: Partial<BookingPlan>) => {
     setWrong(null);
-    onPlan({ ...plan, ...next });
+    edits.set({ ...plan, ...next });
   };
   const lengths = Array.from({ length: Math.floor((12 * 60) / plan.step) }, (_, n) => (n + 1) * plan.step);
   const free = plan.kinds.some((kind) => kind.minutes === null);
@@ -249,21 +247,33 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
   // (whose booking waits for the shop: nobody's, theirs who didn't come before, everyone's)
   const asks = plan.ask ? 2 : plan.wary ? 1 : 0;
 
-  async function save() {
+  /** Saved, or what's wrong said. */
+  async function save(): Promise<boolean> {
     const read = readBookingPlan(plan);
-    if (typeof read === "string") return setWrong(TROUBLES[read]);
+    if (typeof read === "string") {
+      setWrong(TROUBLES[read]);
+      return false;
+    }
     setBusy(true);
     setWrong(null);
     try {
       onSaved(await saveBookSetup(slug, read));
       say(t(read.on ? (fresh ? "bsOpened" : "bsSaved") : "bsSavedOff"));
       if (fresh) scrollTo({ top: 0 });
+      setBusy(false);
+      return true;
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setWrong(why === "network" ? "netDown" : why === "demo" ? "bsDemo" : why in TROUBLES ? TROUBLES[why as PlanError] : "failed");
     }
     setBusy(false);
+    return false;
   }
+  const discard = () => {
+    setWrong(null);
+    edits.drop();
+  };
+  const leaving = useLeaving(edits.changed && !busy, save, discard);
   const kind = plan.kinds.find((one) => one.id === editing) ?? null;
   return (
     <form
@@ -277,6 +287,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
       <section class="hero">
         <h1>{t("bsTitle")}</h1>
         <p>{t(fresh ? "bsCheck" : "bsLead")}</p>
+        {edits.again && <p class="hint">{t("editStillHere")}</p>}
       </section>
       {!fresh && (
         <nav class="plan-ways" aria-label={t("bsWays")}>
@@ -425,11 +436,16 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
           {t(wrong)}
         </p>
       )}
-      <div class="dock">
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy || (!fresh && !changed)} aria-busy={busy}>
-          {t(busy ? "bsSaving" : fresh ? "bsOpen" : changed ? "bsSave" : "bsNoChange")}
-        </button>
-      </div>
+      {fresh ? (
+        <div class="dock">
+          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+            {t(busy ? "bsSaving" : "bsOpen")}
+          </button>
+        </div>
+      ) : (
+        edits.changed && <SaveBar busy={busy} onDrop={discard} />
+      )}
+      {leaving}
       {sign && page.plan && <DoorSign slug={slug} name={page.name} plan={page.plan} onClose={() => setSign(false)} />}
       {kind && (
         <KindSheet

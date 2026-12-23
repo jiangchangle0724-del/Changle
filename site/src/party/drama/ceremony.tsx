@@ -1,24 +1,24 @@
-import { ImageDown, Share2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ImageDown } from "lucide-react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { GALA } from "../../data/dramaVoiceWords";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
-import { trackShare } from "../../lib/track";
 import { useRoomIfAny } from "../../online/RoomContext";
 import { GALA_AFTER_PAY, GALA_NOW } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
-import { Skeleton } from "../../ui/Skeleton";
 import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
 import { AwardScene, Bows, named, Opening, useGuests } from "./Gala";
 import { art, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
+import { madeOf, PictureSheet, type Made } from "./PictureSheet";
 import type { Poster } from "./poster";
 import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, TOMATO } from "./props";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
-import { speak } from "./narrator";
+import { narrate, speak } from "./narrator";
 import { TossArt } from "./toss";
+import { recorded } from "./voice";
 
 /*
  * 谢幕颁奖典礼 (Steve on Dec 2: "我要这是你见过最惊艳的"). At the curtain call the night's awards are
@@ -84,11 +84,11 @@ export function useCeremonySounds(step: CerStep, index: number, on: boolean, voi
       const lang = zh ? "zh" : "en";
       const a = step.k === "award" ? voice.awards[step.i] : null;
       const names = (pids: string[]) => pids.map(voice.name).join(zh ? "、" : " and ");
-      if (step.k === "pre") speak(zh ? "今晚的演出到此结束。" : "That's the show.", lang);
-      else if (step.k === "intro") speak(zh ? "欢迎来到，戏精大赏颁奖典礼！" : "Welcome to the Drama Queens Awards!", lang);
-      else if (step.k === "award" && a && !step.open) speak(zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`, lang);
-      else if (step.k === "award" && a && step.open) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
-      else if (step.k === "credits") speak(zh ? "谢谢今晚的每一位戏精！" : "Thank you, every actor tonight!", lang);
+      // (recorded, the narrator stops where the name goes: the drum rolls, the light finds them, and the room says it)
+      const words = { pre: GALA.pre, intro: GALA.intro, credits: GALA.credits } as const;
+      if (step.k === "pre" || step.k === "intro" || step.k === "credits") narrate(lang, [{ gala: step.k }], words[step.k][lang]);
+      else if (a && step.k === "award" && !step.open) narrate(lang, [{ gala: `award-${a.key}` }], zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`);
+      else if (a && step.k === "award" && !recorded(lang)) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
     }
     // the curtain call's own fanfare is the room's (useTableSounds); the opening's is the voice
     if (step.k === "award" && !step.open) sfx.drumroll(2, 0.8);
@@ -269,103 +269,37 @@ export function posterOf(v: DramaView, awards: Award[], guest: (pid: string) => 
 }
 
 /** The poster, drawn (poster.ts, loaded then): a picture's address to show, and the file to share or save. */
-export async function makePoster(p: Poster): Promise<{ src: string; file: File }> {
+export async function makePoster(p: Poster): Promise<Made> {
   const { drawPoster } = await import("./poster");
-  const canvas = await drawPoster(p);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  if (!blob) throw new Error("poster: no image");
-  return { src: URL.createObjectURL(blob), file: new File([blob], p.file, { type: "image/png" }) };
+  return madeOf(await drawPoster(p), p.file);
 }
 
-/** "Save the night's poster": drawn when asked for, shared or saved from a sheet; on WeChat, a long press saves it. */
+/** "Save the night's poster": drawn when asked for, shared or saved from a sheet. */
 function PosterButton({ poster }: { poster: () => Poster }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<"drawing" | "ready" | "failed">("drawing");
-  const made = useRef<{ lang: string; src: string; file: File } | null>(null);
-  useEffect(
-    () => () => {
-      if (made.current) URL.revokeObjectURL(made.current.src);
-    },
-    [],
-  );
-  const make = async () => {
-    setOpen(true);
-    if (made.current?.lang === lang) return;
-    setState("drawing");
-    try {
-      const m = await makePoster(poster());
-      if (made.current) URL.revokeObjectURL(made.current.src);
-      made.current = { lang, ...m };
-      setState("ready");
-    } catch {
-      made.current = null;
-      setState("failed");
-    }
-  };
-  const file = made.current?.file ?? null;
-  const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-  const share = async () => {
-    if (!file) return;
-    try {
-      await navigator.share({ files: [file], title: GAME_BY_ID.drama.name[lang] });
-      trackShare("drama");
-    } catch {
-      /* the share sheet was closed */
-    }
-  };
   return (
     <>
-      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void make()}>
+      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setOpen(true)}>
         <ImageDown size={18} aria-hidden="true" /> {zh ? "保存今晚的战报" : "Save tonight's poster"}
       </button>
-      <Sheet
+      <PictureSheet
         open={open}
         onClose={() => setOpen(false)}
-        lang={lang}
-        gel={GAME_BY_ID.drama.gel}
         title={zh ? "今晚的战报" : "Tonight's poster"}
-        footer={
-          state === "ready" && file ? (
-            <div className="row dm-poster-actions">
-              {canShare && (
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
-                  <Share2 size={18} aria-hidden="true" /> {zh ? "发给朋友" : "Send it"}
-                </button>
-              )}
-              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={made.current!.src} download={file.name} onClick={() => trackShare("drama")}>
-                <ImageDown size={18} aria-hidden="true" /> {zh ? "存到手机" : "Save it"}
-              </a>
-            </div>
-          ) : undefined
-        }
-      >
-        <div className="stack dm-poster">
-          {state === "drawing" && <Skeleton lang={lang} lines={4} height="var(--tap)" />}
-          {state === "failed" && (
-            <>
-              <p className="hint" role="alert">
-                {zh ? "战报没画出来，再试一次。" : "The poster didn't come out. Try again."}
-              </p>
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void make()}>
-                {zh ? "再画一次" : "Draw it again"}
-              </button>
-            </>
-          )}
-          {state === "ready" && made.current && (
-            <>
-              <p className="hint">{zh ? "在微信里，长按图片就能保存。" : "In WeChat, press and hold the picture to save it."}</p>
-              <img className="dm-poster-img" src={made.current.src} alt={zh ? "今晚的战报：全体演员的大合影、分数、奖项和扫码一起演的二维码" : "Tonight's poster: the whole cast on stage, the scores, the awards and a code to come and play"} />
-            </>
-          )}
-        </div>
-      </Sheet>
+        alt={zh ? "今晚的战报：全体演员的大合影、分数、奖项和扫码一起演的二维码" : "Tonight's poster: the whole cast on stage, the scores, the awards and a code to come and play"}
+        failed={zh ? "战报没画出来，再试一次。" : "The poster didn't come out. Try again."}
+        make={() => makePoster(poster())}
+      />
     </>
   );
 }
 
 /* ------------------------------------------------------------------ on a phone */
+
+/** The night's front pages: loaded once the ceremony is over (none, if they can't be). */
+const Papers = lazy(() => import("./Papers").catch(() => ({ default: () => null })));
 
 /**
  * The curtain call on a phone: the ceremony as it happens, then the bows, everyone's points, the poster
@@ -443,6 +377,9 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
         </ol>
       )}
       <PosterButton poster={() => posterOf(v, awards, guest, nameOf, ids, lang)} />
+      <Suspense fallback={null}>
+        <Papers v={v} nameOf={nameOf} seatOf={(pid) => guest(pid).seat} />
+      </Suspense>
       {awards.length > 0 && (
         <ul className="dm-prizes" aria-label={zh ? "今晚的奖" : "Tonight's awards"}>
           {awards

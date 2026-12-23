@@ -51,7 +51,7 @@
   left: 0;
   display: flex;
   align-items: flex-start;
-  max-width: 70%;
+  max-width: calc(100% - 82px);
   min-height: var(--tap);
   padding: var(--space-2);
   border: 0;
@@ -73,8 +73,19 @@
   line-height: var(--leading);
   text-align: left;
 }
+/* (收场 is in the other corner, and with a clock beside it) */
+.dm-stage-bill:has(~ .has-clock) {
+  max-width: calc(100% - 146px);
+}
 .dm-stage-bill svg {
   flex: none;
+}
+/* one line, whatever it says: a second one would be on an actor's face (a tap has the whole story) */
+.dm-stage-hunt {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dm-stage-bill.is-cut {
   left: auto;
@@ -147,6 +158,11 @@
 /* ---------- 跟读: the card with the line ---------- */
 
 .dm-cue {
+  /* how big the words are, of their usual size (oneLook.ts) */
+  --type: 1;
+  position: relative;
+  /* (in front of the stage, when it climbs over its feet) */
+  z-index: 2;
   display: grid;
   /* (a long name can't push the card wider than the phone) */
   grid-template-columns: minmax(0, 1fr);
@@ -248,22 +264,22 @@
   }
 }
 .dm-cue-say {
-  font-size: var(--text-xl);
+  font-size: calc(var(--text-xl) * var(--type));
   font-weight: 800;
   line-height: 1.42;
 }
 .dm-cue-say[data-size="xl"] {
-  font-size: var(--text-2xl);
+  font-size: calc(var(--text-2xl) * var(--type));
   line-height: 1.36;
 }
 .dm-cue-say[data-size="md"] {
-  font-size: calc(var(--text-lg) * 1.12);
+  font-size: calc(var(--text-lg) * 1.12 * var(--type));
   line-height: 1.5;
 }
 .dm-cue-ask {
   padding-top: var(--space-3);
   border-top: 2px dashed color-mix(in oklab, var(--night) 22%, transparent);
-  font-size: var(--text-lg);
+  font-size: max(var(--text-sm), calc(var(--text-lg) * var(--type)));
   font-weight: 700;
   line-height: 1.48;
 }
@@ -332,9 +348,32 @@
   border-radius: var(--r-field);
   background: var(--night);
   color: var(--moon);
-  font-size: var(--text-sm);
+  font-size: max(var(--text-xs), calc(var(--text-sm) * var(--type)));
   font-weight: 600;
   line-height: var(--leading);
+}
+/* 一眼看完 (oneLook.ts): still too tall for a short phone with the stage climbed, so the words go down a
+   size, and everything moves up a little */
+.dm-cue[data-tight] {
+  --type: 0.92;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+.dm-cue[data-tight="2"] {
+  --type: 0.84;
+}
+.dm-cue[data-tight="3"] {
+  --type: 0.76;
+}
+.dm-cue[data-tight] .dm-cue-ask {
+  padding-top: var(--space-2);
+}
+.dm-cue[data-tight] .dm-cue-top {
+  min-height: 32px;
+}
+/* (a finger still gets all of it) */
+.dm-cue[data-tight] .dm-cue-hear {
+  margin-block: calc((32px - var(--tap)) / 2);
 }
 /* 剧情反转: the card is its own for a moment, curtain red */
 .dm-cue.is-twist {
@@ -369,16 +408,16 @@
     --fig-h: clamp(110px, min(34vw, 19svh), 170px);
   }
   .dm-cue.is-mine .dm-cue-say {
-    font-size: calc(var(--text-xl) * 1.14);
+    font-size: calc(var(--text-xl) * 1.14 * var(--type));
   }
   .dm-cue.is-mine .dm-cue-say[data-size="xl"] {
-    font-size: calc(var(--text-2xl) * 1.14);
+    font-size: calc(var(--text-2xl) * 1.14 * var(--type));
   }
   .dm-cue.is-mine .dm-cue-say[data-size="md"] {
-    font-size: var(--text-xl);
+    font-size: calc(var(--text-xl) * var(--type));
   }
   .dm-cue.is-mine .dm-cue-ask {
-    font-size: calc(var(--text-lg) * 1.14);
+    font-size: calc(var(--text-lg) * 1.14 * var(--type));
   }
 }
 @media (min-width: 720px) and (min-height: 800px) {
@@ -390,10 +429,10 @@
     --fig-h: 176px;
   }
   .dm-cue.is-mine .dm-cue-say {
-    font-size: calc(var(--text-2xl) * 1.1);
+    font-size: calc(var(--text-2xl) * 1.1 * var(--type));
   }
   .dm-cue.is-mine .dm-cue-ask {
-    font-size: var(--text-xl);
+    font-size: calc(var(--text-xl) * var(--type));
   }
 }
 /* a phone on its side: the stage has the left, the whole height of it (styles/landscape.css) */
@@ -464,7 +503,7 @@
   /* two lines and the question after them, so the page keeps still as the words come up */
   min-height: 5.6em;
   color: var(--moon);
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * var(--type));
   font-weight: 700;
   line-height: 1.5;
 }
@@ -483,7 +522,7 @@
   display: block;
   margin-top: var(--space-1);
   color: var(--haze);
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) * var(--type));
 }
 .dm-cue-sub-ask .dm-cue-to {
   animation: dm-ktv-in 160ms ease-out both;
@@ -495,7 +534,7 @@
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--gel-honey) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--gel-honey);
-  font-size: var(--text-md);
+  font-size: calc(var(--text-md) * var(--type));
   line-height: var(--leading);
 }
 .dm-cue-mine-next span {
@@ -626,6 +665,9 @@
 }
 .dm-dock > .dm-toss-row {
   flex: 1;
+}
+.dm-both > span {
+  display: inline-block;
 }
 /* the words are said: the button breathes, for someone who has forgotten it */
 .btn-primary.is-due {

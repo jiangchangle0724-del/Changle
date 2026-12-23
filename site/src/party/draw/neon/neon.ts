@@ -1,6 +1,7 @@
 import { Card, hex, linear, pure, Spread, type Batch, type Program, type Target } from "./card";
 import { trace, Tracer } from "./curve";
 import { DOWN_F, FULL_V, GLOW_F, INK_F, INK_V, SHOW_F, SPARK_F, SPARK_V, UP_F, WALL_F } from "./glsl";
+import { paceOf } from "./pace";
 import { FLOATS, LINES, packed, Pieces } from "./pieces";
 import type { Ink } from "../Replay";
 import { INK_ERASER } from "../../../shared/protocol";
@@ -62,17 +63,14 @@ export class Neon {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private quality = 1;
+  private pacer = paceOf("wall", 0.7);
+  /** canvas px to a css px, as it was last sized */
+  private px = 1;
   private scale = 1;
   private at: Place = { x: 0, y: 0, size: 100 };
   private raf = 0;
   private until = 0;
   private last = 0;
-  private slow = 0;
-  private seen = 0;
-  /** how long a picture took before it was made smaller (ms; 0: it hasn't been), and whether that is settled */
-  private wasSlow = 0;
-  private settled = false;
   private gone = false;
 
   // the drawing: whole lines, and the pieces they are drawn from
@@ -130,6 +128,7 @@ export class Neon {
       show: card.program(FULL_V, SHOW_F),
       spark: card.program(SPARK_V, SPARK_F, piece),
     };
+    card.check(...Object.values(this.prog));
     this.batch = card.batch();
     this.sparkBatch = card.batch();
     this.pieces.sent = 0;
@@ -137,6 +136,9 @@ export class Neon {
     this.wall = null;
     this.ink = null;
     this.light = null;
+    // (a phone finishes a program only when it first draws with it: a spark nobody sees, now, and not the
+    // first real one in the middle of the first line)
+    this.spark({ x: -99, y: -99, vx: 0, vy: 0, life: 0.3, bright: 0 });
   }
 
   /* ---------------------------------------------------------------- size and place */
@@ -152,9 +154,6 @@ export class Neon {
     this.wake();
   }
 
-  private get px() {
-    return this.dpr * this.quality;
-  }
   private get pad() {
     return PAD * this.scale;
   }
@@ -162,8 +161,10 @@ export class Neon {
   private sizeUp() {
     if (this.gone || !this.w || !this.h) return;
     const gl = this.gl;
+    this.px = this.dpr * this.pacer.quality;
     const W = (this.canvas.width = Math.max(4, Math.round(this.w * this.px)));
     const H = (this.canvas.height = Math.max(4, Math.round(this.h * this.px)));
+    this.blank = true;
     this.card.drop(this.wall);
     this.light?.drop();
     this.light = new Spread(this.card, this.prog, W, H);
@@ -176,6 +177,13 @@ export class Neon {
     gl.uniform1f(p.u("uPx"), this.px * this.scale);
     this.card.pass(this.wall);
     this.inkSize();
+  }
+
+  /** the canvas was made anew and nothing is on it yet: it would be shown black */
+  private blank = false;
+  /** Outside its own turn (the page found out it has another size): not left black until then. */
+  settle() {
+    if (this.blank) this.frame();
   }
 
   /** The board's square on the canvas. */
@@ -419,30 +427,21 @@ export class Neon {
     if (!this.raf && !this.gone) this.raf = requestAnimationFrame(this.loop);
   }
 
+  /** Has nothing moved here for so long (ms)? */
+  resting(ms: number) {
+    return !this.raf && performance.now() - this.last > ms;
+  }
+
   private loop = (now: number) => {
     this.raf = 0;
     if (this.gone) return;
+    this.last = now;
+    // (first: a canvas that changes its size is empty until it is drawn on)
+    // (and not in the checks' browsers, which draw without a graphics chip: their pictures are compared)
+    if (!navigator.webdriver && this.pacer.beat(now, 0.75 / this.dpr)) this.sizeUp();
     const more = this.frame(now);
     if (more || now < this.until) this.raf = requestAnimationFrame(this.loop);
-    // a phone that can't keep up gets a smaller picture, not a slower one. If that doesn't help, the
-    // phone is only saving its battery (30 pictures a second and no more): the picture is as it was
-    const gap = now - this.last;
-    this.last = now;
-    if (gap > 100 || this.settled) return;
-    this.slow += gap;
-    if (++this.seen < 50) return;
-    const mean = this.slow / this.seen;
-    this.seen = 0;
-    this.slow = 0;
-    if (this.wasSlow && mean > this.wasSlow * 0.85) {
-      this.quality = 1;
-      this.settled = true;
-      this.sizeUp();
-    } else if (mean > 23 && this.px > 1) {
-      this.wasSlow = mean;
-      this.quality = Math.max(1 / this.dpr, this.quality * 0.7);
-      this.sizeUp();
-    } else this.settled = this.settled || mean < 18;
+    else this.pacer.rest(true);
   };
 
   /** The new pieces go into the board's picture. */
@@ -584,6 +583,7 @@ export class Neon {
     gl.uniform3f(p.u("uGel"), ...gel);
     gl.uniform2f(p.u("uAmount"), l.spill, l.haze);
     card.pass(null);
+    this.blank = false;
     this.drawSparks(now, null, 1);
     return moving || this.sparks.length > 0;
   }

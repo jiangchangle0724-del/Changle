@@ -15,8 +15,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
   },
   rogue: {
-    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose…"),
-    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose…"),
+    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
+    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
   },
   trip: {
     how: t(
@@ -26,12 +26,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   superlatives: {
     how: t(
-      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
-      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
     ),
     custom: t(
-      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
-      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
     ),
   },
   king: {
@@ -46,8 +46,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   drama: {
     how: t(
-      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
-      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+      "每一幕几个人上台，照着手机念台词，演一出狗血剧，其中一个人偷偷是坏人。台下猜是谁，再给演技打星。坏人被揪出来就受罚，没揪出来就罚猜错的。",
+      "Each act, a few players go on stage and read their lines off the phone. It's a soap opera, and one of them is secretly the culprit. Everyone else guesses who, and gives the acting stars. Get caught and you pay; get away with it, and whoever guessed wrong does.",
     ),
   },
   postit: {
@@ -91,8 +91,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   tune: {
     how: t(
-      "放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。",
-      "Real songs play as 30-second previews: buzz in and name them, in Chinese, English or both. Or play melodies, or play songs from your own music app and use this for buzzers and scores.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+    ),
+    custom: t(
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {

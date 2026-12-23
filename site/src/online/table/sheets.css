@@ -116,7 +116,8 @@
   width: 19px;
   height: 19px;
 }
-.ts-tv {
+.ts-tv,
+.ts-fire {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -128,24 +129,90 @@
   box-shadow: var(--shadow-flat);
   text-align: left;
 }
-.ts-tv span {
+:is(.ts-tv, .ts-fire) span {
   display: grid;
   flex: 1;
   line-height: 1.35;
 }
-.ts-tv small {
+:is(.ts-tv, .ts-fire) small {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-.ts-tv svg {
+:is(.ts-tv, .ts-fire) svg {
   flex: none;
   width: 21px;
   height: 21px;
+}
+/* the way home, under the two buttons (GameExitSheet): who it takes along said beside it */
+.exit-hall {
+  margin-top: var(--space-3);
+}
+.exit-hall small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 /* 投到电视 (TvSheet.tsx): the two ways */
 .cast {
   display: grid;
   gap: var(--space-3);
+}
+/* the TV, everyone in front of it, and the one thing to do about it */
+.cast-tv {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.cast-tv h3,
+.cast-tv p {
+  margin: 0;
+}
+.cast-tv h3 {
+  margin-top: var(--space-4);
+  font-size: var(--text-xl);
+  font-weight: 900;
+  line-height: 1.3;
+}
+.cast-tv p {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.cast-tv .tv-set + p {
+  margin-top: var(--space-4);
+}
+.cast-tv > strong {
+  font: 800 var(--text-2xl) / 1.25 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.cast-tv > .btn {
+  margin-top: var(--space-3);
+}
+.cast-tv > .link-btn {
+  margin-top: var(--space-2);
+}
+.cast-do {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.cast-code {
+  width: 100%;
+  max-width: 320px;
+  margin-top: var(--space-3);
+}
+.cast-code label {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.cast-tv p.cast-why {
+  margin-top: var(--space-3);
+  color: var(--color-warning);
+  font-weight: 700;
 }
 .cast-way {
   display: grid;
@@ -231,7 +298,7 @@
   width: 178px;
   margin: calc(-1 * var(--space-8)) 0 calc(-1 * var(--space-2));
 }
-.who-name {
+.who-called {
   display: flex;
   align-items: center;
   gap: var(--space-2);

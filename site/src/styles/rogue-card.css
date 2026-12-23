@@ -210,9 +210,12 @@
   position: relative;
   transform: rotateX(calc(var(--ly, 0) * -9deg)) rotateY(calc(var(--lx, 0) * 11deg));
   transform-style: preserve-3d;
-  pointer-events: auto;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+/* (on its way out it lets the finger through: whoever is next may already be pulling the deck under it) */
+.rgb.is-here .rgb-card {
+  pointer-events: auto;
 }
 .rgb-over {
   position: relative;

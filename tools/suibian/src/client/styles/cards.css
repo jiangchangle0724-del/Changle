@@ -3,6 +3,9 @@
 .filters::-webkit-scrollbar { display: none; }
 .filters .wish { flex: none; touch-action: pan-x; }
 .duel-open { background: var(--color-sun); }
+/* The meal is on a holiday, or weeks away: what that means for the hours on the cards. */
+.hours-note { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin-top: calc(var(--space-1) * -1); color: var(--color-gel-ink); text-wrap: balance; }
+.hours-note svg.lucide { flex: none; width: var(--space-4); height: var(--space-4); }
 /* When the list isn't what they hoped (all closed, none here): why, and the next thing to tap. */
 .outlook { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--r-tile); background: var(--color-sun); }
 .outlook .mascot { width: calc(var(--tap) * 1.1); }
@@ -17,10 +20,10 @@
 .phase-cards { gap: var(--space-3); }
 
 .places { display: flex; flex-direction: column; gap: var(--space-4); }
-/* Below the first two, a card is only laid out and painted when it comes near the screen (it keeps the height
-   it had, or about what it will have): a long list opens as fast as a short one. */
-.places > .place:nth-child(n + 3) { content-visibility: auto; contain-intrinsic-size: auto calc(var(--tap) * 8); }
-.places > .place.compact { content-visibility: auto; contain-intrinsic-size: auto calc(var(--tap) * 4.2); }
+/* Each card is laid out by itself, and all of them are drawn: skipping the ones out of sight (content-visibility)
+   made Safari draw them in the middle of a scroll, and the screen stood still three times as long (measured in
+   Apple's iPhone simulator, 2026-12-22: 3.2 s in one way down the list, 1 s without). They come one a frame as it is. */
+.places > .place { contain: layout style; }
 .place {
   position: relative;
   display: flex;
@@ -32,11 +35,15 @@
 }
 .cover { position: relative; flex: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; margin: 0; height: clamp(calc(var(--tap) * 3), 24vh, calc(var(--tap) * 5)); background: color-mix(in oklab, var(--cloth) 34%, var(--color-surface)); }
 .cover .dish { width: auto; height: 86%; }
+/* On a small phone, a lower picture: the first place's two answers show without scrolling. */
+@media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
+@media (max-height: 580px) { .places .cover { height: calc(var(--tap) * 1.8); } }
 /* The dish kept the photo's place: it goes as the photo comes, or it would show through one that is faded (closed, 否决). */
-.cover > .dish { transition: opacity var(--dur-enter) var(--ease-out); }
 .cover.seen > .dish { opacity: 0; }
-.cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
+.cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .cover .photo.seen { opacity: 1; }
+/* Only while someone is looking: further down the list, or kept by the phone, it's there at once. */
+.cover.fades > .dish, .cover.fades .photo, .place.vetoed .cover .photo { transition: opacity var(--dur-enter) var(--ease-out); }
 .cover figcaption {
   position: absolute;
   right: var(--space-2);
@@ -109,7 +116,7 @@
 .facts li { display: inline-flex; align-items: center; gap: var(--space-1); }
 .facts svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
 .facts .soon, .facts .soon svg.lucide { color: var(--color-warning-ink); }
-.facts .wait-0, .facts .wait-0 svg.lucide { color: var(--color-success-ink); }
+.facts .wait-0, .facts .wait-0 svg.lucide, .facts .has, .facts .has svg.lucide { color: var(--color-success-ink); }
 .facts .wait-1, .facts .wait-1 svg.lucide { color: var(--color-warning-ink); }
 .facts .wait-2, .facts .wait-2 svg.lucide { color: var(--color-danger-ink); }
 .reasons, .badges { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); }
@@ -128,6 +135,8 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .details { display: grid; gap: var(--space-3); padding-top: var(--space-2); font-size: var(--text-sm); }
 .details p { margin: 0; }
 .details .wait { font-weight: 600; }
+.details .parking { display: flex; align-items: center; gap: var(--space-1); }
+.details .parking svg.lucide { flex: none; width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
 .summary { display: grid; gap: var(--space-1); }
 .quote { margin: 0; padding: var(--space-3); border-radius: var(--r-field); background: var(--color-tile); }
 .quote cite { font-style: normal; font-size: var(--text-xs); }
@@ -260,6 +269,8 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .deck-card.out { z-index: 3; pointer-events: none; }
 .deck-card.under { z-index: 1; pointer-events: none; }
 .deck-card.under:first-child { z-index: 0; }
+/* Drawn, but not to be seen yet. */
+.deck-card.spare { z-index: 0; opacity: 0.01; pointer-events: none; }
 .deck-card .place { height: 100%; }
 .deck-card .cover { flex: 1 1 calc(var(--tap) * 3); height: auto; min-height: calc(var(--tap) * 1.75); }
 .deck-card .cover .dish { height: min(86%, calc(var(--tap) * 5.2)); }

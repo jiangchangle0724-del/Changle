@@ -1,4 +1,5 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { holdStreet, makeAhead } from "./neon/ahead";
 import { Neon } from "./neon/neon";
 
 /**
@@ -25,6 +26,19 @@ function look(): boolean {
   }
 }
 
+/**
+ * What fills the whole screen of a phone ends where the phone's own bars begin, and those are the page's
+ * night color: laid over the picture, two soft shadows take it there (styles/draw-wall.css), so no edge
+ * runs across under the clock. Returns: not any more.
+ */
+export function edges(): () => void {
+  const e = document.createElement("i");
+  e.className = "dg-edges";
+  e.setAttribute("aria-hidden", "true");
+  document.body.append(e);
+  return () => e.remove();
+}
+
 /** the bricks on the big screen's stage, against a phone's */
 const STAGE_BRICKS = 1.7;
 
@@ -43,9 +57,12 @@ function spot(el: HTMLElement): [number, number] {
  * The brick wall behind the whole screen, with the board `at` (a square on the page) as the part you
  * draw on. `onNeon` gets the light board to draw with, or null where the board is drawn flat.
  * `inside`: the wall fills that element instead (the big screen's stage), its bricks as big as a wall
- * across the room needs them.
+ * across the room needs them. `quiet`: nobody is about to draw, so the street the lap ends in may be made
+ * meanwhile (neon/ahead.ts).
  */
-export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null> }) {
+export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null>; quiet: boolean }) {
+  const calm = useRef(quiet);
+  calm.current = quiet;
   useLayoutEffect(() => {
     if (!glows()) {
       onNeon(null);
@@ -64,6 +81,7 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
       onNeon(null);
       return;
     }
+    const noEdges = inside ? () => {} : edges();
     let watched: HTMLElement | null = null;
     const fit = () => {
       const c = canvas.getBoundingClientRect();
@@ -89,15 +107,30 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
         neon.place({ x: b.left - c.left, y: b.top - c.top, size: b.width });
       }
     };
-    const ro = new ResizeObserver(fit);
+    const refit = () => {
+      fit();
+      neon.settle();
+    };
+    const ro = new ResizeObserver(refit);
     fit();
     // (the screen slides in when it opens, and the page can scroll on a small phone: the board is where it is)
     neon.before = fit;
     ro.observe(canvas);
     window.addEventListener("scroll", fit, { passive: true, capture: true });
-    window.addEventListener("resize", fit);
+    window.addEventListener("resize", refit);
     neon.wake(1200);
     onNeon(neon);
+    // a step of the street's making whenever nothing moves here either and no finger is down: a step can take a
+    // phone a moment, and nobody should feel it. (Not in the checks' browsers: without a graphics chip, five of
+    // them on one machine have enough to do)
+    const letGo = holdStreet();
+    let touched = 0;
+    const touch = () => (touched = performance.now());
+    window.addEventListener("pointerdown", touch, { passive: true, capture: true });
+    const ahead = navigator.webdriver ? 0 : window.setInterval(() => {
+      if (!calm.current || document.visibilityState !== "visible" || performance.now() - touched < 600 || !neon.resting(250)) return;
+      if (!makeAhead()) window.clearInterval(ahead);
+    }, 90);
     // (the local checks look at what is on the wall)
     if (import.meta.env.DEV) (window as unknown as { __neon?: Neon }).__neon = neon;
     // the phone took the graphics away (it was asleep, or short of memory) and doesn't give them back:
@@ -107,6 +140,7 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
       window.clearTimeout(lost);
       lost = window.setTimeout(() => {
         canvas.style.display = "none";
+        noEdges();
         onNeon(null);
       }, 1500);
     };
@@ -117,12 +151,16 @@ export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
       window.clearTimeout(lost);
+      window.clearInterval(ahead);
+      window.removeEventListener("pointerdown", touch, { capture: true });
       ro.disconnect();
       window.removeEventListener("scroll", fit, { capture: true });
-      window.removeEventListener("resize", fit);
+      window.removeEventListener("resize", refit);
+      letGo();
       onNeon(null);
       neon.destroy();
       canvas.remove();
+      noEdges();
     };
     // the wall is put up once, with the screen
     // eslint-disable-next-line react-hooks/exhaustive-deps

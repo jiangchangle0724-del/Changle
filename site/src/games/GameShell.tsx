@@ -1,12 +1,13 @@
 import { SlidersHorizontal } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../i18n";
 import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
 import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
 import { gameFrom, useBackCloses, useBackGuard } from "../router";
+import { refreshAudio } from "../lib/audio/core";
 import { personColor } from "../lib/people";
 import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
@@ -63,6 +64,8 @@ export type GameShellProps = {
   setup?: { says: (string | false | undefined)[]; children: ReactNode };
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
+  /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
+  acts?: boolean;
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
@@ -73,6 +76,8 @@ export type GameShellProps = {
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
   drink?: ReactNode;
+  /** the colour it is in for now, when that isn't the game's own (猜歌名: the record's) */
+  gel?: string;
 };
 
 /**
@@ -81,8 +86,8 @@ export type GameShellProps = {
  * the turn and the penalties so far, the game itself in the middle of what's left, and optionally its
  * one or two buttons kept at the bottom by the thumb. What can be chosen before it starts is one line
  * above them (`setup`): everything has a good default, so the first thing a table does is play. Penalties land with the stamp; the rules sheet switches language mid-game.
- * Once the game is under way, ‹ and the phone's back open the tally first (GameTally): keep playing,
- * start over, or another game.
+ * Once the game is under way, 大厅 and the phone's back open the tally first (GameTally): keep playing,
+ * start over, another game, or the hall. The phone's back once more goes to the hall.
  */
 export function GameShell({
   title,
@@ -97,11 +102,13 @@ export function GameShell({
   actions,
   setup,
   counts,
+  acts,
   recap,
   bleed,
   figure,
   scene = false,
   drink,
+  gel,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -116,6 +123,13 @@ export function GameShell({
   // a game that keeps its progress (Resume.tsx): the penalty count goes with it, and comes back with it
   const keeping = useKeeping();
   const game = keeping?.game ?? (run && gameFrom(location.pathname.split("/")[2] ?? ""));
+  // an iPhone may have lost the sound since the last game (lib/audio/core.ts); and the sheet a picture is handed out
+  // on is here before it is wanted: a room without a signal, or a new version of the site, would have none
+  useEffect(() => {
+    void refreshAudio();
+    const id = window.setTimeout(() => void import("../components/PictureOut").catch(() => {}), 4000);
+    return () => window.clearTimeout(id);
+  }, []);
   const counted = useRef(false);
   useEffect(() => {
     if (game && !counted.current) {
@@ -134,14 +148,18 @@ export function GameShell({
   const [tallyOpen, setTallyOpen] = useState(false);
   // leaving for good: nothing catches the back button any more
   const [leaving, setLeaving] = useState(false);
+  const address = useRef(location.pathname);
   useBackGuard(started && !tallyOpen && !leaving, () => setTallyOpen(true));
+  useBackGuard(tallyOpen && !leaving, () => leave(true));
   // the phone's back on a stamp is its Continue, like Esc
   useBackCloses(!!penalty, onPenaltyDone);
-  // leaving or starting over from the tally: what the game kept goes too (nothing to come back to)
-  const leave = () => {
+  // leaving or starting over from the tally: what the game kept goes too (nothing to come back to).
+  // `byPhone`: the phone's back with the tally up. Phones step over an entry a page made by itself, so that
+  // may have left the game's own address already: then the page is on its way, and this mustn't go back further
+  const leave = (byPhone = false) => {
     setLeaving(true);
     if (keeping) clearSaved(keeping.game);
-    onBack();
+    if (!byPhone || location.pathname === address.current) onBack();
   };
   const next = run
     ? (id: GameId) => {
@@ -202,7 +220,7 @@ export function GameShell({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`}>
+    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`} style={gel ? ({ "--gel": gel } as CSSProperties) : undefined}>
       <GameHeader
         title={title}
         lang={lang}
@@ -240,7 +258,7 @@ export function GameShell({
           {actions && <div className="game-actions">{actions}</div>}
         </div>
       )}
-      <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={run?.gel}>
+      <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
         <div className="game-setup-body">{setup?.children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
@@ -256,7 +274,7 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>

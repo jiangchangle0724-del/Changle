@@ -2,8 +2,10 @@ import { Star, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang } from "../../i18n";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { long, type Wish } from "../../shared/wish";
 import { labels } from "../../ui/labels";
+import { Clauses } from "./Clauses";
 import { PAPERS } from "./jar/papers";
 import { paper, said, W, whose } from "./words";
 
@@ -99,7 +101,7 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
   const face = (
     <>
       <span className="slip-text" data-size={writing(text, lang)} data-copy-off>
-        {text}
+        <Clauses>{text}</Clauses>
       </span>
       <span className="slip-by">
         {w.status === "new" ? <i>{whose(w, lang)}</i> : <b>{W[w.status === "done" ? "done" : "planned"][lang]}</b>}
@@ -160,6 +162,7 @@ export function WantButton({ wish: w, lang, onWant, small }: { wish: Wish; lang:
         <span>{(w.voted ? W.wanted : W.want)[lang]}</span>
       )}
       {(w.votes > 0 || small) && <b key={w.votes}>{w.votes || W.first[lang]}</b>}
+      <Tick />
     </button>
   );
 }

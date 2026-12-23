@@ -12,6 +12,7 @@
 //   /hang-on/、/hang-on/pad/、/hang-on/watch/ 页面（dist/hang-on，vite build；watch 是观众页，11-26）
 import { DurableObject } from 'cloudflare:workers';
 import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from '../../../../site/worker/guard';
+import { fileOf } from '../../../../site/worker/files';
 import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from './reports';
 import { boardOf, keepRun, type BoardStore } from './board';
@@ -320,7 +321,7 @@ export default {
 /** 页面，和二维码的链接（手柄页，房间码填好）。 */
 function page(req: Request, env: Env, url: URL): Response | Promise<Response> {
   const r = /^\/hang-on\/r\/([A-Za-z0-9]{4})\/?$/.exec(url.pathname);
-  return r ? Response.redirect(new URL(`/hang-on/pad/?code=${r[1]!.toUpperCase()}`, url).toString(), 302) : env.ASSETS.fetch(req);
+  return r ? Response.redirect(new URL(`/hang-on/pad/?code=${r[1]!.toUpperCase()}`, url).toString(), 302) : fileOf(env.ASSETS, req);
 }
 
 /** /hang-on/api 下面的一切。 */

@@ -3,9 +3,13 @@ import { INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { BRUSHES, BRUSH_NAMES, INK_NAMES } from "../src/components/plateLabels";
 import { trace, Tracer } from "../src/party/draw/neon/curve";
 import { digit } from "../src/party/draw/neon/digits";
+import { paceOf, screenTook } from "../src/party/draw/neon/pace";
 import { FULL_MS, lightsOff, lightsOn, lit, mainColor, OFF_MS, ON_MS, RUN, written } from "../src/party/draw/neon/show";
 import { snapShape } from "../src/party/draw/neon/snap";
 import { STEPS, TOP, tuneOf } from "../src/party/draw/tune";
+import { DRAW_WORDS } from "../src/data/drawGuess";
+import { EYE_WORDS } from "../src/data/drawEye";
+import { inLines, wide } from "../src/party/draw/Word";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -159,6 +163,77 @@ ok(mainColor([], "#123456") === "#123456", "or the game's own");
   ok(!bad, "every moment of every show is a real picture");
 }
 for (const n of [1, 2, 3] as const) ok(digit(n, "#ff5fa2").every((l) => l.p.length >= 4 && l.p.length % 2 === 0 && l.p.every((v) => v > 0.1 && v < 0.9)), `the countdown's ${n} is on the board`);
+
+/* how a word is written where there isn't much room */
+{
+  const all = [...DRAW_WORDS, ...EYE_WORDS].flatMap((w) => [w.zh, w.en]);
+  ok(Math.abs(wide("Remote control") - 9.5) < 0.3 && wide("灵魂出窍") === 4, "a word's width, in heights of its letters");
+  const lines = all.flatMap((t) => [9, 11, 13].map((most) => ({ t, ...inLines(t, most) })));
+  ok(lines.every((l) => l.lines.join("") === l.t && l.lines.length <= 2), "a word goes on one line or two, with nothing of it lost");
+  ok(lines.every((l) => l.lines.length === 1 || l.w < wide(l.t) * 0.75), "on two only where that makes it a good deal bigger");
+  ok(`${inLines("Long-distance relationship", 11).lines}|${inLines("Mid-Autumn Festival", 9).lines}` === "Long-distance ,relationship|Mid-Autumn ,Festival", "broken where both come out about as long");
+  // (the board of an SE in Safari has 160 px for a word, the chip over it 100, the line of the answer 267)
+  const least = (most: number, room: number) => Math.min(...all.map((t) => room / inLines(t, most).w));
+  const px = [least(11, 160), least(9, 100 / 0.8), least(13, 267)];
+  ok(px[0] > 13 && px[1] > 11 && px[2] > 18, `never too small to read on a small phone (${px.map((n) => n.toFixed(1)).join(", ")} px)`);
+}
+
+/* ---------- phones that can't keep up ---------- */
+{
+  /** so many seconds on a phone that needs `ms(quality)` for a picture: how sharp it ends up, how often that changed, how long it was slow (s) */
+  let phones = 0;
+  let began = 5000;
+  const phone = (seconds: number, ms: (quality: number, i: number) => number, rests = 0, name = `phone ${phones++}`) => {
+    const p = paceOf(name, 0.75);
+    let now = began;
+    let changes = 0;
+    let gap = 0;
+    let slow = 0;
+    for (let i = 0; now < began + seconds * 1000; i++) {
+      if (p.beat(now, 0.4)) changes++;
+      gap = ms(p.quality, i);
+      if (gap > 23) slow += gap / 1000;
+      if (rests && i % rests === rests - 1) {
+        p.rest(false);
+        gap += 300;
+      }
+      now += gap;
+    }
+    began = now + 30000;
+    return { q: p.quality, changes, gap, slow };
+  };
+  /** a screen shows a picture every 16.7 ms: one that takes longer waits for the next turn */
+  const turns = (ms: number) => Math.ceil(ms / 16.7) * 16.7;
+  const fast = phone(60, () => 16.7);
+  ok(fast.q === 1 && !fast.changes, "a phone that keeps up always gets the whole picture");
+  const old = phone(600, (q) => turns(42 * q * q + 2));
+  ok(old.q < 0.8 && old.gap < 17 && old.slow < 12, `an old one gets a smaller picture, and is hardly ever slow again (${old.q.toFixed(2)}, ${old.slow.toFixed(1)} s of ten minutes)`);
+  const loading = phone(20, (_, i) => (i < 80 ? 60 : 16.7));
+  ok(loading.q === 1, "one that was only busy with the page at first gets the whole picture back");
+  const lap = (n: string) => phone(20, (q) => turns(42 * q * q + 2), 0, n);
+  const [one, two] = [lap("a street"), lap("a street")];
+  ok(two.q === one.q && two.slow < one.slow * 0.7, `the next lap's street doesn't begin with all of it again (slow for ${one.slow.toFixed(1)} s, then ${two.slow.toFixed(1)})`);
+  const moody = phone(300, (q, i) => turns((i % 600 > 480 ? 26 : 13) * q * q + 2));
+  ok(moody.changes < 24, `one that is slow only now and then isn't changed all the time (${moody.changes} changes in five minutes)`);
+  const slowest = phone(12, (q) => turns(400 * q * q + 20));
+  ok(slowest.q < 0.45, `a very slow one too, within seconds (${slowest.q.toFixed(2)})`);
+  const starting = phone(60, (q, i) => (i < 90 ? 90 : turns(42 * q * q + 2)));
+  ok(starting.q < 0.8 && starting.gap < 17, "even when the phone had a lot to do at the start, and smaller didn't help then");
+  const busy = phone(60, (_, i) => (i % 200 === 77 ? 700 : 16.7));
+  ok(busy.q === 1 && !busy.changes, "one long wait now and then doesn't make it slow");
+  const calm = phone(120, () => 16.7, 9);
+  ok(calm.q === 1 && !calm.changes, "nor does a wall that stands still between two lines");
+  // (30 pictures a second and no more, and nobody has asked the screen yet: tried now and then, never for long)
+  const unasked = phone(300, () => 33.3);
+  ok(unasked.q === 1 && unasked.changes <= 12, `a phone that saves its battery gets it back (${unasked.changes} changes in five minutes)`);
+  screenTook([33.4, 33.2, 34, 33.3, 33.3, 50, 33.3, 33.4, 33.1, 33.3]);
+  const saving = phone(300, () => 33.3);
+  ok(saving.q === 1 && !saving.changes, "and once the screen has been asked, it keeps the sharp picture throughout");
+  const both = phone(60, (q) => Math.max(33.3, turns(90 * q * q + 2)));
+  ok(both.q < 0.8 && both.gap < 34, "an old one that saves its battery gets a smaller one all the same");
+  screenTook([90, 40, 16.7, 33, 60, 16.7, 45, 33, 80, 33]);
+  ok(phone(60, (q) => turns(42 * q * q + 2)).q < 0.8, "a phone that was only busy when it was asked isn't taken for one");
+}
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

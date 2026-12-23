@@ -51,7 +51,7 @@ def check(ok: bool, what: str):
         fails.append(what)
 
 
-def call(method: str, path: str, body=None, token: str = "", device: str = "", ip: str = ""):
+def call(method: str, path: str, body=None, token: str = "", device: str = ""):
     """The API as a phone calls it: JSON in and out, the phone's id, the session if signed in."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, method=method)
@@ -62,8 +62,6 @@ def call(method: str, path: str, body=None, token: str = "", device: str = "", i
         req.add_header("Authorization", "Bearer " + token)
     if device:
         req.add_header("X-Device", device)
-    if ip:
-        req.add_header("CF-Connecting-IP", ip)
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.status, json.loads(r.read() or b"{}")
@@ -102,7 +100,7 @@ def shot(pg, name: str):
 
 def desk(pg):
     """The 一本正经 section of the back office, once it has loaded."""
-    pg.goto(BASE + "#/admin")
+    pg.goto(BASE.rstrip("/") + "/admin?desk=content")
     pg.wait_for_selector(".sfa", timeout=15000)
     pg.wait_for_selector(".sfa .sfa-table", timeout=15000)
     pg.wait_for_timeout(300)
@@ -148,7 +146,7 @@ def main():
         def round_(card, fooled, players):
             nonlocal posted
             posted += 1
-            return call("POST", "/sf/round", {"card": card, "fooled": fooled, "players": players}, device=f"seed-{RUN}-{posted}", ip=f"10.9.{posted // 200}.{posted % 200}")
+            return call("POST", "/sf/round", {"card": card, "fooled": fooled, "players": players}, device=f"seed-{RUN}-{posted}")
         codes = [round_(EASY, i == 0, 4)[0] for i in range(10)]
         check(codes == [200] * 10, f"ten rounds on {EASY}, the judge right in nine ({codes})")
         round_("mondegreen", True, 3)
@@ -167,8 +165,8 @@ def main():
             (f"flag-{RUN}-b", FLAGGED, "easy", "", "en"),
             (f"flag-{RUN}-c", EASY, "other", "test: just checking", "en"),
         ]:
-            check(call("POST", "/sf/report", {"card": card, "reason": reason, "note": note, "lang": lang}, device=dev, ip="10.8.0.1")[0] == 200, f"{dev} flags {card}")
-        call("POST", "/sf/report", {"card": FLAGGED, "reason": "unfit", "note": "", "lang": "zh"}, device=f"flag-{RUN}-a", ip="10.8.0.1")
+            check(call("POST", "/sf/report", {"card": card, "reason": reason, "note": note, "lang": lang}, device=dev)[0] == 200, f"{dev} flags {card}")
+        call("POST", "/sf/report", {"card": FLAGGED, "reason": "unfit", "note": "", "lang": "zh"}, device=f"flag-{RUN}-a")
         st, d = call("GET", "/admin/sf", token=token)
         check(len([r for r in d["waiting"] if r["card"] == FLAGGED]) == 2, "the same phone flagging the same card again is still one report")
 

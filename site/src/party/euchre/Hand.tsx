@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent as RPointer } from "react";
 import { haptic } from "../../lib/sfx";
-import type { Feel } from "../../lib/tick";
+import type { Feel } from "../../lib/feel";
 import type { ECard, ESuit } from "../../shared/protocol";
 import { cardName } from "./Cards";
 import type { Engine, Pose } from "./engine";

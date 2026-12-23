@@ -23,6 +23,38 @@
   position: absolute;
   height: 100%;
 }
+/* the wall goes dark toward the phone's own bars, which are the page's night color: no edge between them */
+.dg-edges {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.dg-edges::before,
+.dg-edges::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 76px;
+  background: linear-gradient(var(--night), color-mix(in oklab, var(--night) 74%, transparent) 24%, color-mix(in oklab, var(--night) 32%, transparent) 58%, transparent);
+}
+.dg-edges::after {
+  top: auto;
+  bottom: 0;
+  height: 44px;
+  transform: scaleY(-1);
+}
+/* (a phone held sideways has no bar at its bottom, and the board's own light reaches down there) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .dg-edges::before {
+    height: 36px;
+  }
+  .dg-edges::after {
+    display: none;
+  }
+}
 
 .dg {
   /* a panel over the bricks */
@@ -45,6 +77,7 @@
 
 /* ---------- the line above the board ---------- */
 .dg-top {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex: none;
@@ -87,6 +120,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* (its own letters are narrower than the display ones the word was measured in) */
+.dg-peek .draw-word {
+  --big: var(--text-md);
+  --room: calc((50cqw - 34px - 2 * var(--space-3)) / 0.8);
+  line-height: 1.12;
+  text-align: center;
 }
 .dg-peek:active {
   background: var(--moon);
@@ -166,13 +206,21 @@
   white-space: nowrap;
 }
 .dg-answer b {
+  --big: var(--text-2xl);
+  /* (the other language's beside it) */
+  --room: calc(100cqw - 76px);
   color: color-mix(in oklab, var(--ink) 22%, white);
-  font-size: var(--text-2xl);
   line-height: 1.1;
   text-shadow:
     0 0 5px var(--ink),
     0 0 16px var(--ink),
     0 0 34px var(--ink);
+}
+.dg-answer b[data-lines="2"] {
+  --big: var(--text-lg);
+}
+.dg-answer:has(b[data-lines="2"]) {
+  align-items: center;
 }
 .dg-answer small {
   overflow: hidden;
@@ -184,7 +232,7 @@
 
 /* ---------- the board ---------- */
 .dg-stage {
-  container-type: size;
+  container: stage / size;
   display: grid;
   flex: 1 1 0;
   place-items: center;
@@ -260,9 +308,11 @@
 }
 
 /* the lid stands on the wall itself */
-.dg-board .cloche-wrap {
+.dg .dg-board .cloche-wrap {
   position: absolute;
   inset: 0;
+  /* (landscape.css gives a lid the height other games need) */
+  height: auto;
 }
 .dg-board .cloche-plate {
   padding: 0;
@@ -287,6 +337,7 @@
 
 /* three words, three signs: green, amber, violet */
 .dg-board .draw-choices {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -303,14 +354,38 @@
     0 0 22px -6px var(--kind);
 }
 .dg-board .draw-choice-word {
-  align-self: end;
+  --big: var(--text-2xl);
   color: color-mix(in oklab, var(--kind) 26%, white);
-  font-size: var(--text-2xl);
-  line-height: 1.15;
+  line-height: 1.12;
   text-shadow: 0 0 14px color-mix(in oklab, var(--kind) 80%, transparent);
 }
-.dg-board .draw-choice-other {
-  align-self: start;
+.dg-board .draw-choice-word[data-lines="2"] {
+  --big: var(--text-xl);
+}
+/* a small board (an SE in Safari, a phone on its side): the same, closer together */
+@container stage (max-height: 300px) {
+  .dg-board .draw-choices {
+    gap: var(--space-2);
+  }
+  .dg-board .draw-choice {
+    padding: 2px var(--space-3);
+    gap: 1px var(--space-2);
+  }
+  .dg-board .draw-choice-word {
+    --big: var(--text-xl);
+    --room: calc(100cqw - 2 * var(--space-3) - 6px);
+  }
+  .dg-board .draw-choice-word[data-lines="2"] {
+    --big: var(--text-md);
+    line-height: 1.02;
+  }
+  .dg-board .draw-choice-other {
+    font-size: var(--text-xs);
+  }
+  .dg-board .draw-choice-tag {
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+  }
 }
 .dg-board .draw-choice:active {
   background: color-mix(in oklab, var(--kind) 34%, var(--night));
@@ -945,10 +1020,14 @@
 }
 
 .dg-answer.is-got {
+  container-type: inline-size;
   --ink: var(--go);
   flex: 1;
   width: auto;
   min-width: 0;
+}
+.dg-answer.is-got b {
+  --room: calc(100cqw - 2 * var(--space-2));
 }
 .dg-line.is-outcome {
   flex: 0 1 auto;
@@ -1186,6 +1265,20 @@
   }
   .dg-people li > * {
     padding-block: 4px 2px;
+  }
+}
+
+/* a very narrow phone: the arrow beside the seconds would lie under the tools */
+@media (max-width: 350px) {
+  .dg-clock:not(.is-side) svg {
+    display: none;
+  }
+  .dg-clock:not(.is-side) {
+    font-size: var(--text-xl);
+  }
+  .dg-peek:not(.is-word) {
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
   }
 }
 

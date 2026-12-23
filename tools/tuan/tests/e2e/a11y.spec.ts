@@ -120,6 +120,33 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await scan("台球厅的页");
 });
 
+test("a buyer's screens on a computer (T99): home, a shop, a good, a group buy and checkout", async ({ browser, request }) => {
+  const at = await start(request);
+  const id = await storeOf(request, at.slug, 8);
+  const page = await phone(browser, { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
+  const scan = async (where: string) => expect(await serious(page), where).toEqual([]);
+  await page.goto("/tuan/");
+  await expect(page.locator("ul.deck > li").first()).toBeVisible();
+  await scan("home");
+  await page.goto(`/tuan/s/${at.slug}`);
+  await page.locator(".good-buy button.add").first().click();
+  await expect(page.locator(".dock")).toBeVisible();
+  await scan("a shop's page, with a cart");
+  await page.locator(".good-cell a.good").first().click();
+  await expect(page.locator(".page-good")).toBeVisible();
+  await page.locator(".detail-more .goods-row").hover();
+  await expect(page.locator(".row-arrow").last()).toBeVisible();
+  await scan("a good's page, a row's arrows out");
+  await page.goto(`/tuan/t/${id}?go=checkout`);
+  await expect(page.locator("form.page-form")).toBeVisible();
+  await page.locator('form.page-form button[type="submit"]').click();
+  await expect(page.locator(".problem").first()).toBeVisible();
+  await scan("checkout, with what's missing said");
+  await page.goto(at.url);
+  await expect(page.locator(".item").first()).toBeVisible();
+  await scan("a group buy");
+});
+
 test("a merchant's shop skeleton has no serious accessibility findings", async ({ browser, request }) => {
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
@@ -250,6 +277,13 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await expect(page.locator(".helpers li")).toHaveCount(1);
   await page.locator(".helpers").scrollIntoViewIfNeeded();
   await scan("a shop's helpers");
+  // (on a computer its own page stands beside its settings: T97)
+  const small = page.viewportSize()!;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/tuan/my/s/${at.slug}`);
+  await expect(page.frameLocator(".mirror iframe").locator(".shop-head h1")).toBeVisible();
+  await scan("a shop's settings, its page beside them");
+  await page.setViewportSize(small);
   const helper = await phone(browser, { session: helping.session });
   await helper.goto(`/tuan/my?shop=${at.slug}`);
   await expect(helper.locator(".chip", { hasText: "店员" })).toBeVisible();

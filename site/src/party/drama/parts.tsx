@@ -1,5 +1,5 @@
-import { DramaAction } from "./ShellActions";
-import { Clapperboard, Drama as DramaIcon, ExternalLink, Eye, Feather, Film, Mic, Sparkles, Star, VenetianMask } from "lucide-react";
+import { DramaAction, useSettle } from "./ShellActions";
+import { Clapperboard, Drama as DramaIcon, ExternalLink, Eye, Feather, Film, Mic, Sparkles, Star, Undo2, VenetianMask } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, type DramaKind, type PkStyle } from "../../data/dramaKit";
 import { DRAWN_ART } from "../../data/dramaArt";
@@ -18,6 +18,7 @@ import { Both } from "../common";
 import { Pill } from "../../ui/Pill";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
+import { useWhole } from "./oneLook";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
@@ -52,8 +53,11 @@ const READ_STAGE: Record<ReadKind, DramaKind | "classic" | null> = {
   deadpan: null,
 };
 
+/** Where an act is set: a scene of its own, one of its kind, a community's, the duel's stage or a film set. */
+export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string };
+
 /** What the stage shows for the act on now: a scene's own picture, kind and group, the duel, a famous scene, a reading's set. */
-export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string } {
+export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
     return at === "classic" ? { classic: true } : at ? { kind: at } : {};
@@ -64,6 +68,12 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
 
 /* ------------------------------------------------------------------ the stage */
 
+/** The pictures a set could have, best first (what Backdrop says below). */
+export const setsOf = ({ scene, kind, pk, classic, group }: Set): string[] =>
+  (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
+    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
+  );
+
 /**
  * The set: the scene's backdrop (a family dining room, a palace hall...), slowly drifting while a
  * scene plays, with the cast standing along the front and the curtain in front of it all.
@@ -73,10 +83,8 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
  * once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the community's, the
  * scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string; live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
-  const names = (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
-    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
-  );
+export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+  const names = setsOf({ scene, kind, pk, classic, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);
@@ -652,6 +660,8 @@ function StyleHelp({ st, line }: { st: PkStyle | undefined; line?: T | null }) {
  * what both actors say); in a famous scene (`first`, its opening line, and `see`, the original)
  * there's nothing secret. `extras`: what else to slip in, for a phone that will lie on the table
  * where everyone can read it. `holder`: on one phone, whom to hand it to, on the back of the card.
+ * There the paper has two sides (Dec 22), everybody's alike: who you are and what you're hiding, big;
+ * turned over, how to play it. One long side ended under the button on most phones, for most roles.
  */
 export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, inShell, line, sceneId, first, see, script, figure, solo, extras, holder }: { role: T; brief: T; card: DramaCard; culprit: T | null; pk: boolean; onDone?: () => void; doneLabel?: string; inShell?: boolean; line?: T | null; sceneId?: string | null; first?: T | null; see?: { set: "zh" | "en"; see: string } | null; script?: RoleScript; figure?: ReactNode; solo?: boolean; extras?: T[]; holder?: string }) {
   const { lang } = useStore();
@@ -668,6 +678,15 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
   const [front, setFront] = useState(false);
   const [backOk, setBackOk] = useState(true);
   const inner = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const tx = (x: T) => (zh ? x.zh : x.en);
+  // (on their own phone one side holds it all, but for the longest in English on the smallest phones)
+  const [long, setLong] = useState(false);
+  const two = (!!holder || long) && !pk && !classic && !!(play || opens || extras?.length || tx(card.task));
+  const [side, setSide] = useState<0 | 1>(0);
+  const turning = useRef(false);
+  const settle = useSettle(String(side));
+  useWhole(paper, `${lang}|${side}|${tx(title)}|${two}`, two ? undefined : () => setLong(true));
   const flip = () => {
     if (flipped) return;
     setFlipped(true);
@@ -677,7 +696,53 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
     if (!el || reduced()) return setFront(true);
     gsap.fromTo(el, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)", onUpdate: () => setFront(Number(gsap.getProperty(el, "rotateY")) > 90), onComplete: () => setFront(true) });
   };
-  const tx = (x: T) => (zh ? x.zh : x.en);
+  /** The paper over, to its other side: edge on, the words change. */
+  const turnOver = (to: 0 | 1) => {
+    if (turning.current) return;
+    sfx.flip();
+    haptic(12);
+    const el = inner.current;
+    if (!el || reduced()) return setSide(to);
+    const way = to ? 90 : -90;
+    turning.current = true;
+    gsap
+      .timeline({ onComplete: () => void (turning.current = false) })
+      .fromTo(el, { rotateY: 180 }, { rotateY: 180 + way, duration: 0.2, ease: "power2.in", overwrite: true, onComplete: () => setSide(to) })
+      .fromTo(el, { rotateY: 180 - way }, { rotateY: 180, duration: 0.45, ease: "back.out(1.4)", immediateRender: false });
+  };
+  const how = (
+    <>
+      {play && (
+        <p className="dm-card-play">
+          {!two && <strong>{zh ? "怎么演" : "How to play it"}</strong>}
+          {tx(play)}
+        </p>
+      )}
+      {!!extras?.length && (
+        <div className="dm-card-task dm-card-extras">
+          <p className="dm-card-label">{zh ? "台上再顺手做两件事" : "Two more things to slip in"}</p>
+          {extras.map((x, i) => (
+            <p key={i}>
+              <b>{zh ? `第 ${i + 2} 步` : `Step ${i + 2}`}</b>
+              {tx(x)}
+            </p>
+          ))}
+        </div>
+      )}
+      {opens && (
+        <div className="dm-card-task dm-card-first">
+          <p className="dm-card-label">{zh ? "开口第一句" : "Open with"}</p>
+          <p>{tx(opens)}</p>
+        </div>
+      )}
+    </>
+  );
+  const task = tx(card.task) && (
+    <div className="dm-card-task">
+      <p className="dm-card-label">{zh ? "秘密任务" : "Secret task"}</p>
+      <p>{tx(card.task)}</p>
+    </div>
+  );
   return (
     <div className="dm-cardwrap">
       <div className={`dm-card ${flipped ? "is-flipped" : ""}`}>
@@ -692,7 +757,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
             )}
             <span className="dm-card-tap">{holder ? (zh ? "拿到了？点一下，偷偷看" : "Got it? Tap to peek") : zh ? "点一下，偷偷看" : "Tap to peek"}</span>
           </button>
-          <div className="dm-card-front">
+          <div className={`dm-card-front ${two ? `is-side${side}` : ""}`} ref={paper}>
             <header className="dm-card-who">
               {figure && (
                 <span className="dm-card-figure" aria-hidden="true">
@@ -700,12 +765,12 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                 </span>
               )}
               <span>
-                <small>{pk ? (zh ? "你要演成" : "Play it") : zh ? "你演" : "You play"}</small>
+                <small>{two && side ? (zh ? "怎么演" : "How to play it") : pk ? (zh ? "你要演成" : "Play it") : zh ? "你演" : "You play"}</small>
                 <h3 className={`dm-card-role ${(zh ? title.zh.length > 6 : title.en.length > 14) ? "is-long" : ""}`}>{tx(title)}</h3>
-                {!pk && !classic && tx(brief) && <span className="dm-card-brief">{tx(brief)}</span>}
+                {!pk && !classic && tx(brief) && !(two && side) && <span className="dm-card-brief">{tx(brief)}</span>}
               </span>
             </header>
-            {!pk && !classic && (
+            {!pk && !classic && !(two && side) && (
               <div className="dm-card-secret">
                 <p className="dm-card-label">
                   <MiniMask culprit={false} />
@@ -713,7 +778,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                     ? zh ? "你藏着的秘密" : "What you're hiding"
                     : card.culprit
                       ? zh ? `你就是「${culprit ? culprit.zh : ""}」` : `You are ${culprit ? culprit.en.replace(/^The /, "the ") : ""}`
-                      : zh ? "你是好人，但有个小秘密" : "You're innocent, with a little secret"}
+                      : zh ? "你是好人，但有个小秘密" : "You're innocent, with a secret"}
                 </p>
                 <p>
                   <Words text={tx(card.secret)} />
@@ -727,35 +792,14 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                 </p>
               </div>
             )}
-            {play && (
-              <p className="dm-card-play">
-                <strong>{zh ? "怎么演" : "How to play it"}</strong>
-                {tx(play)}
-              </p>
-            )}
-            {!!extras?.length && (
-              <div className="dm-card-task dm-card-extras">
-                <p className="dm-card-label">{zh ? "台上再顺手做两件事" : "Two more things to slip in"}</p>
-                {extras.map((x, i) => (
-                  <p key={i}>
-                    <b>{zh ? `第 ${i + 2} 步` : `Step ${i + 2}`}</b>
-                    {tx(x)}
-                  </p>
-                ))}
-              </div>
-            )}
-            {opens && (
-              <div className="dm-card-task dm-card-first">
-                <p className="dm-card-label">{zh ? "开口第一句" : "Open with"}</p>
-                <p>{tx(opens)}</p>
-              </div>
-            )}
+            {(!two || side === 1) && how}
             {pk && <StyleHelp st={st} line={line} />}
-            {tx(card.task) && (
-              <div className="dm-card-task">
-                <p className="dm-card-label">{zh ? "秘密任务" : "Secret task"}</p>
-                <p>{tx(card.task)}</p>
-              </div>
+            {(!two || side === 1) && task}
+            {two && side === 1 && (
+              <button type="button" className="dm-card-over" onClick={settle(() => turnOver(0))}>
+                <Undo2 size={16} strokeWidth={2.4} aria-hidden="true" />
+                {zh ? "翻回去，看我的秘密" : "Back to my secret"}
+              </button>
             )}
           </div>
         </div>
@@ -775,8 +819,8 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
       {see && flipped && <SeeOriginal c={see} />}
       {onDone && (
         <DramaAction inShell={inShell}>
-          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={onDone}>
-            {doneLabel ?? (zh ? "记住了" : "Got it")}
+          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={two ? settle(side ? onDone : () => turnOver(1)) : onDone}>
+            {two && !flipped ? (zh ? "先点开牌，偷偷看" : "Tap the card first") : two && !side ? (zh ? "翻过来，看怎么演" : "Turn over: how to play it") : (doneLabel ?? (zh ? "记住了" : "Got it"))}
           </button>
         </DramaAction>
       )}

@@ -6,21 +6,23 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
+import { CANT, HAS, RANGES, TOP_COUNT, reachOf, type HasId, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
+import { take } from "../draft";
 import { dishName, getLang, hoodShort, t, tx } from "../i18n";
 import { buzz, play, reduced } from "../motion";
 import { radarEdge } from "../radar";
-import { send } from "../store";
-import { whenLabel } from "../when";
+import { send, serverNow } from "../store";
+import { hoursNote, whenLabel } from "../when";
 import { Btn, Dock, Faces, Segmented, atTable } from "./common";
 import { DietSheet, dietWords } from "./DietCard";
+import { wanting } from "./Finding";
 import { InviteSheet, leads, useDiet } from "./Lobby";
-import { PlaceCard, Rank, type Vote } from "./PlaceCard";
+import { HasSign, PlaceCard, Rank, type Vote } from "./PlaceCard";
 import { Radar } from "./Radar";
 import { RangePicker } from "./RangePicker";
 import { RankedList } from "./RankedList";
@@ -36,13 +38,6 @@ type View = (typeof VIEWS)[number][0];
 /** Somewhere to walk into at the meal's time, or not known not to be. */
 const isOpen = (c: CardView) => c.door !== "closed" && c.door !== "closing";
 
-/** What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. Empty: nothing in particular. */
-export function wanting(v: RoomView): string {
-  if (v.words) return getLang() === "en" ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
-  const liked = v.chips.filter((c) => c.likes > c.bans).sort((a, b) => b.likes - a.likes).map((c) => dishName(c.cuisine));
-  return liked.slice(0, 2).join(t("listSep")) + (liked.length > 2 ? t("andMore", { n: liked.length }) : "");
-}
-
 /** Where it looked, in words: "列治文", "走路 10 分钟以内"; "in Richmond", "within a 10 min walk". */
 const lookedIn = (v: RoomView) => (v.range === "any" ? t("inCity") : v.range === "area" && v.area ? t("inArea", { area: hoodShort(v.area) }) : t("withinRange", { range: tx(RANGES[v.range]) }));
 
@@ -54,8 +49,10 @@ export function Cards({ v }: { v: RoomView }) {
   const [order, setOrder] = useState<"best" | "near">("best");
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
+  /** What the line that opened this asked of its list. `cant`: something we can't pick by. */
+  const [{ cant, openOnly: onlyOpen }] = useState(take);
   /** Closed places taken off this phone's list. */
-  const [openOnly, setOpenOnly] = useState(false);
+  const [openOnly, setOpenOnly] = useState(onlyOpen);
   /** The rest of what's around, unfolded. */
   const [others, setOthers] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -169,6 +166,7 @@ export function Cards({ v }: { v: RoomView }) {
     );
   }
 
+  const hours = hoursNote(v.at, serverNow());
   const top = leading.find((x) => x.n >= 2 && !v.match.includes(x.c.place.id));
   /** The rest of what's around, brought to the finger that asked for it. */
   const unfold = () => {
@@ -189,6 +187,9 @@ export function Cards({ v }: { v: RoomView }) {
         />
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
+      {hours && <p class="hours-note small"><CalendarClock aria-hidden="true" />{hours}</p>}
+      {v.has.length > 0 && <HasNote ids={v.has} cards={main} />}
+      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant", { what: tx(CANT[cant]) })}</p>}
       <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
       {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck
@@ -255,11 +256,19 @@ function Count({ list, overBudget }: { list: CardView[]; overBudget: number }) {
   const open = list.filter(isOpen).length;
   return (
     <p class="muted small center list-count">
-      {t("listCount", { n: list.length })}
+      {t(list.length === 1 ? "listCount1" : "listCount", { n: list.length })}
       {open < list.length ? t("listOpen", { n: open }) : ""}
       {overBudget ? t("listOver", { n: overBudget }) : ""}
     </p>
   );
+}
+
+/** What the line asked of the place (能停车): how many say they have it, and that they come first. */
+function HasNote({ ids, cards }: { ids: HasId[]; cards: CardView[] }) {
+  const found = ids.map((id) => ({ id, n: cards.filter((c) => c.has?.includes(id)).length })).filter((x) => x.n);
+  const list = found.map(({ id, n }) => t("hasItem", { n, what: tx(HAS[id]) })).join(t("listSep"));
+  const text = found.length ? t(found.length === 1 && found[0].n === 1 ? "hasFirst1" : "hasFirst", { list }) : t("hasNone", { what: ids.map((id) => tx(HAS[id])).join(t("listSep")) });
+  return <p class="hours-note has-note small"><HasSign id={(found[0] ?? { id: ids[0] }).id} />{text}</p>;
 }
 
 /**
@@ -328,21 +337,21 @@ function Filters({ v, order, setOrder, openOnly, setOpenOnly }: { v: RoomView; o
       )}
       {two && <button type="button" class="wish press duel-open" onClick={() => setOpen("duel")}><Swords aria-hidden="true" /><span>{t("duelOffer")}</span></button>}
       {what && (lead ? (
-        <button type="button" class="wish press change-wish" aria-label={t("changeWish", { what })} onClick={() => send({ t: "back", phase: v.phase })}><Heart aria-hidden="true" /><span>{what}</span></button>
-      ) : <span class="wish"><Heart aria-hidden="true" /><span>{what}</span></span>)}
+        <button type="button" class="wish press change-wish" data-part="what" aria-label={t("changeWish", { what })} onClick={() => send({ t: "back", phase: v.phase })}><Heart aria-hidden="true" /><span>{what}</span></button>
+      ) : <span class="wish" data-part="what"><Heart aria-hidden="true" /><span>{what}</span></span>)}
       {lead && v.searchesLeft > 0 ? (
-        <button type="button" class="wish press change-range" aria-label={`${range} · ${t("changeRange")}`} onClick={() => setOpen("range")}><RangeIcon aria-hidden="true" /><span>{range}</span></button>
-      ) : <span class="wish"><RangeIcon aria-hidden="true" /><span>{range}</span></span>}
+        <button type="button" class="wish press change-range" data-part="range" aria-label={`${range} · ${t("changeRange")}`} onClick={() => setOpen("range")}><RangeIcon aria-hidden="true" /><span>{range}</span></button>
+      ) : <span class="wish" data-part="range"><RangeIcon aria-hidden="true" /><span>{range}</span></span>}
       {lead ? (
-        <button type="button" class="wish press change-when" aria-label={t("changeWhen", { when: whenLabel(v.at) })} onClick={() => setOpen("when")}><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></button>
-      ) : <span class="wish"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
+        <button type="button" class="wish press change-when" data-part="when" aria-label={t("changeWhen", { when: whenLabel(v.at) })} onClick={() => setOpen("when")}><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></button>
+      ) : <span class="wish" data-part="when"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
       {/* In an area, how far a place is from its middle is nobody's question. */}
       {v.range !== "area" && (
         <button type="button" class="wish press" data-sort={order} aria-label={t("sortIs", { now: t(order === "best" ? "sortBest" : "sortNear"), other: t(order === "best" ? "sortNear" : "sortBest") })} onClick={() => setOrder(order === "best" ? "near" : "best")}>
           <ArrowDownWideNarrow aria-hidden="true" /><span>{t(order === "best" ? "sortBest" : "sortNear")}</span>
         </button>
       )}
-      <button type="button" class="wish press change-diet" aria-label={`${t("editCard")} ${dietWords(v.you.limits)}`} onClick={() => setOpen("diet")}><Salad aria-hidden="true" /><span>{dietWords(v.you.limits)}</span></button>
+      <button type="button" class="wish press change-diet" data-part="diet" aria-label={`${t("editCard")} ${dietWords(v.you.limits)}`} onClick={() => setOpen("diet")}><Salad aria-hidden="true" /><span>{dietWords(v.you.limits)}</span></button>
       {open === "range" && <RangeSheet v={v} close={close} />}
       {open === "duel" && <DuelSheet v={v} close={close} />}
       {open === "when" && (

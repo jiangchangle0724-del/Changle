@@ -1,10 +1,10 @@
 import { Flag, PenLine, SlidersHorizontal, Trophy } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { AV_COLORS, seatColor } from "../../account/Avatar";
+import { seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD, type Mode } from "../../data/prompts";
-import { PromptAi, usePromptsAi } from "../../games/PromptAi";
+import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
@@ -22,6 +22,8 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
+import { Sitter } from "../table/Sitter";
+import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
@@ -54,7 +56,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const who = v.who ?? null;
   const aboutMe = never && !!who && who === me;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  const people: One[] = players.map((s) => ({ id: s.id, name: s.name, color: AV_COLORS[seatColor(s)] }));
+  const people: One[] = players.map((s) => ({ id: s.id, name: s.name, hue: seatColor(s) }));
   const face = (pid: string, size: number) => <SeatFace seat={seatOf(pid)} size={size} />;
   const names = (ids: readonly string[]) => joinNames(ids.map(nameOf), lang);
   const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
@@ -98,6 +100,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   // the reveal: a note for each face as it turns, higher for each one who has; then what it came to
   const burst = useRef<HTMLCanvasElement>(null);
   const [told, setTold] = useState(v.phase === "reveal");
+  // (how many faces have turned: each one's answer shows as it comes round)
+  const [turned, setTurned] = useState(v.phase === "reveal" ? players.length : 0);
   const flips = still ? 0 : promptsFlips(players.length);
   const hits = result ? (result.yes ?? result.top ?? []) : [];
   const all = !!result && "all" in result && !!result.all;
@@ -106,12 +110,21 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const timers = useRef<number[]>([]);
   useCue(revealing, () => {
     setTold(false);
+    setTurned(still ? players.length : 0);
     let n = 0;
     players.forEach((s, i) => {
       const yes = hits.includes(s.id);
       if (yes) n++;
       const step = 4 + n;
-      if (sound && !still) timers.current.push(window.setTimeout(() => (yes ? sfx.pluck(step, 0.8) : sfx.woodblock(0.9, 0.35)), 260 + i * PROMPTS_FLIP));
+      if (still) return;
+      timers.current.push(
+        window.setTimeout(() => {
+          setTurned(i + 1);
+          if (!sound) return;
+          if (yes) sfx.pluck(step, 0.8);
+          else sfx.woodblock(0.9, 0.35);
+        }, 260 + i * PROMPTS_FLIP),
+      );
     });
     timers.current.push(
       window.setTimeout(() => {
@@ -184,7 +197,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     .filter(Boolean)
     .join(" · ");
   const line = (
-    <div className="pn-top">
+    <div className="pdn-top">
       {isHost ? (
         <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
           <SlidersHorizontal aria-hidden="true" />
@@ -192,7 +205,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
           <span className="game-setup-change">{zh ? "换" : "Change"}</span>
         </button>
       ) : (
-        <p className="pn-says">{says}</p>
+        <p className="pdn-says">{says}</p>
       )}
       <button type="button" className="pd-undo" onClick={() => setRecapOpen(true)} aria-label={zh ? "这局小结" : "This game so far"}>
         <Trophy size={20} aria-hidden="true" />
@@ -230,8 +243,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
       );
 
   return (
-    <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pn-screen">
-      <div className="pd-table pn">
+    <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pdn-screen">
+      <div className={`pd-table pdn${players.length > 6 ? " is-many" : ""}`}>
         {line}
         <PromptDeck>
           <AnimatePresence initial={false}>
@@ -268,11 +281,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             {v.phase === "answer" && isHost && (watching || aboutMe || v.mine !== null) ? (
               <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
             ) : v.ai && isHost ? (
-              <button type="button" className="pd-undo pn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
                 <Flag size={20} aria-hidden="true" />
               </button>
             ) : !watching && (
-              <button type="button" className="pd-undo pn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
                 <PenLine size={20} aria-hidden="true" />
                 {slips.never + slips.likely > 0 && <b className="tabular">{slips.never + slips.likely}</b>}
               </button>
@@ -294,6 +307,13 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             calling={false}
             lang={lang}
             face={face}
+            photo={(pid, size) => photoOf(seatOf(pid), size)}
+            stand={(pid, mood) => {
+              const s = seatOf(pid);
+              return s && <Sitter seat={s} crown={pid === room?.host} mood={s.on ? mood : "sleep"} />;
+            }}
+            tight
+            turned={revealing ? turned : undefined}
             me={me}
             answered={v.phase === "answer" ? v.answered : undefined}
             flipping={revealing}
@@ -310,14 +330,14 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             }
           />
 
-          <div className="pn-foot">
+          <div className="pdn-foot">
             {never && v.phase === "answer" && !watching && !aboutMe && (
-              <div className="pn-answers">
-                <button type="button" className={`pn-answer is-yes${v.mine === false ? " is-less" : ""}`} aria-pressed={v.mine === true} onClick={() => (haptic(14), sound && sfx.pluck(7, 0.8), g("ans", { yes: true }))}>
+              <div className="pdn-answers">
+                <button type="button" className={`pdn-answer is-yes${v.mine === false ? " is-less" : ""}`} aria-pressed={v.mine === true} onClick={() => (haptic(14), sound && sfx.pluck(7, 0.8), g("ans", { yes: true }))}>
                   <img src={art("thumb", pen.isCustom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "做过" : "I have"}
                 </button>
-                <button type="button" className={`pn-answer is-no${v.mine === true ? " is-less" : ""}`} aria-pressed={v.mine === false} onClick={() => (haptic(14), sound && sfx.pluck(4, 0.8), g("ans", { yes: false }))}>
+                <button type="button" className={`pdn-answer is-no${v.mine === true ? " is-less" : ""}`} aria-pressed={v.mine === false} onClick={() => (haptic(14), sound && sfx.pluck(4, 0.8), g("ans", { yes: false }))}>
                   <img src={art("thumb", "prompts")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "没做过" : "Never"}
                 </button>
@@ -357,7 +377,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               <More
                 icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
                 label={zh ? "AI 出题" : "AI cards"}
-                note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+                note={<PromptAiNote lang={lang} left={ai.status.left} />}
                 count={v.aiLeft ?? 0}
                 onOpen={() => {
                   ai.clear();
@@ -387,7 +407,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
         onAdd={(mode, text) => g("add", { mode, text })}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
-      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>

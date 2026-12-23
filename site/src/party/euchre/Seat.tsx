@@ -3,12 +3,14 @@ import { afterTable, botPic, MOODS, warm, type BotId, type Mood } from "./art";
 import { Suit } from "./Cards";
 import { Trim } from "./Moments";
 import { Guest, type Mood as GuestMood } from "../../online/table/Guest";
+import { Sitter, type Sits } from "../../online/table/Sitter";
 import type { Hat } from "../../shared/looks";
 import type { ESuit } from "../../shared/protocol";
 import type { Layout, Rel } from "./space";
 
-/** Someone as they look at every table on the site: 骰子团子 in their own colour, in what they wear, the host with the crown. */
-export type Look = { c: number; hat?: Hat | null; crown?: boolean };
+/** Someone as they look at every table on the site: their own 公仔 (`own`), or 骰子团子 in their own colour, in what they wear, the host with the crown. */
+export type Look = { c: number; hat?: Hat | null; crown?: boolean; own?: Sits };
+export const Body = ({ look: { own, ...look }, mood }: { look: Look; mood: GuestMood }) => (own ? <Sitter seat={own} crown={look.crown} mood={mood} /> : <Guest {...look} mood={mood} />);
 /** Who sits somewhere: a person (as their 团子, or by a photo of their own), or one of the four sweets. */
 export type Who = { name: string; bot?: BotId; look?: Look; face?: (size: number) => ReactNode; mine?: boolean; away?: boolean };
 
@@ -50,7 +52,7 @@ export const Figure = memo(function Figure({ rel, who, mood, feel, turn, dim, L 
             <img key={m} className={`${m === "blink" ? "eu-blink" : ""} ${m === mood || (m === "blink" && (mood === "idle" || mood === "think")) ? "is-on" : ""}`} src={botPic(bot, facing, m)} alt="" draggable={false} />
           ))
         ) : who.look ? (
-          <Guest {...who.look} mood={who.away ? "sleep" : (feel ?? FEEL[mood])} />
+          <Body look={who.look} mood={who.away ? "sleep" : (feel ?? FEEL[mood])} />
         ) : (
           <span className="eu-person">{who.face?.(Math.round(size))}</span>
         )}
@@ -61,11 +63,18 @@ export const Figure = memo(function Figure({ rel, who, mood, feel, turn, dim, L 
 
 export type Bubble = { id: string; text: string; suit?: ESuit; tone: "pass" | "call" | "think" | "chat"; feel?: GuestMood };
 
+/** Where a seat's name stands on the rail: its middle, on the screen. */
+export function tagAt(rel: Rel, L: Layout) {
+  const p = L.face[rel];
+  return {
+    x: L.cx + (rel === 1 ? Math.max(p.x + p.size * 0.06, 8 - L.cx + 34) : rel === 3 ? Math.min(p.x - p.size * 0.06, L.w - 8 - L.cx - 34) : 0),
+    y: rel === 2 ? L.cy - 0.735 * L.R : L.cy + p.y + p.size * 0.44,
+  };
+}
+
 /** The name on the rail in front of them, and what they are saying. */
 export function Tag({ rel, who, L, side, turn, note, bubble }: { rel: Rel; who: Who; L: Layout; side: "us" | "them"; turn: boolean; note?: string; bubble: Bubble | null }) {
-  const p = L.face[rel];
-  const y = rel === 2 ? L.cy - 0.735 * L.R : L.cy + p.y + p.size * 0.44;
-  const x = L.cx + (rel === 1 ? Math.max(p.x + p.size * 0.06, 8 - L.cx + 34) : rel === 3 ? Math.min(p.x - p.size * 0.06, L.w - 8 - L.cx - 34) : 0);
+  const { x, y } = tagAt(rel, L);
   // (with a word added it is wider: beside the screen's edge it starts at the edge instead of standing over the seat)
   const edge = !!note && (rel === 1 ? x < 84 : rel === 3 && L.w - x < 84);
   const at: CSSProperties = edge ? { [rel === 1 ? "left" : "right"]: 8, top: y, transform: "translateY(-50%)" } : { left: x, top: y };

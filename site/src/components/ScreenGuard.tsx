@@ -1,7 +1,12 @@
-import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, useState, type ErrorInfo, type ReactNode } from "react";
+import { readPlayed } from "../games/played";
+import { GAME_BY_ID } from "../games/registry";
 import { isStaleBuild, loadAfresh } from "../lib/freshness";
+import { oops } from "../lib/oops";
 import { Guest } from "../online/table/Guest";
+import { go, pathOf } from "../router";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Sheet } from "./Sheet";
 
 type Door = { open: boolean; onClose: () => void };
@@ -19,7 +24,7 @@ const FINE: State = { failed: false, error: undefined, wait: "" };
 
 /**
  * When something on a screen breaks, the rest of the app keeps going: a calm note with a way back
- * in place of the screen, instead of a blank page. (The error goes to the console for us.) When
+ * in place of the screen, instead of a blank page. (What broke goes to the back office: lib/oops.ts.) When
  * what broke is a file of the site's that didn't load (the site was updated, no signal), it waits until
  * the file or the new version is there and opens it by itself (lib/freshness.ts); trying again then means
  * loading the page afresh, as the old file won't come back.
@@ -38,6 +43,7 @@ export class ScreenGuard extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("screen", error, info.componentStack);
+    oops(isStaleBuild(error) ? "file" : "screen", error);
     this.wait(error);
   }
 
@@ -86,6 +92,7 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
   const zh = lang === "zh";
   // (someone of tonight's: their pictures are on this phone already, signal or not)
   const { c = 0, h } = players[0] ?? {};
+  const [here] = useState(() => (navigator.serviceWorker?.controller ? readPlayed().filter((id) => pathOf({ kind: "game", id }) !== location.pathname).slice(0, 3) : []));
   const [title, line] =
     wait === "version"
       ? zh ? ["网站刚更新", "正在打开新版本……"] : ["The site was just updated", "Opening the new version…"]
@@ -102,6 +109,18 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
         <p className="hint" style={{ textAlign: "center" }}>
           {line}
         </p>
+        {/* (what this phone has played, its worker keeps: scripts/sw.template.js; an app's own browser may have no worker) */}
+        {wait === "signal" && onHome && here.length > 0 && (
+          <div className="broken-here">
+            <p className="hint">{zh ? "玩过的这几个，没信号也能玩" : "You've played these before: they work without one"}</p>
+            {here.map((id) => (
+              <button key={id} type="button" className="btn" onClick={() => go({ kind: "game", id }, true)}>
+                <Art name={id} eager />
+                {GAME_BY_ID[id].name[lang]}
+              </button>
+            ))}
+          </div>
+        )}
         {wait !== "version" && (
           <div className="stack" style={{ gap: 10, width: "100%" }}>
             {!wait && (
@@ -111,7 +130,7 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
             )}
             {onHome && (
               <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
-                {zh ? "回首页" : "Home"}
+                {zh ? "回大厅" : "Home"}
               </button>
             )}
           </div>

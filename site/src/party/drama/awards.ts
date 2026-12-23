@@ -69,8 +69,8 @@ export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[])
   const out: Award[] = [];
   const add = (key: AwardKey, title: T, ask: T, counts: Record<string, number>, min: number, stat: (n: number) => (zh: boolean) => string, tie?: Record<string, number>) => {
     const w = top(keep(counts), min, tie);
-    // (three at the table and all three level: an award for being there; only best actor can be everyone's)
-    if (w && key !== "best" && ids.length > 1 && w.winners.length === ids.length) return;
+    // (two can share one, but not if they're the whole table; with three level it's nobody's, but for best actor)
+    if (w && key !== "best" && ids.length > 1 && (w.winners.length > 2 || w.winners.length === ids.length)) return;
     if (w) out.push({ key, title, ask, ...w, stat: stat(w.n) });
   };
 
@@ -154,13 +154,13 @@ export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> 
  */
 export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "montage" } | { k: "credits" } | { k: "done" };
 
-/** seconds: the opening, an award's nominees, its winner, the podium */
+/** seconds: the opening, an award's nominees (while the narrator says which it is), its winner, the podium */
 const INTRO_S = 3.6;
-const NOMINATE_S = 2.4;
+const NOMINATE_S = 2.7;
 const WIN_S = 4.6;
 const PODIUM_S = 8;
 /** the credits roll: longer for a longer night */
-export const creditsSeconds = (acts: number) => 9 + 3.6 * Math.min(acts, 24);
+export const creditsSeconds = (acts: number) => 9 + 4.1 * Math.min(acts, 24);
 
 /**
  * The ceremony, from when the curtain call began (`from`, seconds): every screen and phone at the

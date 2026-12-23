@@ -155,10 +155,14 @@ body {
   outline: none;
 }
 
-:focus-visible {
+/* ([data-finger], main.tsx: a finger is in use, not a keyboard) */
+:where(html:not([data-finger])) :focus-visible {
   outline: 2px solid var(--moon);
   outline-offset: 3px;
   border-radius: var(--r-small);
+}
+html[data-finger] :focus-visible:not(input, textarea, select) {
+  outline: none;
 }
 
 ::-webkit-scrollbar {
@@ -238,12 +242,6 @@ p {
 }
 
 .hint {
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-
-.hint-ink {
   color: var(--haze);
   font-size: var(--text-sm);
   line-height: var(--leading);
@@ -382,8 +380,7 @@ p {
   color: var(--moon);
 }
 
-.btn-jade,
-.btn-go {
+.btn-jade {
   background: var(--go);
   color: var(--night);
 }
@@ -469,30 +466,10 @@ p {
   padding: 0 11px;
   font-size: var(--text-sm);
 }
-.chip-selected,
 .chip[aria-pressed="true"] {
   background: var(--gel);
   color: var(--on-gel);
   box-shadow: none;
-}
-.chip-porcelain {
-  background: var(--dusk-3);
-}
-.chip-out {
-  opacity: 0.4;
-  text-decoration: line-through;
-}
-.chip-x {
-  display: inline-grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-pill);
-  margin-right: calc(-1 * var(--space-4));
-  margin-left: calc(-1 * var(--space-3));
-  color: var(--haze);
-  flex-shrink: 0;
-  margin-block: calc(-1 * var(--space-1));
 }
 .chip:disabled {
   opacity: 0.4;
@@ -545,9 +522,6 @@ p {
 .field textarea {
   resize: none;
   line-height: var(--leading);
-}
-.field-ink {
-  background: var(--dusk);
 }
 .field-label {
   display: block;
@@ -707,6 +681,16 @@ p {
   align-items: flex-end;
   justify-content: center;
 }
+/* (Safari 26 lets the page show through its bar at the bottom, below the sheet: there is more of the sheet there) */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 160px;
+  background: inherit;
+}
 .sheet {
   position: relative;
   width: 100%;
@@ -794,16 +778,6 @@ p {
   }
 }
 
-.chip-in {
-  animation: chip-in var(--dur-emphasis) var(--ease-pop) both;
-}
-@keyframes chip-in {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-
 /* Information text on a panel, sheet or quiet button reads in haze, not fog (docs/DESIGN.md, contrast). */
 .panel .muted,
 .porcelain .muted,
@@ -830,6 +804,10 @@ p {
  * none, a list that only scrolls up and down) still wins.
  */
 @layer page-defaults {
+  /* (a picture that didn't come: lib/pictures.ts) */
+  img[data-lost] {
+    visibility: hidden;
+  }
   *,
   *::before,
   *::after {

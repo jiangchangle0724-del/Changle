@@ -1,15 +1,17 @@
 import { useId, useSyncExternalStore } from "react";
 import {
-  ArrowLeft,
   CircleHelp,
+  House,
   MoreHorizontal,
   Tv,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { Button } from "./Button";
+import { HallButton } from "./HallButton";
 import { LangSwitch } from "./LangSwitch";
 import { gameLabels as labels } from "./gameLabels";
+import { useTight } from "./useTight";
 import type { GameHeaderProps } from "./types";
 import "./GameHeader.css";
 
@@ -41,6 +43,7 @@ export function GameHeader({
   const other = lang === "zh" ? "en" : "zh";
   const menuId = useId();
   const desktop = useSyncExternalStore(subscribeLayout, isDesktop, () => false);
+  const bar = useTight(title[lang]);
   const controls = (
     <>
       {sound && (
@@ -89,6 +92,10 @@ export function GameHeader({
           {extra.label}
         </Button>
       )}
+      {/* (the same as at the top left, for whoever looks for the way out in here) */}
+      <Button tone="quiet" size="sm" icon={House} onClick={onBack}>
+        {labels.hall[lang]}
+      </Button>
     </>
   );
   // Preserve the 56px bar and centred title on phones; desktop has room for all actions. A browser
@@ -97,13 +104,8 @@ export function GameHeader({
   const count = [sound, onTv, onHelp, extra].filter(Boolean).length;
   const many = !desktop && canPopover && count > 1;
   return (
-    <header className="ui-game-header">
-      <Button
-        tone="icon"
-        icon={ArrowLeft}
-        label={labels.back[lang]}
-        onClick={onBack}
-      />
+    <header className="ui-game-header" ref={bar}>
+      <HallButton lang={lang} onClick={onBack} />
       <div className="ui-game-header-center">
         {/* (on a phone the round or the clock takes the second name's line: three lines don't fit the bar) */}
         <h1 title={`${title[lang]} · ${title[other]}`} className={status ? "has-status" : undefined}>

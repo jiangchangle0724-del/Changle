@@ -1,4 +1,4 @@
-import { Check, Crown, Hand, LogOut, Tv, UserCheck, UserPlus } from "lucide-react";
+import { Check, Crown, Hand, LogOut, Sparkles, Tv, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, type PublicUser } from "../../account/AccountContext";
 import { Avatar, seatColor } from "../../account/Avatar";
@@ -6,10 +6,12 @@ import { Sheet } from "../../components/Sheet";
 import { api, ApiError } from "../../lib/api";
 import { haptic, sfx } from "../../lib/sfx";
 import type { SeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { useStore } from "../../store";
 import { amid } from "../names";
 import { useRoom } from "../RoomContext";
-import { Guest, type Mood } from "./Guest";
+import type { Mood } from "./Guest";
+import { Sitter } from "./Sitter";
 import { ToastProvider, useToast } from "../../ui/Toast";
 import "./sheets.css";
 
@@ -19,11 +21,11 @@ type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";
  * Someone at the table, up close: who they are, a tap on the head, a friend request without leaving the
  * game, and for the host the table's own say over a seat (Steve 2026-11-23: kick anyone from anywhere).
  */
-export function PersonSheet({ seat, onClose }: { seat: SeatView | null; onClose: () => void }) {
-  return <ToastProvider><Person seat={seat} onClose={onClose} /></ToastProvider>;
+export function PersonSheet(props: { seat: SeatView | null; onClose: () => void; /** 放烟花 for them (between games) */ onFire?: (seat: SeatView) => void }) {
+  return <ToastProvider><Person {...props} /></ToastProvider>;
 }
 
-function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () => void }) {
+function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onClose: () => void; onFire?: (seat: SeatView) => void }) {
   const toast = useToast();
   const { me, status, openSignIn } = useAccount();
   const { room, isHost, me: mine, act } = useRoom();
@@ -91,10 +93,10 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
       {seat && (
         <div className="who-card">
           <span className="who-me">
-            <Guest c={seatColor(seat)} hat={seat.h} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
+            <Sitter seat={seat} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
           </span>
-          <h3 className="who-name">
-            {!!seat.uid && !!seat.av && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
+          <h3 className="who-called">
+            {!!seat.uid && !!seat.av && !isSeated(seat.fg) && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
             {user?.name ?? seat.name}
           </h3>
           {(user?.city || !seat.on) && <p className="hint">{!seat.on ? (zh ? "手机锁着，或者走开了一下" : "Their phone is locked, or they've stepped away") : user?.city}</p>}
@@ -127,6 +129,21 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
                 </i>
                 {zh ? "拍一拍" : "Boop"}
               </button>
+              {onFire && (
+                <button
+                  type="button"
+                  className="who-act"
+                  onClick={() => {
+                    onClose();
+                    onFire(seat);
+                  }}
+                >
+                  <i>
+                    <Sparkles aria-hidden="true" />
+                  </i>
+                  {zh ? "放烟花" : "Fireworks"}
+                </button>
+              )}
               {isHost && seat.id !== mine && (
                 <>
                   <button

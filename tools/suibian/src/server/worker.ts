@@ -3,7 +3,7 @@
 //
 //   GET  /api/me                 → { user, loginEnabled, card, last }
 //   PUT  /api/me/card            ← Limits           save my diet card (signed in)
-//   POST /api/me/last            ← { code, name }   remember my last table, to ask how it was
+//   POST /api/me/last            ← { code, name, meal }   remember my last table, to ask how it was (once it's eaten)
 //   DELETE /api/me               → 204              forget everything about me
 //   GET  /auth/google, /auth/callback, POST /auth/logout
 //   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (signed in: 10 a day; not: a few a day for the whole site, guests.ts; `at`: a planned meal, or none for now)
@@ -22,6 +22,7 @@
 // Real Google data needs both the Places key and Google login set up (so that what it costs can be
 // counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { BASE } from "../base";
 import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, vancouverWall, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
@@ -44,7 +45,7 @@ export interface Env {
   OPENS?: Limiter;
   /** changle.ca's rooms server: whose site session this is (who.ts). */
   SITE?: Fetcher;
-  /** Its door for AI features: three uses a day for each account, members without limit (docs/membership.md). */
+  /** Its door for AI features: for members only (docs/membership.md). */
   MEMBER?: { use(uid: string, tool: string): Promise<{ ok: boolean }> };
   /** Its door for signing in to changle.ca itself with Google (auth.ts). */
   SIGNIN?: AuthEnv["SIGNIN"];
@@ -108,7 +109,7 @@ const CID = /^[a-f0-9]{8,64}$/;
 function cleanAsk(body: Record<string, unknown>): Ask | null {
   const center = cleanCenter(body.center);
   if (!center) return null;
-  const { likes = [], bans = [], words } = cleanIntent(body);
+  const { likes = [], bans = [], words, has } = cleanIntent(body);
   return {
     center,
     range: isRange(body.range) ? body.range : "drive10",
@@ -117,6 +118,7 @@ function cleanAsk(body: Record<string, unknown>): Ask | null {
     likes,
     bans,
     words,
+    has,
     limits: body.limits,
     lang: body.lang === "en" ? "en" : "zh",
     name: typeof body.name === "string" ? body.name : undefined,
@@ -147,7 +149,7 @@ export default {
     if (path === "/auth/logout" && req.method === "POST") return logout(req);
 
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
+    if (parts[0] !== "api") return fileOf(env.ASSETS, req);
     // The guard at the door: before a table is woken, or a code tried.
     const net = doorOf(req);
     if (!(await mayPass(env.ASKS, net))) return tooFast();
@@ -195,9 +197,10 @@ async function answer(req: Request, env: Env, url: URL, parts: string[]): Promis
       return json({ ok: true });
     }
     if (parts[2] === "last" && req.method === "POST") {
-      const body = ((await smallBody(req)) ?? {}) as { code?: string; name?: string };
+      const body = ((await smallBody(req)) ?? {}) as { code?: string; name?: string; meal?: unknown };
       if (typeof body.name !== "string" || !/^\d{4}$/.test(body.code ?? "")) return json({ error: "bad" }, 400);
-      await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now() });
+      const meal = cleanAt(body.meal, Date.now()) ?? undefined;
+      await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now(), ...(meal ? { meal } : {}) });
       return json({ ok: true });
     }
   }
@@ -515,8 +518,8 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
-/** The last table someone went to, to ask how it was. */
-type Last = { code: string; name: string; at: number; rated?: boolean };
+/** The last table someone decided at, to ask how it was; `meal`: when they eat, if that was planned. */
+type Last = { code: string; name: string; at: number; meal?: number; rated?: boolean };
 
 /** One logged-in person: their diet card, last table and today's count. */
 export class UserDO extends DurableObject<Env> {

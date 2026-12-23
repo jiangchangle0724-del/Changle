@@ -69,9 +69,10 @@ export function confetti(canvas: HTMLCanvasElement | null, opts: ConfettiOpts = 
   const step = (t: number) => {
     const k = Math.min(3, (t - last) / 16.67);
     last = t;
-    ctx.clearRect(0, 0, w, h);
+    // (it may have grown since the first handful)
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     const g = 0.42 * dpr * k;
-    state.bits = state.bits.filter((b) => b.y < h + 40 * dpr && b.life < 600);
+    state.bits = state.bits.filter((b) => b.y < canvas.height + 40 * dpr && b.life < 600);
     for (const b of state.bits) {
       b.life += k;
       b.vx *= Math.pow(0.985, k);
@@ -92,7 +93,7 @@ export function confetti(canvas: HTMLCanvasElement | null, opts: ConfettiOpts = 
     if (state.bits.length) state.raf = requestAnimationFrame(step);
     else {
       state.raf = 0;
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   };
   state.raf = requestAnimationFrame(step);

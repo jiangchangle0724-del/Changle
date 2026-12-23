@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
-import { Tick } from "../../lib/tick";
-import { REACTIONS } from "../../shared/protocol";
-import type { Hat } from "../../shared/looks";
+import { afterTap, Tick } from "../../lib/tick";
+import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { Art } from "../../ui/Art";
 import { useReactionLabel } from "../reactions";
 import { useRoom } from "../RoomContext";
-import { Guest } from "./Guest";
+import { Sitter } from "./Sitter";
 
-/** Things to shout across the table: your own 团子 in the corner; tap it and they line up beside it, and stay while you use them. */
-export function Emotes({ c, hat }: { c: number; hat?: Hat }) {
+/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. `onFire`: 放烟花, above them. */
+export function Emotes({ seat, onFire }: { seat: SeatView; onFire?: () => void }) {
   const { act } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
@@ -45,9 +45,27 @@ export function Emotes({ c, hat }: { c: number; hat?: Hat }) {
             <Tick />
           </button>
         ))}
+        {onFire && (
+          <button
+            type="button"
+            className="emote emote-fire"
+            style={{ ["--i" as string]: REACTIONS.length + 1 }}
+            onClick={() => {
+              haptic(8);
+              afterTap(() => {
+                setOpen(false);
+                onFire();
+              });
+            }}
+          >
+            <Art name="rocket" />
+            {lang === "zh" ? "放烟花" : "Fireworks"}
+            <Tick />
+          </button>
+        )}
       </div>
       <button type="button" className="corner-btn emotes-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Guest c={c} hat={hat} mood={open ? "happy" : "idle"} />
+        <Sitter seat={seat} mood={open ? "happy" : "idle"} />
         <span>{lang === "zh" ? "喊一声" : "Shout"}</span>
         <Tick />
       </button>

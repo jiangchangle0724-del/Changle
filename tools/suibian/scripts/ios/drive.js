@@ -21,7 +21,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   const q = (s) => document.querySelector(s);
-  const there = async (s, ms = 15000) => {
+  const there = async (s, ms = 60000) => {
     for (const end = performance.now() + ms; performance.now() < end; await wait(20)) if (q(s)) return q(s);
     throw new Error(`no ${s} on ${location.pathname}, ${document.body.className} ${q("main")?.className}`);
   };
@@ -68,11 +68,18 @@
       });
       await measure("想去", async () => (tap(".place .approve"), await wait(700)));
       if (q(".others-show")) await measure("unfold the rest", async () => (tap(".others-show"), await wait(1000)));
-      await measure("scroll", async () => {
-        const from = scrollY;
-        const to = document.documentElement.scrollHeight - innerHeight;
-        for (let i = 1; i <= 90; i++) {
-          scrollTo(0, from + ((to - from) * i) / 90);
+      // As fast as a thumb goes: 55 px a frame, down the list and back up it.
+      await wait(800);
+      scrollTo(0, 0);
+      await measure("scroll down", async () => {
+        for (let i = 1; i <= 70; i++) {
+          scrollTo(0, i * 55);
+          await frame();
+        }
+      });
+      await measure("scroll back up", async () => {
+        for (let i = 69; i >= 0; i--) {
+          scrollTo(0, i * 55);
           await frame();
         }
       });
@@ -107,11 +114,12 @@
     }
     await measure("a table for friends", async () => {
       tap(".start");
-      await there(".diet-none");
+      await there(".diet-none, .dock .btn");
       await wait(900);
     });
     await measure("round 1", async () => {
-      tap(".diet-none");
+      // (asked only once: not on the rounds after the first)
+      q(".diet-none")?.click();
       await wait(500);
       [...document.querySelectorAll(".dock .btn")].find((b) => /开始|go/i.test(b.textContent)).click();
       await there(".moods");

@@ -7,6 +7,15 @@ import { has, t } from "./i18n";
 import { api, type Conn, type Status } from "./net";
 import { slide } from "./motion";
 
+/** The last table someone decided at, and when they eat if that was planned. */
+export interface LastMeal {
+  code: string;
+  name: string;
+  at: number;
+  meal?: number;
+  rated?: boolean;
+}
+
 /** Who is logged in on this phone, from GET /api/me. */
 export interface Me {
   /** `via`: with a changle.ca account, or with Google here. */
@@ -19,7 +28,7 @@ export interface Me {
   ai?: boolean;
   card: Limits | null;
   /** The last table, to ask how it was. */
-  last: { code: string; name: string; at: number; rated?: boolean } | null;
+  last: LastMeal | null;
 }
 
 export interface AppState {

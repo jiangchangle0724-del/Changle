@@ -46,6 +46,8 @@ document.addEventListener(
   },
   true,
 );
+// (with a mouse, a row that slides sideways has an arrow at its ends: T99)
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 const parts = partsOf(location.pathname);
 const buyer = parts[0] !== "my" && parts[0] !== "sell" && parts[0] !== "hall";
 
@@ -197,7 +199,10 @@ function drawable(url: URL) {
 function Page({ path, query }: { path: string; query: URLSearchParams }) {
   const [, id, item] = partsOf(path);
   const page = route(path);
+  // (beside its own settings, a shop's page is nobody's visit: ui/Mirror.tsx)
+  const mirrored = query.has("mirror") && parent !== window;
   useLayoutEffect(() => {
+    if (mirrored) return;
     if (page === "shop") track({ kind: "view", page, shop: id });
     else if (page === "home" || page === "order" || page === "privacy") track({ kind: "view", page });
     else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
@@ -212,14 +217,14 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
     case "good": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
     case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />} />;
-    case "shop": return <LazyShop render={({ ShopView }) => <ShopView slug={id} previewing={query.has("preview")} />} />;
+    case "shop": return <LazyShop render={({ ShopView }) => <ShopView slug={id} previewing={query.has("preview")} mirrored={mirrored} />} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
-    case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} />} />;
+    case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} asked={query.get("review") === "1"} />} />;
     case "line": return <LazyLine render={({ LineView }) => <LineView slug={id} query={query} />} />;
     case "number": return <LazyLine render={({ NumberView }) => <NumberView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} />} />;
     case "ask": return <LazyCustom render={({ CustomView }) => <CustomView slug={id} query={query} />} />;
     case "table": return <LazyTable render={({ TableView }) => <TableView slug={id} spot={item} />} />;
-    case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} />} />;
+    case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} asked={query.get("review") === "1"} />} />;
     default: return <NotFound />;
   }
 }

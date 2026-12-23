@@ -84,7 +84,7 @@ export function Report({ slug }: { slug: string }) {
   const floor = page?.floor && page.floor.total.n + page.floor.before.n > 0 ? page.floor : null;
 
   return (
-    <div class="page page-grouped">
+    <div class="page page-grouped page-wide">
       <header class="bar">
         <BackLink or={`${BASE}/my/shop`} />
       </header>
@@ -115,6 +115,8 @@ export function Report({ slug }: { slug: string }) {
         </div>
       ) : (
         <>
+          <div class="beside">
+          <div>
           <section class="panel rep-top">
             <span class="field-label">{t(SPAN_WORDS[by])}</span>
             <Total value={report.total.sales} said={money} />
@@ -146,7 +148,8 @@ export function Report({ slug }: { slug: string }) {
               {t("reportExport")}
             </button>
           </section>
-
+          </div>
+          <div>
           <section class="panel">
             <h2 class="panel-title">{t("reportGoods")}</h2>
             {page.goods.length === 0 ? (
@@ -172,6 +175,8 @@ export function Report({ slug }: { slug: string }) {
           </section>
 
           <Sources sources={page.sources} />
+          </div>
+          </div>
           {floor && <FloorPart floor={floor} by={by} name={page.name} now={page.now} />}
         </>
       )}
@@ -190,7 +195,8 @@ function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales;
   const periods = floor.periods.map(({ day, n, amount }) => ({ day, orders: n, sales: priced ? amount : n }));
   const most = Math.max(1, ...kinds.map((kind) => (priced ? kind.amount : kind.minutes)));
   return (
-    <>
+    <div class="beside">
+    <div>
       <section class="panel rep-top" aria-labelledby={alone ? undefined : "rep-floor"}>
         {alone ? (
           <span class="field-label">{t(SPAN_WORDS[by])}</span>
@@ -222,6 +228,11 @@ function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales;
 
       <section class="panel">
         <Chart periods={periods} by={by} picked={picked ?? periods.length - 1} onPick={setPicked} said={(one) => (priced ? [money(one.sales), timesText(unit, one.orders)] : [timesText(unit, one.orders), ""])} />
+      </section>
+      <Hours hours={hours} />
+    </div>
+    <div>
+      <section class="panel">
         <ol class="rep-goods">
           {kinds.map((kind) => (
             <li key={kind.what} style={{ "--w": (priced ? kind.amount : kind.minutes) / most }}>
@@ -252,9 +263,8 @@ function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales;
           {t("reportExport")}
         </button>
       </section>
-
-      <Hours hours={hours} />
-    </>
+    </div>
+    </div>
   );
 }
 

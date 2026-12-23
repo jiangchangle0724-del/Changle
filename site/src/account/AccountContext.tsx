@@ -1,22 +1,25 @@
 import type { Membership } from "../shared/member";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { API, SERVER } from "../config";
-import { api, sessionToken, setSessionToken, siteNotice } from "../lib/api";
+import { API } from "../config";
+import { api, sessionToken, setSessionToken } from "../lib/api";
 import type { Choices } from "../shared/draw";
+import type { Toy } from "../shared/toy";
 import type { Age } from "../shared/profile";
 
 export type Gender = "female" | "male" | "nonbinary" | "private";
 /** `figure`: their face is an AI-drawn anime figure (at /figure/:id), not a photo or a letter. */
 /** `frame`: a reward frame round their face ("gold": a game they wished for went live). `member`: a running membership (docs/membership.md). */
-export type PublicUser = { id: string; name: string; city: string; gender: Gender; bio: string; av: number; ac: number; handle: string; since: number; figure?: boolean; frame?: string; member?: boolean };
+export type PublicUser = { id: string; name: string; city: string; gender: Gender; bio: string; av: number; ac: number; handle: string; since: number; figure?: boolean; frame?: string; member?: boolean; /** their 公仔, when it's the face they show (shared/toy.ts) */ toy?: Toy };
 /** `hasFigure`: you have a drawn figure (kept while a photo shows); `choices`: what you picked for it. `owner`: the account is the site's owner's; `master`: and his rights are open on this phone (once he has a key, only after using it: AdminSecurity.tsx). */
-export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; owner?: boolean; master?: boolean; hasFigure?: boolean; choices?: Choices | null; cut?: boolean; perks?: string[]; /** one of their wishes came true and they haven't been told (PerkNews.tsx) */ wish?: { id: number; text: string; zh?: string; en?: string; made?: string }; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null; /** a deletion waiting its 7 days (an account that has used MoneyLens): when */ deletePending?: { at: number } | null; /** deleting this account waits 7 days (it has used MoneyLens) */ deleteWaits?: boolean; /** a band, or "" from before it was asked (src/shared/profile.ts) */ age?: Age | ""; /** "03-07", or "" */ birthday?: string; /** its month's free membership: to take, taken this year, or from next year (told only lately) */ birthdayGift?: "ready" | "had" | "wait" | null };
+export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; owner?: boolean; master?: boolean; hasFigure?: boolean; /** may have AI drawings made (a member's: worker/hub.ts, mayDraw) */ draws?: boolean; choices?: Choices | null; /** which of your faces shows (your toy is in `toy` whichever it is) */ face?: "toy" | "anime" | "photo" | "none"; /** there's a picture of your toy at a table (shared/seat.ts); false: draw one */ seated?: boolean; /** the version of what stands for you on the games' stages and at a table, as a seat has it */ fg?: number; cut?: boolean; perks?: string[]; /** one of their wishes came true and they haven't been told (PerkNews.tsx) */ wish?: { id: number; text: string; zh?: string; en?: string; made?: string }; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null; /** a deletion waiting its 7 days (an account that has used MoneyLens): when */ deletePending?: { at: number } | null; /** deleting this account waits 7 days (it has used MoneyLens) */ deleteWaits?: boolean; /** a band, or "" from before it was asked (src/shared/profile.ts) */ age?: Age | ""; /** "03-07", or "" */ birthday?: string; /** its month's free membership: to take, taken this year, or from next year (told only lately) */ birthdayGift?: "ready" | "had" | "wait" | null };
 /** The site's owner, whether or not his rights are open on this phone. (`master` alone: from a rooms server before Dec 22, 2026.) */
 export const isOwner = (me: SelfUser | null | undefined) => !!(me?.owner || me?.master);
 export type ChatMsg = { id: number; from: string; body: string; at: number; read: boolean };
 
+/** A message as it arrives. `who`: with a call over to a table (shared/calls.ts), whose it is. */
+export type Ring = { t: "msg"; with: string; msg: ChatMsg; who?: PublicUser };
 export type LiveEvent =
-  | { t: "msg"; with: string; msg: ChatMsg }
+  | Ring
   | { t: "friends" }
   | { t: "unread"; n: number }
   | { t: "hello"; unread: number; requests?: number; paused?: boolean }
@@ -188,89 +191,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  // one live socket while signed in: chat messages and friend requests arrive as they happen
+  // one live line while signed in: chat messages and friend requests arrive as they happen (account/live.ts,
+  // a file of its own: guests never need it, and nobody does before the page is there)
   useEffect(() => {
     if (status !== "in") return;
-    let ws: WebSocket | null = null;
-    let dead = false;
-    let tries = 0;
-    let ping = 0;
-    let retry = 0;
-    const open = () => {
-      if (dead || !sessionToken()) return;
-      // (the session goes as a second protocol name, not in the address: addresses are written down in logs)
-      try {
-        ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/api/live`, ["changle", sessionToken()]);
-      } catch {
-        schedule();
-        return;
-      }
-      ws.onopen = () => {
-        tries = 0;
-        ping = window.setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25_000);
-      };
-      ws.onmessage = (ev) => {
-        if (typeof ev.data !== "string" || ev.data === "pong") return;
-        let e: LiveEvent;
-        try {
-          e = JSON.parse(ev.data);
-        } catch {
-          return;
-        }
-        if (e.t === "hello") {
-          setUnread(e.unread);
-          setRequests(e.requests ?? 0);
-          if (e.paused) siteNotice("paused");
-        }
-        if (e.t === "paused") siteNotice(e.on ? "paused" : "open");
-        if (e.t === "banned") siteNotice("banned");
-        if (e.t === "friends")
-          void api<{ incoming: unknown[] }>("/friends").then(
-            (d) => setRequests(d.incoming.length),
-            () => {},
-          );
-        if (e.t === "unread") setUnread(e.n);
-        // a reward: fetch the profile again (the frame, the outfits)
-        if (e.t === "perk" || e.t === "me") void refresh();
-        if (e.t === "msg" && e.msg.from !== me?.id) setUnread((n) => n + 1);
-        for (const fn of fns.current) fn(e);
-      };
-      ws.onclose = (ev) => {
-        window.clearInterval(ping);
-        // 4003 the account was deleted, 4005 banned, 4006 the owner signed this person out
-        if (ev.code === 4003 || ev.code === 4005 || ev.code === 4006) {
-          if (ev.code === 4005) siteNotice("banned");
-          dropLocal();
-          return;
-        }
-        schedule();
-      };
-    };
-    const schedule = () => {
-      if (dead) return;
-      tries++;
-      retry = window.setTimeout(open, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5)));
-    };
-    const vis = () => {
-      if (document.visibilityState === "visible" && (!ws || ws.readyState > 1)) {
-        window.clearTimeout(retry);
-        open();
-      }
-    };
-    open();
-    document.addEventListener("visibilitychange", vis);
+    let gone = false;
+    let hangUp: (() => void) | undefined;
+    const start = () =>
+      void import("./live").then(
+        (m) => {
+          if (!gone && !hangUp) hangUp = m.listen({ mine: me?.id, setUnread, setRequests, refresh, dropLocal, tell: (e) => fns.current.forEach((fn) => fn(e)) });
+        },
+        () => {}, // (offline: the page works without it, and it's asked for again once there's a network)
+      );
+    start();
+    window.addEventListener("online", start);
     return () => {
-      dead = true;
-      window.clearTimeout(retry);
-      window.clearInterval(ping);
-      document.removeEventListener("visibilitychange", vis);
-      try {
-        ws?.close();
-      } catch {
-        /* fine */
-      }
+      gone = true;
+      window.removeEventListener("online", start);
+      hangUp?.();
     };
-    // the socket belongs to the session, not to profile edits
+    // the line belongs to the session, not to profile edits
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, me?.id]);
 

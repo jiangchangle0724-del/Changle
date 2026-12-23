@@ -3,7 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { reduced, setLight } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { Cinema } from "./Cinema";
+import { brushes, keep as makePicture } from "./keep";
 import type { LapProps } from "./LapEnd";
+import { holdStreet, streetWorks } from "./neon/ahead";
 import { streetPlan, type Street as Plan } from "./neon/plan";
 import { FULL_MS, lightsOn, ON_MS } from "./neon/show";
 import { DARK, Street } from "./neon/street";
@@ -11,11 +13,14 @@ import { PictureSheet, type Picture } from "./PictureSheet";
 import { resting, signsOf } from "./signs";
 import { drawSound } from "./sound";
 import { tuneOf } from "./tune";
+import { edges } from "./Wall";
 import "../../styles/draw-street.css";
 
 const GEL = "#ff5fa2";
 /** a sign coming on as it is walked past (ms) */
 const STRIKE_MS = 520;
+/** nobody has touched the street for so long (ms): the rain lets up, and the phone has little to do until somebody does */
+const LEFT_MS = 60_000;
 
 const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -52,6 +57,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   /** the walk down the street at the beginning is over (or was cut short) */
   const arrived = useRef(false);
   const show = useRef({ on: false, t0: 0 });
+  /** the last time anything here moved for a finger */
+  const touched = useRef(0);
   const stopTune = useRef<(chord: boolean) => void>(() => {});
 
   const rows = awards.length;
@@ -68,23 +75,27 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   }, []);
 
   useLayoutEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.className = "dg-wall st-street";
-    canvas.setAttribute("aria-hidden", "true");
-    document.body.append(canvas);
+    const letGo = holdStreet();
     let s: Street;
     try {
-      s = new Street(canvas);
+      s = new Street(streetWorks());
     } catch {
-      canvas.remove();
+      letGo();
       latest.current.onFlat();
       return;
     }
+    const canvas = s.canvas;
+    canvas.className = "dg-wall st-street";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.append(canvas);
+    const noEdges = edges();
     street.current = s;
     if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
     const still = reduced();
     s.rain = still ? 0 : 1;
+    if (still) s.idle = 0;
     s.show = still ? 1 : 0;
+    let then = performance.now();
     own.current = latest.current.signs.map(() => ({ is: still ? "on" : "dark", t0: 0 }));
 
     s.tick = (now) => {
@@ -92,6 +103,12 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       const el = walk.current;
       if (!p || !el) return false;
       let moving = false;
+      if (!still) {
+        const left = arrived.current && now - Math.max(touched.current, show.current.t0) > LEFT_MS;
+        s.rain = clamp(s.rain + Math.min(200, now - then) / (left ? -6000 : 1500));
+        s.idle = s.rain > 0 ? 31 : 120;
+        then = now;
+      }
       const going = pan.current;
       if (going) {
         const f = clamp((now - going.t0) / going.ms);
@@ -158,7 +175,10 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       return moving;
     };
 
-    const awake = () => s.wake(400);
+    const awake = () => {
+      touched.current = performance.now();
+      s.wake(400);
+    };
     const el = walk.current;
     el?.addEventListener("scroll", awake, { passive: true });
     const seen = () => document.visibilityState === "visible" && s.wake();
@@ -178,7 +198,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
       s.destroy();
-      canvas.remove();
+      noEdges();
+      letGo();
       street.current = null;
     };
     // (the street is put up once; what hangs on it follows below)
@@ -195,7 +216,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       const box = el.getBoundingClientRect();
       const under = foot.current!.getBoundingClientRect();
       if (c.width < 2 || under.top - box.top < 80) return;
-      const p = streetPlan(latest.current.signs.length, { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(box.top - c.top), foot: Math.round(under.top - c.top), rows });
+      const p = streetPlan(latest.current.signs.length, { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(box.top - c.top), foot: Math.round(under.top - c.top), rows, wordy: !zh });
       const was = planRef.current;
       planRef.current = p;
       s.resize(c.width, c.height);
@@ -211,16 +232,20 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     };
     fit();
     void document.fonts?.ready.then(() => street.current?.letters());
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(() => {
+      fit();
+      s.settle();
+    });
     ro.observe(s.canvas);
     ro.observe(foot.current);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [signs, rows]);
+  }, [signs, rows, zh]);
 
   // the walk down the street, from its far end to the cinema
+  // (before anything is shown: the first picture is the far end already)
   const began = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = walk.current;
     const s = street.current;
     if (!plan || began.current || !el || !s) return;
@@ -241,8 +266,12 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     s.wake();
   }, [plan, arrive]);
 
+  // under the picture to keep, it stands still
+  useEffect(() => street.current?.stop(!!picture), [picture]);
+
   /** A finger on the street: it is theirs from here on. */
   const take = () => {
+    touched.current = performance.now();
     if (pan.current) {
       pan.current = null;
       walk.current?.classList.remove("is-led");
@@ -259,6 +288,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     const el = walk.current;
     const s = street.current;
     if (!p || !el || !s) return;
+    touched.current = performance.now();
     const to = p.stops[clamp(i, 0, p.stops.length - 1)];
     if (reduced() || Math.abs(to - el.scrollLeft) < 2) {
       el.scrollLeft = to;
@@ -282,7 +312,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       return;
     }
     stopTune.current = drawSound.tune(tuneOf(lines));
-    own.current[i] = { is: "run", t0: performance.now() };
+    touched.current = performance.now();
+    own.current[i] = { is: "run", t0: touched.current };
     setLight(signs[i].color, 0.4);
     street.current?.wake();
   };
@@ -319,7 +350,25 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   const seen = at > 0 ? pieces[at - 1] : null;
   const names = (list: string[]) => list.join(zh ? "、" : ", ");
   const by = (p: LapProps["pieces"][number]) => (zh ? `${p.by} 画` : `by ${p.by}`);
-  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const pictureOf = (what: Picture["what"]): Picture => ({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const keep = (what: Picture["what"]) => setPicture(pictureOf(what));
+
+  // the picture of the street is made before anyone asks for it: the walk is over, no finger has been down for a
+  // while, nothing but the rain moves. (Not in the checks' browsers, which draw without a graphics chip)
+  const ahead = useRef(() => {});
+  ahead.current = () => void makePicture(pictureOf("street")).catch(() => {});
+  useEffect(() => void brushes().catch(() => {}), []);
+  useEffect(() => {
+    if (navigator.webdriver) return;
+    const t = window.setInterval(() => {
+      const now = performance.now();
+      if (!arrived.current || pan.current || picture || document.visibilityState !== "visible") return;
+      if (now - Math.max(touched.current, show.current.t0) < 1600 || own.current.some((o) => o.is === "strike" || o.is === "run")) return;
+      window.clearInterval(t);
+      ahead.current();
+    }, 240);
+    return () => window.clearInterval(t);
+  }, [signs, picture]);
 
   return (
     <div ref={root} className="dg st" data-at={at}>

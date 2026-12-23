@@ -46,7 +46,8 @@ def main():
     st, e = draw(wisher, "gala")
     check(st == 200, f"now they can draw in a limited outfit ({st} {e})")
     other = wc.account(f"other.{tag}@example.com", "Oz")
-    check(draw(other, "royal") == (403, "locked"), "for everyone else they stay locked")
+    call("POST", "/admin/members", owner, {"email": f"other.{tag}@example.com", "months": 1})
+    check(draw(other, "royal") == (403, "locked"), "for everyone else they stay locked, members too")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(args=wc.GL)

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ACTIVITIES, activityTitle } from "../../engine";
 import type { Activity } from "../../engine";
 import { t } from "../i18n";
+import { seen } from "../carry";
 import { letGo, traced, type Trace } from "../letgo";
 import { still, useLang } from "./common";
 import { Plate } from "./Plate";
@@ -18,8 +19,8 @@ const APART = 1.13;
 const STIFF = 150;
 const DAMP = 20;
 
-/** `at`: the dish in front. `onPick`: a dish came to the front under someone's hand; `tapped` when it was the one in front already and was tapped, or brought there by a tap. */
-export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activity, tapped: boolean) => void }) {
+/** `at`: the dish in front; `lift`: it's being picked up, to go to the gathering's own page. `onPick`: a dish came to the front under someone's hand; `tapped` when it was the one in front already and was tapped, or brought there by a tap. */
+export function Wheel({ at, onPick, lift = false }: { at: Activity; onPick: (activity: Activity, tapped: boolean) => void; lift?: boolean }) {
   const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
   const dishes = useRef(new Map<number, HTMLElement>());
@@ -105,7 +106,9 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
   // the title says another kind of gathering now: its dish comes round, the short way
   useEffect(() => {
     if (ACTIVITIES[wrap(Math.round(pos.current))] === at && !frame.current) return;
-    if (byHand.current && ACTIVITIES[wrap(said.current)] === at) return;
+    // while a hand is turning it, or has just let go, what the title says is this table's own words coming
+    // back; on a slow phone they come back late, for a dish already gone by, and it doesn't turn back to that
+    if (byHand.current && (drag.current || frame.current)) return;
     byHand.current = false;
     const want = ACTIVITIES.indexOf(at);
     const now = Math.round(pos.current);
@@ -114,19 +117,23 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
   }, [at]);
 
   useLayoutEffect(place);
-  useEffect(() => {
-    // it comes in turning, once
-    if (!still()) {
+  // (before the page is first drawn: it isn't seen standing there and then thrown back)
+  useLayoutEffect(() => {
+    // it comes in turning, once; but for someone back from a gathering it has just grown out of that one's table
+    let there = true;
+    void seen.then((carried) => {
+      // (nor is it thrown back under a hand that was quicker)
+      if (carried || !there || byHand.current || drag.current || still()) return;
       pos.current -= 2.4;
       place();
       spin(ACTIVITIES.indexOf(at));
-    }
+    });
     const resized = () => {
       sized.current = null;
       place();
     };
     addEventListener("resize", resized);
-    return () => (removeEventListener("resize", resized), cancelAnimationFrame(frame.current));
+    return () => ((there = false), removeEventListener("resize", resized), cancelAnimationFrame(frame.current));
   }, []);
 
   /** The angle of a point round the table's middle, 0 at its near edge's top. */
@@ -179,6 +186,7 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
   return (
     <div
       class="wheel"
+      data-lift={lift ? "" : undefined}
       ref={box}
       role="group"
       aria-label={t("wheelLabel")}

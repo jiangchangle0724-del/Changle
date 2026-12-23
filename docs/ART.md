@@ -11,6 +11,8 @@
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱）`star`（戴墨镜唱歌的星星），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
+- 题卡用的（`site/scripts/art/cards.py`，我从来没有先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`cozy`（日常：抱枕头的团子）
+  `abroad`（海外：贴枫叶的行李箱）`desk`（职场校园：转圈眼的笔记本）`pencil`（自己出题）`oracle`（AI 出题）`count-1` `count-2` `count-3`（数到三的手套）。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
@@ -26,6 +28,11 @@
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `deck/`：猜歌名的唱片机，从正上方看（`site/scripts/art/deck.py`）：`base`（转盘、金边、一圈灯泡，亮不亮由网页画）、`vinyl`
+  （一张唱片，反光不转，网页只转中间的标签）、`arm`（唱臂，从转轴垂下来，网页来摆）。`python deck.py`，小样加 `--draft`。
+- `record/` 和 `label/`：猜歌名每张唱片的玩具，封套上一张大的（480）、唱片标签上一张小的（200），`site/scripts/art/records.py`：
+  `python records.py ktv`，不写名字就全部。加一张唱片：在那里画一个，再到 `site/src/data/records.ts` 登记。
+  它卡片上的三张图和分享图（`public/og/name-that-tune.png`）：先 `tune_shots.py` 拍游戏，再 `how_tune.py` 把画面、封套和人放进 3D 里画。
 - `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
   `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`
   `flap-out` `flap-in` 加火漆 `seal`（卡片夹在中间，真的能拉出来），领奖台 `podium` 和灯圈 `halo-0` `halo-1`，台下扔的 `tomato` `splat`
@@ -35,9 +42,13 @@
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`、联机桌的桌号牌 `sign`。
-- `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）：`city`（窗外的温哥华夜景：狮门桥、加拿大广场、
-  Harbour Centre、BC Place、科学世界、北岸的山和松鸡山的滑雪道灯，`tv_city.py`）、`room`（卡座、落地窗、地板、窗帘，窗户是透的，
-  `tv_room.py`）、`gel`（灯带照亮的地方，一张模子，网页灌上这个游戏的颜色）、`soft`（整间房虚化，垫在游戏画面后面）、`lantern` 加
+- `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）。窗外的温哥华画了三遍，天空都是透的：`city-night`
+  `city-dusk` `city-day`（狮门桥、加拿大广场、Harbour Centre、BC Place、科学世界、北岸的山，`tv_city.py`），天色由网页按太阳的高度上
+  （`tv/daylight.ts`）；`city` 是带天空的夜景（放烟花用）。房间也是三种光：`room`（夜里）、`room-dusk`、`room-day`（卡座、落地窗、地板、
+  窗帘，窗户是透的，`tv_room.py`）。天气用的：`front`（山前面的一切，一张模子，云从山和楼之间过）、`mist`（每一点离得多远，雾和雨按它盖，
+  `tv_masks.py`）、`clouds-*`（三朵泥塑的云）和 `bank-*`（阴天的云层，`tv_clouds.py`，用一盏白灯画一次，三种颜色是打包时上的）、`stars`、
+  `grain`（细颗粒，电视上天空的渐变才没有一道一道）、`plane`（白天进港的水上飞机，`tv_plane.py`）。其余：`gel`（灯带照亮的地方，一张
+  模子，网页灌上这个游戏的颜色）、`soft`（整间房虚化，垫在游戏画面后面）和 `soft-dusk` `soft-day`（图没到之前垫着）、`lantern` 加
   `lantern-glow`（灯笼和它的光）、`step-gold` `step-silver` `step-bronze` 加 `step-light`（领奖台，`tv_props.py`）。房间是照着网页那张桌子
   画的：`tv_room.py` 的 `HUB`、`U` 和 `tv/tv-lobby.css` 里桌子的位置是同一组数，动一边另一边要重画。
 - `euchre/`：尤克牌的牌桌（`site/scripts/art/euchre.py`）：桌子 `table`，四个电脑玩家 `bot/mochi-front-happy` 这样的名字（麻薯、芝麻、芒果、
@@ -46,6 +57,11 @@
   三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
   `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
+- `tv/set`：一台电视，屏幕那块留空，网页往里放东西（`site/scripts/art/telly.py`，屏幕在图里的位置它会打印出来，网页的在 `online/table/tv-set.css`）；
+  `tv/lobby-zh` `tv/lobby-en` 是空着的大屏真的样子（`site/scripts/tv_set_shots.py`）。组件是 `online/table/TvSet.tsx`。
+- `cny/`：春节页的唐人街（`site/scripts/art/cny.py`，不照着片打街那座牌楼描，是我们自己的）：`street` 是牌楼和两边的老楼（2160 × 1080，天空透明，烟花能放在屋顶后面；
+  牌楼占中间 45% 宽，路面在底下 13.5%），`cracker` 是一个鞭炮的四个面，`packet` 是飘下来的红包的四个姿势，`open` 是打开的红包（600 × 660，卡片和红纸空着，网页把字写上去）。
+  怎么晃、怎么炸在 `src/season/crackers.ts`。牌楼整张要画 10 分钟，先用 `--draft` 看。
 - 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
@@ -56,10 +72,16 @@
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
   抓紧了的三张和它的分享图（`public/og/hang-on.jpg`）是游戏自己的画面，照验收用的回放摆好了拍（`games/hang-on/scripts/pictures.mjs`，2026-12-22）。
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
-- `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
+  我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
+  戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
+  额头便利贴的三张和它的分享图（`public/og/post-it.png`）是游戏自己的团子、便利贴和马克笔摆的（`scripts/art/postit_how.py`，舞台在 `postit_stage.tsx`，二十秒，2026-12-22）。宽卡片（电脑、横屏手机）只露出图中间三分之二的高度，要紧的东西放在里面。
+- `prop/` 里一本正经的东西（`scripts/art/serious.py`；名字带 `-big` 的两个占满一部手机的屏幕，所以画成 1200）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
+- 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。
+- 网站自己的图标（手机桌面、浏览器标签）：`scripts/art/icon.py` 画，转桌上笑着歪头的骰子团子，图在 `public/icons/`；标签上那个太小，另有平面的 `public/favicon.svg`。
+  手机按地址记图标，换图要换文件名（现在是 `-v2`），`index.html` 和两份 `public/manifest*.webmanifest` 一起改。安卓安装时给人看的三张图是 `scripts/install_shots.mjs` 拍的。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
-  `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
+  `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个；同一天命运转盘的小转盘也重画了，跟游戏里转的那个一模一样，模型在 `models.py` 的 `wheel`，格子上的小玩具是 `wheel.py` 的），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，
   之后只能换文件名（2026-12-22 到此一游的卡片就这么坏过一次）。
 - 独立的小应用（/eat、/when……）同一个域名，直接写 `/art/v1/thumb/eat.webp` 就行。

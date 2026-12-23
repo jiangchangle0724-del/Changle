@@ -69,7 +69,12 @@ export function Sign({ main, second, under, className = "", onDown, late = 0 }: 
   // and down with the new one (the first one too)
   useLayoutEffect(() => {
     const el = board.current;
-    if (!el || reduced()) return;
+    if (!el) return;
+    if (reduced()) {
+      // (it is simply there; what is heard with it still is)
+      const t = window.setTimeout(() => down.current?.(), 0);
+      return () => window.clearTimeout(t);
+    }
     run.current?.kill();
     run.current = gsap
       .timeline({ delay: wait.current, onStart: () => down.current?.() })
@@ -94,7 +99,11 @@ export function Sign({ main, second, under, className = "", onDown, late = 0 }: 
           <span className="aw-sign-main">
             <Broken>{shown.main}</Broken>
           </span>
-          {shown.second && shown.second !== shown.main && <span className="aw-sign-second">{shown.second}</span>}
+          {shown.second && shown.second !== shown.main && (
+            <span className="aw-sign-second">
+              <Broken>{shown.second}</Broken>
+            </span>
+          )}
         </div>
       </div>
       {under}

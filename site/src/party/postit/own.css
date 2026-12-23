@@ -27,7 +27,8 @@
   align-content: center;
 }
 .pi-own-wall > li:not(.pi-own-none) {
-  animation: pi-own-stick var(--dur-enter) var(--ease-out);
+  /* (--wait: a pad the AI has written comes down note by note) */
+  animation: pi-own-stick var(--dur-enter) var(--ease-out) var(--wait, 0ms) backwards;
 }
 .pi-own-wall > li:not(.pi-own-none):nth-child(3n + 1) {
   rotate: -2deg;
@@ -52,6 +53,18 @@
 }
 .pi-own-wall button:active {
   scale: 0.94;
+}
+/* face down, from a friend: nothing on it but that there is something under it */
+.pi-own-wall .is-down .pi-note-on {
+  opacity: 0.42;
+}
+.pi-own-wall .is-turned .pi-note {
+  animation: pi-own-turn var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-own-turn {
+  from {
+    transform: perspective(300px) rotateY(82deg);
+  }
 }
 .pi-own-none {
   grid-column: 1 / -1;
@@ -114,6 +127,84 @@
   background: var(--color-raised);
   color: var(--color-text-3);
 }
+/* ---- the other way to fill a pad: say a theme, and the AI writes it (padAi.ts) ---- */
+.pi-own-form {
+  display: flex;
+  gap: var(--space-2);
+}
+.pi-own-form > .field {
+  flex: 1;
+  min-width: 0;
+}
+.pi-own-way {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  color: var(--gel-lemon);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-own-way:active:not(:disabled) {
+  scale: 0.96;
+}
+.pi-own-way:disabled {
+  opacity: 0.5;
+}
+.pi-own-way svg {
+  width: 18px;
+  height: 18px;
+}
+/* themes to tap, in a line that runs on to the right */
+.pi-own-says.is-themes {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pi-own-says.is-themes > button {
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  background: none;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.pi-own-says.is-themes > button::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1) 0;
+  z-index: -1;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.pi-own-says.is-themes > [aria-pressed="true"] {
+  color: var(--on-gel);
+}
+.pi-own-says.is-themes > [aria-pressed="true"]::before {
+  background: var(--gel);
+}
+/* while it writes: blank notes, coming and going one after another */
+.pi-own-wall > li.pi-own-ghost:not(.pi-own-none) {
+  animation: pi-own-ghost 1.4s ease-in-out calc(var(--i) * 0.11s) infinite alternate backwards;
+}
+@keyframes pi-own-ghost {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+.pi-own.is-members {
+  gap: var(--space-4);
+}
+
 .pi-own-foot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -150,6 +241,15 @@
 .pi-own-row svg {
   width: 16px;
   height: 16px;
+}
+/* (on the narrowest phones the words alone, so they stay in one line with how many there are) */
+@media (max-width: 359px) {
+  .pi-own-row {
+    gap: var(--space-1);
+  }
+  .pi-own-row svg {
+    display: none;
+  }
 }
 
 /* ---- from a friend ---- */
@@ -223,6 +323,14 @@
   .pi-own-says {
     margin-block: 0;
   }
+  .pi-own.is-members {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .pi-own-foot > .ui-button-primary {
+    padding-inline: var(--space-3);
+    white-space: nowrap;
+  }
   .pi-gift {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -234,7 +342,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pi-own-wall > li,
+  .pi-own-wall > li:not(.pi-own-none),
+  .pi-own-wall > li.pi-own-ghost:not(.pi-own-none),
+  .pi-own-wall .is-turned .pi-note,
   .pi-gift-pad {
     animation: none;
   }

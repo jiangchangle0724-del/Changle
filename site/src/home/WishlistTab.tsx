@@ -1,8 +1,10 @@
 import { ArrowDownWideNarrow, ChevronRight, Dices, EyeOff, Share2, Vibrate, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { isOwner, useAccount } from "../account/AccountContext";
+import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
+import { Tick } from "../lib/tick";
 import { nyeNow, readdress } from "../router";
 import type { Wish } from "../shared/wish";
 import { useStore } from "../store";
@@ -10,6 +12,7 @@ import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { labels } from "../ui/labels";
 import { ToastProvider, useToast } from "../ui/Toast";
+import { Clauses } from "./wish/Clauses";
 import { Jar, type JarHandle } from "./wish/Jar";
 import type { JarStar } from "./wish/jar/stage";
 import { wishSfx } from "./wish/notes";
@@ -69,26 +72,37 @@ const askedFor = {
 /** what is being built first, then the most wanted; between equals a person's before one of ours, then the newest */
 const rank = (a: Wish, b: Wish) => Number(b.status === "planned") - Number(a.status === "planned") || b.votes - a.votes || Number(!!a.house) - Number(!!b.house) || b.at - a.at;
 
-/** The jar is at the top of the page: up there, so what happens in it is seen. */
-const toJar = () => {
-  if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
-};
+const until = (ok: () => boolean, ms: number) =>
+  new Promise<void>((done) => {
+    const end = performance.now() + ms;
+    const look = () => (ok() || performance.now() > end ? done() : requestAnimationFrame(look));
+    look();
+  });
 /**
- * The same as a sheet closes, at once, while it still covers the page. Closing a sheet is a step back in
- * the history (router.ts, useBackCloses), and the browser then puts the page back where it was: so again.
+ * The jar is at the top of the page: up there, so what happens in it is seen. Done when it is.
+ * `sheet`: one is closing. That is a step back in the history (router.ts, useBackCloses), and the browser then
+ * puts the page back where it was, an iPhone a quarter of a second later; so the page goes up after that. (Not
+ * before, under the sheet: on an iPhone the sheet lies in the page, and went with it for a moment.)
  */
-const toJarUnder = () => {
-  const up = () => window.scrollTo(0, 0);
-  const again = () => {
-    up();
-    requestAnimationFrame(() => {
-      up();
-      requestAnimationFrame(up);
-    });
-  };
-  up();
-  window.addEventListener("popstate", again, { once: true });
-  window.setTimeout(() => window.removeEventListener("popstate", again), 600);
+const toJar = async (sheet = false) => {
+  if (window.scrollY <= 24) return;
+  if (sheet) {
+    let back = 0;
+    const step = () => (back = performance.now());
+    window.addEventListener("popstate", step, { once: true });
+    await until(() => !!back && performance.now() - back > 260, 600);
+    window.removeEventListener("popstate", step);
+  }
+  // (a finger on the page goes where it wants)
+  let hand = false;
+  const mine = () => (hand = true);
+  const by = ["touchstart", "wheel"];
+  for (const t of by) window.addEventListener(t, mine, { passive: true });
+  for (let k = 0; k < 2 && window.scrollY > 1 && !hand; k++) {
+    window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+    await until(() => window.scrollY <= 1 || hand, 900);
+  }
+  for (const t of by) window.removeEventListener(t, mine);
 };
 
 const starOf = (w: Wish): JarStar => ({ id: w.id, paper: paper(w), big: 1 + Math.min(0.3, w.votes * 0.04), lit: Math.min(1, w.votes / 9), little: Math.min(5, Math.max(0, w.votes - 1)) });
@@ -123,8 +137,14 @@ function Wishes({ first }: { first?: number }) {
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const before = changes.current;
+      const get = () => fetchWishes(admin, signal);
       try {
-        const list = await fetchWishes(admin, signal);
+        // (asked twice before it says so: a server that is just being replaced answers a moment later)
+        const list = await get().catch(async (e) => {
+          if (signal?.aborted || now.current.length) throw e;
+          await new Promise((on) => setTimeout(on, 1200));
+          return get();
+        });
         if (signal?.aborted || (before !== changes.current && now.current.length)) return;
         setWishes(list);
         // (the order is set when the list arrives, not by a vote: a wish that jumped as you voted left a quick second tap on someone else's)
@@ -192,7 +212,7 @@ function Wishes({ first }: { first?: number }) {
     const w = now.current.find((x) => x.id === got);
     last.current = got;
     setAfter(null);
-    toJar();
+    void toJar();
     wishSfx.up(w ? paper(w) : 0);
     haptic(12);
   };
@@ -281,14 +301,17 @@ function Wishes({ first }: { first?: number }) {
   };
   const sent = async (r: { wish: Wish; same?: boolean }, from: { x: number; y: number }) => {
     setWriting(false);
-    toJarUnder();
     landing.current = { id: r.wish.id, same: r.same };
+    // the star goes to where the jar will be, and the page goes up after it
     const to = jar.current?.mouth();
-    if (to) await flyStar(paper(r.wish), from, to);
+    const down = window.scrollY > 24 ? window.scrollY : 0;
+    const up = toJar(true);
+    if (to) await flyStar(paper(r.wish), from, { ...to, y: to.y + down }, up);
+    else await up;
     changes.current++;
     // (one that was there already is lit, not dropped in again)
     const there = now.current.some((w) => w.id === r.wish.id);
-    if (!there) jar.current?.drop(starOf(r.wish), to);
+    if (!there) jar.current?.drop(starOf(r.wish), jar.current.mouth());
     setWishes((l) => (there ? (l ?? []).map((w) => (w.id === r.wish.id ? r.wish : w)) : [r.wish, ...(l ?? [])]));
     setOrder((o) => (o.includes(r.wish.id) ? o : [r.wish.id, ...o]));
     if (there) land();
@@ -404,7 +427,9 @@ function Wishes({ first }: { first?: number }) {
         <span className="star-pic" style={{ ["--n" as string]: paper(x) } as CSSProperties} aria-hidden="true" />
         <span className="wish-row-text">
           {/* (somebody's own words: the owner's word editor leaves them alone) */}
-          <span data-copy-off>{said(x, lang)}</span>
+          <span data-copy-off>
+            <Clauses>{said(x, lang)}</Clauses>
+          </span>
           <small>
             {x.status === "planned" && <b>{W.planned[lang]}</b>}
             {line}
@@ -460,9 +485,11 @@ function Wishes({ first }: { first?: number }) {
           >
             <Dices aria-hidden="true" />
             {W[w ? "next" : "shake"][lang]}
+            <Tick />
           </button>
           <button type="button" className="pick-start" onClick={write}>
             {W.wish[lang]}
+            <Tick />
           </button>
           {w ? (
             <button type="button" className="pick-side" onClick={() => share(w)}>
@@ -587,9 +614,13 @@ function Wishes({ first }: { first?: number }) {
         </button>
       </section>
 
-      <Suspense fallback={null}>
-        {writing !== undefined && <Compose open={writing} onClose={() => setWriting(false)} lang={lang} wishes={wishes ?? []} onWant={want} onSent={(r, from) => void sent(r, from)} />}
-        {detail !== undefined && (
+      {writing !== undefined && (
+        <LateSheet open={writing} onClose={() => setWriting(false)}>
+          <Compose open={writing} onClose={() => setWriting(false)} lang={lang} wishes={wishes ?? []} onWant={want} onSent={(r, from) => void sent(r, from)} />
+        </LateSheet>
+      )}
+      {detail !== undefined && (
+        <LateSheet open={detail !== null} onClose={() => setDetail(null)}>
           <WishSheet
             wish={byId(detail)}
             lang={lang}
@@ -603,29 +634,37 @@ function Wishes({ first }: { first?: number }) {
             onTakeOut={(x) => void remove(x)}
             onChanged={() => void load()}
           />
-        )}
-        {news && (
-          <TrueSheet
-            wish={news}
-            lang={lang}
-            onClose={() => {
-              patch(news.id, { news: undefined });
-              void seenNews(news.id).catch(() => {});
-            }}
-          >
-            <Button
-              tone="quiet"
-              block
-              onClick={() => {
-                openSignIn();
+        </LateSheet>
+      )}
+      {news && (
+        <ScreenGuard quiet>
+          <Suspense fallback={null}>
+            <TrueSheet
+              wish={news}
+              lang={lang}
+              onClose={() => {
+                patch(news.id, { news: undefined });
+                void seenNews(news.id).catch(() => {});
               }}
             >
-              {W.trueGift[lang]}
-            </Button>
-          </TrueSheet>
-        )}
-        {tip !== undefined && <TipSheet open={tip} onClose={() => setTip(false)} />}
-      </Suspense>
+              <Button
+                tone="quiet"
+                block
+                onClick={() => {
+                  openSignIn();
+                }}
+              >
+                {W.trueGift[lang]}
+              </Button>
+            </TrueSheet>
+          </Suspense>
+        </ScreenGuard>
+      )}
+      {tip !== undefined && (
+        <LateSheet open={tip} onClose={() => setTip(false)}>
+          <TipSheet open={tip} onClose={() => setTip(false)} />
+        </LateSheet>
+      )}
     </div>
   );
 }

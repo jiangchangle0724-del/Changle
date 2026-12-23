@@ -5,6 +5,7 @@ import { getLang, setLang, tr } from "./common";
 import { cover } from "./phone/pictures";
 import { festiveSeason } from "../shared/songs";
 import { themeOf } from "../shared/themes";
+import { source } from "./track";
 
 /** A phone or a tablet in the hand; else a laptop, or a TV's own browser. */
 const hand = matchMedia("(pointer: coarse)").matches;
@@ -14,6 +15,7 @@ const cast = season ? ["song-hao-yun-lai", "song-gong-xi-fa-cai", "song-bai-xin-
 /** Where they came from goes along (links from posters and codes carry it). */
 const from = new URLSearchParams(location.search).get("from");
 const to = (path: string) => (from ? `${path}?from=${encodeURIComponent(from)}` : path);
+source();
 
 function Start() {
   const t = themeOf(cast[1]!);

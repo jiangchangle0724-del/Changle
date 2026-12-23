@@ -3,17 +3,16 @@ Signing up and filling in a profile, for the browser checks here (they need the 
 DEV_SHOW_CODES=1, which puts the emailed code in by itself). Signing up asks for a name, an age and
 a gender (src/account/SignUpForm.tsx); a face, a city and the rest go in on /me afterwards.
 """
-import random
+
+import re
+
+ME = ".me-grid"  # 我的, signed in or not
 
 
 def code_in(page, base, email, shot=None):
-    """我的, the sheet, as far as the code: then they're in, or it asks who they are."""
-    page.goto(base + "me")
-    page.wait_for_selector(".me-out", timeout=15000)
-    if shot:
-        shot("me-out")
-    page.click(".me-out .btn")
-    page.wait_for_selector("#si-email")
+    """The sign-in page, as far as the code: then they're in (on 我的), or it asks who they are."""
+    page.goto(base + "signin?next=/me")
+    page.wait_for_selector("#si-email", timeout=15000)
     page.fill("#si-email", email)
     if shot:
         shot("signin-email")
@@ -23,7 +22,7 @@ def code_in(page, base, email, shot=None):
     if shot:
         shot("signin-code")
     page.click(".signin button[type=submit]")
-    page.wait_for_selector(".signup, .me-head .me-tags", timeout=10000)
+    page.wait_for_selector(f".signup, {ME}", timeout=15000)
 
 
 def who(page, name, gender=0, shot=None):
@@ -35,7 +34,7 @@ def who(page, name, gender=0, shot=None):
     groups.nth(0).locator(".chip").nth(2).click()
     groups.nth(1).locator(".chip").nth(gender).click()
     page.click(".signup button[type=submit]")
-    page.wait_for_selector(".me-head .me-tags", timeout=10000)
+    page.wait_for_selector(ME, timeout=15000)
 
 
 def sign_up(page, base, email, name, gender=0, shot=None):
@@ -43,28 +42,47 @@ def sign_up(page, base, email, name, gender=0, shot=None):
     who(page, name, gender, shot)
 
 
-def fill_in(page, base, city="Vancouver", bio="周末组局。", pic=None, draw=None):
-    """编辑资料, on /me. `pic`: a photo for the face; `draw`: does the avatar maker, once it's open."""
+def enter(page, base, email, name, gender=0):
+    """Signed in, whether or not the account was there before."""
+    code_in(page, base, email)
+    if page.locator(".signup").count():
+        who(page, name, gender)
+
+
+def edit(page, base):
+    """编辑资料, open on 我的."""
     page.goto(base + "me")
-    page.wait_for_selector(".me-head", timeout=10000)
-    page.click(".home-head-right .icon-btn")
-    page.wait_for_selector(".profile-form .pf-kind")
-    if pic:
-        page.set_input_files(".profile-form input[type=file]", files=[{"name": "me.png", "mimeType": "image/png", "buffer": pic}])
-        page.wait_for_selector(".pf-photo img", timeout=8000)
-    if draw:
-        page.click(".pf-kind button >> nth=0")
-        draw()
-        page.wait_for_selector(".pf-photo img.avatar", timeout=8000)
-    page.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-    page.fill("#pf-city", city)
-    page.fill("#pf-bio", bio)
-    page.click(".profile-form button[type=submit]")
-    page.wait_for_selector(".profile-form", state="detached", timeout=10000)
+    page.get_by_role("button", name="编辑资料", exact=True).click(timeout=15000)
+    page.wait_for_selector(".edit .fc-row")
 
 
-def online_sheet(page, base, game="rogue-thirteen"):
-    """The game's card, then 每人用自己的手机: the sheet that opens a table is up when this returns."""
-    page.goto(base + "g/" + game)
-    page.locator(".mode-btn").filter(has_text="自己的手机").or_(page.locator(".mode-btn").filter(has_text="their own phone")).first.click(timeout=15000)
-    page.wait_for_selector("#online-name")
+def keep_toy(page, base):
+    """The 公仔 waiting on 我的 for someone new: 就要它. It's their face from then on, at every table."""
+    page.goto(base + "me")
+    page.get_by_role("button", name="就要它", exact=True).click(timeout=60000)
+    page.wait_for_selector(".hero-foot .tag-code", timeout=60000)
+
+
+def open_table(page, base):
+    """A table of one's own, from the bar's 入座. Its code."""
+    page.goto(base)
+    page.locator(".dock-join").click(timeout=15000)
+    page.locator(".join-open").click(timeout=15000)
+    page.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}$"), timeout=15000)
+    page.wait_for_selector(".lobby [data-seat]", timeout=15000)
+    return page.url.split("/")[-1]
+
+
+def sit_down(page, base, code, name=None):
+    """At someone's table by its address: past the door, if it asks for a name."""
+    page.goto(f"{base}t/{code}")
+    page.wait_for_selector(".join-card, .lobby [data-seat]", timeout=15000)
+    if page.locator(".join-card").count():
+        if name:
+            page.fill(".join-card input", name)
+        page.click(".join-card button[type=submit]")
+    page.wait_for_selector(".lobby [data-seat]", timeout=15000)
+
+
+def seated(page, n):
+    page.wait_for_function(f"document.querySelectorAll('.lobby button.rt-seat[data-seat], .lobby [data-seat]').length === {n}", timeout=10000)

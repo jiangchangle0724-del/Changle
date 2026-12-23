@@ -53,7 +53,7 @@ async function game(browser: Browser, mode: "on" | "off" | "fail") {
 
 // Two cities, two ordinary stops and two corners. Use the SVG to locate the open patch of paper
 // just inside each label, including the page's tilt and turn, independently of the 3D camera.
-const spaces = { "Cape Town": 3, Mumbai: 13, Journey: 7, Postcard: 17, Immigration: 10, Lounge: 20 };
+const spaces = { Vancouver: 18, Mumbai: 13, Journey: 7, Postcard: 17, Immigration: 10, Lounge: 20 };
 /** The table at rest: the opening shot over, the view where a card coming up or going has moved it. (What
  * the page says and the picture drawn a frame later are only the same place then.) */
 const atRest = (page: Page) =>
@@ -68,8 +68,11 @@ const atRest = (page: Page) =>
     undefined,
     { polling: 100, timeout: 45_000 },
   );
-async function paper(page: Page) {
+/** `ours`: the space our traveler is on. It stands at 9 o'clock, and its head comes up over the paper of the
+ * few spaces after its own: those aren't looked at. */
+async function paper(page: Page, ours: number) {
   await atRest(page);
+  const clear = Object.fromEntries(Object.entries(spaces).filter(([, at]) => (at - ours + 40) % 40 === 0 || (at - ours + 40) % 40 > 4));
   const spots = await page.evaluate((spaces) => {
     const box = document.querySelector("canvas.world3d")!.getBoundingClientRect();
     const spots = Object.entries(spaces).map(([name, at]) => {
@@ -99,18 +102,19 @@ async function paper(page: Page) {
     delete w.__w3dSeen;
     w.__w3dLook = spots.map(({ x, y }) => [(x - box.left) / box.width, (y - box.top) / box.height]);
     return spots;
-  }, spaces);
+  }, clear);
   await page.waitForFunction(() => !!(window as Probes).__w3dSeen);
   const pixels = await page.evaluate(() => {
     delete (window as Probes).__w3dLook;
     return (window as Probes).__w3dSeen!;
   });
+  console.log(spots.map(({ name, rgb }, i) => `${name} ${Math.max(...rgb.map((c, j) => Math.abs(c - pixels[i][j])))}`).join(", "));
   for (const [i, { name, rgb }] of spots.entries()) {
     const pixel = pixels[i];
     expect(pixel[3], name).toBe(255);
     expect(Math.max(...rgb.map((c, j) => Math.abs(c - pixel[j]))), `${name}: ${pixel} vs ${rgb}`).toBeLessThanOrEqual(20);
   }
-  return spots.find((s) => s.name === "Mumbai")!;
+  return spots.find((s) => s.name === "Mumbai");
 }
 
 test("印刷棋盘：两次转角的底色，移动时的字向和页面写入，点城市打开详情", async ({ browser }) => {
@@ -124,7 +128,7 @@ test("印刷棋盘：两次转角的底色，移动时的字向和页面写入�
   expect(first.done).toBe(true);
   for (const k of ["styles", "load", "draw", "upload"] as const) expect(first.times[k]).toBeGreaterThanOrEqual(0);
   expect(first.labels.find((l) => l.at === spaces.Mumbai)!.angle).toBeCloseTo(0);
-  const city = await paper(page);
+  const city = (await paper(page, 0))!;
   expect(await page.evaluate(({ x, y }) =>
     document.elementFromPoint(x, y)?.closest(".sp")?.getAttribute("data-at"), city)).toBe(String(spaces.Mumbai));
   await page.touchscreen.tap(city.x, city.y);
@@ -176,7 +180,7 @@ test("印刷棋盘：两次转角的底色，移动时的字向和页面写入�
   const last = await read();
   expect(last.labels.find((l) => l.at === spaces.Mumbai)!.angle).toBeCloseTo(0);
   expect(last.times).toEqual(first.times);
-  await paper(page);
+  await paper(page, 11);
   expect(errors).toEqual([]);
 });
 

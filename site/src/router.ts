@@ -10,7 +10,8 @@
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
- *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
+ *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
+ *                                                             /me/figure: the lifelike figure before it, unlinked;
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
@@ -43,6 +44,9 @@ export const COLLECTION_TITLES = {
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
+
 export type Route =
   /** `wish`: one wish's own address, on the wish tab */
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number }
@@ -55,12 +59,14 @@ export type Route =
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
+  /** making your 公仔 */
+  | { kind: "toy" }
   | { kind: "emailCancel" }
   /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
   | { kind: "signin"; next?: string }
   | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -75,6 +81,8 @@ export type Route =
 export type HistoryMark = {
   /** an entry this site added itself, so its ‹ can go back to the page before */
   inSite?: boolean;
+  /** a place of the bar at the bottom, opened on top of the games (goPlace) */
+  door?: boolean;
   /** an open sheet's entry (components/Sheet.tsx): the back button closes the sheet */
   sheet?: string;
 };
@@ -114,8 +122,8 @@ export function homeSeason(now: Date) {
   if (date >= 1220 || date === 101) return "nye";
   if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
-/** Days from today to New Year's Eve: 0 on the 31st itself. */
-export const daysToEve = (now: Date) => Math.round((Date.UTC(now.getFullYear(), 11, 31) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+/** Days from today to the day itself, the New Year's or the Lunar New Year's: 1 means tonight, 0 or less that it has come. */
+export const daysTo = (season: "nye" | "cny", now: Date) => Math.round(((season === "cny" ? Date.UTC(2027, 1, 6) : Date.UTC(now.getFullYear() + (now.getMonth() ? 1 : 0), 0, 1)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
@@ -171,11 +179,14 @@ export function parse(pathname: string, search = ""): Route {
   }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
+  if (p === "/me/toy") return { kind: "toy" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
   }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -216,6 +227,8 @@ export function pathOf(r: Route): string {
       return r.tab === "friends" ? "/me/friends" : "/me";
     case "figure":
       return "/me/figure";
+    case "toy":
+      return "/me/toy";
     case "emailCancel":
       return "/me/email-cancel";
     case "signin":
@@ -226,7 +239,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return r.next ? `/admin?next=${r.next}` : "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":
@@ -433,6 +446,23 @@ export function navigate(path: string, replace = false) {
 }
 
 export const go = (r: Route, replace = false) => navigate(pathOf(r), replace);
+
+/**
+ * From one place of the bar at the bottom to another. The games are the front door: another place opens on top of them,
+ * and the others take turns there, so the phone's back button comes back to the games before it leaves the site.
+ */
+export function goPlace(r: Route) {
+  if (backs > 0) return;
+  const path = pathOf(r);
+  const { inSite = false, door } = (overlays.some((o) => o.pushed) || spare ? under : mark()) ?? {};
+  if (path === "/" && door) return goBackBy(closeAll() + 1);
+  goBackBy(closeAll());
+  settled(() => {
+    if (here() === "/") window.history.pushState({ inSite: true, door: true } satisfies HistoryMark, "", path);
+    else window.history.replaceState({ inSite, door } satisfies HistoryMark, "", path);
+    window.dispatchEvent(new Event(NAV));
+  });
+}
 
 /**
  * One page back: the ‹ arrow, or closing a game's card. Never off the site: a page opened from

@@ -1,4 +1,4 @@
-import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { Crown, House, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
@@ -9,6 +9,7 @@ import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { Serve, useCurtainFirst } from "../online/table/Serve";
+import { Fireworks } from "../online/fire/Fireworks";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
@@ -27,6 +28,7 @@ import { Wordmark } from "./parts";
 import { Room } from "./Room";
 import { hasTvView, loadTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
+import { HallButton } from "../ui/HallButton";
 import { Fit } from "./Frame";
 import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
@@ -55,7 +57,7 @@ export function TvApp({ code: given, game }: { code?: string; game?: GameId }) {
     return () => document.documentElement.classList.remove("tv-mode");
   }, []);
   return (
-    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined}>
+    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined} onShow={(code) => setTable((t) => ({ code, create: false, n: t.n + 1 }))}>
       <TvScreen
         create={table.create}
         onFresh={() => setTable((t) => ({ code: newCode(), create: true, n: t.n + 1 }))}
@@ -146,15 +148,17 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   else if (room.playing) body = <TvNowPlaying room={room} id={room.playing} />;
   else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
+  const light = on ? GAME_BY_ID[on].gel : gel;
   // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
   return (
-    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped}>
+    <Fit outside={<TvTurn />} behind={<Room gel={light} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped} loose={!on && !stopped}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
-        {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
+        {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
         {room && <Shouts />}
+        {room && <Fireworks screen />}
         {room && <TvPenalties room={room} sound={audio} />}
         <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
       </TablePenalty>
@@ -173,15 +177,24 @@ function TvTurn() {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
-    <div className="tv-turn">
-      <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
-      <span className="tv-turn-text">
-        <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
-        <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
-      </span>
-    </div>
+    <>
+      {/* (the stage's own round buttons are too small to press here) */}
+      <div className="tv-hall">
+        <HallButton lang={lang} onClick={toHall} />
+      </div>
+      <div className="tv-turn">
+        <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
+        <span className="tv-turn-text">
+          <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
+          <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
+        </span>
+      </div>
+    </>
   );
 }
+
+/** Back to the hall is a page load of its own: full screen and the music end with this page, and the table goes on without the screen. */
+const toHall = () => window.location.assign("/");
 
 /* ------------------------------------------------------------------ sound: a TV needs one click first */
 
@@ -280,7 +293,7 @@ function FirstClick({ ask, lobby }: { ask: "both" | "sound" | "full"; lobby?: bo
   );
 }
 
-/** Language, sound, full screen: top right in the lobby, bottom left in a game, gone while nobody touches the mouse. */
+/** The way to the hall, language, sound, full screen: top right in the lobby, bottom left in a game, gone while nobody touches the mouse. */
 function TvControls({ gate, full, game, ask }: { gate: Gate; full: Full; game: boolean; ask: ReturnType<typeof askFor> }) {
   const { lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -292,6 +305,9 @@ function TvControls({ gate, full, game, ask }: { gate: Gate; full: Full; game: b
   return (
     <>
       <div className={`tv-controls ${game ? "is-game" : ""} ${awake ? "" : "is-idle"}`}>
+        <button type="button" className="tv-ctl" onClick={toHall} aria-label={zh ? "回大厅" : "Back to the home page"}>
+          <House size={24} />
+        </button>
         <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
           {zh ? "EN" : "中"}
         </button>
@@ -329,7 +345,7 @@ function TvTrip({ v, table }: { v: TripView; table: string }) {
   }, [v.code, table]);
   if (!v.code) return <TvNotice title={zh ? "到此一游：等主人在手机上开局" : "Been There, Bought That: the host opens the game on their phone"} spinning />;
   if (state === "going") return <TvNotice title={zh ? "正在打开到此一游…" : "Opening Been There, Bought That…"} spinning />;
-  if (state === "over") return <TvNotice title={zh ? "这局玩完了，等主人回到大厅" : "That trip is over. The host takes everyone back to the lobby"} />;
+  if (state === "over") return <TvNotice title={zh ? "这局玩完了，等主人带大家回到桌上" : "That trip is over. The host takes everyone back to the table"} />;
   return (
     <TvNotice title={zh ? "到此一游还在进行" : "The trip is still on"}>
       <button

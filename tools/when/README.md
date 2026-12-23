@@ -68,6 +68,17 @@ makes the row theirs.
   it takes the link's; both have a row, it asks. The link pasted into a tab already on the gathering
   starts the page again. Both phones then edit the row, and each one's live line listens with that key.
 
+### Whole at once
+
+A browser opening a gathering gets it with the page: the Worker writes the gathering into it as JSON (what
+the API gives anyone with the link), so a friend sees the grid the moment the page's script runs, before
+the server has been asked anything (`src/client/given.ts`; a third of a second sooner on a slow 4G line).
+What this phone is to the gathering, which row is its own and whether it's the host's, the phone remembers
+itself (`when.recent`). Where it doesn't know, or the browser doesn't say what it is asking for
+(`Sec-Fetch-Dest`: Safari before 16.4), the page asks first and shows its shape meanwhile. It asks all the
+same otherwise, and takes what's newer. A chat fetching the link for its preview gets the title and the
+picture, and nobody's name or times.
+
 ### Keeping pages up to date
 
 Saving goes by ordinary requests (they work everywhere, WeChat included, and nothing tapped is lost
@@ -108,7 +119,9 @@ makes the page, the pictures people send on and the link previews.
 **The home page** makes a gathering without typing a word: turn the table to what it's for (or tap the
 title and write one), and send it. This weekend has its plates already; next weekend, both weeks or any
 other days are a tap or a swipe over the calendar. A title that names days ("下周末去徒步", "Badminton
-before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). Under "more"
+before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). The line
+that says how it goes, in three steps, is for someone who hasn't been here; the others have its room for
+their days. Under "more"
 is whether to ask by the period or the day, and, once this phone has hosted one, the same people as
 last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days). At
 the top are the gatherings this phone knows, and how those without a time stand now: how many more have
@@ -166,6 +179,26 @@ A phone held sideways has the question on the left and the grid beside it.
 
 **Every sheet** follows the finger down by its top and goes when let go far enough or flicked; a tap
 beside it, Escape and the phone's back button close it too. The page under it is ready at once.
+
+**With a phone's keyboard up**, a sheet stands on the keys (2026-12-22). A keyboard comes up over the page,
+which keeps its size, so whatever is at its foot is behind it: in an iPhone's Safari that was the sheet
+asking a friend who they are, the last thing they do. `src/client/keys.ts` tells the page how much of it
+can be seen, and styles.css keeps the sheet, and any notice, to that. With little height left, over the
+keys or with the phone on its side, a sheet draws itself together, and the field and its button stay in
+sight. A name that can't be saved for want of a signal is told right there, goes on trying, and once it's
+through the page goes on to the table by itself.
+
+**From one page to the next** nothing is cut (2026-12-22): the dish in front of the turntable flies to where
+it stands on the gathering's page, its title with it, and the turntable's amber draws in under it, into the
+round table, into the plate beside the title, or out over the page where the ticket lies. The way back is
+the same the other way round: the dish lands in the list at the top, where that gathering now is, or on
+the turntable when another like it was asked for. The two are pages of their own, since WeChat's share
+sends the address a page was opened with; so the browser does the carrying (view transitions between
+pages: Chrome 126, Safari 18.2; any other changes pages as pages always have). It carries things to where
+they stand in the next page's very first frame, which has to be whole for that: the gathering comes with
+its page, and a page come to from here waits for its script (`blocking="render"`, set by the Worker from
+the Referer). What flies and how is in `src/client/carry.ts` and in `styles.css` under "from one page to
+the next". With reduced motion nothing flies.
 
 **A link in a chat** shows the gathering's name and a picture of its table with the right dish on it
 (WeChat shows only the title): how many have filled in, from the second on, and once the time is set, the
@@ -322,6 +355,19 @@ npm run test:e2e       # phones in a browser against wrangler dev (installs: npx
 On a computer where Playwright's browsers can't be downloaded: `PW_CHROME=1 npm run test:e2e` uses
 the computer's own Chrome. CI (`.github/workflows/when.yml`) runs all of it, the browser tests in
 Chromium and WebKit.
+
+What only a phone shows is looked at in one: a label on a pull request asks for it, and the run's summary says
+what was found (none of them blocks a merge).
+
+| label | what | how long |
+| --- | --- | --- |
+| `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them (`scripts/ios`) | 15 minutes, and the wait |
+| `webkit-when` | the last one in WebKit on Linux | 3 minutes |
+
+The first time the two fingers were sent (2026-12-23) they found the sheet behind the keyboard mended, and a
+turntable that turned back when it was flicked on a slow phone (`wheel.spec.ts`).
 
 When looking at a change, look at it at **390 × 664** (an iPhone in Safari), **375 × 553** (a small one) and
 in WeChat (393 × 753), not only at a phone's full 844: that is how the evenings came to be under the

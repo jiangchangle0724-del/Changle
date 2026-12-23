@@ -13,7 +13,7 @@
 | 最佳称号 Superlatives | 颁奖夜：数到三一起指，或者传手机悄悄投票再拆信封，也能偷偷问 | 3+ |
 | 国王游戏 King's Game | 拔签、敲鼓、国王下旨、造反 | 3+ |
 | 戏精大赏 Drama Queens | 几个人按剧本演，观众猜谁是坏人、给演技打星，演得最差的受罚；也可以两人飙同一句台词 | 3+ |
-| 额头便利贴 Post-it Note | 举到额头上，整块屏幕是一本便利贴，低头撕下来算猜对，仰头翻过去算跳过；25 本词：经典（加了电影电视、童年）、派对（有点辣、欢乐时光、爆笑瞬间、打工人，圣诞和过年当季排最前）、世界（温哥华、中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
+| 额头便利贴 Sticky Note | 举到额头上，整块屏幕是一本便利贴，低头撕下来算猜对，仰头翻过去算跳过；25 本词：经典（加了电影电视、童年）、派对（有点辣、欢乐时光、爆笑瞬间、打工人，圣诞和过年当季排最前）、世界（温哥华、中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
 | 林波舞 Limbo | 手机测后仰角度；稳住（仰到位一动不动）、跟着动的杆（横杆上下浮动，跟丢超过 3 秒出局）、歪着过（还要往左或往右歪），派对每杆随机一种；盲仰：看不到角度凭感觉仰到目标，差最远的喝 | 2+ |
 | 我从来没有 Never Have I Ever | 还有“谁最有可能” | 2+ |
 | 尤克牌 Euchre | 你和三个电脑玩家 | 2+（空位电脑补） |
@@ -61,7 +61,8 @@
 - `src/data/tunes.ts` 猜歌名的旋律
 - `src/data/straightface.ts` 一本正经的词卡（规则见 `src/shared/straightface/cards.ts`，扩库的任务卡在 `docs/codex-tasks/straightface/`）
 - `src/i18n.ts` 界面上的按钮和提示文字
-- 3D 小人（/me/figure 的小样）：动作在 `src/account/figure/pose/keys.ts` 里编（页面现解，`pose/rig.ts`，手臂不穿身体；`tests/figure.test.ts` 查），页面上的名字、道具、特效、表情在 `src/account/figure/moves.ts`；捏脸的滑杆、肤色、发型在 `src/account/figure/look.ts`（滑杆也要在 `scripts/figure/human.mjs` 里有）；怎么重做模型见 `scripts/figure/README.md`
+- 公仔（/me/toy）：有哪些零件在 `src/shared/toy.ts`，动作在 `src/account/toy/moves.ts`，零件怎么做、怎么加见 `scripts/toy/README.md`
+- 以前的写实小人（/me/figure，没有入口了）：动作在 `src/account/figure/pose/keys.ts` 里编（页面现解，`pose/rig.ts`，手臂不穿身体；`tests/figure.test.ts` 查），页面上的名字、道具、特效、表情在 `src/account/figure/moves.ts`；捏脸的滑杆、肤色、发型在 `src/account/figure/look.ts`（滑杆也要在 `scripts/figure/human.mjs` 里有）；怎么重做模型见 `scripts/figure/README.md`
 
 改完以后重新打包部署即可。
 
@@ -109,7 +110,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 npx tsx tests/engine.test.ts        # 所有游戏的服务器规则
 npx tsx tests/dj.test.ts            # 打碟：音箱的播放器和试音版 DJ
 npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步逐帧检查手臂和腿
-npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
+npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token；一个类名只在一份样式里
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
 npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
@@ -121,14 +122,17 @@ npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照
 npx tsx tests/split-screens.test.ts # 两清的画面规则：键盘、三种分法、别的货币和汇率、每个改动、存在手机上的那份、邀请链接和二维码、中英文、只用 token、还没有入口
 npx tsx tests/split-changes.test.ts # 两清的改动（手机发、服务器收）：只算一次、离线几部手机怎么到都一样、不合规矩的进不来
 npx tsx tests/split-sync.test.ts    # 两清在手机上怎么同步：没信号照样记、回信丢了重发只算一次、三部手机最后都是服务器那本账、列表上的卡片问一次就跟上、开账本的人锁账本和换钥匙
+npx tsx tests/toy.test.ts           # 公仔：零件齐、每个动作手不穿头和身体、存的样子查得住
+npx tsx tests/nights.test.ts        # 最近的局：按晚分组
 npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处（存储、网络、实时连接都是假的）：存得住、两个标签页不互相覆盖、只认服务器自己的回答、断了的连接查得出来、点开邀请就进账本、主人钥匙只在该在的请求里
 npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
 npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：每天 3 次、每月上限、写坏了只算钱不算次数、什么能计数
-npx tsx tests/figure.test.ts        # 3D 小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
+npx tsx tests/figure.test.ts        # 以前的写实小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
 npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 自己打自己看叫主和得分的比例，cards 比两种出牌法，fit 重算叫主的数字
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的引擎（WebKit）开一页拍下来，在脚本里还能点、打字、一帧一帧拍：只有 Safari 会画错的地方在这里就看得到，不用等苹果的机器。先用 apt-get 装两个包，命令在文件开头
+python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张，没有声音），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里」就行，画面里不放编的票数、名字和消息
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
@@ -138,9 +142,12 @@ python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：
 python3 scripts/local_check.py      # 单机回归
 python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
+python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
+python3 scripts/fire_check.py        # 放烟花：三部手机、一块电视、一部当电视的手机
+python3 scripts/eve_check.py         # 跨年零点，大厅里；加 game 是游戏里（房间服务器加 --var DEV_ANY_DAY:1）
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄
-python3 scripts/account_check.py    # 登录、资料、好友、聊天
+npx tsx scripts/account_check.ts    # 两部手机：捏公仔、注册、名片、好友、聊天、换脸、屏蔽、删号
 python3 scripts/mail_door_check.py  # 别的 Worker 经房间服务器发信（Mail 入口）：从 Service Binding 进来、查收件人、每天的上限、假 Resend 收到的信；公网进不来
 python3 scripts/figure_check.py     # 3D 小人的小样（/me/figure）：没有图形芯片时的说明、小人加载和画出来、21 个动作（道具、特效、表情）、拖动转圈、捏脸（滑杆、肤色、发型、换身体、刷新后还在）、英文、站长 /me 上的入口
 python3 scripts/drama_check.py      # 戏精大赏：每种玩法、整桌带电视、小手机和横屏、减少动态、axe；后面加 en 和要跑的几段（posters fits table……），全跑约 15 分钟

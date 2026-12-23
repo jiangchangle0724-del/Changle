@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { back } from "../router";
 import { Sheet } from "../components/Sheet";
+import { HallButton } from "../ui/HallButton";
+import { useTight } from "../ui/useTight";
 import { GameToy } from "./GameToy";
 import { GAME_BY_ID, type GameId } from "./registry";
 import "./GameLoading.css";
@@ -19,12 +21,11 @@ export function GameLoading({ id, lang }: { id: GameId; lang: Lang }) {
   const slow = useSlow();
   const name = GAME_BY_ID[id].name;
   const zh = lang === "zh";
+  const bar = useTight(name[lang]);
   return (
     <div className="screen game-screen game-loading" aria-busy="true">
-      <header className="game-loading-bar">
-        <button type="button" className="game-loading-back" onClick={back} aria-label={zh ? "返回" : "Back"}>
-          <ArrowLeft size={22} aria-hidden="true" />
-        </button>
+      <header className="game-loading-bar" ref={bar}>
+        <HallButton lang={lang} onClick={back} />
         <h1>
           <span>{name[lang]}</span>
           <small>{name[zh ? "en" : "zh"]}</small>
@@ -55,16 +56,21 @@ export function GameLoading({ id, lang }: { id: GameId; lang: Lang }) {
  * Any other page while its file, or its first answer, is on the way (/me, a profile, a chat, the back
  * office): a way back and a few shimmering blocks instead of a blank screen, and the
  * same slow-network line after two seconds (UI plan C5). Shares the game shape's file and styles.
+ * `hall`: a tool or an occasion, whose way back is the hall's own button.
  */
-export function PageLoading({ lang }: { lang: Lang }) {
+export function PageLoading({ lang, hall }: { lang: Lang; hall?: boolean }) {
   const slow = useSlow();
   const zh = lang === "zh";
   return (
     <div className="screen game-loading page-loading" aria-busy="true">
       <header className="game-loading-bar">
-        <button type="button" className="game-loading-back" onClick={back} aria-label={zh ? "返回" : "Back"}>
-          <ArrowLeft size={22} aria-hidden="true" />
-        </button>
+        {hall ? (
+          <HallButton lang={lang} onClick={back} />
+        ) : (
+          <button type="button" className="game-loading-back" onClick={back} aria-label={zh ? "返回" : "Back"}>
+            <ArrowLeft size={22} aria-hidden="true" />
+          </button>
+        )}
       </header>
       <span className="ui-visually-hidden">{zh ? "加载中" : "Loading"}</span>
       <i className="page-loading-head" aria-hidden="true" />

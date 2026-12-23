@@ -39,7 +39,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
-import { Allergens, Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
+import { Allergens, Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was, useWide } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -324,7 +324,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
   if (problem === "gone") {
     return (
-      <div class="page">
+      <div class="page page-room page-mid">
         <TopBar />
         <div class="empty">
           <h1>{t("goneTitle")}</h1>
@@ -335,7 +335,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   }
   if (direct && !page && !problem) {
     return (
-      <div class="page page-grouped" aria-busy="true">
+      <div class="page page-grouped page-room page-mid" aria-busy="true">
         <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
         {[0, 1].map(key => (
           <div key={key} class="panel checkout-wait" aria-hidden="true">
@@ -349,7 +349,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   }
   if (!page || (changeCode && !changing)) {
     return (
-      <div class={problem ? "page" : "page page-cover"}>
+      <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
         <TopBar />
         {problem ? (
           <div class="empty">
@@ -445,7 +445,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
   if (direct && checkout && !lines.length) {
     return (
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
         <div class="empty">
           <EmptyArt />
@@ -744,7 +744,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
-    <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
+    <div class={`page page-offer page-room${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       <TopBar />
       {cover && (
         <div class="cover" aria-hidden="true">
@@ -799,6 +799,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
 
+      {/* (on a computer beside what it is and how it's had, which stay in sight: T99) */}
+      <div class="room-main">
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
 
       {sections.map((name, at) => (
@@ -846,6 +848,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
+      </div>
 
       {lines.length > 0 && open && (
         <div class="dock dock-ink">
@@ -1513,6 +1516,7 @@ function Checkout({
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
+  const wide = useWide();
   const sheet = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Typed>) => {
     if ("how" in change || "pickupId" in change || "ruleId" in change || "slot" in change || "phone" in change || "code" in change) setReview(null);
@@ -1680,8 +1684,38 @@ function Checkout({
     }
   }
 
+  // on a computer the button is under what it comes to, beside the rest (T99); a price that changed is looked at first
+  const aside = wide && !review;
+  const wrong = (
+    <>
+      {problems.pending && (
+        <p class="problem center" role="alert">
+          {problems.pending} <a href={`${BASE}/me#me-orders`}>{t("myOrders")}</a>
+        </p>
+      )}
+      {problems.form && (
+        <p class="problem center" role="alert">
+          {problems.form}
+        </p>
+      )}
+    </>
+  );
+  const dock = (
+      <div class="dock">
+        {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
+        {!review && (slot || chosen) && (
+          <p class="dock-when">
+            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(slot.at)}–${clockOf(slot.end)}`}</strong>}
+            {chosen && <span>{chosen}</span>}
+          </p>
+        )}
+        <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
+          {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
+        </button>
+      </div>
+  );
   return (
-    <form class="page page-with-dock page-grouped" data-direct={direct || undefined} onSubmit={submit} noValidate ref={sheet}>
+    <form class="page page-with-dock page-grouped page-room page-form" data-direct={direct || undefined} onSubmit={submit} noValidate ref={sheet}>
       <CheckoutHeader title={was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")} onBack={onBack} />
 
       <div class="checkout-ticket" style={brandStyle(page.shop.look.color)}>
@@ -1899,33 +1933,15 @@ function Checkout({
         {estimate && <p class="hint">{t("weighNote")}</p>}
         <p class="hint">{t("payNow")}</p>
         <PayHow shop={page.shop} heading={null} />
+        {aside && wrong}
+        {aside && dock}
       </section>}
       </div>
 
-      {problems.pending && (
-        <p class="problem center" role="alert">
-          {problems.pending} <a href={`${BASE}/me#me-orders`}>{t("myOrders")}</a>
-        </p>
-      )}
-      {problems.form && (
-        <p class="problem center" role="alert">
-          {problems.form}
-        </p>
-      )}
+      {!aside && wrong}
 
       <a class="link-btn foot-link" href={`${BASE}/privacy`} onClick={() => onPrivacy(form)}>{t("privacyLink")}</a>
-      <div class="dock">
-        {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
-        {!review && (slot || chosen) && (
-          <p class="dock-when">
-            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(slot.at)}–${clockOf(slot.end)}`}</strong>}
-            {chosen && <span>{chosen}</span>}
-          </p>
-        )}
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
-          {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
-        </button>
-      </div>
+      {!aside && dock}
       {children}
     </form>
   );

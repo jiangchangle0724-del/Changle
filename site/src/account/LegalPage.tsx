@@ -19,14 +19,15 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       "我们知道你什么",
       [
         "不登录：所有派对游戏都能玩。昵称、设置和一个随机编号只存在你的手机上，断线了好坐回原来的座位。",
-        "登录以后：邮箱、昵称、年龄段、性别；愿意填的话，还有生日（只有几月几号）、城市、手机号、简介和头像。",
+        "登录以后：邮箱、昵称、年龄段、性别；愿意填的话，还有生日（只有几月几号）、城市、手机号、简介、头像和公仔。",
         "用 Google 登录：Google 只告诉我们你的邮箱、名字和一个编号。密码、通讯录和别的，我们看不到。",
-        "你用的时候：玩过的游戏、好友和聊天、许的愿、投的稿、下的单，还有在哪几台手机上登录过（好认出陌生的）。",
+        "你用的时候：玩过的游戏和同桌的人、好友和聊天、许的愿、投的稿、下的单，还有在哪几台手机上登录过（好认出陌生的）。",
         "网络地址：用来挡攻击、限次数，过一会儿就忘。换邮箱这种大事会跟账号记在一起，账号被偷了好查。",
         "每天的总数：打开几次、开了几局、从哪里来。只有数字，不知道是谁。",
+        "页面出错的时候：哪一页、出了什么错、哪种手机和浏览器，好去修。不知道是谁，你写的字也不带。",
       ],
     ],
-    ["谁看得到", ["邮箱、手机号、年龄和生日，只有你自己。", "昵称、头像、城市、性别和简介，在你的主页上，同桌的人看得到。", "不卖资料，不放广告。"]],
+    ["谁看得到", ["邮箱、手机号、年龄和生日，只有你自己。", "昵称、头像、城市、性别和简介，在你的主页上，登录了的人看得到。", "名片和合照上有你的昵称和公仔。你发给谁，谁扫码都看得到这两样，不用登录。", "不卖资料，不放广告。"]],
     [
       "替我们干活的公司",
       [
@@ -54,14 +55,15 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       "What we know about you",
       [
         "Not signed in: every party game works. Your name, settings and a random number stay on your phone, so you get your seat back after a drop.",
-        "Signed in: your email, name, age range and gender; and, if you like, your birthday (day and month only), city, phone number, bio and photo.",
+        "Signed in: your email, name, age range and gender; and, if you like, your birthday (day and month only), city, phone number, bio, photo and Mini.",
         "With Google: it tells us your email, your name and a number for you. Not your password, contacts or anything else.",
-        "As you use it: games you played, friends and chats, wishes, events you sent in, orders, and which phones you've signed in on (so a strange one stands out).",
+        "As you use it: games you played and who was at the table, friends and chats, wishes, events you sent in, orders, and which phones you've signed in on (so a strange one stands out).",
         "Your network address: to stop attacks and count tries, then forgotten soon after. Big things, like changing your email, are kept with the account, to look into if it's ever stolen.",
         "Daily totals: visits, games started, where people came from. Numbers only, nobody's name.",
+        "When a page breaks: which page, what broke, and what kind of phone and browser, so that it gets fixed. Not whose, and nothing you wrote.",
       ],
     ],
-    ["Who sees it", ["Your email, phone number, age and birthday: only you.", "Your name, photo, city, gender and bio: they're on your page, for people at your table.", "We don't sell data, and there are no ads."]],
+    ["Who sees it", ["Your email, phone number, age and birthday: only you.", "Your name, photo, city, gender and bio: they're on your page, for people who are signed in.", "Your card and a night's photo carry your name and your Mini. Whoever you send one to can scan it and see those two, signed in or not.", "We don't sell data, and there are no ads."]],
     [
       "Companies that work for us",
       [
@@ -146,6 +148,7 @@ export function LegalPage({ what, onBack }: { what: "privacy" | "terms"; onBack(
   return (
     <div className="screen legal">
       <TopBar onBack={onBack} title={what === "privacy" ? { zh: "隐私说明", en: "Privacy" } : { zh: "使用规则", en: "The rules" }} />
+      <h1 className="ui-visually-hidden">{what === "privacy" ? (zh ? "隐私说明" : "Privacy") : zh ? "使用规则" : "The rules"}</h1>
       <p className="hint">{zh ? `更新于 ${DAY.zh}` : `Updated ${DAY.en}`}</p>
       {parts.map(([title, lines]) => (
         <section key={title}>

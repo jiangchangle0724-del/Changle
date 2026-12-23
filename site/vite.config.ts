@@ -7,6 +7,9 @@ export default defineConfig({
   build: {
     target: "es2020",
     assetsInlineLimit: 0,
+    // (a browser from before 2023 fetches a page's files one after the other instead of together: it can do without the
+    // half kilobyte that everybody else would download for it)
+    modulePreload: { polyfill: false },
     // (read by scripts/postbuild.ts, which takes it out of dist again)
     manifest: true,
   },

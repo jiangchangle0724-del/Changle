@@ -1,24 +1,31 @@
 import { ChevronLeft } from "lucide-react";
-import { useInsertionEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useInsertionEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
+import { Tick } from "../lib/tick";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import type { FxState } from "./fx";
-import { isCode, type Code } from "./money";
+import { isCode, type Code, type Rates } from "./money";
 import { PackCompare, type PastProps, type Scan, type ShareProps } from "./PackCompare";
 import { Convert } from "./price/Convert";
 import { css, mix, tokenColor, type Face, type RGB } from "./price/jars";
 import { buzz } from "./price/Keypad";
+import type { NamerProps } from "./price/noted";
+import type { KeptBook } from "./price/useBook";
 import { say, type Lang } from "./price/words";
 import type { Pack } from "./units";
 import "./price/price.css";
 
 const MODE = "changle.price.mode";
-type Mode = "compare" | "convert";
+type Mode = "compare" | "book" | "convert";
+/** 记价本 (price/BookPage.tsx). `onWithin`: it is showing one thing, and this is the way back to all of them; null once it is there. */
+export type BookProps = { lang: Lang; cur: Code; rates: Rates | null; faces: Partial<Record<Face, string>>; scan?: Scan; Share?: ComponentType<ShareProps>; book: KeptBook; onWithin: (home: (() => void) | null) => void; onDone?: () => void };
 
 const kept = (): { mode: Mode; cur: Code } => {
   let mode: Mode = "compare";
   let cur: Code = "CAD";
   try {
-    if (localStorage.getItem(MODE) === "convert") mode = "convert";
+    const was = localStorage.getItem(MODE);
+    if (was === "convert" || was === "book") mode = was;
     const saved = JSON.parse(localStorage.getItem("changle.price") ?? "null") as { cur?: unknown } | null;
     if (isCode(saved?.cur)) cur = saved.cur;
   } catch {
@@ -46,10 +53,11 @@ function useDaylight() {
 }
 
 /**
- * 哪个更划算 · Better Buy: two things on a shelf and which one to take (比一比, PackCompare.tsx), and one
- * price in every unit (换单位, price/Convert.tsx). It opens where it was last time. Nothing here asks the
- * network for anything: rates, reading a photo and sharing come in from the page (price/PricePage.tsx), so the
- * 小红书 build (src/xhs/price.tsx) goes without.
+ * 哪个更划算 · Better Buy: two things on a shelf and which one to take (比一比, PackCompare.tsx), what the
+ * things one buys have cost (记价本, price/BookPage.tsx), and one price in every unit (换单位,
+ * price/Convert.tsx). It opens where it was last time. Nothing here asks the network for anything: rates,
+ * reading a photo, sharing and the price book come in from the page (price/PricePage.tsx), so the 小红书 build
+ * (src/xhs/price.tsx) goes without.
  */
 export function UnitPrice({
   lang,
@@ -62,6 +70,10 @@ export function UnitPrice({
   Past,
   Share,
   onDone,
+  book,
+  Book,
+  Namer,
+  onPriced,
 }: {
   lang: Lang;
   onLang: () => void;
@@ -74,14 +86,24 @@ export function UnitPrice({
   Past?: ComponentType<PastProps>;
   Share?: ComponentType<ShareProps>;
   onDone?: () => void;
+  book?: KeptBook;
+  Book?: ComponentType<BookProps>;
+  Namer?: ComponentType<NamerProps>;
+  /** a price of something in the price book was looked at */
+  onPriced?: () => void;
 }) {
   useDaylight();
   const [from] = useState(kept);
-  const [mode, setMode] = useState(from.mode);
+  const [mode, setMode] = useState<Mode>(from.mode === "book" && !Book ? "compare" : from.mode);
+  const modes: Mode[] = Book ? ["compare", "book", "convert"] : ["compare", "convert"];
+  // one thing out of the price book is open: ‹ and the tab lead back to all of them
+  const [within, setWithin] = useState<{ home: () => void } | null>(null);
+  const onWithin = useCallback((home: (() => void) | null) => setWithin(home && { home }), []);
   // a price brought over from 换单位 goes on the shelf as the first thing
   const brought = useRef<Pack | null>(null);
   const pick = (to: Mode) => {
-    if (to !== mode) buzz(6);
+    if (to === mode) return within?.home();
+    buzz(6);
     setMode(to);
     try {
       localStorage.setItem(MODE, to);
@@ -92,25 +114,31 @@ export function UnitPrice({
   return (
     <div className="screen tool-page ui-category-tool shop" data-mode={mode} lang={lang === "zh" ? "zh-CN" : "en"}>
       <header className="shop-bar">
-        {onBack ? (
-          <button type="button" className="shop-back" aria-label={say(lang, "back")} onClick={onBack}>
+        {within && onBack ? (
+          <button type="button" className="shop-back" aria-label={say(lang, "back")} onClick={within.home}>
             <ChevronLeft aria-hidden="true" />
+            <Tick />
           </button>
+        ) : onBack ? (
+          <HallButton lang={lang} onClick={onBack} />
         ) : (
           <span className="shop-brand">changle.ca</span>
         )}
         <h1 className="ui-visually-hidden">{say(lang, "name")}</h1>
-        <div className="shop-modes" role="group" aria-label={say(lang, "name")} data-at={mode}>
-          {(["compare", "convert"] as const).map((m) => (
+        <div className="shop-modes" role="group" aria-label={say(lang, "name")} style={{ "--n": modes.length, "--at": modes.indexOf(mode) } as CSSProperties}>
+          {modes.map((m) => (
             <button key={m} type="button" aria-pressed={m === mode} onClick={() => pick(m)}>
               {say(lang, m)}
+              <Tick />
             </button>
           ))}
         </div>
         <LangSwitch lang={lang} onSwitch={onLang} />
       </header>
       {mode === "compare" ? (
-        <PackCompare lang={lang} cur={cur ?? from.cur} rates={fx?.rates ?? null} faces={faces} scan={scan} Past={Past} Share={Share} onDone={onDone} brought={brought} />
+        <PackCompare lang={lang} cur={cur ?? from.cur} rates={fx?.rates ?? null} faces={faces} scan={scan} Past={Past} Share={Share} onDone={onDone} brought={brought} book={book} Namer={Namer} />
+      ) : mode === "book" && Book && book ? (
+        <Book lang={lang} cur={cur ?? from.cur} rates={fx?.rates ?? null} faces={faces} scan={scan} Share={Share} book={book} onWithin={onWithin} onDone={onPriced} />
       ) : (
         <Convert
           lang={lang}

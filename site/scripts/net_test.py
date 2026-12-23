@@ -188,8 +188,9 @@ def t_truth(host, everyone):
         until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
         time.sleep(0.6)
         v = view(host)
-        angles = {round(TD.angle(g)) % 360 for g in everyone}
-        ok(len(angles) == 1, f"[truth] the bottle points the same way on every phone {angles}")
+        # (every phone has whoever holds it at the bottom: the same person, not the same direction)
+        at = {TD.seats(g)[TD.points_at(g)] for g in everyone}
+        ok(len(at) == 1, f"[truth] the bottle points at the same person on every phone {at}")
         chosen = by_pid(everyone, v["chosen"])
         ok(TD.may_pick(chosen), f"[truth] only the chosen phone gets the choice ({chosen._name})")
         others_have = [g._name for g in everyone if g is not chosen and TD.may_pick(g)]
@@ -264,7 +265,7 @@ def t_undercover(host, everyone):
 
 def ink(pg):
     """How many lines are on this phone's wall (the light board says so while developing)."""
-    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length + (window.__neon.live ? 1 : 0) : -1)")
 
 def say(pg, text):
     """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
@@ -282,7 +283,7 @@ def t_draw(host, everyone):
     ok(all(g.locator(".draw-choice").count() == 0 for g in guessers), "[draw] only the drawer sees the three words")
     drawer.locator(".draw-choice").first.click()
     ok(until(lambda: view(host)["phase"] == "draw"), "[draw] one tap on a word starts the round")
-    word = drawer.locator(".dg-peek.is-word").inner_text().strip()
+    word = " ".join(drawer.locator(".dg-peek.is-word").inner_text().split())  # (a long one is on two lines)
     ok(bool(word), f"[draw] drawer sees the word {word!r}")
     ok(all(g.locator(".dg-peek.is-word").count() == 0 for g in guessers), "[draw] guessers do not see the word")
     ok(all(not (view(g) or {}).get("word") for g in guessers), "[draw] the word never reaches a guesser's phone")
@@ -365,7 +366,7 @@ def t_prompts(host, everyone):
             time.sleep(0.2)
     def deal():
         v = view(host)
-        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pdn-foot .btn").first.click()
         return until(lambda: view(host)["phase"] == "answer")
     ok(deal(), "[prompts] card drawn, everyone answers")
     time.sleep(0.4)
@@ -373,7 +374,7 @@ def t_prompts(host, everyone):
     named = view(host).get("who")
     able = [g for g in everyone if me(g) != named]
     yes = able[:2]
-    answer_all(lambda g: g in able and g.locator(".pn-answer.is-yes" if g in yes else ".pn-answer.is-no").click())
+    answer_all(lambda g: g in able and g.locator(".pdn-answer.is-yes" if g in yes else ".pdn-answer.is-no").click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] all answered: reveal")
     time.sleep(1.2)
     r = view(host)["result"]
@@ -407,32 +408,29 @@ def t_wheel(host, everyone):
     for r in range(3):
         v = view(host)
         turn = by_pid(everyone, v["turn"])
-        turn.get_by_role("button", name="转").first.click()
+        turn.locator(".wheel-go").click()
         time.sleep(0.6)
         if r == 0:
             shot(everyone[1], "wheel-spinning")
-        ok(until(lambda: view(host)["phase"] not in ("spin", "spinning") or view(host)["result"] is None, 9000), f"[wheel] spin {r} landed")
-        time.sleep(0.9)
+        ok(until(lambda: view(host)["phase"] not in ("spin", "spinning") or view(host)["again"], 16000), f"[wheel] spin {r} landed")
         v = view(host)
-        label = None
-        if v["result"] is not None:
-            label = v["slices"][v["result"]]["label"]["zh"]
+        if v["phase"] == "spin":
+            ok(True, f"[wheel] spin {r}: again")
+            until(lambda: turn.locator(".wheel-go").is_enabled(), 5000)
+            continue
+        label = v["slices"][v["result"]]["label"]["zh"]
+        shown = lambda: [g.locator(".wheel-result").inner_text() for g in everyone]
+        ok(until(lambda: shown() == [label] * len(everyone), 5000), f"[wheel] the same slice on every phone ({label})")
         shot(everyone[2], f"wheel-result{r}")
         if v["phase"] == "pick":
-            turn.locator(".picker .chip:not([disabled])").first.click()
-            time.sleep(0.8)
+            turn.locator(".who-picker .who:not([disabled])").first.click()
         elif v["phase"] == "prompt":
             turn.get_by_role("button", name="做完了").click()
-            time.sleep(0.5)
+        ok(until(lambda: view(host)["phase"] in ("result", "spin"), 5000), f"[wheel] spin {r}: what it said is done")
         clear_stamps(everyone)
-        v = view(host)
-        if v["phase"] == "result":
-            shown = [g.locator(".wheel-result").inner_text() if g.locator(".wheel-result").count() else "" for g in everyone]
-            ok(len(set(shown)) == 1, f"[wheel] same slice on every phone {shown} ({label})")
-            turn.get_by_role("button", name="下一个").click()
-            time.sleep(0.5)
-        elif v["phase"] == "spin":
-            ok(True, f"[wheel] spin again ({label})")
+        # (the next one's turn comes by itself)
+        ok(until(lambda: view(host)["phase"] == "spin" and view(host)["turn"] != v["turn"], 9000), f"[wheel] spin {r}: on to the next")
+        time.sleep(0.9)
     end_game(host, everyone)
 
 def t_rogue(host, everyone):
@@ -580,9 +578,9 @@ def t_lifecycle(host, everyone, browser, code):
     # a guest leaves
     leaver = everyone[2]
     lpid = me(leaver)
-    leaver.locator(".topbar .icon-btn").first.click()
+    leaver.locator(".topbar .ui-hall").click()
     time.sleep(0.4)
-    leaver.locator(".sheet").get_by_role("button", name="离开这桌").click()
+    leaver.locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: lpid not in [s["id"] for s in room(host)["seats"]]), "[life] leaving frees the seat")
     ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".dock").count()), "[life] the one who left is back on the home page")
     ok(leaver.locator(".back-pill").count() == 0, "[life] ...and isn't asked back to a table they left on purpose")
@@ -634,6 +632,10 @@ def t_next(host, everyone):
     play("wheel", 1500)
     host.wait_for_timeout(2500)
     ok(front() == "wheel", "[next] a game opened by mistake: the table stays where it is")
+    if not wishes():
+        # (run by itself, without the lobby's part before it)
+        everyone[1].locator(f'.board-cell[data-tile="{GAME_INDEX["king"]}"] button').first.click()
+        until(wishes)
     asked = wishes()
     play("dice", 20500)
     ok(until(lambda: front() in asked, 5000), f"[next] back from a game, the table turns to what somebody asked for ({front()} of {asked})")

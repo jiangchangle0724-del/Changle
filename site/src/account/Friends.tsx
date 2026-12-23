@@ -1,251 +1,172 @@
-import { Check, Search, UserPlus, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, UserPlus, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { TopBar } from "../components/TopBar";
 import { api } from "../lib/api";
 import { sfx } from "../lib/sfx";
 import { ago } from "../lib/time";
+import { tableIn } from "../shared/calls";
+import { back } from "../router";
 import { useStore } from "../store";
-import { useAccount, useLive, type PublicUser } from "./AccountContext";
-import { Avatar } from "./Avatar";
+import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
+import type { PublicUser, SelfUser } from "./AccountContext";
+import { Avatar } from "./Avatar";
+import { AddFriend } from "./me/AddFriend";
+import { befriend, useFriends, useMet } from "./me/people";
+import { moveName } from "./toy/Sticker";
+import type { Lang } from "../i18n";
+import { readSticker } from "../shared/toy";
 
-type FriendRow = PublicUser & { last: { from: string; body: string; at: number } | null; unread: number };
-type Lists = { friends: FriendRow[]; incoming: PublicUser[]; outgoing: PublicUser[]; blocked: PublicUser[] };
-type Found = PublicUser & { relation: "self" | "friends" | "sent" | "received" | "none" | "blocked" };
-
-export function useFriends() {
-  const { status } = useAccount();
-  const [lists, setLists] = useState<Lists | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      setLists(await api<Lists>("/friends"));
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    if (status === "in") void load();
-  }, [status, load]);
-  useLive((e) => {
-    if (e.t === "friends" || e.t === "msg") void load();
-  });
-  return { lists, load, failed, loading };
-}
-
-/** Friends, requests, and finding people by friend code or name. */
-export function FriendsPanel({ lists, reload, failed, loading }: { lists: Lists | null; reload: () => void; failed: boolean; loading: boolean }) {
+/** /me/friends: who's asking, then everyone's chats, the latest first. Adding someone is one sheet (me/AddFriend.tsx). */
+export function FriendsPage({ me }: { me: SelfUser }) {
   const toast = useToast();
-  const { me } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<Found[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
-  const [pending, setPending] = useState<Set<string>>(new Set());
+  const { lists, load, failed, loading } = useFriends();
+  const { met, load: loadMet } = useMet();
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState("");
+  const oops = () => toast(zh ? "没成功，再试一次" : "That didn't go through. Try again", { tone: "danger" });
 
-  const search = async () => {
-    const s = q.trim();
-    if (!s) return;
-    setSearching(true);
-    setSearchFailed(false);
-    setFound(null);
-    try {
-      const d = await api<{ users: Found[] }>(`/users?q=${encodeURIComponent(s)}`);
-      setFound(d.users);
-    } catch {
-      setSearchFailed(true);
-    } finally {
-      setSearching(false);
-    }
+  const accept = async (id: string) => {
+    if (busy) return;
+    setBusy(id);
+    const ok = await befriend(id);
+    setBusy("");
+    if (!ok) return oops();
+    sfx.correct();
+    void load();
   };
-
-  const add = async (id: string) => {
-    if (pending.has(id)) return;
-    setPending((p) => new Set(p).add(id));
+  const undo = async (path: string) => {
     try {
-      await api(`/friends/${id}`, { body: {} });
+      await api(path, { method: "DELETE" });
       sfx.pop();
-      setFound((f) => f?.map((u) => (u.id === id ? { ...u, relation: u.relation === "received" ? "friends" : "sent" } : u)) ?? null);
-      reload();
+      void load();
     } catch {
-      toast(zh ? "没成功，再试一次" : "That didn't go through. Try again");
-    } finally {
-      setPending((p) => { const next = new Set(p); next.delete(id); return next; });
+      oops();
     }
   };
-  const drop = async (id: string) => {
-    try {
-      await api(`/friends/${id}`, { method: "DELETE" });
-      reload();
-    } catch {
-      toast(zh ? "没成功，再试一次" : "That didn't go through. Try again");
-    }
-  };
-  const unblock = async (id: string) => {
-    try {
-      await api(`/blocks/${id}`, { method: "DELETE" });
-      sfx.pop();
-      reload();
-    } catch {
-      toast(zh ? "没成功，再试一次" : "That didn't go through. Try again");
-    }
-  };
-
+  const row = (u: PublicUser, href: string, line: ReactNode, side: ReactNode, size = 48) => (
+    <li key={u.id} className="person">
+      <a className="person-main" href={href}>
+        <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={size} frame={u.frame} />
+        <span>
+          <strong>{u.name}</strong>
+          {line}
+        </span>
+      </a>
+      {side}
+    </li>
+  );
+  const friends = lists?.friends ?? [];
   return (
-    <div className="friends">
-      <form
-        className="friend-find"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
-        }}
-      >
-        <div className="field">
-          <Search size={17} className="muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={zh ? "好友码或名字" : "Friend code or name"} maxLength={30} enterKeyHint="search" aria-label={zh ? "找朋友" : "Find friends"} />
-          <button type="submit" className="btn btn-moon btn-sm" disabled={!q.trim() || searching}>
-            {zh ? "找" : "Find"}
-          </button>
-        </div>
-        {me && <p className="hint">{zh ? `你的好友码是 ${me.handle}，发给朋友就能加你。` : `Your friend code is ${me.handle}. Share it so friends can add you.`}</p>}
-      </form>
-
-      {searching && <Skeleton lang={lang} lines={3} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
-      {searchFailed && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void search() }} />}
-      {found?.length === 0 && <EmptyState title={zh ? "没找到这个人" : "Nobody by that name or code"} />}
-      {found && (
-        <ul className="people">
-          {found.map((u) => (
-            <li key={u.id} className="person">
-              <a className="person-main" href={`/u/${u.id}`}>
-                <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={44} frame={u.frame} />
-                <span>
-                  <strong>{u.name}</strong>
-                  <small>{u.city}</small>
-                </span>
-              </a>
-              {u.relation === "none" && (
-                <button type="button" className="btn btn-primary btn-sm" disabled={pending.has(u.id)} onClick={() => void add(u.id)}>
-                  <UserPlus size={15} />
-                  {zh ? "加好友" : "Add"}
-                </button>
+    <div className="screen me">
+      <TopBar
+        onBack={back}
+        title={{ zh: "好友", en: "Friends" }}
+        right={
+          <Button size="sm" tone="quiet" icon={UserPlus} onClick={() => (sfx.tap(), setAdding(true))}>
+            {zh ? "加好友" : "Add"}
+          </Button>
+        }
+      />
+      <div className="friends">
+        <h1 className="ui-visually-hidden">{zh ? "好友" : "Friends"}</h1>
+        {!!lists?.incoming.length && (
+          <section className="asks">
+            <h2 className="list-title">{zh ? "想加你为好友" : "Want to be friends"}</h2>
+            <ul className="people">
+              {lists.incoming.map((u) =>
+                row(
+                  u,
+                  `/u/${u.id}`,
+                  u.city ? <small>{u.city}</small> : null,
+                  <>
+                    <Button size="sm" icon={Check} busy={busy === u.id} onClick={() => void accept(u.id)}>
+                      {zh ? "通过" : "Accept"}
+                    </Button>
+                    <Button tone="icon" icon={X} label={zh ? `不加 ${u.name}` : `Decline ${u.name}`} onClick={() => void undo(`/friends/${u.id}`)} />
+                  </>,
+                ),
               )}
-              {u.relation === "received" && (
-                <button type="button" className="btn btn-primary btn-sm" disabled={pending.has(u.id)} onClick={() => void add(u.id)}>
-                  <Check size={15} />
-                  {zh ? "通过" : "Accept"}
-                </button>
-              )}
-              {u.relation === "sent" && <span className="hint">{zh ? "已发送" : "Requested"}</span>}
-              {u.relation === "friends" && <span className="hint">{zh ? "已是好友" : "Friends"}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {!!lists?.incoming.length && (
-        <section>
-          <h3 className="list-title">{zh ? "好友请求" : "Friend requests"}</h3>
-          <ul className="people">
-            {lists.incoming.map((u) => (
-              <li key={u.id} className="person">
-                <a className="person-main" href={`/u/${u.id}`}>
-                  <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={44} frame={u.frame} />
-                  <span>
-                    <strong>{u.name}</strong>
-                    <small>{u.city}</small>
-                  </span>
-                </a>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => void add(u.id)}>
-                  <Check size={15} />
-                  {zh ? "通过" : "Accept"}
-                </button>
-                <button type="button" className="icon-btn" onClick={() => void drop(u.id)} aria-label={zh ? "拒绝" : "Decline"}>
-                  <X size={18} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section>
-        <h3 className="list-title">{zh ? `好友 ${lists?.friends.length ?? 0}` : `Friends ${lists?.friends.length ?? 0}`}</h3>
-        {failed ? <EmptyState tone="error" title={zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: reload }} /> : loading && !lists ? <Skeleton lang={lang} lines={3} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} /> : lists && lists.friends.length === 0 ? (
-          <EmptyState title={zh ? "还没有好友。" : "No friends yet."} body={zh ? "在联机桌上点别人的头像，也能加好友。" : "You can also add people by tapping their face at an online table."} />
-        ) : (
-          <ul className="people">
-            {lists?.friends.map((u) => (
-              <li key={u.id} className="person">
-                <a className="person-main" href={`/chat/${u.id}`}>
-                  <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={46} frame={u.frame} />
-                  <span>
-                    <strong>{u.name}</strong>
-                    <small className={u.unread ? "is-unread" : ""}>{u.last ? `${u.last.from === me?.id ? (zh ? "你：" : "You: ") : ""}${u.last.body}` : zh ? "打个招呼" : "Say hi"}</small>
-                  </span>
-                </a>
-                <span className="person-side">
-                  {u.last && <small className="muted">{ago(u.last.at, lang)}</small>}
-                  {u.unread > 0 && <span className="badge">{u.unread}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
+            </ul>
+          </section>
         )}
-      </section>
 
-      {!!lists?.outgoing.length && (
         <section>
-          <h3 className="list-title">{zh ? "等对方通过" : "Waiting for them"}</h3>
-          <ul className="people">
-            {lists.outgoing.map((u) => (
-              <li key={u.id} className="person">
-                <a className="person-main" href={`/u/${u.id}`}>
-                  <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={40} frame={u.frame} />
-                  <span>
-                    <strong>{u.name}</strong>
-                    <small>{u.city}</small>
-                  </span>
-                </a>
-                <button type="button" className="link-btn" onClick={() => void drop(u.id)}>
-                  {zh ? "撤回" : "Cancel"}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {failed && !lists ? (
+            <EmptyState tone="error" title={zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void load() }} />
+          ) : loading && !lists ? (
+            <Skeleton lang={lang} lines={4} height="calc(var(--tap) * 1.4)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
+          ) : !friends.length ? (
+            <EmptyState title={zh ? "还没有好友" : "No friends yet"} body={zh ? "让朋友扫一下你的名片就加上了。在联机的桌上点别人的脸也行。" : "Let a friend scan your card. Tapping a face at an online table works too."} action={{ label: zh ? "打开我的名片" : "Show my card", onClick: () => setAdding(true) }} />
+          ) : (
+            <ul className="people">
+              {friends.map((u) =>
+                row(
+                  u,
+                  `/chat/${u.id}`,
+                  <small className={u.unread ? "is-unread" : ""}>{u.last ? `${u.last.from === me.id ? (zh ? "你：" : "You: ") : ""}${lineOf(u.last.body, lang)}` : zh ? "打个招呼" : "Say hi"}</small>,
+                  <span className="person-side">
+                    {u.last && <small className="muted">{ago(u.last.at, lang)}</small>}
+                    {u.unread > 0 && <span className="badge tabular">{u.unread > 99 ? "99+" : u.unread}</span>}
+                  </span>,
+                ),
+              )}
+            </ul>
+          )}
         </section>
-      )}
 
-      {!!lists?.blocked.length && (
-        <section className="blocked-people">
-          <h3 className="list-title">{zh ? "已屏蔽" : "Blocked"}</h3>
-          <ul className="people">
-            {lists.blocked.map((u) => (
-              <li key={u.id} className="person">
-                <a className="person-main" href={`/u/${u.id}`}>
-                  <Avatar uid={u.id} name={u.name} av={u.av} ac={u.ac} size={40} frame={u.frame} />
-                  <span>
-                    <strong>{u.name}</strong>
-                    <small>{u.city}</small>
-                  </span>
-                </a>
-                <button type="button" className="link-btn unblock" onClick={() => void unblock(u.id)}>
-                  {zh ? "解除" : "Unblock"}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="hint">{zh ? "解除以后，你们得重新加好友。" : "Once unblocked, you'd add each other as friends again."}</p>
-        </section>
-      )}
+        {!!lists?.outgoing.length && (
+          <section>
+            <h2 className="list-title">{zh ? "等对方通过" : "Waiting for them"}</h2>
+            <ul className="people">
+              {lists.outgoing.map((u) =>
+                row(
+                  u,
+                  `/u/${u.id}`,
+                  u.city ? <small>{u.city}</small> : null,
+                  <button type="button" className="link-btn" onClick={() => void undo(`/friends/${u.id}`)}>
+                    {zh ? "撤回" : "Cancel"}
+                  </button>,
+                  40,
+                ),
+              )}
+            </ul>
+          </section>
+        )}
+
+        {!!lists?.blocked.length && (
+          <section className="blocked-people">
+            <h2 className="list-title">{zh ? "已屏蔽" : "Blocked"}</h2>
+            <ul className="people">
+              {lists.blocked.map((u) =>
+                row(
+                  u,
+                  `/u/${u.id}`,
+                  u.city ? <small>{u.city}</small> : null,
+                  <button type="button" className="link-btn unblock" onClick={() => void undo(`/blocks/${u.id}`)}>
+                    {zh ? "解除" : "Unblock"}
+                  </button>,
+                  40,
+                ),
+              )}
+            </ul>
+            <p className="hint">{zh ? "解除以后，你们得重新加好友。" : "Once unblocked, you'd add each other as friends again."}</p>
+          </section>
+        )}
+      </div>
+      <AddFriend open={adding} onClose={() => setAdding(false)} me={me} met={met} lang={lang} onAsked={() => (void load(), void loadMet())} />
     </div>
   );
+}
+
+/** a message as one line of the list: a sticker by its name, a call over to a table in words */
+function lineOf(body: string, lang: Lang) {
+  const s = readSticker(body);
+  const code = tableIn(body);
+  if (code) return lang === "zh" ? `来 ${code} 桌坐` : `Come to table ${code}`;
+  return s ? `[${moveName(s.move, lang)}]` : body;
 }

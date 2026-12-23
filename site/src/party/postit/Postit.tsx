@@ -11,6 +11,7 @@ import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
+import { afterTap, Tick } from "../../lib/tick";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
@@ -18,15 +19,16 @@ import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
 import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
-import { asDeck, blank, giftIn, hasIt, NEW, OWN, useOwn, type Gift, type OwnDeck } from "./own";
-import { GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { asDeck, blank, giftIn, hasIt, NEW, OWN, read, useOwn, type Gift, type OwnDeck } from "./own";
+import { AiRow, GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { usePadAi } from "./padAi";
 import { marker, markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
 import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
 import { Shelf } from "./Shelf";
 import { HeadsStage, type StageHandle } from "./HeadsStage";
-import { markSeen, pileOf } from "./words";
+import { markSeen, NIGHT_MS, pileOf } from "./words";
 import "../../styles/party.css";
 import "./postit.css";
 
@@ -50,11 +52,13 @@ type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string,
 const COUNT_MS = 820;
 const TIME_MS = 1600;
 const LAST_DECK = "changle.postit.deck";
-const lastDeck = () => {
+/** The deck they last had, and whether that was tonight. */
+const lastDeck = (): { id?: string; tonight: boolean } => {
   try {
-    return localStorage.getItem(LAST_DECK);
+    const [id, at] = (localStorage.getItem(LAST_DECK) ?? "").split("|");
+    return { id: id || undefined, tonight: Date.now() - Number(at || 0) < NIGHT_MS };
   } catch {
-    return null;
+    return { tonight: false };
   }
 };
 
@@ -82,13 +86,16 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   }, []);
   const own = useOwn();
   const decks = useMemo(() => [...decksFor(family, day), ...own.decks.map(asDeck), ...(own.decks.length < OWN.decks ? [NEW] : [])], [family, day, own.decks]);
-  const [deckId, setDeckId] = useState(() => saved?.deck ?? (decks[0].season ? decks[0].id : (lastDeck() ?? decks[0].id)));
+  // (a holiday's deck is what they see first, until they have picked something else tonight)
+  const [deckId, setDeckId] = useState(() => {
+    const last = lastDeck();
+    return saved?.deck ?? (decks[0].season && !last.tonight ? decks[0].id : (last.id ?? decks[0].id));
+  });
   // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
   const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
   const color = padOf(deck.id);
-  /** the one being written: on the shelf already, or a blank one until there is something on it */
+  /** the one being written, as it is now (one with nothing on it is on no shelf) */
   const [draft, setDraft] = useState<OwnDeck | null>(null);
-  const writing = draft && (own.decks.find((d) => d.id === draft.id) ?? draft);
   const [gift, setGift] = useState<Gift | null>(null);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 60);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
@@ -150,13 +157,19 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     pile.current = [];
     if (id === NEW.id) return;
     try {
-      localStorage.setItem(LAST_DECK, id);
+      localStorage.setItem(LAST_DECK, `${id}|${Date.now()}`);
     } catch {
       // private browsing: it opens on the first deck next time
     }
   };
-  const write = (id: string) => setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  const ai = usePadAi(phase.k === "setup" && deck.group === "own");
+  const [byAi, setByAi] = useState(false);
+  const write = (id: string, ai = false) => {
+    setByAi(ai);
+    setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  };
   const written = (d: OwnDeck) => {
+    setDraft(d);
     own.put(d);
     // (the pad it is on is in the middle once the sheet is gone; one thrown away leaves the blank one there)
     pickDeck(d.words.length || d.name ? d.id : NEW.id);
@@ -175,21 +188,34 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     return () => window.removeEventListener("hashchange", look);
   }, []);
   const take = (g: Exclude<Gift, "broken">) => {
-    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g };
+    // (what is on them stays face down: whoever opened the link is going to guess them)
+    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g, shut: g.words };
     own.put(d);
     if (phase.k === "setup") pickDeck(d.id);
     setGift(null);
   };
+  // what has been on a forehead is no secret any more: on a friend's pad those lie face up now
+  useEffect(() => {
+    const d = phase.k === "done" ? own.decks.find((x) => x.id === deck.id) : undefined;
+    if (d?.shut) own.put(read(d, myTurn.map((x) => x.word.zh)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.k]);
   // (what people write may need characters the pen only fetches when they are asked for)
   useEffect(() => {
-    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh).join("")).catch(() => {});
+    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh + w.en).join("")).catch(() => {});
   }, [deck]);
 
+  /** A tap that moves the game on. */
+  const go = (to: () => void) => {
+    tick();
+    afterTap(to);
+  };
   const begin = async () => {
     tick();
     // (both inside this tap: an iPhone asks again about a camera that is opened outside one)
     film.arm();
     if (sensors === "off") await enableSensors();
+    else await new Promise<void>((on) => afterTap(on));
     const kept = resume.current?.i === i ? resume.current : null;
     resume.current = kept;
     if (kept?.word) setWord(kept.word);
@@ -358,39 +384,47 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const next = phase.k === "done" && i + 1 < people.length ? people[i + 1] : null;
   /** enough on it to play */
   const enough = deck.group !== "own" || deck.words.length >= OWN.least;
+  // (each its own button: one that turned into the next would show its colours changing)
   const actions =
     phase.k === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => (enough ? setPhase({ k: "ready", i: 0 }) : (tick(), write(deck.id)))}>
+      <button key="start" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => (enough ? setPhase({ k: "ready", i: 0 }) : write(deck.id)))}>
         {enough ? (zh ? "开始" : "Start") : deck.words.length ? (zh ? `接着写，还差 ${OWN.least - deck.words.length} 个` : `Keep writing, ${OWN.least - deck.words.length} to go`) : zh ? "写一本" : "Write one"}
+        <Tick />
       </button>
     ) : phase.k === "ready" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
+      <button key="ready" type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
         {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "准备好了" : "I'm ready"}
+        <Tick />
       </button>
     ) : phase.k === "done" && next ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: i + 1 })}>
+      <button key="next" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "ready", i: i + 1 }))}>
         {zh ? `下一位：${next.name}` : `Next: ${next.name}`}
+        <Tick />
       </button>
     ) : phase.k === "done" && !alone ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "final" })}>
+      <button key="who" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "final" }))}>
         {zh ? "看谁猜得最多" : "See who got the most"}
+        <Tick />
       </button>
     ) : phase.k === "done" || phase.k === "final" ? (
       <>
-        <button type="button" className="btn btn-lg" onClick={another}>
+        <button key="another" type="button" className="btn btn-lg" onClick={() => go(another)}>
           {zh ? "换一本词" : "Another deck"}
+          <Tick />
         </button>
-        <button type="button" className="btn btn-primary btn-lg" onClick={again}>
+        <button key="again" type="button" className="btn btn-primary btn-lg" onClick={() => go(again)}>
           {zh ? "再来一轮" : "Go again"}
+          <Tick />
         </button>
       </>
     ) : undefined;
 
   const mine = {
-    open: write,
+    open: (id: string) => write(id),
     says: (id: string) => {
       const d = own.decks.find((x) => x.id === id);
-      return d ? <OwnRow deck={d} zh={zh} onEdit={() => write(id)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
+      if (d) return <OwnRow deck={d} zh={zh} onEdit={() => write(id)} />;
+      return ai.on ? <AiRow zh={zh} onOpen={() => write(id, true)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
     },
   };
   const setup =
@@ -422,7 +456,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       <div className={phase.k === "final" ? "pi is-final" : "pi"}>
         {phase.k === "setup" && (
           <>
-            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
+            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to forehead. They give clues, you guess"}</p>
             <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} mine={mine} />
           </>
         )}
@@ -505,8 +539,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
             <div className={`pi-share ${counted ? "is-in" : ""}`}>
               {filmed[0] && <FilmsButton film={filmed[0]} disabled={!counted} zh={zh} onOpen={() => setWatch(filmed[0].id)} />}
-              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
+              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => (tick(), setPoster(true))}>
                 {zh ? "发战报" : "Share the round"}
+                <Tick />
               </Button>
             </div>
             <PosterSheet
@@ -517,7 +552,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
-      <OwnSheet deck={writing} people={players.map((p) => p.name)} zh={zh} onChange={written} onClose={() => setDraft(null)} />
+      <OwnSheet deck={draft} people={players.map((p) => p.name)} zh={zh} ai={ai} byAi={byAi} onWay={setByAi} family={family} onChange={written} onClose={() => setDraft(null)} />
       <GiftSheet gift={gift} room={own.decks.length < OWN.decks || (!!gift && gift !== "broken" && !!hasIt(own.decks, gift))} zh={zh} onTake={take} onClose={() => setGift(null)} />
       {watch && playable.length > 0 && (
         <Replay

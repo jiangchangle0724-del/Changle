@@ -408,6 +408,18 @@ three hours (up to three days ago), with no review, is asked about once on the p
 review form comes into sight ringed in amber, the first star ready to pick, and the address loses the
 mark.
 
+**A visit is reviewed as an order is** (T100, 2026-12-22; `migrations/0076_visit_reviews.sql`): a time booked, once the
+desk has closed it (在线预约); and something made to order, once they have it (定制). A review's row has either an order's
+code or a visit's name, the one its pushes use (`b:ABC234`, `c:ABC234`), so everything that lists, counts, answers or
+takes down reviews has both. Its public side says what it was of (`of`): 买了, 来过 or 定做的. It's sent from the visit's own
+page with its last four (`POST /tuan/api/bookings|customs/<code>/review`, its pictures to `…/shots` before that), never one
+called off or missed, never at an example shop. Whoever walked in left no number: they say how it was **on the table's
+page** (桌码) as its bill is closed, stars and a word, once a visit, and it's 现场的客人's; the server takes it only for the
+visit they saw closed, within half an hour, and only if they were there ten minutes (`reviewTable`). 我的 lists the visits
+that are over, those nobody has said anything about first (`ui/Visits.tsx`), and 评价提醒 asks about them too, within the
+same ten phones a run (`askVisits`). The form is one for all of them (`ui/ReviewForm.tsx`): five stars and nothing else,
+the rest once some are picked. An example shop's reviews are made up, and its page says so.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.
@@ -757,8 +769,9 @@ has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
 
 A shop may let people book a table, a room, a court or someone's time (T80; Steve, 2026-12-21: a
 friend's billiards hall, 人来了没位置). It says what can be booked (kinds: 中式八球 six at $18 an hour,
-斯诺克 two), when it's open each day of the week (past midnight too: 11:00 to 02:00 is one evening),
-how long a booking may be and by which rules (`BookingPlan` in `src/engine/booking.ts`, kept as JSON
+斯诺克 two), when it's open each day of the week (past midnight too: 11:00 to 02:00 is one evening; at a
+place open round the clock, 00:00 to 24:00, a booking runs over midnight into the next day, each side at its own
+day's price: `lastEnd`, T102), how long a booking may be and by which rules (`BookingPlan` in `src/engine/booking.ts`, kept as JSON
 in `shops.booking`; the bookings in their own table, `migrations/0070_bookings.sql`,
 `src/server/bookings.ts`). Each booking holds one of its kind, so a time is full only once every one
 is taken; the table it's put at is the one that fits best, and the shop may move it. Where every kind
@@ -958,6 +971,28 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
   numbers. It has no reviews yet.
 
+## 买家页在电脑上
+
+Every buyer's page was a phone's, 560 px down the middle of a white screen. From 900 px (T99, the last section of
+`styles.css`; the merchant's own is under 商家后台) a page is `.page-room`, up to 76rem wide:
+
+* **One header** that stays: the name, the app's places (`Places` in `ui/common.tsx`, which are the bar along a phone's
+  foot), the other language. Home's search starts beside its words, under the sun, and is in the header once the page
+  has gone by (it's sticky; where the browser can, it makes room for the language on the way).
+* **Home** in rows: group buys two or three across, goods four or five (three or fewer: words beside the picture),
+  shops two or three.
+* **A shop, a group buy, a good**: what it is and how it's had in sight at the left, what there is to choose down the
+  right (`.room-main`, which on a phone is `display: contents`: nothing of its own, so a phone's page is the same to the
+  pixel). A good's buttons stand under its words instead of over the page's foot.
+* **Checkout, 在线预约, 定制, 排队** (`.page-form`): what's asked at the left, what it comes to at the right with the button
+  under it (`useWide` puts it there; narrower, it's along the foot again and nothing typed is lost). **An order**: its
+  ticket stays beside the rest. What's this phone's own, a ticket or a table's page is one column in the middle
+  (`.page-mid`).
+* **A row that slides** gets an arrow under the mouse at each end that has more (`ui/arrows.ts`, fetched only where there's
+  a mouse). Pages fade into each other rather than slide; a good's picture still grows out of its tile.
+
+`tests/e2e/room.spec.ts` goes through them at 900, 1280 and 1920 px.
+
 ## 商家后台
 
 The merchant's side as an app of its own (T81; from the scan Steve asked for on 2026-12-21: "是否使用简单轻松
@@ -980,8 +1015,15 @@ first knowing which group buy it came in.
   its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
-  their parts in two columns (`Columns`, `useWide` in `ui/Desk.tsx`), and the orders are two or three in a row. What
-  a place leads to is a phone's column still.
+  their parts in two columns (`Columns` in `ui/Desk.tsx`), and the orders are two or three in a row. Every page a place
+  leads to keeps them at its side too, in the very same spot (T96: `ui/Rail.tsx`, which a phone never fetches, in the
+  frame of `ui/Frame.tsx`; `PART_OF` says which place a page is part of): the report, payments and an editor have
+  their parts beside each other (`.beside`), customers and a group buy's orders are two in a row, and what waits to be
+  saved stays at the page's foot. The board keeps the whole screen: it's the front desk's own.
+* **顾客手机上的样子** (T97; 1200 px and wider): beside 装修店铺 stands the shop's own page in a phone, wearing every
+  look, word and notice as it's picked or typed, before anything is saved (`ui/Mirror.tsx`, fetched only there). It is
+  the real page, `/tuan/s/<shop>?mirror`, the one page our own site may frame; it's told of each change and where on
+  it that shows (`SHOWS` in `ui/ShopEdit.tsx`), and goes there. It can be scrolled, not tapped, and isn't counted.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
   on its page (商家的话, below); a shop's own people see what they wrote.
@@ -1016,6 +1058,12 @@ buys, bookings, and the latest reviews and questions on it.
 * **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
   another way or give back to the translation. Its own wording is never written over, until the text itself changes.
 * The search looks in the translations too ("dumplings" finds 手工水饺).
+* **What's said away from the page** (T103) is in its reader's language too: a buyer's notifications (`inTheirs` in
+  `src/server/push.ts`: the names are found in the line by `lineIn`, by the language the phone asked to be told in; a
+  shop's own people read them as the shop wrote them), a calendar's event (`?lang=`), and the card a link becomes and
+  its page's title (`cardWords` in `worker.ts`, by the `accept-language` of whoever asks). Where nobody says what
+  they read, as a search engine or a group chat's own server doesn't, a shop's title has both names (云朵烘焙 Cloud
+  Bakery), and its data for search engines has the other as `alternateName`.
 
 What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
 addresses or orders (the privacy page says so).
@@ -1101,6 +1149,12 @@ back. Found by a name, a number or a WeChat ID, sorted by the latest, the most o
 spent. Some picked (or all shown), 给他们发券 opens the coupon sheet for just them (`who: "picked"`,
 the numbers' last ten digits, only the shop's own customers reached).
 
+Since T101 (2026-12-22) whoever booked a time or had something made is a customer too (`HAD_OF` in
+`src/server/store.ts`): 来过 5 次 counts the times they came and what each was billed, 定做 2 次 what they
+agreed to and its price; someone still on their way says 还没来过, someone who has only asked for a price
+问过定制, and who didn't come or was called off isn't there. Only those with an order can be picked: a
+coupon is for goods, and goes to a phone that holds an order there.
+
 ## 顾客备注和标签
 
 A shop's people keep their own word about a customer (Steve's "继续", 2026-12-04; a tap on one in
@@ -1112,6 +1166,13 @@ for none. The list shows each one's tags and note, finds them by a note too, and
 shop's tags (each with how many have it) to see one group, to pick them and send them a coupon. The
 group buy's order cards show the tags and note of their number (`MyOfferPage.notes`). Buyers never
 see any of it.
+
+Since T101 (2026-12-22) the same note is read and written wherever the person turns up
+(`ui/CustomerNote.tsx`: `Known`, the slip it stands on, `NoteForm` and `NameTags`): from a booking's
+sheet on the board, whose rows have the tags after the name (`BoardPage.notes`, by the number's last ten
+digits), and from something made to order (`ShopCustomPage.about`). Any number that has booked, come or
+not, or asked for something can have one. Both are sent only to those with the right to see customers
+(`customers`); a helper at the desk without it sees the booking and no note.
 
 ## 商品问答
 
@@ -1177,8 +1238,8 @@ across. With no picture at all, its color as before.
 
 A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
 computer can open one", Claude doc「温村好物 升级与赚钱方案」; Steve's "继续", 2026-12-12,
-`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page with
-every part of it there.
+`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page
+(改商品和团, below).
 
 - **The steps**, across the top, each a tap away, the one being written lit and those before it
   ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
@@ -1192,6 +1253,33 @@ every part of it there.
   holds one step (`wiz`) for all of them; a sheet over a step adds its own, and back closes the sheet.
 - **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
   loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
+
+## 改商品和团
+
+Changing a shop's goods or a group buy that's up, on one page (`/tuan/my/t/<id>/edit`, `ui/Editor.tsx`; T95). It had
+every setting open one under another, 3,000 px of them with the save at the very end, and a good's sheet had how
+much there is of it, what changes most, near its foot.
+
+- **What changes most comes first**: a group buy's name and closing time, then the goods. The rest is a row each
+  (`Fold`): 取货和送货, 预约时间, 满减和优惠码, 说明, 接龙名单, each saying what's set in it, so nothing set is out of
+  sight. A row opens by itself when what's wrong is in it (`PART_OF`), and 取货和送货 starts open while there's
+  nowhere to pick up or bring to yet.
+- **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
+  about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
+  限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **先不卖** takes a good off sale without taking it out: there's as much of it as is ordered already, so buyers see
+  卖完了. Tapped again, it has back what it had.
+- **The save stays under the thumb** once anything has changed, with 不要了 beside it. Changes are kept on the phone
+  until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; a tap on
+  the way to any other page asks first. A draft has its 开始接单 there.
+
+## 改了还没保存
+
+Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
+在线预约设置, 桌码 and 定制, as the editor above. The bar with 不要了 and 保存 is there only while there's something to
+save. A change is kept on this phone as it's made and is back when the page is opened again (上次改的还没保存), unless
+the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
+link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
 
 ## 定时开团和开团提醒
 

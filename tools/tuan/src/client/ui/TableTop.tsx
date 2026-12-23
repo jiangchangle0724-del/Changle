@@ -20,6 +20,7 @@ import { spanText, useClock } from "./clock";
 import { Ghosts, IconBell, IconCheck, IconClock, IconDown, IconPlus, money, Stepper, svg, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
+import { ReviewForm } from "./ReviewForm";
 
 /** How often it's read again: sooner while something is on its way. */
 const LOOK_AGAIN = 12_000;
@@ -111,9 +112,12 @@ export function TableView({ slug, spot }: { slug: string; spot: string }) {
     }
   }
 
+  /** (T100) How it was, once their bill is closed: which visit, by when that was. */
+  const review = async (at: number, { stars, words }: { stars: number; words: string }) => took(await ask<TablePage>(path, { method: "POST", body: { key: newKey(), what: "review", at, stars, words } }));
+
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
           <div class="empty">
@@ -137,13 +141,13 @@ export function TableView({ slug, spot }: { slug: string; spot: string }) {
           </a>
         </div>
       )}
-      <Table page={page} place={place} wants={wants} played={played} onSend={send} onSay={setToast} />
+      <Table page={page} place={place} wants={wants} played={played} onSend={send} onReview={review} onSay={setToast} />
       <Toast text={toast} />
     </>
   );
 }
 
-function Table({ page, place, wants, played, onSend, onSay }: { page: TablePage; place: string; wants: readonly Want[]; played: readonly Want[]; onSend: (key: string, what: WantWhat, lines?: { id: string; n: number }[]) => Promise<boolean>; onSay: (say: string) => void }) {
+function Table({ page, place, wants, played, onSend, onReview, onSay }: { page: TablePage; place: string; wants: readonly Want[]; played: readonly Want[]; onSend: (key: string, what: WantWhat, lines?: { id: string; n: number }[]) => Promise<boolean>; onReview: (at: number, review: { stars: number; words: string }) => Promise<void>; onSay: (say: string) => void }) {
   const { shop, stay, over, menu, rule } = page;
   const now = useClock(page.now, 1000);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -180,7 +184,7 @@ function Table({ page, place, wants, played, onSend, onSay }: { page: TablePage;
   }
 
   return (
-    <div class={picked.length ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={picked.length ? "page page-grouped page-with-dock page-room page-mid" : "page page-grouped page-room page-mid"}>
       <TopBar />
       <section class="felt" data-unit={page.unit} data-state={stay ? "on" : over ? "over" : page.live ? "idle" : undefined} aria-label={place}>
         <div class="felt-cloth">
@@ -239,9 +243,12 @@ function Table({ page, place, wants, played, onSend, onSay }: { page: TablePage;
       </section>
 
       {over && !stay ? (
-        <a class="btn btn-primary btn-block" href={`${BASE}/s/${shop.slug}/book`}>
-          {t("tbOverBook")}
-        </a>
+        <>
+          <ReviewForm mine={over.stars ? { stars: over.stars, words: "", reply: "", photos: [] } : null} may={over.stars === null} ask="reviewAskVisit" send={(review) => onReview(over.at, review)} />
+          <a class="btn btn-quiet btn-block" href={`${BASE}/s/${shop.slug}/book`}>
+            {t("tbOverBook")}
+          </a>
+        </>
       ) : (
         <>
           <div class="table-asks" role="group" aria-label={t("tbOpen")}>

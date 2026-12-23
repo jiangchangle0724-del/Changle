@@ -138,6 +138,28 @@ for (const locale of ["zh-CN", "en-CA"])
     }
   });
 
+for (const locale of ["zh-CN", "en-CA"])
+  test(`which days are asked about is over the button at once, on a small phone too, ${locale.slice(0, 2)}`, async ({ browser }) => {
+    for (const been of [false, true])
+      for (const viewport of [
+        { width: 375, height: 553 },
+        { width: 320, height: 568 },
+      ]) {
+        // (someone new is told how it goes in one line, and at 320 wide that has the place)
+        if (!been && viewport.width === 320) continue;
+        const page = await (await browser.newContext({ viewport, locale })).newPage();
+        if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
+        await page.goto("/when");
+        await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
+        const button = (await page.locator(".home-go .btn").boundingBox())!.y;
+        for (const pick of await page.locator(".pick").all()) {
+          const box = (await pick.boundingBox())!;
+          expect(box.y + box.height, `${viewport.width} × ${viewport.height}, ${been ? "been here" : "new"}`).toBeLessThanOrEqual(button);
+        }
+        await page.context().close();
+      }
+  });
+
 for (const manual of [false, true])
   test(`WeChat without a clipboard: ${manual ? "a field holds the words and the link, to press and copy" : "the old way of copying works, or the field is there"}`, async ({ browser, request }) => {
     const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 阿May: on(days, "eve:1") }, host: "Steve" });

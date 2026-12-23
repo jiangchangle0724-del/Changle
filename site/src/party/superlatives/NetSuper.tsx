@@ -4,9 +4,10 @@ import { seatColor } from "../../account/Avatar";
 import { packsFor, type Pack } from "../../data/superlatives";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
-import { Choice } from "../../games/Setup";
+import { Choice, Toggle } from "../../games/Setup";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
 import { useCue, useRoom, useRoomEvent, useTicker } from "../../online/RoomContext";
@@ -18,6 +19,7 @@ import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
+import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
@@ -56,7 +58,7 @@ function useLeft(endsAt: number, on: boolean): number | null {
  */
 export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) {
   const { me, isHost, g, now, room } = useRoom();
-  const { lang, family } = useStore();
+  const { lang, family, sound } = useStore();
   const zh = lang === "zh";
   const tr = (t: T) => (zh ? t.zh : t.en);
   const pen = usePenaltyText();
@@ -98,6 +100,11 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   useEffect(() => {
     if (isHost && v.phase === "setup" && v.family !== undefined && v.family !== family) g("config", { family });
   }, [isHost, v.phase, v.family, family, g]);
+  // (so does the host's switch for the voice: the big screen is told too)
+  const [talks, setTalks] = useState(hostTalks);
+  useEffect(() => {
+    if (isHost && v.phase === "setup" && !!v.quiet === talks) g("config", { quiet: !talks });
+  }, [isHost, v.phase, v.quiet, talks, g]);
 
   // the pictures of the next moment are asked for in this one
   const colors = cast.map((s) => s.color).join();
@@ -119,6 +126,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const pulled = useRef(0);
   /** how far tonight's envelope is: its seal broken, its card out (the presenter reads it to the table) */
   const [step, setStep] = useState<"" | "seal" | "card">("");
+  // (one voice in the room: the big screen's, or else this phone's when it is the host's)
+  const mc = useNightHost(v, isHost && !tv && sound && talks, lang, step !== "");
   const pull = (p: number) => {
     const t = performance.now();
     if (p < 1 && t - pulled.current < PULL_EVERY) return;
@@ -184,8 +193,9 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
 
   /* ---------------------------------------------------------------- the foot: this phone's one or two buttons, or who everyone waits for */
   const btn = (label: ReactNode, run: () => void, o: { off?: boolean; ghost?: boolean } = {}) => (
-    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg`} disabled={o.off} aria-disabled={fresh} onClick={guard(run)}>
+    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg`} disabled={o.off} aria-disabled={fresh} onClick={guard(() => afterTap(run))}>
       {label}
+      <Tick />
     </button>
   );
   const crowned = (label: ReactNode) => (
@@ -303,17 +313,19 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             late={late}
             main={tr(v.title)}
             second={second}
-            onDown={() => !tv && play("sign")}
+            onDown={() => (!tv && play("sign"), mc.announce())}
             under={
               canChange && (
                 <div className="aw-tags">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => g("skip")}>
                     <Shuffle size={15} aria-hidden="true" />
                     {zh ? "换一个" : "Another"}
+                    <Tick />
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
                     <PenLine size={15} aria-hidden="true" />
                     {zh ? "自己出" : "Write one"}
+                    <Tick />
                   </button>
                 </div>
               )
@@ -372,7 +384,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             quiet={tv || !opens}
             label={zh ? "装着得奖人的信封" : "The winner's envelope"}
             hint={opens ? (zh ? "你来开奖！往上拉" : "It's yours to open. Pull it up") : undefined}
-            card={opens && v.winners.length ? <SlipWinner stars={v.winners.map(star)} names={and(v.winners)} /> : <SlipBack />}
+            card={opens && v.winners.length ? <SlipWinner stars={v.winners.map(star)} names={and(v.winners)} title={tr(v.title)} /> : <SlipBack />}
             // (only the presenter has the name yet: time to say it, before it is on every phone)
             hold={2200}
             onPull={pull}
@@ -437,7 +449,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
         {peeks && <Envelope key={`peek-${v.round}`} label={zh ? "装着题目的信封，往上拉开" : "The title's envelope: pull the card up"} hint={zh ? "往上拉，偷偷看" : "Pull it up and peek"} card={<SlipTitle main={tr(v.title)} second={second} />} />}
 
         {v.phase === "ceremony" && <FinaleScene people={ids.map(star)} last={last} awards={awards} best={best} tr={tr} zh={zh} onPick={setPoster} quiet={tv} />}
-        {v.phase === "ceremony" && <PosterSheet open={poster !== null} who={poster || null} onWho={(id) => setPoster(id ?? "")} onClose={() => setPoster(null)} night={{ lang: zh ? "zh" : "en", people: ids.map(star), titles: last, awards, best }} mode="net" />}
+        {v.phase === "ceremony" && <PosterSheet open={poster !== null} who={poster || null} onWho={(id) => setPoster(id ?? "")} onClose={() => setPoster(null)} night={{ year: v.packs.includes("year"), lang: zh ? "zh" : "en", people: ids.map(star), titles: last, awards, best }} mode="net" />}
       </Theatre>
 
       <div className="game-foot aw-foot">
@@ -476,6 +488,12 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           />
           <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
           <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
+          <Toggle
+            label={zh ? "主持人念称号" : "Announcer"}
+            note={tv ? (zh ? "从大屏幕出声，念给大家听" : "Reads every title out, on the big screen") : zh ? "从你这部手机出声，念给大家听" : "Reads every title out, from this phone"}
+            on={talks}
+            onChange={(on) => (letHostTalk(on), setTalks(on))}
+          />
         </div>
       </Sheet>
     </NetFrame>

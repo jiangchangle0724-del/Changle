@@ -1,21 +1,22 @@
 import { Flag, Share2, Undo2 } from "lucide-react";
 import { animate, AnimatePresence, motion, motionValue, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionStyle, type MotionValue } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
-import { personColor } from "../lib/people";
+import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
-import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
+import { speedOf, step, type Speed, type Trail } from "../lib/trail";
+import { CARDS, CATS, MILD, type Cat, type Mode } from "../data/prompts";
 import { UI } from "../i18n";
-import { FINGERS, type Fingers } from "../shared/prompts";
-import type { PromptsTally } from "../shared/protocol";
+import { Guest } from "../online/table/Guest";
+import { awardsOf, FINGERS, type Fingers } from "../shared/prompts";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle } from "./Setup";
-import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled } from "./PromptCard";
-import { PromptAi, usePromptsAi } from "./PromptAi";
+import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
+import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
@@ -41,7 +42,6 @@ export function PromptDecks({ onBack }: { onBack: () => void }) {
 
 /** Where a card is: moved by the finger, a throw or the way home. The card under it watches its `x`. */
 type Place = { x: MotionValue<number>; y: MotionValue<number>; o: MotionValue<number> };
-type Speed = { x: number; y: number };
 /** How far (px), or how fast (px/s), a card has to go sideways to leave. */
 const FAR = 100;
 const FAST = 450;
@@ -57,9 +57,10 @@ const home = (p: Place, v: Speed = { x: 0, y: 0 }) => {
  * One card of the stack. The top one follows the finger both ways, tips toward where it's held and
  * catches the light; as it goes, the one under it comes up, its toy popping out last. Nothing here
  * waits for an animation: a card on its way back can be caught, and the next one thrown while the
- * last is still in the air.
+ * last is still in the air. A face tapped under it doesn't draw it again: only what's on it does
+ * (`what`, and `says` for the rest).
  */
-function Layer({
+const Layer = memo(function Layer({
   role,
   place,
   above,
@@ -80,9 +81,12 @@ function Layer({
   fresh: boolean;
   can: boolean;
   still: boolean;
+  /** these two stay the same all game */
   onThrow: (dir: number, v: Speed) => void;
   /** tapped, not thrown */
   onTouch: () => void;
+  what: Dealt;
+  says: string;
   children: (toy: MotionStyle) => ReactNode;
 }) {
   // 0 on top, 1 under it, 2 not dealt yet; and what's left of that as the card above is pulled away
@@ -119,9 +123,10 @@ function Layer({
   const glareY = useMotionValue(0);
   const dragging = useRef(false);
   const from = useRef(0);
-  // where the finger came down, for a tap (motion's own would make every card a stop for the Tab key,
-  // and calls a drag that ends on the card a tap)
-  const down = useRef<{ x: number; y: number } | null>(null);
+  // where the finger came down and went from there, and where the card was then: for a tap (motion's own
+  // would make every card a stop for the Tab key, and calls a drag that ends on the card a tap) and a throw
+  const trail = useRef<Trail>([]);
+  const start = useRef(0);
   const hold = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - box.left) / box.width - 0.5;
@@ -138,6 +143,12 @@ function Layer({
     tipY.set(0);
     glare.set(0);
   };
+  /** Let go here, this fast: gone, if that's far or fast enough, or back home. */
+  const land = (x: number, v: Speed) => {
+    const back = Math.sign(v.x) !== Math.sign(x) && Math.abs(v.x) > 250;
+    if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(v.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), v);
+    else home(place, v);
+  };
 
   return (
     <motion.div
@@ -147,43 +158,61 @@ function Layer({
       drag={can ? "x" : false}
       dragMomentum={false}
       onPointerDown={(e) => {
-        down.current = can ? { x: e.clientX, y: e.clientY } : null;
+        trail.current = can ? [step(e)] : [];
+        start.current = place.x.get();
         if (!can) return;
         const box = e.currentTarget.getBoundingClientRect();
         if (Math.abs(place.x.get()) < 4) grip.current = e.clientY - box.top > box.height * 0.6 ? -1 : 1;
         hold(e);
       }}
       onPointerMove={(e) => {
-        if (can && (e.buttons || e.pointerType === "touch")) hold(e);
+        if (!can || !(e.buttons || e.pointerType === "touch")) return;
+        hold(e);
+        if (trail.current.length) trail.current.push(step(e));
       }}
       onPointerUp={(e) => {
         letGo();
-        const at = down.current;
-        down.current = null;
+        const [at] = trail.current;
+        // (a drag that motion saw ends below)
         if (!can || dragging.current || !at) return;
+        trail.current.push(step(e));
+        const dx = e.clientX - at.x;
+        const dy = e.clientY - at.y;
+        const v = speedOf(trail.current);
+        trail.current = [];
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          // over before the page drew a single frame of it
+          place.x.set(start.current + dx);
+          land(start.current + dx, v);
+        }
         // caught on its way home and let go again without a drag, or just tapped
-        if (Math.abs(place.x.get()) > 0.5) home(place);
-        else if (Math.hypot(e.clientX - at.x, e.clientY - at.y) < 8) onTouch();
+        else if (Math.abs(place.x.get()) > 0.5) home(place);
+        else if (Math.hypot(dx, dy) < 8) onTouch();
       }}
       onPointerCancel={() => {
-        down.current = null;
+        trail.current = [];
         letGo();
       }}
       onPointerLeave={letGo}
       onDragStart={() => {
         dragging.current = true;
-        down.current = null;
         place.y.stop();
         from.current = place.y.get();
       }}
       onDrag={(_, info) => place.y.set(from.current + info.offset.y * 0.55)}
-      onDragEnd={(_, { velocity }) => {
+      onDragEnd={(e, { velocity }) => {
         dragging.current = false;
         letGo();
-        const x = place.x.get();
-        const back = Math.sign(velocity.x) !== Math.sign(x) && Math.abs(velocity.x) > 250;
-        if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(velocity.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), velocity);
-        else home(place, velocity);
+        const [at] = trail.current;
+        if (at && e.type === "pointerup") {
+          // (where the finger is, not where the last frame drew the card)
+          const up = step(e as globalThis.PointerEvent);
+          const v = speedOf([...trail.current, up]);
+          trail.current = [];
+          const x = start.current + up.x - at.x;
+          place.x.set(x);
+          land(x, v);
+        } else land(place.x.get(), velocity);
       }}
     >
       {children(toy)}
@@ -194,6 +223,20 @@ function Layer({
         </span>
       )}
     </motion.div>
+  );
+}, (was, now) => (Object.keys(now) as (keyof typeof now)[]).every((k) => k === "children" || was[k] === now[k]));
+
+/** The stamp on the card that's up. It lands without the card itself being drawn, or measured, again. */
+const Stamped = createContext<{ key: number; says: string | null }>({ key: 0, says: null });
+function StampOn({ card, kept, still }: { card: number; /** what a card in the air left with */ kept: string | null; still: boolean }) {
+  const up = useContext(Stamped);
+  const says = up.key === card ? up.says : kept;
+  return (
+    says && (
+      <Stamp key={says} still={still}>
+        {says}
+      </Stamp>
+    )
   );
 }
 
@@ -258,8 +301,10 @@ function Countdown({ go, toy, sound, still, onDone }: { go: string; toy: string;
 const TAP_GAP = 320;
 /** How many cards back a thrown one can be fetched. */
 const PAST = 12;
+/** How long after a card is thrown the one under the new one is laid (ms). */
+const LAY_AFTER = 420;
 /** A card in the air: what it looked like when it left. */
-type Gone = { d: Dealt; paid: Paid | null; mode: Mode; tally: Record<string, PromptsTally>; n: number };
+type Gone = Pick<Table, "paid" | "mode" | "tally" | "n" | "out"> & { d: Dealt };
 
 function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
   const { players, lang, sound, family } = useStore();
@@ -320,10 +365,11 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const later = (ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
-  // the counting gloves are big: ask for them before the first count
+  // the counting gloves are big: ask for them before the first count; and for the little toys on 分类
   useEffect(() => {
     const id = window.setTimeout(() => {
       for (const n of ["count-3", "count-2", "count-1", "cheers"]) new Image().src = art("hero", n);
+      for (const n of [...CATS.map((k) => TOY[k.id]), TOY.own]) new Image().src = art("thumb", n);
     }, 1200);
     return () => window.clearTimeout(id);
   }, []);
@@ -347,7 +393,9 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const names = (list: readonly string[]) => list.map(nameOf).join(zh ? "、" : ", ");
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
-  const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+  const people = players.map((p, i) => ({ id: p.id, name: p.name, hue: personHue(i) }));
+  /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
+  const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
   /* ---------- what happens ---------- */
 
@@ -356,7 +404,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const p = place(was.up.key);
     const { key } = was.up;
     const end = () => setGone((g) => g.filter((x) => x.d.key !== key));
-    setGone((g) => [{ d: was.up, paid: was.paid, mode: was.mode, tally: was.tally, n: was.n }, ...g.filter((x) => x.d.key !== key)]);
+    setGone((g) => [{ ...was, d: was.up }, ...g.filter((x) => x.d.key !== key)]);
     if (still) return void animate(p.o, 0, { duration: 0.15 }).then(end);
     const speed = dir * Math.min(4200, Math.max(700, Math.abs(v.x)));
     animate(p.y, p.y.get() + Math.max(-240, Math.min(240, v.y * 0.2)) + 30, { duration: 0.6, ease: [0.2, 0.7, 0.3, 1] });
@@ -423,8 +471,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** The next card, thrown or by the button. Whoever was tapped drinks to this one on the way. */
   const toss = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
     const was = live.current;
-    if (over && was.up.kind !== "titles") return;
-    if (over) return restart(dir, v);
+    // (the last finger is down: this card stays till the whole screen has said so)
+    if (was.out.length) return was.up.kind === "card" ? home(place(was.up.key), v) : restart(dir, v);
     let now = was;
     if (was.picked.length && !was.paid) {
       now = pay(was, house);
@@ -513,6 +561,11 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     if (!onCard) return toss();
     if (!still) animate(place(up.key).x, 0, { type: "spring", stiffness: 260, damping: 13, velocity: -420 });
   };
+  // (the cards keep one of each all game, and it does whatever is right by then)
+  const doing = useRef({ toss, touch });
+  doing.current = { toss, touch };
+  const onThrow = useCallback((dir: number, v: Speed) => doing.current.toss(dir, v), []);
+  const onTouch = useCallback(() => doing.current.touch(), []);
 
   /* ---------- how it's played ---------- */
 
@@ -586,7 +639,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setSharing(true);
     try {
       const { shareRecap } = await import("./recapPoster");
-      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0 })).sort((a, b) => b.count - a.count);
+      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0, c: p.c, h: p.h }));
       if (await shareRecap("prompts", lang, scores, pen.isCustom)) track("share", "prompts", "one");
     } catch {
       /* closed, or no way to share here: nothing lost */
@@ -689,7 +742,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             <More
               icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
               label={zh ? "AI 出题" : "AI cards"}
-              note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+              note={<PromptAiNote lang={lang} left={ai.status.left} />}
               count={waiting}
               onOpen={() => {
                 ai.clear();
@@ -753,21 +806,27 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           }
         />
       );
-    if (g.d.kind === "titles") return <TitlesCard lang={lang} toyStyle={toy} people={people} tally={g.tally} head={over && g.d.key === up.key ? (zh ? `${inZh(t.out)}输了`.trim() : `${names(t.out)} lost`) : zh ? `玩了 ${g.n} 张` : `${g.n} cards in`} />;
+    if (g.d.kind === "titles") return <TitlesCard lang={lang} toyStyle={toy} people={people} tally={g.tally} head={g.out.length ? (zh ? `${inZh(g.out)}输了`.trim() : `${names(g.out)} lost`) : zh ? `玩了 ${g.n} 张` : `${g.n} cards in`} />;
     if (!g.d.card) return null;
     return (
       <PromptCard mode={g.mode} card={g.d.card} lang={lang} name={g.d.who ? nameOf(g.d.who) : ""} from={g.d.from} twist={g.d.twist} toyStyle={toy}>
-        {g.paid && (
-          <Stamp key={words(g.paid, g.mode)} still={still}>
-            {words(g.paid, g.mode)}
-          </Stamp>
-        )}
+        <StampOn card={g.d.key} kept={g.paid && words(g.paid, g.mode)} still={still} />
       </PromptCard>
     );
   };
+  const upSays = paid && words(paid, t.mode);
+  const stamped = useMemo(() => ({ key: up.key, says: upSays }), [up.key, upSays]);
+  // the one under a new card is laid a moment later: a card leaves the hand without waiting for the
+  // drawing of one nobody sees yet (older keys: a card that came back, whose next one is here already)
+  const [laid, setLaid] = useState(t.next.key);
+  useEffect(() => {
+    if (t.next.key <= laid) return;
+    const id = window.setTimeout(() => setLaid(t.next.key), LAY_AFTER);
+    return () => window.clearTimeout(id);
+  }, [t.next.key, laid]);
   const stack: { role: "up" | "next" | "gone"; g: Gone }[] = [
-    { role: "next", g: { d: t.next, paid: null, mode: t.mode, tally: t.tally, n: t.n } },
-    { role: "up", g: { d: up, paid, mode: t.mode, tally: t.tally, n: t.n } },
+    ...(t.next.key <= laid ? [{ role: "next" as const, g: { ...t, d: t.next, paid: null } }] : []),
+    { role: "up", g: { ...t, d: up } },
     ...gone.filter((g) => g.d.key !== up.key && g.d.key !== t.next.key).map((g) => ({ role: "gone" as const, g })),
   ];
 
@@ -785,6 +844,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       recap={<PromptsRecap lang={lang} people={people} tally={t.tally} />}
     >
       <div className="pd-table">
+        <Stamped.Provider value={stamped}>
           <PromptDeck ref={deck}>
             {stack.map(({ role, g }) => (
               <Layer
@@ -796,13 +856,16 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 fresh={t.n > 0 || g.d.key > 1}
                 can={role === "up" && !penalty.call && !counting}
                 still={still}
-                onThrow={toss}
-                onTouch={touch}
+                onThrow={onThrow}
+                onTouch={onTouch}
+                what={g.d}
+                says={[lang, pen.isCustom, g.mode].join()}
               >
                 {(toy) => face(g, toy)}
               </Layer>
             ))}
           </PromptDeck>
+        </Stamped.Provider>
         <div className="pd-side">
           <div className="pd-ask">
             <button type="button" className="pd-undo" onClick={undo} disabled={!canUndo} aria-label={paid ? (zh ? "点错了，收回这个章" : "Take the stamp back") : zh ? "拿回上一张" : "Bring the last card back"}>
@@ -819,6 +882,10 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </div>
           <PromptPeople
             people={people}
+            stand={(id, mood) => {
+              const i = players.findIndex((p) => p.id === id);
+              return <Guest c={people[i].hue} hat={players[i].h} mood={mood} />;
+            }}
             picked={paid ? paid.who : chosen}
             named={up.who}
             star={paid?.kind === "only" ? paid.who[0] : null}
@@ -828,6 +895,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             lost={t.lost}
             custom={pen.isCustom}
             calling={calling}
+            glad={glad}
             lang={lang}
             onTap={onCard && !counting ? onTap : undefined}
           />
@@ -854,7 +922,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </AnimatePresence>
       </div>
       <PromptOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} sound={sound} mode={t.mode} list={own} onAdd={addOwn} onRemove={removeOwn} />
-      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
     </GameShell>
   );
 }

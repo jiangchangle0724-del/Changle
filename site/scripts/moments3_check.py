@@ -32,8 +32,8 @@ def main():
         browser = p.chromium.launch()
         pages = [sc.phone(browser)[1] for _ in range(4)]
         a, b, c, d = pages
-        sc.signup_anime(a, f"al.{tag}@example.com", "Al", sc.chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        sc.signup_anime(b, f"bea.{tag}@example.com", "Bea", sc.chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
+        sc.signup_toy(a, f"al.{tag}@example.com", "Al")
+        sc.signup_toy(b, f"bea.{tag}@example.com", "Bea")
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")

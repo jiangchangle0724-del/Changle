@@ -77,7 +77,8 @@
   bottom: 100%;
   width: 2px;
   height: 200px;
-  background: color-mix(in oklab, var(--color-text) 34%, transparent);
+  /* (an upright phone has nothing up there to hang it from) */
+  background: linear-gradient(transparent, color-mix(in oklab, var(--color-text) 34%, transparent) 40%);
 }
 .tv-neon-wire.is-right {
   left: 78%;
@@ -156,6 +157,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (whose forecast it is: small print, in a row of its own) */
+.tv-cue:has(small) {
+  text-align: center;
+  line-height: 1.2;
+}
+.tv-cue small {
+  display: block;
+  color: color-mix(in oklab, var(--color-text) 72%, transparent);
+  font-size: 15px;
+  font-weight: 500;
+}
 
 /* ---------- the code to sit down with, and whose site this is ---------- */
 .tv-side {
@@ -169,11 +181,17 @@
   padding-top: 338px;
   text-align: center;
 }
+/* (one of a row with the round buttons, .tv-controls: by day there may be a snowy mountain behind it) */
 .tv-side .tv-wordmark {
   position: absolute;
-  left: -6px;
-  top: 42px;
-  font-size: 39px;
+  right: 264px;
+  top: 32px;
+  align-items: center;
+  height: 56px;
+  padding: 0 24px 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--dusk-2) 85%, transparent);
+  font-size: 37px;
 }
 .tv-qr {
   width: 320px;
@@ -253,6 +271,7 @@
     animation: tv-coming calc(2 * var(--dur-emphasis)) ease-in-out infinite alternate;
   }
   .tv-cue > span,
+  .tv-or > span,
   .tv-cue > i {
     animation: tv-line-in var(--dur-emphasis) var(--ease-out);
   }

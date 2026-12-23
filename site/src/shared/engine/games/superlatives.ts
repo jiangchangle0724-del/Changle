@@ -1,4 +1,4 @@
-import { deckFor, defaultPacks, isPack, packsFor, TITLES } from "../../../data/superlatives";
+import { deckFor, defaultPacks, inTurn, isPack, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
 import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
@@ -28,6 +28,8 @@ type S = {
   packs: string[];
   /** the host's phone is in family mode: nothing from the 18+ pack, nothing about drinking */
   family?: boolean;
+  /** the host wants no voice reading the titles, on the big screen either */
+  quiet?: boolean;
   /** who opens this award's envelope: the job goes round the table */
   opener?: string | null;
   deck: number[];
@@ -77,8 +79,10 @@ export const STAMP_MS = 9000;
 /** everyone reads the photograph, then the whole table's toast; the host can call it sooner */
 export const TOAST_MS = 15_000;
 
+const dealt = (s: S, api: Api) => inTurn(api.shuffle(deckFor(s.packs ?? [], !!s.family)), (i) => TITLE_PACK[i] === "year");
+
 function draw(s: S, api: Api) {
-  if (!s.deck.length) s.deck = api.shuffle(deckFor(s.packs ?? [], !!s.family));
+  if (!s.deck.length) s.deck = dealt(s, api);
   s.title = TITLES[s.deck.pop()!];
   s.custom = false;
 }
@@ -210,9 +214,9 @@ function everyoneVoted(s: S, api: Api) {
 export const superlatives: GameDef<S> = {
   id: "superlatives",
   min: 3,
-  init() {
+  init(api) {
     // (the deck is dealt when the host starts, from the packs picked by then)
-    return { phase: "setup", round: 1, total: ROUNDS, packs: defaultPacks(false), family: false, opener: null, mode: "vote", asker: null, named: null, seen: null, deck: [], title: TITLES[0], custom: false, ballot: 0, votes: {}, endsAt: 0, counts: null, winners: [], awards: {}, hits: {}, nods: {}, threw: {}, threwAt: {}, streak: null, stampAt: 0, stamped: true };
+    return { phase: "setup", round: 1, total: ROUNDS, packs: defaultPacks(false, api.now), family: false, opener: null, mode: "vote", asker: null, named: null, seen: null, deck: [], title: TITLES[0], custom: false, ballot: 0, votes: {}, endsAt: 0, counts: null, winners: [], awards: {}, hits: {}, nods: {}, threw: {}, threwAt: {}, streak: null, stampAt: 0, stamped: true };
   },
 
   act(s, pid, g, api) {
@@ -227,15 +231,16 @@ export const superlatives: GameDef<S> = {
         if (typeof g.family === "boolean" && g.family !== !!s.family) {
           // (family mode has packs of its own to start with)
           s.family = g.family;
-          s.packs = defaultPacks(g.family);
+          s.packs = defaultPacks(g.family, api.now);
         }
         if (Array.isArray(g.packs)) {
-          const offered: readonly string[] = packsFor(!!s.family);
+          const offered: readonly string[] = packsFor(!!s.family, api.now);
           const packs = [...new Set(g.packs.filter((p) => isPack(p) && offered.includes(p)))] as string[];
           if (packs.length) s.packs = packs;
         }
         if (typeof g.total === "number" && TOTALS.includes(g.total)) s.total = g.total;
         if (g.mode === "vote" || g.mode === "whisper") s.mode = g.mode;
+        if (typeof g.quiet === "boolean") s.quiet = g.quiet;
         return;
       }
       case "start": {
@@ -243,7 +248,7 @@ export const superlatives: GameDef<S> = {
           api.quiet();
           return;
         }
-        s.deck = api.shuffle(deckFor(s.packs, !!s.family));
+        s.deck = dealt(s, api);
         draw(s, api);
         if (s.mode === "whisper") openAsk(s, api, pid);
         else openVote(s, api);
@@ -428,6 +433,7 @@ export const superlatives: GameDef<S> = {
       winners: sealed ? [] : s.winners,
       opener: s.phase === "open" || s.phase === "reveal" ? (s.opener ?? null) : null,
       family: !!s.family,
+      quiet: !!s.quiet,
       awards: s.awards,
       hits: s.hits ?? {},
       // (what the photograph's titles are worked out from: party/superlatives/last.ts)

@@ -6,7 +6,8 @@
 .pi.is-net {
   flex: 1;
   gap: var(--space-3);
-  width: 100%;
+  /* (edge to edge, like every .pi: 100% would be as wide as what is between the edges, and stand to the left) */
+  width: auto;
 }
 .pi-side,
 .pi-main {
@@ -396,6 +397,10 @@
   font-weight: 700;
   line-height: var(--leading);
   text-align: center;
+  text-wrap: balance;
+}
+.pi-last > span {
+  display: inline-block;
 }
 .pi-cards {
   display: grid;
@@ -433,13 +438,13 @@
     translate: 0 16px;
   }
 }
-.pi-own-row {
+.pi-ask-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
 }
-.pi-own {
+.pi-ask-typed {
   width: 100%;
   max-width: 440px;
 }
@@ -458,6 +463,34 @@
 }
 .pi-foot > :only-child {
   grid-column: 1 / -1;
+}
+/* (it fades what goes under it by itself: the reactions' own fade would only darken these two, and cut
+   off the glow of the bright one along their edge) */
+.net-screen:has(.pi-foot) > .react-dock::before {
+  content: none;
+}
+.pi-foot > .btn-primary {
+  box-shadow: none;
+}
+/* the end: both ways on stand over the row at the bottom, however tall it is (NetPostit.tsx measures it) */
+.pi-foot.is-over {
+  bottom: calc(var(--dock, 64px) - 6px);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-self: center;
+}
+.pi-foot.is-over > .btn {
+  padding-inline: var(--space-6);
+  white-space: nowrap;
+}
+/* (nobody but the host can start another: theirs is as wide as what it says) */
+.pi-foot.is-over > :only-child {
+  justify-self: center;
+  padding-inline: var(--space-8);
+}
+@media (max-width: 359px) {
+  .pi-foot.is-over > .btn {
+    padding-inline: var(--space-3);
+  }
 }
 /* the table said no: it goes by itself, and the button shows how soon */
 .pi-pass {
@@ -673,10 +706,6 @@
   color: var(--color-danger);
   font-weight: 700;
 }
-.pi-over-foot {
-  display: grid;
-  place-items: center;
-}
 
 /* a short phone (Safari's bars take a fifth of it): four cards, not six */
 @media (max-height: 720px) and (orientation: portrait) {
@@ -696,7 +725,8 @@
 /* a phone on its side: the same query as styles/landscape.css. Whoever is up stays on the left while the
    right-hand column scrolls: the question on top, what to press under it, then the rest of the table */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .pi-foot {
+  .pi-foot,
+  .pi-foot.is-over {
     bottom: 0;
   }
   .net-body > .pi.is-net.is-play {
@@ -774,14 +804,28 @@
     right: 0;
     width: calc(50% - var(--space-2));
   }
+  /* the end: everybody in a row, and under them what there is to do, in one line */
   .net-body > .pi.is-net.is-end {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
     max-width: 100%;
   }
   .pi-over-title {
     display: none;
   }
   .pi-over {
+    grid-column: 1 / -1;
     max-width: 100%;
+  }
+  .pi.is-end > .pi-foot {
+    grid-column: 2;
+    justify-self: end;
+    max-width: 400px;
+  }
+  .pi.is-end > .pi-foot:has(> :only-child) {
+    grid-column: 1 / -1;
+    justify-self: center;
   }
   .pi-over > li {
     width: 128px;

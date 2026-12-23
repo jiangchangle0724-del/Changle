@@ -75,5 +75,5 @@ export async function keepFilm(film: Film, dress: Dress, onProgress: (p: number)
 export function filmName(at: number, ext: string) {
   const d = new Date(at);
   const two = (n: number) => String(n).padStart(2, "0");
-  return `changle-post-it-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${ext}`;
+  return `changle-sticky-note-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${ext}`;
 }

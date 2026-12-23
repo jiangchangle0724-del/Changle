@@ -87,9 +87,10 @@ export async function clearDemoVisits(db: D1Database, now: number): Promise<numb
     db.prepare(`DELETE FROM order_steps WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
     db.prepare(`DELETE FROM order_items WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
     // (anything else that hangs on it goes with it: ON DELETE CASCADE)
-    db.prepare(`DELETE FROM orders WHERE code IN (${old})`).bind(now - VISITS_KEPT),
+    // (how many by what comes back: `changes` counts what triggers write too)
+    db.prepare(`DELETE FROM orders WHERE code IN (${old}) RETURNING code`).bind(now - VISITS_KEPT),
   ]);
-  return done[3].meta.changes;
+  return done[3].results.length;
 }
 
 /** Of these goods, the ones a demo shop sells (a phone that kept one hears nothing of it). */

@@ -4,10 +4,12 @@ import { Sheet } from "../../components/Sheet";
 import type { Lang } from "../../i18n";
 import { haptic, homeSfx as sfx } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { savedName, saveName } from "../../online/config";
 import { cut, likely, long, tidyLine, tidyLines, WISH_LONG, WISH_MORE, WISH_NAME, wishProblem, type Wish } from "../../shared/wish";
 import { Art } from "../../ui/Art";
 import { Button } from "../../ui/Button";
+import { Clauses } from "./Clauses";
 import { already } from "./have";
 import { PAPERS } from "./jar/papers";
 import { sendWish, sorry } from "./send";
@@ -67,12 +69,30 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
     if (open && window.matchMedia("(hover: hover) and (pointer: fine)").matches) window.setTimeout(() => field.current?.focus({ preventScroll: true }), 60);
   }, [open]);
 
+  // on a short phone the keyboard leaves room for little: what is being written in stays clear of the button
+  const clear = () => {
+    const body = strip.current?.closest(".sheet-body");
+    const button = body?.querySelector(".write-send button");
+    const at = document.activeElement;
+    if (!button || !body!.contains(at) || !at!.matches("textarea, input")) return;
+    const over = (at === field.current ? strip.current! : at!).getBoundingClientRect().bottom + 16 - button.getBoundingClientRect().top;
+    if (over > 0) body!.scrollBy({ top: over });
+  };
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!open || !vv) return;
+    const later = () => requestAnimationFrame(clear);
+    vv.addEventListener("resize", later);
+    return () => vv.removeEventListener("resize", later);
+  }, [open]);
+
   // the box is as tall as what's in it
   useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;
     el.style.height = "0";
     el.style.height = `${el.scrollHeight}px`;
+    clear();
   }, [text, open, lang]);
 
   const have = useMemo(() => already(text), [text]);
@@ -124,9 +144,14 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
       onSent(folding, from);
     };
     if (reduced() || !folds.current) return done();
-    const runs = unfold(Array.from(folds.current.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
-    runs[0].onfinish = done;
-    return () => runs.forEach((r) => r.cancel());
+    const strips = folds.current;
+    const runs = unfold(Array.from(strips.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
+    runs[0].onfinish = () => {
+      // (the sheet shows it until it is gone itself: the folded paper goes as the star comes out of it, and what has finished stays as it is)
+      strips.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      done();
+    };
+    return () => runs.forEach((r) => r.playState !== "finished" && r.cancel());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folding]);
 
@@ -136,6 +161,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
       <form
         className="write"
         style={{ ["--paper" as string]: PAPERS[paper] } as CSSProperties}
+        onFocus={() => window.setTimeout(clear, 80)}
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -156,6 +182,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
               }}
             >
               <span className="star-pic" style={{ ["--n" as string]: i } as CSSProperties} aria-hidden="true" />
+              <Tick />
             </button>
           ))}
         </div>
@@ -190,7 +217,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
                 <span className="slip-fold" key={i} style={{ width: `${100 / FOLDS}%` }}>
                   <span className="slip-face" style={{ width: `${FOLDS * 100}%`, left: `${-i * 100}%` }}>
                     <span className="slip-text" data-size={writing(said(folding.wish, lang), lang)}>
-                      {said(folding.wish, lang)}
+                      <Clauses>{said(folding.wish, lang)}</Clauses>
                     </span>
                   </span>
                   <i />
