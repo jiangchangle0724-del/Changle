@@ -3033,7 +3033,9 @@ async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" 
   const open = openAt(plan, now);
   const see = seeAs(shop.role === "full" || can(shop.rights, "customers"), !!who.look);
   const coming = day.filter((one) => due(one, now) && one.at < until).sort((a, b) => a.at - b.at);
-  const last = Array.from({ length: 7 }, (_, n) => vancouverDay(momentOf(today, 12 * 60) - (6 - n) * 86_400_000));
+  // (what's opened after midnight is the evening before's, till six: so is 今天, for whoever counts the till after closing)
+  const evening = momentOf(lineDay(plan, now), 12 * 60);
+  const last = Array.from({ length: 7 }, (_, n) => vancouverDay(evening - (6 - n) * 86_400_000));
   const rows = !can(shop.rights, "numbers") ? null : demo ? sampleFloor(plan, shopId, last[0], now) : await floorRowsOf(db, shopId, momentOf(last[0], 0), now, plan);
   return {
     on: plan.on,
@@ -3059,17 +3061,19 @@ async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" 
 async function floorSales(db: D1Database, shop: Shop, by: "day" | "week" | "month", now: number): Promise<FloorSales | undefined> {
   const plan = await planOf(db, shop.id);
   if (!plan) return undefined;
-  const { since, first } = stretchesOf(by, now);
+  // (its days are its evenings, as on its home: past midnight the last one is still the one that's on)
+  const evening = momentOf(lineDay(plan, now), 12 * 60);
+  const { since, first } = stretchesOf(by, evening);
   if (shop.demo) {
     const week = Array.from({ length: 7 }, (_, n) => sampleBookings(plan, shop.id, vancouverDay(now - (n + 1) * 86_400_000), now)).flat();
     const hours = Array.from({ length: 24 }, () => 0);
     for (const one of week) if (one.status === "done") hours[vancouverHour(one.hereAt ?? one.at)] += 1;
-    const report = floorOf(sampleFloor(plan, shop.id, since, now), by, now);
+    const report = floorOf(sampleFloor(plan, shop.id, since, now), by, evening);
     return { ...report, unit: plan.unit, priced: hasPrices(plan, []), hours, brought: sampleBrought(await codesOf(db, shop.id), report.total.n) };
   }
   const from = momentOf(first, 6 * 60);
   const [rows, hours, brought] = await Promise.all([floorRowsOf(db, shop.id, momentOf(since, 0), now, plan), floorHoursOf(db, shop.id, from), broughtOf(db, shop.id, from)]);
-  return { ...floorOf(rows, by, now), unit: plan.unit, priced: hasPrices(plan, rows), hours, brought };
+  return { ...floorOf(rows, by, evening), unit: plan.unit, priced: hasPrices(plan, rows), hours, brought };
 }
 
 /** What the shop does with a booking that whoever made it has to hear of. */

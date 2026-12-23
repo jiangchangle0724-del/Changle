@@ -37,10 +37,11 @@ async function book(request: APIRequestContext, slug: string, hours: number): Pr
 test("a booking's sheet takes a note; the board's rows, 顾客名单 and their next booking have it", async ({ browser, request }) => {
   const slug = await shop(request, "play", "八号台球（测试）");
   await ok(request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: leader, data: HALL }));
-  await book(request, slug, 0);
+  const dayOf = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const first = await book(request, slug, 0);
   const desk = await phone(browser, { session: SESSION.leader });
-  await desk.goto(`/tuan/my/s/${slug}/bookings`);
-  // (on the day's list, whatever the minute: over the board only once they're due)
+  // (on its day's list, whatever the minute: over the board only once they're due, and tomorrow's in a day's last half hour)
+  await desk.goto(`/tuan/my/s/${slug}/bookings?day=${dayOf(first)}`);
   await desk.getByText("名单", { exact: true }).click();
   await desk.locator(".board-row", { hasText: "王小明" }).click();
   const sheet = desk.getByRole("dialog");
@@ -78,7 +79,7 @@ test("a booking's sheet takes a note; the board's rows, 顾客名单 and their n
 
   // the next time they book, it's there before they are
   const next = await book(request, slug, 24);
-  await desk.goto(`/tuan/my/s/${slug}/bookings?day=${new Date(next).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" })}`);
+  await desk.goto(`/tuan/my/s/${slug}/bookings?day=${dayOf(next)}`);
   await desk.getByText("名单", { exact: true }).click();
   await desk.locator(".board-row", { hasText: "王小明" }).click();
   await expect(sheet.locator(".known")).toContainText("喜欢 3 号台");
