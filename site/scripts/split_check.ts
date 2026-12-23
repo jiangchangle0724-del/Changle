@@ -164,10 +164,10 @@ const errors: string[] = [];
 /** A browser says so in its console when a request fails. Where a check takes the signal away on purpose, that is expected. */
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
 /** Safari's engine says this of whatever was still being asked for as its page was left. */
-const leftBehind = WEBKIT ? /^Fetch API cannot load .* due to access control checks\.$/ : /^$/;
+const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks/ : /^$/;
 const watch = (page: Page, signalMayGo = !local) => {
   page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && !leftBehind.test(m.text()) && errors.push(`${page.url()}: ${m.text()}`));
-  page.on("pageerror", (e) => !notOurs(page, `${e}`) && errors.push(`${page.url()}: ${e}`));
+  page.on("pageerror", (e) => !notOurs(page, `${e}`) && !leftBehind.test(`${e}`) && errors.push(`${page.url()}: ${e}`));
 };
 /** Going back to the site's home page, the browser gives up its own turn between two pages (global.css, @view-transition) and says so there: nothing of 两清's, and nothing anyone sees. */
 const notOurs = (page: Page, said: string) => !new URL(page.url()).pathname.startsWith("/split") && said.includes("ViewTransition opt-in disabled");
@@ -442,6 +442,13 @@ async function walk(lang: Lang, width: number, height: number) {
   const shot = async (name: string, on: Page = page) => {
     shots++;
     await on.waitForTimeout(350);
+    // the way back at the bar's own start (once, in Safari's engine, the whole bar had moved a place along: 18-missing, 2026-12-22)
+    const along = await on.evaluate(() => {
+      const bar = [...document.querySelectorAll<HTMLElement>(".split-bar")].find((b) => b.getClientRects().length);
+      const by = bar ? bar.firstElementChild!.getBoundingClientRect().left - bar.getBoundingClientRect().left : 0;
+      return Math.abs(by) > 1 ? `${Math.round(by)}px: ${bar!.childNodes.length} in it, ${getComputedStyle(bar!).gridTemplateColumns} / ${getComputedStyle(bar!).gridTemplateRows}, ${bar!.outerHTML.slice(0, 300)}` : "";
+    });
+    if (along) findings.push(`${name}: the top bar has moved along by ${along}`);
     await on.screenshot({ path: join(out, `${name}-${lang}-${width}x${height}.png`) });
     const results = await new AxeBuilder({ page: on }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     for (const v of results.violations) for (const n of v.nodes) findings.push(`${name}: axe ${v.impact} ${v.id} ${JSON.stringify(n.target)}`);
