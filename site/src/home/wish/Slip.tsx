@@ -2,6 +2,7 @@ import { Star, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang } from "../../i18n";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { long, type Wish } from "../../shared/wish";
 import { labels } from "../../ui/labels";
 import { Clauses } from "./Clauses";
@@ -161,6 +162,7 @@ export function WantButton({ wish: w, lang, onWant, small }: { wish: Wish; lang:
         <span>{(w.voted ? W.wanted : W.want)[lang]}</span>
       )}
       {(w.votes > 0 || small) && <b key={w.votes}>{w.votes || W.first[lang]}</b>}
+      <Tick />
     </button>
   );
 }
