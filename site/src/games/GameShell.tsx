@@ -7,6 +7,7 @@ import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
 import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
 import { gameFrom, useBackCloses, useBackGuard } from "../router";
+import { refreshAudio } from "../lib/audio/core";
 import { personColor } from "../lib/people";
 import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
@@ -122,6 +123,13 @@ export function GameShell({
   // a game that keeps its progress (Resume.tsx): the penalty count goes with it, and comes back with it
   const keeping = useKeeping();
   const game = keeping?.game ?? (run && gameFrom(location.pathname.split("/")[2] ?? ""));
+  // an iPhone may have lost the sound since the last game (lib/audio/core.ts); and the sheet a picture is handed out
+  // on is here before it is wanted: a room without a signal, or a new version of the site, would have none
+  useEffect(() => {
+    void refreshAudio();
+    const id = window.setTimeout(() => void import("../components/PictureOut").catch(() => {}), 4000);
+    return () => window.clearTimeout(id);
+  }, []);
   const counted = useRef(false);
   useEffect(() => {
     if (game && !counted.current) {

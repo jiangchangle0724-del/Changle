@@ -11,7 +11,9 @@ import { nye } from "./nyeText";
 
 /** where the water begins, as a share of the scene's height: nye.css lays the city's picture so that its own does */
 export const WATER = 0.8;
-/** a rocket's climb (sky.ts), and a little over: what opens within it after a tap is heard */
+/** a rocket's climb, ms (sky.ts) */
+const CLIMB = 620;
+/** and a little over: what opens within it after a tap is heard */
 const HEARD = 900;
 
 export type Someone = { id: string; c: number; h?: Hat };
@@ -21,9 +23,10 @@ export const ANYONE: Someone[] = (["party", "bow", "shades", "beanie", "cat", "p
 /**
  * Vancouver on New Year's Eve: the city across the water, whoever is here on the shore, and a sky with a few
  * fireworks in it. A tap sends one up to where the finger is, from one of them, in their colour. `grand`: it is
- * the new year, and the whole sky goes.
+ * the new year, and the whole sky goes. `soon`: its last second, in which the first of those are on their way up, so
+ * that they open on the stroke of midnight.
  */
-export function NyeSky({ crew, grand, tv = false, still = false, children }: { crew: Someone[]; grand: boolean; tv?: boolean; /** the last seconds: nothing says what a tap does */ still?: boolean; children: ReactNode }) {
+export function NyeSky({ crew, grand, soon = false, tv = false, still = false, children }: { crew: Someone[]; grand: boolean; soon?: boolean; tv?: boolean; /** the last seconds: nothing says what a tap does */ still?: boolean; children: ReactNode }) {
   const { sound, tr } = useStore();
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -34,6 +37,8 @@ export function NyeSky({ crew, grand, tv = false, still = false, children }: { c
   const [tapped, setTapped] = useState(tv);
   const [glad, setGlad] = useState(false);
   const calmDown = useRef(0);
+  /** the next one that goes up by itself, sooner than it was going to */
+  const hurry = useRef(() => {});
 
   /** From one of the people on the shore, to a share of the scene. */
   const send = useCallback((x: number, y: number, size: number) => {
@@ -72,6 +77,10 @@ export function NyeSky({ crew, grand, tv = false, still = false, children }: { c
         }, ms);
       };
       next(500);
+      hurry.current = () => {
+        window.clearTimeout(timer);
+        next(900);
+      };
     };
     const stop = () => {
       window.clearTimeout(timer);
@@ -95,8 +104,26 @@ export function NyeSky({ crew, grand, tv = false, still = false, children }: { c
     };
   }, [calm, send]);
 
+  // midnight: a fan of five over the whole sky at once, three more between them, and from then on as many as there is sky for
+  const fanned = useRef(false);
   useEffect(() => {
-    if (grand && now.current.sound) chord();
+    if (!soon && !grand) fanned.current = false;
+    if ((!soon && !grand) || fanned.current || calm) return;
+    fanned.current = true;
+    // (up from its last second on, they open at its end; opened later in the night, the page has them at once)
+    const wait = soon ? 1000 - CLIMB : 0;
+    window.setTimeout(() => {
+      now.current.until = performance.now() + CLIMB + 600;
+      if (now.current.sound) for (let i = 0; i < 3; i++) whistle(0.1 + i * 0.2);
+    }, wait);
+    [0.5, 0.3, 0.7, 0.12, 0.88, 0.4, 0.6, 0.5].forEach((x, i) =>
+      window.setTimeout(() => send(x, i < 5 ? 0.12 + Math.abs(x - 0.5) * 0.44 : 0.4 - Math.abs(x - 0.5), i < 5 ? 1.1 : 0.85), wait + (i < 5 ? i * 45 : 420 + i * 90)),
+    );
+  }, [soon, grand, calm, send]);
+  useEffect(() => {
+    if (!grand) return;
+    if (now.current.sound) chord();
+    hurry.current();
   }, [grand]);
   useEffect(() => () => window.clearTimeout(calmDown.current), []);
 

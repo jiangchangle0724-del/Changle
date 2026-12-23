@@ -73,7 +73,7 @@ export function TruthPeople({
 
   return (
     <Sheet open={open} onClose={close} lang={lang} title={zh ? `这桌的人（${here}）` : `At this table (${here})`}>
-      <div className="people">
+      <div className="td-people">
         <form className="people-add" onSubmit={add}>
           <label className="field">
             <input

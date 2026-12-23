@@ -80,39 +80,44 @@ test("someone who isn't on the host's list sees where to write their name, under
   for (const part of [sheet(page).getByText("不在上面？写你的名字"), field(page), go(page)]) await within(part, 0, 249);
 });
 
-test("so is everything else that's typed", async ({ browser, request }) => {
-  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 佳佳: on(days, "eve:0") }, host: "Steve" });
-  const small = { width: 375, height: 553 };
-  const seen = async (page: Page) => {
-    await keyboard(page, 304);
-    for (const part of [sheet(page).getByRole("heading"), field(page), go(page)]) await within(part, 0, 249);
-  };
-  const shut = async (page: Page) => (await keyboard(page, 0), await closeSheet(page));
+// a small iPhone; and an Android phone, where more is left over the keys, but not enough for all of it
+for (const [size, covers] of [
+  [{ width: 375, height: 553 }, 304],
+  [{ width: 411, height: 783 }, 312],
+] as const)
+  test(`so is everything else that's typed, ${size.width} × ${size.height}`, async ({ browser, request }) => {
+    const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 佳佳: on(days, "eve:0") }, host: "Steve" });
+    const left = size.height - covers;
+    const seen = async (page: Page) => {
+      await keyboard(page, covers);
+      for (const part of [sheet(page).getByRole("heading"), field(page), go(page)]) await within(part, 0, left);
+    };
+    const shut = async (page: Page) => (await keyboard(page, 0), await closeSheet(page));
 
-  const guest = await typing(browser, p, small);
-  await guest.getByRole("button", { name: "说一句" }).click();
-  await seen(guest);
-  await field(guest).fill("晚上都行");
-  // what it was understood as is right under it, and the phrases to add come after that
-  await within(sheet(guest).locator(".say-heard .hint"), 0, 249 - 72);
-  await expect(sheet(guest).locator(".say-heard .hint")).toContainText("填好以后");
-  await shut(guest);
+    const guest = await typing(browser, p, size);
+    await guest.getByRole("button", { name: "说一句" }).click();
+    await seen(guest);
+    await field(guest).fill("晚上都行");
+    // what it was understood as is right under it, and the phrases to add come after that
+    await within(sheet(guest).locator(".say-heard .hint"), 0, left - 72);
+    await expect(sheet(guest).locator(".say-heard .hint")).toContainText("填好以后");
+    await shut(guest);
 
-  const host = await typing(browser, p, small, "host");
-  await expect(host.locator(".everyone")).toBeVisible();
-  await manage(host, /^替人代填/);
-  await seen(host);
-  await shut(host);
-  await manage(host, /^要请谁/);
-  await seen(host);
-  await field(host).fill(["佳佳", "老王", "阿杰", "思思", "大刘", "安妮"].join("\n"));
-  await seen(host);
-  await shut(host);
+    const host = await typing(browser, p, size, "host");
+    await expect(host.locator(".everyone")).toBeVisible();
+    await manage(host, /^替人代填/);
+    await seen(host);
+    await shut(host);
+    await manage(host, /^要请谁/);
+    await seen(host);
+    await field(host).fill(["佳佳", "老王", "阿杰", "思思", "大刘", "安妮"].join("\n"));
+    await seen(host);
+    await shut(host);
 
-  const other = await typing(browser, p, small, "佳佳");
-  await other.getByRole("button", { name: "我是发起人" }).click();
-  await seen(other);
-});
+    const other = await typing(browser, p, size, "佳佳");
+    await other.getByRole("button", { name: "我是发起人" }).click();
+    await seen(other);
+  });
 
 test("where the browser has moved what it shows, the sheet is in that", async ({ browser, request }) => {
   const p = await plan(request, "周末火锅", { days, invited: ["佳佳", "老王", "阿杰", "思思", "大刘", "安妮", "小吴", "阿May"] });
@@ -155,7 +160,8 @@ test("a phone on its side: the field and its button side by side over the keyboa
   const page = await typing(browser, p, { width: 844, height: 340 });
   await slot(page, days[0], "eve").click();
   await done(page).click();
-  for (const covers of [0, 200]) {
+  // (255: an iPhone's, with Safari's bar over the page)
+  for (const covers of [0, 200, 255]) {
     await keyboard(page, covers);
     for (const part of [field(page), go(page)]) await within(part, 0, 340 - covers);
   }
