@@ -56,19 +56,19 @@ describe('buildTimeline', () => {
 
   it('teaches repeated moves only at their first appearance, including nonadjacent sections', () => {
     const routine = {
-      ...routines[0]!, warmup: 'clap-2x', cooldown: 'clap-2x',
+      ...routines[0]!, warmup: 'hand-jive-1', cooldown: 'hand-jive-1',
       sections: [
-        { move: 'clap-2x', repeat: 4 }, { move: 'raise-arms', repeat: 2 },
-        { move: 'clap-2x', repeat: 1 }, { move: 'side-wave', repeat: 3 },
-        { move: 'raise-arms', repeat: 4 },
+        { move: 'hand-jive-1', repeat: 4 }, { move: 'disco-roll', repeat: 2 },
+        { move: 'hand-jive-1', repeat: 1 }, { move: 'side-wave', repeat: 3 },
+        { move: 'disco-roll', repeat: 4 },
       ],
     };
     const timeline = build(routine);
     const learning = timeline.filter(entry => entry.phase === 'watch' || entry.phase === 'follow');
     expect(learning).toHaveLength(48);
     expect(learning.filter(entry => entry.count === 1).map(entry => [entry.move!.id, entry.phase, entry.section, entry.routineBeat])).toEqual([
-      ['clap-2x', 'watch', 0, 0], ['clap-2x', 'follow', 0, 0],
-      ['raise-arms', 'watch', 1, 32], ['raise-arms', 'follow', 1, 32],
+      ['hand-jive-1', 'watch', 0, 0], ['hand-jive-1', 'follow', 0, 0],
+      ['disco-roll', 'watch', 1, 32], ['disco-roll', 'follow', 1, 32],
       ['side-wave', 'watch', 3, 56], ['side-wave', 'follow', 3, 56],
     ]);
     expect(timeline.filter(entry => entry.phase === 'dance')).toHaveLength(112);
@@ -167,9 +167,9 @@ describe('upcoming', () => {
 
   it('previews an actual move change and does not announce identical repeated moves', () => {
     expect(upcoming(timeline, dance + 6).next).toBeNull();
-    expect(upcoming(timeline, dance + 29).next).toBeNull();
-    expect(upcoming(timeline, dance + 30)).toMatchObject({ next: { move: { id: 'raise-arms' } }, beatsUntilNext: 2 });
-    expect(upcoming(timeline, dance + 32).current.move!.id).toBe('raise-arms');
+    expect(upcoming(timeline, dance + 13).next).toBeNull();
+    expect(upcoming(timeline, dance + 14)).toMatchObject({ next: { move: { id: 'side-step-touch' } }, beatsUntilNext: 2 });
+    expect(upcoming(timeline, dance + 16).current.move!.id).toBe('side-step-touch');
   });
 
   it('previews the first dance move during countdown and has no next action at the end', () => {

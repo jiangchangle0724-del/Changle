@@ -99,6 +99,10 @@
   .res-two .key.more { flex-basis: 50px; }
   .res-two .key:not(.more) .ico { display: none; }
 }
+@container frame (orientation: landscape) and (max-width: 620px) {
+  .res-two .say { font-size: 0; }
+  .res-two .say::before { content: attr(data-short); font-size: 15px; }
+}
 .results.tv { padding: max(24px, 3.4cqh) max(32px, 3cqw); }
 .results.tv .res-card { max-width: min(1700px, 94cqw); }
 .results.tv .res-level { font-size: clamp(24px, 3.2cqh, 42px); }

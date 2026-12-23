@@ -1,6 +1,11 @@
-// The six token characters: travel things come to life, drawn like 1930s rubber-hose cartoons
-// (ink outlines, pie-cut eyes, white gloves). Each team plays one; they react to what happens to them.
-import type { JSX } from "preact";
+// The six token characters on a drawn board. Each team plays one; they react to what happens to them. They
+// are the 3D board's own toys, as pictures (flat.ts), a mood each. A page without the game's files (a single
+// one, opened from a folder) draws them itself: travel things come to life, like 1930s rubber-hose cartoons
+// (ink outlines, pie-cut eyes, white gloves).
+import { createContext, type JSX } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { served } from "../base";
+import { bring, figure, figureUrl, isIn } from "./flat";
 
 export type Mood = "idle" | "happy" | "shock" | "sad" | "curious" | "smug";
 
@@ -236,9 +241,52 @@ function body(kind: number, color: string, mood: Mood, mini = false): JSX.Elemen
   }
 }
 
-/** A character as an SVG group in a 120 × 120 box (feet at y = 110), to place inside another drawing. */
+/** Where each mood sits in a traveler's strip of portraits (scripts/toys/portraits.ts). */
+export const MOOD_CELL: Record<Mood, number> = { idle: 0, happy: 1, shock: 2, sad: 3, curious: 4, smug: 5 };
+
+/** How big a toy is drawn in the box (of its own lengths, to the box's), and where the middle of its base is. */
+const TOY = { k: 58, x: 60, y: 107 };
+
+/** Whether anybody sees the drawn board: a toy's pictures aren't fetched for one the 3D board covers. */
+export const Seen = createContext(true);
+
+/** A toy on its base, the team's colour (there before its picture is). Its face changes once the next one's
+ * picture is in: it never blinks out for want of it. */
+function Figure({ k, mood }: { k: number; mood: Mood }) {
+  const { key, color } = CHARACTERS[k];
+  const seen = useContext(Seen);
+  const want = figureUrl(key, mood);
+  const was = useRef<Mood | null>(null);
+  const [, redraw] = useState(0);
+  const now = isIn(want) ? mood : was.current ?? (isIn(figureUrl(key, "idle")) ? "idle" : mood);
+  was.current = now;
+  useEffect(() => {
+    if (!seen || isIn(want)) return;
+    let here = true;
+    void bring(want).then(() => here && redraw((n) => n + 1));
+    return () => {
+      here = false;
+    };
+  }, [want, seen]);
+  const side = `M${TOY.x - 31} ${TOY.y}v6a31 10 0 0 0 62 0v-6z`;
+  return (
+    <g class="figure">
+      <path d={side} fill={color} />
+      <path d={side} fill="#10132e" opacity="0.32" />
+      <ellipse class="fig-top" cx={TOY.x} cy={TOY.y} rx="31" ry="10" fill={color} />
+      <ellipse class="fig-ring" cx={TOY.x} cy={TOY.y} rx="26" ry="8" />
+      <g transform={`translate(${TOY.x} ${TOY.y})`}>
+        {seen && <image {...figure(key, now, TOY.k)} />}
+      </g>
+    </g>
+  );
+}
+
+/** A character as an SVG group in a 120 × 120 box (feet at y = 110; a toy's head comes out over the top), to
+ * place inside another drawing. */
 export function CharacterArt({ kind, mood = "idle", mini }: { kind: number; mood?: Mood; mini?: boolean }) {
   const k = ((kind % CHARACTERS.length) + CHARACTERS.length) % CHARACTERS.length;
+  if (served) return <Figure k={k} mood={mood} />;
   return body(k, CHARACTERS[k].color, mood, mini);
 }
 

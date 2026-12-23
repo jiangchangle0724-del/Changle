@@ -109,8 +109,8 @@ export function DumplingArt({ prop, awake = true, className = "" }: { prop: Prop
       <g className="du-arm is-right">
         <path d="M105 88v25" stroke="var(--tc)" strokeWidth="15" strokeLinecap="round" />
       </g>
-      <ellipse cx="42" cy="128" rx="15" ry="7.5" fill="#f7f5ff" />
-      <ellipse cx="78" cy="128" rx="15" ry="7.5" fill="#f7f5ff" />
+      <ellipse className="du-foot" cx="42" cy="128" rx="15" ry="7.5" fill="#f7f5ff" />
+      <ellipse className="du-foot" cx="78" cy="128" rx="15" ry="7.5" fill="#f7f5ff" />
       <rect x="11" y="32" width="98" height="94" rx="35" fill="var(--tc)" />
       <path d="M20 58c2-13 12-20 24-20" stroke="#fff" strokeWidth="7" strokeLinecap="round" fill="none" opacity=".5" />
       <path d="M20 104c8 20 72 20 80 0 0 15-14 22-29 22H49c-15 0-29-7-29-22z" fill={INK} opacity=".13" />

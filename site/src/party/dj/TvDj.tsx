@@ -483,6 +483,7 @@ export default function TvDj({ v }: { v: DjView }) {
           nosong={(id) => g("nosong", { id })}
           tap={(on) => g("tap", { on })}
           len={(id, s) => g("len", { id, s })}
+          place={(id, at, was) => g("place", { id, at, was })}
           stopped={booth.stopped}
           low={counting}
         />

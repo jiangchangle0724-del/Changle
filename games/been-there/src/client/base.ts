@@ -10,6 +10,9 @@ export const BASE = "/trip";
 declare const __FILES__: Record<string, string>;
 const MARKS: Record<string, string> = typeof __FILES__ === "undefined" ? {} : __FILES__;
 
+/** Whether the game's pictures are there to ask for: not on a single-file page, opened from a folder. */
+export const served = Object.keys(MARKS).length > 0;
+
 /** The address of one of the game's files: `file("3d/click.toy")`, `file("world3d.js")`. */
 export function file(path: string): string {
   const mark = MARKS[path.split("/")[0]];

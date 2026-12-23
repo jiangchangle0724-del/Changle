@@ -21,6 +21,8 @@ const AHEAD = 11;
 const MORE = 14;
 /** How many of the gatherings on this phone are looked up again as the page opens. */
 const LOOK = 5;
+/** For this many days after it, somebody may still say what it came to (算账). */
+const BILL_DAYS = 7;
 
 /** The gathering this one is made again from: a link from an old one's page ("?again=<code>"), as this phone remembers it. */
 function again(): { title: string; crew: Crew | null } | null {
@@ -33,7 +35,8 @@ function again(): { title: string; crew: Crew | null } | null {
 
 /**
  * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
- * sees from here that more have filled in, or that it can be set.
+ * sees from here that more have filled in, or that it can be set. And the ones just over: whoever was
+ * there sees that the bill is in.
  */
 function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
   const [recent, setRecent] = useState(recents);
@@ -42,7 +45,7 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
     const look = () => {
       const list = recents();
       setRecent(list);
-      const open = list.filter((r) => !r.settled && (!r.days?.length || r.days[r.days.length - 1] >= today));
+      const open = list.filter((r) => (r.settled ? !r.bill && r.settled <= today && r.settled >= addDays(today, -BILL_DAYS) : !r.days?.length || r.days[r.days.length - 1] >= today));
       for (const { code } of open.slice(0, LOOK))
         api.get(code).then(
           ({ state }) => setNow((before) => ({ ...before, [code]: state })),
@@ -59,8 +62,10 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
   return { recent, now };
 }
 /** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
-function standing(r: Recent, state: EventState | undefined, lang: Lang): { text: string; news: boolean } {
+function standing(r: Recent, state: EventState | undefined, today: Day, lang: Lang): { text: string; news: boolean } {
   const settled = state ? state.settled?.day : r.settled;
+  if (settled && state?.ledger && state.ledger.at !== r.bill) return { text: t("recentBill"), news: true };
+  if (settled && settled < today) return { text: t("settledPast"), news: false };
   if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
   const n = state?.people.length ?? 0;
   if (!state || n < 2) return { text: t(r.mine ? "recentMine" : "recentAsked"), news: false };
@@ -211,7 +216,7 @@ export function Home() {
         <nav class="mine" aria-label={t("recentTitle")}>
           <ul>
             {recent.map((r) => {
-              const { text, news } = standing(r, now[r.code], lang);
+              const { text, news } = standing(r, now[r.code], today, lang);
               return (
                 <li key={r.code}>
                   <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined} onClick={(e) => tap(e.currentTarget)}>

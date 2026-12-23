@@ -18,11 +18,14 @@ function useFit(ref: RefObject<HTMLElement | null>, words: string) {
     const over = () => el.scrollHeight > el.clientHeight + 1 || Array.from(el.children).some((c) => !c.querySelector(".aw-mark") && c.scrollWidth > c.clientWidth + 1);
     const fit = () => {
       let size = MOST;
+      // (a word wider than the panel means a smaller size, not a word cut in two: Smoothe / st. Only at the smallest may it be)
+      el.style.setProperty("--cut", "normal");
       el.style.setProperty("--fs", `${size}cqw`);
       while (size > LEAST && over()) {
         size *= 0.95;
         el.style.setProperty("--fs", `${size.toFixed(2)}cqw`);
       }
+      if (over()) el.style.removeProperty("--cut");
     };
     fit();
     let gone = false;

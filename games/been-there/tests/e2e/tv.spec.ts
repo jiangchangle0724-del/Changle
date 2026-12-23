@@ -1,7 +1,8 @@
-// The big screen: the 3D globe in the middle of the board loads, and flies the plane when a token
-// reaches another region. Without WebGL the flat map stays, which is the designed fallback. Every
-// throw lands as dice on the board, the live weather (here: rain everywhere) shows on arrival, and
-// with travel news switched on, a piece of news comes up with its tag on the city's square.
+// The big screen, its board drawn (these tests' browsers get no 3D one unless they ask for it, as a
+// television's with little memory doesn't): the islands come up in its middle, and a toy flies from one to
+// another when its token reaches another region. Every throw lands as dice on the board, the live weather
+// (here: rain everywhere) shows on arrival, and with travel news switched on, a piece of news comes up with
+// its tag on the city's square.
 import { expect, test } from "@playwright/test";
 import { COORDS } from "../../src/client/art/coords";
 import { closeAll, createRoom, flip, joinWithTeam, newPhone, playUntil, track, watch, withRules, type Phone } from "./phones";
@@ -36,7 +37,7 @@ test("大屏等人的时候：只有一队就说还差一队，够了才请主�
   expect(p.errors).toEqual([]);
 });
 
-test("大屏：3D 地球加载，骰子落在桌上，棋子飞去别的地区时飞机沿航线飞", async ({ browser, request, contextOptions }) => {
+test("大屏：中间是小岛，骰子落在桌上，棋子去了别的地区时公仔从小岛飞到小岛", async ({ browser, request, contextOptions }) => {
   test.setTimeout(270_000);
   const code = await createRoom(request, {});
   const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1600, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
@@ -76,29 +77,21 @@ test("大屏：3D 地球加载，骰子落在桌上，棋子飞去别的地区�
       note(w.news, news && document.querySelector(".board-news") ? news : null);
     }).observe(document.body, { childList: true, subtree: true });
   });
-  const webgl = await tv.page.evaluate(() => {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  await expect(tv.page.locator(".tv-board .islesmap.on")).toBeVisible({ timeout: 20_000 });
+  // A toy takes off and lands. Landings are counted as they happen: a flight can start before the last one
+  // has landed, so there may be no quiet moment to look for.
+  await tv.page.evaluate(() => {
+    const w = window as unknown as { landed: number };
+    w.landed = 0;
+    const seen = new WeakSet<Element>();
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(".tv-board .flight.fly.landed")) {
+        if (!seen.has(el)) w.landed += 1;
+        seen.add(el);
+      }
+    }).observe(document.body, { childList: true, attributes: true, subtree: true, attributeFilter: ["class"] });
   });
-  if (webgl) {
-    await expect(tv.page.locator("canvas.globe.on")).toBeVisible({ timeout: 20_000 });
-    // A plane takes off and lands. Landings are counted as they happen: a flight can start before the
-    // last one has landed, so there may be no quiet moment to look for.
-    await tv.page.evaluate(() => {
-      const w = window as unknown as { landed: number };
-      w.landed = 0;
-      let flying = false;
-      new MutationObserver(() => {
-        const now = !!document.querySelector("canvas.globe[data-flying]");
-        if (flying && !now) w.landed += 1;
-        flying = now;
-      }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-flying"] });
-    });
-    await playUntil([p], async () => (await tv.page.evaluate(() => (window as unknown as { landed: number }).landed)) > 0, 120_000);
-  } else {
-    await expect(tv.page.locator("canvas.globe.on")).toHaveCount(0);
-    await playUntil([p], async () => (await tv.page.locator(".tv-dice").count()) > 0, 60_000);
-  }
+  await playUntil([p], async () => (await tv.page.evaluate(() => (window as unknown as { landed: number }).landed)) > 0, 120_000);
   expect(await tv.page.evaluate(() => (window as unknown as { sawDice: number }).sawDice)).toBeGreaterThan(0);
   // The weather where the team on turn arrives, on its arrival card and, on a first visit, in the touchdown.
   const wx = () => tv.page.evaluate(() => (window as unknown as { wx: { arrival: string[]; touchdown: string[] } }).wx);

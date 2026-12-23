@@ -1063,7 +1063,8 @@ export type DramaView = {
    * 跟读, while the act plays (`shared/dramaCue.ts`): it is on cue `i` of `n` (at `n`, the last has
    * been read and the stage is free), since `at` on the table's clock; what a cue is depends on `kind`.
    */
-  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null } | null;
+  /** `hold`: how long the twist has the stage when the narrator says it, ms (a built-in scene's, as recorded) */
+  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null; hold?: number } | null;
   voted: string[];
   myVote: { guess: string | null; stars: Record<string, number> } | null;
   result: {

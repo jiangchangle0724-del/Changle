@@ -15,6 +15,7 @@ import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROL
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
 import { CLIPS } from "../../../data/dramaClips";
+import { TWIST_S } from "../../../data/dramaTwistTimes";
 import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
 
 /**
@@ -600,6 +601,8 @@ function closeFilm(s: S, api: Api) {
   s.endsAt = api.now + Math.max(f.left, AFTER_FILM_MS);
   api.timer("brief", s.endsAt);
 }
+/** 剧情反转 has the stage from its sting (a second) until the narrator has said it, and a breath after. */
+const holdFor = (secs: number) => Math.max(6000, Math.round(1000 + secs * 1000 + 600));
 
 /** The act on now has lines for its actors to read: written with it, or a 新手 table and a scene with a script. */
 function scripted(s: S): boolean {
@@ -1552,7 +1555,7 @@ export const drama: GameDef<S> = {
       actMs: s.actMs,
       twistAt: s.twistAt,
       // 跟读: which cue the act is on, of how many
-      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0 } : null,
+      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
       twist: scene && (s.twisted || s.phase === "vote" || s.phase === "reveal") ? twistOf(s, scene) : null,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,
