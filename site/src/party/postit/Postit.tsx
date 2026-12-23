@@ -456,7 +456,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       <div className={phase.k === "final" ? "pi is-final" : "pi"}>
         {phase.k === "setup" && (
           <>
-            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
+            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to forehead. They give clues, you guess"}</p>
             <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} mine={mine} />
           </>
         )}
