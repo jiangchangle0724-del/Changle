@@ -1,4 +1,4 @@
-import { Crown, House, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
@@ -28,12 +28,12 @@ import { Wordmark } from "./parts";
 import { Room } from "./Room";
 import { hasTvView, loadTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
-import { HallButton } from "../ui/HallButton";
 import { Fit } from "./Frame";
 import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
+import { AskWay, playHere, toHall, useUnseen, Ways, type Way } from "./ways";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
@@ -148,10 +148,39 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   else if (room.playing) body = <TvNowPlaying room={room} id={room.playing} />;
   else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
+  // off the big screen (ways.tsx). It asks first when that takes away what others are looking at: 退出 with anyone at the
+  // table, 变回玩家 in the middle of a game
+  const [way, setWay] = useState<Way | null>(null);
+  const live = !!room && !stopped;
+  const take = (w: Way) => {
+    if (w === "exit") return toHall();
+    full.leave();
+    playHere(code);
+  };
+  const want = (w: Way) => (live && (room.playing || (w === "exit" && room.seats.some((s) => s.on))) ? setWay(w) : take(w));
+  const speaker = room?.playing === "dj";
+  const why = speaker
+    ? way === "exit"
+      ? zh ? "歌是从这台放出来的，退出就停了。" : "The songs play from this screen, so they stop when you exit."
+      : zh ? "歌是从这台放出来的，变回玩家就停了。" : "The songs play from this screen, so they stop when you play."
+    : way === "exit"
+      ? zh ? "桌子还在，大家在手机上接着玩。" : "The table stays open, and everyone plays on with their phones."
+      : zh ? "大屏画面会关掉，大家在手机上接着玩。" : "The big picture goes away, and everyone plays on with their phones.";
+
   const light = on ? GAME_BY_ID[on].gel : gel;
   // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
   return (
-    <Fit outside={<TvTurn />} behind={<Room gel={light} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped} loose={!on && !stopped}>
+    <Fit
+      outside={
+        <>
+          <TvUpright gate={gate} play={live} turn={!speaker} onWay={want} />
+          {way && <AskWay way={way} text={why} onYes={() => take(way)} onStay={() => setWay(null)} />}
+        </>
+      }
+      behind={<Room gel={light} soft={!!on || !!stopped} />}
+      grow={(!!on && on !== "dj") || !!stopped}
+      loose={!on && !stopped}
+    >
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} ready={loadTvView} />}
@@ -160,7 +189,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
         {room && <Shouts />}
         {room && <Fireworks screen />}
         {room && <TvPenalties room={room} sound={audio} />}
-        <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
+        <TvControls gate={gate} full={full} at={stopped ? "notice" : room?.playing ? "game" : "lobby"} ask={room ? ask : null} play={live} onWay={want} />
       </TablePenalty>
     </Fit>
   );
@@ -169,32 +198,35 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
 /* ------------------------------------------------------------------ the 1600x900 canvas, scaled to the screen */
 
 /**
- * A phone or a tablet held upright (someone mirroring it to a TV) fits the 16:9 stage into its
- * width, small, with the rest of the screen empty: a word in that empty space to turn it sideways.
- * The style shows it only on an upright touch screen; a TV or a computer never sees it.
+ * A phone or a tablet held upright (someone mirroring it to a TV) fits the 16:9 stage into its width, small, with
+ * the rest of the screen empty. The stage's own buttons would be too small to press, so they are out here: this
+ * screen's language and sound at the top, the ways off it under the picture; and a word to turn it sideways.
+ * The style shows them only on an upright screen (ways.css), the word only on a touch screen (tv.css).
  */
-function TvTurn() {
+function TvUpright({ gate, play, turn, onWay }: { gate: Gate; play: boolean; /** (the DJ booth asks for that itself) */ turn: boolean; onWay: (way: Way) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
     <>
-      {/* (the stage's own round buttons are too small to press here) */}
-      <div className="tv-hall">
-        <HallButton lang={lang} onClick={toHall} />
+      <div className="tv-up is-top">
+        <LangKey look="watch-btn is-icon" />
+        <SoundKey look="watch-btn is-icon" gate={gate} />
       </div>
-      <div className="tv-turn">
-        <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
-        <span className="tv-turn-text">
-          <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
-          <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
-        </span>
+      <div className="tv-up is-ways">
+        <Ways play={play} look="watch-btn" main="watch-btn is-main" onWay={onWay} />
       </div>
+      {turn && (
+        <div className="tv-turn">
+          <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
+          <span className="tv-turn-text">
+            <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
+            <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
+          </span>
+        </div>
+      )}
     </>
   );
 }
-
-/** Back to the hall is a page load of its own: full screen and the music end with this page, and the table goes on without the screen. */
-const toHall = () => window.location.assign("/");
 
 /* ------------------------------------------------------------------ sound: a TV needs one click first */
 
@@ -293,32 +325,59 @@ function FirstClick({ ask, lobby }: { ask: "both" | "sound" | "full"; lobby?: bo
   );
 }
 
-/** The way to the hall, language, sound, full screen: top right in the lobby, bottom left in a game, gone while nobody touches the mouse. */
-function TvControls({ gate, full, game, ask }: { gate: Gate; full: Full; game: boolean; ask: ReturnType<typeof askFor> }) {
+function LangKey({ look }: { look: string }) {
   const { lang, setLang } = useStore();
   const zh = lang === "zh";
-  const awake = useAwake(game ? 2600 : 15000);
+  return (
+    <button type="button" className={look} onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
+      {zh ? "EN" : "中"}
+    </button>
+  );
+}
+
+function SoundKey({ look, gate }: { look: string; gate: Gate }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <button type="button" className={look} onClick={() => gate.setSound(!gate.sound)} aria-label={gate.sound ? (zh ? "静音（M）" : "Mute (M)") : zh ? "打开声音（M）" : "Sound on (M)"}>
+      {gate.sound ? <Volume2 size={24} /> : <VolumeX size={24} />}
+    </button>
+  );
+}
+
+/** A finger has to find its button again after the tap that brought the row back; a mouse is on its way there already. */
+const fingers = () => window.matchMedia("(any-pointer: coarse)").matches;
+
+/**
+ * This screen's own buttons: language, sound, full screen, and the two ways off it (ways.tsx). Top right in the lobby,
+ * top middle in a game, gone while nobody touches the mouse or the screen. With no table up there is nothing else to
+ * look at, and they stay.
+ */
+function TvControls({ gate, full, at, ask, play, onWay }: { gate: Gate; full: Full; at: "lobby" | "game" | "notice"; ask: ReturnType<typeof askFor>; play: boolean; onWay: (way: Way) => void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const game = at === "game";
+  const awake = useAwake(game ? (fingers() ? 6000 : 2600) : 15000) || at === "notice";
+  const unseen = useUnseen(!awake);
   useEffect(() => {
     document.documentElement.classList.toggle("is-still", !awake);
     return () => document.documentElement.classList.remove("is-still");
   }, [awake]);
   return (
     <>
-      <div className={`tv-controls ${game ? "is-game" : ""} ${awake ? "" : "is-idle"}`}>
-        <button type="button" className="tv-ctl" onClick={toHall} aria-label={zh ? "回大厅" : "Back to the home page"}>
-          <House size={24} />
-        </button>
-        <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
-          {zh ? "EN" : "中"}
-        </button>
-        <button type="button" className="tv-ctl" onClick={() => gate.setSound(!gate.sound)} aria-label={gate.sound ? (zh ? "静音（M）" : "Mute (M)") : zh ? "打开声音（M）" : "Sound on (M)"}>
-          {gate.sound ? <Volume2 size={24} /> : <VolumeX size={24} />}
-        </button>
-        {full.can && (
-          <button type="button" className="tv-ctl" onClick={full.toggle} aria-label={full.full ? (zh ? "退出全屏（F）" : "Leave full screen (F)") : zh ? "全屏（F）" : "Full screen (F)"}>
-            {full.full ? <Minimize size={24} /> : <Maximize size={24} />}
-          </button>
-        )}
+      <div className={`tv-controls is-${at} ${awake ? "" : "is-idle"} ${unseen}`}>
+        <div>
+          <LangKey look="tv-ctl" />
+          <SoundKey look="tv-ctl" gate={gate} />
+          {full.can && (
+            <button type="button" className="tv-ctl" onClick={full.toggle} aria-label={full.full ? (zh ? "退出全屏（F）" : "Leave full screen (F)") : zh ? "全屏（F）" : "Full screen (F)"}>
+              {full.full ? <Minimize size={24} /> : <Maximize size={24} />}
+            </button>
+          )}
+        </div>
+        <div>
+          <Ways play={play} look="tv-ctl is-word" onWay={onWay} />
+        </div>
       </div>
       {game && ask && <FirstClick ask={ask} />}
     </>

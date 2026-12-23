@@ -43,6 +43,8 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
     return null;
   });
 
+  // (this device was the table's big screen until a moment ago: tv/ways.tsx)
+  const [plays] = useState(() => !!readIntent(code)?.play);
   // (a table of their own making, or a reload at this one, has nothing to ask)
   const [asking, setAsking] = useState(() => !readIntent(code) && fromAnotherTable(code));
 
@@ -55,6 +57,7 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
       <Stage
         create={session.create}
         name={session.name}
+        plays={plays}
         onSeat={() => { if (via.current && !session.create) track("join", via.current, "net"); via.current = null; }}
         onExit={onExit}
         onRejoin={() => setSession((s) => (s ? { ...s, create: false, n: s.n + 1 } : s))}
@@ -73,8 +76,8 @@ function Notice({ code, title, line, onBack, waiting, children }: { code: string
   );
 }
 
-function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: () => void; create: boolean; name: string; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
-  const { room, stopped, status, code, leave, me } = useRoom();
+function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { onSeat: () => void; create: boolean; name: string; /** 变回玩家: a seat that was only watching plays from now on */ plays: boolean; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
+  const { room, stopped, status, code, leave, me, act } = useRoom();
   const { ui, lang } = useStore();
   const zh = lang === "zh";
   // (not the host's phone: the table is turned on it)
@@ -86,6 +89,12 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
   useTableSounds();
   useLit(room);
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
+  const back = useRef(plays);
+  useEffect(() => {
+    if (!room || !back.current) return;
+    back.current = false;
+    if (room.seats.some((s) => s.id === me && s.watch)) act({ a: "watch", on: false });
+  }, [room, me, act]);
 
   // a fresh code that turned out to be taken: quietly try another
   useEffect(() => {
