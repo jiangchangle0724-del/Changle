@@ -1325,6 +1325,25 @@ test("the first place's two answers show without scrolling, on the smallest iPho
   }
 });
 
+test("one by one on a small iPhone: the card says what it is and when it's open, all of it above its edge (2026-12-23)", async ({ browser }) => {
+  for (const viewport of [{ width: 375, height: 553 }, { width: 390, height: 664 }]) {
+    const page = await signedIn(browser, `deck-${viewport.width}`, { viewport });
+    await say(page, "列治文的火锅");
+    await page.addStyleTag({ content: ".demo { display: none !important; }" });
+    await page.locator("[data-view=swipe]").click();
+    const card = page.locator(".deck-card.top");
+    await expect(card.locator("h3")).toBeVisible();
+    const box = async (s: string) => (await card.locator(s).first().boundingBox())!;
+    await expect
+      .poll(async () => {
+        const [facts, all] = [await box(".facts"), await box(".place")];
+        return Math.round(facts.y + facts.height - (all.y + all.height));
+      }, { message: `${viewport.width}x${viewport.height}: how far under the card's edge` })
+      .toBeLessThan(0);
+    await page.context().close();
+  }
+});
+
 test("a dish picked at home and nobody to wait for: straight to its restaurants; one that's closed can still be the one, and the result says when it opens", async ({ browser }) => {
   const page = await signedIn(browser, "direct", HERE);
   await wish(page, "where", "[data-hood=gps]");
