@@ -5,6 +5,8 @@ import { themeOf } from "../src/shared/themes";
 import { unpack } from "../src/client/stage/pack";
 import { Show } from "../src/client/stage/show";
 import type { PlayerNow } from "../src/client/stage/troupe";
+import { outfitOf } from "../src/client/stage/outfits";
+import { Wardrobe } from "../src/client/stage/wardrobe";
 
 /** The song on the stage, the move and its beat, and who's dancing (their looks: three in front, then behind). */
 const q = new URLSearchParams(location.search);
@@ -12,7 +14,9 @@ const SONG = q.get("song") ?? "song-gong-xi-fa-cai";
 const LOOKS = (q.get("looks") ?? "3,8,1,6,10,5").split(",").map(Number);
 
 (async () => {
-  const show = new Show(unpack(new Uint8Array(await (await fetch("/dancer.gz")).arrayBuffer())), false);
+  const wardrobe = new Wardrobe((n) => `/coach/${n}.gz`);
+  await Promise.all([null, SONG].map((s) => wardrobe.suit(outfitOf(s).suit)));
+  const show = new Show(unpack(new Uint8Array(await (await fetch("/dancer.gz")).arrayBuffer())), wardrobe, false);
   // (every frame counts here, however long it takes, and all of the stage's light)
   show.patient = false;
   Object.assign(show, { pace: () => {}, timed: () => {} });

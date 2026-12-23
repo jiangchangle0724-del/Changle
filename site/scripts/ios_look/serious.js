@@ -51,11 +51,29 @@
     const r = el.getBoundingClientRect();
     el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
   };
-  const tap = (el) => {
-    touch(el, "pointerdown");
-    touch(el, "pointerup");
-    el.click();
+  // what a tap set off, when it held the page up: our code at once, our code up to the next picture, laying it out
+  // (its letters too), drawing it
+  const timed = (f) => {
+    const t = [performance.now()];
+    const now = () => t.push(performance.now());
+    f();
+    now();
+    requestAnimationFrame(() => {
+      now();
+      void document.body.offsetHeight;
+      now();
+      requestAnimationFrame(() => {
+        now();
+        if (t[4] - t[0] > 200) log.push(` ${t.slice(1).map((x, i) => Math.round(x - t[i])).join("+")}ms ${step}`);
+      });
+    });
   };
+  const tap = (el) =>
+    timed(() => {
+      touch(el, "pointerdown");
+      touch(el, "pointerup");
+      el.click();
+    });
   const ready = (s) => () => {
     const el = $(s);
     return el && !el.disabled && el.getBoundingClientRect().width ? el : null;
@@ -75,12 +93,12 @@
       const grip = await until(ready(".peek-grip"));
       await wait(1000);
       step = "open";
-      touch(grip, "pointerdown");
+      timed(() => touch(grip, "pointerdown"));
       await wait(1900);
       const name = $(".dict-title b")?.textContent ?? "";
       if ($('.part[data-part="honest"]')) honest = name;
-      touch(grip, "pointerup");
       step = "shut";
+      timed(() => touch(grip, "pointerup"));
       await wait(700);
       await main();
     }
