@@ -53,7 +53,7 @@ export function Lobby({ onLeave }: { onLeave: () => void }) {
 
 function LobbyTable() {
   const { room, me, isHost, act, nameOf, code, status, reconnect } = useRoom();
-  const { ui, tr, lang, family } = useStore();
+  const { ui, tr, lang } = useStore();
   const zh = lang === "zh";
   const frame = useFrame();
   // (while this phone's line is down it can't know more than that: its own 团子 dozes off)
@@ -255,7 +255,7 @@ function LobbyTable() {
             {tr(game.name)}
           </h2>
           <p className="pick-line" key={`${game.id}-line`}>
-            {tr((family && game.familyBlurb) || game.blurb)}
+            {tr(game.blurb)}
           </p>
           <p className="pick-meta">
             <span lang={zh ? "en" : "zh-CN"}>{zh ? game.name.en : game.name.zh}</span>

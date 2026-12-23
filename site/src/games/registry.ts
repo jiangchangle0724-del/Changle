@@ -80,8 +80,6 @@ export type GameMeta = {
    * drinking ones those that have an edition for the family (我从来没有's 全家版).
    */
   family?: true;
-  /** its line in 全家模式, for a drinking game's 全家版 */
-  familyBlurb?: T;
   /** how long a round usually takes, in minutes (on its card) */
   minutes: number;
   /** a drinking game at heart: a glass on its card, and the 不喝酒 filter leaves it out */
@@ -223,8 +221,8 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "never-have-i-ever",
     name: t("我从来没有", "Never Have I Ever"),
-    blurb: t("做过的喝，谁最有可能", "Done it? Drink. Plus Most Likely To."),
-    familyBlurb: t("做过的弯一根手指，弯完上台", "Done it? Fold a finger. Run out, take the stage."),
+    // (a drink for friends, a finger for the family: it says neither)
+    blurb: t("做过的认罚，谁最有可能", "Done it? Pay up. Plus Most Likely To."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#4be38f",

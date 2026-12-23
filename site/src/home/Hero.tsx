@@ -114,7 +114,7 @@ export function Hero({
           {tr(g.name)}
         </h2>
         <p className="pick-line" key={`${g.id}-line`}>
-          {tr((family && g.familyBlurb) || g.blurb)}
+          {tr(g.blurb)}
         </p>
         <p className="pick-meta">
           <span lang={zh ? "en" : "zh-CN"}>{zh ? g.name.en : g.name.zh}</span>
