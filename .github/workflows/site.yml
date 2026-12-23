@@ -121,12 +121,14 @@ jobs:
       - run: npx tsx tests/split-keys.test.ts
       - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/split-worlds.test.ts
+      - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
+      - run: npx tsx tests/jian.test.ts
       - run: npx tsx tests/door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts

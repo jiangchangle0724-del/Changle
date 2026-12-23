@@ -63,9 +63,15 @@
  *   npx tsx scripts/split_check.ts count    what is counted of all this (lib/track.ts): a ledger started, another, a
  *                                           friend's phone in it for the first time, who they are, all square; once each,
  *                                           and nothing about whose
+ *   npx tsx scripts/split_check.ts table    算账 from 约时间's ticket (table.ts, FromTable.tsx): 记一笔 at once with everyone who
+ *                                           was there, nothing kept until something is recorded, then back on the ticket,
+ *                                           which has heard of it; no signal, another ledger on it, a receipt first; and
+ *                                           opened from the ticket later, as yourself
  *   npx tsx scripts/split_check.ts movein   从 Splitwise 搬过来: its file chosen, everyone's face with what they stood at
  *                                           there, who you are, moved, and the same on the server; a file that isn't
  *                                           one, another currency, six hundred lines at once
+ *   npx tsx scripts/split_check.ts trips    the money of the places people go: a phone in Cancún is offered pesos, a ledger
+ *                                           settles in baht, the ones used before come first, a sentence that says dong
  *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
  *                                           recorded from there and taken back, several at once, 改一改, another
  *                                           currency, shut in one step, Enter on a phone and on a computer, and over
@@ -121,7 +127,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "movein", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -132,7 +138,7 @@ const API = "**/split/api/**";
 const KEPT = "changle.split.v2";
 /** Where the site asks for exchange rates (the rooms server, src/tools/fx.ts), and what these phones are told instead: so many of each for one US dollar. */
 const FX = /\/api\/fx$/;
-const RATES = { CAD: 1.4012, CNY: 7.1, USD: 1, HKD: 7.8, EUR: 0.92, GBP: 0.79, JPY: 153.6, KRW: 1389.5, TWD: 32.3, SGD: 1.34, AUD: 1.52 };
+const RATES = { CAD: 1.4012, CNY: 7.1, USD: 1, HKD: 7.8, EUR: 0.92, GBP: 0.79, JPY: 153.6, KRW: 1389.5, TWD: 32.3, SGD: 1.34, AUD: 1.52, MXN: 19.98, THB: 34.1, VND: 26040, MYR: 4.18 };
 /** Where the site keeps the last rates it was given. */
 const FX_KEPT = "changle.fx.v1";
 
@@ -284,7 +290,7 @@ const tooWide = `(() => {
   };
   requestAnimationFrame(look);
 })()`;
-const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string, says?: string) => {
+const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string, says?: string, zone = process.env.TZ_ID) => {
   // (`video`: a folder the phone's screen is recorded into, as a film, until it is closed; `says`: the user agent it goes by)
   const ctx = await browser.newContext({
     viewport: { width, height },
@@ -297,7 +303,7 @@ const phone = async (width: number, height: number, lang: Lang, motion: "reduce"
     // (in Safari's engine it says it is an iPhone: what the site does for those alone is walked too)
     ...(WEBKIT || says ? { userAgent: says ?? devices["iPhone 15 Pro"].userAgent } : {}),
     // (TZ_ID=Asia/Tokyo walks it as a phone in Tokyo would: 记一笔 then offers yen)
-    ...(process.env.TZ_ID ? { timezoneId: process.env.TZ_ID } : {}),
+    ...(zone ? { timezoneId: zone } : {}),
     // (filmed at the screen's own size: a film is made of the page as CSS draws it, not of the phone's pixels)
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
   });
@@ -5332,8 +5338,139 @@ async function counting() {
   await b.close();
 }
 
+// ---------- table: 算账, from 约时间's ticket ----------
+/**
+ * A gathering's ticket hands over who was there (2026-12-23, src/split/table.ts), and 记一笔 is up with all
+ * of them in it. Nothing is kept until something is recorded; then the ticket hears of it, and is the page
+ * again. With no signal, or with another ledger on the ticket, the ledger's own page is. Opened from the
+ * ticket later on, it knows who you are and whether you came to pay. The ticket is stood in for: it is
+ * another Worker's (tools/when), and its own browser tests are there.
+ */
+async function tabling() {
+  if (!local) {
+    console.log("table: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const NAMES = ["小美", "老王", "阿May", "小北", "Kevin", "佳佳"];
+  const table = { code: "abcd2345", key: "w".repeat(43), name: "周五火锅", day: localDay(Date.now()), me: "p2", people: NAMES.map((name, i) => ({ id: `p${i + 1}`, name })) };
+  /** a phone on the ticket; `answer`: what the gathering's server says when it is told */
+  const atTable = async (lang: Lang, w = 390, h = 664, signed = false) => {
+    const ctx = await phone(w, h, lang);
+    if (signed) await signIn(ctx);
+    const told: { key: string | undefined; body: { id: string; key: string; people: string[]; instead?: boolean } }[] = [];
+    const its = { ctx, told, answer: 200, page: await ctx.newPage() };
+    await ctx.route("**/when/abcd2345", (route) => route.fulfill({ contentType: "text/html", body: "<meta name=viewport content='width=device-width'><h1>ticket</h1>" }));
+    await ctx.route("**/when/api/e/abcd2345/ledger", (route) => {
+      told.push({ key: route.request().headers()["x-when-key"], body: route.request().postDataJSON() as (typeof told)[number]["body"] });
+      return route.fulfill({ status: its.answer, contentType: "application/json", body: its.answer < 300 ? '{"ok":true}' : '{"error":"exists"}' });
+    });
+    watch(its.page, true);
+    await its.page.goto(`${base}/when/abcd2345`);
+    return its;
+  };
+  /** 算账, tapped */
+  const tapped = async (page: Page, more: object = {}) => {
+    await page.evaluate(`sessionStorage.setItem("changle.split.table", ${JSON.stringify(JSON.stringify({ ...table, ...more }))}.replace(/}$/, ',"at":' + Date.now() + '}')); location.assign("/split")`);
+    await page.locator(".split-key").first().waitFor();
+  };
+  const onTicket = (page: Page) => page.waitForURL(/\/when\/abcd2345$/, { timeout: 8000 }).then(() => true, () => false);
+  const keeps = async (page: Page) => ((await page.evaluate(`localStorage.getItem(${JSON.stringify(KEPT)})`)) === null ? 0 : (await keptBy(page)).held.length);
+
+  for (const [lang, w, h] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const a = await atTable(lang, w, h);
+    const pa = a.page;
+    await tapped(pa);
+    const all = await pa.evaluate(`document.body.innerText`) as string;
+    ok(all.includes("周五火锅") && NAMES.filter((n) => n !== "老王").every((n) => all.includes(n)), `${lang}: 记一笔 at once, called what the gathering was, with everyone in it`);
+    ok((await keeps(pa)) === 0, `${lang}: and nothing kept yet`);
+    await pa.screenshot({ path: join(out, `table-${lang}-${w}x${h}.png`) });
+    const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${lang}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    // closed, and gone back from: as if it had never been
+    await pa.locator(".split-bar button").first().click();
+    ok((await onTicket(pa)) && (await keeps(pa)) === 0 && !a.told.length, `${lang}: closed with nothing recorded: the ticket again, and nothing left behind`);
+    await tapped(pa);
+    await pa.goBack();
+    ok((await onTicket(pa)) && (await keeps(pa)) === 0, `${lang}: the phone's own back button does the same`);
+    // recorded
+    await tapped(pa);
+    await type(pa, "212.40");
+    await pa.getByRole("button", { name: W.done[lang], exact: true }).click();
+    ok(await onTicket(pa), `${lang}: recorded: the ticket again, by itself`);
+    const { held, me } = await keptBy(pa);
+    const { server, key: opens } = held[0];
+    ok(a.told.length === 1 && a.told[0].key === table.key && a.told[0].body.id === server.id && a.told[0].body.key === opens && a.told[0].body.people.join() === "p2,p1,p3,p4,p5,p6", `${lang}: which has heard which ledger it is, what opens it and who is in it`);
+    ok(me[server.id] === "p2" && server.members.length === 6, `${lang}: the phone holds it, as 老王`);
+    const there = await onServer(pa, server.id, opens);
+    ok(there.ledger.entries.length === 1 && there.ledger.name === "周五火锅", `${lang}: and so does the server`);
+    // forward again: there is nothing more to do there
+    await pa.goForward();
+    await pa.locator(".split-cards, #split-list, .split-list").first().waitFor({ timeout: 8000 }).catch(() => undefined);
+    ok((await pa.locator(".split-key").count()) === 0 && (await keeps(pa)) === 1, `${lang}: forward again: 两清's list, not a second one to fill in`);
+
+    // a friend, from their own ticket: straight to 结清, as themselves
+    const b = await atTable(lang, w, h);
+    const pb = b.page;
+    await pb.evaluate(`sessionStorage.setItem("changle.split.seat", JSON.stringify({ ledger: ${JSON.stringify(server.id)}, me: "p5", view: "settle", at: Date.now() })); location.assign(${JSON.stringify(`/split/${server.id}#k=${opens}`)})`);
+    await pb.locator('.split-tabs .ui-tab[aria-selected="true"]').waitFor();
+    await pb.waitForTimeout(700);
+    ok((await pb.locator('.split-tabs .ui-tab[aria-selected="true"]').innerText()).trim() === W.settle[lang] && !(await pb.locator("dialog[open]").count()), `${lang}: a friend from their own ticket: 结清 at once, and nobody asks who they are`);
+    ok((await keptBy(pb)).me[server.id] === "p5" && !pb.url().includes("#k="), `${lang}: they are Kevin, and the key is off the address`);
+    await pb.screenshot({ path: join(out, `table-seat-${lang}-${w}x${h}.png`) });
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+
+  // another ledger is on the ticket already
+  const c = await atTable("zh");
+  c.answer = 409;
+  await tapped(c.page);
+  await type(c.page, "60");
+  await button(c.page, "done").click();
+  await c.page.waitForURL(/\/split\/[\w-]+$/);
+  await c.page.getByText(t("tableOther")).waitFor();
+  ok((await c.page.locator(".split-row").count()) > 0, "another ledger is on the ticket already: said, on this one's own page, with what was recorded in it");
+  await c.page.goBack();
+  ok(await onTicket(c.page), "and back from there is the ticket");
+  await c.ctx.close();
+
+  // no signal
+  const d = await atTable("zh");
+  await tapped(d.page);
+  await d.ctx.route(API, (route) => route.abort("internetdisconnected"));
+  await type(d.page, "60");
+  await button(d.page, "done").click();
+  await d.page.waitForURL(/\/split\/[\w-]+$/, { timeout: 12_000 });
+  ok(!d.told.length && (await keeps(d.page)) === 1, "with no signal: recorded on the phone, on the ledger's own page, and the ticket not told yet");
+  await d.ctx.unroute(API);
+  await d.page.evaluate(`dispatchEvent(new Event("online"))`);
+  for (let i = 0; i < 40 && !d.told.length; i++) await d.page.waitForTimeout(250);
+  ok(d.told.length === 1 && d.told[0].body.people.length === 6, "up from the basement with that page still open: the ticket hears of it");
+  await d.ctx.close();
+
+  // the receipt first: the ledger starts with it, is on the server before the photo is, and goes with it when closed
+  const e = await atTable("zh", 390, 664, true);
+  await tapped(e.page);
+  await e.page.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:42.50 CAD Tim Hortons") });
+  await e.page.waitForFunction(`document.querySelector(".split-amount, .split-figure")?.textContent?.includes("42.50")`, undefined, { timeout: 20_000 });
+  ok((await keeps(e.page)) === 1, "a receipt first: the ledger starts with it, and the amount is read off it");
+  const { server: begun, key: with_ } = (await keptBy(e.page)).held[0];
+  await e.page.locator(".split-bar button").first().click();
+  ok((await onTicket(e.page)) && (await keeps(e.page)) === 0, "closed all the same: nothing on the phone");
+  for (let i = 0; i < 20 && (await onServer(e.page, begun.id, with_)).seq !== -1; i++) await e.page.waitForTimeout(200);
+  ok((await onServer(e.page, begun.id, with_)).seq === -1 && !e.told.length, "nor on the server");
+  await tapped(e.page);
+  await e.page.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:42.50 CAD Tim Hortons") });
+  await e.page.waitForFunction(`document.querySelector(".split-amount, .split-figure")?.textContent?.includes("42.50")`, undefined, { timeout: 20_000 });
+  await button(e.page, "done").click();
+  ok((await onTicket(e.page)) && e.told.length === 1, "and kept, with its receipt: the ticket hears of it");
+  const kept = (await keptBy(e.page)).held[0];
+  ok((await filesOn(e.page, kept.server.id, kept.key)).files.length === 1, "the receipt is with it on the server");
+  await e.ctx.close();
+}
+
 // ---------- movein: 从 Splitwise 搬过来 ----------
-/** A group's file from Splitwise becomes a ledger where everyone stands as they did (movein.ts; its sums are tests/split-movein.test.ts's). */
+/** A group's file from Splitwise becomes a ledger where everyone stands as they did (splitwise.ts; its sums are tests/split-movein.test.ts's). */
 async function movingIn() {
   if (!local) {
     console.log("movein: skipped (it starts ledgers, so it needs the server on this machine)");
@@ -5416,9 +5553,9 @@ async function movingIn() {
   const sheet = pa.getByRole("dialog");
   await sheet.getByRole("button", { name: W.moveIn.zh }).click();
   const many = Array.from({ length: 600 }, (_, i) => (i % 5 ? `2026-${String(1 + (i % 11)).padStart(2, "0")}-15,Lunch ${i},Dining out,40.00,CAD,-10.00,30.00,-10.00,-10.00` : `2026-03-15,Ramen ${i},Dining out,4000,JPY,3000,-1000,-1000,-1000`)).join("\n");
-  await sheet.locator('input[type="file"]').setInputFiles(file("export.csv", `${HEAD}${many}\n2026-03-16,Tuk-tuk,Taxi,300,THB,225,-75,-75,-75\n`));
+  await sheet.locator('input[type="file"]').setInputFiles(file("export.csv", `${HEAD}${many}\n2026-03-16,Tuk-tuk,Taxi,300,LKR,225,-75,-75,-75\n`));
   await sheet.locator(".split-seats.is-picking").waitFor();
-  await sheet.getByText(say("zh", "moveInStrange", { n: 1, codes: "THB" })).waitFor();
+  await sheet.getByText(say("zh", "moveInStrange", { n: 1, codes: "LKR" })).waitFor();
   await sheet.locator(".split-seat").nth(1).click();
   console.log(`     ${(await sheet.locator(".split-move-sum").innerText()).replace(/\s+/g, " ")}`);
   await pa.screenshot({ path: join(out, "movein-many-zh-390x664.png") });
@@ -5429,6 +5566,98 @@ async function movingIn() {
   await pa.waitForFunction(`(() => { const h = JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0]; return h.made && h.waiting.length === 0; })()`, undefined, { timeout: 30000 });
   const held = (await keptBy(pa)).held[0];
   ok(held.server.entries.length === 600 && !held.lost.length, `600 lines: its page after ${shown} ms, all of them on the server after ${Date.now() - began} ms`);
+  await a.close();
+}
+
+// ---------- trips: the money of the places people go ----------
+async function trips() {
+  if (!local) {
+    console.log("trips: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  /** Everything it did is on the server, and none of it was refused. */
+  const kept = async (page: Page) => {
+    await page.waitForFunction(`(() => { const h = JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0]; return h.made && h.waiting.length === 0 && !h.lost.length; })()`);
+    return (await keptBy(page)).held[0].server as { currency: string; entries: { amount: number; paidIn?: { currency: string; amount: number; rate: string } }[] };
+  };
+  const cut = (page: Page) => page.evaluate(`(() => { const t = document.querySelector(".split-bar-title"); return t.scrollWidth - t.clientWidth; })()`);
+  // a phone in Cancún, on a ledger in Canadian dollars
+  for (const [lang, width, height] of [["zh", 320, 568], ["en", 390, 664]] as const) {
+    const w = (k: Word) => W[k][lang];
+    const a = await phone(width, height, lang, "reduce", undefined, undefined, "America/Cancun");
+    const pa = await a.newPage();
+    watch(pa, true);
+    await pa.goto(`${base}/split`);
+    await pa.getByRole("button", { name: w("start"), exact: true }).first().click();
+    const sheet = pa.getByRole("dialog");
+    await sheet.locator("input").first().fill(lang === "zh" ? "坎昆" : "Cancun");
+    await sheet.locator("#split-who-me").fill("Me");
+    await sheet.locator("#split-who-else").fill("Ana, Bo,");
+    await sheet.getByRole("button", { name: w("startIt"), exact: true }).click();
+    await pastInvite(pa);
+    await pa.getByRole("button", { name: w("addExpense"), exact: true }).click();
+    const here = pa.locator(".split-here");
+    await here.waitFor();
+    const offer = (await here.getAttribute("aria-label"))!;
+    ok(offer === (lang === "zh" ? "在墨西哥？用比索" : "In Mexico? Use MXN"), `${lang}: ${offer}`);
+    await type(pa, "250");
+    await here.click();
+    const comes = pa.locator(".split-add-comes");
+    await comes.waitFor();
+    ok((await pa.locator(".split-add-amount output").textContent()) === "MX$250.00" || (await pa.locator(".split-add-amount output").textContent()) === "MX$250", `${lang}: in pesos: ${await pa.locator(".split-add-amount output").textContent()}, ${(await comes.innerText()).replace(/\s+/g, " ")}`);
+    ok((await cut(pa)) === 0, `${lang}: ${(await pa.locator(".split-currency").innerText()).trim().replace(/\s+/g, " ")} in the corner, and the title whole`);
+    await pa.screenshot({ path: join(out, `trips-pesos-${lang}-${width}x${height}.png`) });
+    await pa.locator(".split-currency button").click();
+    const pills = sheet.locator(".split-pills .ui-pill");
+    ok((await pills.count()) === 12, `${lang}: the pesos of where it is are among the eleven at hand`);
+    await sheet.getByRole("button", { name: w("moreCurrencies"), exact: true }).click();
+    ok((await pills.count()) === 36, `${lang}: 更多 brings the others: ${(await pills.allInnerTexts()).slice(12).map((x) => x.trim()).join(" ")}`);
+    await pa.waitForTimeout(300);
+    await pa.screenshot({ path: join(out, `trips-more-${lang}-${width}x${height}.png`) });
+    const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${lang}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    // the longest name there is, and the title stays whole
+    await sheet.getByRole("button", { name: lang === "zh" ? "马来西亚林吉特" : "MYR", exact: true }).click();
+    await closed(pa);
+    ok((await cut(pa)) === 0, `${lang}: ${(await pa.locator(".split-currency").innerText()).trim().replace(/\s+/g, " ")}: the title still whole`);
+    await pa.getByRole("button", { name: w("done"), exact: true }).click();
+    await pa.locator(".split-keys").waitFor({ state: "hidden" });
+    const [e] = (await kept(pa)).entries;
+    ok(e.paidIn?.currency === "MYR" && e.paidIn.amount === 25000 && e.amount > 0, `${lang}: kept on the server in ringgit, and in dollars: ${JSON.stringify(e.paidIn)} ${e.amount}`);
+    await pa.getByRole("button", { name: w("addExpense"), exact: true }).click();
+    await pa.locator(".split-currency button").click();
+    ok((await pills.nth(1).innerText()).trim() === (lang === "zh" ? "马来西亚林吉特" : "MYR"), `${lang}: next time it is the second one there, after the ledger's own`);
+    await a.close();
+  }
+
+  // a ledger that settles in baht, and dong in one sentence
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").first().click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.locator("input").first().fill("曼谷五天");
+  await sheet.locator("#split-who-else").fill("小美，");
+  await sheet.locator(".split-choice > button", { hasText: t("settleIn") }).click();
+  await sheet.getByRole("button", { name: t("moreCurrencies"), exact: true }).click();
+  await sheet.getByRole("button", { name: "泰铢", exact: true }).click();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "trips-start-zh-390x664.png") });
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await spend(pa, "320");
+  await pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") }).click();
+  await sheet.locator("textarea").fill("机票 一百二十万越南盾 小美");
+  // (its row is there once today's rate is)
+  await sheet.locator(".split-say-rows > li").first().waitFor();
+  const said = (await sheet.locator(".split-say-rows > li").allInnerTexts()).join().replace(/\s+/g, " ");
+  ok(said.includes("小美付") && said.includes("₫1,200,000") && said.includes("฿"), `a sentence in dong: ${said}`);
+  await sheet.locator(".ui-sheet-footer .ui-button-primary").click();
+  await closed(pa);
+  const l = await kept(pa);
+  ok(l.currency === "THB" && l.entries.length === 2 && l.entries[1].paidIn?.currency === "VND" && l.entries[1].paidIn.amount === 1_200_000, `the server keeps a ledger in baht: ${JSON.stringify(l.entries.map((e) => [e.amount, e.paidIn]))}`);
+  await pa.waitForTimeout(2500);
+  await pa.screenshot({ path: join(out, "trips-baht-zh-390x664.png") });
   await a.close();
 }
 
@@ -8564,7 +8793,9 @@ if (what === "all" || what === "sentence") await upToAFinger(sentencing);
 if (what === "all" || what === "say") await upToAFinger(sayingIt);
 if (what === "all" || what === "monthly") await upToAFinger(monthing);
 if (what === "all" || what === "count") await counting();
+if (what === "all" || what === "table") await tabling();
 if (what === "all" || what === "movein") await movingIn();
+if (what === "all" || what === "trips") await trips();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "next") await upToAFinger(nexting);

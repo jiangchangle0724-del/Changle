@@ -297,12 +297,52 @@ def t_short_screen(browser):
     pg.context.close()
 
 
+def t_film(browser):
+    """回放视频 has a 3D stage of its own; with that taken away half way (a phone does it to a page it's done with), the film is made all the same, with the drawn people."""
+    pg = P.phone(browser, "3d-film", players=P.PLAYERS[:2])
+    pg.add_init_script(
+        FORCE
+        + """window.__limboFilm = { wide: 180, fps: 5 }; window.__gl = [];
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, how) { const c = get.call(this, kind, how); if (/webgl/.test(kind) && c && !window.__gl.includes(c)) window.__gl.push(c); return c; };"""
+    )
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    P.limbo_up(pg)
+    P.fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    for deg in (24, 47):
+        pg.wait_for_selector(".lb[data-phase=ready]", timeout=20000)
+        pg.wait_for_timeout(1500)
+        pg.get_by_role("button", name="准备好了").click()
+        pg.wait_for_selector(".lb .gauge", timeout=20000)
+        for k in range(1, 9):
+            P.lean_to(pg, deg * k / 8)
+            pg.wait_for_timeout(110)
+        pg.wait_for_selector(".lb-verdict", timeout=25000)
+        P.lean_to(pg, 0)
+        pg.wait_for_timeout(300)
+        pg.get_by_role("button", name=re.compile("下一个|这一杆结束")).click()
+        pg.wait_for_timeout(300)
+        P.clear_stamps([pg])
+    pg.wait_for_selector(".lb-board", timeout=30000)
+    had = pg.evaluate("() => window.__gl.length")
+    pg.locator(".lb-keep").click()
+    done = lambda: int(pg.locator(".lb-film-wait").get_attribute("aria-valuenow") or 0) if pg.locator(".lb-film-wait").count() else -1
+    ok(until(lambda: done() >= 12, 60000) and pg.evaluate("() => window.__gl.length") > had, f"the film has a 3D stage of its own ({done()}% made)")
+    pg.evaluate("() => window.__gl.at(-1).getExtension('WEBGL_lose_context').loseContext()")
+    ok(until(lambda: pg.locator(".lb-film video").count() == 1, 120000), "its graphics taken away half way, it's made all the same")
+    ok(pg.locator(".lbs.is-3d").count() == 1, "and the game's own stage never noticed")
+    shot(pg, "film")
+    ok(not pg._errs, f"no page errors {pg._errs[:2]}")
+    pg.context.close()
+
+
 if __name__ == "__main__":
     only = [a for a in sys.argv[1:] if not a.startswith("http")]
     t0 = time.time()
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        for name, fn in (("single", t_single), ("online", t_online), ("variants", t_variants), ("tv", t_tv), ("short", t_short_screen)):
+        for name, fn in (("single", t_single), ("online", t_online), ("variants", t_variants), ("tv", t_tv), ("short", t_short_screen), ("film", t_film)):
             if only and name not in only:
                 continue
             print(f"--- {name}", flush=True)

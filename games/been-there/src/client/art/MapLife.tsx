@@ -1,9 +1,9 @@
 // Life on the map in the middle of the board, between moves: now and then a little airliner flies
-// between two of the cities the teams have been to, the long way over the globe (the great circle, as a
-// team's token flies it: RouteMap), trailing its contrail; and the cities with buildings on the ring
-// glow on the map, their windows lit, a hotel's brighter. It lies between the satellite map
-// (art/SatMap.ts, under the board) and the board itself, so the city dots and the tokens stand over it,
-// and turns with the table (RoundBoard turns it, as it turns the satellite map).
+// between two of the cities the teams have been to, from island to island (as a team's token flies it:
+// RouteMap), trailing its contrail; and the cities with buildings on the ring glow on the map, their
+// windows lit, a hotel's brighter. It lies between the picture of the islands (under the board) and the
+// board itself, so the landmarks and the tokens stand over it, and turns with the table (RoundBoard turns
+// it, as it turns the picture).
 //
 // Cheap on a phone: a plane is a small box of its own that the browser moves by itself (a transform and
 // an opacity), so nothing of the board is drawn again for it, and the glows stand still. One plane at a
@@ -11,8 +11,8 @@
 import type { Ref } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { CITIES } from "../../engine";
-import { COORDS, polar } from "./geo";
-import { flightPoints } from "./RouteMap";
+import { COORDS } from "./geo";
+import { flightPoints, placeOf } from "./RouteMap";
 
 /** The map's radius on the board (board units, of its 1000): the layer is its square (art.css .map-life). */
 const R = 320;
@@ -103,9 +103,8 @@ export function MapLife({
   return (
     <div class="map-life" ref={layer} style={{ transform: `rotate(${rot.toFixed(2)}deg)` }} aria-hidden="true">
       {glows.map((g) => {
-        const c = COORDS[g.city];
-        if (!c) return null;
-        const [x, y] = pct(polar(c[0], c[1], R));
+        if (!COORDS[g.city]) return null;
+        const [x, y] = pct(placeOf(g.city, R));
         return <i key={g.city} class={`life-glow${g.hotel ? " hotel" : ""}`} style={{ transform: at(x, y) }} />;
       })}
       <div class="life-planes" ref={planes} />

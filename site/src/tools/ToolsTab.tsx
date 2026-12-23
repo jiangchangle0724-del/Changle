@@ -8,6 +8,7 @@ import { Tile } from "../ui/Tile";
 import { TOOLS, type ToolId } from "./ids";
 import { FinanceCard } from "./FinanceCard";
 import { useGlance } from "./glance";
+import { JianCard } from "./JianCard";
 import { loadSplit, Split as SplitCard } from "./Split";
 import { Suibian } from "./Suibian";
 import { Tuan } from "./Tuan";
@@ -47,8 +48,8 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T; /** a day it stops bei
 /**
  * Everyday tools, each a card in a tool's amber: when to meet (约时间, at /when; its card follows
  * `WHEN_ON_TAB`), what's on around town (玩什么, at /go), where to eat (随便, at /eat), group buys
- * (跟一单, at /tuan), a trip's bills (两清, at /split), one's own money (心里有数, at /tools/finance), and money,
- * time across cities and price per unit,
+ * (跟一单, at /tuan), a trip's bills (两清, at /split), one's own money (心里有数, at /tools/finance), a mountain
+ * of one's own and a birth chart (见山, at jian.changle.ca), and money, time across cities and price per unit,
  * which open on a page of their own (/tools/currency, /tools/clock, /tools/price; ToolPage.tsx).
  */
 export function ToolsTab() {
@@ -64,6 +65,7 @@ export function ToolsTab() {
       <Tuan />
       <Split />
       <FinanceCard />
+      <JianCard />
       {ON_A_PAGE.map((t) => (
         <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" isNew={!!t.newUntil && new Date().toISOString().slice(0, 10) < t.newUntil} line={glance[t.id] ?? t.line[lang]} href={`/tools/${t.id}`} />
       ))}

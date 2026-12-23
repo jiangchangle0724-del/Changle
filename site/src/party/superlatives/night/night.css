@@ -355,7 +355,8 @@
   font: 800 var(--fs, 12cqw) / 1.12 var(--font-display);
   letter-spacing: -0.01em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* (Sign.tsx, while it looks for the size) */
+  overflow-wrap: var(--cut, anywhere);
 }
 /* ！ and ？ at the end of a centred line: only the half of their box that has something in it */
 .aw-mark {
@@ -390,7 +391,7 @@
   white-space: nowrap;
 }
 .aw-sign-main:lang(en) {
-  overflow-wrap: break-word;
+  overflow-wrap: var(--cut, break-word);
 }
 .aw-sign-second {
   flex: none;
@@ -428,6 +429,15 @@
   padding: 0 var(--space-4);
   background: color-mix(in oklab, var(--color-bg) 74%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--aw-gold) 42%, transparent);
+}
+/* (three of them in one row: on a narrow phone the words do) */
+@media (max-width: 389px) {
+  .aw-tags .btn {
+    padding: 0 var(--space-3);
+  }
+  .aw-tags .btn > svg {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------------ the cast */
@@ -1753,18 +1763,17 @@ button.aw-last:active .aw-last-doll {
 .aw-last-cups[data-n="4"] > img {
   width: calc(var(--d) * 0.58);
 }
-/* (more than four: how many, across the middle of them) */
+/* (more than four: one of them, and how many, at its shoulder) */
 .aw-last-cups > b {
   position: absolute;
-  left: 50%;
-  bottom: 28%;
+  left: calc(50% + var(--d) * 0.2);
+  bottom: 42%;
   padding: 1px 9px 2px;
   border-radius: var(--r-pill);
   background: var(--aw-gold);
   box-shadow: 0 2px 10px color-mix(in oklab, var(--color-bg) 60%, transparent);
   color: var(--aw-ink);
   font: 800 var(--text-sm) / 1.2 var(--font-display);
-  translate: -50% 0;
 }
 /* whoever took the most stands in the light */
 .is-best .aw-last-doll::before {

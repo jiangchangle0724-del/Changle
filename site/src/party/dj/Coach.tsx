@@ -5,6 +5,7 @@ import { Choreo } from "../tune/moves";
 import { Performer } from "../tune/performer";
 import { Coach3D } from "./Coach3D";
 import { Dancer3D } from "./Dancer3D";
+import { anyGl, glOf } from "./robot3d";
 import type { Look } from "./dancer/dances";
 
 /** The performer's drawing box (party/tune/stage.tsx): the body fills it, arms and hair reach outside. */
@@ -29,6 +30,14 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
   // frames too slow); the drawn one till then, and on a screen without WebGL
   // (local runs: a check of something else can leave her drawn, dj_floor3d_check.py: in software she's heavy)
   const [three, setThree] = useState<"try" | "on" | "robot" | "robot-on" | "off">(() => (import.meta.env.DEV && (window as unknown as { __djDancerOff?: boolean }).__djDancerOff === true ? "off" : "try"));
+  // (while she loads, where she can be shown: an empty spot of light, not the drawn one for a few seconds and then her;
+  // the drawn one comes if she's still not here after a while)
+  const [waiting, setWaiting] = useState(() => three === "try" && (anyGl() || glOf() === "chip"));
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setWaiting(false), 12_000);
+    return () => clearTimeout(t);
+  }, [waiting]);
   const threeOn = useRef(false);
   threeOn.current = three === "on" || three === "robot-on";
   const moodNow = useRef(mood);
@@ -81,7 +90,7 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
     // (only a picture: nothing in it to read)
     <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
-        <svg className={`dj-coach-svg ${three === "on" || three === "robot-on" ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
+        <svg className={`dj-coach-svg ${three === "on" || three === "robot-on" || (three === "try" && waiting) ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
         {(three === "try" || three === "on") && <Dancer3D clock={clock} mood={getMood} look={getLook} outfit={getOutfit} roam={getRoam} light={light} onReady={() => setThree("on")} onFail={() => setThree("robot")} />}
         {(three === "robot" || three === "robot-on") && <Coach3D clock={clock} mood={getMood} onReady={() => setThree("robot-on")} onFail={() => setThree("off")} />}
       </div>
