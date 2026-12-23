@@ -76,7 +76,7 @@
 }
 .sf-slip-who i {
   color: var(--entry-ink-2);
-  font-family: var(--sf-serif);
+  font-family: var(--sf-note);
   font-size: var(--text-md);
 }
 :lang(zh) .sf-slip-who i {

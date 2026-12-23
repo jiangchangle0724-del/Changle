@@ -56,8 +56,8 @@ const NO_START = /^[，。、；：！？）」』”’》〉…,.;:!?)\]]/;
  */
 const EM = 100;
 type Face = "serif" | "slant" | "note" | "strong" | "text" | "display";
-/** What stands small beside a headword: in italics, and Chinese characters upright. */
-const beside = (text: string): Face => (/\p{Script=Han}/u.test(text) ? "note" : "slant");
+/** What stands small beside a headword leans; Chinese characters never do. */
+const beside = (text: string, zh: Face): Face => (/\p{Script=Han}/u.test(text) ? zh : "slant");
 
 function letters(faces: Record<Face, string>) {
   const known = new Map<string, number>();
@@ -157,7 +157,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   const type = letters({
     serif: `900 ${EM}px ${serif}`,
     slant: `italic 500 ${EM}px ${serif}`,
-    note: `500 ${EM}px ${serif}`,
+    note: `500 ${EM}px ${css.getPropertyValue("--sf-note").trim() || "serif"}`,
     strong: `600 ${EM}px ${body}`,
     text: `400 ${EM}px ${body}`,
     display: `800 ${EM}px ${display}`,
@@ -213,7 +213,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
       const nw = type.width("serif", px, x.name);
       if (x.first && ink) ctx.drawImage(cap, X - 34, y - 104, 84, 84 * (cap.naturalHeight / cap.naturalWidth));
       ctx.fillStyle = INK2;
-      put(beside(x.kind), 30, p.lang === "zh" ? `〔${x.kind}〕` : x.kind, X + nw + 16, y);
+      put(beside(x.kind, "note"), 30, p.lang === "zh" ? `〔${x.kind}〕` : x.kind, X + nw + 16, y);
       ctx.fillStyle = RED;
       put("strong", 30, x.score, X + inner - sw - 24, y);
       y += 54;
@@ -249,7 +249,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
       const mw = type.width("serif", px, w.main);
       const small = Math.min(28, px);
       ctx.fillStyle = INK2;
-      const side = beside(w.sub);
+      const side = beside(w.sub, "text");
       if (w.sub && mw + 18 + type.width(side, small, w.sub) <= inner) put(side, small, w.sub, X + mw + 18, y);
       y += 44;
       for (const l of lines("text", 28, w.means, inner)) {

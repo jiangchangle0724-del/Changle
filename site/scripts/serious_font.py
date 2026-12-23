@@ -7,7 +7,7 @@ set every Chinese headword in its interface's face; so do most Android phones, a
 
 song.woff2        every character in the cards' words (src/data/straightface.ts) and in the picture's title:
                   fetched as the game opens
-song-note.woff2   〔动〕〔名〕〔形〕, lighter
+song-note.woff2   〔动〕〔名〕〔形〕, lighter, under a name of its own: nothing else is set in it
 song-01 … .woff2  what people bring themselves: their names, the words they set, the cards added in the back
                   office. Names' characters first, then the common ones, simplified and traditional; a phone
                   fetches the few it needs (song-more.css, asked for once a round is on)
@@ -86,9 +86,9 @@ def ranges(points):
     return ", ".join(f"U+{a:x}" if a == b else f"U+{a:x}-{b:x}" for a, b in out)
 
 
-def face(name, weight, points):
+def face(name, weight, points, family="Changle Song"):
     return f'''@font-face {{
-  font-family: "Changle Song";
+  font-family: "{family}";
   font-weight: {weight};
   src: url("./{name}") format("woff2");
   font-display: swap;
@@ -135,7 +135,7 @@ words = set(han("".join(z + e for z, e in terms))) | set(TITLES) | set(MARKS)
 
 css = "/* Written by scripts/serious_font.py. 思源宋体, as much of it as the cards' words need. */\n"
 css += face("song.woff2", 900, cut(black, words, "song.woff2"))
-css += face("song-note.woff2", 500, cut(medium, NOTES, "song-note.woff2"))
+css += face("song-note.woff2", 500, cut(medium, NOTES, "song-note.woff2"), "Changle Song Note")
 open(os.path.join(OUT, "song.css"), "w", encoding="utf8").write(css)
 
 c = common()

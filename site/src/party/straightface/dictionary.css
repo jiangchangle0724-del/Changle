@@ -8,6 +8,8 @@
      (Ours comes right after an iPhone's: for a Chinese character it would look through every name on the way, and one
      it doesn't have, or could download, stood in the way of the page for seconds in the simulator) */
   --sf-serif: "Iowan Old Style", "Changle Song", "Palatino Linotype", "Georgia", serif;
+  /* 〔动〕, v. */
+  --sf-note: "Iowan Old Style", "Changle Song Note", "Palatino Linotype", "Georgia", serif;
 }
 .dict {
   /* the book's own stuff: paper, ink, gold leaf (not the site's colours) */
@@ -307,8 +309,9 @@
   font-size: var(--text-md);
   font-style: italic;
 }
-/* (Chinese characters are never set leaning) */
+/* (what it is called in Chinese: never leaning, and not in the headword's weight) */
 .entry-read[lang] {
+  font-family: var(--font-text);
   font-style: normal;
 }
 .entry-def {

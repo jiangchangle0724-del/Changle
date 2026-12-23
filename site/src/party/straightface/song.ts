@@ -6,10 +6,10 @@
  */
 import "./type/song.css";
 
-/** (at both weights: the headwords', and the lighter 〔动〕 beside them) */
+/** (the headwords', and the lighter one of the 〔动〕 beside them) */
 const fetched = async (text: string) => {
   if (typeof document === "undefined" || !document.fonts?.load) return;
-  await Promise.all([900, 500].map((w) => document.fonts.load(`${w} 40px "Changle Song"`, text))).catch(() => undefined);
+  await Promise.all(['900 40px "Changle Song"', '500 40px "Changle Song Note"'].map((f) => document.fonts.load(f, text))).catch(() => undefined);
 };
 
 /** As the game opens: the cards' words. (An English table asks for it when a Chinese dish comes up.) */
