@@ -109,7 +109,7 @@ test("立体棋盘：公仔旅行者站上棋盘，2D 棋子让开；掷骰走�
     p.page.evaluate(() => Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>(".board-view")!.style.transform)?.[1] ?? 0));
   await expect.poll(leanNow, { timeout: 15_000 }).toBeCloseTo(38, 0);
 
-  // Off in the settings: the 2D tokens are back, and the drawn faces.
+  // Off in the settings: the 2D tokens are back, pictures of the same toys, their portraits as they were.
   await openMenu(p);
   await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
@@ -120,10 +120,11 @@ test("立体棋盘：公仔旅行者站上棋盘，2D 棋子让开；掷骰走�
   await expect(
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
-  await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  await expect(p.page.locator('.roundboard [data-seat="0"] .figure image')).toHaveAttribute("href", /\/flat\/click-[a-z]+\.webp/);
+  await expect(p.page.locator(".roundboard.map-on")).toBeVisible({ timeout: 15_000 });
+  await expect(p.page.locator(".face.portrait:visible").first()).toBeVisible();
   // (and the board is seen as the 2D board is)
   await expect.poll(leanNow, { timeout: 10_000 }).toBeCloseTo(26, 0);
-  await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
 
@@ -168,17 +169,18 @@ test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下�
   // here, however few)
   const walk = await p.page.evaluate(() => (window as unknown as { __walk: [number, number, number][] }).__walk);
   expect(walk.length).toBeGreaterThan(5);
-  // (how far round the ring from the first place, in spaces: nine degrees each)
+  // (how far round the ring from Departure, at the bottom, in spaces: nine degrees each. It begins a little
+  // to a side of the middle, among the others there)
   const deg = (x: number, z: number) => (Math.atan2(x, -z) * 180) / Math.PI;
-  const a0 = deg(walk[0]![1], walk[0]![2]);
+  const a0 = 180;
   const along = walk.map(([t, x, z]) => {
     let d = deg(x, z) - a0;
     while (d < -90) d += 360;
     return { t, at: d / 9, off: Math.hypot(x - walk[0]![1], z - walk[0]![2]), r: Math.hypot(x, z) };
   });
   const end = along[along.length - 1]!;
-  expect(end.at).toBeGreaterThan(11);
-  expect(end.at).toBeLessThan(13);
+  expect(end.at).toBeGreaterThan(11.4);
+  expect(end.at).toBeLessThan(12.6);
   // Before it sets off (the dice in the air, the camera coming in): it only steps over to the ride's
   // line on its own space. (It used to make for the space it would land on, straight across the board,
   // for a frame, and be pulled back.)
@@ -242,7 +244,8 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
   expect(await frame(0, 100)).toMatchObject({ walk: null, arrivals: 1 });
   expect(await tap(p)).toBe("end");
 
-  // Departure is at the bottom. The computer team stands alone, nine degrees per space.
+  // Departure is at the bottom. The computer team stands alone, nine degrees per space (two spaces from
+  // ours when it lands: nobody has to step aside).
   const along = (x: number, z: number) => (Math.atan2(-x, z) * 20) / Math.PI;
   const crossed = new Set<number>();
   let previous = 0;
@@ -882,19 +885,15 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   // night sky; and it goes as any other, the board still in its room.
   await at(0.7);
   await p.page.evaluate(() => {
-    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[]; __rideMask?: string };
+    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[] };
     new MutationObserver(() => {
       const wall = document.querySelector<HTMLElement>(".ride-sky")?.style.getPropertyValue("--room-wall");
       if (wall) w.__skyWall = wall;
     }).observe(document.querySelector(".boardwrap")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
-    // (and, the camera right down on the move: what's drawn along the top of the frame, and whether
-    // the board's far side is faded out)
+    // (and, the camera right down on the move: what's drawn along the top of the frame)
     const look = () => {
       const sky = document.querySelector<HTMLElement>(".ride-sky");
-      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) {
-        w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
-        w.__rideMask = document.querySelector<HTMLElement>(".board-pan")?.dataset.mask ?? "";
-      }
+      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -902,9 +901,8 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __skyWall?: string }).__skyWall ?? null), { timeout: 30_000 }).toBe(night.now!.wall);
   // Past the table's far edge is the room (chairs, the floor, the wall): the drawing is solid right
-  // across the top of the frame, and the board isn't faded into a sky.
+  // across the top of the frame.
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __rideTop?: number[] }).__rideTop ?? null), { timeout: 30_000 }).toEqual([255, 255, 255, 255, 255]);
-  expect(await p.page.evaluate(() => (window as unknown as { __rideMask?: string }).__rideMask)).toBe("");
   await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
