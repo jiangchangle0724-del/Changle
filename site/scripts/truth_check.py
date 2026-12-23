@@ -277,7 +277,7 @@ def single(browser):
     # 这桌的人 from the menu: a row for everyone; someone's limits, which the phone remembers
     pg.locator(".ui-game-menu-trigger").click()
     pg.get_by_role("button", name="这桌的人").click()
-    pg.wait_for_selector(".people")
+    pg.wait_for_selector(".td-people")
     rows = pg.locator(".people-row")
     ok(rows.count() == len(NAMES), f"a row for each player ({rows.count()})")
     rows.nth(1).locator(".people-limits").click()
@@ -340,7 +340,7 @@ def people(pg):
     """这桌的人, from the ⋯ menu."""
     pg.locator(".ui-game-menu-trigger").click()
     pg.get_by_role("button", name="这桌的人").click()
-    pg.wait_for_selector(".people")
+    pg.wait_for_selector(".td-people")
     pg.wait_for_timeout(300)
 
 
@@ -456,7 +456,7 @@ def seats(browser):
     pick(pg, "truth")
     pg.locator(".ui-game-menu-trigger").click()
     pg.get_by_role("button", name="这桌的人").click()
-    pg.wait_for_selector(".people")
+    pg.wait_for_selector(".td-people")
     row = lambda n: pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{n}']"))
     left = next(n for n in NAMES if n not in (who, "小明"))
     pg.locator(".people-add input").fill("阿杰")
@@ -478,7 +478,7 @@ def seats(browser):
     up = spin(pg)
     pg.locator(".ui-game-menu-trigger").click()
     pg.get_by_role("button", name="这桌的人").click()
-    pg.wait_for_selector(".people")
+    pg.wait_for_selector(".td-people")
     row(up).get_by_role("button", name="先走了").click()
     pg.keyboard.press("Escape")
     ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin" and up not in TD.seats(pg), 4000), f"{up} leaves with the two cards up: on to the next spin")

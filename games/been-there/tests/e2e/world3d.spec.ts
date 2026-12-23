@@ -1411,10 +1411,12 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   await expect.poll(() => tv.page.evaluate(() => (window as unknown as { __w3dRoom?: { wall: string } }).__w3dRoom?.wall ?? ""), { timeout: 20_000 }).toMatch(/^#[0-9a-f]{6}$/);
   // Noted in the big screen's page, frame by frame: the card off the real deck (what it's doing, how
   // wide it's held), whether the page ever laid its own card or its disc over the middle of the
-  // board meanwhile, and how far back the board leaned on a move (as the move's camera sets it).
+  // board meanwhile (until this phone answers something: a card that sends us to a city nobody has can
+  // start an auction, and that does belong there), and how far back the board leaned on a move (as the
+  // move's camera sets it).
   await tv.page.evaluate(() => {
     type Card = { deck: string; phase: string; wide: number };
-    const w = window as unknown as { __w3dCard?: Card | null; __tvSaw: { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null } };
+    const w = window as unknown as { __w3dCard?: Card | null; __tvSaw: { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null; asked?: boolean } };
     const leanOf = () => Number(document.querySelector<HTMLElement>(".screen .board-view")?.style.transform.match(/rotateX\(([\d.]+)deg\)/)?.[1] ?? 0);
     w.__tvSaw = { phases: [], deck: "", wide: 0, page: false, disc: false, lean: 0, rest: leanOf(), now: null };
     const look = () => {
@@ -1425,7 +1427,7 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
         w.__tvSaw.deck = c.deck;
         if (c.phase === "held") w.__tvSaw.wide = Math.max(w.__tvSaw.wide, c.wide);
         if (document.querySelector(".screen .drawn-card")) w.__tvSaw.page = true;
-        if (document.querySelector(".screen .center-disc")) w.__tvSaw.disc = true;
+        if (!w.__tvSaw.asked && document.querySelector(".screen .center-disc")) w.__tvSaw.disc = true;
       }
       requestAnimationFrame(look);
     };
@@ -1450,6 +1452,7 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   // Then it goes back onto its pile: when its time is up, or sooner with the next throw. (What comes
   // next depends on the card drawn: it may ask us something, send us on, or leave us to throw again,
   // those were doubles. This phone answers whatever it's asked.)
+  await tv.page.evaluate(() => ((window as unknown as { __tvSaw: { asked?: boolean } }).__tvSaw.asked = true));
   for (const end = Date.now() + 30_000; Date.now() < end; ) {
     if ((await saw()).now === null) break;
     if (!(await tap(p, { bid: 0, declineBuys: true }))) await p.page.waitForTimeout(200);

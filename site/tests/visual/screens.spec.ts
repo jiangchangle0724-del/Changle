@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, NOW, players } from './fixtures';
 import { axeKnown } from './axe-known';
+import { restyled } from './restyled';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
@@ -74,7 +75,7 @@ const screens: TableScreen[] = [
   { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
   { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
   { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
-  { name: 'table-night', path: '/t/HHHH', ready: '.night', seat: '小明', action: 'night' },
+  { name: 'table-night', path: '/t/HHHH', ready: '.tally-night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
 ];
@@ -177,7 +178,9 @@ for (const screen of screens) {
     // Soft assertion ensures a failed accessibility audit still captures the visual diff.
     expect.soft(unexpected, `${screen.name}: untriaged serious/critical axe violations`).toEqual([]);
     if (screen.hide) await page.addStyleTag({ content: `${screen.hide.join(', ')} { visibility: hidden !important; }` });
-    await expect(page).toHaveScreenshot(`${screen.name}.png`);
+    await expect.soft(page).toHaveScreenshot(`${screen.name}.png`);
+    // the same with every other stylesheet of the site loaded too, as on the phone of someone who has been everywhere
+    if (!screen.path.startsWith('/ui-preview')) expect(await restyled(page), `${screen.name}: restyled by another part of the site`).toEqual([]);
   });
   });
 }
