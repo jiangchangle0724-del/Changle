@@ -4,6 +4,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
+import { pageOf, type BookPage } from "../src/data/dramaPages";
+import { hasScript, pagePath } from "../src/data/dramaScriptIds";
 import { LEAD, VOICE } from "../src/data/dramaVoice";
 import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
@@ -63,7 +65,7 @@ test("a phone or a TV at the table opens the game without the library: that is f
     go(join(root, start));
     return new Set([...seen].map((x) => relative(root, x)));
   };
-  const heavy = ["src/data/drama.ts", "src/data/dramaClassics.ts", "src/data/dramaReadings.ts", "src/data/dramaBook.ts", "src/data/dramaScripts.ts", "src/data/dramaGuide.ts", "src/shared/engine/games/drama.ts"];
+  const heavy = ["src/data/drama.ts", "src/data/dramaClassics.ts", "src/data/dramaReadings.ts", "src/data/dramaBook.ts", "src/data/dramaPages.ts", "src/data/dramaScripts.ts", "src/data/dramaGuide.ts", "src/shared/engine/games/drama.ts"];
   for (const screen of ["src/party/drama/NetDrama.tsx", "src/party/drama/TvDrama.tsx"]) {
     const all = brings(screen);
     ok(all.has("src/data/dramaKit.ts") && all.size > 40, `${screen}: followed its imports (${all.size} files)`);
@@ -72,6 +74,18 @@ test("a phone or a TV at the table opens the game without the library: that is f
   // (and the one that does deal them has them, or this test proves nothing)
   ok(heavy.slice(0, 3).every((x) => brings("src/party/drama/Drama.tsx").has(x)), "the one-phone game has the library");
   ok(GROUPS.every((g) => SCENES.filter((s) => s.group === g.key).length >= 2), "every group the setup offers has scenes of its own");
+});
+
+test("the book is a page a scene, small enough to come before the first line", () => {
+  let most = 0;
+  for (const s of SCENES) {
+    const p = JSON.parse(JSON.stringify(pageOf(s.id))) as BookPage;
+    ok(p.roles.join() === s.roles.map((r) => r.name.zh).join() && new Set(p.roles).size === p.roles.length, `${s.id}: its roles, each found by name`);
+    ok(p.script?.roles.length === s.roles.length && p.guide?.beats.length === 4 && p.guide.roles.length === s.roles.length, `${s.id}: everyone's lines, and how to play them`);
+    ok(hasScript(s.id) && /^drama\/lines\/[a-z0-9-]+\.json$/.test(pagePath(s.id)), `${s.id}: a phone asks for it, by a plain name`);
+    most = Math.max(most, new TextEncoder().encode(JSON.stringify(p)).length);
+  }
+  ok(most < 24_000, `the longest is ${most} bytes, before it's packed`);
 });
 
 test("a line of Chinese breaks between words, never before a comma, and loses nothing", () => {
@@ -85,6 +99,8 @@ test("a line of Chinese breaks between words, never before a comma, and loses no
     ok(byWord(bits).flatMap((w) => w.bits).every((b, k) => b === bits[k]) && byWord(bits).reduce((n, w) => n + w.bits.length, 0) === bits.length, `every character lights up in its turn: ${x}`);
   }
   ok(phrases("天台上的「对不起，我是警察」").includes("「对不起，"), phrases("天台上的「对不起，我是警察」").join("|"));
+  // a number and what it counts
+  ok(phrases("冤！老王 被指 2 票，真凶在旁边点头").includes("2 票，") && phrases("骗过 12 个人").includes("12 个人") && phrases("赔了899块").includes("899块"), phrases("冤！老王 被指 2 票，真凶在旁边点头").join("|"));
 });
 
 test("the costume fits the part", () => {

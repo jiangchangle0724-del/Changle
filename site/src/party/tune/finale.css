@@ -5,6 +5,11 @@
   gap: var(--space-4);
   padding-top: var(--space-4);
 }
+.fin-top {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
 .fin-paper {
   position: absolute;
   z-index: 3;
@@ -94,10 +99,13 @@
   height: 150px;
 }
 .fin-podium .is-2 .fin-step {
-  height: 112px;
+  height: 116px;
+}
+.fin-podium .is-3 .fin-step {
+  height: 92px;
 }
 .fin-podium .is-4 .fin-step {
-  height: 62px;
+  height: 74px;
 }
 @keyframes fin-rise {
   from {
@@ -229,6 +237,10 @@
 .fin-got.is-none {
   color: var(--color-text-2);
 }
+/* ---- and then: another game, with the same people ---- */
+.fin-foot > button {
+  width: 100%;
+}
 @media (prefers-reduced-motion: reduce) {
   .fin-who,
   .fin-step {
@@ -241,4 +253,84 @@
   font-size: var(--text-md);
   line-height: 1.5;
   text-align: center;
+}
+
+/* ---- a phone on its side: who won stays on the left, as big as the screen is high; the songs, and
+   the way on to another game, go by on the right ---- */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  :is(.game-screen > .game-body, .net-screen > .net-body) > .fin {
+    /* (what the bar on top, the line and the buttons leave) */
+    --fin-h: calc(100svh - 168px - var(--safe-bottom));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3) var(--space-8);
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-top: 0;
+  }
+  .net-screen > .net-body > .fin {
+    --fin-h: calc(100svh - 184px - var(--safe-bottom));
+  }
+  .fin > :not(.fin-paper, .fin-top) {
+    grid-column: 2;
+  }
+  .fin-top {
+    position: sticky;
+    top: 0;
+    grid-row: 1 / span 6;
+    grid-column: 1;
+    gap: var(--space-2);
+  }
+  .fin-line {
+    font-size: var(--text-xl);
+  }
+  .fin-disc {
+    width: min(100%, var(--fin-h));
+    margin: 0 auto;
+  }
+  .fin-podium {
+    height: var(--fin-h);
+  }
+  .fin-who {
+    height: calc(var(--fin-h) * 0.38);
+  }
+  .fin-podium .is-1 .fin-who {
+    height: calc(var(--fin-h) * 0.44);
+  }
+  .fin-podium .fin-step {
+    padding-top: var(--space-2);
+  }
+  .fin-podium .is-1 .fin-step {
+    height: calc(var(--fin-h) * 0.56);
+  }
+  .fin-podium .is-2 .fin-step {
+    height: calc(var(--fin-h) * 0.48);
+  }
+  .fin-podium .is-3 .fin-step {
+    height: calc(var(--fin-h) * 0.42);
+  }
+  .fin-podium .is-4 .fin-step {
+    height: calc(var(--fin-h) * 0.36);
+  }
+  .fin-podium .fin-step strong {
+    font-size: clamp(var(--text-lg), calc(var(--fin-h) * 0.13), var(--text-2xl));
+  }
+  .fin-podium .is-1 .fin-step strong {
+    font-size: clamp(var(--text-xl), calc(var(--fin-h) * 0.17), var(--text-3xl));
+  }
+  .fin-rest {
+    justify-content: flex-start;
+    padding-top: var(--space-1);
+  }
+  .fin-songs h3 {
+    margin-top: 0;
+  }
+  /* (the pictures have the height here: this column scrolls anyway) */
+  .fin-foot .next-up-dish .ui-tile-stage {
+    aspect-ratio: 1.5;
+  }
+  .fin-foot .next-up-dish .ui-art {
+    width: 80%;
+  }
 }

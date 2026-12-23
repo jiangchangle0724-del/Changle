@@ -241,7 +241,7 @@ function swapped(s: RoomState, api: Api) {
     // 真歌时间: a song from YouTube plays whole on the big screen, from the drop's bar (the screen
     // had it ready while it was up next; the DJ lets go with the drop's boom); so does a song file a
     // phone sent it (Nov 13), unless the night plays the host's songs on the decks
-    const whole = d.up.yt ? { yt: d.up.yt } : d.up.local && !d.local ? { local: d.up.local } : null;
+    const whole = d.up.yt ? { yt: d.up.yt } : d.up.local && !d.local ? { local: d.up.local, ...(d.up.video ? { video: true as const } : {}) } : null;
     if (whole) {
       d.song = { id: d.up.id, ...whole, by: d.up.by, at: api.now };
       // 唱歌模式: a karaoke video sung along to, its lyrics over the whole TV
@@ -253,7 +253,7 @@ function swapped(s: RoomState, api: Api) {
         }
       }
       // (a switch that landed while the room was paused: its time starts with 播放)
-      if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
+      if (!d.paused) api.timer("song", d.song.at + wholeMs(s));
     }
     d.up = null;
     api.clear("req");
@@ -263,6 +263,13 @@ function swapped(s: RoomState, api: Api) {
     api.clear("now");
   }
   air(s, api);
+}
+
+/** How long the song playing whole may: a file from a phone its own length and a little (a long video), another DECK.songMaxMs. */
+function wholeMs(s: RoomState) {
+  const id = s.deck.song?.local;
+  const file = id ? s.crate.find((x) => x.id === id) : undefined;
+  return Math.max(DECK.songMaxMs, file ? (file.s + 30) * 1000 : 0);
 }
 
 /**
@@ -537,7 +544,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
     // a song file on the big screen's computer (named for everyone): on a night of the host's
     // songs the only kind, on the decks; else one a phone sent, played whole like a YouTube one
     if (!c) return false;
-    r = { id: trackId(s, api), by, text: c.t, ...(c.a ? { artist: c.a } : {}), local: c.id, style: styleForRequest(`${c.t} ${c.a}`), track: trackFor(c.t), at: now };
+    r = { id: trackId(s, api), by, text: c.t, ...(c.a ? { artist: c.a } : {}), local: c.id, ...(c.v ? { video: true as const } : {}), style: styleForRequest(`${c.t} ${c.a}`), track: trackFor(c.t), at: now };
   } else {
     // picked from the song list: its title and artist, the list's (the whole table reads them);
     // with the phone's YouTube find for it, or one found on YouTube by itself (a link, a search):
@@ -589,7 +596,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
  * 歌单, its video to be found on YouTube when it's up next (`find`). Both word-filtered: the whole
  * table reads them. Checked as a song asked for by name otherwise (room on the 歌单, theirs).
  */
-function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp", api: Api): boolean {
+function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", api: Api): boolean {
   if (!Array.isArray(one)) return false;
   const text = maskDanmu(cleanAsk(one[0], REQ_CHARS.max));
   const artist = maskDanmu(cleanAsk(one[1], 60));
@@ -677,7 +684,7 @@ function carryOn(s: RoomState, api: Api): boolean {
   d.paused = 0;
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
-    api.timer("song", d.song.at + DECK.songMaxMs);
+    api.timer("song", d.song.at + wholeMs(s));
   } else if (d.up && !d.drop) api.timer("req", api.now + (s.juke ? DECK.jukeGapMs : DECK.reqWaitMs));
   return true;
 }
@@ -695,12 +702,12 @@ function seek(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
   let to: number;
   if (typeof g.to === "number" && Number.isFinite(g.to)) {
     // (Dec 21: the bar dragged, to a place in the song; never past its last moments)
-    to = Math.round(Math.max(0, Math.min(d.song.len ? Math.max(0, d.song.len - 2) : DECK.songMaxMs / 1000, g.to))) * 1000;
+    to = Math.round(Math.max(0, Math.min(d.song.len ? Math.max(0, d.song.len - 2) : wholeMs(s) / 1000, g.to))) * 1000;
   } else if (typeof g.by === "number" && Number.isFinite(g.by)) to = Math.max(0, into + Math.round(Math.max(-DECK.seekMaxS, Math.min(DECK.seekMaxS, g.by))) * 1000);
   else return false;
   if (to === into) return false;
   d.song = { ...d.song, at: here - to };
-  if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
+  if (!d.paused) api.timer("song", d.song.at + wholeMs(s));
   return true;
 }
 
@@ -1189,7 +1196,7 @@ export const dj: GameDef<RoomState> = {
         // many as the player has room for, each checked as one asked for by itself; one chip on the TV
         // (another app's: each [name, singer], word-filtered for the whole table, their videos found
         // on YouTube by the speaker once each is up next)
-        const from = g.from === "ne" || g.from === "qq" || g.from === "sp" ? g.from : null;
+        const from = g.from === "ne" || g.from === "qq" || g.from === "sp" || g.from === "am" ? g.from : null;
         const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : from && Array.isArray(g.names) ? g.names.slice(0, DECK.reqEach) : [];
         if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
         let n = 0;
@@ -1649,17 +1656,17 @@ export const dj: GameDef<RoomState> = {
         const crate: CrateSong[] = [];
         for (const row of (g.songs as unknown[]).slice(0, CRATE_MAX)) {
           if (!Array.isArray(row)) continue;
-          const [id, t, a, bpm, sec, from] = row as unknown[];
+          const [id, t, a, bpm, sec, from, video] = row as unknown[];
           if (typeof id !== "string" || !SONG_ID.test(id) || seen.has(id)) continue;
           // (a name from a file anyone at the table may have sent: the worst words starred, as in 弹幕)
           const title = maskDanmu(cleanAsk(t, 40));
           const b = within(bpm, 40, 250);
-          const len = within(sec, 20, 1800);
+          const len = within(sec, 5, 1800);
           if (!title || b === null || len === null) continue;
           seen.add(id);
           // (sent from a phone: whose, while they're at the table)
           const by = typeof from === "string" && from && api.has(from) ? from : null;
-          crate.push({ id, t: title, a: maskDanmu(cleanAsk(a, 30)), bpm: Math.round(b * 10) / 10, s: Math.round(len), ...(by ? { by } : {}) });
+          crate.push({ id, t: title, a: maskDanmu(cleanAsk(a, 30)), bpm: Math.round(b * 10) / 10, s: Math.round(len), ...(by ? { by } : {}), ...(video === 1 ? { v: 1 as const } : {}) });
         }
         if (JSON.stringify(crate) === JSON.stringify(s.crate)) return false;
         const before = new Set(s.crate.map((x) => x.id));

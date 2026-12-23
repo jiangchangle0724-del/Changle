@@ -11368,7 +11368,20 @@ test("dj: songs from the phones (Steve on Nov 13: \"要允许所有玩家都可�
   advance(DECK.gridGapMs);
   sc("crate", { songs: [row("sben1", "Ben Song", "p2"), row("scat1", "Cat One", "p3"), row("scat2", "Cat Two", "p3"), row("sx", "Stranger", "p9"), ["srude", "傻逼 Song", "fuck band", 120, 200, "p2"]] });
   ok(deck().reqs.at(-1)!.text === "** Song" && deck().reqs.at(-1)!.artist === "**** band", `a rude file name, starred (${deck().reqs.at(-1)!.text} · ${deck().reqs.at(-1)!.artist})`);
-  // the big screen opened again: its files are gone, so is the song playing and the ones waiting
+  // (Dec 22: a video, its picture on the TV: the phones know, and it plays to its end, past 12 minutes)
+  advance(DECK.gridGapMs);
+  sc("crate", { songs: [["svid", "Birthday wish", "", 120, 20 * 60, "p2", 1], row("sben1", "Ben Song", "p2")] });
+  ok(deck().reqs.at(-1)!.local === "svid" && deck().reqs.at(-1)!.video === true && !deck().reqs.some((r) => r.local === "sben1" && r.video), "a video a phone sent: on the 歌单 as one");
+  for (let i = 0; i < 6 && deck().song?.local !== "svid"; i++) {
+    if (deck().song) sc("songdone", { id: deck().song!.id });
+    land();
+  }
+  ok(deck().song?.local === "svid" && deck().song?.video === true, "its turn: a video on the big screen");
+  advance(15 * 60_000);
+  ok(deck().song?.local === "svid", "a long one isn't cut at 12 minutes");
+  advance(6 * 60_000);
+  ok(deck().song?.local !== "svid", "but it doesn't stay on forever");
+  // the big screen opened again without them: the song playing ends, so do the ones waiting
   advance(DECK.gridGapMs);
   sc("crate", { songs: [] });
   ok(deck().song === null && !deck().reqs.some((r) => r.local) && deck().up?.local === undefined, "the big screen without them: the song playing ends, the waiting ones go");

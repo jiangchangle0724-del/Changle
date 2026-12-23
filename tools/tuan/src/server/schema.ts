@@ -76,6 +76,8 @@ import m0073 from "../../migrations/0073_line.sql";
 import m0074 from "../../migrations/0074_billed.sql";
 import m0075 from "../../migrations/0075_tables.sql";
 import m0076 from "../../migrations/0076_visit_reviews.sql";
+import m0077 from "../../migrations/0077_tallies.sql";
+import m0078 from "../../migrations/0078_came.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -155,17 +157,28 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0074_billed", m0074],
   ["0075_tables", m0075],
   ["0076_visit_reviews", m0076],
+  ["0077_tallies", m0077],
+  ["0078_came", m0078],
 ];
 
-/** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */
+/** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */
 export function statements(sql: string): string[] {
-  return sql
+  const parts = sql
     .split("\n")
     .map((line) => line.replace(/--.*$/, ""))
     .join("\n")
-    .split(";")
-    .map((s) => s.trim())
-    .filter(Boolean);
+    .split(";");
+  const out: string[] = [];
+  let trigger = "";
+  for (const part of parts) {
+    if (trigger || /^\s*CREATE TRIGGER\b/i.test(part)) {
+      trigger += `${part};`;
+      if (part.trim().toUpperCase() !== "END") continue;
+      out.push(trigger.trim());
+      trigger = "";
+    } else if (part.trim()) out.push(part.trim());
+  }
+  return out;
 }
 
 async function apply(db: D1Database): Promise<void> {

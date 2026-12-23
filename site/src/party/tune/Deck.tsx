@@ -155,7 +155,8 @@ export function Deck({ live, mood, gel, deep, prices, stage = null, hand, label,
         if (arm.current) arm.current.style.transform = `rotate(${(270 - armDeg).toFixed(2)}deg)`;
         if (tag.current) {
           const n = needleAt(armDeg);
-          tag.current.style.transform = `translate(${((n.x / 100) * el.clientWidth).toFixed(1)}px, ${((n.y / 100) * el.clientWidth).toFixed(1)}px)`;
+          // (in shares of the player, so it stays on the needle when a phone is turned while the arm stands still)
+          tag.current.style.transform = `translate(${n.x.toFixed(2)}cqw, ${n.y.toFixed(2)}cqw)`;
         }
       }
 
