@@ -1754,7 +1754,7 @@
 }
 
 /* 这桌的人: who came, who left, their names, their limits, their seats */
-.people {
+.td-people {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
