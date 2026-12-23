@@ -31,7 +31,8 @@ async function open(lang: Lang, tv = false) {
     isMobile: !tv, hasTouch: !tv, serviceWorkers: "block",
   });
   page.setDefaultNavigationTimeout(180_000);
-  page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
+  // (the browser gives up its own turn between two pages when the next one comes first, and says so: nothing broke)
+  page.on("pageerror", error => { if (/Transition was (aborted|skipped)/.test(error.message)) return; errors.push(error.message); console.error(error.message); });
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith("/api/")) return route.fulfill({ json: url.pathname === "/api/copy" ? { zh: {}, en: {} } : {} });
@@ -258,11 +259,12 @@ async function tv(lang: Lang) {
 }
 
 try {
-  for (const lang of ["zh", "en"] as const) {
+  // (side by side: half the time)
+  await Promise.all((["zh", "en"] as const).map(async lang => {
     await phone(lang);
     await dates(lang);
     await tv(lang);
-  }
+  }));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

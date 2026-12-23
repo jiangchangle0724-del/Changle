@@ -15,9 +15,21 @@
  *
  * Always close what was opened, with every `usage` that came back: a try that couldn't be shown
  * costs money too. `phone` is a random name the tool's page made up for counting, nothing about
- * the person; `session` is the site's own sign-in, if the tool's page has it. Without one, or when
- * the account isn't a member's, the answer is { off: "limit" }: show the way to changle.ca/member
- * beside whatever is free. What is asked and answered passes through: none of it is stored, or written to a log.
+ * the person ("" when it has none); `session` says whose turn it is: the site's own sign-in, if the
+ * tool's page has it, or a pass (below). Without one, or when the account isn't a member's, the
+ * answer is { off: "limit" }: show the way to changle.ca/member beside whatever is free. With one
+ * that's over it is { off: "signin" }: go and get another. A turn holds what the tool brought and
+ * nothing of whose it is. What is asked and answered passes through: none of it is stored, or
+ * written to a log.
+ *
+ * A pass, for a tool on an address of its own, where the site's sign-in never goes. The tool puts a
+ * nonce in a cookie of its own and sends the browser to changle.ca/tools/<tool>?handoff=<nonce>;
+ * a member signed in there is sent back with a code after the `#` (handoffCodes.ts), and
+ *
+ *   const got = await env.SITE.aiPass(code, nonce, tool); // { pass, until } or { off }
+ *
+ * trades it, once, for a pass that's good for a day. It goes into a cookie the page can't read. The
+ * tool never learns whose it is. "signin": the code is no good (start over); "limit": not a member's.
  *
  * Counting (events.ts): daily totals, nothing about anybody.
  *
@@ -25,6 +37,10 @@
  *
  * Besides the site's own events, a tool may count "step": how far people get inside it, as
  * "<tool>-<step>". The tool checks what its page sends: whatever comes through here is counted.
+ *
+ * A page of the tool's that broke (oops.ts), for the back office: the fields of POST /api/oops.
+ *
+ *   await env.SITE.oops(ip, { k, m, s, w, b, v })       // `w`: the tool, and the screen: "jian/cover"
  */
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { AiEnv, Answer, Off } from "./ai";
@@ -33,8 +49,8 @@ import type { Hub } from "./hub";
 type ToolEnv = AiEnv & { HUB: DurableObjectNamespace<Hub> };
 type Usage = Answer["usage"];
 
-/** Whose turn it is. The tool hands it back as it came. */
-export type Turn = { uid: string; master: boolean };
+/** Whose turn it is, by what the tool brought. It hands it back as it came. */
+export type Turn = { phone: string; session: string };
 /** The tool's own instructions, what was chosen on the phone, and the shape the answer must have (a JSON schema). */
 export type ToolAsk = { system: string; content: string; schema: Record<string, unknown>; maxTokens: number };
 export type ToolAnswer = { value: unknown; usage?: Usage } | { off: Off; usage?: Usage };
@@ -81,9 +97,14 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
     return this.env.HUB.get(this.env.HUB.idFromName("hub"));
   }
 
-  async aiOpen(phone: string, session = ""): Promise<{ off: Off } | { turn: Turn }> {
-    const open = await this.hub().aiSceneOpen({ token: String(session), device: String(phone) });
-    return "off" in open ? open : { turn: { uid: open.uid, master: open.master } };
+  async aiPass(code: string, nonce: string, tool: string): Promise<{ off: "signin" | "limit" } | { pass: string; until: number }> {
+    return this.hub().toolPass({ code: String(code), nonce: String(nonce), tool: String(tool) });
+  }
+
+  async aiOpen(phone: string, session = ""): Promise<{ off: Off | "signin" } | { turn: Turn }> {
+    const turn = { phone: String(phone), session: String(session) };
+    const open = await this.hub().toolTurn(turn);
+    return "off" in open ? { off: open.off } : { turn };
   }
 
   async aiAsk(ask: ToolAsk): Promise<ToolAnswer> {
@@ -91,10 +112,14 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
   }
 
   async aiClose(turn: Turn, usage: Usage[], ok: boolean): Promise<{ left: number | null } | { off: Off }> {
-    return this.hub().aiSceneClose({ uid: turn.uid, master: turn.master, usage, ok });
+    return this.hub().toolClose({ phone: String(turn.phone), session: String(turn.session), usage, ok });
   }
 
   async count(ip: string, event: { e: string; i: string; m: string; s: string }): Promise<void> {
     await this.hub().toolEvent(String(ip), event);
+  }
+
+  async oops(ip: string, trouble: Record<string, unknown>): Promise<void> {
+    await this.hub().toolOops(String(ip), trouble);
   }
 }

@@ -1,5 +1,6 @@
 import { reduced } from "../../../lib/motion";
 import { asLight, JarView, type Star } from "./gl";
+import { nextOut } from "./next";
 import { FULL, Pace } from "./pace";
 import { PAPERS } from "./papers";
 import { anyTurn, MOST, Pile, sizeFor } from "./pile";
@@ -310,18 +311,18 @@ export class JarStage {
   }
 
   /** Bring a star out: this one, or any (never the one that was out just now). What is out goes home first. */
-  take(id?: number | null, not?: number | null): number | null {
+  take(id?: number | null, seen: readonly number[] = []): number | null {
     const { pile } = this;
     const was = this.outside;
     this.due = null;
     if (id == null) {
-      const could = (k: number) => k < LITTLE && k !== not && k !== was;
+      const could = (k: number) => k < LITTLE && k !== was;
       const lying = Array.from({ length: pile.n }, (_, k) => pile.who[k]).filter(could);
       // (nothing has landed yet: one of those on their way)
-      const any = lying.length ? lying : this.queue.map((q) => q.who).filter(could);
-      // (whatever is out comes round again only when there's nothing else)
-      if (!any.length) return was;
-      id = any[Math.floor(Math.random() * any.length)];
+      const next = nextOut(lying.length ? lying : this.queue.map((q) => q.who).filter(could), seen);
+      // (whatever is out stays only when there's nothing else)
+      if (next === null) return was;
+      id = next;
     }
     if (id === was) return id;
     const i = pile.at(id);

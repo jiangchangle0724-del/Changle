@@ -13,8 +13,8 @@ type Mood = "idle" | "blink" | "left" | "wave" | "cheer" | "dizzy" | "wow" | "po
 const MOODS: Mood[] = ["idle", "blink", "left", "wave", "cheer", "dizzy", "wow", "point"];
 
 export type JarHandle = {
-  /** bring out this star, or any but `not`; gives which one it is */
-  take: (id?: number | null, not?: number | null) => number | null;
+  /** bring out this star, or one that isn't among those `seen` (jar/next.ts); gives which one it is */
+  take: (id?: number | null, seen?: readonly number[]) => number | null;
   /** the same for the one somebody came for, once the others have come down */
   arrive: (id: number) => void;
   /** put back what is out */
@@ -167,10 +167,10 @@ export const Jar = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      take: (id, not) => {
+      take: (id, seen) => {
         // (whoever can't wait for the table gets a star all the same)
         if (!filled.current) now.current();
-        return stage.current?.take(id, not) ?? null;
+        return stage.current?.take(id, seen) ?? null;
       },
       arrive: (id) => {
         if (filled.current) stage.current?.arrive(id);

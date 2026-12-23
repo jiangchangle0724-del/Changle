@@ -1,0 +1,97 @@
+// Where the teams stand (art/RoundBoard.tsx slots, standing; the 3D board's toys stand on the same spots):
+// several on one space, or on spaces next to one another, and from wherever the table is seen every one of
+// them shows its face.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { TOKEN_R, TOKEN_SCALE, TOY_SCALE, angleOf, slots, standing, xy } from "../src/client/art/RoundBoard";
+
+/** A toy as it's drawn, in its own lengths from the middle of its base: a big head under a hat or a lot of
+ * hair, a little body; its face. (Measured on the six pictures: media/flat.) */
+const LENGTH = 58;
+const body = (x: number, y: number) => ((x / 0.95) ** 2 + ((y - 1.55) / 0.8) ** 2 < 1 && y > 0.8) || (Math.abs(x) < 0.42 && y > -0.1 && y <= 0.9);
+const FACE = { y: 1.3, r: 0.42 };
+const DOTS: [number, number][] = [];
+for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i * i + j * j <= 25) DOTS.push([(i / 5) * FACE.r, FACE.y + (j / 5) * FACE.r]);
+
+/** How much of the least seen face shows of toys standing at (x, y), `k` as big, the table turned by `turn`
+ * degrees and leaning back. */
+function leastSeen(spots: { x: number; y: number; k: number }[], scale: number, turn: number, lean: number): number {
+  const [s, c] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
+  const at = spots.map(({ x, y, k }) => ({ x: x * c - y * s, y: (x * s + y * c) * Math.cos((lean * Math.PI) / 180), unit: LENGTH * scale * k }));
+  const seen = at.map((o, i) => {
+    const front = at.filter((q, j) => j !== i && q.y > o.y);
+    return DOTS.filter(([dx, dy]) => !front.some((q) => body((o.x + dx * o.unit - q.x) / q.unit, (dy * o.unit + q.y - o.y) / q.unit))).length / DOTS.length;
+  });
+  return Math.min(...seen);
+}
+/** At the worst turn of the table: how much, and which. */
+function worst(spots: { x: number; y: number; k: number }[], scale: number, lean: number): [number, number] {
+  let out: [number, number] = [1, 0];
+  for (let turn = 0; turn < 360; turn += 5) {
+    const seen = leastSeen(spots, scale, turn, lean);
+    if (seen < out[0]) out = [seen, turn];
+  }
+  return out;
+}
+const SCREENS = [["a phone", TOKEN_SCALE.phone, 26], ["the big screen", TOKEN_SCALE.tv, 38]] as const;
+
+test("up to six teams on one space: whichever way the table is turned, on a phone and on the big screen, each face shows", () => {
+  for (const [where, scale, lean] of SCREENS)
+    for (let n = 2; n <= 6; n++) {
+      const spots = slots(n, scale).map((s) => {
+        const [x, y] = xy(s.fan, s.ring);
+        return { x, y, k: s.k };
+      });
+      const [least, turn] = worst(spots, scale, lean);
+      assert.ok(least > 0.7, `${n} on ${where}: ${Math.round(least * 100)} % of a face at ${turn} degrees`);
+    }
+});
+
+test("they stand on the ring or just inside it, clear of the islands' tray, no two on one spot; smaller the more there are, and the big screen's 3D toys a little more", () => {
+  for (const scale of [TOKEN_SCALE.phone, TOKEN_SCALE.tv, TOY_SCALE.phone, TOY_SCALE.tv]) {
+    let k = Infinity;
+    for (let n = 1; n <= 6; n++) {
+      const spots = slots(n, scale);
+      assert.equal(spots.length, n);
+      assert.ok(spots[0].k <= k && spots.every((s) => s.k === spots[0].k));
+      k = spots[0].k;
+      // (as far along the ring one way as the other)
+      assert.ok(Math.abs(spots.reduce((sum, s) => sum + s.fan * s.ring, 0)) < 1e-6 * n * TOKEN_R);
+      for (const [i, s] of spots.entries()) {
+        assert.ok(s.ring <= TOKEN_R && s.ring >= 205, `${n} at ${scale}: ${s.ring.toFixed(0)} from the middle`);
+        for (const t of spots.slice(i + 1)) {
+          const [a, b] = [xy(s.fan, s.ring), xy(t.fan, t.ring)];
+          assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.9 * 92 * scale * k, `${n} at ${scale}`);
+        }
+      }
+    }
+  }
+  assert.equal(slots(1, 0.88)[0].k, 1);
+  assert.ok(slots(6, TOY_SCALE.tv)[0].k < slots(6, TOY_SCALE.phone)[0].k);
+});
+
+test("teams on spaces next to one another stand aside for each other: each still shows its face, and still stands by its own space; one with nobody near stands in the middle of its space", () => {
+  const on = (...at: number[]) => at.map((a, seat) => ({ seat, at: a }));
+  for (const [where, scale, lean] of SCREENS)
+    for (const [at, enough] of [[[8, 9], 0.9], [[8, 10], 0.9], [[8, 9, 10], 0.9], [[39, 0, 1], 0.9], [[20, 21, 22, 23], 0.9], [[5, 5, 6], 0.6], [[5, 5, 6, 6], 0.85], [[30, 31, 31, 32], 0.4]] as const) {
+      const spots = [...standing(on(...at), scale).values()];
+      const [least, turn] = worst(spots, scale, lean);
+      assert.ok(least > enough, `${at.join(" ")} on ${where}: ${Math.round(least * 100)} % of a face at ${turn} degrees`);
+    }
+  for (const scale of [TOKEN_SCALE.phone, TOKEN_SCALE.tv, TOY_SCALE.phone, TOY_SCALE.tv]) {
+    const list = on(8, 9, 10, 11, 25, 25);
+    const spots = standing(list, scale);
+    const alone = slots(1, scale)[0];
+    for (const { seat, at } of list.slice(0, 4)) {
+      const s = spots.get(seat)!;
+      assert.ok(Math.abs(s.fan) <= 4.7, `${seat} stands ${s.fan.toFixed(1)} degrees from the middle of its space`);
+      assert.ok(s.ring >= 205 && s.ring <= TOKEN_R && s.k === alone.k);
+      const [x, y] = xy(angleOf(at) + s.fan, s.ring);
+      assert.ok(Math.hypot(x - s.x, y - s.y) < 1e-6);
+    }
+    // (the same every time it's worked out, and nobody minds who isn't near)
+    assert.deepEqual([...standing(list, scale)], [...spots]);
+    const far = standing(on(3, 17, 30), scale);
+    for (const s of far.values()) assert.deepEqual([+s.fan.toFixed(6), s.ring], [0, TOKEN_R]);
+  }
+});

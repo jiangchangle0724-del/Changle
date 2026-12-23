@@ -257,12 +257,10 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 - 立体棋盘的房间留下的测试用的东西（都只在 `window.__w3dDebug` 打开时有）：`window.__w3dDay`（0 到 1）把房间的时刻定住，随时可以改；`window.__w3dRoom` 读出现在的时刻、太阳、灯、墙的颜色；`window.__w3dLook = [[x, y], …]`（画框的几分之几）以后，`window.__w3dSeen` 是每一帧画完读回来的那几个点的颜色和透明度。这台机器用软件画 3D，一帧 0.3 到 0.4 秒，走棋时 Playwright 截一张图要十几秒；要一帧一帧看走棋，先 `page.clock.install()`，掷骰前 `pauseAt`，再 `runFor(450)` 截一张（脚本在本机 `/home/claude/work/scripts/roomfilm.cjs`，不在仓库里）。「慢的屏幕」那条测试原来靠每帧多烧 60 毫秒，机器本身一帧超过 440 毫秒时就量不出来了（半秒以上的帧不算），现在改成直接让页面的钟每帧走 450 毫秒，和机器快慢无关。
 
-- 大屏的 3D 地球在棋盘下面（`Board.tsx` 的 `.board-under`），地球出来以后平面地图藏起来（`styles.css` 的 `.globe-on`），棋子画在地球上面；地球出不来的大屏（减少动画、没有 WebGL），棋盘中间和手机一样是平面的卫星图（`Board.tsx` 的 `sat`）。
+- 没有 3D 的棋盘（`tests/e2e/isles.spec.ts`）：棋盘中间是 `<img class="islesmap">`，图到了 `.roundboard` 才有 `map-on`；岛上立着的在 `.sights` 里，每样有 `data-sight`（城市的 id，或 `bank`）；飞的是 `.flight.fly`，起飞加 `flying`，落地加 `landed`。Playwright 开的浏览器默认没有 3D（`navigator.webdriver`），要 3D 就先设 `localStorage["bt.w3d"] = "1"`。Playwright 的 WebKit 截图不画透视（带透视的变换压成平行四边形，走棋时棋盘看着是扁的），量位置是对的，真 iPhone 也是对的；看倾斜的棋盘用 Chromium 截。
 - 写到此一游的浏览器测试：开局的座位是随机的，电脑队可能先走，它走棋时手机上的地图跟着它的棋子动，轮到你时行动窗口自己打开。要让先建的队先掷，建房时加测试设置 `inOrder: true`（只在 `ALLOW_TEST_SETTINGS` 打开时有效，座位按建队的顺序；`local.spec.ts` 这样用，`ride.spec.ts` 还在靠重开房间碰运气，可以改过来）。要量一个不动的屏幕，先等到轮到自己掷骰（`phone.spec.ts` 里的 `untilOurThrow`），地图等 `.board-pan` 没有 `.moving` 再量，弹出的窗口和单子等它滑进来停下再量。
 - 本机同时有好几个对话在跑 `wrangler dev`：`playwright.config.ts` 写死 8787 端口、不在 CI 上会复用已经开着的服务器，可能测到别的工作目录的代码。各自用不提交的 `playwright.local.config.ts`（已经在 git 的 exclude 里）换一个端口、`reuseExistingServer: false`；两个服务器从同一个目录开会抢同一个本地数据库（SQLITE_BUSY），第二个加 `--persist-to` 另找地方。
-- 卫星地图（#44 第 1 部分）留下的东西：`window.__sunAt`（毫秒）可以把地图上的太阳固定在某个时刻（`art/satellite.ts` 的 `sunNow`），测试和截图都用它；大屏地球的 `canvas.globe` 上有 `data-world="real"`（穿上了卫星照片）、`data-facing`（正对着哪座城市）、`data-flier`（这次飞的是棋子 `token` 还是小飞机 `plane`）。headless Chromium 里要看到大屏地球，加 `--use-angle=swiftshader --enable-unsafe-swiftshader`。
 - 这次重做过字体子集（`src/client/fonts/zcool.woff2`、`chars.txt`，加了卫星地图说明里的几个字）：合并别的分支时这两个文件如果冲突，任取一边，合并完再跑一次 `npm run fonts`，`npm test` 会确认。
-- 换卫星图：改 `scripts/satellite.mjs` 的 `SOURCES`（NASA 的哪个月份、哪张），跑 `npm run satellite`，再看 `tests/satellite.test.ts` 的大小限制和 DESIGN.md 的表。
 - 写用到抢答的测试：题不再跟着回合来了。测试房间加 `triviaEvery: 0`（只在 `ALLOW_TEST_SETTINGS` 打开时有效），每次有队落到城市都出题；要它准时来，就配 `inOrder` 和 `dice` 让前几次落地是知道的城市（伊斯坦布尔、温哥华、开罗没有要处理的规则），落地的队先别结束回合，等别的手机上题出来（`quiz.spec.ts` 第一个测试这样写）。落地要办的事（买不买、拍卖、表决）办完题才来，落地的队要先把它办了。房间测试里是 `nextQuestion(t)` 和 `quizTable()`。别的测试照旧用 `quizOff`。
 - 手机屏幕的检查 `fits`（不横向滚动、按钮至少 44px、要看的东西整个在屏幕里）搬到了 `tests/e2e/phones.ts`，`phone.spec.ts` 和 `quiz.spec.ts` 都用。
 - 浏览器测试的 `tap()`（`tests/e2e/phones.ts`）到了里约默认点「不跳」，不然整局的测试每次都要等 45 秒以上；要跳就传 `dance: true`，准备卡片出来时它自己点「开始」。房间测试的 `Table.wait()` 会等到桑巴跳完，`phonesAct` 会替跳的队按开始。
@@ -588,6 +586,9 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
   - **迷你小岛**：一片浅海里八座岛，一个地区一座，中间一座是银行的宝箱。没人买的城是一块奶白的底座；买下来，底座变成主人的颜色，地标从里面长出来，再插上小旗；换了主人整座转一圈跳起来；抵押了旗降一半、地标变灰；轮到的那队走到哪座岛边上，那座岛周围的水里亮一圈它的颜色，一套集齐了那一圈一直亮着。付给银行的金币飞进宝箱，盖子一跳；飞去别的地区，一架小飞机从一座岛飞到另一座。新的一局开场时岛一座座从海里升起来。棋盘中间空的那一圈印成一张海图。圈上的小地标换成同一套。手机进一局要下载的 3D 文件从 2.3 MB 降到 0.83 MB（真人和他们的动作、两张卫星图，换成六个公仔 0.57 MB 和小岛 0.26 MB），一帧画的次数从 218 降到 175。
   - **大厅、链接图、战报**：照片重拍成合影（`scripts/photo.cjs`：六个人一排站在桌边，后面是盖好的小岛；它自己在本机搭一个房间，不用真的玩到那一步）。iPhone 浏览器有地址栏的时候（高度不到 780）大厅的卡片小一号，人物才露得出来。战报上赢的人整顶帽子都在，后面的桌子虚掉。网站卡片「看图就会」的三张也重拍了（#2157，换了新文件名 `trip-dice`、`trip-town`、`trip-party`，旧的三张还留着）。
   - 顺手修的：网慢时「点一下重试」那个按钮在手机上折成两行、撑得很大；镜头扫过去时太阳把整片海照成白的。
-  - **没用的文件**：`world3d/globe.ts`、`tests/globe3d.test.ts`（手机和电脑上的 3D 地球，现在没人用）也留着，等 Steve 说。大屏关掉 3D 时的地球（`src/client/globe/`）还在用，没动。
+  - **没有 3D 的屏幕也换成一样的样子**（分支 `claude/trip-drawn`）：很多电视自带的浏览器、内存小的旧手机、开了「减弱动态效果」的 iPhone 看不到 3D 棋盘，原来那里还是墨线小人、黑底的卫星地图（大屏是一个地球）。现在是同样的公仔、小岛、地标和木桌，都是从 3D 模型拍下来的图片（`scripts/toys/flat.cjs` 十秒重拍一遍，`src/client/media/flat`，全部 416 KB；四队的手机上约 0.33 MB，有 3D 的手机一张都不下载）。**改了公仔或小岛的模型要重拍**，忘了的话 `tests/flat.test.ts` 会挂。图没到之前先有棋盘和队色的底座，能玩；换表情时新的一张到了才换，不会空一下。
+  - **几队站在一起，个个露脸**（3D 和没有 3D 的都改了）：每一局开头所有的队都站在「出发」上，原来是给小棋子设计的站法，换成大头公仔以后大屏上六队只看得见前面两个。现在同一格两队时一前一后、都对着自己那一格，三队以上站成两排，相邻两格的互相让开一点，近的画在前面（`art/RoundBoard.tsx` 的 `slots`、`standing`，`tests/slots.test.ts` 把桌子转一整圈量每张脸露出多少）。
+  - 顺手修好的老毛病：① 没有 3D 的手机走棋时，棋盘在屏幕七成高的地方被一条直线切断（12-21 桌子铺满屏幕以后就有，是「远处淡进夜空」那层遮罩切的），遮罩去掉，棋盘在桌子上自己收边。② 大屏上飞去别的地区，声音比飞机晚、第一次到的城市的画面多等一秒多，都是按原来那个地球的时间算的，改成跟着飞机。③ 从开罗飞温哥华这种正好穿过中间的，会从银行的宝箱上压过去，现在绕着走（3D 的也是）。
+  - **没用的文件**：`world3d/globe.ts`、`tests/globe3d.test.ts`（手机和电脑上的 3D 地球）；这次以后还有大屏的地球（`src/client/globe/`、`ui/GlobeLayer.tsx`）和卫星地图（`art/SatMap.ts`、`src/client/media/map/`、`scripts/satellite.mjs`，893 KB）。都留着没删，等 Steve 说；删的时候 `art/satellite.ts` 里的 `lightDevice` 和 `sunNow`、`globe/sun.ts` 还有人用，要留；版权页里 NASA 那一节和它的测试一起去掉。
   - 上线后看过：手机大小（Chromium 和 iPhone 用的 WebKit）从大厅走到买下伊斯坦布尔，大屏真房间走了几回合，都没有报错。真 iPhone 的帧数还没有，等 Steve 玩一次以后 `npm run reports`。
   - 测试：公仔的头大，会挡住它后面几格的纸面，`print.spec.ts` 不量自己那一格后面四格；抽到的牌把人送去没人买的城会开始拍卖，大屏中间该出拍卖，那条测试原来当成了页面自己的牌；另外三条测试原来只看一瞬间，改成等得到为止。

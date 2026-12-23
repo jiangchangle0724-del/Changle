@@ -395,7 +395,7 @@ test("慢的屏幕（一秒十帧）：回合一换，大屏的桌子转到轮�
   expect(tv.errors).toEqual([]);
 });
 
-test("几队停在同一座城：棋子大了，个个整个看得见、不互相挡住，各带队的字母", async ({ browser, request }) => {
+test("几队停在同一座城：公仔个个够大、都在屏幕里，近的站在前面，后面的脸不被挡住，各带队的字母", async ({ browser, request }) => {
   test.setTimeout(240_000);
   // Every team's first throw is 3 + 5: all three land on Mexico City. Then nobody throws again.
   const code = await createRoom(request, { test: { dice: [3, 5, 3, 5, 3, 5] } });
@@ -449,17 +449,18 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
         };
       });
     });
-  const overlap = (p: { left: number; top: number; right: number; bottom: number }, q: typeof p) => {
-    const w = Math.max(0, Math.min(p.right, q.right) - Math.max(p.left, q.left));
-    const h = Math.max(0, Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top));
-    const area = (r: typeof p) => (r.right - r.left) * (r.bottom - r.top);
-    return (w * h) / Math.min(area(p), area(q));
+  // (a toy is half head, on a short body: how much of its face the one in front of it covers)
+  const hidden = (back: { left: number; top: number; right: number; bottom: number }, front: typeof back) => {
+    const chin = (back.top + back.bottom) / 2;
+    const w = Math.max(0, Math.min(back.right, front.right) - Math.max(back.left, front.left));
+    const h = Math.max(0, Math.min(chin, front.bottom) - Math.max(back.top, front.top));
+    return (w * h) / ((back.right - back.left) * (chin - back.top));
   };
   // (how tall the one furthest back is drawn depends on which slot of the fan it stands in, and the
-  // board leans back: the three come out between about 26 and 31 px at 中, 17 and 20 at 小)
+  // board leans back: the three come out between about 53 and 63 px at 中, 35 and 42 at 小)
   for (const [size, label, tall] of [
-    ["m", "中", 25],
-    ["s", "小", 16],
+    ["m", "中", 48],
+    ["s", "小", 31],
   ] as const) {
     if (size !== "m") await pickSize(a, label);
     await expect(a.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", size);
@@ -471,8 +472,9 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
     const list = await tokens(a.page);
     await still.evaluate((el) => (el as HTMLElement).remove());
     await a.page.screenshot({ path: `test-results/tokens-shared-${size}.png` });
-    const pairs = list.flatMap((p, i) => list.slice(i + 1).map((q) => overlap(p, q).toFixed(2)));
-    console.log(`tokens at ${size}: heights ${list.map((t) => t.h.toFixed(1)).join(", ")} px; overlaps ${pairs.join(", ")}`);
+    // (in the order they're drawn: a later one is over an earlier one)
+    const pairs = list.flatMap((p, i) => list.slice(i + 1).map((q) => hidden(p, q).toFixed(2)));
+    console.log(`tokens at ${size}: heights ${list.map((t) => t.h.toFixed(1)).join(", ")} px; faces covered ${pairs.join(", ")}`);
     expect(list.length).toBe(3);
     for (const t of list) {
       expect(t.inside, `${size}: every token in sight (${JSON.stringify(list)})`).toBe(true);
@@ -480,7 +482,10 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
       expect(t.letter, `${size}: every token sharing the city wears its team's letter`).toBe(true);
     }
     for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) expect(overlap(list[i], list[j]), `${size}: tokens ${i} and ${j} hardly overlap`).toBeLessThan(0.3);
+      for (let j = i + 1; j < list.length; j++) {
+        expect(list[j].bottom, `${size}: the nearer of ${i} and ${j} is in front`).toBeGreaterThan(list[i].bottom - 2);
+        expect(hidden(list[i], list[j]), `${size}: ${j} doesn't cover the face of ${i}`).toBeLessThan(0.3);
+      }
   }
   for (const p of phones) expect(p.errors).toEqual([]);
 });
