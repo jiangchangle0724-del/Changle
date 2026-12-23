@@ -102,7 +102,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   shared; the big screen has room for four), and the dice, a bar for each total of two against a dot for
   the long run, with the numbers in words, so nobody has to wonder whether they were loaded.
   **The picture to send** (`ui/reportPicture.ts`) is a poster, 1080 × 1350: the winner's traveler, arms
-  up, in a gold ring over a photograph of the table, who won, every team, the awards, and a code to scan
+  up, in a gold ring over the table out of focus, who won, every team, the awards, and a code to scan
   that opens the game (`?from=poster`). A JPEG, a fifth of a PNG's weight. It's shown in a sheet to press
   and hold (a data address, which WeChat saves too), share where the phone can, or download (a blob
   address of plain bytes: a data one downloaded nothing on an iPhone). An iPhone that can share gets one
@@ -132,9 +132,12 @@ each has to keep doing:
   what answering costs ("买完还剩 $1,360"). A turn with nothing left to do in it ends itself: a ring runs
   down round the button and any touch stops it (`nothingLeft` in `ui/tips.ts`; 设置 turns it off).
 * **The lobby is a photograph of the table** (`table-tall.webp`, `table-wide.webp`, made by
-  `scripts/photo.cjs` from the game itself) with 开始 on it. How many people and how many computers play is
-  two counters; the rules, the length and the big screen are one tap away (玩法设置). A phone that opens
-  the room's link is a player at once.
+  `scripts/photo.cjs` from the game itself) with 开始 on it: all six travelers in a row, the islands behind
+  them. They stand in the upright one's upper third and the wide one's left half, clear of the card, which
+  is a size smaller in a phone's browser with its bars up (under 780 px) and the picture a little higher
+  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). How many people and how
+  many computers play is two counters; the rules, the length and the big screen are one tap away
+  (玩法设置). A phone that opens the room's link is a player at once.
 * **It teaches itself** (`ui/tips.ts`, `ui/Tip.tsx`): a new player gets a few words at the moment they
   matter (the throw, the goal, buying, building, a deal, an auction), each once or twice in a phone's life
   (`bt.told`). 怎么玩 is four pictures (`ui/HowTo.tsx`). No form, no manual, nothing to type.

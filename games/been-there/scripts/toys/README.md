@@ -14,7 +14,8 @@ or in CI. Everything is ours: shapes as formulas, no models from outside.
   mesh (8 to 12 thousand triangles). `RAW=<dir> node build.mjs [key…]`.
 * `faces.ts`, `page.ts`, `faces.cjs`: the twelve faces of each (`FACES` in `src/client/world3d/toy.ts`),
   painted in a browser onto one sheet and put into the file.
-* `portraits.ts`, `portraits.cjs`: the teams' faces off the board, six moods and a big happy one.
+* `portraits.ts`, `portraits.cjs`: the teams' faces off the board, six moods and a big happy one, and the
+  winner on the poster with the whole hat.
 * `look.ts`, `look.cjs`: contact sheets on a stand lit as the board is, to judge a look or a move by.
 
 ```sh
@@ -28,7 +29,12 @@ node scripts/toys/look.cjs src/client/media/3d /tmp/look.png \
 (`meshoptimizer`, `esbuild` and `playwright` with its Chromium are needed; the last three draw in the browser.)
 
 What each can do, and how, is in `src/client/world3d/toy.ts`. After a change of looks, take the table's
-photographs again too: `scripts/photo.cjs` and `scripts/share.cjs`.
+photographs again too, with the built game served on this computer:
+
+```sh
+npx tsx scripts/photo.cjs tall /tmp/tall.png && npx tsx scripts/photo.cjs wide /tmp/wide.png
+node scripts/share.cjs /tmp/tall.png /tmp/wide.png
+```
 
 # The islands and the landmarks (src/client/media/3d/isles.toy)
 
