@@ -61,12 +61,13 @@ export function freshFirst(mode: Mode, cards: readonly (T & { off?: boolean })[]
 export type OwnPrompt = { id: string; mode: Mode; text: string };
 export const OWN_MAX = 60;
 export const OWN_TEXT = 40;
-const OWN_KEY = "changle.prompts.own.v1";
+/** What friends wrote for each other isn't dealt to the family, nor the other way round: a list each. */
+const ownKey = (family: boolean) => (family ? "changle.prompts.own.family.v1" : "changle.prompts.own.v1");
 
 /** The table's own cards on this phone (kept for the next game too). */
-export function readOwn(): OwnPrompt[] {
+export function readOwn(family: boolean): OwnPrompt[] {
   try {
-    const list = JSON.parse(localStorage.getItem(OWN_KEY) ?? "[]") as unknown;
+    const list = JSON.parse(localStorage.getItem(ownKey(family)) ?? "[]") as unknown;
     if (!Array.isArray(list)) return [];
     return list
       .filter((c): c is OwnPrompt => !!c && typeof c === "object" && typeof c.id === "string" && typeof c.text === "string" && (c.mode === "never" || c.mode === "likely"))
@@ -76,9 +77,9 @@ export function readOwn(): OwnPrompt[] {
   }
 }
 
-export function writeOwn(list: readonly OwnPrompt[]) {
+export function writeOwn(list: readonly OwnPrompt[], family: boolean) {
   try {
-    localStorage.setItem(OWN_KEY, JSON.stringify(list.slice(0, OWN_MAX)));
+    localStorage.setItem(ownKey(family), JSON.stringify(list.slice(0, OWN_MAX)));
   } catch {
     /* private mode or full: the cards last for this game only */
   }
