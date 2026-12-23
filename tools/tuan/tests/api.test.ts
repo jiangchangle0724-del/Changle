@@ -4761,6 +4761,8 @@ describe("手机推送", () => {
     const paid = await pushed();
     expect((await english.read(to(paid, english.endpoint)[0])).b).toBe("Rice Club · This week's rice");
     expect((await chinese.read(to(paid, chinese.endpoint)[0])).b).toBe(`${shop.name} · ${offer.title}`);
+    // (the other shops here have the same name: theirs is said as it's written again)
+    await env.DB.prepare("DELETE FROM words WHERE shop_id = ?").bind(shopId).run();
   });
 
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {
