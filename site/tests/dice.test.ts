@@ -10,7 +10,7 @@ import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, DiceView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { Table } from "../src/games/dice/table";
 import { bowlAt, DEEP, FACE, OPENING, poseAt, RIM, shows, throwOf } from "../src/games/dice/throw";
-import { below, heldAs, holds, mouthAt, onScreen, sipsLeft, spout, surface, tipOf, upAt } from "../src/games/dice/tip";
+import { below, heldAs, holds, mouthAt, needs, onScreen, sipsLeft, spout, surface, tipOf, upAt } from "../src/games/dice/tip";
 import { LEGEND, rulesOf, saysOf } from "../src/games/dice/words";
 
 let fails = 0;
@@ -518,6 +518,53 @@ test("empty, the glass is put down the way a hand does it", () => {
   const took = way.findIndex((a) => Math.abs(a) < from * 0.1) * 16;
   ok(L.drinking === "done" && from > 80 && took > 300 && took < 900, `from ${from.toFixed(0)}° it is down in ${took} ms`);
   ok(Math.max(...steps) < 8 && Math.max(...way.map((a) => -a * Math.sign(way[0]))) < 1.5, `without a jump or a swing back (${Math.max(...steps).toFixed(1)}° in a frame at most)`);
+});
+
+test("somebody else's glass is tipped in front of everyone, its beer level", () => {
+  ok(needs(1, 0.5) < 1 && Math.abs(needs(0.5, 0.5) - 62) < 3 && needs(0, 0.5) > 80 && needs(0.3, 0.5) > needs(0.6, 0.5), "the less there is in it, the further it has to go over");
+  const deg = (r: number) => (r * 180) / Math.PI;
+  /** one drunk by somebody else, `k` hundredths gone and tipped by `tip` as time goes on; what every frame of it showed */
+  const seen = (wide: number, from: number, to: number, k: (ms: number) => number, tip: (ms: number) => number, more: (t: Table) => void = () => {}) => {
+    const t = new Table();
+    t.screen.wide = wide;
+    t.whole = true;
+    more(t);
+    let now = 1000;
+    t.frame(now);
+    t.go("drink");
+    t.startSip(from, to, false, now);
+    const all: { ms: number; seen: number; turn: number; off: number; level: number; out: number; runs: boolean; wide: number; drinking: string | null; roll: number; size: number; at: { x: number; y: number }; from: { x: number; y: number }; fell: number }[] = [];
+    for (let ms = 0; ms < 7000; ms += 16) {
+      if (ms % 176 === 0) t.follow(Math.round(k(ms)), Math.round(tip(ms)), now);
+      const L = t.frame((now += 16));
+      // how far the beer's surface is from level, as it is seen
+      const off = deg(Math.atan2(-L.up.x, L.up.y) - L.turn);
+      all.push({ ms, seen: L.seen, turn: deg(L.turn), off: Math.abs(((off + 540) % 360) - 180), level: L.level, out: L.out, runs: L.pours[1] === 0, wide: L.wide, drinking: L.drinking, roll: L.roll, size: L.size, at: { ...L.at }, from: { ...L.from }, fell: L.pours[0] });
+    }
+    return all;
+  };
+  const down = (ms: number) => Math.min(100, Math.max(0, (ms - 1500) / 24));
+  for (const [name, wide] of [["the big screen", 16 / 9], ["a phone", 0.46]] as const) {
+    const a = seen(wide, 0.76, 0, down, (ms) => (ms > 4600 ? 0 : Math.min(96, Math.max(0, ms - 900) / 8)));
+    ok(a.filter((x) => x.ms < 900).every((x) => x.seen === 0 && x.size === 1), `${name}: until they lift it the screen is the glass`);
+    const run = a.filter((x) => x.ms > 2200 && x.ms < 3600);
+    ok(run.every((x) => x.seen > 0.98 && Math.abs(x.turn - 96) < 4 && x.runs), `${name}: then it is seen whole, tipped as they tip it (${run[0].turn.toFixed(0)}°)`);
+    ok(a.every((x) => x.off < 11.5) && run.every((x) => x.off < 3), `${name}: and its beer lies level with the room (${Math.max(...run.map((x) => x.off)).toFixed(1)}° off at most)`);
+    ok(a.every((x) => x.roll === 0), `${name}: the room itself doesn't turn`);
+    ok(run.every((x) => Math.abs(x.at.x) + x.size < wide + 0.001 && Math.abs(x.from.x) < wide), `${name}: on its side it fits on the screen, and what falls from it does`);
+    const last = a[a.length - 1];
+    ok(last.level === 0 && last.drinking === "done" && Math.abs(last.turn) < 1 && !last.runs, `${name}: empty, it stands again`);
+  }
+  const held_ = seen(16 / 9, 0.76, 0, down, () => 0);
+  const mid = held_.filter((x) => x.ms > 2450 && x.ms < 3800);
+  ok(mid.every((x) => x.seen > 0.98 && x.runs && x.turn > needs(x.level, x.wide) + 1), "with the button held it goes over as far as it has to, and further as it empties");
+  ok(held_.filter((x) => x.runs).every((x) => x.turn > needs(x.level, x.wide) - 10), "and nothing runs that isn't at its lip");
+  const left = seen(0.46, 0.76, 0, down, (ms) => -Math.min(80, Math.max(0, ms - 900) / 8)).find((x) => x.ms > 2400)!;
+  ok(left.turn < -70 && left.from.x < 0, "tipped to the left it runs out on the left");
+  const half = seen(16 / 9, 0.8, 0.4, down, (ms) => (ms > 4600 ? 0 : Math.min(80, Math.max(0, ms - 900) / 8)));
+  ok(Math.abs(half[half.length - 1].level - 0.4) < 1e-6 && Math.abs(half[half.length - 1].turn) < 1, "half of it, and it is set down with the rest");
+  for (const [what, more] of [["with reduced motion", (t: Table) => (t.still = true)], ["as a photograph", (t: Table) => (t.whole = false)]] as const)
+    ok(seen(0.46, 0.76, 0, down, (ms) => Math.min(96, ms / 8), more).every((x) => x.seen === 0 && x.size === 1), `${what} the screen stays the glass`);
 });
 
 test("held in a hand it draws no more than it has to, and wakes when it is picked up", () => {

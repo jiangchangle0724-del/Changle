@@ -11,6 +11,7 @@ import type { Table } from "./table";
 import { useTable, type Sip } from "./useTable";
 import { LEGEND, saysOf, TONE } from "./words";
 import "./table.css";
+import { useUpright } from "../../party/straightface/upright";
 
 /**
  * 七八九's screen, the same on one phone and on everyone's: whose throw it is, the table (Stage.tsx),
@@ -59,6 +60,8 @@ export type DiceOptions = {
 };
 
 export function useDice({ v, at, send, name, custom, mine, me = false, forThem, many, sip, drinker, onSip, picker }: DiceOptions) {
+  // held upright the table is at its biggest, and turning the phone is how one drinks: no card that says to turn it, and to switch the orientation lock off
+  useUpright();
   const { lang, tr, sound } = useStore();
   const zh = lang === "zh";
   const two = many < 3;

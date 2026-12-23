@@ -57,8 +57,10 @@ jobs:
 
   look:
     needs: build
-    # (the newer arm Macs are few, and on 2026-12-22 none came at all; an Intel one comes at once, with the same simulators)
-    runs-on: macos-26-intel
+    # (the arm Macs are few, and some evenings none comes at all, as on 2026-12-22. A line "ios-mac: intel" in the pull
+    # request's text asks for an Intel one: it comes within minutes and has the same simulators, but it is several
+    # times slower, too slow for a page in 3D; each scene is given longer there)
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && 'macos-26-intel' || 'macos-latest' }}"
     timeout-minutes: 40
     defaults:
       run:
@@ -82,6 +84,7 @@ jobs:
           ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-look: *//p' | head -1) bash scripts/ios_look.sh
         env:
           TEXT: ${{ github.event.pull_request.body }}
+          SLOW: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && '4' || '1' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
