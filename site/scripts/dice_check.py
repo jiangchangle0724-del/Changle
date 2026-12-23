@@ -153,9 +153,9 @@ def t_leave(browser):
     if v["turn"] != order[1]:
         return ok(True, "leave: never 小雨's turn this time")
     heir = order[2] if v["dir"] == 1 else order[0]
-    guests[0].locator(".topbar .icon-btn").first.click()
+    guests[0].locator(".topbar .ui-hall").click()
     guests[0].wait_for_timeout(500)
-    guests[0].get_by_role("button", name="离开这桌").last.click()
+    guests[0].locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: view(host)["turn"] == heir, 9000), "leave: the dice go to whoever was next")
     ok(until(lambda: view(host).get("phase") == "roll"), "leave: and the game goes on")
 

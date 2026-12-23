@@ -1,8 +1,9 @@
-// The live weather: reading Open-Meteo's answer and naming what the sky looks like.
+// The live weather: asking the site for it (rooms.changle.ca/api/sky), reading the answer, and naming what the sky looks like.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { cityList } from "../../../site/worker/sky";
 import { COORDS } from "../src/client/art/coords";
-import { parseWeather, weatherKind, weatherUrl } from "../src/room/weather";
+import { parseWeather, weatherKind, weatherUrls } from "../src/room/weather";
 
 test("WMO weather codes name what the sky looks like", () => {
   const cases: [number, string][] = [
@@ -22,29 +23,38 @@ test("WMO weather codes name what the sky looks like", () => {
   for (const [code, kind] of cases) assert.equal(weatherKind(code), kind, `code ${code}`);
 });
 
-test("one request asks about all 22 cities, in a fixed order", () => {
-  const url = new URL(weatherUrl(COORDS));
-  assert.equal(url.host, "api.open-meteo.com");
-  assert.equal(url.searchParams.get("latitude")!.split(",").length, 22);
-  assert.equal(url.searchParams.get("longitude")!.split(",").length, 22);
-  assert.equal(url.searchParams.get("current"), "temperature_2m,weather_code,is_day");
+test("the site is asked about all 22 cities, and knows every one", () => {
+  const urls = weatherUrls(Object.keys(COORDS)).map((u) => new URL(u));
+  assert.deepEqual(new Set(urls.map((u) => u.origin + u.pathname)), new Set(["https://rooms.changle.ca/api/sky"]));
+  // (it answers for a dozen at a time, and leaves out a city it doesn't know)
+  assert.deepEqual(urls.flatMap((u) => cityList(u.searchParams.get("c"))), Object.keys(COORDS));
 });
 
-test("Open-Meteo's answer is read in the order asked, skipping anything unreadable", () => {
-  const ids = ["london", "tokyo", "cairo"];
-  const answer = [
-    { current: { temperature_2m: 11.6, weather_code: 61, is_day: 0 } },
-    { current: { temperature_2m: 18.2, weather_code: 0, is_day: 1 } },
-    { error: true, reason: "rate limited" },
+const HOUR = 3_600_000;
+/** The site's answer: a forecast a city, its steps an hour apart for two days and a half, then six. */
+const sky = (from: number, w: string, c: string, t: number[], h = t.map((_, i) => i)) => ({ from, h, t, c, w });
+
+test("the forecast is read for the hour it is now", () => {
+  const at = 499_441 * HOUR + 25 * 60_000;
+  const answers = [
+    { at, cities: { london: sky(499_439, "--rf", "9aaa", [5, 5, 6, 7]), tokyo: sky(499_441, "--", "11", [9, 10]) } },
+    { at, cities: { cairo: sky(499_441, "-", "6", [14]), seoul: sky(499_440, "us", "aa", [-2, -3]), rio: sky(499_441, "p", "a", [23]) } },
   ];
-  assert.deepEqual(parseWeather(answer, ids, 123), {
-    at: 123,
-    cities: { london: { t: 12, code: 61, day: false }, tokyo: { t: 18, code: 0, day: true } },
+  assert.deepEqual(parseWeather(answers, at), {
+    at,
+    cities: { london: { t: 6, code: 61 }, tokyo: { t: 9, code: 0 }, cairo: { t: 14, code: 2 }, seoul: { t: -3, code: 73 }, rio: { t: 23, code: 65 } },
   });
-  // One place comes back as a bare object rather than a list.
-  assert.deepEqual(parseWeather({ current: { temperature_2m: -3.4, weather_code: 73, is_day: 1 } }, ["seoul"], 1).cities, {
-    seoul: { t: -3, code: 73, day: true },
-  });
-  // Nonsense gives no weather rather than an error.
-  for (const junk of [null, "oops", 42, [null, {}], { current: { temperature_2m: "warm" } }]) assert.deepEqual(parseWeather(junk, ids, 1).cities, {});
+  // every letter the site sends is a kind of weather here
+  const kinds = [..."fdrplusbt"].map((w) => weatherKind(parseWeather([{ cities: { x: sky(499_441, w, "a", [1]) } }], at).cities.x.code));
+  assert.deepEqual(kinds, ["fog", "drizzle", "rain", "rain", "snow", "snow", "snow", "snow", "storm"]);
+  const clouds = [..."0389a"].map((c) => weatherKind(parseWeather([{ cities: { x: sky(499_441, "-", c, [1]) } }], at).cities.x.code));
+  assert.deepEqual(clouds, ["clear", "clear", "cloudy", "overcast", "overcast"]);
+});
+
+test("a forecast that doesn't reach now, and anything unreadable, is left out", () => {
+  const at = 499_441 * HOUR;
+  // its last step speaks for the six hours after it; a server's clock may be a little ahead of the forecast
+  const old = (from: number) => Object.keys(parseWeather([{ cities: { x: sky(from, "--", "00", [1, 2], [0, 6]) } }], at).cities).length;
+  assert.deepEqual([499_429, 499_428, 499_442, 499_444].map(old), [1, 0, 1, 0]);
+  for (const junk of [null, undefined, "oops", 42, {}, { cities: null }, { cities: { london: null, paris: { from: "now" }, rome: sky(499_441, "", "", []) } }]) assert.deepEqual(parseWeather([junk], at).cities, {});
 });

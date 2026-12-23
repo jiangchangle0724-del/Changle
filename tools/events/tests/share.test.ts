@@ -38,7 +38,7 @@ const events: PublicEvent[] = [
 ];
 const pub: Published = { runId: "2026-11-14", generatedAt: "2026-11-14T13:01:36Z", from: "2026-11-14", to: "2026-11-27", count: events.length, events };
 const NOW = Date.parse("2026-11-14T16:00:00Z"); // 09:00 on Saturday 14 November in Vancouver
-const weather: Weather = { fetchedAt: "2026-11-14T15:05:00Z", days: { "2026-11-14": { code: 61, hi: 9, lo: 4, rain: 80 } } };
+const weather: Weather = { fetchedAt: "2026-11-14T15:05:00Z", days: { "2026-11-14": { kind: "rain", hi: 9, lo: 4 } } };
 /** What these ids' short names were on the first day they were shared. */
 const KNOWN = ["lplewj", "sevsjh", "1d6cnn2"];
 const page = (slug: string, lang: "zh" | "en" = "zh", p: Published | null = pub) => renderEventPage(p, slug, lang, NOW, weather);

@@ -130,7 +130,7 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
             )}
             {onHome && (
               <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
-                {zh ? "回首页" : "Home"}
+                {zh ? "回大厅" : "Home"}
               </button>
             )}
           </div>

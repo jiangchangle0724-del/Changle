@@ -1,4 +1,4 @@
-import { Clapperboard, House, Play, SkipForward, SlidersHorizontal, VenetianMask } from "lucide-react";
+import { Clapperboard, Play, SkipForward, SlidersHorizontal, Undo2, VenetianMask } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -161,8 +161,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {zh ? "换个玩法" : "Change the setup"}
       </button>
       <button type="button" className="dm-act-link" onClick={settle(() => (v.phase === "end" ? act({ a: "end" }) : setExiting(true)))}>
-        <House size={16} aria-hidden="true" />
-        {zh ? "回大厅" : "To the lobby"}
+        <Undo2 size={16} aria-hidden="true" />
+        {zh ? "回到桌上" : "To the table"}
       </button>
     </div>
   );
