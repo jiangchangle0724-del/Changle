@@ -227,6 +227,25 @@ body.has-tube .tube-box {
   font-weight: 600;
   color: var(--moon);
 }
+/* the way back to changle.ca's front page, for whoever has a mouse or a remote in hand */
+.tv-hall {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-height: 44px;
+  margin-top: calc(24 * var(--u));
+  padding: 0 calc(26 * var(--u)) 0 calc(20 * var(--u));
+  border-radius: 999px;
+  background: rgba(14, 12, 34, 0.45);
+  color: #fff;
+  font-size: calc(28 * var(--u));
+  font-weight: 800;
+  text-decoration: none;
+}
+.tv-hall svg {
+  width: 1.3em;
+  height: 1.3em;
+}
 
 /* the ticket: big enough to scan from the sofa, torn along its dashes */
 .ticket {

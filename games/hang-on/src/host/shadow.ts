@@ -11,8 +11,8 @@ export const HZ = 12;
 /** 一张九个字节：身子 x、y 各两个，两只手离身子多远（两像素一格）四个，抓没抓、死没死一个。 */
 const BYTES = 9;
 const KEY = 'hang-on:shadows';
-/** 一共最多存多少个字（最长的一关约 6 万）；多了先丢最久没玩的。 */
-const LIMIT = 700_000;
+/** 一共最多存多少个字：一分钟的一次约九千字，够放四十几关。整个 changle.ca 的游戏合用这块地方（iPhone 上五百万字节），不多占；多了先丢最久没玩的。 */
+const LIMIT = 400_000;
 
 export interface Run {
   /** 用了几秒。 */

@@ -177,18 +177,28 @@ export function knotsOf(level: Level): number[] {
   let sum = 0;
   return seg.slice(0, -1).map((s) => (sum += s) / total);
 }
-/** 一个人走到绳子的几成：在最近的那一段上量；过了的检查点以前不算（摔回去也不往回退到前一段）。 */
+/** 后面几段要离得这么近才算走到了（没踩到检查点、抄了近路的人）；离自己这一段比 LOST 还远就是掉下去了。 */
+const NEAR = 320;
+const LOST = 700;
+/**
+ * 一个人走到绳子的几成：在自己这一段上量；过了的检查点以前不算（摔回去也不往回退到前一段）。
+ * 掉到下面几层、又没摔死的人，离最后一段的头反而最近，以前绳子上写着「到顶了」（12-22 的截图，汤圆填渠的升降井）：
+ * 后面几段要真在旁边才算；连自己这一段都老远的，算在最后那个检查点。
+ */
 export function alongOf(level: Level, at: Pt, checkpoint: number): number {
   const pts = route(level);
   const marks = [0, ...knotsOf(level), 1];
+  const first = Math.min(Math.max(0, checkpoint + 1), pts.length - 2);
   let best = Infinity;
-  let out = 0;
-  for (let i = Math.max(0, checkpoint + 1); i < pts.length - 1; i++) {
+  let out = marks[first] as number;
+  for (let i = first; i < pts.length - 1; i++) {
     const a = pts[i] as Pt;
     const b = pts[i + 1] as Pt;
     const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
     const t = Math.max(0, Math.min(1, ((at.x - a.x) * (b.x - a.x) + (at.y - a.y) * (b.y - a.y)) / len2));
     const d = Math.hypot(at.x - (a.x + (b.x - a.x) * t), at.y - (a.y + (b.y - a.y) * t));
+    if (i > first && d > NEAR) continue;
+    if (i === first && d > LOST && (t === 0 || t === 1)) continue;
     if (d < best - 1) {
       best = d;
       out = (marks[i] as number) + ((marks[i + 1] as number) - (marks[i] as number)) * t;

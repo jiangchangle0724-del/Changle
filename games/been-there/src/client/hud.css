@@ -1805,6 +1805,14 @@ html:has(.game) {
   box-shadow: var(--glass-rim);
   font-size: 0.875rem;
 }
+.lobby-top .hall {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  gap: 4px;
+  padding: 6px 14px 6px 10px;
+  font-weight: 800;
+}
 .lobby-card {
   position: relative;
   display: grid;
@@ -3586,6 +3594,9 @@ input.switch:checked::after {
   text-align: center;
   cursor: pointer;
   transition: transform 0.14s var(--ease-out);
+}
+a.set-tile {
+  text-decoration: none;
 }
 .set-tile:active {
   transform: scale(0.95);

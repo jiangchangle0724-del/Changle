@@ -11,6 +11,7 @@ import { buildShow, type Mode } from "../../shared/show";
 import { SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
+import { Hall } from "../hall";
 import { awardName, danceName, difficultyName, remindWords, routineName, showMinutes, songArtist, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 import { starsInAll } from "./best";
 import { Face, Hold, Sheet, Slot, SongCard, Star, Stars, cover, face, themeVars } from "./bits";
@@ -327,7 +328,6 @@ function MoreSheet({ v, d }: P) {
         <button type="button" class="btn quiet lang" onClick={d.lang}>{getLang() === "zh" ? "English" : "中文"}</button>
         <a class="btn quiet" href="/party/screen" target="_top">{tr("投到电视，和大家一起跳", "On the TV, with everyone")}</a>
         <a class="btn quiet" href="/party/moves" target="_top">{tr("慢慢练动作", "Practise the moves")}</a>
-        <a class="btn quiet" href="/" target="_top">{tr("回到 changle.ca", "Back to changle.ca")}</a>
         <button type="button" class="btn quiet" onClick={() => (d.open(null), d.act({ type: "START_CALIBRATION" }))}>{tr("校准声音（用蓝牙音箱时）", "Set the sound's delay (for a Bluetooth speaker)")}</button>
       </Sheet>
     );
@@ -343,7 +343,8 @@ function MoreSheet({ v, d }: P) {
           <p class="hint">{tr("跳两首以后会自己对准，一般不用管。觉得声音和判定对不上，再来量一次。", "It works itself out after a song or two. Measure it if the sound and the verdicts seem out of step.")}</p>
         </>
       )}
-      {v.back && <a class="btn quiet" href={v.back}>{tr("回到桌子", "Back to the table")}</a>}
+      {v.back && <a class="btn quiet" href={v.back}>{tr("回到桌上", "Back to the table")}</a>}
+      {!v.back && <a class="btn quiet" href="/" target="_top">{tr("回大厅（离开房间）", "Home (leave the room)")}</a>}
       {host && between && <button type="button" class={`btn ${v.endArmed ? "danger" : "quiet"}`} onClick={d.end}>{v.endArmed ? tr("确定结束房间", "Yes, end the room") : tr("结束房间", "End the room")}</button>}
     </Sheet>
   );
@@ -566,6 +567,8 @@ function Top({ v, d, children }: P & { children?: ComponentChildren }) {
   const got = v.solo ? starsInAll(SONGS.map((s) => s.id)) : 0;
   return (
     <header class="top">
+      {/* (not in a room, where a slip of the thumb would take them off the stage: it's behind ⋯ there) */}
+      {(v.solo || v.screen === "join" || v.screen === "over" || v.screen === "joining") && <Hall />}
       <span class="brand">{tr("一起跳", "Dance Along")}</span>
       {children}
       {v.screen === "join" || v.screen === "over" || v.screen === "joining" ? (
