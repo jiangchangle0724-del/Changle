@@ -1283,6 +1283,15 @@ export function createWorld(canvas: HTMLCanvasElement): World {
               vec3 sc = mix(vec3(0.6, 0.15, 0.004), vec3(0.95, 0.42, 0.03), 1.0 - fx * fx) + vec3(1.0, 0.62, 0.2) * thread * 0.8 + vec3(1.0, 0.92, 0.74) * smoothstep(0.2, 0.0, abs(fx + 0.42)) * 0.55;
               behind = over_(vec4(sc * st, st), behind);
             }
+            // (beside it there is only that: most of a big screen, and none of what follows)
+            if (inside < 0.001) {
+              behind *= smoothstep(0.3, 0.75, uDive);
+              if (behind.a < 0.004) discard;
+              gl_FragColor = vec4(behind.rgb / behind.a, behind.a);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+              return;
+            }
           }
           // in the glass: how near its side (−1 to 1), how far up it (−1 at its foot, 1 at its mouth)
           float wall = (p.x * uMouth.y - p.y * uMouth.x) / across;
@@ -1298,6 +1307,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float line = uLine + wave * (0.5 + uFizz) + rough * uStir - uOut * 0.09 * exp(-gone * gone * 7.0) * (1.0 - uSeen) - weir;
           float d = line - q.y;                                  // below the surface: above 0
           float edge = max(fwidth(d), 0.001);
+          if (uSeen > 0.002) edge = 1.4 / (uSize * uTall);        // (next to where it stopped above, nobody knows how fast d changes)
           // the glass closes in from the sides as the eye comes to it
           float open = mix(0.2, 1.7, smoothstep(0.35, 1.0, uDive)) * max(across, 0.8);
           float in_ = smoothstep(open, open - 0.12, abs(wall) * across) * smoothstep(0.3, 0.75, uDive);
