@@ -41,6 +41,8 @@ OLD_NAMES = (
 )
 # (in names, and not in the ordinary lists)
 RARE = "祎喆翀昇堃珺玘暐煊琮晞旸旻昉暄曦彧倢妤婳峯崟愷洢湉漪祺贇赟鄢钰镕靓韫韬飏骞骐鹂焱炫烨煜熠燚玮琰琛珂珏珩瑗瑶璟璨甯禛翊翎聿芃芮茉茗荃莜菡葳蕙蘅谌逸遥邕铄锦锴阡霏霖霁颀骁鸢鹭鹤麒麟黛"
+# (this is a game of rare words: what people set are the ones nobody can read)
+ODD = "龘靐齉爩叆叇饕餮魑魅魍魉犇猋骉麤毳淼焱垚鱻羴嘦孬甭囧槑尛砳嫑巭孨嘂玊朤奤奣囍烎兲靁耄耋囹圄龃龉踟蹰氤氲旮旯貔貅觊觎沆瀣罄彳亍踽跹蹒跚蘸尬尴邋遢懵龌龊倥偬噱媸妍桎梏箴囤鳏寡睚眦谶纰缪蟊贼耒耜榫卯牝牡鬈髫齁齆齇蠼螋蹀躞麀麂鬯鬻爨黼黻罹"
 MARKS = "，。、：；！？《》「」『』（）〔〕【】～％＆＋"
 TITLES = "今晚词典一本正经"
 NOTES = "动名形副叹〔〕"  # (small enough to travel inside the stylesheet)
@@ -115,10 +117,12 @@ def common():
         new, olds = line.rstrip("\n").split("\t")
         old[new] = [c for c in olds.split(" ") if c != new]
     first = [c for c, _ in at_large.most_common(4000)]
+    everyday = [bytes((r, k)).decode("gb2312", "ignore") for r in range(0xB0, 0xF8) for k in range(0xA1, 0xFF)]
     return {
         "names": [c for c, _ in in_names.most_common(900)],
         "first": first,
         "old": [o for c in first[:2400] for o in old.get(c, [])],
+        "rest": sorted((c for c in everyday if c), key=lambda c: -at_large[c]),  # GB 2312, whole
     }
 
 
@@ -135,7 +139,7 @@ css += face("song-note.woff2", 500, cut(medium, NOTES, "song-note.woff2"))
 open(os.path.join(OUT, "song.css"), "w", encoding="utf8").write(css)
 
 c = common()
-order = list(dict.fromkeys(x for x in [*NAMES, *RARE, *c["names"][:300], *OLD_NAMES, *c["names"], *c["first"], *c["old"]] if x not in words))
+order = list(dict.fromkeys(x for x in [*NAMES, *RARE, *c["names"][:300], *OLD_NAMES, *c["names"], *c["first"], *c["old"], *ODD, *c["rest"]] if x not in words))
 more = "/* Written by scripts/serious_font.py. 思源宋体 for what people bring themselves: a phone fetches the files it has characters of. */\n"
 files = max(1, round(len(order) / EACH))
 for i in range(files):

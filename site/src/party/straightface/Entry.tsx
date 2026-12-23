@@ -4,7 +4,7 @@
  * before that: what is under the bars is filler.
  */
 import { PenLine } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { PACK_NAMES, PACKS, type Pack } from "../../data/straightfacePacks";
 import type { Lang, T } from "../../i18n";
 import { OWN_PACK } from "../../shared/straightface/engine";
@@ -12,6 +12,7 @@ import type { Level } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { PACK_ART } from "./art";
 import { serifEms } from "./fit";
+import { moreSong } from "./song";
 import { S } from "./text";
 import { THING } from "./things";
 import "./dictionary.css";
@@ -115,6 +116,11 @@ export function Entry({
   const { lang } = useStore();
   const w = headword(term, lang);
   const state = definition ? (wiping ? "is-wiping" : shown ? "is-shown" : "is-barred") : "is-barred";
+  // (a word somebody set themselves may have characters the cards don't)
+  const theirs = pack === OWN_PACK;
+  useEffect(() => {
+    if (theirs) void moreSong(w.main);
+  }, [theirs, w.main]);
   return (
     <article className={`entry ${state} ${inOne(w.main) ? "is-one" : fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
       <EntryHead pack={pack} level={level} />
