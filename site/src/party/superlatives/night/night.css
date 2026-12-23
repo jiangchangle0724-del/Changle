@@ -355,7 +355,8 @@
   font: 800 var(--fs, 12cqw) / 1.12 var(--font-display);
   letter-spacing: -0.01em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* (Sign.tsx, while it looks for the size) */
+  overflow-wrap: var(--cut, anywhere);
 }
 /* ！ and ？ at the end of a centred line: only the half of their box that has something in it */
 .aw-mark {
@@ -390,7 +391,7 @@
   white-space: nowrap;
 }
 .aw-sign-main:lang(en) {
-  overflow-wrap: break-word;
+  overflow-wrap: var(--cut, break-word);
 }
 .aw-sign-second {
   flex: none;
