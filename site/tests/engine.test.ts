@@ -7159,7 +7159,20 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(t.view<V>("p1").phase === "brief", "only the reader says they're ready");
   t.g("p2", "ready");
   v = t.view<V>("p1");
-  ok(v.phase === "act" && v.actMs === 180_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "three minutes, no twist, and every phone can follow along");
+  ok(v.phase === "act" && v.actMs === 300_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "five minutes at most, no twist, and every phone can follow along");
+  // it goes by itself: the reader's phone says which line they've got to
+  t.g("p2", "cue", { at: 0, to: 2 });
+  ok(t.view<V>("p1").cue?.i === 2, "the reader is on the third line: everyone sees it");
+  t.g("p2", "cue", { at: 0, to: 1 });
+  ok(t.view<V>("p1").cue?.i === 1, "a tap on a word further up: back to that line (whatever the phone last knew)");
+  t.g("p1", "cue", { at: 1, to: 3 });
+  t.g("p2", "cue", { at: 1, to: 99 });
+  t.g("p2", "cue", { at: 1, to: -1 });
+  t.g("p2", "cue", { at: 1, to: 1.5 });
+  t.g("p2", "cue", { at: 1, to: "2" });
+  ok(t.view<V>("p1").cue?.i === 1 && t.view<V>("p1").phase === "act", "not from the audience, and not to a line there isn't");
+  t.g("p0", "cue", { at: 1 });
+  ok(t.view<V>("p1").cue?.i === 2, "the host can still move it on a line");
   t.g("p2", "cut");
   ok(t.view<V>("p1").phase === "vote", "the reader says when they're done");
   t.g("p1", "vote", { guess: "p2", stars: { p2: 2 } });
@@ -7184,8 +7197,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(st().cast.join() === "p3", "two volunteers: whoever has read least goes first");
   ok(second.id !== piece.id && second.set === "en" && second.kind !== piece.kind && ["cry", "deadpan"].includes(second.kind), "another piece, and the kinds take turns");
   t.g("p3", "ready");
-  t.advance(180_000 + 1000);
-  ok(t.view<V>("p1").phase === "vote", "time's up: the vote");
+  t.g("p3", "cue", { at: 0, to: second.lines.length });
+  ok(t.view<V>("p1").phase === "vote", "past the last line, the reading is over");
   for (const a of ["p0", "p1", "p2", "p4"]) t.g(a, "vote", { stars: { p3: 5 } });
   v = t.view<V>("p1");
   ok(v.result!.stars.p3 === 5 && v.result!.best.join() === "p3" && !v.result!.losers.length && v.awards.p3 === 1, "five stars from everyone takes the trophy, and nobody pays");
@@ -7203,7 +7216,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   const reader = "p1";
   ok(ust().cast.join() === reader && DRAMA_READINGS[ust().read!].id !== firstPiece.id, "another piece, and now the volunteer reads it");
   u.g(reader, "ready");
-  u.g(reader, "cut");
+  u.advance(300_000 + 1000);
+  ok(u.view<V>("p0").phase === "vote", "time's up: the vote");
   for (const a of u.ids.filter((id) => id !== reader)) u.g(a, "vote", { stars: { [reader]: 3 } });
   const r = u.view<V>("p0").result!;
   ok(r.stars[reader] === 3 && !r.losers.length && !r.best.length, "exactly three stars passes");
