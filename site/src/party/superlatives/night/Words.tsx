@@ -17,6 +17,8 @@ export function Words({ children }: { children: string }) {
   // a title nobody is to see
   if (/^？+$/.test(children)) return <>{Array.from(children, (c, i) => <span key={i} className="aw-mark" style={{ "--i": i } as CSSProperties}>{c}</span>)}</>;
   const parts = partsOf(children);
+  // (an English word with a hyphen in it stays whole too: Drunk- at the end of a line reads as a word)
+  if (!parts && /\w-\w/.test(children)) return <>{children.split(/(\S*\w-\w\S*)/).map((p, i) => (i % 2 ? <span key={i} className="aw-word">{p}</span> : p))}</>;
   if (!parts || parts.length < 2) return <>{children}</>;
   return (
     <>
