@@ -1623,8 +1623,9 @@ places merchants put their goods in, a day at a time. The rules and their number
 counted: `src/server/top.ts` (tables in `migrations/0080_top.sql`); home's row: `ui/Top.tsx`; the merchant's page:
 `ui/MyTop.tsx` at `/tuan/my/s/<shop>/top`, from 推上热门 on 商品.
 
-- **卖得最好**: what the most different people bought in the last 30 days, by phone number, counted once an hour by the
-  cron (`countBest`). One person buying ten times is one; three people at the least; orders called off, example shops'
+- **卖得最好**: what the most different people bought in the last 30 days, by phone number, counted by the cron
+  (`countBest`): each hour there's been an order, and once a day once a month holds more than 500 of them (counting reads
+  each order some twenty times over). One person buying ten times is one; three people at the least; orders called off, example shops'
   and those placed by the shop's own people don't count (`orders.own`, set as an order goes in). One that's sold out,
   not taking orders or without a picture stands aside for the next. Three of them stand on a podium; one or two lead
   the row below.

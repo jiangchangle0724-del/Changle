@@ -20,8 +20,23 @@ const KEPT_DAYS = 60;
 /** Taking orders at `?1`, at a real shop that's shown on home: nothing else stands at its top. */
 const STANDS = "f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND s.status = 'live' AND s.listed = 1 AND s.demo = 0";
 
-/** What the most different people bought lately (by phone number), counted afresh. An order called off, a sample, or one of the shop's own people doesn't count. */
-export async function countBest(db: D1Database, now: number): Promise<void> {
+/**
+ * Orders in the last thirty days, from which on the best sellers are counted once a day and not each hour: counting reads
+ * each of them some twenty times over, and D1's free plan reads five million rows a day for all of changle.ca (T104).
+ */
+const BUSY = 500;
+
+/**
+ * What the most different people bought lately (by phone number), counted afresh. An order called off, a sample, or one of
+ * the shop's own people doesn't count. `hourly`: only if there's been an order since the last count, and not in a busy month.
+ */
+export async function countBest(db: D1Database, now: number, hourly = false): Promise<void> {
+  if (hourly) {
+    const last = await db.prepare("SELECT (SELECT at FROM top_best WHERE id = 1) AS counted, (SELECT MAX(created_at) FROM orders) AS ordered").first<Row>();
+    if (typeof last?.counted === "number" && num(last.ordered) < last.counted) return;
+    const lately = await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM orders WHERE created_at >= ?1 LIMIT ${BUSY + 1})`).bind(now - BEST_DAYS * DAY).first<Row>();
+    if (num(lately?.n) > BUSY) return;
+  }
   const { results } = await db
     .prepare(
       `SELECT f.shop_id AS shop, i.name AS name, COUNT(DISTINCT o.phone_key) AS buyers, MAX(o.created_at) AS last

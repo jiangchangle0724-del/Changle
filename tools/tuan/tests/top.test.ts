@@ -199,6 +199,17 @@ describe("卖得最好", () => {
     // a best seller that's promoted too stands once
     await call("POST", at.top, { session: SESSION.leader, body: { offerId: at.offer.offer.id, itemId: at.item("土鸡蛋"), days: [today] } });
     expect((await home()).picks).toEqual([]);
+    // each hour it's counted again only if there's been an order since
+    const counted = async () => (await env.DB.prepare("SELECT at FROM top_best").first<{ at: number }>())!.at;
+    const first = await counted();
+    await countBest(env.DB, Date.now() + 1000, true);
+    expect(await counted()).toBe(first);
+    await env.DB.prepare("UPDATE top_best SET at = 1").run();
+    expect((await buy(at, "604-555-0157", "土鸡蛋")).status).toBe(201);
+    await countBest(env.DB, Date.now() + 1000, true);
+    expect(await counted()).toBeGreaterThan(first);
+    // (as many each: the one bought last stands first)
+    expect((await home()).best.map((good) => [good.name, good.buyers])).toEqual([["土鸡蛋 30 枚", 4], ["五常大米 10kg", 4]]);
     // a month later nobody bought it lately
     await countBest(env.DB, Date.now() + 31 * DAY);
     expect((await home()).best).toEqual([]);

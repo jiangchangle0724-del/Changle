@@ -25,5 +25,5 @@ CREATE TABLE promo_sales (
   PRIMARY KEY (order_code, offer_id, name)
 );
 CREATE INDEX promo_sales_good ON promo_sales (offer_id, name, at);
--- The best sellers, as they were last counted (every hour, src/server/top.ts): [{ shop, name, buyers }].
+-- The best sellers, as they were last counted (src/server/top.ts, countBest): [{ shop, name, buyers }].
 CREATE TABLE top_best (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL, goods TEXT NOT NULL);

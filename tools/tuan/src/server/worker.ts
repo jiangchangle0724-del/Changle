@@ -4384,7 +4384,8 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       // One ten-minute tick per day. Manual runs also sweep expired events.
-      if (!_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000) {
+      const daily = !_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000;
+      if (daily) {
         await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
         await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
         await expireTop(env.DB, Date.now()).catch(() => console.error("tuan top cleanup failed"));
@@ -4396,8 +4397,8 @@ export default {
         await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo line failed"));
         await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo customs failed"));
       }
-      // 热门 15: the best sellers, counted every hour
-      if (!_event.scheduledTime || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now()).catch((e) => console.error("tuan best sellers", e));
+      // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
+      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => console.error("tuan best sellers", e));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       const slots = (await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10)))
