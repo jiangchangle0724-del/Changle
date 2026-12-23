@@ -15,6 +15,10 @@ assert.deepEqual(rankRecap(scores, true).map(r => [r.title.zh, r.title.en]), [
   ["今晚最佳表演", "Star of the show"], ["舞台常客", "Regular on stage"],
   ["热场高手", "Warm-up act"], ["气氛担当", "Good vibes"], ["全身而退", "Got away clean"],
 ]);
+assert.deepEqual(rankRecap(scores, "stories").map(r => [r.title.zh, r.title.en]), [
+  ["故事大王", "Most stories to tell"], ["见多识广", "Been there, done that"],
+  ["也有故事", "A story or two"], ["气氛担当", "Good vibes"], ["一根没弯", "Not one finger down"],
+]);
 const tied = rankRecap([scores[1], { name: " 小  夏 ", count: 5 }, scores[4], scores[0], scores[0]], true);
 assert.deepEqual(tied.map(r => r.place), [1, 1, 3, 4, 4]);
 assert.equal(tied[1].name, " 小  夏 ");
