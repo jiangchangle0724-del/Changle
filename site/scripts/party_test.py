@@ -94,8 +94,8 @@ def clear_stamps(pages, wait=True):
         time.sleep(0.5)
 
 
-def seat_table(browser, names, lang="zh"):
-    host = phone(browser, names[0], lang)
+def seat_table(browser, names, lang="zh", loud=False):
+    host = phone(browser, names[0], lang, sound=loud)
     host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(400)
     # (the bar's 入座: a name, and a table of your own)
@@ -108,7 +108,7 @@ def seat_table(browser, names, lang="zh"):
     until(lambda: room(host))
     guests = []
     for n in names[1:]:
-        g = phone(browser, n, lang)
+        g = phone(browser, n, lang, sound=loud)
         g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(250)
         g.locator(".join-card input").fill(n)
@@ -488,6 +488,98 @@ def t_superlatives_quiet(browser):
     ok(pg.locator(".aw-last").count() == 3 and "？？？" not in shown(), "whisper: no title left hidden")
     errors([pg])
     pg.context.close()
+
+
+HOST_WELCOME = ("欢迎来到颁奖夜！", "欢迎来到年度颁奖夜！")
+HOST_NEXT = ("下一个奖！", "接下来这个奖！", "坐稳了，下一个奖！", "重头戏来了！")
+HOST_GOES = ("得奖的是……", "这个奖，颁给……", "信封里的名字是……")
+HOST_WON = ("恭喜！实至名归！", "掌声在哪里？", "来，说两句！", "不意外，一点都不意外！", "这个奖，没人跟你抢！", "众望所归！")
+
+
+def host_said(pg):
+    """What the host has said out loud on this device so far (party/superlatives/host.ts writes it down in dev)."""
+    return [re.sub(r"\s+", "", x["line"]) for x in pg.evaluate("() => window.__hostSaid || []")]
+
+
+def t_superlatives_voice(browser):
+    """The host reads the titles out: one voice in the room, saying what is on the stage and nothing older."""
+    pg = phone(browser, "solo-voice", players=PLAYERS[:3], sound=True)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(600)
+    ok(host_said(pg) == [], "voice: nothing is said before anybody has started")
+    pg.get_by_role("button", name="开始颁奖").click()
+    ok(until(lambda: len(host_said(pg)) == 2, 12000), f"voice: two lines as the first sign comes down {host_said(pg)}")
+    said = host_said(pg)
+    ok(said[0] in HOST_WELCOME and said[1] == sup_title(pg), f"voice: a welcome, then the title on the sign {said}")
+    before = sup_title(pg)
+    pg.locator(".aw-tags").get_by_role("button", name="换一个").click()
+    ok(until(lambda: sup_title(pg) != before, 2500) and until(lambda: len(host_said(pg)) == 3, 6000) and host_said(pg)[2] == sup_title(pg), f"voice: another title is only read {host_said(pg)[2:]}")
+    pg.locator(".aw-tags").get_by_role("button", name="自己出").click()
+    pg.locator(".aw-write input").fill("今晚最会点歌")
+    pg.get_by_role("button", name="用这个").click()
+    ok(until(lambda: sup_title(pg) == "今晚最会点歌", 2500), "voice: a title of the table's own")
+    pg.wait_for_timeout(2200)
+    ok(len(host_said(pg)) == 3, "voice: ...is theirs to read")
+    sup_btn(pg, "三、二、一，指！").click()
+    ok(until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000), "voice: the count")
+    ok(host_said(pg)[3:] == ["三！", "二！", "一！", "指！"], f"voice: three, two, one, point {host_said(pg)[3:]}")
+    pg.locator(".aw-star", has_text="Mia").click()
+    ok(until(lambda: len(host_said(pg)) == 8, 6000) and host_said(pg)[7] in HOST_WON, f"voice: a word for the winner {host_said(pg)[7:]}")
+    sup_btn(pg, "Mia 喝一口").click()
+    clear_stamps([pg])
+    ok(until(lambda: "第 2 / 5" in pg.locator(".ui-game-header").inner_text(), 4000) and until(lambda: len(host_said(pg)) == 10, 8000), f"voice: on to the second award {host_said(pg)[8:]}")
+    said = host_said(pg)[8:]
+    ok(said[0] in HOST_NEXT and said[1] == sup_title(pg), f"voice: the next award, by name {said}")
+    errors([pg])
+    pg.context.close()
+
+    # told not to, the host keeps quiet the next time too; the sign still comes down
+    pg = phone(browser, "solo-quiet-voice", players=PLAYERS[:3], sound=True)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    for again in (False, True):
+        if not again:
+            pg.locator(".game-setup").click()
+            pg.wait_for_timeout(600)
+            pg.locator(".ui-sheet, .sheet").get_by_text("主持人念称号").first.click()
+            pg.wait_for_timeout(200)
+            pg.locator("button", has_text="好了").last.click()
+        else:
+            pg.goto(BASE, wait_until="networkidle")
+            pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+            pg.get_by_role("button", name="重新开始").click()  # (the show before this one was left half way)
+            pg.wait_for_selector(".aw-wait")
+        pg.wait_for_timeout(600)
+        pg.get_by_role("button", name="开始颁奖").click()
+        ok(until(lambda: pg.locator(".aw-sign-main").count() == 1, 4000), "voice off: the show starts")
+        pg.wait_for_timeout(3000)
+        ok(host_said(pg) == [], f"voice off: nothing is said{' the next time either' if again else ''}")
+    errors([pg])
+    pg.context.close()
+
+    # at a table: everyone's phone makes its sounds, the host's alone speaks
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"], loud=True)
+    everyone = [host] + guests
+    start_game(host, everyone, "superlatives")
+    host.wait_for_timeout(500)
+    host.get_by_role("button", name="开始颁奖").click()
+    ok(all(until(lambda g=g: (view(g) or {}).get("phase") == "vote") for g in everyone), "voice, a table: the first ballot")
+    ok(until(lambda: len(host_said(host)) == 2, 12000) and host_said(host)[0] in HOST_WELCOME and host_said(host)[1] == sup_title(host), f"voice, a table: the host's phone reads the title {host_said(host)}")
+    for g in everyone:
+        g.locator(".aw-star", has_text="Jay" if g._name != "Jay" else "Mia").click()
+    ok(all(until(lambda g=g: (view(g) or {}).get("phase") == "open") for g in everyone), "voice, a table: the envelope")
+    n = len(host_said(host))
+    opener = by_pid(everyone, view(host)["opener"])
+    sup_pull(opener)
+    ok(until(lambda: (view(host) or {}).get("phase") == "reveal", 6000), "voice, a table: the card is out")
+    ok(until(lambda: len(host_said(host)) >= n + 2, 8000), "voice, a table: a line for the seal, and one for the winner")
+    said = host_said(host)[n:]
+    ok(said[0] in HOST_GOES and said[-1] in HOST_WON, f"voice, a table: {said}")
+    ok(all(host_said(g) == [] for g in guests), "voice, a table: nobody else's phone says a word")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
 
 
 def t_superlatives_small(browser):
@@ -3276,7 +3368,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_own, t_postit_film, t_postit_online],

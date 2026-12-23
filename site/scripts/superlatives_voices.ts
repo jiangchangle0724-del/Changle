@@ -63,9 +63,7 @@ export function spoken(line: string, lang: Tongue): string {
       .replace("60-Second", "Sixty-Second")
       .replace("40 Minutes", "Forty Minutes")
       .replace("T&T", "T and T")
-      .replace(" (Allegedly)", `... ${laugh("chuckle")} Allegedly`)
-      .replace("PDA", "P.D.A.")
-      .replace(" ID ", " I.D. ");
+      .replace(" (Allegedly)", `... ${laugh("chuckle")} Allegedly`);
   return /[！？!?…]$|\.\.\.$/.test(s) ? s : s + (lang === "zh" ? "！" : "!");
 }
 

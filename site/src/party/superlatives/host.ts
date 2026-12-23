@@ -83,6 +83,8 @@ function say(lines: string[], lang: Tongue, after = 0) {
   const b = bus();
   if (!b || !lines.length) return;
   const out = voice(b, 0.16);
+  // (over the drums and the fanfares, not on top of the limiter)
+  out.gain.value = 0.8;
   let src: AudioBufferSourceNode | null = null;
   let gone = false;
   talking = {

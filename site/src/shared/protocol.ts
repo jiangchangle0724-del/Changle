@@ -539,6 +539,8 @@ export type SuperView = {
   opener: string | null;
   /** the host is in family mode: no 18+ pack, no titles about drinking */
   family: boolean;
+  /** no voice reads the titles out (party/superlatives/host.ts); absent from an older server */
+  quiet?: boolean;
   awards: Record<string, SuperAward[]>;
   /** how often each voter voted for the winner (the mind reader of the night, at the ceremony) */
   hits: Record<string, number>;

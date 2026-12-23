@@ -19,8 +19,8 @@ import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
-import { bestOf, lastTitles, type Won } from "./last";
 import { hostTalks, letHostTalk, useNightHost } from "./host";
+import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
@@ -100,6 +100,11 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   useEffect(() => {
     if (isHost && v.phase === "setup" && v.family !== undefined && v.family !== family) g("config", { family });
   }, [isHost, v.phase, v.family, family, g]);
+  // (so does the host's switch for the voice: the big screen is told too)
+  const [talks, setTalks] = useState(hostTalks);
+  useEffect(() => {
+    if (isHost && v.phase === "setup" && !!v.quiet === talks) g("config", { quiet: !talks });
+  }, [isHost, v.phase, v.quiet, talks, g]);
 
   // the pictures of the next moment are asked for in this one
   const colors = cast.map((s) => s.color).join();
@@ -122,7 +127,6 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   /** how far tonight's envelope is: its seal broken, its card out (the presenter reads it to the table) */
   const [step, setStep] = useState<"" | "seal" | "card">("");
   // (one voice in the room: the big screen's, or else this phone's when it is the host's)
-  const [talks, setTalks] = useState(hostTalks);
   const mc = useNightHost(v, isHost && !tv && sound && talks, lang, step !== "");
   const pull = (p: number) => {
     const t = performance.now();
@@ -484,7 +488,12 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           />
           <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
           <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
-          {!tv && <Toggle label={zh ? "主持人念出来" : "The host reads it out"} note={zh ? "从你这部手机出声，念给大家听" : "From this phone, for everyone in the room"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />}
+          <Toggle
+            label={zh ? "主持人念称号" : "The host reads it out"}
+            note={tv ? (zh ? "从大屏幕出声" : "From the big screen") : zh ? "从你这部手机出声，念给大家听" : "From this phone, for everyone in the room"}
+            on={talks}
+            onChange={(on) => (letHostTalk(on), setTalks(on))}
+          />
         </div>
       </Sheet>
     </NetFrame>

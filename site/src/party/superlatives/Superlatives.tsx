@@ -17,8 +17,8 @@ import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import { seatArt, piece, warm, warmNight } from "./art";
-import { bestOf, lastTitles, type Won } from "./last";
 import { DOWN, hostTalks, hush, leadIn, letHostTalk, useHost } from "./host";
+import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast, Doll, type Star } from "./night/Cast";
 import { hatArt } from "./night/Hat";
@@ -497,7 +497,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <Choice label={zh ? "怎么评" : "How to choose"} value={mode} onPick={setMode} note={modeNote(mode, zh, pen.isCustom)} options={(["point", "secret", "whisper"] as const).map((m) => ({ value: m, label: modeName(m, zh) }))} />
               <Choice label={zh ? "几个奖" : "How many awards"} value={total} onPick={setTotal} options={[5, 8, 12].map((n) => ({ value: n, label: n }))} />
               <Packs family={family} picked={packs} onChange={pickPacks} />
-              <Toggle label={zh ? "主持人念出来" : "The host reads it out"} note={zh ? "称号念给大家听，不用凑过来看" : "Every title, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />
+              <Toggle label={zh ? "主持人念称号" : "The host reads it out"} note={zh ? "念给大家听，不用凑过来看" : "Every title, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />
             </>
           ),
         }
