@@ -46,7 +46,13 @@ wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -2
 
 LINK=$(node "$HERE/ledger.mjs" http://127.0.0.1:4173) || { tail -20 "$OUT/server.log"; exit 1; }
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
-TEST_RUNNER_PAGE="$LINK" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+# (a slow Mac can be too slow for Apple's own test runner to start: "Timed out waiting for AX loaded notification". Again then)
+for try in 1 2 3; do
+  rm -rf "$WORK/result.xcresult"
+  TEST_RUNNER_PAGE="$LINK" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+  grep -q "failed to initialize for UI testing" "$OUT/finger.log" || break
+  stamp "the finger didn't start (try $try)"; sleep 20
+done
 stamp "the finger is done"
 kill -INT $film; wait $film 2>/dev/null
 xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null

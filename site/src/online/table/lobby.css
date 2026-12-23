@@ -273,6 +273,49 @@
   margin-right: -16px;
 }
 
+/* ---------- a game's card (DishSheet.tsx) ---------- */
+.dish-card {
+  padding-top: var(--space-4);
+}
+/* (each fact in one piece, however narrow the line) */
+.dish-facts > span {
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+}
+.dish-card > .hint {
+  margin: var(--space-3) 0 0;
+}
+.dish-fans {
+  display: flex;
+  align-items: center;
+  margin: var(--space-3) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dish-fans .guest {
+  flex: none;
+  width: 44px;
+  margin: -6px -12px 0 -4px;
+}
+.dish-fans > span:last-child {
+  margin-inline-start: var(--space-4);
+}
+/* the button is under the thumb however long the card is */
+.dish-do {
+  position: sticky;
+  bottom: 0;
+  padding: var(--space-4) 0 var(--space-1);
+  background: linear-gradient(to top, var(--color-sheet) calc(100% - var(--space-4)), transparent);
+}
+.dish-do:empty {
+  display: none;
+}
+.dish-short {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+}
+
 /* ---------- at the door: the place card, a table that isn't there ---------- */
 .door .topbar {
   position: relative;

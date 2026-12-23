@@ -6,6 +6,8 @@
  * listens to it like one chosen on its own computer.
  *
  * A piece: "SONG", the header's length (4 bytes, little-endian), the header (JSON), the bytes.
+ * The big screen says back how much of a file it has (Dec 22, videos), and the phone keeps only a
+ * little ahead of that: a big one never piles up in the rooms server's memory on its way.
  * Pure: the phone, the rooms server and the big screen all use it.
  */
 
@@ -14,12 +16,17 @@ export type SongPiece = { id: string; i: number; n: number; size: number; name: 
 
 /** a piece's bytes (the last one has the rest) */
 export const PIECE_BYTES = 256 * 1024;
-/** the biggest song file a phone sends (a long song at a high bitrate) */
-export const SONG_BYTES = 30 * 1024 * 1024;
-/** the most a phone sends a minute (two big songs) */
-export const PHONE_BYTES_MIN = 2 * SONG_BYTES;
+/** the biggest file a phone sends: a video of a few minutes (before Dec 22 songs alone, 30 MB) */
+export const SONG_BYTES = 200 * 1024 * 1024;
+/** the most a phone sends a minute */
+export const PHONE_BYTES_MIN = 300 * 1024 * 1024;
+
+/** the big screen says how far a file is after its first piece and every few after; the phone sends this many more than it has heard of */
+export const GOT_EVERY = 4;
+export const AHEAD = 16;
 
 const MAGIC = [0x53, 0x4f, 0x4e, 0x47];
+const GOT = [0x53, 0x47, 0x4f, 0x54];
 const HEAD_MAX = 1024;
 const ID = /^[a-z0-9]{4,16}$/;
 
@@ -62,4 +69,27 @@ export function decodePiece(buf: ArrayBuffer): { h: SongPiece; bytes: Uint8Array
   const want = i < n - 1 ? PIECE_BYTES : size - (n - 1) * PIECE_BYTES;
   if (bytes.length !== want) return null;
   return { h: { id, i, n, size, name: name.replace(/[\u0000-\u001f\u007f]/g, ""), type, ...(by ? { by } : {}) }, bytes };
+}
+
+/** How many pieces of a file the big screen has (`by`: the phone it comes from, for the rooms server to pass it to). */
+export type SongGot = { id: string; got: number; by?: string };
+export function encodeGot(g: SongGot): ArrayBuffer {
+  const body = new TextEncoder().encode(JSON.stringify({ id: g.id, got: g.got, ...(g.by ? { by: g.by } : {}) }));
+  const out = new Uint8Array(GOT.length + body.length);
+  out.set(GOT, 0);
+  out.set(body, GOT.length);
+  return out.buffer;
+}
+export function decodeGot(buf: ArrayBuffer): SongGot | null {
+  if (!(buf instanceof ArrayBuffer) || buf.byteLength < 8 || buf.byteLength > 200) return null;
+  const all = new Uint8Array(buf);
+  if (GOT.some((b, i) => all[i] !== b)) return null;
+  try {
+    const { id, got, by } = JSON.parse(new TextDecoder().decode(all.subarray(GOT.length))) as Record<string, unknown>;
+    if (typeof id !== "string" || !ID.test(id) || typeof got !== "number" || !Number.isInteger(got) || got < 0 || got > SONG_BYTES / PIECE_BYTES) return null;
+    if (by !== undefined && (typeof by !== "string" || !by || by.length > 48)) return null;
+    return { id, got, ...(by ? { by: by as string } : {}) };
+  } catch {
+    return null;
+  }
 }

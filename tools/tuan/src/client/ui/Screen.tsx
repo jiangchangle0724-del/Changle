@@ -10,7 +10,7 @@ import { BASE } from "../../base";
 import { labelOf, openAt, priceAt, spareNow } from "../../engine/booking";
 import { newCalls, tilesOf, type ScreenCall } from "../../engine/screen";
 import { clockOf } from "../../engine/slots";
-import { ApiFail, ask, photoUrl, session } from "../api";
+import { ApiFail, lookAgain, photoUrl, session } from "../api";
 import { getLang, t } from "../i18n";
 import { aboutText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
 import { brandStyle, CopyButton, initial, LangSwitch, Sheet, Skeleton, useLang, useTitle } from "./common";
@@ -115,7 +115,7 @@ export function Screen({ slug, query }: { slug: string; query: URLSearchParams }
   const missed = useRef(0);
   const look = useRef(() => {});
   look.current = () =>
-    void ask<ScreenPage>(`/shops/${slug}/screen`).then(
+    void lookAgain<ScreenPage>(`/shops/${slug}/screen`).then(
       (next) => {
         missed.current = 0;
         setTrouble(null);

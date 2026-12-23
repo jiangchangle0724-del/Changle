@@ -8,7 +8,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT, whole } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -1923,7 +1923,7 @@ test("看图写介绍 fills blanks, offers a replacement and keeps edits when bu
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
   await page.route("**/tuan/api/my", async (route) => {
-    const response = await route.fetch();
+    const response = await whole(route);
     await route.fulfill({ response, json: { ...await response.json(), ai: true } });
   });
   const answer = { name: "韭菜猪肉水饺 Pork & Chive Dumplings", detail: "韭菜猪肉馅，煮熟后蘸醋吃。", section: "饺子" };
