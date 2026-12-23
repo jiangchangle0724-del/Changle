@@ -51,6 +51,19 @@ for (const lang of ['zh', 'en']) for (const [phone, width, height] of SCREENS) {
   });
 }
 
+for (const [phone, width, height] of [['iPhone', 844, 340], ['iPhone SE', 667, 331], ['iPhone, on the home screen', 844, 390]] as const)
+  test(`held sideways the front door fits ${phone}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    // (somebody's first look, with the hint)
+    await page.addInitScript(() => sessionStorage.removeItem('changle.entered'));
+    await open(page, 'zh', players);
+    const [bar, name, hint, start, seats] = await Promise.all(['.dock', '.pick-name', '.pick-hint', '.pick-start', '.seats'].map((what) => box(page, what)));
+    expect(name.y, 'its name is under the bar at the top').toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(hint.y, 'and so is the hint').toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(start.y + start.height).toBeLessThanOrEqual(seats.y);
+    expect(seats.y + seats.height, 'the row of people is whole').toBeLessThanOrEqual(height);
+  });
+
 test('each place is where it was left', async ({ page }) => {
   await open(page, 'zh', players);
   await page.evaluate(() => window.scrollTo(0, 700));

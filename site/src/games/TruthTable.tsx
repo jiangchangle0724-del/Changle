@@ -84,6 +84,8 @@ export function GlassTable({
     let raf = 0;
     let shown = false;
     let gone = false;
+    /** the last drawing has been made once more */
+    let twice = false;
     // how it is keeping up: which of FINE it is drawn at, and the last dozen frames of motion
     let fine = 0;
     let was = 0;
@@ -203,8 +205,14 @@ export function GlassTable({
         shown = true;
         setBy("gl");
       }
-      if (moving && !calm) raf = requestAnimationFrame(frame);
-      else {
+      // (whatever it comes to rest at is drawn twice: Safari's engine can show a canvas one drawing late, and with
+      // less motion, where the first is the only one, the bottle and its table were not there at all)
+      const goes = moving && !calm;
+      if (goes || !twice) {
+        twice = !goes;
+        raf = requestAnimationFrame(frame);
+      } else {
+        twice = false;
         at = took = frames = late = 0;
         settled();
         if (fine > 0 && !sharp && !now.current.behind)

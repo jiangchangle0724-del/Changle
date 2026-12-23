@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { oops } from "../../lib/oops";
 import { holdStreet, makeAhead } from "./neon/ahead";
 import { Neon } from "./neon/neon";
 
@@ -76,7 +77,8 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
     let neon: Neon;
     try {
       neon = new Neon(canvas);
-    } catch {
+    } catch (e) {
+      oops("error", e);
       canvas.remove();
       onNeon(null);
       return;

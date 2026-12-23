@@ -6,11 +6,11 @@
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { crewOf } from "../engine";
+import { crewOf, slotBegins, slotEnds } from "../engine";
 import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
-import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, storedKey } from "./api";
+import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, seenBill, storedKey } from "./api";
 import { given } from "./given";
 import type { Key } from "./i18n";
 import { watch } from "./live";
@@ -130,7 +130,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, bill: seenBill(code) });
         if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
         unsure.current = false;
         look(fresh);
@@ -179,17 +179,19 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     );
   }, [snap]);
 
-  // the deadline passing changes the page (who's still to answer is marked): look again then
+  // the deadline passing changes the page (who's still to answer is marked), and so do the time that was
+  // set coming and going (算账, 聚过了): look again then
   const deadline = snap?.state.deadline ?? null;
+  const settled = snap?.state.settled ?? null;
+  const grain = snap?.state.grain ?? "periods";
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (deadline === null) return;
-    const wait = deadline - Date.now();
-    if (wait <= 0) return;
-    // a timer can wait about 24 days at most; a later deadline is looked at again then
-    const timer = setTimeout(() => setTick((n) => n + 1), Math.min(wait + 100, 2 ** 31 - 1));
+    const waits = [deadline ?? 0, ...(settled ? [slotBegins(settled, grain), slotEnds(settled.day, settled.part, grain)] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
+    if (!waits.length) return;
+    // a timer can wait about 24 days at most; a later one is looked at again then
+    const timer = setTimeout(() => setTick((n) => n + 1), Math.min(Math.min(...waits) + 100, 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [deadline, tick]);
+  }, [deadline, settled?.day, settled?.part, settled?.from, tick]);
 
   // the row being filled in for someone is gone (another host removed it): back to this phone's own
   useEffect(() => {

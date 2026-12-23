@@ -1,10 +1,10 @@
 /**
- * 从 Splitwise 搬过来 (src/split/movein.ts): its file read into a ledger where everyone stands exactly where they did.
+ * 从 Splitwise 搬过来 (src/split/splitwise.ts): its file read into a ledger where everyone stands exactly where they did.
  * `npx tsx tests/split-movein.test.ts`
  */
 import { allot, balances, fromMinor, portionsOf, paidBy, spent, transfersOf, expensesOf, type Expense, type Ledger } from "../src/split/core";
 import { applyChange, parseSent } from "../src/split/changes";
-import { abroad, cellsOf, movedLedger, nameOf, readSplitwise, textOf, type MovedIn } from "../src/split/movein";
+import { abroad, cellsOf, movedLedger, nameOf, readSplitwise, textOf, type MovedIn } from "../src/split/splitwise";
 
 let fails = 0;
 const eq = (got: unknown, want: unknown, what: string) => {
@@ -73,13 +73,13 @@ const FILE = `Date,Description,Category,Cost,Currency,Alice Smith,Bob Jones,小�
 // what isn't moved, and is said
 {
   const m = read(`Date,Description,Category,Cost,Currency,A,B
-2026-03-01,Tuk-tuk,Taxi,300.00,THB,150.00,-150.00
-2026-03-01,Massage,General,500.00,THB,-250.00,250.00
+2026-03-01,Tuk-tuk,Taxi,300.00,LKR,150.00,-150.00
+2026-03-01,Massage,General,500.00,LKR,-250.00,250.00
 2026-03-02,Coffee for me,Dining out,5.00,CAD,0.00,0.00
 2026-03-02,Broken,General,40.00,CAD,20.00,-5.00
 2026-03-03,Lunch,Dining out,40.00,CAD,20.00,-20.00
 `);
-  eq([m.strange, m.idle, m.odd, m.lines.length], [[{ currency: "THB", n: 2 }], 1, 1, 1], "a currency no ledger settles in, one's own coffee, a line that doesn't add up: counted, not guessed at");
+  eq([m.strange, m.idle, m.odd, m.lines.length], [[{ currency: "LKR", n: 2 }], 1, 1, 1], "a currency no ledger settles in, one's own coffee, a line that doesn't add up: counted, not guessed at");
 }
 
 // two currencies: the one most lines are in, the others at a rate, kept beside what was paid

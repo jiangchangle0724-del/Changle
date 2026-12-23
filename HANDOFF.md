@@ -11,7 +11,7 @@ Content files and local scripts: `site/README.md` (Chinese).
 | Address | Code | Runs on | Goes live |
 | --- | --- | --- | --- |
 | changle.ca: the party games (a game's card at `/g/<slug>`, the game at `/g/<slug>/play`), tables at `/t/<CODE>`, tools tab, accounts, big screen at `/tv`, DJ booth at `/dj` (addresses: `site/src/router.ts`) | `site/` (Vite, React, TypeScript) | Cloudflare Pages project `changle` | by itself when a PR touching `site/` is merged into `main` |
-| jian.changle.ca: 见山 · Worth the Climb (six questions draw a mountain). Its code is private and not in this repository; here are only the way in for a member who wants Claude to write there, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
+| jian.changle.ca: 见山 · Worth the Climb (six questions draw a mountain, and a birth chart is read). Its code is private and not in this repository; here are only its card on the Tools tab (`site/src/tools/JianCard.tsx`), the way in for a member who wants Claude to write there, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
 | rooms.changle.ca: online tables, accounts, friends, chat, wishlist, avatar drawing, the owner's edits to the site's words (`/api/copy`, `src/shared/copy.ts`), and the mail other changle.ca Workers send (the `Mail` entrypoint, `site/worker/mail.ts`: service bindings only, no public address), and the few words from Claude and the counting a tool on its own address asks for (the `Tool` entrypoint, `site/worker/tool.ts`: the same, no public address; the Claude key, the month's cap and who is a member stay here, and a tool on another domain gets a day's pass for a member, not the account); an account deleted here, it tells 两清 (a service binding, `SPLIT`, to the `split` Worker's `Internal` entrypoint), which lets go of that account's receipt photos and ledgers | `site/worker/`, plus what it bundles from the site: `site/src/shared/` (game rules, protocol), `site/src/data/` (question banks) and `site/src/i18n.ts` | Cloudflare Worker `changle-rooms` (Durable Objects) | by itself on merge when any of those (or `site/package-lock.json`) change (Workers Builds) |
 | changle.ca/trip: 到此一游 | `games/been-there/` | Worker `been-there` | by itself on merge (Cloudflare Workers Builds) |
 | changle.ca/hide: 藏在人群里 · Hide in the Crowd | `games/hide-crowd/` | Worker `hide-crowd` (Durable Objects) | by itself on merge when `games/hide-crowd/*` changes, once Steve has connected it (`games/hide-crowd/README.md`) |
@@ -293,8 +293,9 @@ for everyone near that data centre. A page that arrives before the app's files l
 | 心里有数 (`tools/moneylens`) | none | `ORIGIN`, `MAIN_SITE`, `GATE`, `ALLOWED_ACCOUNTS` (who is let in: account ids, which are not secrets), and optionally `QUOTA_VAULT_BYTES`, `QUOTA_WRITES_PER_DAY`; all in `wrangler.jsonc` |
 
 Once a day (03:41) `.github/workflows/site-patrol.yml` walks the live site (`site/scripts/patrol.mjs`: every page and
-every game's first screen, in both languages, and whether Cloudflare's newest build of every part went well). What is
-wrong becomes an issue that mentions Steve, and closes itself once it's put right.
+every game's first screen, in both languages, in Android's browser and in the iPhone's engine, and whether Cloudflare's
+newest build of every part went well). CI compares pictures in Chrome's engine only: `site/scripts/two-engines.mjs` puts
+a page in both side by side. What is wrong on the patrol becomes an issue that mentions Steve, and closes itself once it's put right.
 
 GitHub Actions use no secrets. `.github/workflows/events-libraries.yml` (each morning at 05:50 it
 hands the Vancouver and Richmond libraries' pages to the What's On Worker) signs in with GitHub's own

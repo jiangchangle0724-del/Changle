@@ -145,6 +145,10 @@ export class Stage {
   private notch = 0;
   /** 正在玩（不是大厅、倒数、回放）：好一会儿没往前走就指路（wayfind.ts）。 */
   guide = false;
+  /** 几秒没往前走了：正在指路（下一盏灯也不在画面里）才算，不然是 0。 */
+  get stalled(): number {
+    return this.wayfind.alpha > 0.5 ? this.wayfind.idle : 0;
+  }
   /** 这部手机是第几个人；电视（大家一起看）是 -1。 */
   private meNow = -1;
   /** 镜头往摇杆推的方向多看多少（世界像素，慢慢跟）。 */

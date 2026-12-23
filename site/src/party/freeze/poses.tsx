@@ -8,7 +8,7 @@
 /** A limb: the upper bone's direction, then the lower one's. 0 is straight down, 90 points to the
  *  viewer's right, 180 straight up, -90 to the left. */
 type Limb = [number, number];
-type Shape = { la: Limb; ra: Limb; ll: Limb; rl: Limb; /** hips lower (a squat) */ drop?: number; /** body leans right (+) or left */ lean?: number; /** a phone in the right hand */ phone?: boolean };
+type Shape = { la: Limb; ra: Limb; ll: Limb; rl: Limb; /** hips lower (a squat) */ drop?: number; /** body leans right (+) or left */ lean?: number; /** a phone in the right hand */ phone?: boolean; /** arms this much longer than usual, to meet over a head */ reach?: number };
 
 export type PoseDef = { id: string; zh: string; en: string; shape: Shape };
 
@@ -20,7 +20,7 @@ export const POSES: PoseDef[] = [
   { id: "scarecrow", zh: "稻草人", en: "Scarecrow", shape: { la: [-92, -22], ra: [92, 22], ll: [-3, -2], rl: [3, 2] } },
   { id: "selfie", zh: "自拍", en: "Selfie", shape: { la: [-30, 168], ra: [128, 142], ll: [-6, -4], rl: [12, -10], phone: true } },
   { id: "strongman", zh: "大力士", en: "Strongman", shape: { la: [-96, 156], ra: [96, -156], ll: [-30, -8], rl: [30, 8], drop: 6 } },
-  { id: "ballet", zh: "芭蕾", en: "Ballerina", shape: { la: [-166, 148], ra: [166, -148], ll: [0, 0], rl: [52, -50] } },
+  { id: "ballet", zh: "芭蕾", en: "Ballerina", shape: { la: [-140, 142], ra: [140, -142], ll: [0, 0], rl: [52, -50], reach: 1.32 } },
   { id: "luckycat", zh: "招财猫", en: "Lucky cat", shape: { la: [-20, 80], ra: [96, 178], ll: [-4, -3], rl: [4, 3] } },
   { id: "horse", zh: "扎马步", en: "Horse stance", shape: { la: [-90, -90], ra: [28, -80], ll: [-62, -6], rl: [62, 6], drop: 12 } },
   { id: "teapot", zh: "小茶壶", en: "Teapot", shape: { la: [-46, 64], ra: [102, 140], ll: [-5, -3], rl: [5, 3], lean: -8 } },
@@ -55,8 +55,9 @@ function jointsOf(s: Shape) {
     const mid = at(from, a, l1);
     return { mid, end: at(mid, b, l2) };
   };
-  const la = limb(shL, s.la, 18, 17);
-  const ra = limb(shR, s.ra, 18, 17);
+  const long = s.reach ?? 1;
+  const la = limb(shL, s.la, 18 * long, 17 * long);
+  const ra = limb(shR, s.ra, 18 * long, 17 * long);
   const ll = limb(hipL, s.ll, 21, 21);
   const rl = limb(hipR, s.rl, 21, 21);
   const lines: [number, number][][] = [

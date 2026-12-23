@@ -17,9 +17,9 @@ const canShare = (): boolean => typeof navigator.share === "function" && !inWeCh
 /**
  * `write`: the words, with the link as it is to be passed on. `whole`: the words are what's to be
  * passed on, so the phone's share sheet gets them, not the link alone. `lead`: a line under the
- * title. `onPicture` and `onQr` open those sheets instead.
+ * title. `onPicture` (where there's a picture of it) and `onQr` open those sheets instead.
  */
-export function ShareSheet({ title, lead, name, link, write, whole = false, onPicture, onQr, onClose }: { title: string; lead?: string; name: string; link: string; write: (tone: Tone, lang: Lang, pick: number) => string; whole?: boolean; onPicture: () => void; onQr: () => void; onClose: () => void }) {
+export function ShareSheet({ title, lead, name, link, write, whole = false, onPicture, onQr, onClose }: { title: string; lead?: string; name: string; link: string; write: (tone: Tone, lang: Lang, pick: number) => string; whole?: boolean; onPicture?: () => void; onQr: () => void; onClose: () => void }) {
   useLang();
   const words = useWords(write);
   const [copied, setCopied] = useState<"words" | "link" | "failed" | null>(null);
@@ -87,10 +87,12 @@ export function ShareSheet({ title, lead, name, link, write, whole = false, onPi
           {copied === (byPhone ? "words" : "link") ? <IconCheck size={24} /> : byPhone ? <IconCopy size={24} /> : <Link size={24} strokeWidth={2} aria-hidden="true" focusable="false" />}
           <span aria-live="polite">{copied === (byPhone ? "words" : "link") ? t("copied") : t(byPhone ? "copyWords" : "copyLink")}</span>
         </button>
-        <button type="button" class="tile" onClick={onPicture}>
-          <IconPicture size={24} />
-          {t("shareAsPicture")}
-        </button>
+        {onPicture && (
+          <button type="button" class="tile" onClick={onPicture}>
+            <IconPicture size={24} />
+            {t("shareAsPicture")}
+          </button>
+        )}
         <button type="button" class="tile" onClick={onQr}>
           <IconQr size={24} />
           {t("shareAsQr")}

@@ -144,6 +144,10 @@
 .cny .nye-days span {
   font-size: var(--text-lg);
 }
+/* (on the evening itself the hours stand between the two strings) */
+.cny .nye-clock[data-near] .nye-hms {
+  font-size: clamp(30px, 9.8vw, 60px);
+}
 /* the four words stay on one line */
 .cny .nye-year {
   font-size: clamp(60px, 20.5vw, 150px);
