@@ -466,7 +466,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   };
   /** 算账, with everyone who was there; and into the ledger, once there is one. Both are another page. */
   const splitBill = () => (!canLeave() ? say("billOffline") : !coming ? comeOrName({ bill: true }) : bill.start(g.me!.id) || say("failed"));
-  const openBook = (view?: "settle") => (canLeave() ? void bill.open(view).catch(() => say("failed")) : say("billOffline"));
+  const openBook = (view?: "settle" | "add") => (canLeave() ? void bill.open(view).catch(() => say("failed")) : say("billOffline"));
   /** the link that goes along: this one's own, unless its ticket can't let everyone in to the bill */
   const sending = (what: string) => (what === "bill" && bill.slip?.invite) || link;
   /** the bill is what the group is told, from when there is one until everyone has paid */

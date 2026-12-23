@@ -366,6 +366,9 @@ the dish is smaller on a small phone, so that the slip and the main button are b
    whoever is owed, 再约一次 once it is all square. The link sent is the gathering's, whose ticket lets each of them in;
    where the ticket can't let everyone in (somebody was added in 两清, or the host had filled in for them here), it is the
    ledger's own invitation. Whoever isn't in it is told whom to ask for that.
+5. Dinner, then karaoke, then the taxi: whoever paid for the next one taps 再记一笔 on their own ticket. 两清 opens on
+   记一笔 alone, as them, on the day it was, and comes back here (`view: "add"`), where the new total shows itself
+   (`cameTo`), as it does on a ticket that lies open. The slip itself opens the ledger.
 
 A ledger that can't be opened any more (deleted, or its owner changed the key) is said to be so, and 算账 starts another
 in its place. Without a signal the button says so and stays, except on a phone that has 两清 already, where the whole site

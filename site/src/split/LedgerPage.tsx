@@ -32,6 +32,7 @@ import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type 
 import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
+import { OneMore } from "./FromTable";
 import { balanceLabel } from "./glance";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
@@ -59,7 +60,7 @@ import { SwipeRow } from "./SwipeRow";
 import { useSpoken } from "./spoken";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
-import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
+import { dismissLost, iAm, joinLedger, record, useSync, watch, type Joined } from "./syncing";
 import { seatHere, seatTaken } from "./table";
 import { takeBeside } from "./tables";
 import { matches, SEARCH_FROM } from "./search";
@@ -124,7 +125,9 @@ export function LedgerPage({ id }: { id: string }) {
   }, [id, lang, toast]);
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
-  const [view, setView] = useState<View>(seat?.view ?? "list");
+  const [view, setView] = useState<View>(seat?.view === "settle" ? "settle" : "list");
+  /** 再记一笔, tapped on the ticket: 记一笔 and nothing else, then the ticket again (FromTable.tsx) */
+  const [more, setMore] = useState(seat?.view === "add");
   const graphPage = useRef({});
   // which side the view on show came in from (the tab's side), for its way in; none at first
   const was = useRef(view);
@@ -181,8 +184,14 @@ export function LedgerPage({ id }: { id: string }) {
   // Where each view was left (T3 report, S1): back from 记一笔, 回顾 or 几张小票, which take the whole
   // screen, and back on a view from the other, the page is where it was, not wherever a shorter page
   // left it. (An expense just recorded then comes into sight from there: ExpenseList's landing.)
-  const covered = !!entry || reviewing || !!receipts;
-  const choosing = !!ledger && asking && !mine(ledger, me);
+  const adding = more && !!ledger && ledger.locked === undefined;
+  const covered = adding || !!entry || reviewing || !!receipts;
+  // (a phone that had the ledger already and never said whose it is: the ticket knows)
+  const seated = ledger && !mine(ledger, me) ? mine(ledger, seat?.me) : undefined;
+  useEffect(() => {
+    if (seated) iAm(id, seated);
+  }, [id, seated]);
+  const choosing = !!ledger && asking && !mine(ledger, me) && !seated;
   const left = useRef<Record<View, number>>({ list: 0, settle: 0 });
   // (the browser's own putting back of the page, as the entry 记一笔 made in the history comes off,
   // would undo an expense just recorded coming into sight: while a ledger is open, it says itself)
@@ -266,6 +275,20 @@ export function LedgerPage({ id }: { id: string }) {
         <Bar lang={lang} onBack={toList} title={ledger.name} />
         <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />
       </div>
+    );
+
+  if (adding)
+    return (
+      <OneMore
+        ledger={ledger}
+        me={me}
+        day={seat?.day}
+        lang={lang}
+        onStay={(saved) => {
+          setMore(false);
+          if (saved) setLanded([saved]);
+        }}
+      />
     );
 
   if (receipts)

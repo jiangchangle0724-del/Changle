@@ -413,6 +413,7 @@ const STRINGS = {
   billStartMany: { zh: "一个账本最多 {n} 个人，先带前 {n} 个", en: "A ledger takes {n} people. The first {n} come along." },
   billOffline: { zh: "没有信号，连上网再算", en: "No signal. Try again once you're online." },
   billOpen: { zh: "进账本", en: "Open ledger" },
+  billMore: { zh: "再记一笔", en: "Add another" },
   billTotal: { zh: "一共", en: "Total" },
   billNone: { zh: "还没记账", en: "Nothing recorded yet" },
   billPay: { zh: "你该给{name}", en: "You owe {name}" },
