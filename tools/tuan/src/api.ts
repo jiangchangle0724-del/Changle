@@ -422,6 +422,8 @@ export interface BookingPage extends VisitSaid {
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come, how long the place is kept for someone late (minutes), and what people should know */
   address: string;
+  /** 门牌 (T111): where exactly, once it's confirmed and until it's over; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
   hold: number;
   words: string;
   /** may still be changed or cancelled by the one who made it: until it starts */
@@ -446,13 +448,17 @@ export interface MyBookingsPage {
   now: number;
 }
 
+/** 门牌 (T111), beside a plan among its shop's own settings, and nowhere else: undefined, sent by a page from before it was asked, leaves what's kept. */
+export interface Door {
+  door?: string;
+}
 /** The shop's own page of its plan (GET, POST /tuan/api/my/shops/<slug>/booking); null: it never made one. */
 export interface BookingSetup {
   name: string;
   kind: ShopKind;
   /** false while the shop waits for the site's owner: it can be set up, and nobody finds it yet */
   live: boolean;
-  plan: BookingPlan | null;
+  plan: (BookingPlan & Door) | null;
   /** bookings still to come: said before it's turned off */
   coming: number;
 }
@@ -546,6 +552,8 @@ export interface CustomPage extends VisitSaid {
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come for it, and what people should know */
   place: string;
+  /** 门牌 (T111): where exactly, once it's agreed and until they have it; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
   words: string;
   now: number;
 }
@@ -572,7 +580,7 @@ export interface CustomSetup {
   live: boolean;
   look: Pick<ShopLook, "color" | "logo">;
   demo: boolean;
-  plan: CustomPlan | null;
+  plan: (CustomPlan & Door) | null;
   /** pictures the shop has already, to show its work with: its goods', the newest first */
   photos: string[];
   /** how many aren't over yet: said before it's turned off */
@@ -1154,6 +1162,8 @@ export interface OrderPage {
     logo?: string | null;
   };
   point: PickupPoint | null;
+  /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
@@ -1390,7 +1400,8 @@ export interface MyOfferDoc {
   shop: Pick<Shop, "slug" | "name" | "kind" | "status"> & { tax?: ShopTax };
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean; pack?: string })[];
-  points: (PickupPoint & { used: boolean })[];
+  /** `door`: 门牌 (T111), what only the ticket of a confirmed order says */
+  points: (PickupPoint & { used: boolean; door: string })[];
   rules: (DeliveryRule & { used: boolean })[];
   /** 满减 and codes, and how many orders that stand have each code */
   deals: Deal[];

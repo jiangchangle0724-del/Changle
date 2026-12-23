@@ -51,8 +51,9 @@ export async function planOf(db: D1Database, shopId: string): Promise<BookingPla
   return bookingPlanIn((await db.prepare("SELECT booking FROM shops WHERE id = ?").bind(shopId).first<Row>())?.booking);
 }
 
-export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan): Promise<void> {
-  await db.prepare("UPDATE shops SET booking = ? WHERE id = ?").bind(JSON.stringify(plan), shopId).run();
+/** (`door`: 门牌, T111, kept beside the plan; the plan says only that there's one.) */
+export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan, door: string): Promise<void> {
+  await db.prepare("UPDATE shops SET booking = ?, booking_door = ? WHERE id = ?").bind(JSON.stringify({ ...plan, exact: door ? true : undefined }), door, shopId).run();
 }
 
 /** Every booking at a shop whose time touches this stretch, or that's in use now however long ago it began; `asking`: and those that wait for the shop's word and end after it. The soonest first. */

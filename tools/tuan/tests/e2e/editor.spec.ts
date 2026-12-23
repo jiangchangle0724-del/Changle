@@ -2026,7 +2026,7 @@ test.describe("T44 · two editors", () => {
     const doc: MyOfferDoc = {
       ...book, now, uses: {}, revision: 0,
       items: [unused({ ...book.items[0], name: "薄荷叶", price: 400 }), unused(book.items[1])],
-      points: book.points.map(unused), rules: book.rules.map(unused),
+      points: book.points.map((point) => ({ ...unused(point), door: "" })), rules: book.rules.map(unused),
     };
     const edit = `/tuan/my/t/${book.offer.id}/edit`;
     for (const page of [one, two]) {

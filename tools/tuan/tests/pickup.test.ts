@@ -8,8 +8,8 @@ const now = Date.UTC(2026, 11, 22, 20, 0);
 
 describe("怎么去", () => {
   it("knows a street address from a word about where it is", () => {
-    for (const address of ["8 Example Rd, Richmond", "123 Example St\nBurnaby", "#120-4400 Example Way, Richmond（后门）", "1055 W Example St", "列治文 8888 Example Crescent 一楼", "V5H 4N2"]) expect(isAddress(address), address).toBe(true);
-    for (const word of ["", "下单后发具体门牌", "铁道镇附近", "3 号楼楼下", "周五 5 pm 以后", "Metrotown 一楼", "买满 $5 off"]) expect(isAddress(word), word).toBe(false);
+    for (const address of ["8 Example Rd, Richmond", "123 Example St\nBurnaby", "#120-4400 Example Way, Richmond（后门）", "1055 W Example St", "123 E 8th Ave, Vancouver", "4567 W 10th", "2345 41st Ave", "15850 26 Ave, Surrey", "8888 No. 3 Rd, Richmond", "列治文 8888 Example Crescent 一楼", "V5H 4N2"]) expect(isAddress(address), address).toBe(true);
+    for (const word of ["", "下单后发具体门牌", "铁道镇附近", "3 号楼楼下", "周五 5 pm 以后", "Metrotown 一楼", "买满 $5 off", "5 minutes from the SkyTrain", "3 blocks from Metrotown", "24 hours", "Fort Langley 往南开车 5 分钟"]) expect(isAddress(word), word).toBe(false);
   });
 
   it("opens the map with the whole of it, its lines in one", () => {

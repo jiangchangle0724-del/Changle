@@ -1389,6 +1389,14 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   `GET /tuan/api/shops/<slug>/pickup.ics`): an order's booked time, or the day something made to order is for, never
   whose it is; and 怎么去, the map with its place on it, where that's a street address (`isAddress` in
   `src/engine/place.ts`) and not a word like 「定了发你」. All of them come from one maker (`src/engine/ics.ts`).
+- **门牌** (T111): a home kitchen or a home studio needn't have its address on its page. Beside a pickup point's address,
+  定制's and 预约's, which everybody reads (a rough area will do), there's its 具体门牌 (`DoorField`), told only on the
+  ticket of whoever the shop said yes to: an order once it's confirmed, something made to order once it's agreed, a booking
+  once it's theirs; until then the ticket says that it comes, and once it's picked up, over, or `DOOR_DAYS` past its time
+  it's gone again (`doorSaid` in `src/server/worker.ts`). It has columns of its own (`migrations/0079_doors.sql`), read by
+  `pointDoors`, `pointDoorOf` and `shopDoorOf` alone: what everybody reads of a point or a plan says at most that there's
+  one (`exact`). It's never in a calendar file, a push, a poster, the search or what's sent to be translated
+  (`tests/door.test.ts` looks for it in all that anybody can read). The example shops have made-up ones.
 - **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
 
 ## 收款对账

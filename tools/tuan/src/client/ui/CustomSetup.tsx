@@ -6,7 +6,7 @@ import "../i18n-custom";
 import "../i18n-make";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { CustomSetup as Setup } from "../../api";
+import type { CustomSetup as Setup, Door } from "../../api";
 import { BASE } from "../../base";
 import type { ShopKind } from "../../engine/types";
 import { ASK_KINDS, CUSTOM_ASKS_MAX, CUSTOM_CHOICES_MAX, CUSTOM_KINDS_MAX, CUSTOM_MOST_MAX, CUSTOM_NOTE_MAX, CUSTOM_PHOTOS_MAX, CUSTOM_PRESETS, PRESET_NUMBERS, readCustomPlan, type AskKind, type CustomAsk, type CustomKind, type CustomPlan, type CustomPlanError, type CustomPreset } from "../../engine/custom";
@@ -19,6 +19,7 @@ import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
 import { IconCheck, IconClose, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { fromText, IconMade } from "./CustomCard";
+import { DoorField } from "./DoorField";
 import { tick as felt } from "./haptic";
 import { IconEye } from "./icons-my";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
@@ -125,7 +126,7 @@ export function CustomSetup({ slug }: { slug: string }) {
   useTitle(t("csTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/custom`, () => getCustomSetup(slug));
   // (what's typed stays while the page is read again; what the shop has already is where it starts)
-  const edits = useEdits<CustomPlan>(`${slug}.custom`, page?.plan);
+  const edits = useEdits<Plan>(`${slug}.custom`, page?.plan);
   const plan = edits.now;
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
@@ -199,13 +200,16 @@ function Pick({ name, label, value, options, onChange }: { name: string; label: 
   );
 }
 
-function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string; page: Setup; plan: CustomPlan; edits: ReturnType<typeof useEdits<CustomPlan>>; onSaved: (saved: Setup) => void; onPhoto: (id: string) => void; say: (text: string) => void }) {
+/** A plan as its shop sets it: with its 门牌 (T111), which nobody else's copy has. */
+type Plan = CustomPlan & Door;
+
+function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string; page: Setup; plan: Plan; edits: ReturnType<typeof useEdits<Plan>>; onSaved: (saved: Setup) => void; onPhoto: (id: string) => void; say: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
   const fresh = page.plan === null;
-  const set = (next: Partial<CustomPlan>) => {
+  const set = (next: Partial<Plan>) => {
     setWrong(null);
     edits.set({ ...plan, ...next });
   };
@@ -221,7 +225,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
     setBusy(true);
     setWrong(null);
     try {
-      onSaved(await saveCustomSetup(slug, read));
+      onSaved(await saveCustomSetup(slug, { ...read, door: plan.door?.trim() }));
       if (!fresh || !read.on) say(t(read.on ? "czSaved" : "czSavedOff"));
       if (fresh) scrollTo({ top: 0 });
       setBusy(false);
@@ -376,6 +380,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
             <input type="text" name="address" maxLength={120} autocomplete="street-address" placeholder={t("czAddressHint")} value={plan.address} onInput={(event) => set({ address: event.currentTarget.value })} />
           </label>
         )}
+        {plan.pickup && <DoorField door={plan.door ?? ""} onDoor={(door) => set({ door })} />}
         <Pick name="deposit" label={t("czDeposit")} value={plan.deposit} options={[0, 20, 30, 50, 100].map((value) => ({ value, words: value === 0 ? t("czDepositNone") : value === 100 ? t("csDepositAll") : `${value}%` }))} onChange={(deposit) => set({ deposit })} />
         <label class="field">
           <span class="field-label">{t("czSay")}</span>

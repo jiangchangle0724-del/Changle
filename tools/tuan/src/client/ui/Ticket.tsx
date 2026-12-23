@@ -7,12 +7,12 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { MineCard, OrderPage } from "../../api";
 import { BASE } from "../../base";
-import { isAddress, mapUrl } from "../../engine/place";
+import { mapUrl, whereTo } from "../../engine/place";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
-import { dayText, inWeChat, pickupStage, slotDayWords, t } from "../i18n";
-import { brandStyle, Copyable, IconCalendar, IconNext, IconPin, initial, Lines, money } from "./common";
+import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
+import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -85,6 +85,7 @@ export function Ticket({ page, fresh, children }: { page: OrderPage; fresh: bool
               {address && <Lines text={address} class="ticket-address" />}
             </div>
           </div>
+          <Door door={page.door} place={whereTo(page.door, point?.address)} soon="doorSoon" />
           {toShow && offer.arrived?.note && <Lines text={offer.arrived.note} class="ticket-note" />}
           {order.track && (
             <div class="ticket-track fact">
@@ -118,14 +119,46 @@ export function Ticket({ page, fresh, children }: { page: OrderPage; fresh: bool
   );
 }
 
+/** The map with a place on it, in the phone's map app or the browser. */
+const Directions = ({ place, small }: { place: string; small?: boolean }) => (
+  <a class={small ? "btn btn-quiet btn-sm" : "btn btn-quiet"} href={mapUrl(place)} target="_blank" rel="noopener noreferrer">
+    <IconPin size={18} />
+    {t("directions")}
+  </a>
+);
+
+/**
+ * 门牌 (T111), on a ticket: where exactly, for whoever the shop said yes to, to copy or to go to; until it has, that it
+ * comes (`soon`). Nothing where the shop gave none, or it's over.
+ */
+export function Door({ door, place, soon }: { door: string | undefined; /** what a map can be asked for, or "" */ place: string; soon: Key }) {
+  if (door === undefined) return null;
+  if (!door)
+    return (
+      <p class="ticket-door ticket-door-soon">
+        <IconPin size={16} />
+        {t(soon)}
+      </p>
+    );
+  return (
+    <div class="ticket-door fact">
+      <h3>{t("doorLabel")}</h3>
+      <Lines text={door} />
+      <div class="ticket-door-acts">
+        <CopyButton text={door} label={t("doorCopy")} short />
+        {place && <Directions place={place} small />}
+      </div>
+    </div>
+  );
+}
+
 /**
  * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
  * phone's calendar (WeChat's own browser can't take a calendar file). Neither: nothing.
  */
-export function ThereAndThen({ address, ics }: { address: string; ics: string | null }) {
-  const there = isAddress(address);
+export function ThereAndThen({ place, ics }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null }) {
   const then = ics !== null && !inWeChat();
-  if (!there && !then) return null;
+  if (!place && !then) return null;
   return (
     <div class="book-acts">
       {then && (
@@ -134,12 +167,7 @@ export function ThereAndThen({ address, ics }: { address: string; ics: string | 
           {t("opensCalendar")}
         </a>
       )}
-      {there && (
-        <a class="btn btn-quiet" href={mapUrl(address)} target="_blank" rel="noopener noreferrer">
-          <IconPin size={18} />
-          {t("directions")}
-        </a>
-      )}
+      {place && <Directions place={place} />}
     </div>
   );
 }

@@ -182,13 +182,29 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   };
 }
 
+// 门牌 (T111): where exactly. Read by these alone, and never with a point's or a plan's other parts: nothing that's shown to
+// everybody can bring it along.
+/** Every point's of a group buy, for its merchant to read and change. */
+export async function pointDoors(db: D1Database, offerId: string): Promise<Map<string, string>> {
+  const { results } = await db.prepare("SELECT id, door FROM pickup_points WHERE offer_id = ?").bind(offerId).all<Row>();
+  return new Map(results.map((row) => [text(row.id), text(row.door)]));
+}
+/** One point's, for the ticket of an order that's picked up there. */
+export async function pointDoorOf(db: D1Database, pickupId: string): Promise<string> {
+  return text((await db.prepare("SELECT door FROM pickup_points WHERE id = ?").bind(pickupId).first<Row>())?.door);
+}
+/** Where exactly a shop hands over what it makes to order, or has people come: its settings', and the ticket's of whoever it said yes to. */
+export async function shopDoorOf(db: D1Database, shopId: string, what: "custom" | "booking"): Promise<string> {
+  return text((await db.prepare(`SELECT ${what}_door AS door FROM shops WHERE id = ?`).bind(shopId).first<Row>())?.door);
+}
 /** The address of one of a shop's pickup points ("": none, or not its). */
 export async function pointAddress(db: D1Database, shopId: string, point: string): Promise<string> {
   return text((await db.prepare("SELECT p.address FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE p.id = ? AND f.shop_id = ?").bind(point, shopId).first<Row>())?.address);
 }
-const POINTS_SQL = "SELECT id, name, address, hours, area FROM pickup_points WHERE offer_id = ? ORDER BY pos";
+// (of its 门牌, only whether there's one)
+const POINTS_SQL = "SELECT id, name, address, hours, area, door != '' AS exact FROM pickup_points WHERE offer_id = ? ORDER BY pos";
 const RULES_SQL = "SELECT id, kind, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos";
-const pointOf = (r: Row): PickupPoint => ({ ...(r.area ? { area: text(r.area) } : {}), id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) });
+const pointOf = (r: Row): PickupPoint => ({ ...(r.area ? { area: text(r.area) } : {}), id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours), ...(r.exact ? { exact: true } : {}) });
 const ruleOf = (r: Row): DeliveryRule => ({ id: text(r.id), kind: r.kind === "post" ? "post" : "area", label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) });
 
 /**
@@ -2369,7 +2385,7 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
         )
         .bind(id, withIds(offer.items.map(storedItem)), now),
       db
-        .prepare("INSERT INTO pickup_points (id, offer_id, pos, name, address, hours, area) SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.address'), json_extract(j.value, '$.hours'), json_extract(j.value, '$.area') FROM json_each(?2) AS j")
+        .prepare("INSERT INTO pickup_points (id, offer_id, pos, name, address, hours, area, door) SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.address'), json_extract(j.value, '$.hours'), json_extract(j.value, '$.area'), COALESCE(json_extract(j.value, '$.door'), '') FROM json_each(?2) AS j")
         .bind(id, withIds(offer.points)),
       db
         .prepare(
@@ -2440,9 +2456,9 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
         .bind(offerId, withIds(edit.items.map(storedItem)), now),
       db
         .prepare(
-          `INSERT INTO pickup_points (id, offer_id, pos, name, address, hours, area)
-           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.address'), json_extract(j.value, '$.hours'), json_extract(j.value, '$.area') FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, name = excluded.name, address = excluded.address, hours = excluded.hours, area = excluded.area WHERE pickup_points.offer_id = ?1`,
+          `INSERT INTO pickup_points (id, offer_id, pos, name, address, hours, area, door)
+           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.address'), json_extract(j.value, '$.hours'), json_extract(j.value, '$.area'), COALESCE(json_extract(j.value, '$.door'), '') FROM json_each(?2) AS j WHERE true
+           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, name = excluded.name, address = excluded.address, hours = excluded.hours, area = excluded.area, door = excluded.door WHERE pickup_points.offer_id = ?1`,
         )
         .bind(offerId, withIds(edit.points)),
       db

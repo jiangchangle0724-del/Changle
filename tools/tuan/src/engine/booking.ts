@@ -94,6 +94,8 @@ export interface BookingPlan {
   billLeast?: number;
   /** where to come: a street address, or "" */
   address: string;
+  /** 门牌 (T111): where exactly is told on the ticket, once the booking is confirmed */
+  exact?: true;
   /** what people should know before they come */
   note: string;
 }
@@ -178,7 +180,7 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
   if (raw.line !== undefined && typeof raw.line !== "boolean") return "bad";
   const [billStep, billLeast] = [raw.billStep ?? 1, raw.billLeast ?? 0];
   if (!(BILL_STEPS as readonly unknown[]).includes(billStep) || !(BILL_LEASTS as readonly unknown[]).includes(billLeast)) return "bad";
-  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", ...(raw.exact === true ? { exact: true as const } : {}), note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
 }
 
 /** 分时段价格 (T90) as they're sent, or kept; null where they don't hold. */

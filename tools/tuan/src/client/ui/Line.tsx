@@ -11,7 +11,7 @@ import { BASE } from "../../base";
 import { openAt } from "../../engine/booking";
 import { lineOpen } from "../../engine/line";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
-import { mapUrl } from "../../engine/place";
+import { mapUrl, whereTo } from "../../engine/place";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, booted, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
@@ -504,7 +504,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
               </a>
             )}
             {page.address && (
-              <a class="btn btn-quiet" href={mapUrl(page.address)} target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-quiet" href={mapUrl(whereTo(page.address) || page.address)} target="_blank" rel="noopener noreferrer">
                 <IconPin size={18} />
                 {t("directions")}
               </a>

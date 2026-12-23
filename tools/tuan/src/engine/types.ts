@@ -142,6 +142,8 @@ export interface PickupPoint {
   name: string;
   address: string;
   hours: string;
+  /** 门牌 (T111): where exactly is told on the ticket, once the shop has confirmed the order */
+  exact?: true;
 }
 
 /** How a delivery goes: brought to the door in an area, or mailed (a whole address, with its postal code). */

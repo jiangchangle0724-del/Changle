@@ -368,6 +368,7 @@ export const BOOK_STRINGS = {
   bsGapNone: { zh: "不用空", en: "No gap" },
   bsSay: { zh: "告诉客人", en: "Tell customers" },
   bsAddress: { zh: "地址", en: "Address" },
+  bsDoorOpen: { zh: "现在有空位就直接约好，所以约上的人马上看得到门牌。想先看看是谁，把上面的「谁约了要先问我」改成每一个都问。", en: "Bookings are confirmed at once now, so whoever books sees it right away. To see who it is first, choose to be asked about each one above." },
   bsAddressHint: { zh: "预约票上会有，点一下就能导航", en: "On their ticket, with directions" },
   bsNote: { zh: "来之前要知道的", en: "Good to know before coming" },
   bsNoteHint: { zh: "比如：门口能停车，自带球杆也行", en: "Parking at the door, bring your own cue" },

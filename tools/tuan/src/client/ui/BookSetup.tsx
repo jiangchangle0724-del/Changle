@@ -5,7 +5,7 @@
 import "../i18n-book";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { BookingSetup } from "../../api";
+import type { BookingSetup, Door } from "../../api";
 import { BASE } from "../../base";
 import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
@@ -17,6 +17,7 @@ import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
 import { BRAND_TOKENS, IconCalendar, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { IconFloor } from "./Desk";
+import { DoorField } from "./DoorField";
 import { tick as felt } from "./haptic";
 import { IconEye } from "./icons-my";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
@@ -148,7 +149,7 @@ export function BookSetup({ slug }: { slug: string }) {
   useTitle(t("bsTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/booking`, () => getBookSetup(slug));
   // (what's typed stays while the page is read again; what the shop has already is where it starts)
-  const edits = useEdits<BookingPlan>(`${slug}.booking`, page?.plan);
+  const edits = useEdits<Plan>(`${slug}.booking`, page?.plan);
   const plan = edits.now;
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
@@ -237,7 +238,10 @@ function Pick({ name, label, value, options, hint, onChange }: { name: string; l
   );
 }
 
-function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: BookingSetup; plan: BookingPlan; edits: ReturnType<typeof useEdits<BookingPlan>>; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
+/** A plan as its shop sets it: with its 门牌 (T111), which nobody else's copy has. */
+type Plan = BookingPlan & Door;
+
+function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: BookingSetup; plan: Plan; edits: ReturnType<typeof useEdits<Plan>>; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -245,7 +249,7 @@ function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: 
   const [sign, setSign] = useState(() => new URLSearchParams(location.search).has("sign"));
   const [opened, setOpened] = useState(false);
   const fresh = page.plan === null;
-  const set = (next: Partial<BookingPlan>) => {
+  const set = (next: Partial<Plan>) => {
     setWrong(null);
     edits.set({ ...plan, ...next });
   };
@@ -267,7 +271,7 @@ function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: 
     setBusy(true);
     setWrong(null);
     try {
-      onSaved(await saveBookSetup(slug, read));
+      onSaved(await saveBookSetup(slug, { ...read, door: plan.door?.trim() }));
       if (!fresh || !read.on) say(t(read.on ? "bsSaved" : "bsSavedOff"));
       if (fresh) scrollTo({ top: 0 });
       setBusy(false);
@@ -436,6 +440,9 @@ function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: 
           <span class="field-label">{t("bsAddress")}</span>
           <input type="text" name="address" maxLength={120} autocomplete="street-address" placeholder={t("bsAddressHint")} value={plan.address} onInput={(event) => set({ address: event.currentTarget.value })} />
         </label>
+        <DoorField door={plan.door ?? ""} onDoor={(door) => set({ door })}>
+          {plan.door && !plan.ask && <p class="hint">{t("bsDoorOpen")}</p>}
+        </DoorField>
         <label class="field">
           <span class="field-label">{t("bsNote")}</span>
           <textarea name="note" rows={3} maxLength={BOOKING_NOTE_MAX} placeholder={t("bsNoteHint")} value={plan.note} onInput={(event) => set({ note: event.currentTarget.value })} />

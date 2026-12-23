@@ -70,6 +70,7 @@ const GETS: [Key, () => VNode][] = [
 
 const FAQ: [Key, Key][] = [
   ["sellQCost", "sellACost"],
+  ["sellQHome", "sellAHome"],
   ["sellQApp", "sellAApp"],
   ["sellQPaid", "sellAPaid"],
   ["sellQWeb", "sellAWeb"],

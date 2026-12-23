@@ -166,6 +166,17 @@ test("every word a person reads is there in both languages", () => {
   assert.deepEqual(twice, [], "a word is in one of the lists, not two");
 });
 
+test("what a shop starts from is kept whole, in both languages: no ready-made name is longer than its field", () => {
+  // (the fields' own lengths: src/engine/custom.ts and booking.ts, kinds 24; a question and a choice of one, 30)
+  const setups = client("ui/CustomSetup.tsx") + client("ui/BookSetup.tsx");
+  const kinds = [...setups.matchAll(/\bkinds?: (?:\[([^\]]*)\]|"(\w+)")/g)].flatMap(([, many, one]) => (one ? [one] : [...many.matchAll(/"(\w+)"/g)].map(([, key]) => key))).filter((key) => /^(?:cz|bs)(?!Err)[A-Z]/.test(key));
+  const asks = [...setups.matchAll(/\{ name: "(\w+)", kind: "\w+", must: \w+(?:, choices: "(\w+)")? \}/g)].flatMap(([, name, choices]) => [name, choices].filter(Boolean));
+  assert.ok(kinds.length > 10 && asks.length > 15, `${kinds.length} kinds, ${asks.length} questions`);
+  const said = new Map(Object.values(words).flatMap(({ lines }) => lines.map((line) => /^\s+(\w+): \{ zh: "([^"]*)", en: "([^"]*)" \}/.exec(line)).filter(Boolean).map(([, key, zh, en]) => [key, { zh, en }])));
+  const long = [[kinds, 24], [asks, 30]].flatMap(([keys, most]) => keys.flatMap((key) => ["zh", "en"].flatMap((lang) => said.get(key)[lang].split(",").map((one) => one.trim()).filter((one) => [...one].length > most).map((one) => `${key} (${lang}): ${one}`))));
+  assert.deepEqual(long, []);
+});
+
 test("no line is left over: every one is asked for by a page", () => {
   // (that every line a page asks for exists is the type checker's job: t() takes only the keys of the two lists)
   const pages = [...uiFiles.map((name) => `ui/${name}`), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + Object.values(words).map(({ rest }) => rest).join("\n");

@@ -154,7 +154,7 @@ test.describe("12 · slow reviews", () => {
         const photos = page.locator(".detail-photo");
         await expect(photos.first()).toHaveAttribute("fetchpriority", "high");
         await expect(photos.last()).toHaveAttribute("loading", "lazy");
-      } else await expect(page.locator(".detail-initial")).toBeVisible();
+      } else await expect(page.locator(".detail-plain")).toBeVisible();
       if (count > 0) {
         await expect(meta).toHaveText(english ? `${count} reviews · 7 orders` : "2 条评价 · 已售 7 单");
         await meta.locator("a").click();

@@ -33,6 +33,7 @@ import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
+import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
@@ -98,6 +99,8 @@ interface PointDraft {
   used?: boolean;
   name: string;
   address: string;
+  /** 门牌 (T111): where exactly, told only on the ticket of an order that's confirmed */
+  door?: string;
   hours: string;
 }
 interface RuleDraft {
@@ -162,6 +165,16 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     slotPlan: doc.offer.slots ?? undefined,
   };
 }
+
+/** Nothing said, however it's written: left out, null, "" or none of them. */
+const unsaid = (value: unknown): boolean => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+/** All a draft says, whatever order its parts' fields came in: a sheet opened and closed again with nothing touched is no change. */
+const wordsOf = (draft: Draft | null): string =>
+  JSON.stringify(draft, (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, one]) => !unsaid(one)).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
 
 const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0 ||
   !!draft.opens || !!draft.slotsOn || !!draft.deals?.length || draft.roster !== "names";
@@ -743,8 +756,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   // 限时特价: its price, under the price, from a time to a later one not yet past, a month at most
   const selling = typed.salePrice.trim() !== "";
   const salePrice = selling ? cents(typed.salePrice) : null;
-  const saleFrom = fromField(typed.saleFrom);
-  const saleUntil = fromField(typed.saleUntil);
+  // (a field says a time to the minute: one still saying what was kept is that very time)
+  const [saleFrom, saleUntil] = ([["saleFrom", item?.sale?.from], ["saleUntil", item?.sale?.until]] as const).map(([field, was]) => (was !== undefined && toField(was) === typed[field] ? was : fromField(typed[field])));
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
   const stock = typed.stock.trim() ? readAmount(typed.stock) : null;
@@ -1203,6 +1216,7 @@ function PointFields({ typed, setTyped, focus, hoursFocus, invalid }: { typed: P
       <Field label={t("editAddress")}>
         <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
       </Field>
+      <DoorField door={typed.door ?? ""} onDoor={(door) => setTyped({ ...typed, door })} />
       <Field label={t("editHours")} hint={t("editHoursHint")}>
         <input type="text" name="point-hours" data-autofocus={hoursFocus ? "" : undefined} maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => setTyped({ ...typed, hours: event.currentTarget.value })} />
       </Field>
@@ -1214,7 +1228,7 @@ function PointSheet({ point, hoursFocus, onSave, onRemove, onClose }: { point: P
   const [typed, setTyped] = useState(point ?? emptyPoint);
   const [tried, setTried] = useState(false);
   const noName = !typed.name.trim();
-  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), hours: typed.hours.trim() }));
+  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), door: typed.door?.trim() ?? "", hours: typed.hours.trim() }));
   return (
     <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
       {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
@@ -1572,7 +1586,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const revision = useRef(0);
   /** (nowhere to pick up or bring to yet: that part starts open) */
   const bare = useRef(false);
-  const changed = useMemo(() => !fresh && draft !== null && draft !== first.current && JSON.stringify(draft) !== JSON.stringify(first.current), [draft]);
+  const changed = useMemo(() => !fresh && draft !== null && draft !== first.current && wordsOf(draft) !== wordsOf(first.current), [draft]);
   const [conflict, setConflict] = useState<{ current: MyOfferDoc; changes: string[]; open: boolean } | null>(null);
   useLayoutEffect(() => {
     if (offerId) {
@@ -1695,7 +1709,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       roster: draft.roster,
       open,
       items: draft.items.map(({ used: _used, sold: _sold, aiKey: _aiKey, ...item }) => item),
-      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), hours: point.hours.trim() })),
+      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), door: point.door?.trim(), hours: point.hours.trim() })),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
       slots,
@@ -1891,7 +1905,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             typed={draft.points[0] ?? emptyPoint}
             invalid={!!draft.points.length && !draft.points[0].name.trim()}
             setTyped={(point) => {
-              const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
+              const started = point.name.trim() || point.address.trim() || point.door?.trim() || point.hours.trim() || point.area;
               setDraft({ ...draft, points: started ? [point] : [] });
               setSaid(null);
             }}
@@ -1907,7 +1921,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <Rows
           list={draft.points}
           what={(point) => point.name}
-          more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
+          more={(point) => [point.hours, point.address, point.door && t("editDoorSet")].filter(Boolean).join(" · ")}
           empty={t("editNoPoints")}
           add={t("editAddPoint")}
           full={draft.points.length >= PLACES_MAX}

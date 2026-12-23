@@ -432,6 +432,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
+      exact={order.how === "pickup" && page.points.some((point) => point.id === order.pickupId && point.exact)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
@@ -1495,6 +1496,7 @@ function OrderCard({
   order,
   warning,
   place,
+  exact,
   post,
   repeat,
   joined,
@@ -1524,6 +1526,8 @@ function OrderCard({
   order: BookedOrder;
   warning?: string;
   place: string;
+  /** 门牌 (T111): where exactly it's picked up is told on its buyer's ticket, once it's confirmed */
+  exact: boolean;
   /** sent by post: handed over is sent */
   post: boolean;
   /** how many orders its buyer placed at this shop before it, still standing */
@@ -1635,6 +1639,7 @@ function OrderCard({
         </h3>
         {/* 预约时间: the time the buyer booked */}
         {order.point?.address && <Lines text={order.point.address} />}
+        {exact && !gone && order.pickedAt === null && (order.status === "new" || detail || whole) && <p class="hint">{t(order.status === "new" ? "doorNotYet" : "doorTold")}</p>}
         {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
         {slot && (
           <p class="order-slot">

@@ -161,7 +161,7 @@ export const MAKE_STRINGS = {
   czCakeTaste: { zh: "口味", en: "Flavour" },
   czCakeTastes: { zh: "草莓,芒果,巧克力,抹茶,伯爵茶", en: "Strawberry,Mango,Chocolate,Matcha,Earl Grey" },
   czCakeSay: { zh: "蛋糕上写什么", en: "What to write on it" },
-  czAvoid: { zh: "忌口和过敏", en: "Allergies, or anything to avoid" },
+  czAvoid: { zh: "忌口和过敏", en: "Allergies or foods to avoid" },
   czFlowers: { zh: "花艺", en: "Flowers" },
   czFlowersKind: { zh: "定制花束", en: "Custom bouquet" },
   czFlowersFor: { zh: "什么场合", en: "What it's for" },

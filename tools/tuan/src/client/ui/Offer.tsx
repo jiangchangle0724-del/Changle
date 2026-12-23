@@ -1742,6 +1742,7 @@ function Checkout({
             {singlePickup ? <span class="choice-what">
               <strong>{chosen}</strong>
               <span class="hint">{[point?.address, point?.hours].filter(Boolean).join(" · ")}</span>
+              {point?.exact && <span class="hint">{t("doorLater")}</span>}
             </span> : summary || points.map((point) => (
               <label key={point.id} class="choice">
                 <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
@@ -1749,6 +1750,7 @@ function Checkout({
                   <strong>{point.name}</strong>
                   {point.address && <span class="hint">{point.address}</span>}
                   {point.hours && <span class="hint">{point.hours}</span>}
+                  {point.exact && pickupId === point.id && <span class="hint">{t("doorLater")}</span>}
                 </span>
               </label>
             ))}

@@ -53,6 +53,8 @@ export const SELL_STRINGS = {
   sellFaqTitle: { zh: "常见问题", en: "Questions" },
   sellQCost: { zh: "开店要交钱吗？", en: "Does it cost anything?" },
   sellACost: { zh: "现在开店免费，订单也不抽成。以后也一样。", en: "Opening a shop and taking orders are free. We take no cut and won’t charge you for any extras without your consent." },
+  sellQHome: { zh: "我在家做，家里地址要公开吗？", en: "I work from home. Will my address be public?" },
+  sellAHome: { zh: "不用。店里写个大概位置就好。具体门牌只有你确认过的客人，才会在自己的票上看到。", en: "No. Your page can say just the area. Only someone you've said yes to sees the exact address, on their own ticket." },
   sellQApp: { zh: "顾客要下载 App 吗？", en: "Do buyers need an app?" },
   sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, RedNote or their phone's browser, and order." },
   sellQPaid: { zh: "钱怎么收？", en: "How do I get paid?" },

@@ -65,8 +65,9 @@ const customOf = (r: Row): KeptCustom => ({
 export async function customPlanOf(db: D1Database, shopId: string): Promise<CustomPlan | null> {
   return customPlanIn((await db.prepare("SELECT custom FROM shops WHERE id = ?").bind(shopId).first<Row>())?.custom);
 }
-export async function saveCustomPlan(db: D1Database, shopId: string, plan: CustomPlan): Promise<void> {
-  await db.prepare("UPDATE shops SET custom = ? WHERE id = ?").bind(JSON.stringify(plan), shopId).run();
+/** (`door`: 门牌, T111, kept beside the plan; the plan says only that there's one.) */
+export async function saveCustomPlan(db: D1Database, shopId: string, plan: CustomPlan, door: string): Promise<void> {
+  await db.prepare("UPDATE shops SET custom = ?, custom_door = ? WHERE id = ?").bind(JSON.stringify({ ...plan, exact: door ? true : undefined }), door, shopId).run();
 }
 
 /** How many a shop has agreed to make for each day from this one on. */
