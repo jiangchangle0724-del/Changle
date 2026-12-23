@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Hourglass, KeyRound, Pause, Play } from "lucide-react";
+import { ChevronRight, CreditCard, Hourglass, KeyRound, Pause, Play, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { TopBar } from "../components/TopBar";
 import { PageLoading } from "../games/GameLoading";
@@ -18,6 +18,7 @@ import { AdminEventsWithAi as AdminEvents } from "./AdminAi";
 import { AdminCopy } from "./AdminCopy";
 import { AdminDoors } from "./AdminDoors";
 import { AdminMembers } from "./AdminMembers";
+import { AdminOops } from "./AdminOops";
 import { AdminPeople, useRun, type Overview } from "./AdminPeople";
 import { AdminScenes } from "./AdminScenes";
 import { AdminLocked, AdminSecurity } from "./AdminSecurity";
@@ -138,6 +139,7 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
   const waits: { key: string; face: ReactNode; text: string; to: AdminDesk; at: string }[] = [
     ...(todo?.scenes ? [{ key: "scenes", face: <Art name="drama" />, text: zh ? `${todo.scenes} 个剧本等你审` : `${todo.scenes} ${todo.scenes === 1 ? "scene" : "scenes"} to read`, to: "content" as const, at: "adm-scenes" }] : []),
     ...(todo?.cards ? [{ key: "cards", face: <Art name="straightface" />, text: zh ? `${todo.cards} 张卡被玩家报了` : `${todo.cards} ${todo.cards === 1 ? "card" : "cards"} flagged by players`, to: "content" as const, at: "adm-cards" }] : []),
+    ...(todo?.oops ? [{ key: "oops", face: <TriangleAlert />, text: zh ? `有人的页面出错了，${todo.oops} 种` : `Pages broke for people, in ${todo.oops} ${todo.oops === 1 ? "way" : "ways"}`, to: "numbers" as const, at: "adm-oops" }] : []),
     ...(held ? [{ key: "held", face: <Hourglass />, text: zh ? `${held} 个账号等着删除或者换邮箱` : `${held} ${held === 1 ? "account" : "accounts"} waiting to go or to move`, to: "now" as const, at: "adm-waiting" }] : []),
     ...(todo?.unlocked ? [{ key: "lock", face: <KeyRound />, text: zh ? "后台还没上锁" : "No lock on the back office yet", to: "settings" as const, at: "adm-lock" }] : []),
     ...(todo && todo.pay !== "live" ? [{ key: "pay", face: <CreditCard />, text: todo.pay === "test" ? (zh ? "付款还在测试，别人买不了会员" : "Payments are in test mode: nobody can buy yet") : zh ? "付款还没接上，别人买不了会员" : "Payments aren't connected: nobody can buy yet", to: "members" as const, at: "adm-pay" }] : []),
@@ -220,6 +222,7 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
             {desk === "numbers" && (
               <>
                 <AdminEvents />
+                <AdminOops />
                 {!!o?.mails?.length && (
                   <p className="adm-none">
                     {zh ? "今天替各个工具发的信：" : "Mail sent for the tools today: "}

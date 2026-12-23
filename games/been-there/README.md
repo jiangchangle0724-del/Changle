@@ -141,7 +141,8 @@ from a folder. Files the page asks for carry a mark of their contents (`?v=…`,
 `src/client/base.ts`), and `dist/client/_headers` tells browsers to keep them for a month: a new build
 has new marks, so nobody is left with an old file. The name is drawn from the font by
 `python3 scripts/logo.py` (needs fonttools and brotli), the table's photographs by `scripts/photo.cjs`
-from the game itself. `tests/e2e/opening.spec.ts` holds the first page to its size and its picture.
+from the game itself, and by `scripts/share.cjs` from those the picture a sent link shows and the first
+page's tiny stand-ins. `tests/e2e/opening.spec.ts` holds the first page to its size and its picture.
 
 What people do is counted with the site's own counter (`src/client/count.ts`; AGENTS.md, "Counting what
 people do"): games started, joined, played again and shared, as daily totals. Never a name or an id.

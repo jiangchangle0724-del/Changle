@@ -233,7 +233,7 @@ export async function dresser(film: Film, { zh, paper, you = false }: Look): Pro
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "center";
     ctx.font = `800 ${k * 0.036}px ${DISPLAY}`;
-    ctx.fillText(`changle.ca · ${zh ? "额头便利贴" : "Post-it Note"}`, W / 2, H - k * 0.042);
+    ctx.fillText(`changle.ca · ${zh ? "额头便利贴" : "Sticky Note"}`, W / 2, H - k * 0.042);
     ctx.restore();
   };
 }

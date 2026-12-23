@@ -16,9 +16,9 @@ export const SAYS: Record<FireSay, { art: string; say: T }> = {
 /** What everyone on the shore does under it. */
 export const crowdDoes = (say: FireSay): Mood => (say === "toast" || say === "newyear" ? "toast" : "cheer");
 
-/** What there is to say tonight: to somebody, or to everyone; the season's own words only in their season. */
+/** What there is to say tonight: to somebody, or to everyone (a birthday is there too: FireSheet.tsx asks whose); the season's own words only in their season. */
 export function tonight(forOne: boolean, day = new Date()): FireSay[] {
   const d = (day.getMonth() + 1) * 100 + day.getDate();
   const season: FireSay[] = d >= 1217 && d <= 1226 ? ["xmas"] : d >= 1227 || d <= 103 || (d >= 201 && d <= 222) ? ["newyear"] : [];
-  return forOne ? ["birthday", "congrats", "thanks", "welcome", ...season] : ["toast", "congrats", ...season];
+  return forOne ? ["birthday", "congrats", "thanks", "welcome", ...season] : ["birthday", "toast", "congrats", ...season];
 }

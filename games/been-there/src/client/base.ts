@@ -10,7 +10,7 @@ export const BASE = "/trip";
 declare const __FILES__: Record<string, string>;
 const MARKS: Record<string, string> = typeof __FILES__ === "undefined" ? {} : __FILES__;
 
-/** The address of one of the game's files: `file("3d/click.glb")`, `file("world3d.js")`. */
+/** The address of one of the game's files: `file("3d/click.toy")`, `file("world3d.js")`. */
 export function file(path: string): string {
   const mark = MARKS[path.split("/")[0]];
   return `${BASE}/${path}${mark ? `?v=${mark}` : ""}`;
