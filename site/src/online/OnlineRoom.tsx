@@ -172,8 +172,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* every phone at the table plays for the host's penalty, whatever its own settings say */}
-      <TablePenalty value={room.penalty ?? ""}>
+      {/* every phone at the table plays for the host's penalty, whatever its own settings say; at 我从来没有's 全家版 nobody drinks */}
+      <TablePenalty value={room.penalty || (room.game?.id === "prompts" && room.game.family ? ui("familyPenalty") : "")}>
         <ScreenGuard key={room.game?.id ?? "lobby"} compact>
           {room.game ? (
             up && <NetGame view={room.game} onLeave={leave} />

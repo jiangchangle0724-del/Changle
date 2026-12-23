@@ -31,7 +31,7 @@ type Props = ModeProps & { game: GameMeta; primeAudio: () => void; tvHelp: boole
 /** The rules (three pictures where the game has them, its lines otherwise), then the ways to play. */
 export default function GameModes(props: Props) {
   const g = props.game;
-  const { tr } = useStore();
+  const { tr, family } = useStore();
   const custom = usePenaltyText().isCustom;
   const frames = FRAMES[g.id];
   useReady(g.id);
@@ -40,7 +40,7 @@ export default function GameModes(props: Props) {
       {frames ? (
         <RuleStrip id={g.id} frames={frames} gel={g.gel} />
       ) : (
-        <p className="game-card-how">{tr((custom && HOW[g.id].custom) || HOW[g.id].how)}</p>
+        <p className="game-card-how">{tr((family && HOW[g.id].family) || (custom && HOW[g.id].custom) || HOW[g.id].how)}</p>
       )}
       <Modes {...props} />
     </>

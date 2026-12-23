@@ -2,9 +2,10 @@
 """我从来没有's pictures for its card (看图就会, src/games/rules/frames.ts), and the one its link carries when
 somebody shares it, all made of the game's own things: its cards, its gloves and the people of the house.
 
-  python3 scripts/art/prompts_how.py [address] [cards who point link]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
+  python3 scripts/art/prompts_how.py [address] [cards who point family fold show link]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
 
-Writes public/art/v1/how/prompts-cards.{zh,en}.webp, prompts-who.{zh,en}.webp and prompts-point.webp, 1080 x 454,
+Writes public/art/v1/how/prompts-cards.{zh,en}.webp, prompts-who.{zh,en}.webp and prompts-point.webp, 1080 x 454;
+for 全家版 prompts-family.{zh,en}.webp, prompts-fold.{zh,en}.webp and prompts-show.webp;
 and public/og/never-have-i-ever.png, 1200 x 630. No picture has anyone drinking, so they do for a table with its
 own penalty too. A picture that is live is never changed in place (docs/ART.md): give the new one a new name.
 The link's picture is kept a day at most and may be.
@@ -17,12 +18,12 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-WANT = [a for a in ARGS if not a.startswith("http")] or ["cards", "who", "point", "link"]
+WANT = [a for a in ARGS if not a.startswith("http")] or ["cards", "who", "point", "family", "fold", "show", "link"]
 PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public")
 HOW = os.path.join(PUBLIC, "art/v1/how")
 
 # A stage over the page, w x h: light behind it all, then cards (x, y: the middle), people, gloves (turn: where the
-# finger points, degrees from the top), and tags, in that order unless `z` says otherwise.
+# finger points, degrees from the top; `src`: another picture under art/v1), and tags, in that order unless `z` says otherwise.
 STAGE = """async ({ w, h, light, cards, people, gloves, tags, words, lang }) => {
   await import('/src/games/PromptCard.css');
   document.querySelector('#stage')?.remove();
@@ -40,14 +41,18 @@ STAGE = """async ({ w, h, light, cards, people, gloves, tags, words, lang }) => 
     if (c.toyW) deck.querySelector('.pd-toy').style.width = c.toyW + 'px';
     if (c.fs) deck.querySelector('.pd-text').style.fontSize = c.fs + 'px';
   }
-  // (one of the house's own people, in another color and with another face)
+  // (one of the house's own people, in another color and with another face; bareheaded unless they have a `hat`: art/v1/guest)
   const doll = document.querySelector('.td-seat .td-doll');
   for (const p of people ?? []) {
     const box = document.createElement('span');
     const one = doll.cloneNode(true);
     one.dataset.face = p.face;
     one.dataset.body = 'all';
-    for (const im of one.querySelectorAll('img')) { im.src = im.getAttribute('src').replace(/truth\\/[^-]+-/, `truth/${p.color}-`); im.decoding = 'sync'; }
+    for (const im of one.querySelectorAll('img')) {
+      if (im.getAttribute('src').includes('/hat-') && !p.hat) { im.remove(); continue; }
+      im.src = im.getAttribute('src').replace(/truth\\/[^-]+-/, `truth/${p.color}-`).replace(/hat-\\w+/, `hat-${p.hat}`);
+      im.decoding = 'sync';
+    }
     one.querySelector('.dp-look').style.transform = `translate(${p.look?.[0] ?? 0}px, ${p.look?.[1] ?? 0}px)`;
     one.querySelector('.dp-mouth').style.transform = `translate(${(p.look?.[0] ?? 0) * 0.4}px, ${(p.look?.[1] ?? 0) * 0.3}px)`;
     box.className = 'td';
@@ -57,7 +62,7 @@ STAGE = """async ({ w, h, light, cards, people, gloves, tags, words, lang }) => 
   }
   for (const g of gloves ?? []) {
     const im = new Image();
-    im.src = '/art/v1/hero/count-1.webp';
+    im.src = `/art/v1/${g.src ?? 'hero/count-1'}.webp`;
     put(im, `left:${g.x - g.size / 2}px;top:${g.y - g.size / 2}px;width:${g.size}px;height:${g.size}px;max-width:none;rotate:${g.turn}deg;scale:${g.flip ? '-1 1' : '1'};z-index:${g.z ?? 3};filter:drop-shadow(0 ${g.size / 14}px ${g.size / 10}px rgba(8,6,20,.55))`);
   }
   for (const t of tags ?? []) {
@@ -107,6 +112,7 @@ def photo(page, name, stage, lang="zh"):
 NIGHT = "radial-gradient(60% 120% at 50% 24%, #1d4a3c, #15172f 60%, #0e0c22)"
 RED = "radial-gradient(58% 110% at 50% 80%, #6d2140, #241130 55%, #0e0c22)"
 BLUE = "radial-gradient(56% 120% at 50% 60%, #1c4a78, #161736 58%, #0e0c22)"
+HONEY = "radial-gradient(60% 130% at 50% 0%, #6b4a1c, #2a1a3e 52%, #0e0c22)"
 LEAD = {"zh": "我曾经……", "en": "Never have I ever…"}
 CARDS = {
     "zh": [("awk", "fail", "社死", "对着玻璃门<br>说了谢谢"), ("life", "cozy", "日常", "赖床赖到<br>差点迟到"), ("love", "heart", "恋爱", "翻过前任<br>的主页")],
@@ -114,8 +120,26 @@ CARDS = {
 }
 
 
-def fan(lang, places):
-    return [{"look": k, "toy": toy, "cat": cat, "lead": LEAD[lang], "text": text, **at} for (k, toy, cat, text), at in zip(CARDS[lang], places)]
+# (全家版's)
+HOME = {
+    "zh": [("kid", "rocket", "小时候", "尿了床<br>赖给别人"), ("home", "family", "家里", "半夜偷偷<br>煮泡面"), ("feast", "gift", "过节", "收到红包<br>躲起来数")],
+    "en": [("kid", "rocket", "Growing up", "faked a<br>stomachache"), ("home", "family", "At home", "made noodles<br>at midnight"), ("feast", "gift", "Holidays", "peeked inside<br>a present")],
+}
+
+
+def fan(lang, places, cards=CARDS):
+    return [{"look": k, "toy": toy, "cat": cat, "lead": LEAD[lang], "text": text, **at} for (k, toy, cat, text), at in zip(cards[lang], places)]
+
+
+def three(lang):
+    """three cards side by side, the one in the middle to read"""
+    fs = 31 if lang == "zh" else 27
+    # (the strip comes in on the picture a little: nothing to read within 24 of its sides)
+    return [
+        {"x": 106, "y": 132, "w": 178, "h": 160, "lean": -7, "toyW": 96, "fs": fs - 7},
+        {"x": 274, "y": 124, "w": 202, "h": 180, "lean": 0, "z": 3, "toyW": 126 if lang == "zh" else 112, "fs": fs},
+        {"x": 466, "y": 134, "w": 188, "h": 160, "lean": 7, "toyW": 98, "fs": fs - 7},
+    ]
 
 
 with sync_playwright() as p:
@@ -125,13 +149,7 @@ with sync_playwright() as p:
     if "cards" in WANT:
         # 1: read one out. Three of them, the one in the middle to read
         for lang, page in pages.items():
-            fs = 31 if lang == "zh" else 27
-            photo(page, f"cards.{lang}", {"light": NIGHT, "cards": fan(lang, [
-                # (the strip comes in on the picture a little: nothing to read within 24 of its sides)
-                {"x": 106, "y": 132, "w": 178, "h": 160, "lean": -7, "toyW": 96, "fs": fs - 7},
-                {"x": 274, "y": 124, "w": 202, "h": 180, "lean": 0, "z": 3, "toyW": 126 if lang == "zh" else 112, "fs": fs},
-                {"x": 466, "y": 134, "w": 188, "h": 160, "lean": 7, "toyW": 98, "fs": fs - 7},
-            ])}, lang)
+            photo(page, f"cards.{lang}", {"light": NIGHT, "cards": fan(lang, three(lang))}, lang)
     if "who" in WANT:
         # 2: whoever has. Two of them, and the rest are delighted
         for lang, page in pages.items():
@@ -152,6 +170,35 @@ with sync_playwright() as p:
             {"x": 428, "y": 152, "size": 126, "turn": -82, "flip": True},
             {"x": 152, "y": 50, "size": 104, "turn": 114},
             {"x": 388, "y": 50, "size": 104, "turn": -114, "flip": True},
+        ]})
+
+    # 全家版: its own cards; whoever has folds a finger; the first with none left is on stage
+    if "family" in WANT:
+        for lang, page in pages.items():
+            cards = fan(lang, three(lang), HOME)
+            if lang == "en":
+                cards[1]["fs"], cards[2]["fs"] = 25, 19
+            photo(page, f"family.{lang}", {"light": NIGHT, "cards": cards}, lang)
+    if "fold" in WANT:
+        for lang, page in pages.items():
+            has = {"zh": "做过", "en": "I have"}[lang]
+            photo(page, f"fold.{lang}", {"light": NIGHT, "people": [
+                {"x": 88, "y": 146, "size": 92, "color": 3, "face": "laugh", "lean": -5, "hat": "beanie"},
+                {"x": 262, "y": 146, "size": 116, "color": 0, "face": "hit", "spot": "rgba(75,227,143,.5)", "hat": "flower"},
+                {"x": 436, "y": 146, "size": 92, "color": 2, "face": "laugh", "lean": 5, "hat": "phones"},
+            ], "gloves": [
+                {"src": "prop/hand-5", "x": 138, "y": 92, "size": 70, "turn": 8},
+                {"src": "prop/hand-4", "x": 336, "y": 82, "size": 92, "turn": 8},
+                {"src": "prop/hand-3", "x": 488, "y": 92, "size": 70, "turn": 8},
+            ], "tags": [{"text": has, "x": 250, "y": 46, "fs": 21, "lean": -6}]}, lang)
+    if "show" in WANT:
+        photo(pages["zh"], "show", {"light": HONEY, "people": [
+            {"x": 270, "y": 136, "size": 132, "color": 0, "face": "laugh", "spot": "rgba(255,196,92,.72)", "z": 3, "hat": "flower"},
+            {"x": 58, "y": 178, "size": 70, "color": 3, "face": "laugh", "lean": -8, "dim": 0.62, "hat": "beanie"},
+            {"x": 484, "y": 178, "size": 70, "color": 2, "face": "laugh", "lean": 8, "dim": 0.62, "hat": "phones"},
+        ], "gloves": [
+            {"src": "hero/star", "x": 418, "y": 88, "size": 124, "turn": 6},
+            {"src": "hero/mic", "x": 128, "y": 98, "size": 104, "turn": -10},
         ]})
 
     if "link" in WANT:

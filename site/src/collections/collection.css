@@ -28,15 +28,6 @@
 .collection .board {
   gap: var(--space-3);
 }
-/* Keep long English names such as Superlatives together in the two-column grid. */
-@media (width < 720px) {
-  .collection .ui-tile:lang(en) {
-    padding-inline: var(--space-3);
-  }
-  .collection .ui-tile-title:lang(en) {
-    font-size: var(--text-md);
-  }
-}
 .collection nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

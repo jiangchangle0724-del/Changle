@@ -34,7 +34,8 @@ export const COLLECTIONS = [
       en: "Holidays, weekends, family get-togethers: for grandparents and kids alike, no drinking, no rules to read first.",
     },
     "家庭聚会游戏、过年全家玩的游戏 · Family party games for all ages | 开席 Lazy Susan",
-    games.filter((g) => g.family && g.category !== "drink"),
+    // (what's opened from its page plays by the family's rules: CollectionPage.tsx)
+    games.filter((g) => g.family),
   ),
   collection(
     "drinking",

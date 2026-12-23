@@ -4,7 +4,7 @@ import { takeOff } from "../lib/flight";
 import { afterTap, Tick } from "../lib/tick";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
-import { nextUp } from "./menu";
+import { kindFor, nextUp } from "./menu";
 import { readPlayed } from "./played";
 import type { GameId } from "./registry";
 import "../ui/Tile.css";
@@ -29,7 +29,7 @@ export function NextUp({ after, onStart, onAll }: { after: GameId; onStart: (id:
       <h3>{zh ? "下一道" : "Next up"}</h3>
       <div className="next-up-row">
         {games.map((g) => (
-          <button key={g.id} type="button" className={`next-up-dish ui-category-${g.category}`} onClick={start(g.id)}>
+          <button key={g.id} type="button" className={`next-up-dish ui-category-${kindFor(g, family)}`} onClick={start(g.id)}>
             <span className="ui-tile-stage">
               <Art name={g.id} eager />
             </span>

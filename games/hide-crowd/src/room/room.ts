@@ -17,6 +17,7 @@ import {
   CARD_MS,
   STALLS,
   advanceMatch,
+  asFromAPhone,
   callRound,
   characterForOwner,
   characterMaxSpeed,
@@ -27,6 +28,7 @@ import {
   livesFor,
   LIGHT_SWITCHES,
   momentAt,
+  nextPunch,
   normalizeVector,
   pullSwitch,
   pulledDark,
@@ -302,6 +304,18 @@ export function cleanName(value: unknown, fallback: string): string {
   return text || fallback;
 }
 
+/** A phone's line to the room, by its own measure (ms; pictures a second). */
+export interface Line {
+  /** how late it sees what happens in the room: its trip there and back, and how late frames come on top */
+  behind: number;
+  trip: number;
+  late: number;
+  fps: number;
+}
+
+/** nobody's line counts for more than this (a word from a phone is only a word) */
+const BEHIND_MOST = 1_000;
+
 export class Room {
   /** something that must be stored changed (not a frame of movement) */
   private dirty = false;
@@ -309,6 +323,14 @@ export class Room {
   private relays: Relay[] = [];
   /** the warm-up: when each phone's stick was last said on */
   private readonly warmAt = new Map<string, number>();
+  /**
+   * each phone's line to the room, as the phone says it is (`line`): how late it sees what happens here,
+   * and its trip, how unevenly frames come and the pictures it draws. Kept in memory: it says it again
+   */
+  private readonly lines = new Map<string, Line>();
+  /** the round's last step on the beat (20 a second), and whether something off it is to be shown at once */
+  private beatAt = 0;
+  private news = false;
   /** the computers in empty places, and when they last looked */
   private readonly computers = new Computers();
   private lookedAt = 0;
@@ -362,6 +384,23 @@ export class Room {
     const dirty = this.dirty;
     this.dirty = false;
     return dirty;
+  }
+
+  /** Whether a punch (a player's, or a distraction's) has just begun, for every screen to see before the round's next step (nextPunch: its landing). */
+  takeNews(): boolean {
+    const news = this.news;
+    this.news = false;
+    return news;
+  }
+
+  /** When the round next has something to show between two steps of its beat: a punch that begins or lands (null: nothing on its way). */
+  nextPunch(): number | null {
+    return this.st.game ? nextPunch(this.st.game) : null;
+  }
+
+  /** The lines of the phones in the round on now, or just over: only the numbers, never whose. */
+  roundLines(): Line[] {
+    return [...this.lines].flatMap(([id, line]) => (this.inRound(id) ? [line] : []));
   }
 
   /** The lobby's warm-up: a stick, a punch, a knock-out, to say on to whom it concerns (nothing to store, no view to send). */
@@ -574,6 +613,12 @@ export class Room {
       return;
     }
     if (member.role !== "player") return;
+    if (message.t === "line") {
+      const of = (value: unknown, most: number) => (typeof value === "number" && value >= 0 ? Math.round(Math.min(most, value)) : 0);
+      this.lines.set(id, { behind: of(message.behind, BEHIND_MOST), trip: of(message.trip, BEHIND_MOST), late: of(message.late, BEHIND_MOST), fps: of(message.fps, 240) });
+      this.reckonLines();
+      return;
+    }
     const host = id === this.st.hostId;
     switch (message.t) {
       case "warm":
@@ -606,8 +651,13 @@ export class Room {
         if (!this.playing || !this.inRound(id)) return;
         this.advance(now);
         if (!this.st.game || this.st.game.phase !== "playing") return;
+        const before = this.st.game;
         const start = message.t === "punch" ? startPunch : message.t === "blend" ? startBlend : message.t === "lights" ? pullSwitch : startDistract;
-        this.st.game = start(this.st.game, id, now);
+        this.st.game = start(before, id, now);
+        // (seen on every screen at once, a distraction's too: they're the same. Not in the theatre's drill,
+        // where the whole crowd punches together on the beat: engine nextPunch)
+        const thrown = (message.t === "punch" || message.t === "distract") && this.st.game !== before;
+        if (thrown && momentAt(before, now)?.kind !== "drill") this.news = true;
         return;
       }
       case "vote": {
@@ -842,6 +892,7 @@ export class Room {
       // (a test's short round: the dumpling's have no clock, so its fuse is as short)
       ...(this.st.test?.roundMs ? { fuseMs: this.st.test.roundMs } : {})
     });
+    this.reckonLines();
     const test = this.st.test;
     if (test?.first) this.st.game.first = people[0].id;
     if (test?.roundMs) this.st.game.endsAt = this.st.game.startedAt + test.roundMs;
@@ -870,9 +921,18 @@ export class Room {
     this.dirty = true;
   }
 
-  /** Move the round on to `now`. A tag, or the end of the round, is worth storing. */
-  advance(now: number): void {
+  /** The round's rules know how late each phone in it sees things (engine `behind`). */
+  private reckonLines(): void {
     const game = this.st.game;
+    if (!game || game.phase !== "playing") return;
+    const behind = Object.fromEntries([...this.lines].flatMap(([id, line]) => (this.inRound(id) ? [[id, line.behind]] : [])));
+    this.st.game = { ...game, behind };
+  }
+
+  /** Move the round on to `now`, `beat`: on its beat (20 steps a second). A tag, or the end of the round, is worth storing. */
+  advance(now: number, beat = false): void {
+    const game = this.st.game;
+    if (beat) this.beatAt = now;
     if (!game || game.phase !== "playing") return;
     for (const [id, updatedAt] of Object.entries(this.st.inputUpdatedAt)) {
       if (now - updatedAt > INPUT_STALE_MS) {
@@ -1007,7 +1067,9 @@ export class Room {
     this.computers.think(this.st.game!, who, {
       move: (id, stick) => this.setInput(id, stick, now),
       act: (id, what) => {
-        if (this.st.game?.phase === "playing") this.st.game = (what === "punch" ? startPunch : startDistract)(this.st.game, id, now);
+        // (a computer thinks on the beat: what it does begins somewhere after it, as anyone's does)
+        const game = this.st.game;
+        if (game?.phase === "playing") this.st.game = (what === "punch" ? startPunch : startDistract)(game, id, now, asFromAPhone(game, now, Math.random));
       }
     }, now);
   }
@@ -1081,6 +1143,8 @@ export class Room {
         phase: game.phase,
         arena: game.arena,
         mode,
+        // (a frame between two steps of the beat, a punch's: how long after the last one)
+        ...(now > this.beatAt && now - this.beatAt < SIMULATION_STEP_MS ? { off: now - this.beatAt } : {}),
         ...this.modeView(game, id, asPlayer, nameOf, now),
         drift: driftAt(game, now),
         moment: (() => {

@@ -1,6 +1,6 @@
 import { Users } from "lucide-react";
 import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { fits, onTheTable } from "../games/menu";
+import { fits, kindFor, onTheTable } from "../games/menu";
 import { readPlayed, rememberPlayed } from "../games/played";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
@@ -201,7 +201,7 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
                 name={g.name}
                 lang={lang}
                 art={g.id}
-                category={g.category}
+                category={kindFor(g, family)}
                 players={{ min: g.minPlayers, max: g.maxPlayers }}
                 minutes={g.minutes}
                 drinking={g.drinking && !custom}
