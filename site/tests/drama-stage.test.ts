@@ -99,6 +99,8 @@ test("a line of Chinese breaks between words, never before a comma, and loses no
     ok(byWord(bits).flatMap((w) => w.bits).every((b, k) => b === bits[k]) && byWord(bits).reduce((n, w) => n + w.bits.length, 0) === bits.length, `every character lights up in its turn: ${x}`);
   }
   ok(phrases("天台上的「对不起，我是警察」").includes("「对不起，"), phrases("天台上的「对不起，我是警察」").join("|"));
+  // a number and what it counts
+  ok(phrases("冤！老王 被指 2 票，真凶在旁边点头").includes("2 票，") && phrases("骗过 12 个人").includes("12 个人") && phrases("赔了899块").includes("899块"), phrases("冤！老王 被指 2 票，真凶在旁边点头").join("|"));
 });
 
 test("the costume fits the part", () => {
