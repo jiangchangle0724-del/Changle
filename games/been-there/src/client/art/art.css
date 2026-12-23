@@ -15,6 +15,10 @@
   --board-edge-hi: #222a49;
   /* The brass ring the 3D board's globe sits in (world3d/globe.ts). */
   --globe-ring: #c4a061;
+  /* the sea printed round the 3D board's islands (world3d/print.ts paintChart) */
+  --chart-near: #1f6a9c;
+  --chart-far: #173a6b;
+  --chart-ink: #cfeaf4;
   --lamp: #ffe9c4;
   --map-sea: #16203a;
   --map-land: #3c4669;

@@ -53,7 +53,9 @@ async function game(browser: Browser, mode: "on" | "off" | "fail") {
 
 // Two cities, two ordinary stops and two corners. Use the SVG to locate the open patch of paper
 // just inside each label, including the page's tilt and turn, independently of the 3D camera.
-const spaces = { "Cape Town": 3, Mumbai: 13, Journey: 7, Postcard: 17, Immigration: 10, Lounge: 20 };
+// (none of them just behind a traveler, whose head stands up over the paper beyond its own space: all are at
+// Departure at first, ours is in Istanbul, 11, later)
+const spaces = { Vancouver: 18, Mumbai: 13, Journey: 7, Postcard: 17, Immigration: 10, Lounge: 20 };
 /** The table at rest: the opening shot over, the view where a card coming up or going has moved it. (What
  * the page says and the picture drawn a frame later are only the same place then.) */
 const atRest = (page: Page) =>
@@ -105,6 +107,7 @@ async function paper(page: Page) {
     delete (window as Probes).__w3dLook;
     return (window as Probes).__w3dSeen!;
   });
+  console.log(spots.map(({ name, rgb }, i) => `${name} ${Math.max(...rgb.map((c, j) => Math.abs(c - pixels[i][j])))}`).join(", "));
   for (const [i, { name, rgb }] of spots.entries()) {
     const pixel = pixels[i];
     expect(pixel[3], name).toBe(255);

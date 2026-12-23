@@ -1,11 +1,11 @@
 // 在线预约 (T80): what only its own pages ask for (ui/Book.tsx, and the shop's ui/Board.tsx and ui/BookSetup.tsx), so
 // that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
-import type { BoardMoved, BoardPage, BookingPage, BookingSetup, CodesSetup, LineMoved, WantMoved } from "../api";
+import { TAIL_HEADER, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type LineMoved, type Made, type WantMoved } from "../api";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
 import type { LineMove } from "../engine/line";
 import type { TableCodes, WantMove } from "../engine/table";
-import { ask, BOOKINGS_KEPT, merchant, myBookings, write, type HeldBooking } from "./api";
+import { ask, BOOKINGS_KEPT, merchant, myBookings, sendCopies, write, type HeldBooking } from "./api";
 
 export interface BookingInput {
   kind: string;
@@ -17,10 +17,13 @@ export const placeBooking = (slug: string, booking: BookingInput & { key: string
 export const changeBooking = (code: string, tail: string, move: { do: "cancel" } | ({ do: "move" } & BookingInput)): Promise<BookingPage> => ask(`/bookings/${code}`, { method: "POST", body: move, tail });
 /** 加到日历: the time at that shop as a calendar file; the address holds nothing about whose it is. */
 export const bookingIcsUrl = (slug: string, one: { at: number; end: number; kind: string }, lang: string): string => `${BASE}/api/shops/${slug}/booking.ics?at=${one.at}&end=${one.end}&kind=${one.kind}&lang=${lang}`;
+/** (T100) How it was, once it's over: its stars, words and pictures, each picture sent before. */
+export const reviewBooking = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<BookingPage> => ask(`/bookings/${code}/review`, { method: "POST", body: review, tail });
+export const sendBookingShot = (code: string, tail: string, large: Blob, small: Blob, medium: Blob): Promise<Made> => sendCopies(`${BASE}/api/bookings/${code}/shots`, { [TAIL_HEADER]: tail }, large, small, medium);
 /** Booked, moved or opened on this phone: kept with its others, the newest first. */
-export function rememberBooking({ booking, shop }: BookingPage): void {
+export function rememberBooking({ booking, shop, mayReview }: BookingPage): void {
   const { code, what, unit, at, end, people, status, byShop, tail } = booking;
-  const mine: HeldBooking = { code, tail, card: { code, what, unit, at, end, people, status, byShop, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
+  const mine: HeldBooking = { code, tail, card: { code, what, unit, at, end, people, status, byShop, mayReview, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
   write("tuan.bookings", JSON.stringify([mine, ...myBookings().filter((one) => one.code !== code)].slice(0, BOOKINGS_KEPT)));
 }
 

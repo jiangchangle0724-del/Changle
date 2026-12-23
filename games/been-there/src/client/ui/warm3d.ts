@@ -1,6 +1,7 @@
 // The 3D table's files, fetched while people are still getting ready (the lobby), so the table is there
-// when the game starts and not a few seconds after: its code, how the travelers move, and the travelers
-// themselves. Only where this screen will draw it; quietly, after what the page itself needs.
+// when the game starts and not a few seconds after: its code, the islands in its middle and the travelers.
+// Only where this screen will draw it; quietly,
+// after what the page itself needs.
 import { file } from "../base";
 import { CHARACTERS } from "../art/characters";
 import { world3dWanted } from "./want3d";
@@ -11,7 +12,7 @@ export function warmTable(): () => void {
   if (warmed || !world3dWanted()) return () => {};
   const id = window.setTimeout(() => {
     warmed = true;
-    const files = ["anims.glb", ...CHARACTERS.map((c) => `${c.key}.glb`)].map((f) => file(`3d/${f}`));
+    const files = ["isles", ...CHARACTERS.map((c) => c.key)].map((k) => file(`3d/${k}.toy`));
     void loadWorld()
       .catch(() => {})
       .then(async () => {

@@ -10,7 +10,8 @@ import { ApiFail, raiseIssue, uploadIssuePhoto } from "../api";
 import { type Key, said, t, whenText } from "../i18n";
 import { IconCheck, Lines, money, Sheet } from "./common";
 import { PrivatePicture } from "./PrivatePicture";
-import { PhotoPicks, PhotoRow } from "./Reviews";
+import { PhotoPicks } from "./ReviewForm";
+import { PhotoRow } from "./Reviews";
 
 const KIND_WORDS: Record<IssueKind, Key> = { missing: "issueMissing", damaged: "issueDamaged", wrong: "issueWrong", other: "issueOther" };
 /** A problem's kind in words (订单动态 says it too); one this doesn't know reads as "something else". */

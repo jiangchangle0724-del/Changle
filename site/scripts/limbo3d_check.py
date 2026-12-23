@@ -203,12 +203,14 @@ def t_variants(browser):
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge[data-band]", timeout=6000)
     pg.wait_for_timeout(2600)
-    a = stats(pg)["bar"]
+    # (looked at a few times: twice alone can be either side of where it turns)
+    seen = [stats(pg)["bar"]]
     shot(pg, "30-moving-a")
-    pg.wait_for_timeout(900)
-    b = stats(pg)["bar"]
+    for _ in range(6):
+        pg.wait_for_timeout(250)
+        seen.append(stats(pg)["bar"])
     shot(pg, "30-moving-b")
-    ok(abs(a - b) >= 1, f"the bar floats on the stage ({a}° then {b}°), the figure with it")
+    ok(max(seen) - min(seen) >= 1, f"the bar floats on the stage ({[round(x, 1) for x in seen]}), the figure with it")
     P.errors([pg])
     pg.context.close()
     pg = P.phone(browser, "3d-tilt", players=P.PLAYERS[:2])

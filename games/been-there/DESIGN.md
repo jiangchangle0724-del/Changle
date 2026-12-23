@@ -26,9 +26,9 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 * **The board** is a round turntable around an air-age route map (a polar projection). Since issue
   #44 the world in the middle is real: NASA's satellite pictures, daylight where the sun is up right now
   and the city lights where it has set (below, "The real world in the middle"). The ring round it stays
-  printed, each city's space washed in its region's colour. The 3D table has a globe set into its middle
-  on every screen; where it isn't up, the big screen has a 3D globe of its own under the drawn board,
-  wearing the same pictures.
+  printed, each city's space washed in its region's colour. The 3D table has a toy sea in its middle
+  instead, an island for each region (below, "The islands in the middle"); where the table isn't up, the
+  big screen has a 3D globe under the drawn board, wearing the same pictures.
   A team crossing to another region flies there along the great circle, its own token flying it. On a
   phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
@@ -102,7 +102,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   shared; the big screen has room for four), and the dice, a bar for each total of two against a dot for
   the long run, with the numbers in words, so nobody has to wonder whether they were loaded.
   **The picture to send** (`ui/reportPicture.ts`) is a poster, 1080 × 1350: the winner's traveler, arms
-  up, in a gold ring over a photograph of the table, who won, every team, the awards, and a code to scan
+  up, in a gold ring over the table out of focus, who won, every team, the awards, and a code to scan
   that opens the game (`?from=poster`). A JPEG, a fifth of a PNG's weight. It's shown in a sheet to press
   and hold (a data address, which WeChat saves too), share where the phone can, or download (a blob
   address of plain bytes: a data one downloaded nothing on an iPhone). An iPhone that can share gets one
@@ -132,9 +132,12 @@ each has to keep doing:
   what answering costs ("买完还剩 $1,360"). A turn with nothing left to do in it ends itself: a ring runs
   down round the button and any touch stops it (`nothingLeft` in `ui/tips.ts`; 设置 turns it off).
 * **The lobby is a photograph of the table** (`table-tall.webp`, `table-wide.webp`, made by
-  `scripts/photo.cjs` from the game itself) with 开始 on it. How many people and how many computers play is
-  two counters; the rules, the length and the big screen are one tap away (玩法设置). A phone that opens
-  the room's link is a player at once.
+  `scripts/photo.cjs` from the game itself) with 开始 on it: all six travelers in a row, the islands behind
+  them. They stand in the upright one's upper third and the wide one's left half, clear of the card, which
+  is a size smaller in a phone's browser with its bars up (under 780 px) and the picture a little higher
+  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). How many people and how
+  many computers play is two counters; the rules, the length and the big screen are one tap away
+  (玩法设置). A phone that opens the room's link is a player at once.
 * **It teaches itself** (`ui/tips.ts`, `ui/Tip.tsx`): a new player gets a few words at the moment they
   matter (the throw, the goal, buying, building, a deal, an auction), each once or twice in a phone's life
   (`bt.told`). 怎么玩 is four pictures (`ui/HowTo.tsx`). No form, no manual, nothing to type.
@@ -184,7 +187,7 @@ each has to keep doing:
 | `src/client/art/satellite.ts`, `SatMap.ts`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world in the middle: where the sun is, the pictures (made by the script from NASA's), and their painting under the board. |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
 | `src/client/globe/` | The big screen's 3D globe where the 3D table isn't up (three.js): the real world day and night, city lights, flights. |
-| `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/travelers/` | The board in 3D: the travelers (real people, their moves, their things), the globe in the middle, the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
+| `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/toys/` | The board in 3D: the travelers (vinyl toys, their moves, their faces, their things: `toy.ts`), the toy sea and its islands in the middle (`isles.ts`), the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
 | `src/client/ui/` | The screens: `Game.tsx` and `Hud.tsx` (a player's), `Screen.tsx` (big screen), `frame.ts` and `floats.ts` (where the board stands among what floats), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
 | `src/client/sound.ts`, `controls.ts`, `fullscreen.ts`, `keyboard.ts` | Sounds; vibration and shake to roll; full screen; sheets above a phone's keyboard. |
 | `src/client/music.ts`, `ui/localSong.ts`, `ui/Local.tsx`, `src/client/local.ts`, `src/client/songs.json` | Being there: the local hit a second visit plays (the player; which song, when, on which device; "Now playing"), the arrival card's local part, prices in local money, and the data (songs, hellos, exchange rates). |
@@ -668,7 +671,7 @@ about 8 s. The waiting teams' question never comes sooner than 6 s after a throw
 * **The page stays still.** The leaning board is drawn bigger than its box, which clips it
   (`.boardwrap.on-ride`): the phone never scrolls sideways.
 
-## The board in 3D: real travelers
+## The board in 3D: toy travelers
 
 The 3D layer draws the board's face itself (since 2026-12-20; `bt.w3d.print` set to `0` in local
 storage turns that off). `world3d/print.ts` takes the paper and bands
@@ -684,35 +687,54 @@ face's 2048 x 2048 canvas gives its memory back once the picture is on the graph
 the two a phone had goes with its frame report (`ui/frames.ts`: "printed", "page board" or "print
 failed" and the step).
 
-Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
-bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
+Each team's token is a vinyl toy standing on the board, in real light (`world3d/main.ts`, its own
+bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`). They were realistic people from
+12-02 to 12-22; Steve then asked for cute cartoon figures. They are the same six, made again as blind-box
+figures: a head over half their height, little legs, everything fat, round and glossy, cousins of the
+site's own toys (`site/scripts/toy`), so the game looks like the rest of changle.ca:
 
-| team (colour) | who | holds |
+| team (colour) | who | wears and holds |
 | --- | --- | --- |
-| Click (slate) | a young photographer, field jacket | a camera on a strap of the team's colour |
-| Snooze (purple) | a long-haul traveller | a neck pillow |
-| Flaggy (crimson) | a tour guide in a crimson dress | a flag up on a pole |
-| Packy (teal) | a backpacker | a big teal backpack, a rolled mat on top |
-| Trunky (amber) | a businessman in a suit | an amber suitcase |
-| Globey (blue) | an explorer with a hat (blue band) | a little globe |
+| Click (slate) | a girl with a blunt black bob | a blue bucket hat pushed back, a hoodie, a camera round her neck |
+| Snooze (purple) | half asleep all day | a bear onesie, a nightcap that flops, a yellow neck pillow |
+| Flaggy (crimson) | a tour guide with a big wine-red afro | a hairband with a bow, a pink dress, a pennant on a pole |
+| Packy (teal) | a boy with teal spikes and a fang | a padded jacket, a pack as big as he is with a rolled mat |
+| Trunky (amber) | a gentleman with a handlebar moustache | an amber suit, a wide hat, a suitcase on wheels |
+| Globey (blue) | a granny with a silver bun and round glasses | a blue coat, a ribbon, the world on her palm |
 
 * **Readable as pieces.** Each stands on a base of its team's colour with a pale rim, as a board
   game's piece does; on its turn a soft light breathes round the base. The 2D token's letter badge
-  isn't needed: the base says whose.
-* **Alive.** Between moves they breathe, shift their weight and face the table's near edge (the
-  viewer); now and then one looks round, or nods. They walk or run from space to space as fast as the 2D token goes (the clip's pace matched
-  to the speed, so the feet don't slide), leap when sent straight over the middle, and on a ride the
-  camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
-  up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
-  curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
-  Travelers standing about near one another (within 1.6 m of their size: on the same space, or the
-  next) now and then have a word: they turn to each other, one puts a hand to its chin or nods, the
-  other nods or shakes its head a moment later, and after four to six seconds both turn back to the
-  table (never the team on turn's, nor anyone moving on).
-  Each traveler makes its gestures from its own copy of the clips: making a clip additive changes its
-  tracks, and the clips are everyone's (shared, a second traveler's turned every gesture into legs
-  over the head). `tests/e2e/world3d.spec.ts` plays till each has made a gesture or two and checks
-  their feet never came above their hips (`fold` in the test readout).
+  isn't needed: the base says whose. The board is looked at from above, and a toy is mostly head, so
+  each shows its team's colour from every side (a hat, a head of hair, a ribbon), hats are pushed back
+  off the face, and standing it lifts its face to whoever is looking (`above` in `toy.ts`).
+* **Alive.** Between moves they breathe, shift their weight, blink and face the table's near edge (the
+  viewer). They go from space to space in bounds, one to a space, off one foot onto the other: each
+  space can be counted, and the board gives under each. The way along is still `stride`'s even one
+  (`stride.ts`), the bound is timed by the clock (`bound`), so what goes up comes down at its own pace
+  however the walk slows. The base slides along under them. On a ride the camera follows from behind.
+  Sent straight over the middle they fly flat out, arms ahead (flailing, on the way to Immigration). A
+  new mood plays its gesture once, standing, and its face stays while the mood does: happy, two hops,
+  arms up; smug, hands on hips; sad, sagging and crying; shock, up in the air and then stuck there
+  shaking; curious, a hand to the chin. A turn coming waves (the hand that's free). Rio's lesson: samba,
+  at its hundred beats a minute, right round every eighth.
+  Standing about, now and then one looks round, or does what it alone does: Click takes a picture,
+  Snooze nods off and wakes with a start, Flaggy waves the flag, Packy hitches up the pack and
+  stretches, Trunky tips his hat, Globey spins the world. Travelers standing about near one another
+  (within 1.6 m of their size: on the same space, or the next) have a word: they turn to each other,
+  one puts a hand to its chin or nods, the other nods or shakes its head a moment later, and after four
+  to six seconds both turn back to the table (never the team on turn's, nor anyone moving on).
+  Hopping across to another place on its space, or onto the line of a walk, a toy keeps facing the table.
+* **How they move.** A pose is thirty numbers (`P` in `toy.ts`: joints in degrees, where the arms
+  point), a move writes the pose it wants at a moment, and springs chase it, a little too keenly: any
+  move turns into any other at any moment, and nothing has to be blended or loaded. What's held stays
+  upright whatever the hand does; hands keep out of the head and the belly; what's on the head (hair, the
+  nightcap's pom-pom) lags behind and swings past. `tests/toy.test.ts` plays every move on every toy
+  and checks that its legs stay under it and that it ends standing.
+* **What they cost.** A toy is one mesh of 8 to 12 thousand triangles with 13 joints, its colour, shine
+  and shading carried by its points, so it's one draw and one more in the shadows (a realistic one was
+  thirteen parts, 15 thousand triangles, 52 joints). A file is 80 to 105 KB with its twelve faces
+  (it was 290 to 350, and 195 more for the moves). The face is a cell of a sheet laid on the front of the
+  head: changing it is changing two numbers.
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
   floors with its owner's colour on the sign. `world3d/town.ts` draws all houses in one instanced
@@ -738,8 +760,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   moment: from the payer's traveler at chest height to the receiver's, one after another, 70 ms
   apart and 0.6 s in the air each, turning over as they fly, the arc's top over the higher end by a
   traveler's reach, each bowing up to 12 to its own side so they don't fly in a file. Four coins for
-  a small payment, two more for every $150, twelve at most. The bank is the globe in the middle:
-  its coins rise from it or sink into it. The payer turns to whoever it pays till its last coin has
+  a small payment, two more for every $150, twelve at most. The bank is the treasure chest in the middle:
+  its coins fly out of it or into it, and its lid jumps. The payer turns to whoever it pays till its last coin has
   left; as the last one lands there is a glint of gold and the receiver cheers once (the mood's own
   clip), unless it is walking. One instanced draw for every coin in the air (a pool of 48 that never
   grows: more wanted are not thrown), no shadow, and with none flying nothing is drawn or sent. On
@@ -766,50 +788,60 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   of it a light: no light source, no shadow caster, no pass over the picture. The lamps are two
   instanced draws (one by day: the pools aren't drawn), the night reaches the windows and the pins
   as one number each, and nothing is uploaded after the start but two numbers while a wave runs.
-* **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name
-  and just in from its set's sign (`world3d/landmarks.ts`, all 22 merged into a few meshes): the
-  pyramids, Table Mountain, the Obelisk, the Pyramid of the Sun, Christ the Redeemer, Hagia Sophia, the
-  Gateway of India, Burj Khalifa, the Las Vegas sign, Science World and Harbour Centre, the Statue of
-  Liberty, Tokyo Tower, the Temple of Heaven, the Oriental Pearl, Wat Arun, the Opera House, Marina
-  Bay Sands, the Campanile and a gondola, the Eiffel Tower, Big Ben and a red bus, N Seoul Tower, the
-  Bank of China tower. Each route's space has an airliner parked nose-first along the ring. Small on
-  purpose: the names and set signs stay clear.
+* **Landmarks.** Each city's landmark stands on its space as a little toy, past the end of its name
+  and just in from its set's sign (out of the islands' file: `isles.ts`, `scripts/toys/marks.mjs`): the
+  pyramids and a camel, Table Mountain under its cloud, the Obelisk, the Pyramid of the Sun, Christ the
+  Redeemer, the Blue Mosque, the Gateway of India, Burj Khalifa and the sail-shaped hotel, the Las Vegas
+  sign and a die, Science World under the mountains, the Statue of Liberty, Tokyo Tower, the Temple of
+  Heaven, the Oriental Pearl, Wat Arun, the Opera House, Marina Bay Sands, the Campanile and a gondola,
+  the Eiffel Tower, Big Ben and a red bus, N Seoul Tower among cherry trees, the Bank of China tower and a
+  junk. Each route's space has an airliner parked nose-first along the ring. Small on purpose: the names
+  and set signs stay clear.
 * **Faces.** While the 3D board is on, a team's face everywhere off the board (the chips, the lobby,
   the reactions, the big screen's lists, the winner's medal) is its traveler's portrait, not the
-  drawn character (`TeamFace` in `ui/common.tsx`, asking `ui/want3d.ts`): waist up, a little from the
-  side, studio-lit, in a round of the night lit by its team's colour with a ring of it. Each mood is
-  its gesture at its most telling moment (happy: arms up; shock: hands out; sad: head down; curious:
+  drawn character (`TeamFace` in `ui/common.tsx`, asking `ui/want3d.ts`): chest up, a little from the
+  side, in a round of the night lit by its team's colour with a ring of it. Each mood is
+  its gesture at its most telling moment (happy: arms up; shock: hands out; sad: crying; curious:
   a hand to the chin; smug: hands on the hips), six to a strip (`media/3d/portrait-<key>.webp`, 160 px
   each); a big happy face (over 56 px: the medal) has its own 384 px picture (`-hero`). Made from the
-  shipped travelers (`scripts/travelers/portraits-make.cjs`); the 3D board off, the drawn characters
+  shipped travelers (`scripts/toys/portraits.cjs`); the 3D board off, the drawn characters
   are back, as the tokens are.
-* **The globe in the middle** (every screen's; without the 3D board the big screen has another, GlobeLayer):
-  the real world as a globe set into the board where the flat map is (`world3d/globe.ts`), most of it
-  under the board, in a brass ring with its degrees cut in (`--globe-ring`), the earth's blue light on
-  the table round it. 180 units across its horizon, inside where the tokens stand (`slots`: from 294
-  in, the third row of six at 191), so no traveler stands in it; its dome a little higher than a
-  traveler. It wears the big screen's pictures (NASA's Blue Marble by day, Black Marble's lights by
-  night, 2048 px; halved on a light phone) with the real sun's night side, a warm dusk, the sea
-  catching the lamp, the air glowing at its rim, and each city's dot in its region's colour with the
-  board's ink round it. Once its pictures are in it comes up out of the board (1.5 s), turning the last
-  of the way round, and the flat map, its flights and its little planes step aside (`.globe3d`); no
-  pictures, no globe, and the flat map stays. It turns the city of the team on turn toward the
-  viewer, north up the screen, for the view the table rests at that turn (`turnToward`,
-  `tests/globe3d.test.ts`), so a table turned by two fingers turns it too; a ring of light pulses
-  twice round that city's dot. A flight to another region: before take-off it shows the city left
-  with the route ahead up the screen, then an airliner (the route spaces' own, wheels up) flies the
-  great circle a little above the surface, its trail in the team's colour, and the world turns under
-  it so it keeps flying away up the screen; the route stays drawn, faint, till the next one. As on
-  the flat map (`art/MapLife.tsx`): the cities with buildings glow on it, their windows lit (a hotel's
-  bigger), and between turns, now and then, a little airliner flies between two cities the teams have
-  been to, both on the side facing the viewer, its white contrail fading behind it (7.6 s, then 5 to 11
-  s till the next; none during a team's flight; the globe doesn't turn for it).
-  Clouds drift over it: a shell a little off the ground (1.3% of its radius) wearing a picture
-  drawn in code once the globe is up (`cloudAt`: soft noise worked out on the sphere itself, so no
-  seam and no pinch at the poles; more along the equator and the temperate belts than over the
-  deserts and the poles; 512 x 256, a light phone's half, a few rows at a time so no frame waits),
-  gathering in 2.5 s and going once round the world in some nine minutes; white in the day's light,
-  a thin veil over the lights after dark.
+* **The islands in the middle** (`world3d/isles.ts`; every screen's 3D board; Steve picked toys over
+  photographs on 12-22: the real-world globe that was here looked out of place among them, and its
+  dome hid the far side of the table). A toy sea in a pale tray with a line of gold, an island for each
+  region as near as can be to its cities on the ring, and the bank's own in the middle. It says how the
+  game stands:
+  * **Who has what.** Each city has a round plate on its region's island: small and cream while it's for
+    sale. Bought, the plate goes out to its full size in its owner's colour, the city's landmark springs
+    up on it (past its height and back, a little sand flying) and the owner's flag after it. Sold to
+    another team, it jumps right round and changes colour; mortgaged, the flag is halfway down and the
+    colour greys; given up, it goes. Rent paid, it hops. What's bought before the board comes up is
+    simply there. It's told by the pins' own list (`OwnerIn`), so it all happens as the pin goes in.
+  * **Sets and turns.** An island that's all one team's has a ring of its colour in the water round it.
+    So has, brighter and breathing, the island the team on turn is by: worked out from where its traveler
+    is on the ring, so on a walk each island lights up as it goes past. The balloon drifts over toward it.
+  * **Money.** The bank is the open treasure chest: coins fly out of it and into it, and its lid jumps.
+  * **Flights.** A team landing in another region: a little airliner (its tail in the team's colour)
+    flies over the sea from the one city's plate to the other's in `FLY_MS`, puffs of the team's colour
+    behind it. On the drawn board the route map flies it, as before.
+  * **A new game**: the islands come up out of the sea one after another, the bank's first, as the board
+    shows (0.9 s after, 0.16 s apart), in the opening shot on a phone. Once a game; not with reduced motion.
+  Everything with a front (the landmarks, the flags, the chest, its palms) turns to the viewer, a little
+  behind the table's own turn. Two boats and four small clouds go round, low over open water where they
+  hide nothing. After dark its windows and lamps are lit, up with the room's lamp.
+  *The water* is one flat circle with a program of its own: pale over the sands and deep between, a net of
+  light on the bottom, two lines of foam coming in to every shore, all from a chart in the file (how far
+  each point is from the nearest shore, and whose: 128 x 128). *Everything else is one mesh*
+  (`media/3d/isles.toy`, 256 KB, 43,000 triangles, made by `scripts/toys/isles.mjs` and `marks.mjs` out of the travelers' own
+  blocks), each thing on a joint of its own, so the whole middle is two draws. The ring's landmarks and
+  parked airliners are the same shapes on joints of their own: one more (they were twenty-odd). With the
+  file not there the page keeps its flat map in the middle and the ring its old landmarks (`landmarks.ts`).
+  To change a landmark: `marks.mjs`, a dozen lines each; `node scripts/toys/sheet.cjs` photographs them.
+* **The sea goes on round it, printed** (`print.ts` `paintChart`, `--chart-*`): where the travelers walk
+  the board was black; it's a sailor's chart now, deep blue, its depths in thin lines, a compass's points
+  round the tray and little waves. Only on the 3D board, which prints its own face.
+* **The globe that was there** (`world3d/globe.ts`: the real world day and night, clouds, great circles) isn't
+  used by anything now, and is kept until Steve says it can go.
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
@@ -879,7 +911,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   strikes the board (36, in the owner's colour and gold, up and out, gone in a second): a place
   bought, won at auction or handed over. A set made (`ui/Sets.tsx`; the board tells the layer:
   `cheer`) sets off fireworks over the middle as its spaces light up: five shells one after
-  another over the globe, 130 sparks each, in the team's colour, the set's and gold. All of them
+  another over the islands, 130 sparks each, in the team's colour, the set's and gold. All of them
   are one set of points (1400 at most), each flying its own way worked out on the graphics card
   from when it was thrown (thrown, slowed by the air, falling), light added to what's under it;
   nothing is stepped frame by frame. A test sets fireworks off (`window.__w3dCheer`) and counts
@@ -922,7 +954,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 * **The dice are real** (`world3d/dice.ts`): a move's throw is two ivory dice (one for jet lag), the
   one and the four red as on the drawn ones (`--die-face`, `--die-pip`, `--die-red`), 54 units to
   an edge, thrown from the viewer's side of the table up and over onto the board. They lie on the
-  board's inner band (231 from the middle, between the globe's ring and where the tokens stand),
+  board's inner band (231 from the middle, between the toy sea's tray and where the tokens stand),
   beside the team that threw: the nearest stretch clear of every token, the viewer's side for
   choice. They hit the board three times, each lower (340, 540 and 640 ms after leaving the hand:
   the ride's two clacks are the first two), spinning freely in the air and losing spin at each hit,
@@ -989,7 +1021,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   looking across the board at the travelers and the dice and into the room beyond; the drawn
   board's (no 3D layer) pushes in 1.4 times as it leans, as before. What's read in the picture is
   sized for a room (a throw's sum 58 px).
-* **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
+* **When it shows.** The setting (Settings, "3D board and toy travellers": on unless turned off;
   off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
   leaning board. Frames that follow a drawn frame taking more than 30 ms on average over four
   seconds, it draws less, a step at a time (`QUALITY` in `world3d/main.ts`: two pixels to the
@@ -1005,8 +1037,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   more doesn't count at all. It also gives way whenever WebGL is lost or a file doesn't load. Under a test robot
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
-* **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 218 KB gzipped (the room, what's beyond the table, the dice, the pins, the cards, the clouds and the sparks are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+* **Weight.** Each traveler 8 to 12 thousand triangles and 81 to 104 KB, the islands and every landmark
+  43 thousand and 256 KB, `world3d.js` 218 KB gzipped (the room, what's beyond the table, the dice, the pins, the cards, the water and the sparks are drawn in code: no files), all loaded once the game is up (the islands' file
+  waited for up to 6 s, so they're there from the first frame); a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
@@ -1083,8 +1116,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the layer starts as it always did (the tests' browsers; `tests/e2e/world3d.spec.ts` has one test
   where the browser is made to say it can, and that a program takes 0.3 s: none is used before
   it's built, and neither the first throw nor a card held up makes one; `tests/warm.test.ts` for
-  the parts). The globe's pictures, which come in later, go to the graphics card as each arrives,
-  a task of its own, not all in the frame it first shows in. What coming up took is noted for a
+  the parts). What coming up took is noted for a
   test or a measurement (`window.__w3dStart`, with `__w3dDebug`: the waits, the asking, the first
   frame, ms). The same computer, the page held in all and the longest go, with nothing cached:
   4.25 s and 2.1 s before; 1.29 s and 0.64 s with the first three stages (#1310); 0.57 s and 0.25 s
@@ -1093,8 +1125,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   3.65 s, 0.60 s, 0.06 s. The layer shows about half a second later than it did, the drawn board
   there meanwhile. On the big screen the board's layer then held the page for nothing over 50 ms;
   what was left was the globe's (above, "The big screen's globe").
-* **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
-  humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
+* **Making them.** `scripts/toys/README.md`: everything about a toy is a formula (how far a point is
+  from its surface), meshed, painted and weighed by a script; nothing comes from outside. The realistic
+  travelers' files and tools are kept in `scripts/travelers/` and not shipped.
 
 ## The moments, and the phone in your hand
 

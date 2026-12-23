@@ -512,3 +512,10 @@ export function fullDeck(): Card[] {
   for (const suit of SUITS) for (const rank of RANKS) deck.push({ rank, suit });
   return deck;
 }
+
+/** 快局 (Dec 22): half the deck, a black suit and a red one, so two of every rank and a game half as long. */
+const QUICK_SUITS: Suit[] = ["spade", "heart"];
+/** The cards a deck is shuffled from, as places in fullDeck(). */
+export const cardsOf = (quick: boolean): number[] => fullDeck().flatMap((c, i) => (!quick || QUICK_SUITS.includes(c.suit) ? [i] : []));
+/** How many of each rank are in it. */
+export const perRank = (quick: boolean) => (quick ? QUICK_SUITS : SUITS).length;
