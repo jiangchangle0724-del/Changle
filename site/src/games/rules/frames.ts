@@ -300,22 +300,32 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own room, people and cards: scripts/art/undercover_how.py)
   undercover: [
-    f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
-      left: { prop: "speech" },
-      center: { mascot: "hide", tint: 1, mark: "?" },
-      right: { prop: "speech" },
-    }),
-    f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
-      left: { mascot: "point", tint: 0 },
-      center: { prop: "speech", motion: "pop" },
-      right: { mascot: "think", tint: 2, flip: true },
-    }),
-    f("投票，找出卧底", "Vote out the undercover.", {
-      left: { prop: "hand" },
-      center: { mascot: "dizzy", tint: 1, mark: "!" },
-      right: { prop: "hand" },
-    }),
+    pages(
+      "undercover-word",
+      f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
+        left: { prop: "speech" },
+        center: { mascot: "hide", tint: 1, mark: "?" },
+        right: { prop: "speech" },
+      }),
+    ),
+    pages(
+      "undercover-say",
+      f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "undercover-vote",
+      f("投票，找出卧底", "Vote out the undercover.", {
+        left: { prop: "hand" },
+        center: { mascot: "dizzy", tint: 1, mark: "!" },
+        right: { prop: "hand" },
+      }),
+    ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
