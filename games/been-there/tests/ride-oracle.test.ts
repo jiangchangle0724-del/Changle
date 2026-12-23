@@ -3,7 +3,7 @@
 // phone and the big screen do. Every move the engine made for the throw must come back as a leg (in
 // order, the right way round, the right distance, the salary where it was paid), the token must end
 // where the engine left it, and the clock must keep its promises: the decision is back no more than
-// 4 s after it used to be (1.7 s), and the camera never has to turn faster than 60 degrees a second.
+// 4.2 s after it used to be (1.7 s), and no space goes by quicker than it can be counted (0.23 s).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOARD, act, decide, fallbackAction, newBrain, newGame, whoMustAct, type GameEvent } from "../src/engine";
@@ -117,5 +117,5 @@ test("10,000 throws: the legs are the engine's moves, and the clock keeps its pr
   assert.equal(checked, THROWS);
   // (it covered the cases that matter)
   assert.ok(permits > 0 && cards > 0 && jails > 0, `permits ${permits}, card moves ${cards}, Immigration ${jails}`);
-  console.log(`${checked} throws: worst ${worstReady} ms to the decision (limit ${OLD_MOMENT + MAX_EXTRA}), fastest ${fastest} ms a space (60°/s is ${BEAT.quick}); ${permits} after a car permit, ${cards} card moves, ${jails} to Immigration`);
+  console.log(`${checked} throws: worst ${worstReady} ms to the decision (limit ${OLD_MOMENT + MAX_EXTRA}), fastest ${fastest} ms a space (${BEAT.quick} at the quickest); ${permits} after a car permit, ${cards} card moves, ${jails} to Immigration`);
 });

@@ -222,8 +222,8 @@ export function Me() {
   );
 
   return (
-    <div class="page page-home page-tabs page-grouped">
-      <TopBar />
+    <div class="page page-home page-tabs page-grouped page-room page-mid">
+      <TopBar at="me" />
       <section class="me-head">
         <h1>{t("tabMe")}</h1>
         <p class="hint">{t("meHint")}</p>
@@ -554,8 +554,8 @@ export function Carts() {
     setCarts(allCarts());
   };
   return (
-    <div class="page page-home page-tabs page-grouped">
-      <TopBar />
+    <div class="page page-home page-tabs page-grouped page-room page-mid">
+      <TopBar at="cart" />
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
       </section>

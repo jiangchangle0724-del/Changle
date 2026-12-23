@@ -958,6 +958,28 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
   numbers. It has no reviews yet.
 
+## 买家页在电脑上
+
+Every buyer's page was a phone's, 560 px down the middle of a white screen. From 900 px (T99, the last section of
+`styles.css`; the merchant's own is under 商家后台) a page is `.page-room`, up to 76rem wide:
+
+* **One header** that stays: the name, the app's places (`Places` in `ui/common.tsx`, which are the bar along a phone's
+  foot), the other language. Home's search starts beside its words, under the sun, and is in the header once the page
+  has gone by (it's sticky; where the browser can, it makes room for the language on the way).
+* **Home** in rows: group buys two or three across, goods four or five (three or fewer: words beside the picture),
+  shops two or three.
+* **A shop, a group buy, a good**: what it is and how it's had in sight at the left, what there is to choose down the
+  right (`.room-main`, which on a phone is `display: contents`: nothing of its own, so a phone's page is the same to the
+  pixel). A good's buttons stand under its words instead of over the page's foot.
+* **Checkout, 在线预约, 定制, 排队** (`.page-form`): what's asked at the left, what it comes to at the right with the button
+  under it (`useWide` puts it there; narrower, it's along the foot again and nothing typed is lost). **An order**: its
+  ticket stays beside the rest. What's this phone's own, a ticket or a table's page is one column in the middle
+  (`.page-mid`).
+* **A row that slides** gets an arrow under the mouse at each end that has more (`ui/arrows.ts`, fetched only where there's
+  a mouse). Pages fade into each other rather than slide; a good's picture still grows out of its tile.
+
+`tests/e2e/room.spec.ts` goes through them at 900, 1280 and 1920 px.
+
 ## 商家后台
 
 The merchant's side as an app of its own (T81; from the scan Steve asked for on 2026-12-21: "是否使用简单轻松
