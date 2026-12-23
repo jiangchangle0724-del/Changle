@@ -2,6 +2,7 @@
 // tie, a cowboy hat for Y.M.C.A., a kimono for 極楽浄土), how big it dances (its moves pushed further
 // than the steps need: a performer's version, not a teacher's), and its face as it goes (a grin, a
 // wink, a cool smirk behind the shades). The library's dances keep the coach's own look.
+import { inLibrary } from "../../shared/catalog";
 import { SONGS, songMoves } from "../../shared/songs";
 
 /** The coach's faces (rig.ts draws them). */
@@ -128,6 +129,44 @@ const FACES: Record<string, FaceBy> = {
   "gj-bloom": "shy",
   "gj-sing": "grin",
   "gj-dance": "laugh",
+  // the real steps (basics.ts), and six songs' own (hits.ts)
+  "disco-fever": [[1, "wow"], [2, "grin"], [3, "wow"], [4, "grin"], [5, "wow"], [6, "grin"], [7, "wow"], [8, "grin"]],
+  "hip-bump": [[1, "wink"], [5, "laugh"]],
+  "raise-roof": "laugh",
+  "cabbage-patch": "grin",
+  sprinkler: [[1, "smug"], [7, "laugh"]],
+  lawnmower: [[1, "focus"], [5, "grin"]],
+  "shopping-cart": "smile",
+  swim: [[1, "grin"], [5, "wow"]],
+  twist: "laugh",
+  floss: "focus",
+  "body-roll": "smug",
+  "running-man": "grin",
+  "t-step": "focus",
+  charleston: "grin",
+  jianzi: "grin",
+  "grapevine-turn": [[1, "grin"], [4, "laugh"], [5, "grin"], [8, "laugh"]],
+  "eight-step-sway": [[1, "grin"], [8, "laugh"]],
+  "kemusan-hand-twirl": "smug",
+  "waka-eh": [[1, "grin"], [5, "laugh"], [7, "grin"]],
+  "waka-hips": "wink",
+  "waka-stomp": "focus",
+  "gm-arrogant": "smug",
+  "gm-snap": [[1, "smug"], [5, "wink"]],
+  "gm-turn": "smug",
+  "dyn-fire": [[1, "grin"], [5, "wow"]],
+  "dyn-head": [[1, "smug"], [3, "focus"], [5, "laugh"]],
+  "lev-moon": [[1, "smile"], [5, "wink"], [7, "smile"]],
+  "lev-need": [[1, "smug"], [5, "smile"]],
+  "lev-float": "wow",
+  "lev-fly": "smile",
+  "uf-hot": [[1, "wow"], [5, "laugh"], [7, "smug"]],
+  "uf-watch": [[1, "grin"], [5, "smug"], [8, "wink"]],
+  "uf-snap": "smug",
+  "cs-tube": [[1, "laugh"], [7, "wow"], [8, "laugh"]],
+  "hand-jive-1": "grin",
+  "hand-jive-2": [[1, "focus"], [5, "wink"]],
+  "disco-roll": [[1, "focus"], [5, "wow"]],
   // the New Year songs
   "ny-gongxi": "grin",
   "ny-thumbs": [[1, "wink"], [3, "grin"], [5, "wink"], [7, "grin"]],
@@ -150,7 +189,7 @@ const FACES: Record<string, FaceBy> = {
 
 /** The song a move of its own dance belongs to, for a page that shows moves alone (the library's are the coach's own). */
 const SONG_OF = new Map<string, string>();
-for (const song of SONGS) if (song.aligned) for (const id of songMoves(song)) if (!SONG_OF.has(id)) SONG_OF.set(id, song.id);
+for (const song of SONGS) for (const id of songMoves(song)) if (!SONG_OF.has(id) && !inLibrary(id)) SONG_OF.set(id, song.id);
 export const songOfMove = (id: string): string | null => SONG_OF.get(id) ?? null;
 
 export const styleOf = (songId: string | null | undefined): Style => (songId ? (STYLES[songId] ?? PLAIN) : PLAIN);

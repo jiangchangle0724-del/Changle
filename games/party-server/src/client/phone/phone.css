@@ -1709,6 +1709,11 @@ img {
   font-size: 12px;
   font-weight: 700;
 }
+.room-shelf h3 {
+  margin: 0;
+  padding: 0 var(--gutter) 10px;
+  font-size: var(--text-lg);
+}
 .room-moves {
   display: flex;
   flex-wrap: wrap;
