@@ -121,7 +121,20 @@ def seat_table(browser, names, lang="zh", loud=False):
     return host, guests, code
 
 
+def settled(host, still=1.6):
+    """Back from a finished game the table turns itself to the next one after a moment (下一道, Lobby.tsx), and a tap on
+    its button while it turns is no tap: wait until it has shown the same game for this many seconds."""
+    seen, since = None, time.time()
+    while time.time() - since < still:
+        now = (room(host)["front"], host.locator(".lobby-pick.is-turning").count())
+        if now != seen:
+            seen, since = now, time.time()
+        time.sleep(0.1)
+
+
 def start_game(host, everyone, gid):
+    if room(host).get("night"):
+        settled(host)
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
