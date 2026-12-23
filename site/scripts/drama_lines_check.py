@@ -63,7 +63,7 @@ CARDS = """async (lang) => {
     if (brief) say(brief, r.brief[lang]);
     if (secret.length) {
       if (bad) say(secret[0], zh ? `你就是「${s.culprit.zh}」` : `You are ${s.culprit.en.replace(/^The /, 'the ')}`);
-      else say(secret[0], zh ? '你是好人，但有个小秘密' : "You're innocent, with a secret");
+      else say(secret[0], zh ? '你是好人，但有个小秘密' : "Innocent, with a secret");
       say(secret[1], (bad ? s.culpritCard : r.alibi)[lang]);
     }
     if (play) say(play, SCRIPTS[s.id].roles[j].trait[lang]);

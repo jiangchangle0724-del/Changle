@@ -47,6 +47,12 @@
 }
 
 /* ---------- the tally: tonight's luck ---------- */
+.wheel-recap-lead {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
 .wheel-recap-list {
   display: grid;
   gap: var(--space-2);

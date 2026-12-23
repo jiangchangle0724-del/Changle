@@ -9,6 +9,7 @@ import type { GameId } from "./registry";
  */
 const FILES: Partial<Record<GameId, () => Promise<unknown>>> = {
   tune: () => import("../party/tune/ahead").then((m) => m.ahead()),
+  drama: () => import("../party/drama/ahead").then((m) => m.ahead()),
 };
 
 function getReady(id: GameId) {
