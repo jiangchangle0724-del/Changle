@@ -202,6 +202,8 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
     let far = 0;
     let shrug = 0;
     const v = new THREE.Vector3();
+    // (how far below the bottom of her neck her shoulders hang as she was made)
+    const hang = wear.file.rest.Neck[1] - wear.file.rest.LeftArm[1];
     for (let k = 0; k < 24; k++) {
       a.time = (k / 24) * h.beats;
       mixer.update(0);
@@ -214,7 +216,7 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       for (const q of ["Left", "Right"]) {
         const [sh, el, ch, nk] = [`${q}Arm`, `${q}ForeArm`, "Spine2", "Neck"].map((b) => bones.get(b)!.getWorldPosition(new THREE.Vector3()));
         const up = nk.clone().sub(ch).normalize();
-        if (el.clone().sub(sh).normalize().dot(up) < -0.7) shrug = Math.max(shrug, sh.clone().sub(nk).dot(up) + 0.135);
+        if (el.clone().sub(sh).normalize().dot(up) < -0.7) shrug = Math.max(shrug, sh.clone().sub(nk).dot(up) + hang);
       }
     }
     ok(shrug < 0.05, `${at} ${d.id}: with her arms down her shoulders are down (${(shrug * 100).toFixed(1)} cm up at most)`);

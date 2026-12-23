@@ -49,7 +49,7 @@ def ribbons(G,W,cell,layer,n,roll,seed,prof='main'):
     c0=cell[:,None]/CELLS; pad=.006; fl=(r.random(m)<.5)[:,None]; ul=np.where(fl,c0+pad,c0+1/CELLS-pad); ur=np.where(fl,c0+1/CELLS-pad,c0+pad); ul,ur=[np.broadcast_to(x,S_.shape) for x in (ul,ur)]
     e=np.radians(34); nl,nr_=N2*np.cos(e)-sd2*np.sin(e),N2*np.cos(e)+sd2*np.sin(e); V=np.stack([L_,R_],2).reshape(-1,3); Nn=np.stack([nl,nr_],2).reshape(-1,3); Tt=np.repeat(tg[:,:,None],2,2).reshape(-1,3); UV=np.stack([np.stack([ul,1-S_],-1),np.stack([ur,1-S_],-1)],2).reshape(-1,2); info=np.stack([np.repeat(r.random(m),n*2),np.repeat(S_.ravel(),2),np.ones(m*n*2),np.repeat(hairline(G[:,0]),n*2)],1)
     i0=(np.arange(m)[:,None]*n*2+np.arange(n-1)[None]*2).ravel(); I=np.concatenate([np.column_stack([i0,i0+2,i0+1]),np.column_stack([i0+1,i0+2,i0+3])]); return V,Nn,Tt,UV,info,I
-def build(seed=1,counts=(140,220,150,44,0)):
+def build(seed=1,counts=(130,212,146,44,0)):
     r=np.random.default_rng(seed); m0=scalp_mask(); c=b[T].mean(1); near=np.exp(-(((c-CROWN)**2).sum(1))/14.); part=np.exp(-((c[:,0]-PART)/1.3)**2)*(c[:,1]>8); side_=np.exp(-((c[:,2]-1.2)/3.)**2)*(np.abs(c[:,0])>4.5)*(c[:,1]>3.)*(c[:,1]<10.); base=m0*(1+1.6*near+1.0*part+.35*(c[:,2]<-3)+1.6*side_)+1e-9; parts=[]
     def layer(n,w,lift,W,cells,lay,seg,roll,L,sd,prof='main',grown=None,**k):
         P,N,_,_=sample(T,n,w,r); ln=r.uniform(*L,n)*np.where(P[:,1]<1,.86,1.); G,h,az=grow(P,N,L=ln,seed=sd,lift=lift,**k); wd=r.uniform(*W,n); ce=r.choice(cells,n); o=np.argsort(h); parts.append(ribbons(G[o],wd[o],ce[o].astype(float),lay,seg,roll,sd,prof))

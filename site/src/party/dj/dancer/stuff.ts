@@ -155,8 +155,8 @@ void main() {`,
   // smaller on the screen, thinner hairs: what the small pictures lose is given back
   vec2 tz = vec2( textureSize( uHair, 0 ) ); vec2 dx = dFdx( vHU * tz ), dy = dFdy( vHU * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
   diffuseColor.a = clamp( hx.a * ( 1. + lod * .30 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
-  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .62 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
-  hC = uHTone * mix( .80, 1.24, hx.r ) * mix( .62, 1.06, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
+  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .42 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
+  hC = uHTone * mix( .84, 1.18, hx.r ) * mix( .66, 1.05, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
       )
       .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;")
       .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryViewDir,\s*geometryNormal/g, "getIBLRadiance( geometryViewDir, hN_"))
