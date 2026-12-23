@@ -14,9 +14,9 @@ const LEAST = 80;
 const LOW = 400;
 const LOWEST = 220;
 
-const heard = new Set<() => void>();
-/** `tell` whenever the keyboard has come or gone. Returns how to stop. */
-export const onKeys = (tell: () => void): (() => void) => (heard.add(tell), () => void heard.delete(tell));
+const heard = new Set<() => () => void>();
+/** `before` is called as the keyboard comes or goes, with everything still where it was, and what it returns once the page has made room. Returns how to stop. */
+export const onKeys = (before: () => () => void): (() => void) => (heard.add(before), () => void heard.delete(before));
 
 export function watchKeys() {
   const view = window.visualViewport;
@@ -37,11 +37,12 @@ export function watchKeys() {
     const is = `${px} ${low}`;
     if (is === was) return;
     was = is;
+    const after = [...heard].map((before) => before());
     ["--keys", "--seen", "--above"].forEach((name, i) => (px ? root.style.setProperty(name, `${px[i]}px`) : root.style.removeProperty(name)));
     root.toggleAttribute("data-keys", keys);
     if (low) root.dataset.low = low;
     else delete root.dataset.low;
-    for (const tell of heard) tell();
+    for (const then of after) then();
   };
   look();
   for (const what of ["resize", "scroll"]) view.addEventListener(what, look);

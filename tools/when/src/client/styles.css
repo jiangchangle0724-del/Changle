@@ -836,11 +836,6 @@ html.has-sheet body {
   /* as much of it as a phone's keyboard covers (keys.ts): the sheet stands on the keys */
   padding-bottom: var(--keys, 0px);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .scrim {
-    transition: padding-bottom var(--dur-enter) var(--ease-out);
-  }
-}
 /* (and the strip an iPhone keeps clear at the foot of the screen is behind them) */
 :root[data-keys] .scrim {
   --safe-bottom: 0px;
