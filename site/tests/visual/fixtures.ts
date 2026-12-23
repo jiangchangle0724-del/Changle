@@ -48,6 +48,9 @@ export const test = base.extend<{ isolatedNetwork: void }>({
         const path = url.pathname.slice(4);
         if (!(path in replies)) unexpected.push(`API ${route.request().method()} ${path}`);
         await route.fulfill({ json: replies[path] ?? {} });
+      } else if (url.pathname === '/when/api/weather') {
+        // what the big screen's window asks 约时间's Worker (src/tv/weather.ts): partly cloudy
+        await route.fulfill({ json: { at: NOW, periods: [], hours: [{ at: NOW, icon: 2, chance: 0, temp: 9 }] } });
       } else if (url.origin === baseURL) {
         await route.continue();
       } else if (url.hostname === 'rooms.changle.ca' && url.pathname.endsWith('/info')) {

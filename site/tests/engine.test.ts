@@ -58,6 +58,7 @@ import * as promptsTable from "../src/games/promptsTable";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
+import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
@@ -647,6 +648,55 @@ test("truth: spin, choose, pass", () => {
   t.g("p2", "pass");
   ok(t.pens().some((p) => p.who.includes("p2")), "pass drinks");
   ok(t.view<Extract<GameView, { id: "truth" }>>("p1").spinner === "p2", "chosen spins next");
+});
+
+test("real seats: the host puts everyone where they sit, and every game after goes by it", () => {
+  const t = setup(4);
+  const order = () => t.eng.d.seats.map((s) => s.id).join();
+  const placed = () => t.eng.view("p1").placed === true;
+  const sit = (by: string, list: unknown) => t.act(by, { a: "sit", order: list as string[] });
+  ok(!placed(), "nobody has said how they sit");
+  sit("p1", ["p1", "p0", "p2", "p3"]);
+  for (const list of [["p0", "p1", "p2"], ["p0", "p1", "p2", "p2"], ["p0", "p1", "p2", "p3", "p3"], ["p0", "p1", "p2", "zz"], "p0,p1,p2,p3", null]) sit("p0", list);
+  ok(order() === "p0,p1,p2,p3" && !placed(), "only the host may, and only with everyone in it, once");
+  sit("p0", ["p0", "p3", "p1", "p2"]);
+  ok(order() === "p0,p3,p1,p2" && placed(), "the table sits in that order, and says so");
+
+  // a game starts in it: turns go round the real table
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "skip", { at: "spin:p0" });
+  ok(t.view<V<"truth">>("p0").spinner === "p3", "the next turn is the next chair");
+  sit("p0", ["p0", "p1", "p2", "p3"]);
+  ok(order() === "p0,p1,p2,p3", "真心话大冒险 lets them change between spins");
+  t.act("p3", { a: "spin", scope: "truth", index: 1, delta: 720, duration: 1 });
+  ok(t.view<V<"truth">>("p0").chosen === "p1", "the bottle's places are theirs");
+  sit("p0", ["p0", "p2", "p1", "p3"]);
+  ok(order() === "p0,p1,p2,p3", "not while somebody is up");
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "start", game: "rogue" });
+  sit("p0", ["p0", "p2", "p1", "p3"]);
+  ok(order() === "p0,p1,p2,p3", "nor under a game that hasn't said it can");
+  t.act("p0", { a: "end" });
+
+  // people come and go
+  t.act("p2", { a: "leave" });
+  ok(placed(), "someone leaves: the others still sit where they sit");
+  t.eng.hello("p9", "New", false);
+  ok(!placed(), "someone new: nobody knows where they sit");
+  sit("p0", ["p0", "p9", "p1", "p3"]);
+  ok(placed() && order() === "p0,p9,p1,p3", "until they're put there too");
+  t.act("p1", { a: "watch", on: true });
+  ok(placed(), "someone only watching isn't in the ring");
+  t.act("p1", { a: "watch", on: false });
+  ok(placed() && order() === "p0,p9,p1,p3", "back in the game, in the chair they never left");
+  t.act("p1", { a: "watch", on: true });
+  sit("p0", ["p9", "p0", "p3"]);
+  t.act("p1", { a: "watch", on: false });
+  ok(!placed() && order() === "p9,p0,p3,p1", "unless the others have been moved since");
+  sit("p0", ["p9", "p0", "p3", "p1"]);
+  t.act("p3", { a: "leave" });
+  t.eng.hello("p3", "P3", false);
+  ok(!placed(), "someone who left and sits down again may have another chair");
 });
 
 test("truth: each heat deals only its own cards", () => {
@@ -2929,6 +2979,19 @@ test("superlatives: at the turn of the year a table starts with 年终盘点, an
   }
   ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
 }, Date.UTC(2026, 11, 31, 20)));
+
+test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
+  const a = (zh: string, n: number) => ({ zh, en: zh, n });
+  const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
+  const night = (awards: Record<string, ReturnType<typeof a>[]>) => lastTitles({ ids: ["p0", "p1", "p2", "p3"], awards, hits: { p3: 3 }, nods: { p0: 7, p1: 7, p2: 3, p3: 1 }, threw: {}, rounds: 4 });
+  let v = night({ p0: both, p1: both });
+  ok(v.p0.title.zh === "睡神" && v.p1.title.zh === "舞王", "both won the same three: one takes the biggest, the other the next");
+  v = night({ p0: both, p2: [a("睡神", 3)] });
+  ok(v.p2.title.zh === "睡神" && v.p0.title.zh === "舞王", "whoever has only that one keeps it");
+  v = night({ p0: [a("厨神", 2)], p1: [a("厨神", 2)] });
+  ok(v.p0.title.zh === "厨神" && v.p1.title.zh === "厨神", "one award between two is both of theirs");
+  ok(new Set(Object.values(v).map((x) => x.title.zh)).size === 3 && v.p3.title.zh === "读心术大师", "and the rest have theirs");
+});
 
 test("superlatives: the host's family mode: no 18+ pack, no titles about drinking", ownDice(() => {
   const t = setup(3);

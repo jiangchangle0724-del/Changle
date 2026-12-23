@@ -1,4 +1,5 @@
 /* The site's addresses (src/router.ts). Run with `npx tsx tests/routes.test.ts` */
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { GAMES } from "../src/games/registry";
 import { fromLegacyHash, gameFrom, parse, pathOf, stageOf, type Route } from "../src/router";
 import { titleOf } from "../src/titles";
@@ -159,6 +160,14 @@ for (const [hash, want] of legacy) ok(fromLegacyHash(hash) === want, `${hash || 
 // where signing in may lead afterwards: a page of ours, and nothing else
 for (const next of ["https://evil.test/", "//evil.test", "/\\evil.test", "/.//evil.test", "/a/../..//evil.test", "/\t/evil.test", "javascript:alert(1)", "eat", "/" + "x".repeat(300)]) ok(same(at(`/signin?next=${encodeURIComponent(next)}`), { kind: "signin" }), `/signin doesn't lead to ${next.slice(0, 24)}`);
 ok(same(at("/signin?next=/eat/&from=qr"), { kind: "signin", next: "/eat/" }), "/signin?next=/eat/ leads back to 随便");
+
+// an app on its own Worker, asked for with something after a "?" and no slash before it (a post's ?from=, Facebook's
+// ?fbclid=), comes to the site first: its line in public/_redirects sends that on to the app
+const here = (path: string) => new URL(`../${path}`, import.meta.url);
+const sent = readFileSync(here("public/_redirects"), "utf8").split("\n");
+const apps = ["../games", "../tools"].flatMap((dir) => readdirSync(here(dir)).map((name) => here(`${dir}/${name}/wrangler.jsonc`))).filter((file) => existsSync(file)).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"pattern":\s*"changle\.ca\/([\w-]+)"/g)].map((m) => m[1]!));
+ok(apps.length >= 8, `${apps.length} apps on their own Workers`);
+for (const app of apps) ok(sent.includes(`/${app} /${app}/ 302`), `/${app}?from=wx leads to the app`);
 
 // titles
 ok(titleOf({ kind: "home", tab: "party" }, "zh") === "开席 Lazy Susan", "home's title");
