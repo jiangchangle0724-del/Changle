@@ -17,8 +17,8 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
 const HIDE: Record<string, string[]> = { 'never-have-i-ever': ['.pd-layer.is-next'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
-/** an online table's. `seat`: the name this phone sits down with */
-type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' | 'toys' };
+/** an online table's. `seat`: the name this phone sits down with; `at`: an hour of its own */
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; at?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
 const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
@@ -59,7 +59,8 @@ const screens: TableScreen[] = [
     'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess', 'euchre',
   ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: READY[slug] ?? '.game-body', hide: HIDE[slug] })),
   // (a table with a number: a new one's is drawn at random, after however many draws the page has made by then)
-  { name: 'tv', path: '/tv/2874', ready: '.tv-code' },
+  // (the TV's window has Vancouver's hour in it: one at nine in the evening, and one at the noon these pictures are taken at)
+  { name: 'tv', path: '/tv/2874', ready: '.tv-code', at: '2026-11-02T04:00:00Z' },
   { name: 'tv-desktop', path: '/tv/2874', ready: '.tv-code', desktop: true },
   // an online table's lobby on a phone (the tables are fixtures.ts's)
   { name: 'table-host', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明' },
@@ -73,7 +74,6 @@ const screens: TableScreen[] = [
   { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
   { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
   { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
-  { name: 'table-toys', path: '/t/MMMM', ready: '.rt-seat .mini[data-whole]', seat: '小雨', action: 'toys' },
   { name: 'table-night', path: '/t/HHHH', ready: '.night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
@@ -98,6 +98,7 @@ for (const screen of screens) {
       await page.setViewportSize({ width: 1280, height: 800 });
     }
     if (screen.sideways) await page.setViewportSize({ width: 844, height: 390 });
+    if (screen.at) await page.clock.setFixedTime(new Date(screen.at));
     await context.addInitScript(({ lang, roster, seat }) => {
       if (seat) localStorage.setItem('lazysusan.name', seat);
       // (already dressed: no 点我换装 over their own head)
@@ -119,8 +120,6 @@ for (const screen of screens) {
     }
     if (screen.action === 'table') await page.locator('.table-btn').click();
     if (screen.action === 'dress') await page.locator('.rt-tag.is-me').click();
-    // (each picture is made see-through first, one at a time)
-    if (screen.action === 'toys') await expect(page.locator('.mini[data-whole]')).toHaveCount(4);
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();

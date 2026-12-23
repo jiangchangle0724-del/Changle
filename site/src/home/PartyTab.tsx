@@ -1,5 +1,5 @@
 import { Users } from "lucide-react";
-import { lazy, memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { fits, onTheTable } from "../games/menu";
 import { readPlayed, rememberPlayed } from "../games/played";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
@@ -15,10 +15,12 @@ import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import { Hero } from "./Hero";
 import { LateSheet } from "../components/ScreenGuard";
+import { cameBack } from "./back";
 import { GameSheet, quickSeats } from "./GameSheet";
 import { placeLeft } from "./places";
 
 const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
+const InstallCard = lazy(() => import("./InstallCard"));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 
 type Filter = "all" | "drink" | "dry" | "body" | "online";
@@ -64,6 +66,7 @@ export function PartyTab({
 
   const board = useMemo(() => onTheTable(family), [family]);
   const [played] = useState(readPlayed);
+  const [again] = useState(() => cameBack(played));
   const sheet = card ? GAME_BY_ID[card] : null;
   // a card opened by its address (a shared link, the back button): the room takes its light
   useEffect(() => {
@@ -96,6 +99,11 @@ export function PartyTab({
         onOpen={(g) => openFrom(g, document.querySelector(".susan-dish[data-front] .susan-toy"))}
         onPeople={() => setPlayersOpen(true)}
       />
+      {again && (
+        <Suspense fallback={<div style={{ height: 96 }} />}>
+          <InstallCard />
+        </Suspense>
+      )}
       <Library board={board} onOpen={openFrom} onWishlist={onWishlist} />
 
       {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}

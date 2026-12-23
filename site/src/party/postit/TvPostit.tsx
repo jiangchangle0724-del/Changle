@@ -31,6 +31,7 @@ export default function TvPostit({ v, sound: loud }: TvViewProps<PostitView>) {
   useArrivals(v.phase === "write" ? v.written : [], loud, () => sound.stick());
   useArrivals(Object.keys(v.replies), loud);
   useArrivals([...(v.claim?.yes ?? []), ...(v.claim?.no ?? [])], loud);
+  const { guess, secret } = useGuess(v, people);
 
   if (v.phase === "write") {
     // the deck the host picked for the notes nobody writes (the mixed bag goes unsaid)
@@ -120,7 +121,7 @@ export default function TvPostit({ v, sound: loud }: TvViewProps<PostitView>) {
         <Row people={rest} className="is-rest">
           {(p) => (
             <>
-              <Forehead p={p} v={v} zh={zh} />
+              <Forehead p={p} v={v} zh={zh} secret={p.id === secret} />
               {said[p.id] && (
                 <i className={`tvp-paddle is-${said[p.id]}`} key={said[p.id]}>
                   <ReplyIcon r={said[p.id]} size={44} />
@@ -133,7 +134,7 @@ export default function TvPostit({ v, sound: loud }: TvViewProps<PostitView>) {
           <b>{tx("已经知道", "So far")}</b>
         </Clues>
       </div>
-      <Shown v={v} people={people} />
+      {guess && <Shown g={guess} v={v} people={people} />}
     </TvShow>
   );
 }
@@ -157,28 +158,38 @@ function Row({ people, className, children, both, place }: { people: Sitter[]; c
   );
 }
 
-/** The last guess: a wrong one in a line; a right one, their note off their forehead and turned over for the room. */
-function Shown({ v, people }: { v: PostitView; people: Sitter[] }) {
-  const { tx, zh } = useLang();
-  const { name } = useSeats();
+type Guess = NonNullable<PostitView["guess"]>;
+/**
+ * The last guess, while it is up; and, when it was right, whose word is a secret still: it is up in the
+ * middle that their note turns over, not on the little figure behind.
+ */
+function useGuess(v: PostitView, people: Sitter[]): { guess: Guess | null; secret: string | null } {
   const burst = useConfetti();
   const at = v.guess?.at;
   const [seen, setSeen] = useState(at);
+  const [turned, setTurned] = useState(at);
   const fire = useRef(burst);
   fire.current = burst;
   useEffect(() => {
     if (!at || at === seen) return;
-    if (v.guess?.ok) {
+    const ids = [window.setTimeout(() => setSeen(at), v.guess?.ok ? SHOW_MS : 3400)];
+    if (v.guess?.ok && v.phase === "play") {
       const p = people.find((x) => x.id === v.guess?.by);
-      window.setTimeout(() => fire.current({ x: 0.5, y: 0.5, count: 220, spread: 130, power: 22, ...(p ? { colors: [paperHex(p.paper), "#f5f4fd", "#4be38f", "#ff5fa2", "#ffb82e"] } : {}) }), 900);
+      ids.push(window.setTimeout(() => fire.current({ x: 0.5, y: 0.5, count: 220, spread: 130, power: 22, ...(p ? { colors: [paperHex(p.paper), "#f5f4fd", "#4be38f", "#ff5fa2", "#ffb82e"] } : {}) }), 900));
+      ids.push(window.setTimeout(() => setTurned(at), 1500));
     }
-    const id = window.setTimeout(() => setSeen(at), v.guess?.ok ? SHOW_MS : 3400);
-    return () => window.clearTimeout(id);
+    return () => ids.forEach((id) => window.clearTimeout(id));
     // (its own time on the screen, whatever else comes in meanwhile)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, seen]);
-  const g = v.guess;
-  if (!g || g.at === seen) return null;
+  const guess = v.guess && at !== seen ? v.guess : null;
+  return { guess, secret: guess?.ok && at !== turned ? guess.by : null };
+}
+
+/** The last guess: a wrong one in a line; a right one, their note off their forehead and turned over for the room. */
+function Shown({ g, v, people }: { g: Guess; v: PostitView; people: Sitter[] }) {
+  const { tx, zh } = useLang();
+  const { name } = useSeats();
   const p = people.find((x) => x.id === g.by);
   if (!g.ok || !p)
     return (
