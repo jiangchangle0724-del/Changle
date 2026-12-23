@@ -11,7 +11,7 @@ import { loadSheetDrag } from "../ui/useSheetDrag";
 import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
 import { fetchSleeper } from "../online/table/Guest";
 import { PartyTab } from "./PartyTab";
-import { toPlace } from "./places";
+import { leavePlace, toPlace } from "./places";
 import { SeasonTag } from "./SeasonTag";
 // the tools and wishlist tabs aren't on the first screen: they load when opened, or once the home
 // page has settled (below), so the first download is smaller
@@ -114,7 +114,7 @@ export function Home({
         </ScreenGuard>
       )}
       <Panel key={tab} dir={dir}>
-        {tab === "party" && <PartyTab card={game} onCard={onCard} onPlay={onPlay} onWishlist={() => onTab("wish")} />}
+        {tab === "party" && <PartyTab card={game} onCard={onCard} onPlay={onPlay} onWishlist={() => (leavePlace("party", "wish"), onTab("wish"))} />}
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
         <ScreenGuard compact>
           <Suspense

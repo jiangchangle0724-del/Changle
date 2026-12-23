@@ -47,11 +47,11 @@
   font-size: var(--text-xs);
   font-weight: 500;
 }
-/* 好了 at the settings' foot stands on the sheet's very edge: the shared rule leaves a strip under it that the
-   list shows through (handed on in docs/briefs/straightface.md; once games/GameShell.css has it, this can go) */
-.game-setup-body:has(.sf-sub-inline) + .game-setup-done {
+/* 好了 at the settings' foot, in a table's sheet (ui/Sheet keeps the phone's own bar on top of its 24px: without
+   this a strip of the list shows under it there) */
+.ui-sheet-body > .game-setup-body:has(.sf-sub-inline) + .game-setup-done {
   bottom: calc(-1 * (var(--safe-bottom) + var(--space-6)));
-  padding-bottom: calc(var(--safe-bottom) + var(--space-3) + var(--space-2));
+  padding-bottom: calc(var(--safe-bottom) + var(--space-3));
 }
 .sf-title {
   font-family: var(--font-display);

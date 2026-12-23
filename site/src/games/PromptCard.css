@@ -178,7 +178,7 @@
   --fs: clamp(2.25rem, min(20cqw, 27cqh), 9rem);
 }
 .pd-text[data-size="2"] {
-  --fs: clamp(1.875rem, min(13cqw, 19cqh), 7.5rem);
+  --fs: clamp(1.875rem, min(13cqw, 17.2cqh), 7.5rem);
 }
 .pd-text[data-size="3"] {
   --fs: clamp(1.625rem, min(10.4cqw, 14cqh), 6.25rem);

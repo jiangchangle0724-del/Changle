@@ -8,6 +8,8 @@ import type { Place } from "./Dock";
 const KEEPS: Place[] = ["party", "tools"];
 const left: Partial<Record<Place, number>> = {};
 let next = 0;
+/** the place that is up, or was before another page */
+let up: Place = "party";
 /** the game at the front of the table: now, and when the table was left for another place */
 let front = "";
 let kept = "";
@@ -16,8 +18,15 @@ let kept = "";
 export function leavePlace(from: Place, to: Place) {
   left[from] = window.scrollY;
   if (from === "party") kept = front;
-  next = KEEPS.includes(to) ? (left[to] ?? 0) : 0;
+  arrive(to);
 }
+function arrive(at: Place) {
+  up = at;
+  next = KEEPS.includes(at) ? (left[at] ?? 0) : 0;
+}
+// the phone's back button, from another place to the games it was opened on (router.ts, goPlace): they are as they were left
+// too. (Here, as this file loads: the page is drawn anew right after the router has heard of it.)
+if (typeof window !== "undefined") window.addEventListener("popstate", () => up !== "party" && window.location.pathname === "/" && arrive("party"));
 
 /** How far down the place that is opening was left (0 when it wasn't opened from the bar). */
 export const placeLeft = () => next;

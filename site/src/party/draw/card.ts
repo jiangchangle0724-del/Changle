@@ -71,8 +71,11 @@ function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.modules.get(r, c)) ctx.fillRect(x + pad + c * m, y + pad + r * m, m + 0.6, m + 0.6);
 }
 
+/** The screen's next picture is out: a piece of work between two of those, and nothing on it stands still. */
+const breath = () => new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go)));
+
 /** The street itself, drawn at the picture's own size with what the one on the screen is drawn with. */
-function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, night: Ctx): boolean {
+async function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, night: Ctx): Promise<boolean> {
   if (!glows()) return false;
   let s: Street | null = null;
   try {
@@ -84,8 +87,10 @@ function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, night: Ctx
       plan,
     );
     s.lit = p.pieces.map((q) => ({ ...ON, lit: q.got.length || !p.whole ? 1.3 : 0.7 }));
-    s.frame(performance.now() + 4200);
-    night.putImageData(s.pixels(), 0, 0);
+    for (const _ of s.passes(performance.now() + 4200)) await breath();
+    const all = await s.pixels(breath);
+    await breath();
+    night.putImageData(all, 0, 0);
     return true;
   } catch {
     return false;
@@ -125,9 +130,9 @@ function plain(p: PosterOf, plan: Plan & { px: number }, H: number, ctx: Ctx, fa
 /**
  * The lap as a picture to keep and send (你画我猜): every drawing on its house on one wet street, who
  * drew it, who won, and a code to come and play. Or one drawing by itself. Made on this phone; nothing
- * goes anywhere until a player sends it.
+ * goes anywhere until a player sends it. `lit`: with the street's own light, not drawn flat.
  */
-export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
+export async function paintPoster(p: PosterOf): Promise<{ canvas: HTMLCanvasElement; lit: boolean }> {
   const H = p.whole ? 1440 : 1350;
   const css = getComputedStyle(document.documentElement);
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
@@ -142,7 +147,9 @@ export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
   const plan = p.whole ? posterPlan(p.pieces.length, W, H) : posterPlan(1, W, H, 170, 190);
-  if (!glowing(p, plan, H, ctx)) plain(p, plan, H, ctx, display);
+  const lit = await glowing(p, plan, H, ctx);
+  if (!lit) plain(p, plan, H, ctx, display);
+  await breath();
 
   const day = p.at ?? new Date();
   ctx.textAlign = "center";
@@ -201,7 +208,8 @@ export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
   ctx.fillText(fit(ctx, call, 800, text, W - 320, 46, 30), 52, H - 104);
   ctx.fillStyle = "#b6b4d0";
   ctx.fillText(fit(ctx, p.zh ? "一部手机就能玩，不用下载  ·  changle.ca" : "One phone is enough, nothing to install  ·  changle.ca", 700, text, W - 320, 30, 20), 52, H - 56);
-  return canvas;
+  await breath();
+  return { canvas, lit };
 }
 
 export const pictureOf = (c: HTMLCanvasElement): Promise<Blob> => new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/jpeg", 0.93));

@@ -2,6 +2,7 @@
 import { strict as assert } from "node:assert";
 import { GAME_BY_ID } from "../src/games/registry";
 import { daysToEve, homeSeason, parse, pathOf } from "../src/router";
+import { hostHat } from "../src/online/table/season";
 import { cnyClock, dinnerGames } from "../src/season/cnyText";
 
 const eve = new Date(2027, 1, 5, 23, 59, 50);
@@ -29,6 +30,14 @@ assert.equal(homeSeason(new Date(2027, 0, 2)), undefined);
 // the home page's 跨年夜 counts to the night itself, whatever the hour
 assert.deepEqual([new Date(2026, 11, 20, 9), new Date(2026, 11, 22, 23, 59), new Date(2026, 11, 30, 0, 1), new Date(2026, 11, 31, 0, 1), new Date(2026, 11, 31, 23, 59)].map(daysToEve), [11, 9, 1, 0, 0]);
 console.log("ok   home invitation Jan 20 through Feb 20, 2027 inclusive");
+
+// what the host of the home page's table has on (and in the week of the Santa hat it snows: home/Hero.tsx)
+const wears = (y: number, m: number, d: number) => hostHat(new Date(y, m - 1, d, 12));
+assert.deepEqual([wears(2026, 12, 19), wears(2026, 12, 20), wears(2026, 12, 26)], [null, "santa", "santa"]);
+assert.deepEqual([wears(2026, 12, 27), wears(2026, 12, 31), wears(2027, 1, 1), wears(2027, 1, 2)], ["party", "party", "party", null]);
+assert.deepEqual([wears(2027, 1, 24), wears(2027, 1, 25), wears(2027, 2, 6), wears(2027, 3, 7), wears(2027, 3, 8)], [null, "ram", "ram", "ram", null]);
+assert.deepEqual([wears(2027, 7, 1), wears(2028, 2, 6)], [null, null]);
+console.log("ok   the host's hat: Christmas, New Year, the Year of the Goat, and none in between");
 
 const games = dinnerGames();
 assert.deepEqual(games.map((g) => g.id), ["draw", "undercover", "postit", "straightface", "tune", "freeze"]);
