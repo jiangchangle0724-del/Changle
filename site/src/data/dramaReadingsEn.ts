@@ -18,7 +18,7 @@ const hot = (...a: Parameters<typeof p>): ReadPiece => ({ ...p(...a), level: "sp
 
 export const READ_EN: ReadPiece[] = [
   /* ---------------------------------------------------------------- read it in tears */
-  p("en-cry-employee-month", "cry", t("「本月最佳员工」获奖感言", "My acceptance speech for Employee of the Month"), t("双手捧着「奖杯」（手机或杯子都行），忍着眼泪，读到「我妈」那句彻底忍不住。", "Clutch your “trophy” (a phone or a cup), fight back the tears, and lose the fight at “my mum”."), [
+  p("en-cry-employee-month", "cry", t("「本月最佳员工」获奖感言", "My acceptance speech for Employee of the Month"), t("双手捧着「奖杯」（手机或杯子都行），忍着眼泪，读到「我妈」那句彻底忍不住。", "Clutch your “trophy” (a phone or a cup), fight back the tears, and lose the fight at “my mom”."), [
     t("天哪。我什么都没准备。我准备了这个。", "Oh my god. I didn't prepare anything. I prepared this."),
     t("我要感谢学院。我是说，人事部的琳达。", "I want to thank the Academy. By which I mean Linda from HR."),
     t("琳达，你一个星期之内就批了我的年假。从来没有人这么相信过我。", "Linda, you approved my holiday in under a week. Nobody has ever believed in me like that."),
@@ -26,8 +26,8 @@ export const READ_EN: ReadPiece[] = [
     t("感谢我的经理，你终于相信了我，在很多很多封邮件以后。", "To my manager, who believed in me. Eventually. After a lot of emails."),
     t("感谢打印机，每次我开会迟到，你都刚好卡纸。你是我的不在场证明。", "To the printer, which jammed every time I was late for a meeting. You were my alibi."),
     t("感谢财务部的德里克，你也很想要这个奖。德里克，你被抢了。没有。但你很接近了。", "To Derek from Accounts, who also wanted this. Derek, you were robbed. You weren't. But you were close."),
-    t("感谢我妈，你到现在都不知道我是做什么的，但你跟所有人说我是「搞电脑的」。", "To my mum, who still doesn't know what I do, but tells everyone I'm “in computers”."),
-    t("妈，我不是搞电脑的，我是做表格的。但我爱你。", "Mum, I'm not in computers. I'm in spreadsheets. But I love you."),
+    t("感谢我妈，你到现在都不知道我是做什么的，但你跟所有人说我是「搞电脑的」。", "To my mom, who still doesn't know what I do, but tells everyone I'm “in computers”."),
+    t("妈，我不是搞电脑的，我是做表格的。但我爱你。", "Mom, I'm not in computers. I'm in spreadsheets. But I love you."),
     t("还有这个奖品，门口的专属停车位：它属于每一个在停车场转了二十分钟的人。", "And this prize, the parking spot by the door: it belongs to everyone who has ever circled the lot for twenty minutes."),
     t("我会永远珍惜它。或者珍惜到下个月。", "I'll treasure it forever. Or until next month."),
     t("哦，音乐响起来了。好，我说完了。", "Oh, they're playing the music. Okay."),
@@ -37,7 +37,7 @@ export const READ_EN: ReadPiece[] = [
     t("大家好。不认识我的朋友，我是戴夫最好的朋友，从幼儿园开始。", "Hi everyone. For those who don't know me, I'm Dave's best friend. Since kindergarten."),
     t("六岁那年，戴夫把他的三明治分了我一半。是火腿的。我讨厌火腿。我还是吃了。这就是友情。", "When we were six, Dave gave me half his sandwich. It was ham. I hate ham. I ate it anyway. That's friendship."),
     t("十二岁那年，戴夫跟全班说我怕鸭子。我确实怕。但这不是重点。", "When we were twelve, Dave told the whole class I was scared of ducks. I am. That's not the point."),
-    t("十六岁那年，戴夫把他妈妈的车撞了，跟他妈说是我开的。他妈到现在都不理我。", "When we were sixteen, Dave crashed his mum's car and told her it was me. She still doesn't talk to me."),
+    t("十六岁那年，戴夫把他妈妈的车撞了，跟他妈说是我开的。他妈到现在都不理我。", "When we were sixteen, Dave crashed his mom's car and told her it was me. She still doesn't talk to me."),
     t("米勒阿姨，你好。（挥手）……没事。好吧。", "Hi, Mrs Miller. (wave) ...Nothing. Okay."),
     t("二十六岁那年，戴夫遇见了艾玛，我就知道了：他终于找到了一个愿意吃火腿的人。", "When we were twenty-six, Dave met Emma, and I knew. He'd found someone who would eat the ham."),
     t("艾玛，你嫁的是我认识的最好的人。他善良，他忠诚，他还欠我四百块。", "Emma, you're marrying the best guy I know. He's kind. He's loyal. He owes me four hundred dollars."),
@@ -225,7 +225,7 @@ export const READ_EN: ReadPiece[] = [
     t("明天，会有人追问。它会说，是风吹走的。", "Tomorrow, there will be questions. He will say it was the wind."),
     t("不可思议。真的是……不可思议。", "Remarkable. Truly... remarkable."),
   ]),
-  p("en-anchor-mum-shopping", "anchor", t("现场解说：我妈逛超市", "Live commentary: my mum at the supermarket"), t("一个不敢相信自己眼睛的体育解说员，一句比一句大声、一句比一句快。", "A sports commentator who can't believe what he's seeing. Louder and faster with every line."), [
+  p("en-anchor-mum-shopping", "anchor", t("现场解说：我妈逛超市", "Live commentary: my mom at the supermarket"), t("一个不敢相信自己眼睛的体育解说员，一句比一句大声、一句比一句快。", "A sports commentator who can't believe what he's seeing. Louder and faster with every line."), [
     t("她进场了！穿过自动门，这开局太漂亮了！", "And she's in! Through the automatic doors, and what a start!"),
     t("她拿了一辆推车。不，是购物篮！不，还是推车！她改主意了！这战术太神了！", "She takes a trolley. No, a basket! No, a trolley! She's changed her mind! Incredible tactics!"),
     t("她在看清单了！清单写在一个信封背面！经典打法！", "She's checking the list! The list is on the back of an envelope! Classic!"),
@@ -278,7 +278,7 @@ export const READ_EN: ReadPiece[] = [
     t("东京办公室用日语回复了。我看不懂，但看得出来，他们也崩溃了！", "The Tokyo office has replied in Japanese. I don't know what they said, but I can tell they're upset too!"),
     t("有人对着全公司回复了「请不要再全部回复了」。这也是全部回复啊，马库斯！", "Someone has replied all with “please stop replying all”. That's ALSO replying all, Marcus!"),
     t("IT 部门群发通知：邮件服务器挂了。群发的！发给了所有人！", "IT has emailed everyone to say the email server is down. Emailed! To ALL OF US!"),
-    t("连我妈都开始收到这些邮件了。她根本不在这上班！", "My mum has started getting these. She doesn't even work here!"),
+    t("连我妈都开始收到这些邮件了。她根本不在这上班！", "My mom has started getting these. She doesn't even work here!"),
     t("我的收件箱有九千封未读邮件，全都是这一封！", "My inbox has nine thousand unread emails, and they are all THIS EMAIL!"),
     t("别！再！全部回复了！", "STOP. REPLYING. ALL!"),
     t("（小声）此致敬礼。发自我的手机。哦不。我点了全部回复。", "(quietly) Kind regards. Sent from my phone. Oh no. I replied all."),
@@ -356,7 +356,7 @@ export const READ_EN: ReadPiece[] = [
     t("品鉴笔记：凉的，湿的，带一丝水管的气息。", "Tasting notes: cold, wet, a hint of pipe."),
     t("哦，评论区有人问「这不就是水吗？」宝，这是一种生活方式。", "Oh, someone in the comments asks, “Isn't this just water?” Babe, it's a lifestyle."),
     t("还有人说「我家也有」。真的吗？你家有我家的水龙头吗？", "Someone else says, “I have this at home.” Do you, though? Do you have MY tap?"),
-    t("我妈刚刚评论「回个电话」。妈，现在不行，我在搞事业！", "My mum just commented “please call me”. Not now, Mum, I'm building my brand!"),
+    t("我妈刚刚评论「回个电话」。妈，现在不行，我在搞事业！", "My mom just commented “please call me”. Not now, Mom, I'm building my brand!"),
     t("只有五十罐！四十九！有人刚买了六罐！说是婚礼用！", "Only fifty jars! Forty-nine! Somebody just bought six! For a wedding!"),
     t("想要限定版吗？一样的水，但我对它说了几句好话。", "Want the limited edition? Same water, but I said something nice to it."),
     t("链接在主页，不退不换，绝不骗人！", "Link in bio, no refunds, no cap!"),
@@ -400,7 +400,7 @@ export const READ_EN: ReadPiece[] = [
     t("每一条评论我都看了，一万一千条。有的人说得很有道理。有的人还画了我的画像，画得不太好看。", "I've read every comment. All eleven thousand. Some of you make very good points. Some of you have drawn pictures of me. They're not flattering."),
     t("从那以后，我掉了四万个粉丝，还掉了一个姑姑。", "Since then, I've lost forty thousand followers and one aunt."),
     t("帕姆姑姑，如果你在看，我很想你。那部剧我会全部看完，连那一集歌舞片也看。", "Auntie Pam, if you're watching, I miss you. I'll watch the whole series. Even the musical episode."),
-    t("我和我的团队沟通过了。我的团队就是我妈。她问：「一般般是什么意思？」", "I've spoken to my team. My team is my mum. She said, “What's mid?”"),
+    t("我和我的团队沟通过了。我的团队就是我妈。她问：「一般般是什么意思？」", "I've spoken to my team. My team is my mom. She said, “What's mid?”"),
     t("我会暂时离开网络，好好反思。周四回来。", "I'm taking a break from the internet to reflect. I'll be back on Thursday."),
     t("请点赞订阅。我是说，如果你愿意的话。没有压力。点赞订阅。", "Please like and subscribe. I mean, if you want. No pressure. Like and subscribe."),
     t("（凑近镜头）记得打开小铃铛。", "(leaning into the camera) And hit the bell."),
@@ -453,7 +453,7 @@ export const READ_EN: ReadPiece[] = [
   p("en-voice-gen-alpha", "voice", t("用 Alpha 世代的网络黑话讲小红帽", "Little Red Riding Hood, in Gen Alpha slang"), t("像围着篝火讲故事一样严肃，但每一个网络黑话都说得理直气壮。", "Tell it like a very serious storyteller by the fire, with total confidence in every slang word."), [
     t("从前，有一个气场拉满的女孩。戴着红帽子。她赢麻了，干干净净。", "Once upon a time, there was a girl with insane aura. Red hood. She ate. No crumbs."),
     t("她奶奶有点不舒服，她就带了一篮子零食过去，零食绝绝子。", "Her grandma was lowkey sick, so she brought a basket of snacks, and the snacks were bussin'."),
-    t("她妈说：「别离开大路。」她说：「包的。」", "Her mum said, “Stay on the path.” She said, “Bet.”"),
+    t("她妈说：「别离开大路。」她说：「包的。」", "Her mom said, “Stay on the path.” She said, “Bet.”"),
     t("在森林里，她遇到一只狼。狼想撩她。属实有点下头。", "In the woods, she met a wolf. The wolf tried to rizz her up. It was giving creep."),
     t("「小姑娘，你要去哪儿呀？」狼说。她给了它一个面无表情的凝视。零回应。封神。", "“Where are you going, little girl?” he said. She gave him the stare. Zero response. Iconic."),
     t("狼跑到奶奶家，穿上了奶奶的睡衣。说实话，这操作有点离谱。", "The wolf ran to Grandma's house and put on her nightgown. Delulu behaviour, honestly."),
@@ -492,14 +492,14 @@ export const READ_EN: ReadPiece[] = [
     t("你是我最喜欢的人，也是我最想待的地方。", "You are my favourite person, and my favourite place to be."),
     t("我愿意。我真的、真的愿意。", "I do. I really, really do."),
   ]),
-  p("en-deep-parents", "deep", t("写给爸妈的一封感谢信", "A thank-you letter to Mum and Dad"), t("像终于把一直没说出口的话说出来：开头有点别扭，越读越认真，读到「谢谢你们」之前，停一下。", "Like finally saying what you never got round to: awkward at first, more and more sincere, and a pause before “thank you”."), [
-    t("亲爱的爸爸妈妈：", "Dear Mum and Dad,"),
+  p("en-deep-parents", "deep", t("写给爸妈的一封感谢信", "A thank-you letter to Mom and Dad"), t("像终于把一直没说出口的话说出来：开头有点别扭，越读越认真，读到「谢谢你们」之前，停一下。", "Like finally saying what you never got round to: awkward at first, more and more sincere, and a pause before “thank you”."), [
+    t("亲爱的爸爸妈妈：", "Dear Mom and Dad,"),
     t("我三十一岁了，才发现我从来没有好好说过一声谢谢。所以今天说。", "I'm thirty-one, and I've just realised I never said thank you properly. So here goes."),
     t("爸，九年里，你每天早上六点开车送我去游泳。后来我不游了。油钱的事，你一次都没提。", "Dad, you drove me to swimming at six in the morning for nine years. I quit swimming. You never once mentioned the petrol money."),
-    t("妈，我所有的衣服你都缝了名字标签，连上大学的外套都缝了。尤其是上大学的外套。", "Mum, you sewed name labels into everything I owned, even my coat at university. Especially my coat at university."),
+    t("妈，我所有的衣服你都缝了名字标签，连上大学的外套都缝了。尤其是上大学的外套。", "Mom, you sewed name labels into everything I owned, even my coat at university. Especially my coat at university."),
     t("你们看了我十一场学校演出。有九场我演的是一棵树。你们鼓掌的样子，好像我是主角。", "You sat through eleven school plays. I was a tree in nine of them. You clapped like I was the lead."),
     t("爸，你发消息到现在还是一句一个感叹号。「给你妈打电话！」「你那边下雨了吗！」「爸爸爱你！」每一条我都存着。", "Dad, you still text in capitals. “CALL YOUR MOTHER.” “IS IT RAINING THERE.” “LOVE DAD.” I save every one."),
-    t("妈，你到现在还问我有没有好好吃饭。没有。但我喜欢你问。", "Mum, you still ask if I'm eating properly. I'm not. But I love that you ask."),
+    t("妈，你到现在还问我有没有好好吃饭。没有。但我喜欢你问。", "Mom, you still ask if I'm eating properly. I'm not. But I love that you ask."),
     t("我搬出去那天，你们俩在车里哭，跟我说是花粉过敏。那是十一月。", "When I moved out, you both cried in the car and told me it was hay fever. In November."),
     t("初中把头发染成绿色的事，对不起。还有那辆车。你们知道是哪辆车。", "Sorry about the green hair in Year Ten. And the car. You know about the car."),
     t("谢谢你们。所有的一切。包括那些我抱怨过的。", "Thank you. For all of it. Even the bits I complained about."),

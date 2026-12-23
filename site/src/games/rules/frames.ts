@@ -143,22 +143,27 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "masks" },
     })),
   ],
+  // (the game's own people, paper and pen: scripts/art/postit_how.py)
   postit: [
-    f("额头贴个词，只有自己看不到", "A word on your forehead. Only you can't see it.", {
+    pages("postit-wear", f("额头贴个词，只有自己看不到", "A word on your forehead. Only you can't see it.", {
       left: { mascot: "point", tint: 0 },
       center: { mascot: "think", wear: "note" },
       right: { mascot: "point", tint: 2, flip: true },
-    }),
-    f("轮流问是非题来猜", "Ask yes-or-no questions to guess it.", {
+    })),
+    pages("postit-clue", f("听大家给提示，或者问是不是", "Take clues, or ask yes-or-no questions.", {
       left: { prop: "ask" },
       center: { mascot: "think", wear: "note", mark: "?" },
       right: { prop: "speech" },
-    }),
-    f(
-      "最后一个没猜出的喝一杯",
-      "Last one still guessing drinks a glass.",
-      { center: { mascot: "drink", wear: "note" }, right: { prop: "glass" } },
-      { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
+    })),
+    real(
+      "postit-last",
+      f(
+        "猜得最慢的喝一杯",
+        "The slowest guesser drinks.",
+        { center: { mascot: "drink", wear: "note" }, right: { prop: "glass" } },
+        { say: t("猜得最慢的受罚", "The slowest guesser takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
+      ),
+      "postit-last-dry",
     ),
   ],
   // (the real 3D stage: scripts/art/how_limbo.py)

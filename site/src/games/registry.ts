@@ -192,7 +192,7 @@ export const GAMES: GameMeta[] = [
     id: "postit",
     family: true,
     slug: "post-it",
-    name: t("额头便利贴", "Post-it Note"),
+    name: t("额头便利贴", "Sticky Note"),
     blurb: t("贴在额头上，猜我是谁", "Stuck to your forehead. Who am I?"),
     minPlayers: 2,
     maxPlayers: 15,

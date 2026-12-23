@@ -58,8 +58,8 @@ test("城市的规矩生效期间一直写着，点开说全；少走的那一�
   await expect(sheet).toContainText("下回合为止");
   await p.page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect.poll(() => kind(p.page)).toBe("roll");
-  await tap(p, {});
+  // (a question that has only just come up takes no taps for a moment)
+  await expect.poll(() => tap(p, {}), { timeout: 15_000, intervals: [100] }).toBe("roll");
   await expect(p.page.locator(".ride-dice .dice-sum small")).toHaveText("限行", { timeout: 10_000 });
   await expect(p.page.locator(".status .feed li").first()).toHaveText("我付了 $200：离境税", { timeout: 20_000 });
   await p.page.getByRole("button", { name: "记录" }).tap();

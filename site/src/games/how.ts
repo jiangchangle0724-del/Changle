@@ -15,8 +15,8 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
   },
   rogue: {
-    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose…"),
-    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose…"),
+    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
+    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
   },
   trip: {
     how: t(
@@ -26,12 +26,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   superlatives: {
     how: t(
-      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
-      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
     ),
     custom: t(
-      "每轮一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
-      "One title a round. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
     ),
   },
   king: {

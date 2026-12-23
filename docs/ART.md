@@ -59,6 +59,9 @@
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
 - `tv/set`：一台电视，屏幕那块留空，网页往里放东西（`site/scripts/art/telly.py`，屏幕在图里的位置它会打印出来，网页的在 `online/table/tv-set.css`）；
   `tv/lobby-zh` `tv/lobby-en` 是空着的大屏真的样子（`site/scripts/tv_set_shots.py`）。组件是 `online/table/TvSet.tsx`。
+- `cny/`：春节页的唐人街（`site/scripts/art/cny.py`，不照着片打街那座牌楼描，是我们自己的）：`street` 是牌楼和两边的老楼（2160 × 1080，天空透明，烟花能放在屋顶后面；
+  牌楼占中间 45% 宽，路面在底下 13.5%），`cracker` 是一个鞭炮的四个面，`packet` 是飘下来的红包的四个姿势，`open` 是打开的红包（600 × 660，卡片和红纸空着，网页把字写上去）。
+  怎么晃、怎么炸在 `src/season/crackers.ts`。牌楼整张要画 10 分钟，先用 `--draft` 看。
 - 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
@@ -71,6 +74,7 @@
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
   我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
   戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
+  额头便利贴的三张和它的分享图（`public/og/post-it.png`）是游戏自己的团子、便利贴和马克笔摆的（`scripts/art/postit_how.py`，舞台在 `postit_stage.tsx`，二十秒，2026-12-22）。宽卡片（电脑、横屏手机）只露出图中间三分之二的高度，要紧的东西放在里面。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`；名字带 `-big` 的两个占满一部手机的屏幕，所以画成 1200）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。

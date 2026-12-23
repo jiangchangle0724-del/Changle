@@ -1,9 +1,11 @@
 /* 戏精大赏's stage: the paper puppets' wardrobe. Run with `npx tsx tests/drama-stage.test.ts` */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
+import { LEAD, VOICE } from "../src/data/dramaVoice";
+import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
 import { moodFaces } from "../src/party/drama/moods";
 import { bitsOf } from "../src/party/drama/cues";
@@ -158,6 +160,43 @@ test("the paper has a front page for every act that was seen to the end, in both
     }
   ok(seen.size >= 30, `${seen.size} different headlines`);
   for (const list of [...Object.values(HEADS), ...Object.values(QUOTES), ...Object.values(CAPTIONS), FILLERS]) ok(list.every((t) => t.zh && t.en), "in both languages");
+});
+
+test("the narrator: every line of his is recorded in both languages, where the table says, and no recording says what a scene no longer does", () => {
+  const cjk = /[一-鿿]/;
+  const site = join(dirname(fileURLToPath(import.meta.url)), "..");
+  // (32 kbit/s: 4000 bytes a second)
+  const seconds = (lang: string, name: string) => {
+    const f = join(site, "public/sounds/drama", lang, `${name}.mp3`);
+    return existsSync(f) ? statSync(f).size / 4000 : 0;
+  };
+  ok(MOODS.every((_, i) => `mood${i}` in SHOW) && !(`mood${MOODS.length}` in SHOW), "a line for each mood the house can call for");
+  ok(Array.from({ length: ACTS }, (_, i) => `act${i + 1}`).every((k) => k in SHOW), "a number for each act");
+  const old: string[] = [];
+  for (const lang of ["zh", "en"] as const) {
+    for (const [name, lines] of [["show", SHOW], ["gala", GALA]] as const) {
+      let end = 0;
+      for (const [k, at] of Object.entries(VOICE[lang][name])) {
+        ok(at[0] > end && at[1] > 0.4 && at[1] < 8, `${lang} ${name} ${k}: after the line before it, and a line long (${at})`);
+        end = at[0] + at[1];
+      }
+      const none = Object.keys(lines).filter((k) => !(k in VOICE[lang][name]));
+      ok(!none.length, `${lang} ${name}: recorded (${none.join(", ")})`);
+      ok(Math.abs(seconds(lang, name) - end) < 1.5, `${lang} ${name}.mp3 is as long as its lines (${seconds(lang, name).toFixed(1)} s, ${end.toFixed(1)} s)`);
+      ok(Object.values(lines).every((w) => (lang === "zh" ? cjk.test(w.zh) : !!w.en && !cjk.test(w.en))), `${name}: words in ${lang}`);
+    }
+    const book = new Map([...SCENES.map((s) => [s.id, [openingOf(s), s.twist]] as const), ...CLASSICS.map((c) => [`classic-${c.id}`, [openingOf(c)]] as const)]);
+    for (const [id, [open, long, twist, at, more]] of Object.entries(VOICE[lang].scenes)) {
+      const words = book.get(id);
+      ok(!!words, `${lang} ${id}: still in the book`);
+      const end = twist ? Number(at) + Number(more) : LEAD + Number(long);
+      ok(Math.abs(seconds(lang, id) - end) < 1.5, `${lang} ${id}.mp3 is as long as the table says`);
+      if (words && (words[0][lang] === undefined || stamp(words[0][lang]) !== open || (twist && stamp(words[1]![lang]) !== twist))) old.push(`${lang} ${id}`);
+    }
+    for (const id of book.keys()) if (!(id in VOICE[lang].scenes)) old.push(`${lang} ${id}`);
+  }
+  // (not a failure: the game announces such a scene without its story until scripts/drama_voice.py is run again)
+  if (old.length) console.log(`     to record again: ${old.length} (${old.slice(0, 4).join(", ")}${old.length > 4 ? "…" : ""})`);
 });
 
 if (failed) {

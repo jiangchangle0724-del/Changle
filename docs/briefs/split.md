@@ -123,6 +123,9 @@
   - 走完要把本机的两个服务关掉：`pkill -9 -f "wrangler-dist/cli.js"; pkill -9 -f workerd; pkill -9 -f "vite --host"`。按 `wrangler dev` 这几个字找不到那个进程；它留着的话，`npm run test:server` 会说 `wrangler dev did not start`（端口被占着）。
   - 合并以后在 changle.ca 上的那一遍不用这个脚本，是当时现写的一小段（不进仓库）：只开一个检查用的账本，只把账本号打出来，钥匙不打、邀请弹层不截图。要看服务器回了什么，就等到那个回答来了再看：页面上那句话一出来就去查是太早了（实时连接送来的账本可能比那次请求的回答先到，5b 那次就是这样多开了一个账本）。发改动的地址是 `/split/api/ledgers/<账本号>/changes`。
   - `walk` 用的浏览器没有手机那种分享面板，邀请弹层在它上面只有一个按钮。手机上是两个并排的按钮，`walk` 里把分享面板装成有的再拍一遍（13e、13f）；第一遍没这么拍，320 宽上两个按钮的字折成两行就没看出来。
+- 在 Safari 里走一遍（2026-12-22 加的，之前只查过 Chrome）：
+  - `ENGINE=webkit npx tsx scripts/split_check.ts <哪一项>`：用 Safari 的引擎（先 `npx playwright install webkit`），说自己是 iPhone，网站给 iPhone 单独写的那些（`ui/screenAnchor`）也走得到。脚本的手指只有 Chrome 有，走到要手指的地方就停，说一声，不算错。改了弹层、键盘、复制、定位这些，两个引擎都跑。
+  - 真手指：给 PR 加标签 `ios-split`，苹果的 iPhone 模拟器里用手指点、滑、用手机的键盘打字（`tools/split/scripts/ios`，走法在 `finger/Finger.swift`）。结果在那次运行的摘要里：每一步每个东西在哪、按不按得到、键盘从哪开始；配图、录像和页面说的话（报错、Safari 真正留给页面多高）在附件里（`gh run download`）。Mac 要排队，不挡合并。
 - 最坏的情况：`split_check.ts worst`（12-20 加的）开一个名字最长的账本，十二个人（最长最宽的名字、带重音的、一个字的、带表情的），最大和最小的金额，最长的备注；再开一个小的让图画出来（最大的金额，最少几笔和都转给一个人）。中文 390×664 和英文 320×568 每个主要画面：不比手机宽、字不会没有「…」就被切、图里的东西都在框里、金额不压脸。
 - 量画面要用真手机给网页的高度，不是屏幕的高度：Safari 的地址栏和工具栏占掉六分之一，iPhone 14 只有 664 高，iPhone SE 和 8 只有 553 高。第一版的记一笔就是按 844 高排的，键盘压住了备注，是照着这些高度量了才发现的。
 - 两清的画面还没进 CI 的 40 张截图（`site / visual`）。方案把截图测试分给了 Codex，等画面定下来再加。
@@ -1020,3 +1023,5 @@
 - 2026-12-22 没登录也能开账本，服务器（PR #2013）：`worker.ts`（开账本不问是谁；`/phone/ledgers` 三个地址，和我的账本共用 `listed`；`offPhone`；`AccountDO` 的 `touched`、`unused`）、新文件 `phone.ts`、`protocol.ts`、README。服务器测试多两条。故意改坏 9 处，第一遍有一处没红（不看是不是手机的清单就清），补了测试以后都红。合并时和安全对话的统一门卫（PR #1951）接在一起。
 - 2026-12-22 没登录也能开账本，画面（这一个 PR）：`syncing.ts`（`spare`、`toSpare`）、`store.ts`、`net.ts`、`Start.tsx`、`Ledgers.tsx`、`Sheets.tsx`、`LedgerPage.tsx`、`familiar.ts`（`nameOnce`）、`FirstTime` 的样式、`words.ts`；`split_check.ts` 新的 `own`，`fits` 多量第一页。故意改坏 17 处都红（有两处先补了测试）。合并前重读找出一处：手机被清空，第一次回来正好没信号，又开了新账本，以前的就再也要不回来；没对过清单的手机现在都去要。大半是在 Steve 电脑上的 Linux 沙盒里写的，云端的位子那天满着。
 - 2026-12-22 读小票只给会员（这一个 PR）：服务器 `member.ts`、`worker.ts` 的 `readFile`、`wrangler.jsonc` 的 `MEMBER`、测试里的假会员门（名字以 `_Free` 结尾的不是会员）；画面 `site/src/split/member.ts`、`AddExpense.tsx`、`Receipts.tsx`、`syncing.ts`、`net.ts`、`words.ts`。`split_check.ts` 新的 `members`：中文 390×664、英文 320×568，三个地方都走一遍。会员页和条款草稿的那句话加上「小票」。
+- 2026-12-22 底部「一句话」点「填上」不填的毛病（这一个 PR）：12-21 晚上（d59dd12da）加了这个入口，弹层跟着「记一笔」一起打开，返回键那一套里弹层排到了记一笔下面，关弹层时把整页也关了，说的话没填进去，线上坏了一天。改在 `AddExpense.tsx`（`cameToSay`：页面先在，弹层再开）；没填就关，一步回到账本；`turns.ts`：手机自己的返回键带来的关闭不翻页。检查：`split_check.ts sentence` 走这个入口，两种引擎、有没有动画都试过。一条规矩：跟着页面一起打开的弹层，要等页面在了再开（`useBackCloses` 按打开的先后排，子组件的 effect 先跑）。
+- 2026-12-22 在 Safari 里走一遍（这一个 PR）：`split_check.ts` 能在 Safari 的引擎里跑（`ENGINE=webkit`）、真手指（`tools/split/scripts/ios`、`.github/workflows/split-ios.yml`）。查出来的一处是全站弹层的：在 iPhone 上弹层一开，后面的页面往上挪十来个像素，关了也不回来（Safari 把焦点所在的弹层滚进视野，那时弹层的底边还差 `--motion-shift` 没到位，滚的是整页）。`site/src/ui/Sheet.css` 一行 `scroll-margin-bottom`，`split_check.ts sheet` 的第 0 条看着。两个引擎里 125 个画面、中文和英文都没有问题。

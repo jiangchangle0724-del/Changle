@@ -9,20 +9,20 @@ import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, Sta
 import { BASE } from "../../base";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
-import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, settle, shopNews, type Cart, type KeptGood } from "../api";
+import { allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews } from "../api";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
-import { Stars } from "./Reviews";
 import { MineTicket, stageOf, standing, toCome } from "./Ticket";
 import { MyBookings, MyNumbers } from "./BookCard";
 import { MyCustoms } from "./CustomCard";
+import { Visits } from "./Visits";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
 
@@ -149,6 +149,8 @@ export function Me() {
     return () => { active = false; };
   }, []);
   const going = toCome(cards ?? []);
+  // (nothing ordered, but a time booked or something made: no "nothing here yet")
+  const elsewhere = !mine.length && myBookings().length + myCustoms().length > 0;
   // (to review first, then the latest)
   const past = (cards ?? []).filter((card) => stageOf(card) !== "going").sort((a, b) => Number(b.mayReview) - Number(a.mayReview) || b.createdAt - a.createdAt);
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
@@ -222,8 +224,8 @@ export function Me() {
   );
 
   return (
-    <div class="page page-home page-tabs page-grouped">
-      <TopBar />
+    <div class="page page-home page-tabs page-grouped page-room page-mid">
+      <TopBar at="me" />
       <section class="me-head">
         <h1>{t("tabMe")}</h1>
         <p class="hint">{t("meHint")}</p>
@@ -232,8 +234,9 @@ export function Me() {
       <MyNumbers />
       <MyBookings />
       <MyCustoms />
+      <Visits />
 
-      {(failed && !cards) || cards === null || going.length > 0 || !past.length ? (
+      {!elsewhere && ((failed && !cards) || cards === null || going.length > 0 || !past.length) ? (
         <section class="home-block" aria-labelledby="me-orders">
           <h2 class="home-title" id="me-orders" tabIndex={-1}>
             {t(going.length ? "meGoing" : "myOrders")}
@@ -554,8 +557,8 @@ export function Carts() {
     setCarts(allCarts());
   };
   return (
-    <div class="page page-home page-tabs page-grouped">
-      <TopBar />
+    <div class="page page-home page-tabs page-grouped page-room page-mid">
+      <TopBar at="cart" />
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
       </section>

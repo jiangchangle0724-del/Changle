@@ -15,7 +15,7 @@ import { amountOf, dayText, slotDayWords, t, type Key } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, money } from "./common";
+import { IconCalendar, IconCheck, IconNext, IconStar, money } from "./common";
 import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconMade } from "./CustomCard";
@@ -24,7 +24,6 @@ import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
 import { GroupStart, OfferRow, StoreStart } from "./Lists";
 import { ShopPoster } from "./ShopPoster";
-import { IconStar } from "./Reviews";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Keep the 新店 window in step with Home.tsx. */

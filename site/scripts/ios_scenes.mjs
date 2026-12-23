@@ -217,6 +217,8 @@ const scenes = [
   { name: "home-front", path: "/", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
   { name: "home-nye", path: "/nye", players: 5, steps: [["wait", 9000]], seconds: 9, film: true },
   { name: "home-nye-poster", path: "/nye", players: 5, steps: [["wait", 2600], ["click", ".nye-share button", 0]], seconds: 11 },
+  { name: "home-cny", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0]], seconds: 9, film: true },
+  { name: "home-cny-slip", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0], ["until", ".cny-sky[data-now=falls]"], ["wait", 1200], ["click", ".cny-tap", 0]], seconds: 11 },
   { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
@@ -343,6 +345,9 @@ const scenes = [
   { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
+  // 林波舞: three people, two bars, and the best of it made into a film by Safari itself (ios_look/limbo.js leans the phone: it takes a sensor)
+  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts)
+  { name: "limbo-video", path: "/g/limbo/play", players: 3, steps: [["wait", 10]], drive: "limbo", seconds: 330 },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
   { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },

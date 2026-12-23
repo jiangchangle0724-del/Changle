@@ -1,4 +1,4 @@
-// Whether this screen stands real travelers on the board (ui/World3D.tsx draws them): the setting,
+// Whether this screen stands the 3D travelers on the board (ui/World3D.tsx draws them): the setting,
 // WebGL, motion, a light phone, and whether the board was found too slow this visit. On its own so the
 // team faces (ui/common.tsx, the travelers' portraits) can ask without loading the 3D layer's code.
 import { lightDevice } from "../art/satellite";
@@ -35,7 +35,7 @@ const slowHere = () => {
   }
 };
 
-/** Whether this screen stands real travelers on the board: the setting (on unless turned off, and off
+/** Whether this screen stands the 3D travelers on the board: the setting (on unless turned off, and off
  * on a light phone unless turned on), WebGL, motion not reduced, and not found too slow this visit.
  * (Under a test robot it's off unless a test turns it on: `bt.w3d` = "1".) */
 export function world3dWanted(): boolean {

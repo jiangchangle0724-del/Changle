@@ -18,11 +18,12 @@ import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRu
 import { QUIET, coaching, useCoach } from "./coach";
 import { SHOW, hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
-import { Keepsake } from "./Keepsake";
+import type { Reel } from "./film/film";
+import { useKeepsake } from "./Keepsake";
 import { ModeLine } from "./Modes";
 import { usePortrait } from "./portrait";
 import type { Poster } from "./poster";
-import { highlights, makeTape, takeLight, takeWord, useReplay } from "./replay";
+import { highlights, inOrder, makeTape, takeLight, takeWord, useReplay } from "./replay";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
 import { keepStyle, lookOf, styled, tableColors } from "./scene3d/looks";
@@ -596,8 +597,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const winner = phase.k === "end" ? phase.winner : null;
   /** a record has fireworks, and round New Year everybody does */
   const fire = record || festiveNow() === "nye";
-  // the end: the champion, and the best of the game played again (not behind the poster)
+  // the end: the champion, and the best of the game played again (not behind the sheet with the poster and the film)
   const [keeping, setKeeping] = useState(false);
+  const [filming, setFilming] = useState(false);
   const replay = useReplay(ended && !finale && !keeping && !reduced(), () => highlights(tape.current.clips()));
   const again = replay.take;
   const crew: StagePerson[] = people.map((p, seat) => {
@@ -700,6 +702,26 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       people: (...how) => still.current?.(...how),
     };
   };
+  // the best of it as a film (somebody playing without a name has none in it either)
+  const reel = (): Reel | null => {
+    const clips = inOrder(highlights(tape.current.clips()), (id) => !!name[id]);
+    if (!clips.length) return null;
+    const d = new Date();
+    const alone = solo && !players.length;
+    return {
+      zh,
+      gel: GAME_BY_ID.limbo.gel,
+      people: people.map((p, seat) => ({ id: p.id, name: alone ? "" : p.name, color: colors[p.id], seat, hair: lookOf(p.name, seat) })),
+      clips,
+      star,
+      word: word.text,
+      tag: solo ? { name: alone ? undefined : people[0].name, color: colors[people[0].id], text: record ? (zh ? "新纪录" : "New record") : zh ? `过了 ${level} 杆` : `${level} bar${level === 1 ? "" : "s"} cleared` } : { name: zh ? "林波之王" : "Limbo champion", text: markOf(board[0]) },
+      angle: hourOf(level),
+      level,
+      day: d.toLocaleDateString(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric" }),
+    };
+  };
+  const keep = useKeepsake({ ended: ended && !finale, poster, reel, onOpen: setKeeping, onFilm: setFilming });
 
   const next = phase.k === "verdict" ? alive[phase.i + 1] : undefined;
   const actions =
@@ -730,7 +752,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </button>
     ) : phase.k === "end" && !finale ? (
       <>
-        <Keepsake poster={poster} onOpen={setKeeping} />
+        {keep.button}
         <button
           type="button"
           className="btn btn-primary btn-lg"
@@ -771,6 +793,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           loud={again ? 0.7 : 1}
           cut={replay.cut}
           wipe={replay.wipe}
+          rest={filming}
           free={free}
           still={still}
           onPick={
@@ -865,6 +888,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           )}
         </div>
       </div>
+      {keep.sheet}
     </GameShell>
   );
 }

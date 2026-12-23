@@ -168,6 +168,24 @@ export const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4
     {children}
   </svg>
 );
+/** A star: filled, or an outline. */
+export const IconStar = ({ size = 16, filled = true }: { size?: number; filled?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width={2} stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />
+  </svg>
+);
+
+/** A review's stars: as many filled as it gives, of five; said as "4 星". */
+export function Stars({ n, size = 14 }: { n: number; size?: number }) {
+  return (
+    <span class="stars" role="img" aria-label={t("starsLabel", { n })}>
+      {[1, 2, 3, 4, 5].map((at) => (
+        <IconStar key={at} size={size} filled={at <= n} />
+      ))}
+    </span>
+  );
+}
+
 export const IconCheck = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
 export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5.5L8 12l6.5 6.5" />);
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
@@ -253,7 +271,23 @@ const IconMe = () =>
  * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
  * the cart bar at the bottom.
  */
-export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
+/** A screen wide enough for a page's parts to stand beside each other (a buyer's: T99; 商家后台's: T84, T96). styles.css has the same widths. */
+export function useWide(from: 900 | 1200 = 900): boolean {
+  const wanted = `(min-width: ${from}px)`;
+  const [wide, setWide] = useState(() => matchMedia(wanted).matches);
+  useEffect(() => {
+    const query = matchMedia(wanted);
+    const again = () => setWide(query.matches);
+    query.addEventListener("change", again);
+    return () => query.removeEventListener("change", again);
+  }, []);
+  return wide;
+}
+
+type Place = "home" | "cart" | "me";
+export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
+/** `at`: the one that's open, if any. */
+function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   const carts = allCarts().length;
   const tabs = [
     { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
@@ -261,7 +295,7 @@ export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
   return (
-    <nav class="tabbar" aria-label={t("tabsLabel")}>
+    <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
           <span class="tabbar-icon">
@@ -421,7 +455,8 @@ export function EmptyArt() {
 }
 
 /** The bar at the top: the mark and the tool's name (home), and the language. */
-export function TopBar() {
+/** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open). */
+export function TopBar({ at }: { at?: Place }) {
   useLang();
   return (
     <header class="bar">
@@ -429,6 +464,7 @@ export function TopBar() {
         <Mark size={28} />
         {t("brand")}
       </a>
+      <Places at={at} class="bar-places" />
       <LangSwitch />
     </header>
   );
