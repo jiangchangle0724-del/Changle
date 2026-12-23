@@ -1,9 +1,8 @@
 /**
  * The big screen's dancer since Nov 18 (Steve on Nov 14: "我要跟真人看起来一样…包括动作这些方面都需要去深度优化"):
  * a real dancer's motion capture (Adobe Mixamo, free to use in a project, downloaded with Steve's
- * account) on her model (the design's photos on a TRELLIS.2 model, made by site/scripts/dj-dancer/,
- * README there). This file says what she wears and dances when; no three.js here (her.ts loads her
- * and the files).
+ * account) on her figure (made by site/scripts/dj-dancer/, README there; figure.ts loads it). This
+ * file says what she wears and dances when; no three.js here.
  *
  * Her looks (Steve on Nov 18: "要根据不同风格的歌跳不同的舞，比如快节奏就跳街舞sexy一点的，抒情的感情歌就要穿
  * 的像初恋纯真一样的短裙，跳温柔柔和一点的。不同的曲风设计不同的衣服，不同的舞蹈，包括背景的灯光"): a song's
@@ -21,25 +20,32 @@ export const DANCER_DIR = "/models/dancer";
 export type Look = "sweet" | "party" | "club";
 export const LOOKS: readonly Look[] = ["sweet", "party", "club"];
 /**
- * The outfit each look wears: its model's file (`her.glb.gz` the club one she came in on Nov 18;
- * `her-sweet.glb.gz` the first-love blouse and pleated skirt, `her-party.glb.gz` the rose-gold
- * sequin party dress, Nov 19 and 20).
+ * Her outfits (made over on Dec 22 with the figure; Steve: "模特还是要全面大改造"): five cuts, made by site/scripts/dj-dancer/body,
+ * each its own file (`fig/<cut>.fig.gz`), and each in a few colours (after the slash; COLOURS below says what of it changes).
+ * sweet: a white chiffon dress, sweetheart neck, a pink sash. party: a rose-gold sequin slip, a deep V. gown: a satin evening
+ * gown, slit up one thigh. club: a black leather top and skirt, a short leather jacket, boots. qipao: brocade, plum blossoms in
+ * gold. Each look has its own; a song wears one of them (outfitFor), the first one with no song.
  */
-// Her outfits, all on the first dancer (Nov 21, Steve: "直接用第一个人物的模型脸，只给她换几套衣服",
-// "不同的歌曲搭配不同的衣服和舞蹈"): each look's, a song wearing one of them (outfitFor); the first one
-// with no song. "club" is her own (her.glb.gz), the rest drawn on her (site/scripts/dj-dancer/README.md).
-// (her-qipao: the pink brocade qipao set; her-lace: the white off-shoulder lace dress; her-leather: the
-// lace cami, black leather jacket and skirt; her-eyelet: the white eyelet dress; her-cardigan: the black
-// cardigan and white midi skirt: from the photos Steve sent on Nov 21)
-// (her-sweet: the first-love blouse and pleated skirt; her-party: the rose-gold sequin dress: the first
-// outfits' designs, on her since Nov 21 too, Steve: "旧衣服也可以加进去套在现有的模特身上")
-// (her-gown, her-ballroom, her-classical: a wine-red evening gown, a champagne ballroom dress and a jade
-// Chinese classical dance costume, since Nov 21 too; Steve: "晚礼服、摩登舞裙、古典舞服")
 export const OUTFITS: Record<Look, readonly string[]> = {
-  sweet: ["eyelet", "sweet", "cardigan", "qipao", "classical"],
-  party: ["lace", "party", "qipao", "leather", "gown", "ballroom"],
-  club: ["club", "leather", "party", "lace"],
+  sweet: ["sweet", "qipao/pink", "sweet/sky", "sweet/rose", "qipao/jade", "gown/midnight"],
+  party: ["party", "gown", "qipao", "party/ice", "gown/emerald", "sweet/rose"],
+  club: ["club", "party", "club/red", "party/ruby", "club/violet"],
 };
+/** A cut in another colour: its stuffs (as its file names them) and what they're made of instead (dancer/stuff.ts). */
+export const COLOURS: Record<string, Record<string, string>> = {
+  "sweet/sky": { "satin:fbf1ea": "satin:a8cbf2", "satin:fdf6f1": "satin:b9d6f6", "chiffon:fff4f1": "chiffon:bfdaf8", "satin:f4b9c9": "satin:ffffff", "cotton:f7efe9": "cotton:cfe2f8" },
+  "sweet/rose": { "satin:fbf1ea": "satin:f6b8c8", "satin:fdf6f1": "satin:f9c4d1", "chiffon:fff4f1": "chiffon:fbcfda", "satin:f4b9c9": "satin:fff3f0", "cotton:f7efe9": "cotton:f9d5de" },
+  "party/ice": { sequin: "sequin:dfe6f2", gold: "silver" },
+  "party/ruby": { sequin: "sequin:e23a55" },
+  "gown/emerald": { "satin:7a1022": "satin:0d5a47" },
+  "gown/midnight": { "satin:7a1022": "satin:1b2f73" },
+  "club/red": { leather: "leather:7d0d18" },
+  "club/violet": { leather: "leather:43167a" },
+  "qipao/pink": { "brocade:b01020": "brocade:e59aa9" },
+  "qipao/jade": { "brocade:b01020": "brocade:2f7d68" },
+};
+/** the cut an outfit is (its file), without its colour */
+export const cutOf = (outfit: string) => outfit.split("/")[0];
 /** The outfit she wears for a song (its id: the same song, the same outfit), in its look. */
 export function outfitFor(look: Look, song: string | null): string {
   const list = OUTFITS[look];
@@ -48,7 +54,8 @@ export function outfitFor(look: Look, song: string | null): string {
   for (let i = 0; i < song.length; i++) h = Math.imul(h ^ song.charCodeAt(i), 16777619);
   return list[(h >>> 0) % list.length];
 }
-export const herFile = (outfit = "club") => (outfit === "club" ? `${DANCER_DIR}/her.glb.gz` : `${DANCER_DIR}/her-${outfit}.glb.gz`);
+export const FIG_DIR = `${DANCER_DIR}/fig`;
+export const figFile = (outfit: string) => `${FIG_DIR}/${cutOf(outfit)}.fig.gz`;
 export const danceFile = (id: string) => `${DANCER_DIR}/dance/${id}.bin.gz`;
 
 /** A whole song's look by its own tempo (as found): under 90 beats a minute a ballad, from 115 a fast one. */

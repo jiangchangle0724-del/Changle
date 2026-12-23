@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LATE_MAX_MS, newFrameClock, placeFrame, resetFrameClock } from "../src/client/clock";
+import { LATE_MAX_MS, newFrameClock, placeFrame, resetFrameClock, RoomClock } from "../src/client/clock";
 import { freshEvents } from "../src/client/fresh";
 
 // The room's clock runs 10,000 ms ahead of this device's here; frames take 30 ms at best.
@@ -15,6 +15,25 @@ test("a frame is placed by when the room made it: one held up 40 ms is drawn as 
   assert.equal(placeFrame(clock, 1_050 + AHEAD, 1_050 + BEST + 40), 1_050 + BEST);
   // never after it came, never more than LATE_MAX_MS before
   assert.equal(placeFrame(clock, 1_100 + AHEAD, 1_100 + BEST + 900), 1_100 + BEST + 900 - LATE_MAX_MS);
+});
+
+test("a beat that comes a steady while after its time: everyone else goes by the room's true clock, your own body by what the beat had heard", () => {
+  const clock = new RoomClock();
+  const LAG = 27;
+  // (before anything but the beat has been heard there's only the one clock)
+  for (let at = 0; at < 1_000; at += 50) assert.deepEqual(clock.place(at + AHEAD, at + LAG + BEST, true), { madeAt: at + LAG + BEST, heardAt: at + LAG + BEST });
+  // a punch begins: its frame goes out the moment it's made
+  assert.deepEqual(clock.place(1_013 + AHEAD, 1_013 + BEST, false), { madeAt: 1_013 + BEST, heardAt: 1_013 + BEST });
+  // from then on the beat's frames are known to be late, and what they had heard is as it was
+  assert.deepEqual(clock.place(1_050 + AHEAD, 1_050 + LAG + BEST, true), { madeAt: 1_050 + BEST, heardAt: 1_050 + LAG + BEST });
+  // (it lands: a timer's own frame between two steps, as late as the beat's)
+  assert.deepEqual(clock.place(1_123 + AHEAD, 1_123 + LAG + BEST, false), { madeAt: 1_123 + BEST, heardAt: 1_123 + LAG + BEST });
+  assert.equal(clock.offset, AHEAD - BEST);
+  clock.reset();
+  assert.equal(clock.offset, 0);
+  // a new line: the lobby's frames, sent as things happen, say nothing of the beat; the round's first does
+  assert.deepEqual(clock.place(2_007 + AHEAD, 2_007 + BEST, false), { madeAt: 2_007 + BEST, heardAt: 2_007 + BEST });
+  assert.deepEqual(clock.place(2_050 + AHEAD, 2_050 + LAG + BEST, true), { madeAt: 2_050 + BEST, heardAt: 2_050 + LAG + BEST });
 });
 
 test("a quicker frame is believed at once; the quickest dropping out is let go of slowly", () => {

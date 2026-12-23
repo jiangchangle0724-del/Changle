@@ -36,6 +36,8 @@ npx tsx scripts/photo.cjs tall /tmp/tall.png && npx tsx scripts/photo.cjs wide /
 node scripts/share.cjs /tmp/tall.png /tmp/wide.png
 ```
 
+And the pictures for the board without 3D (below).
+
 # The islands and the landmarks (src/client/media/3d/isles.toy)
 
 What stands in the board's middle and on its ring, out of the same blocks, in one file:
@@ -52,3 +54,14 @@ node scripts/toys/sheet.cjs /tmp/some.toy /tmp/sheet.png '{"names":["mark-paris"
 ```
 
 What moves, and when, is in `src/client/world3d/isles.ts`.
+
+# The board without 3D (src/client/media/flat, src/client/art/flat.json)
+
+The same toys, islands and landmarks as pictures, for a screen that can't have the 3D board. **Make them again
+after any change to a `.toy` file** (`tests/flat.test.ts` says when they've been forgotten):
+
+```sh
+node scripts/toys/flat.cjs                        # flat.ts in a browser: 60 pictures and where each goes (10 s)
+BARE=1 npx tsx scripts/photo.cjs tall src/client/media/flat/room-tall.webp   # the table behind it, out of focus
+BARE=1 npx tsx scripts/photo.cjs wide src/client/media/flat/room-wide.webp
+```
