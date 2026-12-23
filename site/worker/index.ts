@@ -12,7 +12,7 @@ import { aiTag, type TagEnv } from "./aiTag";
 import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
-import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
@@ -688,7 +688,21 @@ export class Room extends DurableObject<Env> {
    */
   private async songPiece(ws: WebSocket, raw: ArrayBuffer) {
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (!att?.pid || att.screen) return;
+    // (the big screen's word on how much of a phone's file it has: to that phone, nobody else)
+    if (att?.screen) {
+      const got = decodeGot(raw);
+      if (!got?.by || !this.mayTalk(ws)) return;
+      const out = encodeGot({ id: got.id, got: got.got });
+      for (const s of this.sockets())
+        if (!s.screen && s.pid === got.by)
+          try {
+            s.ws.send(out);
+          } catch {
+            /* gone */
+          }
+      return;
+    }
+    if (!att?.pid) return;
     const piece = decodePiece(raw);
     if (!piece) return;
     const engine = await this.load();

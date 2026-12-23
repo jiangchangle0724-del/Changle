@@ -12,7 +12,7 @@ import "../../ui/base.css";
 import "./finale.css";
 
 /** The end of a record: who won, standing on it; alone, the score pressed into a disc of your own; then every song that played. */
-export function Finale({ r, note }: { r: Result; /** a challenge's outcome, today's record's */ note?: ReactNode }) {
+export function Finale({ r, note, foot }: { r: Result; /** a challenge's outcome, today's record's */ note?: ReactNode; /** under it all: the way on to another game */ foot?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const { rec, people: ranked, solo } = r;
@@ -33,29 +33,29 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
   return (
     <div className="fin" style={{ ["--gel" as string]: rec.gel } as CSSProperties}>
       <canvas className="fin-paper" ref={paper} aria-hidden="true" />
-      <h2 className="fin-line">{headline(r, zh)}</h2>
-      {solo ? (
-        <div className="fin-disc">
-          <ScoreDisc cuts={cutsOf(r)} gel={rec.gel} deep={rec.deep}>
-            <strong className="tabular">{top}</strong>
-            <small>{zh ? `满分 ${mostOf(r)}` : `of ${mostOf(r)}`}</small>
-          </ScoreDisc>
-        </div>
-      ) : (
-        <>
+      <div className="fin-top">
+        <h2 className="fin-line">{headline(r, zh)}</h2>
+        {solo ? (
+          <div className="fin-disc">
+            <ScoreDisc cuts={cutsOf(r)} gel={rec.gel} deep={rec.deep}>
+              <strong className="tabular">{top}</strong>
+              <small>{zh ? `满分 ${mostOf(r)}` : `of ${mostOf(r)}`}</small>
+            </ScoreDisc>
+          </div>
+        ) : (
           <Podium ranked={ranked} />
-          {ranked.length > steps.length && (
-            <ul className="fin-rest">
-              {ranked.slice(steps.length).map((p) => (
-                <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
-                  <Buddy look={p.look} mood={takes(ranked, p)} />
-                  <span>{p.name}</span>
-                  <b className="tabular">{p.score}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        )}
+      </div>
+      {!solo && ranked.length > steps.length && (
+        <ul className="fin-rest">
+          {ranked.slice(steps.length).map((p) => (
+            <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
+              <Buddy look={p.look} mood={takes(ranked, p)} />
+              <span>{p.name}</span>
+              <b className="tabular">{p.score}</b>
+            </li>
+          ))}
+        </ul>
       )}
       {note}
       {r.songs.length > 0 && (
@@ -68,6 +68,7 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
           </ol>
         </section>
       )}
+      {foot && <div className="fin-foot">{foot}</div>}
     </div>
   );
 }
