@@ -497,7 +497,8 @@ one now, as pictures.
   teams' colours. A toy keeps the face it has till the next one's picture is in (`Figure` in
   `characters.tsx`). Once the islands are in and it's quiet, the faces these teams may pull and all the
   landmarks are brought in one after another (`bringAll` in `flat.ts`, some 240 KB for four teams), so
-  nothing is asked for in the middle of a move. A phone with the 3D board asks for none of it (`Seen`).
+  nothing is asked for in the middle of a move (not on a phone set to save data: there each comes as it's
+  wanted). A phone with the 3D board asks for none of it (`Seen`).
 * **Cheap frames.** The islands are a picture on a layer of its own under the board (`.islesmap`), turned by
   the browser; the ring over it is drawn again without them. A move on a slowed-down phone page
   (`scripts/ride-perf.mjs`, 12-22) takes the page about 15 ms a frame where it took 23 with the satellite

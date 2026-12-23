@@ -10,6 +10,7 @@ import { BOARD, CITY_AT, GROUPS, type WorldId } from "../../engine";
 import { perSpace } from "../../room/beats";
 import { CHARACTERS, CharacterArt, type Mood } from "./characters";
 import { bringAll } from "./flat";
+import { savingData } from "./satellite";
 import { CityGlyph, SpaceGlyph } from "./icons";
 import { RouteMap, type Flight, type Held } from "./RouteMap";
 import { MapLife } from "./MapLife";
@@ -1035,8 +1036,9 @@ export function RoundBoard({
   const mapRef = useRef<HTMLImageElement>(null);
   const [mapOn, setMapOn] = useState(false);
   const map = served && pictures;
-  // (once the islands are in: the faces the toys may pull and the landmarks that may go up)
-  const cast = ahead && map && mapOn ? [...new Set(tokens.map((tk) => CHARACTERS[tk.kind % CHARACTERS.length].key))].sort().join() : "";
+  // (once the islands are in: the faces the toys may pull and the landmarks that may go up; one by one as
+  // they're wanted on a phone that saves data)
+  const cast = ahead && map && mapOn && !savingData() ? [...new Set(tokens.map((tk) => CHARACTERS[tk.kind % CHARACTERS.length].key))].sort().join() : "";
   useEffect(() => {
     if (!cast) return;
     const soon = setTimeout(() => void bringAll(cast.split(",")), 1500);
