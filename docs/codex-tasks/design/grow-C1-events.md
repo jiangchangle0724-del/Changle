@@ -87,7 +87,8 @@ tokens only:
 - Visits by source, last 7 days.
 - (2026-12-22) A tool that counts any of `open`, `fill` and `set`: its steps, last 7 days: made (`start` and
   `again`), opened, filled in (and its share of opened), settled (and its share of made), passed on. 约时间
-  does; another tool only has to send them. A tool that isn't in `GAMES` gets its name in `tools`.
+  does, and 两清 since 2026-12-23 (`fill` is a friend saying which one they are, `set` the last transfer
+  marked); another tool only has to send them. A tool that isn't in `GAMES` gets its name in `tools`.
 - (2026-12-22) `step`: a table of its own, the last 7 days beside the whole count (kept for 400 days). It
   isn't there until a tool has counted one.
 - A note in small type: counted without names or devices; our own test robots are left out.
