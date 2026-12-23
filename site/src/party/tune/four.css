@@ -77,6 +77,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (a short phone, its pads 48px high: a title and its singer keep clear of their edges) */
+@media (max-height: 620px) and (orientation: portrait) {
+  .fo-one {
+    padding-block: 3px 6px;
+  }
+  .fo-words strong {
+    line-height: 1.14;
+  }
+  .fo-words small {
+    font-size: var(--text-xs);
+  }
+}
 /* (a small phone on its side: two lines of a title and its singer still fit) */
 @media (orientation: landscape) and (max-width: 740px) and (max-height: 520px) {
   .fo-one {

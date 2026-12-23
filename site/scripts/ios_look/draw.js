@@ -12,7 +12,8 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const until = async (f, ms = 25000) => {
+  // (a Mac that has only just started takes a minute and a half over the first page)
+  const until = async (f, ms = 100000) => {
     const end = performance.now() + ms;
     while (performance.now() < end) {
       const v = f();

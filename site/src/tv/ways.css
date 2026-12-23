@@ -35,7 +35,7 @@
 }
 
 /* (faded away: a tap there is a tap on the picture) */
-:is(.tv-controls, .watch-bar).is-unseen {
+:is(.tv-controls, .watch-bar, .nye-exit).is-unseen {
   pointer-events: none;
 }
 

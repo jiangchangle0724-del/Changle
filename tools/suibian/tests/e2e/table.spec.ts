@@ -720,7 +720,7 @@ test("the top bar's back is the step before, for the whole table: round 2 → ro
   await page.getByRole("button", { name: "上一步", exact: true }).click();
   await expect(page.getByRole("button", { name: "开始！" })).toBeVisible();
   await expect(friend.locator(".moods")).toHaveCount(0);
-  await page.getByRole("link", { name: "回首页" }).click();
+  await page.getByRole("link", { name: "回到随便" }).click();
   await expect(page).toHaveURL(/\/eat\/$/);
 });
 
