@@ -370,21 +370,28 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "trophy", motion: "pop" },
     })),
   ],
+  // (its own two comics and its stage: scripts/art/punchline_how.py; nobody drinks in them)
   punchline: [
-    f("每题两个人各写一个答案", "Two players each answer the prompt.", {
-      left: { mascot: "think", tint: 0 },
-      center: { prop: "pen", motion: "sway" },
-      right: { mascot: "think", tint: 1, flip: true },
-    }),
-    f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } }),
-    f(
-      "票少的喝，全票有加分",
-      "Fewer votes drinks. A sweep scores a bonus.",
-      { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      {
-        say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
-        scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      },
+    pages(
+      "punchline-write",
+      f("每题两个人各写一个答案", "Two players each answer the prompt.", {
+        left: { mascot: "think", tint: 0 },
+        center: { prop: "pen", motion: "sway" },
+        right: { mascot: "think", tint: 1, flip: true },
+      }),
+    ),
+    pages("punchline-vote", f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } })),
+    pages(
+      "punchline-win",
+      f(
+        "票少的喝，全票有加分",
+        "Fewer votes drinks. A sweep scores a bonus.",
+        { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        {
+          say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
+          scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        },
+      ),
     ),
   ],
   // (the game's own light board: scripts/art/draw_how.py)
