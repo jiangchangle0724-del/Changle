@@ -34,8 +34,8 @@ export const PERKS: Perk[] = [
   {
     id: "front",
     art: "tuan",
-    zh: ["每月 3 天首页推广", "在温村好物开店的会员，把商品放上首页。"],
-    en: ["3 days a month up front", "Members with a shop on Van Finds put their goods on its front page."],
-    soon: true,
+    // (热门 15, tools/tuan/src/engine/top.ts: KEPT_SPOTS, MEMBER_DAYS)
+    zh: ["首页满了，也有你的位置", "在温村好物开店的会员，「热门 15」满了的日子还能放，每月 3 天。"],
+    en: ["Room up front, even when it's full", "Members with a shop on Van Finds: 3 days a month in Top 15, when everyone else's places are taken."],
   },
 ];
