@@ -1279,6 +1279,18 @@ button.split-hero-world:active > .split-turning {
   line-height: var(--leading);
   text-wrap: balance;
 }
+/* (每月的账 says two things: which one, and what it came to last time) */
+.split-settle-nudge p > * {
+  display: block;
+}
+.split-settle-nudge strong {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.split-settle-nudge small {
+  font-size: var(--text-sm);
+}
 .split-settle-nudge .ui-button-quiet {
   padding-inline: var(--space-2);
   background: transparent;

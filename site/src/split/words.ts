@@ -88,7 +88,8 @@ export const W = {
   // a ledger
   expenses: { zh: "账目", en: "Expenses" },
   settle: { zh: "结清", en: "Settle up" },
-  monthlyDue: { zh: "「{name}」又该记了（上次 {day}，{amount}）", en: "{name} is due again (last time {day}, {amount})" },
+  monthlyDue: { zh: "「{name}」又该记了", en: "{name} is due again" },
+  monthlyLast: { zh: "上次 {day}，{amount}", en: "Last time {day}, {amount}" },
   monthlyAdd: { zh: "记上", en: "Record" },
   settleTime: { zh: "两天没记账了，要结了吗？", en: "Nothing new for two days. Time to settle?" },
   settleSee: { zh: "看怎么结", en: "See how" },
@@ -1120,6 +1121,14 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];
+
+/** The months as a bill's name says them (11月房租, Nov rent), January first, in the same order of spellings each. */
+export const MONTHS_SAID: readonly (readonly string[])[] = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"].map((zh, i) => [
+  `${i + 1}月`,
+  `${zh}月`,
+  ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i],
+  ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i],
+]);
 
 /** What a bill that comes every month is called (smart.ts, monthlyDue): known by its name from its first time on. */
 export const MONTHLY_SAYS =

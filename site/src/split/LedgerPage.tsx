@@ -34,7 +34,7 @@ import { Checklist, useFirstSteps } from "./FirstTime";
 import { balanceLabel } from "./glance";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
-import { keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
+import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
 import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine } from "./lines";
 import { nextPayer } from "./next";
@@ -52,7 +52,7 @@ import { SayItSheet } from "./SayIt";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
-import { monthlyDue, settleTime, soloExpenses, titleOf } from "./smart";
+import { monthlyDue, renewed, settleTime, soloExpenses, type Bill } from "./smart";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
@@ -391,7 +391,7 @@ export function LedgerPage({ id }: { id: string }) {
           {!locked &&
             hasExpenses &&
             (monthly.bill ? (
-              <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(like) => openEntry(null, undefined, like)} onLeave={monthly.leave} />
+              <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(draft) => openEntry(null, undefined, undefined, draft)} onLeave={monthly.leave} />
             ) : (
               <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
@@ -628,7 +628,7 @@ function SoloNudge({ ledger, me, lang }: { ledger: Ledger; me: string | undefine
 /** The first bill that is due again (smart.ts, monthlyDue) and wasn't left for this month on this phone. */
 function useMonthly(ledger: Ledger | undefined, id: string) {
   const key = `changle.split.monthly.${id}`;
-  // (each by its name, with the day it was due when it was left: its next month asks again)
+  // (each with the day it was due when it was left: its next month asks again)
   const [left, setLeft] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
@@ -637,10 +637,10 @@ function useMonthly(ledger: Ledger | undefined, id: string) {
     }
   });
   const today = localDay(Date.now());
-  const bill = useMemo(() => (ledger ? monthlyDue(ledger, today) : []), [ledger, today]).find((b) => left[titleOf(b.last).toLowerCase()] !== b.due);
+  const bill = useMemo(() => (ledger ? monthlyDue(ledger, today) : []), [ledger, today]).find((b) => left[b.bill] !== b.due);
   const leave = () => {
     if (!bill) return;
-    const next = { ...left, [titleOf(bill.last).toLowerCase()]: bill.due };
+    const next = { ...left, [bill.bill]: bill.due };
     setLeft(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -651,13 +651,23 @@ function useMonthly(ledger: Ledger | undefined, id: string) {
   return { bill, leave };
 }
 
-/** 每月的账: the rent and its like, come round again. 记上 takes it to 记一笔 as it was last time, spent today, to be looked over. */
-function MonthlyNudge({ bill, ledger, lang, onAdd, onLeave }: { bill: { last: Expense }; ledger: Ledger; lang: Lang; onAdd: (like: string) => void; onLeave: () => void }) {
-  const { last } = bill;
+/**
+ * 每月的账: the rent and its like, come round again. 记上 takes it to 记一笔 as it was last time, on the day it was due (put
+ * down late, it is still the first's: the next one's day doesn't slip), to be looked over.
+ */
+function MonthlyNudge({ bill, ledger, lang, onAdd, onLeave }: { bill: Bill; ledger: Ledger; lang: Lang; onAdd: (draft: Draft) => void; onLeave: () => void }) {
+  const { last, due, name } = bill;
+  const add = () => {
+    const draft = draftLike(last, ledger, Date.now());
+    onAdd({ ...draft, note: renewed(draft.note, spentOn(last), due), date: due });
+  };
   return (
     <div className="split-settle-nudge">
-      <p>{say(lang, "monthlyDue", { name: titleOf(last), day: dayLabel(spentOn(last), localDay(Date.now()), lang), amount: money(last.amount, ledger.currency, lang) })}</p>
-      <Button size="sm" tone="quiet" onClick={() => onAdd(last.id)}>{say(lang, "monthlyAdd")}</Button>
+      <p>
+        <strong>{say(lang, "monthlyDue", { name })}</strong>
+        <small>{say(lang, "monthlyLast", { day: dayLabel(spentOn(last), localDay(Date.now()), lang), amount: money(last.amount, ledger.currency, lang) })}</small>
+      </p>
+      <Button size="sm" tone="quiet" onClick={add}>{say(lang, "monthlyAdd")}</Button>
       <Button tone="icon" icon={X} label={say(lang, "close")} onClick={onLeave} />
     </div>
   );

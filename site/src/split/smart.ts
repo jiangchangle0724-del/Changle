@@ -6,7 +6,7 @@ import { amountOf, draftProblem, mostPaid, payersOf, splitOf, type Draft } from 
 import { decimalsOf } from "./format";
 import { spentOn } from "./lines";
 import { categoryOf } from "./kinds";
-import { CURRENCY_PLACES, MONTHLY_SAYS, say } from "./words";
+import { CURRENCY_PLACES, MONTHLY_SAYS, MONTHS_SAID, say } from "./words";
 
 /** Use an exact zone, never an offset or a guess from the continent. */
 export function localCurrency(timeZone: string) {
@@ -39,7 +39,7 @@ export function soloExpenses(ledger: Ledger, me: string | undefined): Expense[] 
 }
 
 // The title in ExpenseList. Keep the spelling of the latest use, but count different cases together.
-export const titleOf = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
+const titleOf = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
 
 /** A month on from a day, as a bill counts it: the same date, or the month's last where it has none that late (January 31 → February 28). */
 export function monthOn(day: string): string {
@@ -48,10 +48,27 @@ export function monthOn(day: string): string {
 }
 const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+// (a month said twice in English, May, is found by its first spelling)
+const MONTH_OF = new Map(MONTHS_SAID.flatMap((names, month) => names.map((name, way) => [name.toLowerCase(), { month, way }] as const)).reverse());
+const A_MONTH = new RegExp([...MONTH_OF.keys()].sort((a, b) => b.length - a.length).map((name) => (/^[a-z]/.test(name) ? `\\b${name}\\b` : name)).join("|"), "gi");
+/** What a bill is called whatever the month: 11月房租 and 12月房租 are one bill. */
+const billOf = (name: string) => name.replace(A_MONTH, "").replace(/[\d\s]+/g, " ").trim().toLowerCase() || name.toLowerCase();
+/** Its name for the next one: 11月房租, a month on, is 12月房租. */
+export function renewed(name: string, from: string, to: string): string {
+  const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
+  return name.replace(A_MONTH, (said) => {
+    const { month: was, way } = MONTH_OF.get(said.toLowerCase())!;
+    return MONTHS_SAID[(was + month(to) - month(from)) % 12][way];
+  });
+}
+
 /** How far off its date a bill can come and still be the same month's, in days. */
 const NEAR = 5;
 /** How long one that is due again is asked for: three weeks past its date, and it has likely stopped. */
 const STILL_DUE = 21;
+
+/** One that is due again: what it goes by whatever the month, the last one of it, the day the next was due, and what that is called. */
+export type Bill = { bill: string; last: Expense; due: string; name: string };
 
 /**
  * 每月的账 (2026-12-22): the rent, the internet: what comes round in this ledger, whose next day has come and isn't in it
@@ -59,15 +76,15 @@ const STILL_DUE = 21;
  * anything else once it has come twice, a month apart with none of its name between. Two months apart, it is asked for
  * every two (BC Hydro sends its bill so).
  */
-export function monthlyDue(ledger: Ledger, today: string): { last: Expense; due: string }[] {
+export function monthlyDue(ledger: Ledger, today: string): Bill[] {
   if (ledger.locked !== undefined) return [];
   const named = new Map<string, Expense[]>();
   for (const e of expensesOf(ledger)) {
-    const name = titleOf(e).toLowerCase();
-    if (name && !e.refund) named.set(name, [...(named.get(name) ?? []), e]);
+    const bill = titleOf(e) && billOf(titleOf(e));
+    if (bill && !e.refund) named.set(bill, [...(named.get(bill) ?? []), e]);
   }
-  const all: { last: Expense; due: string }[] = [];
-  for (const same of named.values()) {
+  const all: Bill[] = [];
+  for (const [bill, same] of named) {
     same.sort((a, b) => spentOn(a).localeCompare(spentOn(b)) || a.at - b.at);
     const last = same[same.length - 1];
     const on = spentOn(last);
@@ -77,7 +94,7 @@ export function monthlyDue(ledger: Ledger, today: string): { last: Expense; due:
     const every = apart || (MONTHLY_SAYS.test(titleOf(last)) ? 1 : 0);
     if (!every) continue;
     const due = every === 2 ? monthOn(monthOn(on)) : monthOn(on);
-    if (due <= today && daysTo(due, today) <= STILL_DUE) all.push({ last, due });
+    if (due <= today && daysTo(due, today) <= STILL_DUE) all.push({ bill, last, due, name: renewed(titleOf(last), on, due) });
   }
   return all.sort((a, b) => a.due.localeCompare(b.due) || b.last.amount - a.last.amount);
 }
