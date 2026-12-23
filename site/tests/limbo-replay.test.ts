@@ -35,14 +35,23 @@ function turn(tape: ReturnType<typeof makeTape>, who: string, how: How, angle: n
   const tape = makeTape();
   turn(tape, "a", "pass", 38, 41, { wait: 200, go: 1500, hold: 9000 });
   const c = tape.clips()[0];
-  ok(c.path[c.path.length - 1][0] <= 3050, "of a long hold, the last three seconds");
+  const jump = (path: Clip["path"]) => Math.max(...path.slice(1).map((b, i) => Math.abs(b[1] - path[i][1])));
+  ok(c.path[c.path.length - 1][0] <= 3050 && c.path[0][1] < 2 && Math.abs(c.path[c.path.length - 1][1] - 41) < 0.1 && jump(c.path) < 3, "of a long hold, three seconds: the way down, and the end of holding it");
+  // somebody who got nowhere near at first, crept on, and ran out of time a little short
+  for (let ms = 0; ms <= 11_000; ms += 1000 / 60) tape.beat("z", 50_000 + ms, ms < 500 ? 0 : ms < 1500 ? ((ms - 500) / 1000) * 22 : 22 + ((ms - 1500) / 9500) * 4 + Math.sin(ms / 90) * 0.6);
+  tape.done("z", { angle: 30, kind: "classic", side: 0, how: "fail" }, 61_000);
+  const z = tape.clips()[1];
+  ok(z.path[0][1] < 2 && Math.abs(z.path[z.path.length - 1][1] - 26) < 1 && z.path[z.path.length - 1][0] <= 3050 && jump(z.path) < 5, `eleven seconds of trying: from standing to a little short (${z.path.filter((_, i) => i % 9 === 0).map((b) => Math.round(b[1]))})`);
+  tape.clear();
+  turn(tape, "a", "pass", 38, 41, { wait: 200, go: 1500, hold: 9000 });
   // a sensor that says nothing while somebody holds dead still
   tape.beat("b", 0, 0);
   tape.beat("b", 400, 15);
   tape.beat("b", 800, 27);
   tape.done("b", { angle: 30, kind: "classic", side: 0, how: "fail" }, 12_000);
   const still = tape.clips()[1];
-  ok(still && still.path[0][1] === 27 && still.path[still.path.length - 1][1] === 27 && still.path[still.path.length - 1][0] === 3000, "dead still for ten seconds: it's there all the same, holding");
+  const over = still.path[still.path.length - 1];
+  ok(still.path[0][1] === 0 && over[1] === 27 && over[0] > 2000 && over[0] <= 3050 && beatAt(still.path, over[0] - 1000)[1] === 27, "dead still for ten seconds: the way down, and holding at the end");
   tape.beat("c", 0, 0);
   tape.beat("c", 300, 3);
   tape.done("c", { angle: 30, kind: "classic", side: 0, how: "fail" }, 15_000);

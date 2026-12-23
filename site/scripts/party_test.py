@@ -98,9 +98,9 @@ def seat_table(browser, names, lang="zh"):
     host = phone(browser, names[0], lang)
     host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(400)
-    # (the bar's 入座: a name, and a table of your own)
-    host.locator(".dock-join").click()
+    # (the bar's 入座, a table of your own; the phone's own name goes with it, so it's there before the sheet looks for one)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
+    host.locator(".dock-join").click()
     host.wait_for_timeout(400)
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
@@ -2041,21 +2041,55 @@ def on_stage(pg, who):
     return pg.evaluate("(id) => { const r = document.querySelector('.lbs').getBoundingClientRect(); const p = window.__limbo3d.people.find((x) => x.id === id); return { x: r.left + p.px, y: r.top + p.py, face: p.face }; }", who)
 
 
-def limbo_poster(pg, tag):
-    """The end as a picture to keep: drawn on this phone, the right shape, with a way to hand it over; and the stage is as it was after."""
+def limbo_keep(pg, tag, turns=1):
+    """
+    What there is to keep of a game, in one sheet: the best of it as a film (made on this phone, with sound,
+    while the stage behind stands still), and the end of it as a poster; each with a way to hand it over, and
+    the stage is as it was after. (The film here is a small one with fewer pictures in it.)
+    """
+    pg.evaluate("window.__limboFilm = { wide: 270, fps: 10 }")
     before = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
-    pg.get_by_role("button", name="存海报").click()
+    pg.locator(".lb-keep").click()
+    sheet = pg.locator(".ui-sheet:has(.lb-keeps)")
+    waits = "() => { const e = document.querySelector('.lb-film-wait'), c = document.querySelector('.lb-film canvas'); return e ? [+e.getAttribute('aria-valuenow'), !!c && c.getClientRects().length > 0] : [-1, false]; }"
+    ok(until(lambda: pg.evaluate(waits)[0] >= 0, 3000), f"{tag}: the film is being made, and says how much of it is")
+    ok(until(lambda: 10 < pg.evaluate(waits)[0] < 90, 60000, 40), f"{tag}: getting on with it")
+    # called off half way: nothing goes on behind the closed sheet, and it starts over when it's asked for again
+    sheet.get_by_role("button", name="关闭").last.click()
+    ok(until(lambda: pg.locator("dialog[open]").count() == 0 and pg.evaluate(waits)[0] <= 0, 3000), f"{tag}: closed half way, it's called off")
+    pg.locator(".lb-keep").click()
+    ok(until(lambda: pg.evaluate(waits)[0] == 0, 1500, 30), f"{tag}: asked for again, it starts over")
+    ok(until(lambda: 20 < pg.evaluate(waits)[0] < 90 and pg.evaluate(waits)[1], 60000, 40), f"{tag}: and can be watched as it's made")
+    ok(until(lambda: pg.locator(".lb-film video").count() == 1, 120000), f"{tag}: the film is there")
+    ok(until(lambda: pg.evaluate("() => { const v = document.querySelector('.lb-film video'); return v.readyState >= 2 && !v.paused && v.currentTime > 0.2; }"), 8000), f"{tag}: and plays")
+    film = pg.evaluate("""async () => {
+      const v = document.querySelector('.lb-film video');
+      const bytes = await (await fetch(v.src)).arrayBuffer();
+      const heard = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes.slice(0)).then((a) => { let most = 0; for (const x of a.getChannelData(0)) most = Math.max(most, Math.abs(x)); return [Math.round(a.duration * 10) / 10, Math.round(most * 100) / 100]; }, () => null);
+      return { shape: v.videoWidth / v.videoHeight, secs: v.duration, kb: Math.round(bytes.byteLength / 1024), heard };
+    }""")
+    ok(abs(film["shape"] - 9 / 16) < 0.01 and 5.8 + 3.4 * turns < film["secs"] < 6.5 + 4.9 * turns, f"{tag}: upright, {film['secs']:.1f} seconds of it ({turns} turn{'s' if turns > 1 else ''}), {film['kb']} KB")
+    # (a browser that can't write sound a phone will play brings an encoder along)
+    ok(film["heard"] and abs(film["heard"][0] - film["secs"]) < 0.3 and film["heard"][1] > 0.4, f"{tag}: with sound all through ({film['heard']})")
+    ok(sheet.locator("button", has_text=re.compile("发给朋友|保存视频")).count() == 1, f"{tag}: a share or save button")
+    shot(pg, f"lb-film-{tag.replace(' ', '-')}")
+    sheet.get_by_role("radio", name="海报").click()
     ok(until(lambda: pg.locator(".lb-poster img").is_visible(), 15000), f"{tag}: the poster is drawn")
+    ok(pg.evaluate("() => document.querySelector('.lb-film video').paused"), f"{tag}: and the film waits")
     size = pg.evaluate("() => { const i = document.querySelector('.lb-poster img'); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 15), Math.round(i.src.length / 1400)]; }")
     ok(pg.evaluate("() => window.__limbo3d.shot") == "top", f"{tag}: with the champion on the stage behind it")
     ok(size[:3] == [1080, 1440, "data:image/jpeg"] and 60 < size[3] < 900, f"{tag}: three by four, a JPEG of {size[3]} KB")
-    ok(pg.locator(".ui-sheet:has(.lb-poster) button", has_text=re.compile("发给朋友|保存图片")).count() == 1, f"{tag}: a share or save button")
+    ok(sheet.locator("button", has_text=re.compile("发给朋友|保存图片")).count() == 1, f"{tag}: a share or save button for that one")
     shot(pg, f"lb-poster-{tag.replace(' ', '-')}")
-    pg.locator(".ui-sheet:has(.lb-poster)").get_by_role("button", name="关闭").last.click()
+    sheet.get_by_role("button", name="关闭").last.click()
     ok(until(lambda: not pg.locator(".lb-poster img").is_visible(), 3000), f"{tag}: and away again")
     after = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
     # (a slow machine may have gone down a step in sharpness meanwhile)
     ok(after[0] <= before[0] and abs(after[0] / after[1] - before[0] / before[1]) < 0.01, f"{tag}: the stage is its own size again {after}")
+    pg.locator(".lb-keep").click()
+    ok(until(lambda: pg.locator(".lb-film video").count() == 1 or pg.locator(".lb-poster img").is_visible(), 2500) and pg.evaluate(waits)[0] < 0, f"{tag}: opened again, the film is still there")
+    sheet.get_by_role("button", name="关闭").last.click()
+    until(lambda: pg.locator("dialog[open]").count() == 0, 3000)
 
 
 def limbo_mode(pg, name):
@@ -2135,11 +2169,34 @@ def t_limbo_single(browser):
     ok(until(lambda: "回放" in said(pg) and "Steve" in said(pg), 9000), "left alone, it plays the best of the game again")
     ok(until(lambda: stage()[:2] == ["lean", "p0"] and stage()[2] > 12, 6000), f"Steve leaning back as he did ({stage()})")
     # (the poster is of the champion, whatever is playing when it's asked for)
-    limbo_poster(pg, "one phone")
+    limbo_keep(pg, "one phone")
     ok(until(lambda: "回放" in said(pg), 9000), "and it goes on once the poster is away")
     pg.get_by_role("button", name="再来一局").click()
     ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
     errors([pg])
+    pg.context.close()
+
+
+def t_limbo_upright(browser):
+    """A phone laid on its side turns the page back, so the game stays the way the player's body is; one that only says it is turned doesn't."""
+    pg = phone(browser, "upright", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    cdp = pg.context.new_cdp_session(pg)
+
+    def lie(w, h, kind, angle):
+        cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": True, "screenOrientation": {"type": kind, "angle": angle}})
+        pg.wait_for_timeout(350)
+        return pg.evaluate("() => ({ turned: document.documentElement.dataset.turned ?? '', wide: Math.round(document.body.offsetWidth), wants: document.body.innerText.includes('横过来') })")
+
+    ok(lie(390, 844, "portraitPrimary", 0)["turned"] == "", "upright: as it is")
+    a, b = lie(844, 390, "landscapePrimary", 90), lie(844, 390, "landscapeSecondary", 270)
+    ok(a["turned"] == "ccw" and b["turned"] == "cw" and a["wide"] == b["wide"] == 390, f"on either side the page turns back against it, as narrow as before ({a['wide']}, {b['wide']})")
+    ok(not a["wants"], "and nobody is asked to turn the phone")
+    shot(pg, "lb-upright")
+    ok(lie(390, 844, "portraitPrimary", 90)["turned"] == "", "a screen that says 90 while it stands upright isn't turned")
+    ok(lie(844, 390, "landscapePrimary", 90)["turned"] == "ccw" and lie(390, 844, "portraitPrimary", 0)["turned"] == "", "and stood up again, it's as it was")
+    ok(not pg._errs, f"no page errors {pg._errs[:2]}")
     pg.context.close()
 
 
@@ -2461,9 +2518,16 @@ def t_limbo_online(browser):
     ok("你的新纪录" in host.locator(".lb-record").inner_text(), "his own phone remembers how deep he got")
     shot(host, "lb-net-end")
     ok(view(host)["winner"] == me(host), "Steve wins the limbo")
-    limbo_poster(jay, "online")
+    limbo_keep(jay, "online")
+    # Jay is still showing the film round when the host goes on: it stays in his hand until he puts it away
+    jay.locator(".lb-keep").click()
+    until(lambda: jay.locator(".lb-film video").count() == 1 or jay.locator(".lb-poster img").is_visible(), 2500)
     host.get_by_role("button", name="再来一局").click()
     ok(until(lambda: view(jay)["phase"] == "ready" and me(jay) in view(jay)["alive"]), "play again: Jay is back in, and can still turn motion sensing on")
+    jay.locator(".ui-sheet:has(.lb-keeps)").get_by_role("radio", name="回放视频").click()
+    ok(until(lambda: jay.locator(".lb-film video").is_visible(), 2000), "with the last game's film still open in his hand")
+    jay.locator(".ui-sheet:has(.lb-keeps)").get_by_role("button", name="关闭").last.click()
+    ok(until(lambda: jay.locator("dialog[open]").count() == 0 and "LIMBO" in said(jay), 3000), "and the next game's lobby behind it")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -3344,7 +3408,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],
