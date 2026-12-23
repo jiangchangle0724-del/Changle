@@ -103,19 +103,64 @@ async function iphone() {
       const f = spawn('xcrun', ['simctl', 'io', d.udid, 'recordVideo', '--codec', 'h264', '--force', `${OUT}/${name}.mp4`], { stdio: 'ignore' });
       return () => new Promise((r) => (f.on('exit', r), f.kill('SIGINT')));
     },
-    /** 横过来：simctl 不会转，得去点模拟器的菜单（Device → Rotate Left）。 */
+    /**
+     * 横过来：simctl 不会转。模拟器的窗口记着每部手机上次是横是竖，先写成横的再打开窗口；再点一次菜单（Device → Rotate Left）
+     * 保底。没有显卡的 Mac 上窗口要一两分钟才出得来，菜单就多等一会儿，等不到把原话记下来。
+     */
     async turn() {
-      execFileSync('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', d.udid]);
-      await wait(12000);
-      const click = 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu 1 of menu bar item "Device" of menu bar 1';
+      const run = (cmd, a, ms) => execFileSync(cmd, a, { encoding: 'utf8', timeout: ms });
+      // 截的图不管手机怎么拿都是竖的，横没横要问页面自己
+      let size = '';
+      const keep = heard;
+      heard = async (name) => void (name.startsWith('way-') && (size = name.slice(4)));
+      const wide = async () => {
+        size = '';
+        for (let k = 0; k < 60 && !size; k++) await wait(1000);
+        const [w, h] = size.split('x').map(Number);
+        say(`页面说自己是 ${size || '（没回话）'}`);
+        return w > h;
+      };
       try {
-        execFileSync('osascript', ['-e', 'tell application "Simulator" to activate', '-e', 'delay 2', '-e', click], { encoding: 'utf8', timeout: 60000 });
+        run('defaults', ['write', 'com.apple.iphonesimulator', 'DevicePreferences', '-dict-add', d.udid, '<dict><key>SimulatorWindowOrientation</key><string>LandscapeLeft</string><key>SimulatorWindowRotationAngle</key><real>-90</real></dict>'], 30_000);
       } catch (e) {
-        say('菜单点不了：', String(e.stderr ?? e).split('\n')[0]);
-        return false;
+        say('没写进去：', String(e.stderr || e).split('\n')[0]);
       }
-      await wait(3000);
-      return true;
+      run('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', d.udid], 120_000);
+      await wait(45_000);
+      await openUrl(d.udid, `${BASE}/hang-on/which-way`);
+      await wait(8000);
+      let ok = await wide();
+      const script = [
+        'with timeout of 280 seconds',
+        'tell application "Simulator" to activate',
+        'tell application "System Events"',
+        'repeat 60 times',
+        'if exists (menu bar item "Device" of menu bar 1 of process "Simulator") then exit repeat',
+        'delay 3',
+        'end repeat',
+        'tell process "Simulator" to click menu item "Rotate Left" of menu 1 of menu bar item "Device" of menu bar 1',
+        'end tell',
+        'end timeout',
+      ];
+      for (let k = 1; k <= 2 && !ok; k++) {
+        try {
+          run('osascript', script.flatMap((l) => ['-e', l]), 300_000);
+          await wait(8000);
+          ok = await wide();
+        } catch (e) {
+          say(`菜单点不了（第 ${k} 次）：`, String(e.stderr || e.message || e).replace(/\n/g, ' ').slice(0, 300));
+        }
+      }
+      // 转不过来的时候看一眼桌面上是什么（多半是一个问要不要允许的框）
+      if (!ok) {
+        try {
+          run('screencapture', ['-x', `${OUT}/desk.png`], 60_000);
+        } catch (e) {
+          say('桌面没拍到：', String(e.stderr || e).split('\n')[0]);
+        }
+      }
+      heard = keep;
+      return ok;
     },
     // 不关机：下一趟接着用
     quit: () => {},
@@ -141,6 +186,10 @@ let heard = async () => {};
 const to = new URL(SERVER);
 const head = (q) => ({ ...q.headers, host: to.host, ...(q.headers.origin ? { origin: to.origin } : {}) });
 const door = http.createServer(async (q, s) => {
+  if (q.url === '/hang-on/which-way') {
+    s.writeHead(200, { 'content-type': 'text/html' });
+    return s.end('<!doctype html><meta name="viewport" content="width=device-width"><p>which way</p><script>setInterval(() => fetch(`/hang-on/mark/way-${innerWidth}x${innerHeight}`), 1500)</script>');
+  }
   const m = /^\/hang-on\/mark\/([^?]+)/.exec(q.url ?? '');
   if (m) {
     await heard(decodeURIComponent(m[1]));
