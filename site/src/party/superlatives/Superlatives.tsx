@@ -498,7 +498,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <Choice label={zh ? "怎么评" : "How to choose"} value={mode} onPick={setMode} note={modeNote(mode, zh, pen.isCustom)} options={(["point", "secret", "whisper"] as const).map((m) => ({ value: m, label: modeName(m, zh) }))} />
               <Choice label={zh ? "几个奖" : "How many awards"} value={total} onPick={setTotal} options={[5, 8, 12].map((n) => ({ value: n, label: n }))} />
               <Packs family={family} picked={packs} onChange={pickPacks} />
-              <Toggle label={zh ? "主持人念称号" : "The host reads it out"} note={zh ? "念给大家听，不用凑过来看" : "Every title, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />
+              <Toggle label={zh ? "主持人念称号" : "Announcer"} note={zh ? "念给大家听，不用凑过来看" : "Reads every title out, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />
             </>
           ),
         }

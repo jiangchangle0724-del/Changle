@@ -489,8 +489,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
           <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
           <Toggle
-            label={zh ? "主持人念称号" : "The host reads it out"}
-            note={tv ? (zh ? "从大屏幕出声" : "From the big screen") : zh ? "从你这部手机出声，念给大家听" : "From this phone, for everyone in the room"}
+            label={zh ? "主持人念称号" : "Announcer"}
+            note={tv ? (zh ? "从大屏幕出声，念给大家听" : "Reads every title out, on the big screen") : zh ? "从你这部手机出声，念给大家听" : "Reads every title out, from this phone"}
             on={talks}
             onChange={(on) => (letHostTalk(on), setTalks(on))}
           />
