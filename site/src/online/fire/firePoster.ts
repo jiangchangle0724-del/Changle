@@ -6,8 +6,9 @@ import { SEAT_COLORS } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
 import { TUCKED } from "../table/Guest";
-import { load, person } from "../../games/posterKit";
+import { load } from "../../games/posterKit";
 import { sharePicture } from "../table/nightPoster";
+import { minisOf, sitter } from "../table/sitterPicture";
 
 /** Whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -49,11 +50,12 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
     names.add(`body-${seatColor(s)}`).add(`arm-${seatColor(s)}`);
     if (s.h && !(s.id === host && TUCKED.includes(s.h))) names.add(`hat-${s.h}`);
   }
-  const [city, toy, guests, qr] = await Promise.all([
+  const [city, toy, guests, qr, minis] = await Promise.all([
     load(`${ART}/tv/city.webp`),
     load(art("hero", held)),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
+    minisOf([...row, ...behind]),
     document.fonts.ready,
   ]);
   const pics = new Map(guests);
@@ -144,7 +146,7 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
   const fore = places(at, front.length - at, size);
-  const stand = (s: SeatView, x: number, y: number, wide = size) => person(c, pic, { c: seatColor(s), h: s.h }, "cheer", s.id === host, x, y, wide);
+  const stand = (s: SeatView, x: number, y: number, wide = size) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), "cheer", s.id === host, x, y, wide, "softly");
   const farther = places(back.left.length, back.right.length, size).xs;
   behind.forEach((s, i) => stand(s, farther[i], ground - size * 0.56));
   front.forEach((s, i) => s.id !== middle?.id && stand(s, fore.xs[i], ground));

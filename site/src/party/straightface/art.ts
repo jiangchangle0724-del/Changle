@@ -31,3 +31,15 @@ export const PACK_ART: Record<Pack, string> = {
   trivia, vancouver, food, animals,
   oddwords, idioms, phobias, placenames, slang, oldjobs,
 };
+
+const asked = new Map<string, HTMLImageElement>();
+/** The packs in play, their pictures asked for while the table settles: the first word's slip has its own from its first moment. */
+export function warmPacks(packs: readonly Pack[]) {
+  for (const p of packs) {
+    const src = PACK_ART[p];
+    if (!src || asked.has(src)) continue;
+    const img = new Image();
+    img.src = src;
+    asked.set(src, img);
+  }
+}

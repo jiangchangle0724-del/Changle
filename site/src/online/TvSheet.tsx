@@ -1,7 +1,6 @@
 import { ExternalLink, MonitorSmartphone, Plus, ScanLine } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
 import { haptic, sfx } from "../lib/sfx";
 import { Tick } from "../lib/tick";
@@ -12,7 +11,7 @@ import { showOn } from "./config";
 import { howToMirror } from "./mirror";
 import { useRoom } from "./RoomContext";
 import { readScan } from "./scan";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 import { TvSet } from "./table/TvSet";
 import { Viewfinder } from "./Viewfinder";
 
@@ -193,7 +192,7 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
               {phones.map((s) => (
                 <li key={s.id}>
                   <button type="button" className="ts-person cast-phone" aria-pressed={!!s.watch} onClick={() => pick(s)}>
-                    <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
+                    <Sitter seat={s} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
                     <b>{s.id === me ? (zh ? "我的手机" : "My phone") : s.name}</b>
                     <small>{s.watch ? (zh ? "投屏中" : "On the TV") : s.id === room.host ? (zh ? "主人，不建议" : "Host, better not") : ""}</small>
                   </button>

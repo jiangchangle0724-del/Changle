@@ -13,6 +13,7 @@ import { savedLook } from "../../online/table/look";
 import { applyMove, BOTS, collectTrick, newGame, nextHand, pauseFor, viewOf, type EMove, type EState } from "../../shared/euchre";
 import { botMove } from "../../shared/euchreBrain";
 import type { EuchreSeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { useCoachOn } from "./coach";
@@ -141,12 +142,13 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     d.run();
   };
 
-  // as this phone sits at every table (online/table/look.ts), unless the account has a photo
+  // as this phone sits at every table (their 公仔, or online/table/look.ts), unless the account shows a photo
   const [worn] = useState(savedLook);
-  const look = { c: worn.c ?? account?.ac ?? 0, hat: worn.h };
+  const mini = !!account && isSeated(account.fg);
+  const look = { c: worn.c ?? account?.ac ?? 0, hat: worn.h, ...(mini ? { own: { id: account.id, uid: account.id, ac: account.ac, fg: account.fg } } : {}) };
   const who = (seat: number): Who =>
     seat === 0
-      ? { name: myName, mine: true, ...(account?.av ? { face: (size) => <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> } : { look }) }
+      ? { name: myName, mine: true, ...(account?.av && !mini ? { face: (size) => <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> } : { look }) }
       : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
 
   // (on the picture to send round, "you" would be whoever is reading it)

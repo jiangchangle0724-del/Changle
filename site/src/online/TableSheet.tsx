@@ -1,6 +1,5 @@
 import { ChevronRight, LogOut, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
-import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
@@ -8,7 +7,7 @@ import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useRoom } from "./RoomContext";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
 
 /** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
@@ -38,7 +37,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
             return (
               <li key={s.id}>
                 <button type="button" className="ts-person" onClick={() => (mine ? onDress() : onPerson(s))}>
-                  <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
+                  <Sitter seat={s} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
                   <b>{s.name}</b>
                   <small>{tag}</small>
                 </button>

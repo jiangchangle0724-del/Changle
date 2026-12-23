@@ -18,4 +18,6 @@ export const tables: Record<string, { seats: ReturnType<typeof table>; host?: st
   SSSS: { seats: table(1, 0) },
   FFFF: { seats: table(15, 6) },
   DDDD: { seats: table(4, -1) },
+  // the host, this phone and one more sit there as their own 公仔 (tests/fixtures/seats: made-up ones)
+  MMMM: { seats: table(6, 3, { 0: { uid: 'utoytoytoy2', fg: 2000001, av: 1 }, 2: { uid: 'utoytoytoy3', fg: 2000001, av: 1 }, 3: { uid: 'utoytoytoy1', fg: 2000001, av: 1 } }) },
 };

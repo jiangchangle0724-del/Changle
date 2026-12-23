@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
 import type { Lang } from "../../i18n";
-import { seatColor } from "../../account/Avatar";
 import { ART } from "../../lib/art";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { Guest } from "./Guest";
+import { Sitter } from "./Sitter";
 import "./tv-set.css";
 
 /** as many as fit in front of it */
@@ -34,7 +33,7 @@ export function TvSet({ seats, host, on, small, children }: { seats: SeatView[];
       {here.map((s, i) => (
         <span key={s.id} style={{ ["--i" as string]: i }}>
           {/* (outside, they look at it: the ones on the left to the right) */}
-          <Guest c={seatColor(s)} hat={s.h} crown={s.id === host} mood={where === "in" ? "cheer" : here.length < 2 ? "idle" : i < (here.length - 1) / 2 ? "right" : i > (here.length - 1) / 2 ? "left" : "idle"} />
+          <Sitter seat={s} crown={s.id === host} mood={where === "in" ? "cheer" : here.length < 2 ? "idle" : i < (here.length - 1) / 2 ? "right" : i > (here.length - 1) / 2 ? "left" : "idle"} />
         </span>
       ))}
     </span>

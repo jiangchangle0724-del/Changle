@@ -17,8 +17,9 @@ import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
 import { EveCard } from "./fire/eve";
+import { CallFriends } from "./table/CallFriends";
 import { Emotes } from "./table/Emotes";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 import { STOOL_UNTIL } from "./table/layout";
 import { cameBack, keepTonight, nextDish, plain, servable, settled } from "./table/menu";
 import { NightSheet } from "./table/Night";
@@ -222,12 +223,12 @@ function LobbyTable() {
         {fans.length > 0 && still && !calling && (
           <p className="lobby-fans" key={game.id}>
             {fans.slice(0, 4).map((s) => (
-              <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+              <Sitter key={s.id} seat={s} />
             ))}
             {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
           </p>
         )}
-        {mine && !calling && <Emotes c={mine.c ?? 0} hat={mine.h} onFire={frame.openFire} />}
+        {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} />}
       </div>
 
       {casting && (
@@ -246,7 +247,7 @@ function LobbyTable() {
       {calling ? (
         <div className="pick lobby-pick">
           <h2 className="pick-name">{zh ? "叫朋友来坐" : "Call your friends over"}</h2>
-          <p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "Scan to sit down. No app, no sign-up"}</p>
+          <CallFriends code={room.code} seats={seats} alone={<p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "Scan to sit down. No app, no sign-up"}</p>} />
         </div>
       ) : (
         <div className={still ? "pick lobby-pick" : "pick lobby-pick is-turning"}>
@@ -375,7 +376,7 @@ function LobbyTable() {
                 {wants.length > 0 && (
                   <span className="tile-fans" aria-hidden="true">
                     {wants.slice(0, 4).map((s) => (
-                      <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+                      <Sitter key={s.id} seat={s} />
                     ))}
                   </span>
                 )}
@@ -390,7 +391,7 @@ function LobbyTable() {
           <HowSheet open={how} onClose={() => setHow(false)} game={game} />
         </Suspense>
       )}
-      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} />}
+      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} seats={room.seats} />}
     </div>
   );
 }

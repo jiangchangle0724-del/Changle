@@ -1,4 +1,5 @@
 /* Dev only: 一本正经's pieces one at a time, for looking at them. ?s=book|peek|entry|lect|count|gavel|show|wrong|stand&n=5&lang=en&p=0.5
+   (?s=show|wrong&shell=1: where it stands in the game, under the bar)
    ?s=pages|slips|words: every card's page in a hand, every card's slip on the TV and on a phone (does it all fit?).
    ?s=how&f=1|2|3: the three pictures on the game's card, 1080 by 454; ?s=how&f=link: the one its link
    carries, 1200 by 630 (scripts/art/serious_how.py takes them all). */
@@ -30,6 +31,8 @@ import "../src/party/straightface/night.css";
 import "../src/party/straightface/short.css";
 import "../src/party/straightface/tv-straightface.css";
 import { isWordy } from "../src/party/straightface/TvStraightFace";
+import { GameShell } from "../src/games/GameShell";
+import { GAME_BY_ID } from "../src/games/registry";
 
 const q = new URLSearchParams(location.search);
 const s = q.get("s") ?? "book";
@@ -232,8 +235,20 @@ function Lab() {
 
 createRoot(document.getElementById("root")!).render(
   <StoreProvider>
+    {q.get("shell") ? (
+      <div className="app">
+        <GameShell title={GAME_BY_ID.straightface.name} rules={null} onBack={() => {}} status={{ kind: "round", current: 1, total: n }}>
+          <div className="sf sf-one">
+            <div className="sf-phase" data-phase="show">
+              <Lab />
+            </div>
+          </div>
+        </GameShell>
+      </div>
+    ) : (
     <div className="screen" style={{ display: "grid", placeItems: "center", isolation: "isolate", minHeight: "100svh", padding: 16 }}>
       <Lab />
     </div>
+    )}
   </StoreProvider>,
 );

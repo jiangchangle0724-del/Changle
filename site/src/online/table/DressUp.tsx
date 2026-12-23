@@ -1,16 +1,19 @@
-import { Ban, Dices, Shuffle } from "lucide-react";
+import { Ban, Dices, Shirt, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "../../account/AccountContext";
 import { Sheet } from "../../components/Sheet";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
+import { go } from "../../router";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
+import { isSeated } from "../../shared/seat";
 import { useStore } from "../../store";
 import { first } from "../names";
 import { useRoom } from "../RoomContext";
 import { Guest } from "./Guest";
 import { isIdea, nameIdea, saveLook, wardrobe } from "./look";
+import { Sitter } from "./Sitter";
 
 export const HAT_NAME: Record<Hat, T> = {
   party: { zh: "派对帽", en: "Party hat" },
@@ -31,7 +34,10 @@ export const HAT_NAME: Record<Hat, T> = {
   ram: { zh: "羊角帽", en: "Ram's horns" },
 };
 
-/** Your own 团子: what it wears, its colour, the name on its tag. Every phone sees each change as you make it. */
+/**
+ * Your own 团子: what it wears, its colour, the name on its tag. Every phone sees each change as you make it.
+ * Whoever sits there as their own 公仔 dresses it on its page, and comes back to their seat.
+ */
 export function DressUp({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { room, me, isHost, act, rename } = useRoom();
   const { lang, ui } = useStore();
@@ -71,19 +77,24 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
   const call = (n: string) => {
     if (n.trim() && n.trim() !== seat.name) rename(n);
   };
+  const mini = !!seat.uid && isSeated(seat.fg);
+  const toMaker = () => {
+    call(name);
+    onClose();
+    // (the sheet takes its own step off the history first)
+    window.setTimeout(() => go({ kind: "toy" }), 60);
+  };
 
   return (
     <Sheet open={open} onClose={() => { call(name); onClose(); }} title={zh ? "换装" : "Dress up"} gel={SEAT_COLORS[c]}>
       <div className="dress">
         <div className="dress-stage">
           <span className="dress-me" key={tries}>
-            <Guest c={c} hat={h} crown={isHost} mood={tries ? "happy" : "idle"} />
+            <Sitter seat={{ ...seat, c, h: h ?? undefined }} crown={isHost} mood={tries ? "happy" : "idle"} />
           </span>
-          <button type="button" className="corner-btn dress-shuffle" onClick={shuffle}>
-            <i>
-              <Shuffle aria-hidden="true" />
-            </i>
-            <span>{zh ? "随便换" : "Shuffle"}</span>
+          <button type="button" className="corner-btn dress-shuffle" onClick={mini ? toMaker : shuffle}>
+            <i>{mini ? <Shirt aria-hidden="true" /> : <Shuffle aria-hidden="true" />}</i>
+            <span>{mini ? (zh ? "换一身" : "Change") : zh ? "随便换" : "Shuffle"}</span>
             <Tick />
           </button>
         </div>
@@ -112,19 +123,23 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
         </form>
         {isIdea(name) && <p className="hint dress-hint">{zh ? "写上你的名字，大家更好认" : "Type your own name so everyone knows it's you"}</p>}
 
-        <div className="dress-hats" role="radiogroup" aria-label={zh ? "戴什么" : "What to wear"}>
-          <button type="button" role="radio" aria-checked={h === null} className="dress-hat" onClick={() => wear({ h: null })}>
-            <Guest c={c} later />
-            <span>{zh ? "不戴" : "Nothing"}</span>
-          </button>
-          {hats.map((x) => (
-            <button key={x} type="button" role="radio" aria-checked={h === x} className="dress-hat" onClick={() => wear({ h: x })}>
-              <Guest c={c} hat={x} later />
-              <span>{HAT_NAME[x][lang]}</span>
-            </button>
-          ))}
-        </div>
-        {isHost && <p className="hint dress-hint">{zh ? "主人多戴一顶皇冠" : "The host wears the crown on top"}</p>}
+        {!mini && (
+          <>
+            <div className="dress-hats" role="radiogroup" aria-label={zh ? "戴什么" : "What to wear"}>
+              <button type="button" role="radio" aria-checked={h === null} className="dress-hat" onClick={() => wear({ h: null })}>
+                <Guest c={c} later />
+                <span>{zh ? "不戴" : "Nothing"}</span>
+              </button>
+              {hats.map((x) => (
+                <button key={x} type="button" role="radio" aria-checked={h === x} className="dress-hat" onClick={() => wear({ h: x })}>
+                  <Guest c={c} hat={x} later />
+                  <span>{HAT_NAME[x][lang]}</span>
+                </button>
+              ))}
+            </div>
+            {isHost && <p className="hint dress-hint">{zh ? "主人多戴一顶皇冠" : "The host wears the crown on top"}</p>}
+          </>
+        )}
 
         <div className="dress-colors" role="radiogroup" aria-label={zh ? "颜色" : "Colour"}>
           {SEAT_COLORS.map((hex, i) => {
@@ -136,9 +151,9 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
             );
           })}
         </div>
-        {account.status === "out" && (
-          <button type="button" className="link-btn" onClick={() => account.openSignIn()}>
-            {zh ? "登录以后，名牌上有你的头像" : "Sign in and your photo goes on your name tag"}
+        {!mini && (
+          <button type="button" className="link-btn" onClick={() => (account.status === "in" ? toMaker() : account.openSignIn())}>
+            {account.status === "in" ? (zh ? "捏个公仔，坐在这儿的就是它" : "Make a Mini, and it sits here for you") : zh ? "登录以后，坐在这儿的就是你自己的公仔" : "Sign in, and your own Mini sits here"}
           </button>
         )}
       </div>

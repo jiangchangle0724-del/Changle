@@ -1,17 +1,94 @@
 {
   "id": "/",
   "name": "开席 Lazy Susan",
-  "short_name": "开席 Lazy Susan",
+  "short_name": "开席",
+  "description": "聚会游戏和生活工具：一台手机传着玩，也能每人一部手机坐一桌。",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0e0c22",
   "theme_color": "#0e0c22",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "随便：吃什么",
+      "url": "/eat",
+      "icons": [
+        {
+          "src": "/icons/eat-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "玩什么",
+      "url": "/go/",
+      "icons": [
+        {
+          "src": "/icons/go-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "两清：记账",
+      "url": "/split",
+      "icons": [
+        {
+          "src": "/icons/split-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/shot-home-zh.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "一桌二十多个游戏，转到哪个玩哪个"
+    },
+    {
+      "src": "/icons/shot-game-zh.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "不用下载，不用注册，拿起来就玩"
+    },
+    {
+      "src": "/icons/shot-recap-zh.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "玩完有一张今晚的合影"
+    }
   ]
 }

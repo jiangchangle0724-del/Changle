@@ -7,7 +7,7 @@
   换声音：把新的 MP3 放成同名文件就行，一秒上下、单声道、峰值别顶满。
 
 - `host-zh.mp3`、`host-en.mp3`：主持人报牌和喊话（2026-12-22）。`-pay` 是桌上自定义惩罚时的说法（不叫人喝酒），
-  `-house` 是换了玩法的牌，`-cup` 是国王杯的四句（倒酒、最后一张，各有不叫人喝酒的说法）。`site/scripts/rogue_voice.py` 用 Kokoro 生成（Apache-2.0，`LICENSES.md`），
+  `-house` 是换了玩法的牌，`-cup` 是国王杯的四句（倒酒、最后一张，各有不叫人喝酒的说法）。`-cam` 是照相机看完照片说的三句（抓到一个、抓到两个、没人动），点「拍照」时才下载。`site/scripts/rogue_voice.py` 用 Kokoro 生成（Apache-2.0，`LICENSES.md`），
   每句在哪一秒写在 `src/games/rogueHostLines.ts`，也是它生成的，两样都别手改。
   改一句话：改脚本里的 `LINES`，重跑（只重做一份：`--only cup`，别的文件不动）；换个人说：改 `HOST`（`--try <声音>` 先听听看）。
   播放在 `src/games/rogueHost.ts`。
