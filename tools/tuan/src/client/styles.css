@@ -9115,7 +9115,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 /* (its people's own words: as large as the rest, on a group buy's page too, whose lines are larger) */
 .rests .rests-say {
   margin: 0;
-  font-size: inherit;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 /* a sentence that breaks at its commas, where it has to */
