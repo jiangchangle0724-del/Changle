@@ -47,8 +47,8 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
   const { seat, name, players } = useSeats();
   const { now } = useRoom();
-  // every scene's lines: they come once this screen is in
-  useBook(`${v.round}|${v.phase}`);
+  // the scene's lines: they come as it's dealt
+  useBook(v);
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);

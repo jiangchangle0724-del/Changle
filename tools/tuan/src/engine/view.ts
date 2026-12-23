@@ -22,11 +22,13 @@ export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): O
 
 /** One order's line in the public list. */
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
+/** The list has the latest of them, however many there are. */
+export const ROSTER_SHOWN = 100;
 
-/** The group buy's own page. `standing`: its orders that stand, in the order they came; `uses`: how many of them have each code. */
 const taxedOf = (taxed: number) => (taxed ? { taxed } : {});
 
-export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map()): OfferPage {
+/** The group buy's own page. `standing`: its orders that stand, the latest of them at least (ROSTER_SHOWN), in the order they came; `uses`: how many of them have each code; `orders`: how many stand in all. */
+export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map(), orders = standing.length): OfferPage {
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
@@ -65,7 +67,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
     codes: hasCodes(book.deals),
     coupons: couponsOf(book.deals, uses),
     roster,
-    orders: standing.length,
+    orders,
     // (预约时间: the times that can be booked now; a plan with none left says so as an empty list)
     slots: offer.slots ? slotDays(offer.slots, now, slotTaken) : null,
     now,

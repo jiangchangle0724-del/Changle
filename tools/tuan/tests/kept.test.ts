@@ -75,3 +75,39 @@ describe("kept answers · clearing and fallback", () => {
     expect(kept("home")).toBeNull();
   });
 });
+
+describe("没变就不重读 (T104)", () => {
+  const answers: { since: string | null }[] = [];
+  let rev = "1.4";
+  let orders = ["R1"];
+  const answer = (since: string | null) => (since === rev ? { same: true, rev, now: 2000 + answers.length } : { orders, rev, now: 1000 + answers.length });
+  beforeEach(() => {
+    answers.length = 0;
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "changle.session" ? "somebody" : null), setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      const since = new Headers(init.headers).get("x-since");
+      answers.push({ since });
+      return Response.json(answer(since));
+    });
+  });
+
+  it("asks again with the count it has, and has the whole answer whichever comes back; one that's the same isn't written down again", async () => {
+    const { merchant } = await vi.importActual<{ merchant: <T>(path: string, fresh?: boolean) => Promise<T> }>("../src/client/api");
+    const look = () => merchant<{ orders: string[]; now: number }>("/my/shops/tea/orders");
+    expect(await look()).toEqual({ orders: ["R1"], rev: "1.4", now: 1001 });
+    const written = storage.get("tuan.kept./my/shops/tea/orders");
+    expect(await look()).toEqual({ orders: ["R1"], rev: "1.4", now: 2002 });
+    expect(storage.get("tuan.kept./my/shops/tea/orders")).toBe(written);
+    [rev, orders] = ["1.5", ["R2", "R1"]];
+    expect(await look()).toEqual({ orders: ["R2", "R1"], rev: "1.5", now: 1003 });
+    expect(answers.map((one) => one.since)).toEqual([null, "1.4", "1.4"]);
+    // (after a while it's read whole all the same: which tables are free goes by the clock)
+    vi.useFakeTimers({ now: Date.now() + 3 * 60_000 });
+    try {
+      expect(await look()).toMatchObject({ orders: ["R2", "R1"], now: 1004 });
+      expect(answers.at(-1)).toEqual({ since: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

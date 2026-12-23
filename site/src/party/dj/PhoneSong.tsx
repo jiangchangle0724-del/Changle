@@ -27,11 +27,12 @@ function told(x: { id: string; local?: string; from: number; length: number } | 
  * the room is in it. 暂停 stops it where it is; 播放 carries it on from there. The stage shows its record
  * and its name, as any other song's (tv/Stage.tsx).
  */
-export function PhoneSong({ v, crate, speaker, now, done, len }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; done: (id: string) => void; len: (id: string, seconds: number) => void }) {
+export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; done: (id: string) => void; len: (id: string, seconds: number) => void; muted: string | null }) {
   const d = v.deck;
-  const song = d.song?.local ? d.song : null;
+  // (a video plays with its own sound, PhoneVideo.tsx; one this browser plays muted gives its sound to this page)
+  const song = d.song?.local && (!d.song.video || d.song.id === muted) ? d.song : null;
   const file = song ? (crate.find((c) => c.id === song.local) ?? null) : null;
-  const next = d.up?.local && !d.local ? (crate.find((c) => c.id === d.up!.local) ?? null) : null;
+  const next = d.up?.local && !d.up.video && !d.local ? (crate.find((c) => c.id === d.up!.local) ?? null) : null;
   const held = !!d.paused;
   const ctx = speaker?.ctx ?? null;
   // decoded songs: the one playing and the next (about 100 MB each for four minutes)
@@ -81,11 +82,6 @@ export function PhoneSong({ v, crate, speaker, now, done, len }: { v: DjView; cr
   // its moment: play from where the room is in it; skipped, over or paused: stop
   const key = song && file ? `${song.id}@${song.at}` : "";
   useEffect(() => {
-    if (song && !file) {
-      // (this page doesn't have the file: opened again since it came. The next one comes on)
-      latest.current.done(song.id);
-      return;
-    }
     if (!key || held || !ctx || !speaker || !file || !song) {
       stop();
       if (!song && away.current) {

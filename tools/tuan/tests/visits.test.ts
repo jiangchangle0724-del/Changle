@@ -3,8 +3,8 @@
 // 顾客名单 of such places (T101): times booked and things made to order make customers as orders do, and what a shop notes
 // about one is on its board and on what they asked for. Made-up people only.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type CustomPage, type CustomSetup, type CustomersPage, type GiftsPage, type HelpersPage, type HomePage, type Made, type MyBookingsPage, type MyCustomsPage, type MyReview, type PublicReview, type ReviewsPage, type ShopCustomPage, type ShopPage, type TablePage } from "../src/api";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type CustomPage, type CustomSetup, type CustomersPage, type GiftsPage, type HelpersPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type MyCustomsPage, type MyReview, type PublicReview, type ReviewsPage, type ShopCustomPage, type ShopPage, type TablePage } from "../src/api";
 import type { BookingPlan } from "../src/engine/booking";
 import type { CustomPlan } from "../src/engine/custom";
 import { makeCode } from "../src/engine/ids";
@@ -14,6 +14,7 @@ import { vancouverDay } from "../src/engine/time";
 import { markVisitsAsked, visitsDue } from "../src/server/store";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 import { JPEG_BASE64 } from "./photo";
 
 const MIN = 60_000;
@@ -68,6 +69,9 @@ describe("a visit that may be reviewed", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.107.${++nth}`;
@@ -82,7 +86,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, { s
   if (tail) headers.set(TAIL_HEADER, tail);
   if (body !== undefined && !(body instanceof FormData)) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);
@@ -343,5 +349,41 @@ describe("顾客名单 of a place people come to", () => {
     expect((await page()).about).toEqual({ note: "对花生过敏的朋友一起来", tags: ["熟客"] });
     expect(said(await call("POST", `/my/customs/${code}`, { do: "cancel", words: "" }, LEADER))).toBe("ok");
     expect((await list(slug)).customers).toEqual([]);
+  });
+});
+
+describe("勋章 and 回头客 of a place people come to (T105)", () => {
+  const badges = async (slug: string) => (await call<MyHome>("GET", "/my", undefined, LEADER)).data.shops.find((one) => one.slug === slug)!.badges!;
+  const levels = async (slug: string) => Object.fromEntries((await badges(slug)).map(({ id, level }) => [id, level]));
+
+  it("are earned by visits and what they came to, not by goods it never lists; a regular is whoever came twice", async () => {
+    const { slug } = await shop();
+    expect(await levels(slug)).toEqual({ health: 0, sales: 0, visits: 0, stars: 0, regulars: 0, years: 0 });
+    // somebody who booked, and a table opened on the spot: each counts once it's over
+    const first = await book(slug, "王小明", "604-555-0136");
+    await act(first, "here");
+    expect((await badges(slug)).find((one) => one.id === "visits")).toMatchObject({ level: 0, next: { need: 1, have: 0 } });
+    await act(first, "done");
+    const walked = (await call<BoardMoved>("POST", `/my/shops/${slug}/bookings`, { key: key(), kind: "pool", walkin: true }, LEADER)).data.booking.code;
+    await act(walked, "done");
+    expect(said(await call("POST", `/my/bookings/${first}`, { do: "charge", amount: 120_000 }, LEADER))).toBe("ok");
+    expect((await badges(slug)).find((one) => one.id === "visits")).toMatchObject({ level: 1, next: { need: 100, have: 2 } });
+    expect(await levels(slug)).toMatchObject({ sales: 1 });
+    const regulars = async () => (await badges(slug)).find((one) => one.id === "regulars")!.next!.have;
+    expect(await regulars()).toBe(0);
+    await act(await book(slug, "小明", "(604) 555-0136"), "here", "done");
+    expect(await regulars()).toBe(1);
+    // buyers see the ones it has, on its page
+    expect((await call<ShopPage>("GET", `/shops/${slug}`)).data.badges).toEqual([{ id: "sales", level: 1, top: 4 }, { id: "visits", level: 1, top: 4 }]);
+    // ended by mistake and taken back: they're still here, so it isn't one yet
+    await act(walked, "back");
+    expect((await badges(slug)).find((one) => one.id === "visits")!.next).toEqual({ need: 100, have: 2 });
+  });
+
+  it("an example hall has made-up ones: nobody has really been there", async () => {
+    const { slug } = await shop({ demo: true });
+    const page = (await call<ShopPage>("GET", `/shops/${slug}`)).data;
+    expect(page.badges).toEqual(expect.arrayContaining([{ id: "visits", level: 2, top: 4 }, { id: "regulars", level: 1, top: 3 }]));
+    expect(page.again).toBe(33);
   });
 });

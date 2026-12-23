@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { badgeScore, buyerBadges, healthOf, shopBadges, type ShopFacts } from "../src/engine/badges";
 
-const none: ShopFacts = { health: 0, sales: 0, orders: 0, goods: 0, pictured: 0, stars: null, reviews: 0, regulars: 0, days: 0 };
+const none: ShopFacts = { health: 0, sales: 0, orders: 0, visits: 0, made: 0, books: false, makes: false, goods: 0, pictured: 0, stars: null, reviews: 0, regulars: 0, days: 0 };
 const level = (facts: Partial<ShopFacts>, id: string) => shopBadges({ ...none, ...facts }).find((badge) => badge.id === id)!;
 
 describe("卫生许可", () => {
@@ -48,6 +48,19 @@ describe("a shop's badges", () => {
     expect(level({ stars: 4.9, reviews: 9 }, "stars")).toMatchObject({ level: 0, next: { need: 10, have: 9 } });
     expect(level({ stars: 4.7, reviews: 60 }, "stars")).toMatchObject({ level: 0, next: null });
     expect(level({ stars: null, reviews: 2 }, "stars").next).toEqual({ need: 10, have: 2 });
+  });
+
+  it("are the ones it can earn: goods for a shop that sells, visits for one that takes bookings, custom orders for one that makes them", () => {
+    const ids = (facts: Partial<ShopFacts>) => shopBadges({ ...none, ...facts }).map((badge) => badge.id).filter((id) => ["orders", "visits", "made", "goods", "photos"].includes(id));
+    // (one just opened, with nothing yet: it has its goods ahead of it)
+    expect(ids({})).toEqual(["orders", "goods", "photos"]);
+    expect(ids({ books: true })).toEqual(["visits"]);
+    expect(ids({ books: true, goods: 3 })).toEqual(["orders", "visits", "goods", "photos"]);
+    expect(ids({ makes: true })).toEqual(["made"]);
+    // (what it has done stays with it, after it stops)
+    expect(ids({ orders: 4, visits: 2, made: 1 })).toEqual(["orders", "visits", "made", "goods", "photos"]);
+    expect(level({ books: true, visits: 100 }, "visits")).toEqual({ id: "visits", level: 2, top: 4, next: { need: 500, have: 100 } });
+    expect(level({ makes: true, made: 1 }, "made")).toMatchObject({ level: 1, next: { need: 10, have: 1 } });
   });
 
   it("count every level for home's order", () => {

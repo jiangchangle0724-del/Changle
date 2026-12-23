@@ -40,6 +40,14 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/** 没变就不重读 (T104): a merchant's page asks again with the count of changes its last answer came with (`rev`)... */
+export const SINCE_HEADER = "x-since";
+/** ...and is told only this while nothing at its shops has changed since: it still has the rest. */
+export interface Same {
+  same: true;
+  rev: string;
+  now: number;
+}
 
 export type ApiErrorCode =
   | "off" | "ai"

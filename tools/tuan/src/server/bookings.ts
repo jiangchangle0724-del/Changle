@@ -5,7 +5,7 @@
 import { rowsOf, type FloorExtras, type FloorRow } from "../engine/floor";
 import { codesIn, linesIn, type At, type TableCodes } from "../engine/table";
 import { vancouverDay } from "../engine/time";
-import { bookingPlanIn, dayNow, heldBy, MISSED_MS, PAST_MS, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Past, type Room } from "../engine/booking";
+import { BOOKING_LENGTH_MAX, bookingPlanIn, dayNow, heldBy, MISSED_MS, PAST_MS, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Past, type Room } from "../engine/booking";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -14,6 +14,8 @@ const numOrNull = (v: unknown): number | null => (typeof v === "number" ? v : nu
 
 const COLS = "code, shop_id, kind, what, price, rates, whole, place, at, end_at, loose, people, name, phone, note, status, source, here_at, done_at, billed, amount, extras, by_shop, rev, created_at, updated_at";
 const STANDING = "('new', 'confirmed', 'here')";
+/** No booking's time is longer than this: what touches a stretch of time began this long before it at most. */
+const LONGEST = BOOKING_LENGTH_MAX * 60_000;
 
 const bookingOf = (r: Row): Booking => ({
   code: text(r.code),
@@ -55,8 +57,16 @@ export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan
 
 /** Every booking at a shop whose time touches this stretch, or that's in use now however long ago it began; `asking`: and those that wait for the shop's word and end after it. The soonest first. */
 export async function bookingsBetween(db: D1Database, shopId: string, from: number, until: number, asking = Infinity, limit = 1000): Promise<Booking[]> {
+  // (each part by an index of its own, so none looks through the shop's whole past: T104, 0077_tallies.sql)
+  const touches = `at > ?2 - ${LONGEST} AND at < ?3 AND end_at > ?2`;
   const { results } = await db
-    .prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ?1 AND ((at < ?3 AND end_at > ?2) OR status = 'here' OR (status = 'new' AND end_at > ?5)) ORDER BY at, place LIMIT ?4`)
+    .prepare(
+      `SELECT * FROM (
+         SELECT ${COLS} FROM bookings INDEXED BY bookings_by_shop WHERE shop_id = ?1 AND ${touches}
+         UNION ALL SELECT ${COLS} FROM bookings INDEXED BY bookings_here WHERE shop_id = ?1 AND status = 'here' AND NOT (${touches})
+         UNION ALL SELECT ${COLS} FROM bookings INDEXED BY bookings_standing WHERE shop_id = ?1 AND status IN ${STANDING} AND status = 'new' AND end_at > ?5 AND NOT (${touches})
+       ) ORDER BY at, place LIMIT ?4`,
+    )
     .bind(shopId, from, until, limit, Number.isFinite(asking) ? asking : Number.MAX_SAFE_INTEGER)
     .all<Row>();
   return results.map(bookingOf);
@@ -65,7 +75,12 @@ export async function bookingsBetween(db: D1Database, shopId: string, from: numb
 /** What's taken at a shop in a stretch of time: places and hours, nobody's name. `but`: without this one. */
 export async function heldOf(db: D1Database, shopId: string, from: number, until: number, now: number, but = ""): Promise<Held[]> {
   const { results } = await db
-    .prepare(`SELECT kind, place, at, end_at, status FROM bookings WHERE shop_id = ?1 AND code != ?4 AND ((status IN ${STANDING} AND at < ?3 AND end_at > ?2) OR status = 'here') ORDER BY at LIMIT 5000`)
+    .prepare(
+      `SELECT * FROM (
+         SELECT kind, place, at, end_at, status FROM bookings INDEXED BY bookings_standing WHERE shop_id = ?1 AND status IN ${STANDING} AND end_at > ?2 AND at < ?3 AND code != ?4
+         UNION ALL SELECT kind, place, at, end_at, status FROM bookings INDEXED BY bookings_here WHERE shop_id = ?1 AND status = 'here' AND NOT (end_at > ?2 AND at < ?3) AND code != ?4
+       ) ORDER BY at LIMIT 5000`,
+    )
     .bind(shopId, from, until, but)
     .all<Row>();
   return results.map((r) => heldBy({ status: r.status as BookingStatus, kind: text(r.kind), place: num(r.place), at: num(r.at), end: num(r.end_at) }, now)).filter((one): one is Held => one !== null);
@@ -82,11 +97,11 @@ export async function bookingByKey(db: D1Database, shopId: string, key: string):
 
 /** 桌码 (T91): whoever has a table now, and whoever had it last, if they left since a moment. */
 export async function stayOf(db: D1Database, shopId: string, { kind, place }: At): Promise<Booking | null> {
-  const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ?1 AND status = 'here' AND place = ?2 AND (?3 IS NULL OR kind = ?3) ORDER BY here_at DESC LIMIT 1`).bind(shopId, place, kind).first<Row>();
+  const row = await db.prepare(`SELECT ${COLS} FROM bookings INDEXED BY bookings_here WHERE shop_id = ?1 AND status = 'here' AND place = ?2 AND (?3 IS NULL OR kind = ?3) ORDER BY here_at DESC LIMIT 1`).bind(shopId, place, kind).first<Row>();
   return row ? bookingOf(row) : null;
 }
 export async function lastStay(db: D1Database, shopId: string, { kind, place }: At, since: number): Promise<Booking | null> {
-  const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ?1 AND status = 'done' AND done_at > ?4 AND place = ?2 AND (?3 IS NULL OR kind = ?3) ORDER BY done_at DESC LIMIT 1`).bind(shopId, place, kind, since).first<Row>();
+  const row = await db.prepare(`SELECT ${COLS} FROM bookings INDEXED BY bookings_by_shop WHERE shop_id = ?1 AND at > ?4 - ${2 * LONGEST} AND status = 'done' AND done_at > ?4 AND place = ?2 AND (?3 IS NULL OR kind = ?3) ORDER BY done_at DESC LIMIT 1`).bind(shopId, place, kind, since).first<Row>();
   return row ? bookingOf(row) : null;
 }
 
@@ -101,7 +116,7 @@ export async function pastOf(db: D1Database, shopId: string, phoneKeys: readonly
       db
         .prepare(
           `SELECT phone_key, SUM(status = 'done') AS came, MAX(CASE WHEN status = 'done' THEN at END) AS last, SUM(status = 'noshow' AND at > ?3) AS missed
-           FROM bookings WHERE shop_id = ?1 AND at > ?2 AND status IN ('done', 'noshow') AND phone_key IN (${lot.map((_, n) => `?${n + 4}`).join(", ")}) GROUP BY phone_key`,
+           FROM bookings INDEXED BY bookings_by_phone WHERE shop_id = ?1 AND at > ?2 AND status IN ('done', 'noshow') AND phone_key IN (${lot.map((_, n) => `?${n + 4}`).join(", ")}) GROUP BY phone_key`,
         )
         .bind(shopId, now - PAST_MS, now - MISSED_MS, ...lot)
         .all<Row>(),
@@ -113,7 +128,7 @@ export async function pastOf(db: D1Database, shopId: string, phoneKeys: readonly
 
 /** How many of a number's bookings at a shop are still to come. */
 export async function toComeOf(db: D1Database, shopId: string, phoneKey: string, now: number): Promise<number> {
-  return num((await db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE shop_id = ? AND phone_key = ? AND status IN ('new', 'confirmed') AND end_at > ?").bind(shopId, phoneKey, now).first<Row>())?.n);
+  return num((await db.prepare("SELECT COUNT(*) AS n FROM bookings INDEXED BY bookings_by_phone WHERE shop_id = ? AND phone_key = ? AND status IN ('new', 'confirmed') AND end_at > ?").bind(shopId, phoneKey, now).first<Row>())?.n);
 }
 
 export interface NewRow {
@@ -142,7 +157,7 @@ const ratesOut = (rates: BookingRate[] | undefined): string => (rates?.length ? 
 
 /** Nothing that stands is on this place in this time (`gap` minutes kept clear on both sides); `kind` null: every kind shares the places. */
 const CLEAR = (code: string, shop: string, kind: string, place: string, at: string, end: string, gap: string) =>
-  `NOT EXISTS (SELECT 1 FROM bookings o WHERE o.shop_id = ${shop} AND (${kind} IS NULL OR o.kind = ${kind}) AND o.place = ${place} AND o.code != ${code} AND o.status IN ${STANDING} AND o.at < ${end} + ${gap} AND o.end_at + ${gap} > ${at})`;
+  `NOT EXISTS (SELECT 1 FROM bookings o INDEXED BY bookings_standing WHERE o.shop_id = ${shop} AND o.status IN ${STANDING} AND o.end_at > ${at} - ${gap} AND o.at < ${end} + ${gap} AND (${kind} IS NULL OR o.kind = ${kind}) AND o.place = ${place} AND o.code != ${code})`;
 
 /** A booking put on the board, on the first of these places of its room still free until `until`; null when none is (or it was sent before: see bookingByKey). */
 export async function insertBooking(db: D1Database, row: NewRow, room: Room, places: readonly number[], gap: number, now: number, until = row.end): Promise<number | null> {
@@ -194,7 +209,7 @@ export async function newestOf(db: D1Database, shopId: string, now: number): Pro
 export async function countsOf(db: D1Database, shopId: string, days: readonly { day: string; from: number; until: number }[]): Promise<Map<string, number>> {
   if (!days.length) return new Map();
   const { results } = await db
-    .prepare("SELECT at FROM bookings WHERE shop_id = ? AND at >= ? AND at < ? AND status IN ('new', 'confirmed', 'here', 'done') AND source != 'walkin' LIMIT 5000")
+    .prepare("SELECT at FROM bookings INDEXED BY bookings_booked WHERE shop_id = ? AND at >= ? AND at < ? AND status IN ('new', 'confirmed', 'here', 'done') AND source != 'walkin' LIMIT 5000")
     .bind(shopId, days[0].from, days[days.length - 1].until)
     .all<Row>();
   const out = new Map<string, number>();
@@ -266,7 +281,7 @@ export async function boardsToday(db: D1Database, slugs: readonly string[], now:
     if (!plan) continue;
     const shopId = text(row.id);
     const { from, until } = stretchOf(plan, dayNow(plan, now));
-    const [bookings, first] = await Promise.all([bookingsBetween(db, shopId, from, until, now), db.prepare("SELECT 1 FROM bookings WHERE shop_id = ?1 AND source = 'online' UNION ALL SELECT 1 FROM line WHERE shop_id = ?1 AND phone != '' LIMIT 1").bind(shopId).first<Row>()]);
+    const [bookings, first] = await Promise.all([bookingsBetween(db, shopId, from, until, now), db.prepare("SELECT 1 FROM bookings INDEXED BY bookings_booked WHERE shop_id = ?1 AND source != 'walkin' AND source = 'online' UNION ALL SELECT 1 FROM line WHERE shop_id = ?1 AND phone != '' LIMIT 1").bind(shopId).first<Row>()]);
     out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings, first: first !== null, codes: codesIn(row.codes) });
   }
   return out;
@@ -284,7 +299,7 @@ export async function takenAtShops(db: D1Database, now: number, soon: number): P
   if (!says.length) return shops;
   const rows = (
     await db
-      .prepare(`SELECT shop_id, status, kind, place, at, end_at FROM bookings WHERE shop_id IN (${says.map((_, n) => `?${n + 4}`).join(", ")}) AND at > ?1 - ?3 AND at < ?1 + ?2 AND status IN ${STANDING} AND (end_at > ?1 OR status = 'here') LIMIT 2000`)
+      .prepare(`SELECT shop_id, status, kind, place, at, end_at FROM bookings INDEXED BY bookings_standing WHERE shop_id IN (${says.map((_, n) => `?${n + 4}`).join(", ")}) AND status IN ${STANDING} AND end_at > ?1 - ?3 AND at < ?1 + ?2 AND (end_at > ?1 OR status = 'here') LIMIT 2000`)
       .bind(now, soon, 2 * 86_400_000, ...says.map((one) => one.shopId))
       .all<Row>()
   ).results;

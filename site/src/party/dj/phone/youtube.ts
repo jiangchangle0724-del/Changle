@@ -58,17 +58,18 @@ export async function ytList(id: string): Promise<{ name: string; hits: YtHit[] 
 }
 
 /**
- * 导入歌单 from another app (网易云, QQ 音乐, Spotify; Dec 2): its name and the first 50 songs' names and
- * singers (worker/playlists.ts); "link" for a link the rooms server can't read as one of theirs,
- * "none" for a private or empty one, "read" when the app didn't answer as expected. Network
- * failures reject.
+ * 导入歌单 from another app (网易云, QQ 音乐, Spotify, Apple Music; Dec 2): its name and the first 50 songs'
+ * names and singers (worker/playlists.ts), or the one song a song's own link is (`one`, Dec 22); "link"
+ * for a link the rooms server can't read as one of theirs, "none" for a private or empty one, "read"
+ * when the app didn't answer as expected. Network failures reject.
  */
-export async function otherList(link: string): Promise<{ from: ListFrom; name: string; songs: NamedSong[] } | "link" | "none" | "read"> {
+export async function otherList(link: string): Promise<{ from: ListFrom; name: string; songs: NamedSong[] } | { one: NamedSong } | "link" | "none" | "read"> {
   const r = await fetch(`${base()}/api/yt/other?url=${encodeURIComponent(link)}`);
   if (r.status === 400) return "link";
   if (r.status === 404) return "none";
   if (!r.ok) return "read";
-  const d = (await r.json()) as { from?: ListFrom; name?: string; songs?: NamedSong[] };
+  const d = (await r.json()) as { from?: ListFrom; name?: string; songs?: NamedSong[]; one?: NamedSong };
+  if (d.one?.t) return { one: { t: d.one.t, a: d.one.a ?? "" } };
   return d.from && Array.isArray(d.songs) ? { from: d.from, name: typeof d.name === "string" ? d.name : "", songs: d.songs } : "read";
 }
 

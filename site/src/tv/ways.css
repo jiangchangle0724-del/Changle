@@ -1,0 +1,143 @@
+/*
+ * The ways off the big screen (ways.tsx): 变回玩家 and 退出. On the stage of a TV or a computer they are part of its row
+ * of buttons (.tv-ctl, styles/tv.css); on the screen itself, for a phone or a tablet, they and the question before
+ * them are here, in the page's own units.
+ */
+/* several side by side: the crowded size */
+.watch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 800;
+  cursor: pointer;
+}
+.watch-btn.is-icon {
+  padding: 0;
+}
+.watch-btn.is-main {
+  background: var(--color-text);
+  color: var(--color-bg);
+  box-shadow: none;
+}
+.watch-btn:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+/* (faded away: a tap there is a tap on the picture) */
+:is(.tv-controls, .watch-bar).is-unseen {
+  pointer-events: none;
+}
+
+/* ---------- a screen held upright: the picture is as wide as it is, and small ---------- */
+.tv-up {
+  display: none;
+}
+@media (orientation: portrait) {
+  .tv-canvas > .tv-controls {
+    display: none;
+  }
+  .tv-up {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    gap: var(--space-3);
+  }
+  .tv-up.is-top {
+    top: calc(var(--safe-top) + var(--space-3));
+    right: var(--space-3);
+  }
+  /* (under the picture, which is 16:9 in the middle) */
+  .tv-up.is-ways {
+    top: calc(50% + 28.125vw + var(--space-6));
+    left: 0;
+    right: 0;
+  }
+}
+
+/* ---------- asked first ---------- */
+/* (as big as the screen it is read on, from a phone in the hand to a TV across the room) */
+.ask-way {
+  --way-text: clamp(var(--text-md), 2.9vmin, 2.25rem);
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--color-bg) 66%, transparent);
+}
+.ask-way-card {
+  box-sizing: border-box;
+  width: min(100% - var(--space-8), 26em);
+  padding: 1.5em;
+  border-radius: var(--r-sheet);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: var(--way-text);
+  text-align: center;
+}
+.ask-way h2 {
+  margin: 0;
+  font: 900 1.5em / var(--leading-tight) var(--font-display);
+}
+.ask-way p {
+  margin: 0.6em 0 1.4em;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.ask-way-card > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75em;
+}
+.ask-way button {
+  min-height: max(var(--tap-crowded), 2.5em);
+  padding: 0 0.75em;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 800 1em / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.ask-way .ask-way-yes {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+.ask-way .ask-way-stay {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.ask-way button:focus-visible {
+  outline: 0.14em solid var(--color-text);
+  outline-offset: 0.14em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-way {
+    animation: ask-way-in var(--dur-enter) var(--ease-out);
+  }
+  .ask-way-card {
+    animation: ask-way-up var(--dur-emphasis) var(--ease-out);
+  }
+}
+@keyframes ask-way-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ask-way-up {
+  from {
+    transform: scale(0.94);
+  }
+}

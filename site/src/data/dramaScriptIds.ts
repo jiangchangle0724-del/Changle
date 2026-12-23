@@ -52,6 +52,9 @@ export const hasScript = (id: string | null | undefined): boolean => !!id && SCR
 
 const t = (zh: string, en: string): T => ({ zh, en });
 
+/** Where a scene's page of the book is on the site (dramaPages.ts writes it, party/drama/book.ts fetches it). */
+export const pagePath = (id: string) => `drama/lines/${id}.json`;
+
 /**
  * Everyone innocent gets two things too, in the same box and at the same steps as the culprit's, so
  * a script that turns over looks the same for everyone: only the words say who the culprit is.
