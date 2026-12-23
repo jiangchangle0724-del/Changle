@@ -1,14 +1,16 @@
 /**
  * Her hands kept out of her (Nov 25; Steve: "帮我查这个舞蹈，手会穿身体"). The dances were danced by other
  * bodies: on hers a hand went up to 15 cm into her hips or thighs (the dances learned from videos,
- * itsme and gnarly, most), a forearm into her waist. Her shape is read once from her model (bodyOf,
- * from her skin's bind, whatever pose she's in): around each bone of her trunk and thighs, how far her
- * skin is from it each way, slice by slice along it (a skirt as it hangs goes with her hips). Each
+ * itsme and gnarly, most), a forearm into her waist. Her shape comes with her figure (its file's
+ * `shapes`, wear.py; bodyFrom here): around each bone of her trunk and thighs, how far her skin and
+ * what she wears on it are from it each way, slice by slice along it. (Her skirt is cloth: it gives
+ * way to a hand by itself, cloth.ts.) Each
  * frame, after the dance has posed her (keepHands), an arm with its hand, forearm or elbow in that
  * shape, or nearer it than its own thickness, is turned out of it at the shoulder (or its forearm at
  * the elbow, about the elbow's hinge), as little as takes it out, softly: a hand comes to rest on her.
  */
 import * as THREE from "three";
+import type { Shape } from "./solid";
 
 /** directions around a bone, and the slices' height (m) */
 const A = 24;
@@ -30,140 +32,23 @@ type Arm = {
 };
 export type Body = { parts: Part[]; arms: Arm[] };
 
-/** Her shape and her arms, from her model at rest (whatever pose she's in now: her skin's bind). */
-export function bodyOf(root: THREE.Object3D): Body | null {
-  let mesh: THREE.SkinnedMesh | undefined;
-  root.traverse((o) => {
-    if (!mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh;
-  });
-  if (!mesh) return null;
-  const sk = mesh.skeleton;
-  const idx = (n: string) => sk.bones.findIndex((b) => b.name === n);
-  const g = mesh.geometry;
-  const P = g.getAttribute("position");
-  const SI = g.getAttribute("skinIndex");
-  const SW = g.getAttribute("skinWeight");
-  // each point of her skin goes with the bone that moves it most, and with that bone's part of her
-  // (a skirt as it hangs at rest goes with her hips: a hand stays on it, not in it)
-  const names = PARTS.filter((n) => idx(n) >= 0);
-  const partOf = new Int8Array(sk.bones.length).fill(-1);
-  names.forEach((n, j) => (partOf[idx(n)] = j));
-  sk.bones.forEach((bone, i) => {
-    if (/^Skirt\d/.test(bone.name) && idx("Hips") >= 0) partOf[i] = names.indexOf("Hips");
-  });
-  const inv = names.map((n) => sk.boneInverses[idx(n)]);
-  const all: number[][] = names.map(() => []);
-  const hand = new Set(["LeftHand", "LeftHandMiddle1", "RightHand", "RightHandMiddle1"].map(idx));
-  const hands: number[] = [];
-  const own = new Int16Array(P.count);
-  const v3 = new THREE.Vector3();
-  for (let v = 0; v < P.count; v++) {
-    let best = -1;
-    let w = 0;
-    for (let c = 0; c < 4; c++) {
-      const wc = SW.getComponent(v, c);
-      if (wc > w) {
-        w = wc;
-        best = SI.getComponent(v, c);
-      }
-    }
-    own[v] = best;
-    if (hand.has(best)) hands.push(v);
-    const j = best >= 0 ? partOf[best] : -1;
-    if (j < 0) continue;
-    v3.fromBufferAttribute(P, v).applyMatrix4(inv[j]);
-    all[j].push(v3.x, v3.y, v3.z);
-  }
+/** Her shape and her arms, from her figure's file (figure.ts): measured with what she wears on, `DY` and `A` as here. */
+export function bodyFrom(root: THREE.Object3D, shapes: Shape[]): Body | null {
   const parts: Part[] = [];
-  for (let j = 0; j < names.length; j++) {
-    const i = idx(names[j]);
-    const pts = all[j];
-    if (pts.length < 3 * 60) continue;
-    let y0 = Infinity;
-    let y1 = -Infinity;
-    for (let k = 1; k < pts.length; k += 3) {
-      y0 = Math.min(y0, pts[k]);
-      y1 = Math.max(y1, pts[k]);
-    }
-    const n = Math.max(2, Math.ceil((y1 - y0) / DY) + 1);
-    const cx = new Float32Array(n);
-    const cz = new Float32Array(n);
-    const r = new Float32Array(n * A);
-    // (each slice with the points a slice above and below it: smoother; each point in the three slices it's near)
-    const slices = (k: number, f: (s: number) => void) => {
-      const at = (pts[k + 1] - y0) / DY;
-      for (let s = Math.max(0, Math.ceil(at - 1)); s <= Math.min(n - 1, Math.floor(at + 1)); s++) f(s);
-    };
-    // each slice's middle, between its furthest points each way, eased with the slices beside it
-    const has = new Uint8Array(n);
-    const x0 = new Float32Array(n).fill(Infinity), x1 = new Float32Array(n).fill(-Infinity);
-    const z0 = new Float32Array(n).fill(Infinity), z1 = new Float32Array(n).fill(-Infinity);
-    for (let k = 0; k < pts.length; k += 3) slices(k, (s) => {
-      x0[s] = Math.min(x0[s], pts[k]); x1[s] = Math.max(x1[s], pts[k]);
-      z0[s] = Math.min(z0[s], pts[k + 2]); z1[s] = Math.max(z1[s], pts[k + 2]);
-    });
-    for (let s = 0; s < n; s++) if (x1[s] > x0[s]) {
-      has[s] = 1;
-      cx[s] = (x0[s] + x1[s]) / 2;
-      cz[s] = (z0[s] + z1[s]) / 2;
-    }
-    const ease = (f: Float32Array) => {
-      const g = f.slice();
-      for (let s = 0; s < n; s++) if (has[s]) {
-        const a = has[s - 1] ? s - 1 : s, b = has[s + 1] ? s + 1 : s;
-        f[s] = (g[a] + 2 * g[s] + g[b]) / 4;
-      }
-    };
-    ease(cx);
-    ease(cz);
-    for (let k = 0; k < pts.length; k += 3) slices(k, (s) => {
-      const dx = pts[k] - cx[s], dz = pts[k + 2] - cz[s];
-      const a = Math.min(A - 1, Math.floor(((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI)) * A));
-      r[s * A + a] = Math.max(r[s * A + a], Math.hypot(dx, dz));
-    });
-    for (let s = 0; s < n; s++) {
-      if (!has[s]) continue;
-      // (a direction no point of her fell in: between the ones on either side; a slice with too few, none)
-      let filled = 0;
-      for (let a = 0; a < A; a++) if (r[s * A + a] > 0) filled++;
-      if (filled < A / 3) {
-        r.fill(0, s * A, s * A + A);
-        continue;
-      }
-      for (let a = 0; a < A; a++) if (!(r[s * A + a] > 0)) {
-        let lo = a, hi = a;
-        while (!(r[s * A + ((lo + A) % A)] > 0)) lo--;
-        while (!(r[s * A + (hi % A)] > 0)) hi++;
-        const t = (a - lo) / (hi - lo);
-        r[s * A + a] = r[s * A + ((lo + A) % A)] * (1 - t) + r[s * A + (hi % A)] * t;
-      }
-      // (eased round, a little out for what easing takes off her bumps)
-      const g = r.slice(s * A, s * A + A);
-      for (let a = 0; a < A; a++) r[s * A + a] = (g[(a + A - 1) % A] + 2 * g[a] + g[(a + 1) % A]) / 4 + 0.003;
-    }
-    parts.push({ bone: sk.bones[i], y0, n, cx, cz, r, inv: new THREE.Matrix4() });
+  for (const s of shapes) {
+    const bone = root.getObjectByName(s.bone);
+    if (!bone || !PARTS.includes(s.bone) || s.a !== A || Math.abs(s.dy - DY) > 1e-6) continue;
+    const mm = (l: number[]) => Float32Array.from(l, (x) => x / 1000);
+    parts.push({ bone, y0: s.y0, n: s.n, cx: mm(s.cx), cz: mm(s.cz), r: mm(s.r), inv: new THREE.Matrix4() });
   }
   const arms: Arm[] = [];
   for (const s of ["Left", "Right"]) {
-    const [iu, ik, ih, it] = ["Arm", "ForeArm", "Hand", "HandMiddle1"].map((b) => idx(s + b));
-    if (Math.min(iu, ik, ih, it) < 0) return null;
-    const at = (i: number) => v3.set(0, 0, 0).applyMatrix4(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()).clone();
-    const wrist = at(ih), knuckle = at(it);
-    const along = knuckle.clone().sub(wrist).normalize();
-    // her fingertip: the furthest point of her fingers along her hand
-    let far = 0;
-    const tip = knuckle.clone();
-    for (const v of hands) if (own[v] === it || own[v] === ih) {
-      const d = v3.fromBufferAttribute(P, v).sub(knuckle).dot(along);
-      if (d > far) {
-        far = d;
-        tip.copy(knuckle).addScaledVector(along, d);
-      }
-    }
-    const up = sk.bones[iu], knee = sk.bones[ik], foot = sk.bones[ih];
-    // (her bones' rest turns are none: her forearm's way at rest is her hand's place on it)
-    const hinge = foot.position.clone().normalize().cross(new THREE.Vector3(0, 0, 1)).normalize();
-    arms.push({ up, knee, foot, tip: sk.bones[it], tipAt: tip.applyMatrix4(sk.boneInverses[it]), hinge });
+    const [up, knee, foot, tip, end] = ["Arm", "ForeArm", "Hand", "HandMiddle1", "HandMiddle3"].map((b) => root.getObjectByName(s + b));
+    if (!up || !knee || !foot || !tip || !end) return null;
+    // (her bones' rest turns are none: the way along her middle finger is where its last joint sits from its first, a
+    // fingertip past it)
+    const along = end.position.clone().add(end.parent === tip ? new THREE.Vector3() : (end.parent as THREE.Object3D).position);
+    arms.push({ up, knee, foot, tip, tipAt: along.multiplyScalar(1 + 0.02 / Math.max(0.01, along.length())), hinge: foot.position.clone().normalize().cross(new THREE.Vector3(0, 0, 1)).normalize() });
   }
   return { parts, arms };
 }

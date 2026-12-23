@@ -1,0 +1,8 @@
+# the figure under her clothes, and everything made on the way, stay on the machine that makes them
+fit.npz
+web/
+cache/
+base.obj
+*.mixamo.json
+basemesh_vertex_groups.json
+__pycache__/
