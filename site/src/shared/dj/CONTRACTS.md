@@ -817,13 +817,17 @@ its switch to them gone from the phone). Under the song box on every phone, 从�
 (`phone/SendSongs.tsx`): songs on the phone sent to the TV, each going on the sender's 歌单 the
 moment the TV has it, played whole when its turn comes (below). A file goes in pieces over the
 phone's own line to the table, as binary messages (`shared/dj/songwire.ts`: "SONG", the header's
-length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 30 MB a file at most):
-the rooms server takes them from anyone seated at a DJ booth, 60 MB a minute a phone at most,
+length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 200 MB a file at most
+since Dec 22):
+the rooms server takes them from anyone seated at a DJ booth, 300 MB a minute a phone at most,
 checks each (its length right for where it falls in the file), marks it as theirs (`by`, never the
 phone's word) and passes it straight on to the big screens; it keeps nothing. The TV puts the file
-back together (six at a time at most; one that goes quiet for a minute is given up on), keeps it in
-memory (400 MB of phone songs at most), listens to it like one chosen on its own computer, and keeps
-whose it is (`LocalSong.by`); then it tells the room how it went (`song` `{ by, id, code, local? }`,
+back together (six at a time at most; one that goes quiet for a minute is given up on), says back every
+few pieces how far it's got (`encodeGot`: the phone stays at most 16 pieces ahead), keeps it (2 GB a night;
+and since Dec 22 in the TV's browser for a week, `local/shelf.ts`: 3 GB, 200 files, so a page opened again
+still has them), listens to it like one chosen on its own computer, and keeps whose it is (`LocalSong.by`).
+A video (since Dec 22; 5 s to 30 minutes) plays with its picture in the middle (`PhoneVideo.tsx`; its own
+sound, or where the browser wants a tap first, muted with its sound from `PhoneSong`): `deck.song.video`; then it tells the room how it went (`song` `{ by, id, code, local? }`,
 `SONG_SENT`: added, not a sound file, too short, too long, can't be played, no room, already
 there) and the room tells that phone (an `fx` event `song`, `data: [code, the file's number]`). The
 phone sends one file at a time, a megabyte waiting on its line at most and under the table's

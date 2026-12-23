@@ -37,3 +37,5 @@ HEAD_WORK=$PWD/work python3 py/shoot.py out.jpg '[{"cm":30,"at":[0,2,0]},{"cm":3
 - 眼睛大小、脸瘦、下巴尖、鼻翼宽：`py/beauty.py` 第一行的 `EYE, SLIM, CHIN, NOSE`（在照片的脸上再捏一点，眼球、睫毛、表情一起变）
 - 肤色、腮红、嘴唇、眉毛：`py/albedo.py`
 - 头发颜色：`web/mat.js` 的 `tone`；长短、分缝在哪边、卷不卷：`py/hairgrow.py`
+
+电视上的她用的头发和妆不是这里的，是 `../body/hair/` 和 `../body/makeup.py`（同一颗头，头发放到背后，妆淡一些）。

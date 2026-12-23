@@ -140,8 +140,8 @@ void RE_Direct_Hair( const in IncidentLight L, const in vec3 P, const in vec3 N,
   float s1 = pow( sqrt( max( 1. - a * a, 0. ) ), 110. ), s2 = pow( sqrt( max( 1. - b * b, 0. ) ), 24. ); float f = smoothstep( -.2, .5, nl );
   float k = mix( .30, 1., hAo );
   o.directDiffuse += L.color * hC * ( w * mix( 1., sl, .6 ) * .55 * k );
-  o.directSpecular += L.color * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.6 + .0028 ) * s2 );
-  float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += L.color * bk * ( hC * 3.2 + .010 ) * hAo * hAo * sl;
+  o.directSpecular += L.color * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.1 + .0024 ) * s2 );
+  float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += L.color * bk * ( hC * 2.1 + .006 ) * hAo * hAo * sl;
 }
 #define RE_Direct RE_Direct_Hair
 void main() {`,

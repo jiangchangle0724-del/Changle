@@ -373,8 +373,17 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     });
   };
 
+  // her lids: a blink, or her eyes looking down; else a touch wider open than at rest, so her eyes read across a room (more
+  // when she smiles, which narrows them)
   let lids = 0;
   let glance = 0;
+  let wide = 0.1;
+  const setLids = () => {
+    const l = Math.max(lids, glance);
+    const v = l - wide * Math.max(0, 1 - l * 3);
+    say("blinkL", v);
+    say("blinkR", v);
+  };
   return {
     root,
     outfit,
@@ -397,15 +406,14 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       const big = Math.max(0, smile - 0.45) / 0.55;
       say("soft", soft);
       say("smile", big);
-      say("cheek", smile * 0.35);
+      say("cheek", smile * 0.16);
+      wide = 0.1 + 0.08 * smile;
       say("browUp", brows);
       dials.smile.value = big;
     },
     blink: (k) => {
       lids = k;
-      const l = Math.max(k, glance);
-      say("blinkL", l);
-      say("blinkR", l);
+      setLids();
     },
     look: (world) => {
       // her eyes turn in her head to whoever she looks at, as far as eyes go; her lids go with them
@@ -415,11 +423,8 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
         _e.set(Math.max(-0.2, Math.min(0.14, -Math.asin(p.y))), Math.max(-0.46, Math.min(0.46, Math.atan2(p.x, p.z))), 0);
         e.quaternion.setFromEuler(_e);
       }
-      glance = Math.max(0, _e.x) * 0.5;
-      if (glance > lids) {
-        say("blinkL", glance);
-        say("blinkR", glance);
-      }
+      glance = Math.max(0, _e.x - 0.03) * 0.5;
+      setLids();
     },
     easy: () => cloth?.easy(),
     still: () => {
