@@ -140,6 +140,17 @@
     });
   }
 
+  // LAB: only throw the table, again and again, for a film.
+  if (sessionStorage.getItem("drive") === "spin") {
+    addEventListener("load", async () => {
+      await there(".home .susan");
+      await wait(2500);
+      for (let i = 0; i < 14; i++) (tap(".spin-it"), await wait(3000));
+      sessionStorage.clear();
+      await fetch("/__report", { method: "POST", body: JSON.stringify({ agent: navigator.userAgent, screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, errors, steps: {} }) });
+    });
+    return;
+  }
   addEventListener("load", async () => {
     const left = Number(sessionStorage.getItem("drive"));
     Object.assign(out, parse(sessionStorage.getItem("drive.out") ?? "{}"));

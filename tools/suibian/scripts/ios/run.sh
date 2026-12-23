@@ -40,19 +40,16 @@ xcrun simctl openurl "$ID" "http://127.0.0.1:8891/eat/icon.svg"; sleep 25
 # An iPhone just started indexes and updates for minutes, and the first version would pay for it: wait for quiet.
 for i in $(seq 1 30); do load=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); echo "load $load"; [ "$load" -lt 5 ] && break; sleep 10; done
 
-# The numbers, with nothing else going on: three rounds, the middle one of each step.
-for k in $(seq 1 $n); do
-  xcrun simctl openurl "$ID" "http://127.0.0.1:$((8890 + k))/eat/?drive=3"
-  for i in $(seq 1 420); do [ -s "$OUT/${names[$((k - 1))]}.json" ] && break; sleep 1; done
-done
-# Then a film of each, once through (its numbers are kept apart: filming slows it down).
-for k in $(seq 1 $n); do
-  name=${names[$((k - 1))]}; mv "$OUT/$name.json" "$OUT/$name-numbers.json" 2>/dev/null
-  xcrun simctl openurl "$ID" "http://127.0.0.1:$((8890 + k))/eat/?drive=1"
-  xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & film=$!
-  for i in $(seq 1 180); do [ -s "$OUT/$name.json" ] && break; sleep 1; done
-  sleep 1; kill -INT $film; wait $film 2>/dev/null
-  mv "$OUT/$name.json" "$OUT/$name-filmed.json" 2>/dev/null; mv "$OUT/$name-numbers.json" "$OUT/$name.json" 2>/dev/null
+# LAB: a film of the table thrown fourteen times, each version twice, turn about.
+for round in 1 2; do
+  for k in $(seq 1 $n); do
+    name=${names[$((k - 1))]}; rm -f "$OUT/$name.json"
+    xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name-$round.mp4" & film=$!
+    sleep 2
+    xcrun simctl openurl "$ID" "http://127.0.0.1:$((8890 + k))/eat/?drive=spin"
+    for i in $(seq 1 120); do [ -s "$OUT/$name.json" ] && break; sleep 1; done
+    sleep 1; kill -INT $film; wait $film 2>/dev/null
+  done
 done
 rm -rf "$OUT"/state-*
 python3 - "$OUT" <<'P'
