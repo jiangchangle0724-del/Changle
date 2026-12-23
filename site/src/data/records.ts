@@ -7,7 +7,7 @@
  * Small on purpose: the setup screen, the TV and the rooms server all read it.
  */
 export type RecordId =
-  | "daily" | "hits" | "xmas" | "cny" | "ktv" | "en" | "viral" | "y2k" | "love" | "throwback" | "canto" | "gold" | "kpop" | "jpop" | "screen" | "kids" | "vpop"
+  | "daily" | "hits" | "xmas" | "nye" | "cny" | "ktv" | "en" | "viral" | "y2k" | "love" | "throwback" | "canto" | "gold" | "kpop" | "jpop" | "screen" | "kids" | "vpop"
   | "singer" | "world" | "classic" | "mix" | "box" | "own";
 
 export type Rec = {
@@ -32,6 +32,7 @@ export const CRATE: Rec[] = [
   { id: "hits", zh: "人人会唱", en: "Everybody Knows", sub: { zh: "周杰伦、五月天、Taylor Swift，前奏一响就想喊", en: "Jay Chou to Taylor Swift: the ones the whole table shouts" }, gel: "#b072ff", deep: "#5a2bd1" },
   { id: "daily", zh: "今日唱片", en: "Today's Record", sub: { zh: "每天五首，全世界都一样，比比谁分高", en: "Five songs a day, the same for everyone" }, gel: "#ff8a6b", deep: "#c2334d", kind: "daily" },
   { id: "xmas", zh: "圣诞", en: "Christmas", sub: { zh: "All I Want for Christmas、Last Christmas、圣诞结", en: "All I Want for Christmas, Last Christmas and friends" }, gel: "#4be38f", deep: "#0b7a55", season: [[12, 1], [12, 27]] },
+  { id: "nye", zh: "跨年", en: "New Year's Eve", sub: { zh: "派对动物、Dancing Queen、倒数，唱到零点", en: "Dancing Queen, Firework, 派对动物: till midnight" }, gel: "#8fb0ff", deep: "#231a78", season: [[12, 20], [1, 3]] },
   { id: "cny", zh: "新年", en: "Lunar New Year", sub: { zh: "恭喜发财、好运来、财神到", en: "The songs of every New Year's table" }, gel: "#ff5a5f", deep: "#b3122e", season: [[1, 10], [2, 25]] },
   { id: "ktv", zh: "KTV 必点", en: "KTV Night", sub: { zh: "晴天、十年、泡沫、突然好想你", en: "The Mandarin ones everyone queues up" }, gel: "#ff5fa2", deep: "#b01c74" },
   { id: "en", zh: "欧美大热", en: "Pop Hits", sub: { zh: "Ed Sheeran、Adele、Bruno Mars、Taylor Swift", en: "Ed Sheeran, Adele, Bruno Mars, Taylor Swift" }, gel: "#ff8c42", deep: "#c23a1e" },
@@ -60,7 +61,7 @@ export const subOf = (r: Rec, zh: boolean) => (zh ? r.sub.zh.replace(/([A-Za-z])
 export const REC = Object.fromEntries(CRATE.map((r) => [r.id, r])) as Record<RecordId, Rec>;
 
 /** Hand-picked lists: the pool "#<id>" is one of them. */
-export const LISTS = ["hits", "xmas", "cny", "ktv", "en", "viral", "y2k", "love", "throwback", "canto", "gold", "kpop", "jpop", "screen", "kids", "vpop"] as const;
+export const LISTS = ["hits", "xmas", "nye", "cny", "ktv", "en", "viral", "y2k", "love", "throwback", "canto", "gold", "kpop", "jpop", "screen", "kids", "vpop"] as const;
 export type ListId = (typeof LISTS)[number];
 export const isList = (id: string): id is ListId => (LISTS as readonly string[]).includes(id);
 
@@ -81,7 +82,8 @@ export function inSeason(r: Rec, d: Date): boolean {
   if (!r.season) return false;
   const [[m1, d1], [m2, d2]] = r.season;
   const n = (d.getMonth() + 1) * 100 + d.getDate();
-  return n >= m1 * 100 + d1 && n <= m2 * 100 + d2;
+  const [from, to] = [m1 * 100 + d1, m2 * 100 + d2];
+  return from <= to ? n >= from && n <= to : n >= from || n <= to; // (跨年 runs over into January)
 }
 
 /** The record a phone opens at: the one everybody knows. */
@@ -104,6 +106,7 @@ export function shelf(zh: boolean, d: Date, daily = true): Rec[] {
   return [left, first, ...now, ...rest.filter((r) => r !== left)];
 }
 
-/** Where a record's toy lives: on its sleeve, and small on its label. */
-export const sleeveArt = (r: Rec) => `/art/v1/${r.id === "cny" ? "hero/cny" : `record/${r.art ?? r.id}`}.webp`;
-export const labelArt = (r: Rec) => `/art/v1/${r.id === "cny" ? "thumb/cny" : `label/${r.art ?? r.id}`}.webp`;
+/** Where a record's toy lives: on its sleeve, and small on its label. (The two New Years have the ones of the home page.) */
+const ofHome = (r: Rec) => r.id === "cny" || r.id === "nye";
+export const sleeveArt = (r: Rec) => `/art/v1/${ofHome(r) ? `hero/${r.id}` : `record/${r.art ?? r.id}`}.webp`;
+export const labelArt = (r: Rec) => `/art/v1/${ofHome(r) ? `thumb/${r.id}` : `label/${r.art ?? r.id}`}.webp`;
