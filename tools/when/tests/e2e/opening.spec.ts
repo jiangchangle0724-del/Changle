@@ -179,3 +179,11 @@ test("a phone turned on its side: nothing is lost, and nothing slides sideways",
   await slot(page, days[2], "eve").click();
   await savedAs(request, p.code, "Steve", on(days, "eve:0,2"));
 });
+
+test("a phone never keeps \"that file isn't here\": it may only not have arrived yet", async ({ request }) => {
+  const script = /src="([^"]*\/app-[^"]*\.js)"/.exec(await (await request.get("/when/")).text())![1];
+  const there = await request.get(script);
+  expect([there.status(), there.headers()["cache-control"]]).toEqual([200, "public, max-age=31536000, immutable"]);
+  const not = await request.get(script.replace(/app-[^.]*/, "app-NOTHERE1"));
+  expect([not.status(), not.headers()["cache-control"]]).toEqual([404, "no-store"]);
+});
