@@ -797,9 +797,10 @@ export class Table {
     const here = own ? heldAs(flat.x, flat.y, s[2], mouth) : { up: mouth, over: 0 };
     // Empty, somebody else's is put down again, gently; one's own is down when the phone is. The table itself
     // stands straight on the screen: the picture comes back to that while the eye goes up. (With reduced
-    // motion somebody else's hand turns nothing here)
+    // motion, and where there is only the photograph, somebody else's hand turns nothing here: beer standing
+    // on its side on a screen that stands upright would only look wrong. It goes down, level.)
     const down = !g || (!!g.told && g.done >= 1);
-    const how = !g ? { up: { x: 0, y: 1 }, over: 0 } : g.told ? { up: upAt(this.still || down ? 0 : g.told.tip, mouth), over: 0 } : here;
+    const how = !g ? { up: { x: 0, y: 1 }, over: 0 } : g.told ? { up: upAt(this.still || !this.whole || down ? 0 : g.told.tip, mouth), over: 0 } : here;
     for (const q of this.up) [q.response, q.damping] = down ? [0.95, 1] : [0.44, 0.3];
     const to = (pair: Spring[], up: Vec) => {
       [pair[0].to, pair[1].to] = [up.x, up.y];

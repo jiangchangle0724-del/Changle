@@ -12,3 +12,10 @@ export const WORLDS = ["table", "dinner", "snow", "home", "road", "sea", "city",
 export type World = (typeof WORLDS)[number];
 
 export const isWorld = (x: unknown): x is World => typeof x === "string" && (WORLDS as readonly string[]).includes(x);
+
+/**
+ * What a world may be called, known here or not. The site goes up minutes before its server does, and a page can be
+ * left open for days: a world added since is taken and kept all the same (whoever has no picture of it shows the one
+ * the ledger's name asks for), where turning it away would leave the change, and all after it, waiting on the phone.
+ */
+export const isWorldName = (x: unknown): x is World => typeof x === "string" && /^[a-z]{2,16}$/.test(x);

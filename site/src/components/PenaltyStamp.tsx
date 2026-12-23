@@ -63,6 +63,8 @@ export function PenaltyStamp({
   const penalty = call?.say ? { sip: call.say, full: call.say, isCustom: true } : base;
   const [level, setLevel] = useState(1);
   const layer = useRef<HTMLDivElement>(null);
+  const sceneNow = useRef(scene);
+  sceneNow.current = scene;
 
   useEffect(() => {
     if (!call) return;
@@ -75,7 +77,8 @@ export function PenaltyStamp({
       else {
         timers.push(window.setTimeout(() => sfx.stamp(volume), 90));
         if (call.kind === "everyone") timers.push(window.setTimeout(() => sfx.clink(volume), 560));
-        if (!scene) timers.push(window.setTimeout(() => sfx.pour(call.kind === "full" ? 1.2 : call.kind === "two" ? 0.8 : 0.55, volume), 760));
+        // (online the game says so only once it has drawn it: asked when the time comes)
+        timers.push(window.setTimeout(() => !sceneNow.current && sfx.pour(call.kind === "full" ? 1.2 : call.kind === "two" ? 0.8 : 0.55, volume), 760));
       }
     }
     timers.push(window.setTimeout(() => setLevel(to), 700));

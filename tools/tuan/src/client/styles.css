@@ -224,6 +224,32 @@ h1[tabindex="-1"]:focus {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+/* the way back to changle.ca's front page: the house and its word */
+.bar-hall {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--tap);
+  margin-left: calc(var(--space-2) * -1);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .bar-hall {
+    justify-content: center;
+    width: var(--tap);
+    padding: 0;
+  }
+  .bar-hall > span {
+    display: none;
+  }
+}
 /* 温村好物's mark (common.tsx): the sun over the water, amber on ink */
 .mark {
   flex-shrink: 0;
