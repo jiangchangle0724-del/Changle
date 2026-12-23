@@ -39,8 +39,8 @@ export type Table = {
   lang?: Lang;
 };
 
-/** `view`: 结清 first, for someone who comes to pay. */
-export type Seat = { ledger: string; me: string; view?: "settle"; lang?: Lang };
+/** `view`: 结清 first, for someone who comes to pay; or 记一笔, for one more expense of that day (`day`), and then back to the ticket. */
+export type Seat = { ledger: string; me: string; view?: "settle" | "add"; day?: string; lang?: Lang };
 
 const TABLE = "changle.split.table";
 const SEAT = "changle.split.seat";
@@ -123,7 +123,8 @@ export const handSeat = (seat: Seat, now = Date.now()): boolean => hand(SEAT, se
 /** Whose seat to open this ledger at, and which of its views first; null when nobody said. */
 export function seatHere(ledger: string, now = Date.now()): Seat | null {
   const s = read(SEAT, now);
-  return s && s.ledger === ledger && isText(s.me) && ID.test(s.me) ? { ledger, me: s.me, ...(s.view === "settle" ? { view: "settle" as const } : {}), ...spoken(s.lang) } : null;
+  if (!s || s.ledger !== ledger || !isText(s.me) || !ID.test(s.me)) return null;
+  return { ledger, me: s.me, ...(s.view === "settle" || s.view === "add" ? { view: s.view } : {}), ...(isText(s.day) && DAY.test(s.day) ? { day: s.day } : {}), ...spoken(s.lang) };
 }
 
 /**

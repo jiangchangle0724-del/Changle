@@ -70,6 +70,9 @@ nowhere else, good until the gathering is deleted. Nobody gets one for only look
   is the host's), so it is right from the first frame. The phone's own memory goes first where it has any.
 - Its next request comes with a key the gathering has never seen, and gets the old one back
   (`Snapshot`, `key`), which the phone keeps again and uses from then on.
+- The way to the ledger on its ticket is asked for beside that request, so before the answer; and a bill can be recorded
+  before it, on a slow line. Both go by the cookie's key where the one they come with is nobody's here (`known` in
+  `src/room/event.ts`).
 
 ### Another phone, the same row (换手机也能改)
 
@@ -358,11 +361,14 @@ the dish is smaller on a small phone, so that the slip and the main button are b
    time any other opens it: what it came to, who paid, what each one's part is where that is the same for everyone,
    and what is mine to pay or to get. Its sums are 两清's own (`src/engine/bill.ts` over `site/src/split/core`), read from
    `GET /split/api/ledgers/<id>` with the ledger's key as the page opens, every half minute and whenever it comes back to
-   the front; a phone that holds the ledger shows its own copy at once. Everybody square: it is stamped 两清.
+   the front, and soon again after a look that came to nothing (a restaurant's basement); a phone that holds the ledger shows its own copy at once. Everybody square: it is stamped 两清.
 4. The main button is what is mine to do: 转给小美 (straight to 结清, as myself: nobody asks who I am), 发到群里 for
    whoever is owed, 再约一次 once it is all square. The link sent is the gathering's, whose ticket lets each of them in;
    where the ticket can't let everyone in (somebody was added in 两清, or the host had filled in for them here), it is the
    ledger's own invitation. Whoever isn't in it is told whom to ask for that.
+5. Dinner, then karaoke, then the taxi: whoever paid for the next one taps 再记一笔 on their own ticket. 两清 opens on
+   记一笔 alone, as them, on the day it was, and comes back here (`view: "add"`), where the new total shows itself
+   (`cameTo`), as it does on a ticket that lies open. The slip itself opens the ledger.
 
 A ledger that can't be opened any more (deleted, or its owner changed the key) is said to be so, and 算账 starts another
 in its place. Without a signal the button says so and stays, except on a phone that has 两清 already, where the whole site
@@ -446,7 +452,7 @@ what was found (none of them blocks a merge).
 | --- | --- | --- |
 | `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
 | `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
-| `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them (`scripts/ios`) | 15 minutes, and the wait |
+| `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them and how the bill prints (`scripts/ios`; an empty page stands in for 两清's) | 15 minutes, and the wait |
 | `webkit-when` | the last one in WebKit on Linux | 3 minutes |
 
 The first time the two fingers were sent (2026-12-23) they found the sheet behind the keyboard mended, and a

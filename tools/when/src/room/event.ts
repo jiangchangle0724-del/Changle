@@ -148,6 +148,11 @@ export class EventRoom {
     return null;
   }
 
+  /** The key a phone goes by here: the one it comes with; or, where nobody has that one, the one it had (`was`) before its browser cleared it, and doesn't have back yet (src/server/phone.ts). */
+  private known(keyHash: string | null, was: string | null): string | null {
+    return this.rowOf(keyHash) || this.isHost(keyHash) ? keyHash : (was ?? keyHash);
+  }
+
   /**
    * Who has the page open, as the phone with key `you` is told it: everyone else whose phone was
    * heard from in the last QUIET_MS. A phone with the page open twice counts once. A phone with a
@@ -358,11 +363,12 @@ export class EventRoom {
    * gone further than the table. One is enough, so another is refused; unless this one can't be opened any
    * more (deleted, or its owner changed the key), which someone in it says with `instead`.
    */
-  putLedger(keyHash: string, input: { id?: unknown; key?: unknown; people?: unknown; instead?: unknown }, now: number): Ok | Fail {
+  putLedger(keyHash: string, input: { id?: unknown; key?: unknown; people?: unknown; instead?: unknown }, now: number, was: string | null = null): Ok | Fail {
     const meta = this.meta;
     if (!meta) return fail("gone");
-    const by = this.rowOf(keyHash);
-    if (!by && !this.isHost(keyHash)) return fail("forbidden");
+    const from = this.known(keyHash, was);
+    const by = this.rowOf(from);
+    if (!by && !this.isHost(from)) return fail("forbidden");
     const { id, key } = input;
     if (!meta.settled || typeof id !== "string" || !LEDGER_ID.test(id) || typeof key !== "string" || !LEDGER_KEY.test(key) || !Array.isArray(input.people)) return fail("bad");
     // the same one again: the answer to the first time was lost on the way
@@ -376,10 +382,10 @@ export class EventRoom {
   }
 
   /** What opens the ledger on the ticket, for someone who is in it. */
-  ledgerFor(keyHash: string | null): Ok<{ id: string; key: string }> | Fail {
+  ledgerFor(keyHash: string | null, was: string | null = null): Ok<{ id: string; key: string }> | Fail {
     if (!this.meta) return fail("gone");
     const { ledger } = this.meta;
-    const row = this.rowOf(keyHash);
+    const row = this.rowOf(this.known(keyHash, was));
     return ledger && row && ledger.people.includes(row) ? { ok: true, id: ledger.id, key: ledger.key } : fail("forbidden");
   }
 
