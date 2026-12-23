@@ -28,7 +28,7 @@ jobs:
   look:
     if: contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Take the label off, so putting it on again runs this again
         run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/$LABEL" || true

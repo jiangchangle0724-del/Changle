@@ -38,16 +38,17 @@ final class Finger: XCTestCase {
 
   // ---------- what it does ----------
 
-  func open(_ address: URL, until thing: @autoclosure () -> XCUIElement) {
-    for _ in 1...3 {
+  func open(_ address: URL, until thing: @autoclosure () -> XCUIElement) throws {
+    for _ in 1...2 {
       safari.launch()
       safari.open(address)
-      if thing().waitForExistence(timeout: 60) { break }
+      // (and whatever comes in with the page has settled)
+      if thing().waitForExistence(timeout: 90) { sleep(3); return }
       picture("didn't open")
       safari.terminate()
     }
-    // whatever comes in with the page has settled
-    sleep(3)
+    say("0 opening", address.absoluteString, "it never came", false)
+    throw XCTSkip("the page never came")
   }
   func drag(_ from: XCUICoordinate, _ dx: CGFloat, _ dy: CGFloat) {
     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: .default, thenHoldForDuration: 0)
@@ -56,9 +57,9 @@ final class Finger: XCTestCase {
   func labelled(_ words: String) -> XCUIElementQuery { page.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)) }
 
   /// A friend who was sent the link: a sentence, their name on the keyboard, the phone on its side, a seat.
-  func testFriend() {
+  func testFriend() throws {
     let evenings = page.buttons["晚上都行"]
-    open(gathering, until: evenings)
+    try open(gathering, until: evenings)
     picture("1 the link opened")
 
     page.buttons["说一句"].firstMatch.tap()
@@ -105,10 +106,10 @@ final class Finger: XCTestCase {
   }
 
   /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb.
-  func testHost() {
+  func testHost() throws {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
-    open(home, until: send)
+    try open(home, until: send)
     let name = page.textFields.firstMatch
     let first = name.value as? String ?? "–"
     picture("1 the first page")

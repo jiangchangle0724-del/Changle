@@ -27,27 +27,35 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         n = re.match(r"iPhone (\d+) ?(Pro)?$", d["name"])
         if n: found.append((int(m[1]), int(m[2]), int(n[1]), bool(n[2]), d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
-xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+stamp() { echo "$(date +%T)  $*"; }
+# the phone, the server and the finger's own build take minutes each on a slow Mac: all at once
+stamp "starting"
+xcrun simctl boot "$ID"
+(cd "$HERE/../.." && WRANGLER_SEND_METRICS=false exec npx wrangler dev --port 8787 --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --persist-to "$STATE") > "$OUT/server.log" 2>&1 &
+if [ "$1" = finger ]; then
+  WORK=$(mktemp -d)
+  FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
+  xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
+fi
+xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"
+# (Safari hasn't started yet: it starts in Chinese)
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
-xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
-
-(cd "$HERE/../.." && WRANGLER_SEND_METRICS=false exec npx wrangler dev --port 8787 --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --persist-to "$STATE") > "$OUT/server.log" 2>&1 &
-curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8787/when/
+for i in $(seq 1 300); do curl -sf -o /dev/null http://127.0.0.1:8787/when/ && break; sleep 1; done; stamp "the server is up"
 
 if [ "$1" = finger ]; then
+  wait $BUILD || { tail -40 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
   # a gathering of somebody else's, with one answer in it
   day() { date -j -v+"$1"d +%F; }
   KEY=$(printf 'h%.0s' $(seq 43))
   api() { curl -s -X POST "http://127.0.0.1:8787/when/api$1" -H "content-type: application/json" -H "x-when-key: $KEY" -d "$2"; }
   CODE=$(api /events "{\"title\":\"周五火锅\",\"days\":[$(for n in 3 4 5 6 7 8 9; do printf '"%s",' "$(day $n)"; done | sed 's/,$//')],\"grain\":\"periods\"}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["code"])')
+  [ -n "$CODE" ] || { tail -20 "$OUT/server.log"; exit 1; }
   api "/e/$CODE/me" "{\"name\":\"小李\",\"answers\":{\"$(day 4):eve\":2}}" > /dev/null
-  WORK=$(mktemp -d)
-  to=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -destination "platform=iOS Simulator,id=$ID" -derivedDataPath "$WORK/built" -parallel-testing-enabled NO)
-  xcodebuild build-for-testing "${to[@]}" > "$OUT/build.log" 2>&1 || { tail -40 "$OUT/build.log"; exit 1; }
   xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
-  TEST_RUNNER_PAGE="http://127.0.0.1:8787/when/$CODE" xcodebuild test-without-building "${to[@]}" -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+  TEST_RUNNER_PAGE="http://127.0.0.1:8787/when/$CODE" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+  stamp "the finger is done"
   kill -INT $film; wait $film 2>/dev/null
   xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null
   { echo "**A finger, on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo; echo "| when | what | where, or how | right | the keyboard |"; echo "|---|---|---|---|---|"
