@@ -134,6 +134,16 @@ COUNT_BUFFERS = """
     const seen = (buf) => { window.__tq.alive++; window.__tq.decoded++; reg.register(buf, 0); if (ok) ok(buf); };
     return orig.call(this, data, seen, bad);
   };
+  // is the screen asked to stay on? (a browser with no screen says no, so this one says yes)
+  window.__tq.lit = 0;
+  const give = async () => {
+    window.__tq.lit++;
+    const l = new EventTarget();
+    l.release = async () => { if (!l.gone) { l.gone = true; window.__tq.lit--; l.dispatchEvent(new Event("release")); } };
+    return l;
+  };
+  if (window.WakeLock) WakeLock.prototype.request = give;
+  else Object.defineProperty(navigator, "wakeLock", { value: { request: give } });
   // Web Audio nodes still alive (made, not yet collected)
   const nodes = new FinalizationRegistry(() => { window.__tq.nodes--; });
   for (const m of ["createGain", "createBufferSource", "createOscillator", "createBiquadFilter", "createStereoPanner", "createDynamicsCompressor", "createConvolver", "createDelay", "createWaveShaper"]) {
@@ -495,9 +505,12 @@ def on_its_side(pg, tag):
 def race(browser):
     """One phone in the middle of the table, everyone's own 团子 their buzzer."""
     pg = open_shelf(browser, "race", players=CREW, total=5)
+    lit = lambda: pg.evaluate("window.__tq.lit")
+    dark = lit()
     main_button(pg).click()
     step(pg, "play")
     pg.wait_for_timeout(600)
+    ok(dark == 0 and lit() == 1, f"[race] nobody may touch the phone for a whole song: the screen stays on ({dark}, then {lit()})")
     line = lambda: pg.locator(".tb-line").inner_text().replace("\n", " ")
     pg.evaluate("""() => { const [a, b] = document.querySelectorAll('.bz-pad'); const ev = () => new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }); a.dispatchEvent(ev()); b.dispatchEvent(ev()); }""")
     pg.wait_for_timeout(150)
@@ -565,6 +578,7 @@ def race(browser):
     clear_stamps([pg])
     on_its_side(pg, "race")
     names = lambda: [x["name"] for x in json.loads(pg.evaluate("localStorage.getItem('lazysusan.settings.v1')"))["players"]]
+    ok(lit() == 1, f"[race] and while everyone looks at who won ({lit()})")
     crew, dishes = names(), pg.locator(".fin-foot .next-up-dish")
     ok(dishes.count() == 4, f"[race] under it: three more games and all of them ({dishes.all_inner_texts()})")
     dishes.first.click()
