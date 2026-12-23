@@ -62,7 +62,7 @@ export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElemen
   };
   trigger.setAttribute('aria-haspopup', 'menu');
   trigger.setAttribute('aria-expanded', 'false');
-  const outside = (ev: PointerEvent): void => {
+  const outside = (ev: Event): void => {
     const t = ev.target as Node | null;
     if (t && (box?.contains(t) || trigger.contains(t))) return;
     picker.close();
@@ -81,13 +81,14 @@ export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElemen
       }
       box.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      document.addEventListener('pointerdown', outside, true);
+      // 手指看 touchstart（理由在 pad/controls.ts），鼠标看 pointerdown
+      for (const type of ['pointerdown', 'touchstart']) document.addEventListener(type, outside, { capture: true, passive: true });
     },
     close() {
       if (!box || box.hidden) return;
       box.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
-      document.removeEventListener('pointerdown', outside, true);
+      for (const type of ['pointerdown', 'touchstart']) document.removeEventListener(type, outside, { capture: true });
     },
     toggle() {
       if (picker.isOpen) picker.close();
