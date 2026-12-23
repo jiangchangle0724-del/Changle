@@ -5,7 +5,8 @@ import type { Lang } from "../engine/types";
 
 const STRINGS = {
   brand: { zh: "约时间", en: "When Works" },
-  backToTools: { zh: "回到工具", en: "Back to the tools" },
+  hall: { zh: "大厅", en: "Home" },
+  toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
   backHome: { zh: "回到约时间首页", en: "Back to the When Works home page" },
   switchLang: { zh: "换成英文 English", en: "换成中文 Switch to Chinese" },
 
