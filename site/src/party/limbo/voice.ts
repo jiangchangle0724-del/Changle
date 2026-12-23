@@ -24,14 +24,14 @@ export const LINES: Record<Line, Record<Lang, string>> = {
 };
 
 export const lineUrl = (lang: Lang, line: Line) => `/sounds/limbo/${lang}/${line}.mp3`;
+/** The languages there are recordings in. Another one goes in here once `scripts/limbo_voices.py --only <lang>` has made its files. */
+export const RECORDED: readonly Lang[] = ["en"];
 
 type Clips = Partial<Record<Line, AudioBuffer>>;
 const loaded = new Map<string, Promise<Clips>>();
 
-/** The lines of this language, or English's when it has none recorded. */
-function clipsFor(b: Bus, lang: Lang): Promise<Clips> {
-  return recorded(b, lang).then((c) => (lang !== "en" && !Object.keys(c).length ? recorded(b, "en") : c));
-}
+/** The lines of this language, or English's when it has none recorded (it isn't asked for them: that was six files not found in every Chinese game, and English a moment later). */
+const clipsFor = (b: Bus, lang: Lang): Promise<Clips> => recorded(b, RECORDED.includes(lang) ? lang : "en");
 
 /** The lines of one language, decoded once (a line that isn't there is left out). */
 function recorded(b: Bus, lang: Lang): Promise<Clips> {

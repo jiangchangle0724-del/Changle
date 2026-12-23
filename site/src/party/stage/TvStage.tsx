@@ -28,7 +28,7 @@ export function TvStage({ v, link, table, Notice }: { v: DanceView | HangOnView;
   if (!v.code) return <Notice title={zh ? `${name}：主人的手机正在开局` : `${name}: the host's phone is opening the game`} spinning />;
   if (phone) return <Notice title={zh ? `这局是在主人的手机上开的：主人的手机就是${stage}，大家都在自己手机上看` : `This game was opened on the host's phone: that phone is the ${stage}, and everyone watches on their own phone`} />;
   if (state === "going") return <Notice title={zh ? `正在打开${name}的${stage}…` : `Opening ${name}'s ${stage}…`} spinning />;
-  if (state === "over") return <Notice title={zh ? "这局玩完了，等主人回到大厅" : "That game is over. The host takes everyone back to the lobby"} />;
+  if (state === "over") return <Notice title={zh ? "这局玩完了，等主人带大家回到桌上" : "That game is over. The host takes everyone back to the table"} />;
   return (
     <Notice title={zh ? `${name}还在进行` : `${name} is still on`}>
       <button

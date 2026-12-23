@@ -247,7 +247,7 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
   ];
   const rest = line.length - ROWS;
   return (
-    <aside className="tvx-line">
+    <aside className="djx-line">
       <div className="tvx-join">
         <Qr code={code} />
         <span>
@@ -276,10 +276,10 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
               </li>
             ))}
           </ol>
-          {rest > 0 && <p className="tvx-line-rest">{zh ? `后面还有 ${rest} 首${v.shuffle ? "，随机放" : ""}` : `${rest} more${v.shuffle ? ", shuffled" : ""}`}</p>}
+          {rest > 0 && <p className="djx-line-rest">{zh ? `后面还有 ${rest} 首${v.shuffle ? "，随机放" : ""}` : `${rest} more${v.shuffle ? ", shuffled" : ""}`}</p>}
         </>
       ) : (
-        <p className="tvx-line-empty">
+        <p className="djx-line-empty">
           <ListMusic size={34} aria-hidden="true" />
           <b>{L(zh, "还空着", "Empty so far")}</b>
           {L(zh, "扫码点一首", "Scan and pick one")}

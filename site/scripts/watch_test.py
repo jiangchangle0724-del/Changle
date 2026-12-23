@@ -128,9 +128,9 @@ class Table:
         """A player gets up and leaves the table (from the lobby)."""
         clear_stamps([g])
         n = len(room(self.host)["seats"])  # (counted before: the table can hear of it before the next line runs)
-        g.locator(".topbar .icon-btn").first.click()
+        g.locator(".topbar .ui-hall").click()
         g.wait_for_timeout(400)
-        g.locator(".sheet").get_by_role("button", name=L("离开这桌", "Leave the table")).click()
+        g.locator(".sheet").get_by_role("button", name=L("回大厅", "Home")).click()
         ok(until(lambda: len(room(self.host)["seats"]) == n - 1, 12000), f"{g._name} leaves the table")
         self.players.remove(g)
         g.context.close()
@@ -147,7 +147,7 @@ class Table:
         """The host takes everyone back to the lobby."""
         clear_stamps(self.players)
         self.host.evaluate("() => 0")
-        self.host.locator(".topbar .icon-btn").first.click()
+        self.host.locator(".topbar .ui-hall").click()
         self.host.wait_for_timeout(400)
         # (the sheet's: 戏精大赏 has one on the page as well)
         self.host.get_by_role("button", name=L("回到桌上", "To the table")).last.click()
@@ -223,9 +223,7 @@ def t_superlatives(t):
     shot(t.screens, "sup-01-vote")
     ok(t.tv.locator(".aw-sign-main").count() == 1 and t.tv.locator(".aw-star").count() == 3, "superlatives: the award on its sign, the three players on the stage")
     ok(t.watcher.locator(".aw-star").count() == 3, "superlatives: the watcher isn't one of the nominees")
-    # the TV has the sound, so the host's voice is its own: the title on the sign, read to the room
-    ok(until(lambda: len(P.host_said(t.tv)) == 2, 12000) and P.host_said(t.tv)[1] == P.sup_title(t.tv), f"superlatives: the TV reads the title out {P.host_said(t.tv)}")
-    ok(all(P.host_said(g) == [] for g in t.players + [t.watcher]), "superlatives: ...and no phone does")
+    first = P.sup_title(t.tv)
     players = t.players
     pick = lambda g, name: g.locator(".aw-star", has_text=name).click()
     foot = lambda g, label: g.locator(".aw-foot .btn", has_text=re.compile(label))
@@ -254,6 +252,9 @@ def t_superlatives(t):
     ok(view(t.tv)["phase"] == "vote", "superlatives: still voting (a machine this busy can let the clock run out)")
     pick(players[2], NAMES[0])
     ok(t.wait_phase("open"), "superlatives: all in: the envelope")
+    # the TV has the sound, so the host's voice is its own: the title on the sign, read to the room (looked up now: the vote has a clock)
+    ok(first in P.host_said(t.tv)[:2], f"superlatives: the TV has read the title out {P.host_said(t.tv)}")
+    ok(all(P.host_said(g) == [] for g in t.players + [t.watcher]), "superlatives: ...and no phone has")
     ok(all(not view(s)["winners"] for s in t.screens), "superlatives: no screen is told who won before the card is out")
     opener = P.by_pid(players, view(t.host)["opener"])
     ok(until(lambda: opener._name in t.tv.locator(".tvs-host").inner_text(), 3000), "superlatives: the screen says who presents it")
@@ -1345,7 +1346,7 @@ def t_prompts(t):
         """Whoever reads next deals. A card that names a player (who doesn't answer it) or changes the drinking is answered and passed over."""
         for _ in range(12):
             v = view(t.host)
-            by_pid(t, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+            by_pid(t, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pdn-foot .btn").first.click()
             if not until(lambda: view(t.host)["phase"] == "answer" and view(t.host)["n"] != v["n"], 4000):
                 return False
             v = view(t.host)
@@ -1355,7 +1356,7 @@ def t_prompts(t):
                 if v["mode"] == "likely":
                     g.locator(".pd-one:not([aria-disabled]):not(.is-me)").first.click()
                 elif me(g) != v.get("who"):
-                    g.locator(".pn-answer.is-no").click()
+                    g.locator(".pdn-answer.is-no").click()
             until(lambda: view(t.host)["phase"] == "reveal", 4000)
             time.sleep(1.5)
             clear_stamps(t.players)
@@ -1365,7 +1366,7 @@ def t_prompts(t):
     yes = t.players[:2]
     for g in yes:
         clear_stamps([g], wait=False)
-        g.locator(".pn-answer.is-yes").click()
+        g.locator(".pdn-answer.is-yes").click()
         time.sleep(0.3)
     ok(until(lambda: t.tv.locator(".tvpr-answered .tvx-face-in").count() == 2, 4000), "prompts: who has answered shows")
     for pg in t.screens:
@@ -1373,7 +1374,7 @@ def t_prompts(t):
     views_clean(t, "prompts answer")
     t.tv.wait_for_timeout(500)
     shot(t.screens, "pr-02-answer")
-    t.players[2].locator(".pn-answer.is-no").click()
+    t.players[2].locator(".pdn-answer.is-no").click()
     ok(t.wait_phase("reveal"), "prompts: all in, the reveal")
     ok(until(lambda: t.tv.locator(".tvpr-yes").count() == 2, 4000), "prompts: the two who have")
     ok(until(lambda: t.tv.locator(".tvpr-verdict").count() == 1, 4000), "prompts: what it came to, once every face has turned")
