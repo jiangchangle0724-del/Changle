@@ -33,6 +33,9 @@
   margin-bottom: 26px;
   transform-origin: 50% 96%;
 }
+.tv-set-box[data-late] {
+  opacity: 0;
+}
 .tv-set-box > img {
   display: block;
   width: 100%;
@@ -105,6 +108,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .tv-set-box {
+    transition: opacity var(--dur-enter) var(--ease-out);
+  }
   /* each crouches, leaps and is gone; and a moment later comes up on the other side of the glass */
   .tv-set[data-on] .tv-set-out {
     visibility: visible;

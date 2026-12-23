@@ -35,8 +35,8 @@ def main():
         for _ in range(4):
             pages.append(sc.phone(browser)[1])
         a, b, c, d = pages
-        sc.signup_anime(a, f"amy.{tag}@example.com", "Amy", sc.chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        sc.signup_anime(b, f"bob.{tag}@example.com", "Bob", sc.chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
+        sc.signup_toy(a, f"amy.{tag}@example.com", "Amy")
+        sc.signup_toy(b, f"bob.{tag}@example.com", "Bob")
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")

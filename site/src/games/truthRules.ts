@@ -284,7 +284,7 @@ const SIDES = [
   { side: "left", says: /左边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your left\b/i },
   { side: "right", says: /右边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your right\b/i },
   { side: "across", says: /对面(?:的人|那个人|那位)|\b(?:across from|opposite) you\b/i },
-  { side: "beside", says: /(?:旁边|身边)(?:的人|那个人|那位)|\bnext to you\b/i },
+  { side: "beside", says: /(?:旁边|身边|左右|两边)(?:的人|那个人|那位|的?两个人)|\bnext to you\b/i },
 ] as const;
 export type Side = (typeof SIDES)[number]["side"];
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { feelOn, type Feel } from "../../lib/tick";
+import { feelOn, type Feel } from "../../lib/feel";
 
 /**
  * What an iPhone feels in the hand of cards: a tick for a tap, one for each card a finger slides along to,

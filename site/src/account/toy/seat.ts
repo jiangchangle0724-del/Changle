@@ -4,8 +4,8 @@ import type { MoveId } from "../../shared/toy";
 import type { Mood as Feeling } from "./face";
 import { P, type Pose } from "./pose";
 
-/** `turn`: the whole of it, in degrees; `pose`: on top of the move's own */
-export type Caught = { move: MoveId; at?: number; mood?: Feeling; blink?: number; look?: [number, number]; open?: number; turn?: number; pose?: (p: Pose) => void };
+/** `turn`: the whole of it, in degrees; `pose`: on top of the move's own; `holds`: with what the move has in its hand; `heart`: one floats over its right hand, so far from it */
+export type Caught = { move: MoveId; holds?: boolean; heart?: [number, number, number]; at?: number; mood?: Feeling; blink?: number; look?: [number, number]; open?: number; turn?: number; pose?: (p: Pose) => void };
 
 const head = (yaw: number, pitch = 0, roll = 0) => (p: Pose) => {
   p[P.hdY] = yaw;
@@ -17,6 +17,12 @@ const arms = (up: number, fwd: number, up2: number, fwd2: number) => (p: Pose) =
   p[P.Lf] = p[P.Rf] = fwd;
   p[P.Lu2] = p[P.Ru2] = up2;
   p[P.Lf2] = p[P.Rf2] = fwd2;
+};
+const raise = (up: number, fwd: number, up2: number, fwd2: number) => (p: Pose) => {
+  p[P.Ru] = up;
+  p[P.Rf] = fwd;
+  p[P.Ru2] = up2;
+  p[P.Rf2] = fwd2;
 };
 export const CAUGHT: Record<SeatMood, Caught> = {
   idle: { move: "idle" },
@@ -31,6 +37,11 @@ export const CAUGHT: Record<SeatMood, Caught> = {
   dizzy: { move: "idle", mood: { eye: "spiral", mouth: "tiny" }, pose: (p) => (arms(84, 10, 74, 30)(p), head(0, 2, 9)(p)) },
   squeeze: { move: "idle", mood: { eye: "squeeze", mouth: "grit" }, pose: arms(52, 60, 100, 96) },
   sleep: { move: "idle", mood: { eye: "closed", mouth: "tiny" }, pose: head(6, 15, 13) },
+  // (the words: a glass up beside its face, a long drink from it, a belly laugh, a heart)
+  toast: { move: "cheers", holds: true, at: 0.19, mood: { eye: "smile", mouth: "open", blush: 0.6 }, open: 0.7, pose: (p) => (raise(104, 26, 112, 26)(p), (p[P.sq] = 0), head(0, -4, 6)(p)) },
+  drink: { move: "cheers", holds: true, at: 0.56, mood: { eye: "closed", mouth: "o", blush: 0.4 }, pose: (p) => (raise(88, 78, 150, 118)(p), (p[P.sq] = 0)) },
+  laugh: { move: "laugh", at: 0.35, mood: { eye: "squeeze", mouth: "open", blush: 0.5 }, open: 1 },
+  love: { move: "heart", at: 0.62, heart: [-0.12, 0.35, 0.16], mood: { eye: "smile", mouth: "grin", blush: 0.8 }, pose: (p) => ((p[P.y] = 0), (p[P.sq] = 0)) },
 };
 
 /** The moods as they were drawn, see-through behind, made into the one picture that is kept. */

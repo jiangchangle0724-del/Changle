@@ -339,6 +339,8 @@ export type TableSeat = {
   wear?: Wear;
   /** online: their own face instead of a dumpling */
   avatar?: ReactNode;
+  /** ...and how far that reaches over their seat, in its size: their name goes over it */
+  rise?: number;
   /** penalties so far */
   dots?: number;
   away?: boolean;
@@ -380,6 +382,9 @@ function walk(from: number, by: number, reach: number): Keyframe[] {
     return { transform: `translate(${(p.x - end.x).toFixed(1)}px, ${(p.y - end.y).toFixed(1)}px)` };
   });
 }
+
+/** how far somebody reaches over their seat */
+const riseOf = (p: TableSeat) => p.rise ?? capOf(p.wear);
 
 /** The seats drawn in a table, in order. */
 const seatsIn = (stage: HTMLElement | null) => [...(stage?.querySelectorAll<HTMLElement>(".td-seat") ?? [])];
@@ -508,7 +513,7 @@ export function TruthTable({
   const low = Math.max(0.3, ...spots.map((p) => p.y));
   const wide = Math.max(0.86, ...spots.map((p) => p.x));
   /** how tall the tallest hat up there is, in seats: the names go over it */
-  const cap = Math.max(0, ...seats.map((p, i) => ((spots[i]?.y ?? 0) < UP ? capOf(p.wear) : 0)));
+  const cap = Math.max(0, ...seats.map((p, i) => ((spots[i]?.y ?? 0) < UP ? riseOf(p) : 0)));
   const pickedAt = picked ? seats.findIndex((p) => p.id === picked) : -1;
 
   // someone changes seats, or everyone makes room for someone new: they walk round to where they sit now
@@ -557,11 +562,17 @@ export function TruthTable({
       const mx = Math.sin(a) * GLASS_MOUTH;
       const my = -Math.cos(a) * GLASS_MOUTH;
       spots.forEach(({ x, y }, i) => {
-        const eyes = els.current[i]?.querySelector<SVGGElement>(".dp-look");
-        const mouth = els.current[i]?.querySelector<SVGGElement>(".dp-mouth");
-        if (!eyes || !mouth) return;
+        const el = els.current[i];
         const dx = mx - x;
         const dy = my - y;
+        const eyes = el?.querySelector<SVGGElement>(".dp-look");
+        const mouth = el?.querySelector<SVGGElement>(".dp-mouth");
+        if (!eyes || !mouth) {
+          // (somebody's own 公仔 turns its head, one of four ways: online/games/TruthToy.tsx)
+          const way = Math.abs(dx) > Math.abs(dy) * 0.6 ? (dx < 0 ? "left" : "right") : dy > 0 ? "down" : "idle";
+          if (el && el.dataset.look !== way) el.dataset.look = way;
+          return;
+        }
         const far = Math.hypot(dx, dy) || 1;
         const reach = Math.min(1, far / 0.5) * 2.6;
         // (the mouth goes along a little: the whole head turns)
@@ -824,7 +835,7 @@ export function TruthTable({
               data-side={spot && spot.x > 0.01 ? "right" : undefined}
               data-me={p.me ? "" : undefined}
               data-own={moves?.on && moves.own === i ? "" : undefined}
-              style={{ "--x": spot?.x ?? 0, "--y": spot?.y ?? 0, "--i": i, "--dp": p.color, "--hat": capOf(p.wear) || undefined } as CSSProperties}
+              style={{ "--x": spot?.x ?? 0, "--y": spot?.y ?? 0, "--i": i, "--dp": p.color, "--hat": riseOf(p) || undefined } as CSSProperties}
             >
               <span
                 className="td-seat-face"
