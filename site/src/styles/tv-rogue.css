@@ -255,6 +255,8 @@
   align-items: center;
 }
 .tvr-photo-line.rg-photo-line {
+  position: absolute;
+  margin: 0;
   left: 24px;
   right: 24px;
   bottom: 26px;

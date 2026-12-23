@@ -93,8 +93,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again. `n` (since 2026-12-22): how many had answered when this phone last looked. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; n?: number };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -116,8 +116,8 @@ function note(code: string, more: Partial<Recent>): void {
   const old = list.find((r) => r.code === code);
   if (old && (Object.keys(more) as (keyof Recent)[]).some((of) => old[of] !== more[of])) write("when.recent", JSON.stringify(list.map((r) => (r === old ? { ...r, ...more } : r))));
 }
-/** This phone has a seat at this one's table now. */
-export const seated = (code: string): void => note(code, { seat: true });
+/** This phone has a seat at this one's table now, and this is its row. */
+export const seated = (code: string, me: string): void => note(code, { seat: true, me });
 /** What this phone has seen of it, so the first page can say what's new: how many have answered, and the day it was set for. */
 export const looked = (code: string, n: number, settled: Day | undefined): void => note(code, { n, settled });
 const tidy = (code: string): void => (drop(`when.draft.${code}`), drop(`when.admin.${code}`));

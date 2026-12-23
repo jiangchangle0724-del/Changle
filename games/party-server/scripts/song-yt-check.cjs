@@ -73,6 +73,7 @@ const FAKE_YT = `(() => {
     unMute() { this.muted = false; }
     isMuted() { return this.muted; }
     cueVideoById(id) {
+      (window.__cued ??= []).push(id);
       this.at = 0; this.state = 5; clearTimeout(this.tm);
       if ((window.__fakeBad ?? []).includes(id)) { this.state = -1; setTimeout(() => this.o.events.onError?.({ data: 150 }), 60); }
     }

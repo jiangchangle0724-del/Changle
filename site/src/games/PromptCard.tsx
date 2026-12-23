@@ -129,6 +129,14 @@ const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”�
 /** And a name, letter by letter: it stays whole, and it can be all capitals, or an emoji. */
 const nameWide = (name: string) =>
   [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
+/** Their name on the card. A very long one is cut, or the words have no room (it's whole in the other language's line). */
+export function onCard(name: string) {
+  if (nameWide(name) <= 9) return name;
+  // (letters as they're seen: a flag or a family isn't cut in half)
+  const letters = "Segmenter" in Intl ? Array.from(new Intl.Segmenter().segment(name), (s) => s.segment) : [...name];
+  while (nameWide(letters.join("")) > 8) letters.pop();
+  return `${letters.join("").trim()}…`;
+}
 /** A line with the named player in it. */
 const wideOf = (text: string, name: string) => (text.includes(WHO) ? wide(text.replace(WHO, "")) + nameWide(name) : wide(text));
 /** The same as printed: the name stands in a box of its own, and a Latin one between two spaces. */
@@ -145,7 +153,7 @@ const HALF = [0, 5, 8, 10.4, 13, 15];
  * prints small enough that the longer half stays whole (`w`: how wide that is). Null when it isn't one,
  * or a half is too long for that.
  */
-export function halves(text: string, name = ""): { a: string; b: string; w: number } | null {
+function halves(text: string, name = ""): { a: string; b: string; w: number } | null {
   const at = text.indexOf("，");
   if (at < 2 || at !== text.lastIndexOf("，") || text.length - at < 4) return null;
   const [a, b] = [text.slice(0, at + 1), text.slice(at + 1)];
@@ -153,22 +161,25 @@ export function halves(text: string, name = ""): { a: string; b: string; w: numb
   return w <= HALF[sizeOf(text, name)] ? { a, b, w } : null;
 }
 /** What a tall card's line holds at the three biggest sizes, printed a little smaller than usual at the most. */
-const HOLDS = [0, 4, 6.2, 7.8];
+const HOLDS = [0, 4, 6.2, 8.2];
 /**
- * A short Chinese line stands on one line (酒后表白), a middling one on two (成为最年轻的 / 经理): how wide
- * it is at its best, for a tall card to print it that small and no smaller. Any other line runs as it
- * likes, with the named player's name whole on one line. Null: nothing to keep to.
+ * How big a line prints (`size`), and how wide what mustn't break is (`w`; null: nothing to keep to).
+ * A short Chinese line stands on one line (酒后表白), a middling one on two (成为最年轻的 / 经理): `w` is how
+ * wide that is at its best, for a tall card to print it that small and no smaller. Any other line runs as
+ * it likes, with the named player's name whole on one line.
  */
-export function snug(text: string, name = "", lang: Lang = "zh"): number | null {
+function snug(text: string, name: string, lang: Lang): { size: number; w: number | null } {
   const size = sizeOf(text, name);
   const list = pieces(text, lang);
   const held = list.find((p) => p.includes(WHO));
   const whole = held ? roomOf(held, name) : null;
-  if (lang !== "zh" || size > 3) return whole;
+  if (lang !== "zh" || size > 3) return { size, w: whole };
   const parts = list.map((p) => roomOf(p, name));
   const sum = (from: number, to: number) => parts.slice(from, to).reduce((n, w) => n + w, 0);
   const w = size === 1 || parts.length < 2 ? sum(0, parts.length) : Math.min(...parts.slice(1).map((_, i) => Math.max(sum(0, i + 1), sum(i + 1, parts.length))));
-  return w <= HOLDS[size] ? w : whole;
+  if (w <= HOLDS[size]) return { size, w };
+  // (three lines with a name in its box between them: a size down, or a small card has no room)
+  return { size: whole ? size + 1 : size, w: whole };
 }
 
 /** What every card is made of: its color, the light behind its toy, and the toy, which stands out over the top edge. */
@@ -207,9 +218,9 @@ export function PromptCard({
   const zh = lang === "zh";
   const look: Look = from === "deck" ? (card.cat ?? "life") : from;
   const text = zh ? card.zh : card.en;
-  const label = name || (zh ? "TA" : "them");
+  const label = onCard(name || (zh ? "TA" : "them"));
   const two = zh ? halves(text, label) : null;
-  const w = two ? two.w : snug(text, label, lang);
+  const { size, w } = two ? { size: sizeOf(text, label), w: two.w } : snug(text, label, lang);
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
   return (
     <Stock look={look} toyStyle={toyStyle}>
@@ -217,7 +228,7 @@ export function PromptCard({
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && <TwistTag mode={mode} twist={twist} lang={lang} />}
         <p className="pd-lead">{leadOf(mode, lang)}</p>
-        <p className="pd-text" data-size={sizeOf(text, label)} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
+        <p className="pd-text" data-size={size} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
           {two ? (
             <>
               <Named text={two.a} name={label} lang={lang} />
@@ -339,14 +350,14 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
               if (!(on && packs.length === 1)) onToggle(k.id);
             }}
           >
-            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
             <span>{zh ? k.zh : k.en}</span>
           </button>
         );
       })}
       {onWrite && (
         <button type="button" className="pd-pick is-write" onClick={onWrite}>
-          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
           <span>{zh ? "自己出题" : "Write your own"}</span>
           {own > 0 && <em className="tabular">{own}</em>}
         </button>

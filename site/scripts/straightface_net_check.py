@@ -422,6 +422,9 @@ def main():
             ok(until(lambda: phase(host) == ("finished" if last else "peek")), f"{at} {'the end' if last else 'straight on to the next word'}")
 
         ok(phase(host) == "finished" and rounds == 4, f"four rounds, then the end ({rounds})")
+        host.wait_for_timeout(900)
+        under = host.evaluate("() => { const d = document.querySelector('.react-dock').getBoundingClientRect(); return [...document.querySelectorAll('.sf-foot .btn')].filter((b) => b.getBoundingClientRect().bottom > d.top + 1).length; }")
+        ok(host.locator(".next-dish").count() == 1 and under == 0 and not any(g.locator(".next-dish").count() for g in phones if g is not host), f"the host alone has the way to the next game, over the reactions, and the game's own buttons over that ({under})")
         tv.wait_for_timeout(3500)
         for g in (host, phones[1]):
             shot(g, "11-finished")
@@ -431,8 +434,8 @@ def main():
         for g in phones:
             seen = g.evaluate("JSON.parse(localStorage.getItem('changle.sf.seen') || '[]')")
             ok(all(c in seen for c in played), f"{g._name}'s phone remembers the four cards played ({len(seen)} in all)")
-        ok(all(g.locator(".night-deck > li").count() == 8 for g in phones), "tonight's dictionary on every phone: four people, four words")
-        ok(len({g.locator(".slip-who .entry-word").first.inner_text() for g in phones}) == 1, "the same names on every phone (the table's names, not 'you')")
+        ok(all(g.locator(".sf-night-deck > li").count() == 8 for g in phones), "tonight's dictionary on every phone: four people, four words")
+        ok(len({g.locator(".sf-slip-who .entry-word").first.inner_text() for g in phones}) == 1, "the same names on every phone (the table's names, not 'you')")
         played_all = [l["term"]["zh"] for l in v.get("learned") or []]
         ok(len(set(played_all)) == len(played_all), f"no word twice in one game, though Dan's phone had played every card ({played_all})")
         bg = phones[1]

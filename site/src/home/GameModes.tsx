@@ -3,7 +3,9 @@ import { lazy, Suspense } from "react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
+import { useReady } from "../games/ahead";
 import { fill } from "../i18n";
+import { afterTap, Tick } from "../lib/tick";
 import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
@@ -37,6 +39,7 @@ export default function GameModes(props: Props) {
   const { tr } = useStore();
   const custom = usePenaltyText().isCustom;
   const frames = FRAMES[g.id];
+  useReady(g.id);
   return (
     <>
       {frames ? (
@@ -166,7 +169,8 @@ function Modes({
         // two taps from the board to a running game: no names, numbered seats (names already
         // typed stay, the numbers carry on after them); naming people is the second button
         <>
-          <button type="button" className="mode-btn mode-primary" onClick={() => onQuickStart(g.id)}>
+          <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onQuickStart(g.id))}>
+            <Tick />
             <Play size={22} />
             <span>
               <strong>{tr(words.quickStart)}</strong>
@@ -186,7 +190,8 @@ function Modes({
           </button>
         </>
       ) : (
-        <button type="button" className="mode-btn mode-primary" onClick={() => onPlay(g.id)}>
+        <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onPlay(g.id))}>
+          <Tick />
           <Smartphone size={22} />
           <span>
             <strong>{tr(words.onePhone)}</strong>

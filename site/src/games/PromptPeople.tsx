@@ -1,31 +1,30 @@
-import { useReducedMotion } from "motion/react";
-import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
+import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
-import { bringDumplings, Dumpling, type Face } from "./TruthDumpling";
 import "./PromptPeople.css";
 
-export type One = { id: string; name: string; color: string };
-/** (one face changes: the others aren't drawn again) */
-const Doll = memo(Dumpling);
+/** `hue`: the number of their color tonight (shared/looks.ts) */
+export type One = { id: string; name: string; hue: number };
 
 /** How many side by side: one row up to six (on a short phone up to eight), two rows for more. */
 const across = (n: number) => (n <= 6 ? n : Math.ceil(n / 2));
 const acrossShort = (n: number) => (n <= 8 ? n : Math.ceil(n / 2));
 /** Their faces are as big as the row lets them be. */
-const faceSize = (n: number) => (n <= 4 ? 56 : n <= 5 ? 52 : n <= 10 ? 44 : n <= 12 ? 40 : 36);
-const faceShort = (n: number) => (n <= 6 ? 42 : 34);
-/** (online there are two big buttons under them as well) */
+const faceSize = (n: number) => (n <= 4 ? 56 : n <= 5 ? 52 : n <= 6 ? 44 : n <= 10 ? 38 : n <= 12 ? 36 : 32);
+const faceShort = (n: number) => (n <= 6 ? 42 : n <= 8 ? 34 : 32);
+/** (`tight`, online: there are two big buttons under them as well) */
 const faceNet = (n: number) => (n <= 6 ? faceSize(n) : n <= 8 ? 40 : 35);
 
 /**
- * Everyone at the table, under the card all night: a 骰子团子 each, in the color they have all evening,
- * and a face that plays along (online in the hat they put on; someone with a photo of their own has that). On one phone whoever
- * has done it taps their own; online they show who has answered, take the votes in 谁最有可能, and turn
- * over one by one at the reveal. By each, the sips so far, or with 数手指 the fingers still up.
+ * Everyone at the table, under the card all night: whoever they are on the home page and in the lobby (骰子团子
+ * in their own color and what they put on; online, their own 公仔 or photo if they have one), with a face that
+ * plays along. On one phone whoever has done it taps their own; online they show who has answered, take the
+ * votes in 谁最有可能, and turn over one by one at the reveal. By each, the sips so far, or with 数手指 the
+ * fingers still up.
  */
 export function PromptPeople({
   people,
@@ -51,8 +50,11 @@ export function PromptPeople({
   voters,
   photo,
   stand,
+  tight = false,
 }: {
   people: One[];
+  /** them, as they came tonight, with this face (Guest.tsx; online their own 公仔 if they have one, Sitter.tsx) */
+  stand: (id: string, mood: Mood) => ReactNode;
   picked: readonly string[];
   /** 点名卡 names them: they sit this one out */
   named: string | null;
@@ -76,9 +78,9 @@ export function PromptPeople({
   glad?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
   face?: (id: string, size: number) => ReactNode;
-  /** online: their own photo, when they have one; everyone else as they sat down at the table, in what they put on */
+  /** online: their own photo, when they have one */
   photo?: (id: string, size: number) => ReactNode | undefined;
-  stand?: (id: string, face: Face) => ReactNode;
+  tight?: boolean;
   /** online: this phone's own player */
   me?: string;
   /** online: who has answered, not what */
@@ -93,46 +95,30 @@ export function PromptPeople({
 }) {
   const zh = lang === "zh";
   const n = people.length;
-  const row = useRef<HTMLDivElement>(null);
-  const still = useReducedMotion() ?? false;
-  const colors = people.map((p) => p.color).join();
-  const plain = !stand;
+  // (a face or an arm that's asked for only when it's needed comes late)
+  const hues = people.map((p) => p.hue).join();
   useEffect(() => {
-    if (plain) bringDumplings(colors.split(","));
-  }, [colors, plain]);
-  // somebody blinks now and then
-  useEffect(() => {
-    if (still || !plain) return;
-    let id = 0;
-    const next = () => {
-      id = window.setTimeout(() => {
-        const eyes = row.current?.querySelectorAll('[data-face="idle"] .dp-look');
-        eyes?.[Math.floor(Math.random() * eyes.length)]?.animate([{ transform: "none" }, { transform: "scaleY(0.08)" }, { transform: "none" }], { duration: 170, easing: "ease-in-out" });
-        next();
-      }, 1300 + Math.random() * 2400);
-    };
-    next();
-    return () => window.clearTimeout(id);
-  }, [still, plain]);
+    fetchFaces();
+    for (const c of hues.split(",")) if (c) new Image().src = art("guest", `arm-${c}`);
+  }, [hues]);
   if (!n) return null;
-  const size = stand ? faceNet(n) : faceSize(n);
+  const size = tight ? faceNet(n) : faceSize(n);
   const settled = gain > 0 || !!lit;
   /** How they take it. */
-  const moodOf = (id: string, i: number): Face => {
+  const moodOf = (id: string, i: number): Mood => {
     if (i >= turned) return "idle";
-    if (id === named) return "away";
-    if (fingers && fingersLeft(fingers, lost, id) === 0) return "hit";
-    if (cups.includes(id) && settled) return id === star ? "picked" : "hit";
-    if (picked.includes(id) && !settled) return "picked";
+    if (id === named) return "sleep";
+    if (fingers && fingersLeft(fingers, lost, id) === 0) return "squeeze";
+    if (cups.includes(id) && settled) return id === star ? "wow" : "squeeze";
+    if (picked.includes(id) && !settled) return "wow";
     // (after a card: everyone it missed)
-    if (settled || glad.includes(id)) return "laugh";
-    return calling ? "near" : "idle";
+    if (settled || glad.includes(id)) return "happy";
+    return calling ? "wow" : "idle";
   };
   // how many of whoever picked someone stand under them; the rest are a number
   const most = across(n) >= 5 || n > 6 ? 3 : 5;
   return (
     <div
-      ref={row}
       className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
       style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--face": `${size}px`, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
       role="group"
@@ -153,15 +139,15 @@ export function PromptPeople({
             key={p.id}
             type="button"
             className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}`}
-            style={{ "--who": p.color, "--i": i } as CSSProperties}
+            style={{ "--i": i } as CSSProperties}
             aria-pressed={onTap && !sits ? on : undefined}
             aria-disabled={!onTap || sits || undefined}
             onClick={() => {
               if (onTap && !sits) onTap(p.id);
             }}
           >
-            <span className={`pd-one-face${own ? "" : stand ? " is-doll is-guest" : " is-doll"}`} aria-hidden="true">
-              {own ?? stand?.(p.id, moodOf(p.id, i)) ?? <Doll color={p.color} face={moodOf(p.id, i)} />}
+            <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
+              {own ?? stand(p.id, moodOf(p.id, i))}
               {cup && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">

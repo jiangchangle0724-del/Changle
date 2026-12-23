@@ -12,6 +12,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { missed } from "./lib/freshness";
+import { watchPictures } from "./lib/pictures";
 
 // A double tap never zooms. iPhone Safari honours touch-action (global.css gives it to every element)
 // only on a tap near something that listens for clicks, so the page itself listens.
@@ -28,6 +29,14 @@ window.addEventListener("keydown", (e) => /^(Tab|Arrow)/.test(e.key) && finger(f
 // sees to that itself (ScreenGuard); this is for the rest.
 window.addEventListener("vite:preloadError", (e) => {
   void missed((e as Event & { payload?: unknown }).payload);
+});
+
+watchPictures();
+
+// Chrome offers once, soon after the page opens, to put the site on the phone's home screen: kept for whoever asks (lib/install.ts)
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  window.installOffer = e as typeof window.installOffer;
 });
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

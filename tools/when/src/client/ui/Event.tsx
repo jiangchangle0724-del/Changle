@@ -10,6 +10,7 @@ import { activityOf, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText,
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
+import { landed } from "../carry";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -120,12 +121,26 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // the time is set: null until the page knows; false while it isn't, and while the amber runs out
   const [ticket, setTicket] = useState<boolean | null>(null);
   const [fresh, setFresh] = useState(false);
+  /** who they are couldn't be saved yet: the sheet that asked says so, and that it goes on trying by itself */
+  const [stuck, setStuck] = useState(false);
   const g = useGathering(code, moving, {
-    say: (key, vars) => say(key, vars),
+    say: (key, vars) => (setStuck(false), say(key, vars)),
     first: (state, mine) => {
       // someone coming back to look, a time already set, or days that have all gone by: the table first
       const now = Date.now();
       if (state.settled || mine || slotsOf(state.days, state.grain).every((slot) => (({ day, part }) => slotOver(day, part, state.grain, now))(parseSlot(slot)!))) setStage("all");
+    },
+    // whichever way it was saved: a name given now, or known from before
+    joined: () => {
+      if (!g.host) (track("join"), track("fill"));
+      setSitDown("me");
+      if (!stuck) return;
+      // it went through by itself after a failure: nobody has to be asked their name again
+      setStuck(false);
+      if (open?.kind !== "come" && open?.kind !== "name") return;
+      setOpen(null);
+      if (open.kind === "come") (open.start !== undefined && void g.vote([open.start]), toTicket());
+      else if (!wide) go("all");
     },
     moveAsk: (ask) => setOpen({ kind: "moveAsk", ...ask }),
   });
@@ -143,19 +158,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const [only, setOnly] = useState<ReadonlySet<string>>(new Set());
   /** who has just joined from this phone: they take their seat when the table comes into view */
   const [sitDown, setSitDown] = useState<string | null>(null);
-  // this phone's first answer here, whichever way it was saved (a name given now, or known from before)
-  const had = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!state) return;
-    if (g.me) seated(code);
-    if (had.current === false && g.me) {
-      if (!g.host) (track("join"), track("fill"));
-      setSitDown("me");
-      // the answer went through by itself after a failure: nobody has to be asked their name again
-      setOpen((now) => (now?.kind === "come" ? null : now));
-    }
-    had.current = !!g.me;
-  }, [state === undefined, g.me?.id]);
+    if (g.me) seated(code, g.me.id);
+  }, [g.me?.id]);
   const [filled, setFilled] = useState<{ row: Row; slots: SlotKey[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const title = useRef<HTMLElement>(null);
@@ -165,7 +170,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     try {
       if (sessionStorage.getItem(`when.fresh.${code}`)) {
         sessionStorage.removeItem(`when.fresh.${code}`);
-        setOpen({ kind: "share", what: "made" });
+        // once its dish has landed beside the title
+        void landed().then(() => setOpen((now) => now ?? { kind: "share", what: "made" }));
       }
     } catch {
       // private mode: the same sheet is one tap away
@@ -368,12 +374,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   /** "Done": what was tapped is saved under a name (asked for now, if there isn't one), and the table comes up with me at it. */
   const finish = async (as: string) => {
+    const before = saidSo.current;
     setBusy(true);
     filling.current = true;
     const ok = await g.nameMe(as);
     setTimeout(() => (filling.current = false), SEEN_MS);
     setBusy(false);
-    if (!ok) return;
+    // (a full table has said so already)
+    if (!ok) return setStuck(saidSo.current === before);
+    setStuck(false);
     setOpen(null);
     if (!wide) go("all");
   };
@@ -409,8 +418,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     answerSlot(view.settledSlot!, 2);
     const ok = await g.nameMe(as);
     setBusy(false);
-    // not through yet: it goes on trying by itself (a full table has said so already)
-    if (!ok) return void (saidSo.current === before && say("failed"));
+    if (!ok) {
+      // not through yet: it goes on trying by itself (a full table has said so already)
+      if (saidSo.current !== before) return;
+      setStuck(true);
+      // the sheet says so, if their name was asked for
+      if (!open) say("saveFailed");
+      return;
+    }
+    setStuck(false);
     setOpen(null);
     if (start !== undefined) void g.vote([start]);
     toTicket();
@@ -545,7 +561,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         onShare={passOn}
         onNudge={nudge}
         onSeats={() => setOpen({ kind: "seats" })}
-        onAuto={(on) => void g.act({ do: "edit", auto: on })}
+        // (whatever was just said offered the same, or doesn't hold any more)
+        onAuto={(on) => (setToast(null), void g.act({ do: "edit", auto: on }))}
         onDeadline={() => setOpen({ kind: "deadline" })}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}
@@ -613,8 +630,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === "come" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
-      {open?.kind === "name" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
+      {open?.kind === "come" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} stuck={stuck} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
+      {open?.kind === "name" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} stuck={stuck} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
       {open?.kind === "me" && g.me && (
         <NameSheet first={false} name={g.me.name} waiting={[]} tone={toneNext} busy={busy} onName={(as) => (setOpen(null), void g.nameMe(as))} onClose={() => setOpen(null)} onMove={() => setOpen({ kind: "move" })} />
       )}

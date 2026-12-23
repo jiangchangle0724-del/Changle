@@ -1,0 +1,64 @@
+/* A picture to press and hold (PictureOut.tsx). */
+.picture-out {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.picture-out img {
+  display: block;
+  /* (all of it on the screen with the words under it: a screenshot has the whole picture) */
+  max-width: 100%;
+  max-height: 60dvh;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+  /* (the page's own pictures can't be pressed; this one is there for it) */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.picture-out .hint {
+  margin: 0;
+  text-align: center;
+}
+.picture-out .hint:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.picture-out .hint[data-loud] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+/* a finger, pressing until the ring is full */
+.picture-out .hint:not([data-loud]) i {
+  display: none;
+}
+.picture-out i {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-text) 0 5px, transparent 5.5px), conic-gradient(var(--color-text) var(--held, 100%), var(--color-line) 0);
+  mask: radial-gradient(circle, black 0 5.5px, transparent 6px 8px, black 8.5px);
+}
+@property --held {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picture-out i {
+    animation: picture-hold 2.4s var(--ease-out) 3;
+  }
+}
+@keyframes picture-hold {
+  from,
+  12% {
+    --held: 0%;
+  }
+  60%,
+  to {
+    --held: 100%;
+  }
+}

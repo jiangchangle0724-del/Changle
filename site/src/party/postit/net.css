@@ -6,7 +6,8 @@
 .pi.is-net {
   flex: 1;
   gap: var(--space-3);
-  width: 100%;
+  /* (edge to edge, like every .pi: 100% would be as wide as what is between the edges, and stand to the left) */
+  width: auto;
 }
 .pi-side,
 .pi-main {
@@ -396,6 +397,10 @@
   font-weight: 700;
   line-height: var(--leading);
   text-align: center;
+  text-wrap: balance;
+}
+.pi-last > span {
+  display: inline-block;
 }
 .pi-cards {
   display: grid;
@@ -433,13 +438,13 @@
     translate: 0 16px;
   }
 }
-.pi-own-row {
+.pi-ask-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
 }
-.pi-own {
+.pi-ask-typed {
   width: 100%;
   max-width: 440px;
 }
@@ -458,6 +463,14 @@
 }
 .pi-foot > :only-child {
   grid-column: 1 / -1;
+}
+/* (it fades what goes under it by itself: the reactions' own fade would only darken these two, and cut
+   off the glow of the bright one along their edge) */
+.net-screen:has(.pi-foot) > .react-dock::before {
+  content: none;
+}
+.pi-foot > .btn-primary {
+  box-shadow: none;
 }
 /* the table said no: it goes by itself, and the button shows how soon */
 .pi-pass {

@@ -22,6 +22,7 @@ import {
   type Stroke,
   type StrokeOp,
 } from "../protocol";
+import { midnightOk } from "../dj/midnight";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
@@ -46,6 +47,8 @@ export type RoomData = {
   banned: string[];
   penalty: string;
   front: number;
+  /** who the host has put where they really sit (RoomView.placed) */
+  placed?: string[];
   game: { id: GameId; s: unknown } | null;
   timers: TimerData[];
   pens: PenRecord[];
@@ -241,6 +244,8 @@ export class RoomEngine {
       seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
       if (isHat(look?.h)) seat.h = look.h;
       d.seats.push(seat);
+      // (someone who left and sits down again may have taken another chair)
+      if (d.placed) d.placed = d.placed.filter((id) => id !== pid);
       this.event({ k: "join", pid });
       const g = this.gameDef();
       if (g && d.game) g.def.join?.(d.game.s, pid, this.api());
@@ -513,6 +518,19 @@ export class RoomEngine {
         this.out.changed = true;
         return;
       }
+      case "sit": {
+        // everyone where they really sit, for this game and those after it: the seats are put in that
+        // order, and turns, rings and rounds all go by it. Never under a game that isn't ready for it
+        const list: unknown[] = Array.isArray(a.order) ? a.order : [];
+        const here = this.players();
+        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
+        if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
+        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
+        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+        d.placed = order;
+        this.out.changed = true;
+        return;
+      }
       case "look": {
         // a colour someone else has stays theirs
         const c = a.c === undefined ? null : intIn(a.c, 0, 14);
@@ -556,6 +574,15 @@ export class RoomEngine {
         this.nextFire = at + FIRE_AGAIN_MS;
         this.out.soon = true;
         this.event({ k: "fire", by: pid, say: a.say, at, ...(a.pid !== undefined ? { pid: a.pid } : {}) });
+        return;
+      }
+      case "eve": {
+        // midnight is the host's; over a game too, except 打碟, which has a countdown of its own
+        const now = this.h.now();
+        if (pid !== d.host || d.game?.id === "dj" || !midnightOk(a.key, now, this.h.anyDay) || !(a.at > now + 1000 && a.at < now + 15_000) || this.nextFire === a.at + FIRE_AGAIN_MS) return;
+        this.nextFire = a.at + FIRE_AGAIN_MS;
+        this.out.soon = true;
+        this.event({ k: "fire", by: pid, say: "newyear", at: a.at, eve: a.key });
         return;
       }
       case "spark": {
@@ -763,8 +790,8 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass });
+        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
+        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -796,6 +823,7 @@ export class RoomEngine {
       })),
       penalty: d.penalty,
       front: d.front,
+      ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
@@ -916,23 +944,23 @@ export class RoomEngine {
     this.d.timers = this.d.timers.filter((x) => !x.key.startsWith("g:") && !x.key.startsWith("pen:"));
   }
 
-  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number] }) {
+  private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }) {
     const d = this.d;
     // (only players: someone just watching never drinks)
     const ids = new Set(this.players().map((s) => s.id));
     const list = [...new Set(who)].filter((id) => ids.has(id));
     if (!list.length) return;
     if (opts?.delay && opts.delay > 0) {
-      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times, much: opts.much, glass: opts.glass });
+      this.setTimer(`pen:${++d.seq}`, this.h.now() + opts.delay, { who: list, kind, note, buddy: opts.buddy, say: opts.say, times: opts.times, much: opts.much, glass: opts.glass, quiet: opts.quiet });
       this.out.changed = true;
       return;
     }
     if (kind !== "safe" && d.play) for (const pid of list) d.play.tally[pid] = (d.play.tally[pid] ?? 0) + 1;
     const id = `p${++d.seq}`;
     const buddy = opts?.buddy && ids.has(opts.buddy) && !list.includes(opts.buddy) && kind !== "safe" ? opts.buddy : undefined;
-    d.pens.push({ id, who: list, buddy, drank: [], at: this.h.now() });
+    if (!opts?.quiet) d.pens.push({ id, who: list, buddy, drank: [], at: this.h.now() });
     if (d.pens.length > 30) d.pens = d.pens.slice(-30);
-    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}), ...(opts?.much ? { much: opts.much } : {}), ...(opts?.glass ? { glass: opts.glass } : {}) });
+    this.event({ k: "penalty", id, who: list, kind, note, buddy, ...(opts?.say ? { say: opts.say } : {}), ...(opts?.times && opts.times >= 1 ? { times: Math.floor(opts.times) } : {}), ...(opts?.much ? { much: opts.much } : {}), ...(opts?.glass ? { glass: opts.glass } : {}), ...(opts?.quiet ? { quiet: true } : {}) });
     this.out.persist = true;
   }
 

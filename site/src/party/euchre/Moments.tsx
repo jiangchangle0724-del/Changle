@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { reduced } from "../../lib/motion";
 import type { ESuit } from "../../shared/protocol";
 import { suitPic } from "./art";
@@ -31,15 +31,28 @@ export function Named({ L, suit, title, who, alone }: { L: Layout; suit: ESuit; 
   );
 }
 
+/** The big words, on one line: as large as `size`, or as much smaller as it takes to keep within `room` (English runs longer). */
+export function Big({ text, size, room }: { text: string; size: number; room: number }) {
+  const el = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const e = el.current!;
+    e.style.fontSize = `${size}px`;
+    if (e.offsetWidth > room) e.style.fontSize = `${(size * room) / e.offsetWidth}px`;
+  }, [text, size, room]);
+  return (
+    <strong ref={el}>
+      <Trim text={text} />
+    </strong>
+  );
+}
+
 export type End = { title: string; why: string; points: string; tone: "good" | "bad" | "plain"; big: boolean };
 
 /** A hand is over: whose it was and why, on the cloth the cards have just left. */
 export function HandEnd({ L, end }: { L: Layout; end: End }) {
   return (
-    <div className={`eu-end is-${end.tone} ${end.big ? "is-big" : ""}`} style={{ left: L.cx, top: L.cy - L.R * 0.08, ["--r" as string]: `${L.R}px` } as CSSProperties}>
-      <strong>
-        <Trim text={end.title} />
-      </strong>
+    <div className={`eu-end is-${end.tone}`} style={{ left: L.cx, top: L.cy - L.R * 0.05, ["--r" as string]: `${L.R}px` } as CSSProperties}>
+      <Big text={end.title} size={L.R * (end.big ? 0.32 : 0.3)} room={L.R * 1.62} />
       <span className="eu-end-points tabular">{end.points}</span>
       <p>{end.why}</p>
     </div>

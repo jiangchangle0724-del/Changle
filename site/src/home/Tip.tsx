@@ -5,6 +5,7 @@ import { Sheet } from "../components/Sheet";
 import { TIP_EMAIL } from "../config";
 import { copyText } from "../lib/clipboard";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
+import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
@@ -80,6 +81,7 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
                 {copied ? ui("tipCopied") : ui("tipCopy")}
               </b>
               {copied && <Confetti className="tip-confetti" n={18} />}
+              <Tick />
             </button>
             {stuck && <input className="tip-by-hand" readOnly value={TIP_EMAIL} aria-label={ui("tipTo")} onFocus={(e) => e.target.select()} />}
             <p className="tip-next" role="status">

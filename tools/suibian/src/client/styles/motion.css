@@ -32,6 +32,13 @@ html:not([data-nav])::view-transition-new(root), html[data-nav="found"]::view-tr
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: var(--dur-emphasis); animation-timing-function: var(--ease-out); }
+/* What was asked for never leaves the screen: from under the table to its capsule over the list. */
+html[data-nav="found"] [data-part="what"] { view-transition-name: part-what; }
+html[data-nav="found"] [data-part="range"] { view-transition-name: part-range; }
+html[data-nav="found"] [data-part="when"] { view-transition-name: part-when; }
+html[data-nav="found"] [data-part="diet"] { view-transition-name: part-diet; }
+html[data-nav="found"]::view-transition-group(*) { animation-duration: var(--dur-emphasis); animation-timing-function: var(--ease-out); }
+html[data-nav="found"]::view-transition-old(*) { animation-duration: var(--dur-exit); }
 html[data-nav="forward"]::view-transition-new(root) { animation-name: push-in; }
 html[data-nav="forward"]::view-transition-old(root) { animation-name: push-under; }
 html[data-nav="back"]::view-transition-old(root) { z-index: 1; animation-name: pop-out; }

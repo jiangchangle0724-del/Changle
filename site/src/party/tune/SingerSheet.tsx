@@ -8,6 +8,7 @@ import { Pill } from "../../ui/Pill";
 import { Sheet } from "../../ui/Sheet";
 import "../../ui/base.css";
 import { specialBy, specialName } from "./specials";
+import "./parts.css";
 
 /** the languages the specials come in, in the order the setup lists them */
 const ORDER = [0, 2, 1, 3, 4, 5].filter((l) => SPECIALS.some((s) => s[3] === l));

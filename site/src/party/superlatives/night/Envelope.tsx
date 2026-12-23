@@ -2,6 +2,7 @@ import { ChevronUp } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type PointerEvent as Touch, type ReactNode } from "react";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
+import { feelOn, type Feel } from "../../../lib/feel";
 import { piece } from "../art";
 import { play, roll } from "../sounds";
 import "./night.css";
@@ -40,8 +41,10 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
   const slip = useRef<HTMLDivElement>(null);
   const flap = useRef<HTMLDivElement>(null);
   const dark = useRef<HTMLElement | null>(null);
+  /** an iPhone's ticks under the finger (null: it isn't one) */
+  const feel = useRef<Feel | null>(null);
   const at = useRef({ y: 0, p: 0, open: false, over: false, tick: 0 });
-  const drag = useRef<{ id: number; from: number; y0: number; last: { t: number; y: number }[]; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; from: number; y0: number; last: { t: number; y: number }[]; /** the card is under the finger (at once, when the seal is broken already) */ moved: boolean; /** the finger hasn't gone anywhere: a tap, so far */ still: boolean } | null>(null);
   const drums = useRef<ReturnType<typeof roll> | null>(null);
   const idle = useRef<gsap.core.Tween | gsap.core.Timeline | null>(null);
   const wait = useRef(0);
@@ -68,7 +71,10 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
       const n = Math.floor(s.y / TICK);
       if (n !== s.tick) {
         s.tick = n;
-        if (tell) haptic(5);
+        if (tell) {
+          haptic(5);
+          feel.current?.tick();
+        }
         if (!quiet) play("paper");
       }
       if (tell) says.current.onPull?.(s.p);
@@ -89,6 +95,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
       drums.current = roll();
     }
     haptic([12, 20, 18]);
+    feel.current?.tick(2);
     const el = flap.current;
     if (!el) return;
     if (reduced()) {
@@ -189,6 +196,17 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     idle.current = tl;
   }, [crack, out, put]);
 
+  useEffect(() => {
+    const body = root.current?.querySelector<HTMLElement>(".aw-env-body");
+    if (held || !body) return;
+    const mine = (feel.current = feelOn(body));
+    mine?.mode("drag");
+    return () => {
+      mine?.stop();
+      feel.current = null;
+    };
+  }, [held]);
+
   // another phone's finger: glide to where it says, a dozen times a second
   const follow = useCallback(
     (p: number) => {
@@ -241,7 +259,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     }
     idle.current?.kill();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, from: e.clientY, y0: at.current.y, last: [{ t: e.timeStamp, y: e.clientY }], moved: at.current.open };
+    drag.current = { id: e.pointerId, from: e.clientY, y0: at.current.y, last: [{ t: e.timeStamp, y: e.clientY }], moved: at.current.open, still: true };
   };
   const move = (e: Touch<HTMLDivElement>) => {
     const d = drag.current;
@@ -249,6 +267,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     d.last.push({ t: e.timeStamp, y: e.clientY });
     if (d.last.length > 6) d.last.shift();
     let up = d.from - e.clientY;
+    if (Math.abs(up) >= CRACK) d.still = false;
     if (!d.moved) {
       if (up < CRACK) return;
       d.moved = true;
@@ -262,9 +281,10 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (!d.moved) {
-      // a tap: it opens by itself
+    if (d.still || !d.moved) {
+      // a tap: it opens by itself (its seal broken or not: whoever teased the table and let go may tap, too)
       if (e.type !== "pointercancel") open();
+      else if (d.moved) back();
       return;
     }
     const a = d.last[0];

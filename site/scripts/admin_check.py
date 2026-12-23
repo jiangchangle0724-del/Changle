@@ -193,7 +193,8 @@ def main():
         st, _ = call("POST", "/admin/kick", otok, {"uid": uid})
         check(st == 200, "kick the player")
         try:
-            player.wait_for_selector(".notice-screen, .dock", timeout=8000)
+            player.get_by_text("主人请你先离席").wait_for(timeout=8000)
+            player.wait_for_function("!localStorage.getItem('changle.session')", timeout=8000)
             check(True, "the kicked player's phone is signed out (and off the table)")
         except Exception:
             check(False, "the kicked player's phone is signed out (and off the table)")

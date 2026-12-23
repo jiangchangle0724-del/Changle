@@ -1,14 +1,15 @@
-import { Plus, Share2, Trash2, Undo2 } from "lucide-react";
+import { Eye, Plus, Share2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Sheet } from "../../components/Sheet";
 import { EASE, play, reduced } from "../../lib/motion";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { canShare, copyText } from "../../online/share";
 import { Button } from "../../ui/Button";
 import { deckArt, padArt, padOf } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
-import { NoteCard, Written } from "./notes";
-import { linkTo, nameOf, OWN, wordsIn, type Gift, type OwnDeck } from "./own";
+import { NoteCard, NoteSays } from "./notes";
+import { linkTo, nameOf, OWN, read, said as says, same, withWords, wordsIn, type Gift, type OwnDeck } from "./own";
 import "./paper/marker-more.css";
 import "./own.css";
 
@@ -71,6 +72,11 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   const [name, setName] = useState(deck.name);
   /** the last one taken off, and where it was */
   const [off, setOff] = useState<{ word: string; at: number } | null>(null);
+  /** face down: a friend wrote them, and they are for guessing */
+  const shut = deck.shut ?? [];
+  /** turned up while the sheet was open: each turns over as it is looked at */
+  const [turned, setTurned] = useState<string[]>([]);
+  const lang = zh ? "zh" : "en";
   const [sure, setSure] = useState(false);
   /** for a screen reader */
   const [said, setSaid] = useState("");
@@ -105,31 +111,44 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   const add = (more: string[]) => {
     const words = [...deck.words, ...more].slice(0, OWN.words);
     if (words.length === n) return;
-    onChange({ ...deck, words });
+    onChange(withWords(deck, words));
     setOff(null);
-    setSaid(zh ? `贴上了${words.slice(n).join("、")}，一共 ${words.length} 个` : `Stuck on ${words.slice(n).join(", ")}: ${words.length} in all`);
+    const names = words.slice(n).map((w) => says(w)[lang]);
+    setSaid(zh ? `贴上了${names.join("、")}，一共 ${words.length} 个` : `Stuck on ${names.join(", ")}: ${words.length} in all`);
     sound.stick();
     buzz(BUZZ.tick);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim() || full) return;
-    add(wordsIn(text, deck.words));
-    // (one that is up already is simply cleared: it is there to be seen)
+    const more = wordsIn(text, deck.words);
+    // (one that is up already is simply cleared: it is there to be seen. One lying face down shows itself)
+    const twice = wordsIn(text).map(same);
+    if (more.length) add(more);
+    else turn(shut.filter((w) => twice.includes(same(w))));
     setText("");
     field.current?.focus();
   };
   const take = (at: number, li: HTMLElement) => {
     fall(li.querySelector<HTMLElement>(".pi-note"));
     setOff({ word: deck.words[at], at });
-    setSaid(zh ? `撕掉了${deck.words[at]}` : `Took off ${deck.words[at]}`);
-    onChange({ ...deck, words: deck.words.filter((_, i) => i !== at) });
+    setSaid(zh ? `撕掉了${says(deck.words[at]).zh}` : `Took off ${says(deck.words[at]).en}`);
+    onChange(withWords(deck, deck.words.filter((_, i) => i !== at)));
     sound.tear();
     buzz(BUZZ.pass);
   };
+  /** Turned face up: somebody has read it now. */
+  const turn = (some: string[]) => {
+    if (!some.length) return;
+    onChange(read(deck, some));
+    setTurned([...turned, ...some]);
+    setSaid(some.length === 1 ? says(some[0])[lang] : zh ? "都翻开了" : "All face up");
+    sound.flip();
+    buzz(BUZZ.tick);
+  };
   const back = () => {
     if (!off) return;
-    onChange({ ...deck, words: [...deck.words.slice(0, off.at), off.word, ...deck.words.slice(off.at)] });
+    onChange(withWords(deck, [...deck.words.slice(0, off.at), off.word, ...deck.words.slice(off.at)]));
     setOff(null);
     sound.stick();
   };
@@ -161,31 +180,55 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
         {n === 0 ? (
           <li className="pi-own-none">{zh ? "朋友的名字、公司的人、只有你们懂的梗。手机传一圈，每人写几个" : "Friends' names, people at work, jokes only you get. Pass the phone round, a few each"}</li>
         ) : (
-          deck.words.map((w, i) => (
-            <li key={w} data-w={w}>
-              <button type="button" aria-label={zh ? `撕掉：${w}` : `Take off: ${w}`} onClick={(e) => take(i, e.currentTarget)}>
-                <NoteCard paper={color}>
-                  <Written word={{ zh: w, en: w }} zh={zh} />
-                </NoteCard>
-              </button>
-            </li>
-          ))
+          deck.words.map((w, i) => {
+            const down = shut.includes(w);
+            const t = says(w);
+            return (
+              <li key={w} data-w={w}>
+                <button
+                  type="button"
+                  className={down ? "is-down" : turned.includes(w) ? "is-turned" : ""}
+                  aria-label={down ? (zh ? `第 ${i + 1} 张，没翻开。翻开看看` : `Note ${i + 1}, face down. Turn it over`) : zh ? `撕掉：${t.zh}` : `Take off: ${t.en}`}
+                  onClick={(e) => {
+                    const it = e.currentTarget;
+                    afterTap(() => (down ? turn([w]) : take(i, it)));
+                  }}
+                >
+                  <NoteCard paper={color}>
+                    <NoteSays note={down ? null : t} zh={zh} both />
+                  </NoteCard>
+                  <Tick />
+                </button>
+              </li>
+            );
+          })
         )}
       </ul>
 
       <div className="pi-own-says">
         {off ? (
           <>
-            <span>{zh ? `撕掉了「${off.word}」` : `Took off "${off.word}"`}</span>
-            <button type="button" onClick={back}>
+            <span>{zh ? `撕掉了「${says(off.word).zh}」` : `Took off "${says(off.word).en}"`}</span>
+            <button type="button" onClick={() => afterTap(back)}>
               <Undo2 aria-hidden="true" />
               {zh ? "贴回去" : "Put it back"}
+              <Tick />
+            </button>
+          </>
+        ) : shut.length > 0 ? (
+          <>
+            <span>{zh ? `${shut.length} 张还没翻开，留着猜` : `${shut.length} face down, still to guess`}</span>
+            <button type="button" onClick={() => afterTap(() => turn(shut))}>
+              <Eye aria-hidden="true" />
+              {zh ? "都翻开" : "Turn all"}
+              <Tick />
             </button>
           </>
         ) : names.length > 1 && !full ? (
-          <button type="button" className="is-names" onClick={() => add(names)}>
+          <button type="button" className="is-names" onClick={() => afterTap(() => add(names))}>
             <Plus aria-hidden="true" />
             {zh ? `把这 ${names.length} 个人写进去` : `Add the ${names.length} of you`}
+            <Tick />
           </button>
         ) : (
           <span>{full ? (zh ? "写满了" : "It's full") : n ? (zh ? "点一张就撕掉" : "Tap a note to take it off") : zh ? "也可以粘贴一整串，会自己分开" : "Or paste a whole list: it splits by itself"}</span>
@@ -225,29 +268,34 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
       <div className={`pi-own-foot ${sure ? "is-sure" : ""}`}>
         {sure ? (
           <>
-            <Button tone="quiet" size="lg" onClick={() => (tick(), setSure(false))}>
+            <Button tone="quiet" size="lg" onClick={() => (tick(), afterTap(() => setSure(false)))}>
               {zh ? "留着" : "Keep it"}
+              <Tick />
             </Button>
             <Button
               tone="danger"
               size="lg"
               onClick={() => {
+                tick();
                 onChange({ ...deck, name: "", words: [] });
                 onClose();
               }}
             >
               {zh ? "整本扔掉" : "Bin the pad"}
+              <Tick />
             </Button>
           </>
         ) : (
           <>
             {n > 0 && (
-              <Button tone="quiet" size="lg" icon={Trash2} onClick={() => (tick(), setSure(true))}>
+              <Button tone="quiet" size="lg" icon={Trash2} onClick={() => (tick(), afterTap(() => setSure(true)))}>
                 <span className="ui-visually-hidden">{zh ? "整本扔掉" : "Bin the pad"}</span>
+                <Tick />
               </Button>
             )}
             <Button tone="primary" size="lg" onClick={() => (tick(), onClose())}>
               {n === 0 ? (zh ? "好了" : "Done") : n < OWN.least ? (zh ? `好了，再写 ${OWN.least - n} 个就能玩` : `Done, ${OWN.least - n} more to play`) : zh ? `好了，${n} 个词` : `Done, ${n} words`}
+              <Tick />
             </Button>
           </>
         )}
@@ -268,6 +316,7 @@ export function GiftSheet({ gift, room, zh, onTake, onClose }: { gift: Gift | nu
           <p>{zh ? "链接不完整，词没带过来。让朋友再发一次" : "Part of the link is missing, and the words with it. Ask for it again"}</p>
           <Button tone="primary" size="lg" block onClick={() => (tick(), onClose())}>
             {zh ? "知道了" : "OK"}
+            <Tick />
           </Button>
         </div>
       ) : (
@@ -284,6 +333,7 @@ export function GiftSheet({ gift, room, zh, onTake, onClose }: { gift: Gift | nu
             </p>
             <Button tone="primary" size="lg" block disabled={!room} onClick={() => (tick(), onTake(g))}>
               {zh ? "收下，放到架子上" : "Put it on my shelf"}
+              <Tick />
             </Button>
           </div>
         )
@@ -305,11 +355,13 @@ export function OwnRow({ deck, zh, onEdit }: { deck: OwnDeck; zh: boolean; onEdi
     <span className="pi-own-row" style={{ "--gel": "var(--gel-lemon)" } as CSSProperties}>
       <button type="button" onClick={() => (tick(), onEdit())}>
         {zh ? "改一改" : "Edit"}
+        <Tick />
       </button>
       {n >= OWN.least && (
         <button type="button" onClick={() => (tick(), void sendDeck(deck, zh).then((did) => did && setCopied(true)))}>
           <Share2 aria-hidden="true" />
           <span aria-live="polite">{copied ? (zh ? "链接复制好了" : "Link copied") : zh ? "发给朋友" : "Send to a friend"}</span>
+          <Tick />
         </button>
       )}
     </span>

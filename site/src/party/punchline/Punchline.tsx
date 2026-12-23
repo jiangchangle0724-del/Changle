@@ -25,7 +25,7 @@ import { Keepsake } from "./Keepsake";
 import { Chat, Curtain, useIdeas, type Draft } from "./parts";
 import { pickCard, poolOf, readKept, writeKept, type Choices } from "./piles";
 import { Go } from "./ShellActions";
-import { pic } from "./show/pieces";
+import { Line, pic } from "./show/pieces";
 import { Stage, type Who } from "./show/Stage";
 import { canSpeak, unlockSpeech } from "./show/voice";
 import "../../styles/party.css";
@@ -581,7 +581,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                 <>
                   <img className="pn-front-host" src={art("mascot", "cheer")} alt="" draggable={false} />
                   <strong className="pn-front-name">{zh ? "都写好了！" : "All in!"}</strong>
-                  <p className="pn-front-note">{zh ? "手机放中间，让大家都看得到" : "Put the phone where everyone can see it"}</p>
+                  <Line as="p" className="pn-front-note" text={zh ? "手机放中间，让大家都看得到" : "Put the phone where everyone can see it"} />
                 </>
               )}
             </Curtain>
@@ -627,7 +627,7 @@ function Front({ name, title, note, children }: { /** nobody in particular: the 
           </strong>
         </>
       )}
-      <p className="pn-front-note">{note}</p>
+      <Line as="p" className="pn-front-note" text={note} />
       {children}
     </>
   );

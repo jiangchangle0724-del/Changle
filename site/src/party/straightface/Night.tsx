@@ -92,16 +92,16 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
   const words = at >= pages.length;
 
   return (
-    <div className="night">
-      <div className="night-top side-picture">
-        <span className="night-faces">
+    <div className="sf-night">
+      <div className="sf-night-top side-picture">
+        <span className="sf-night-faces">
           {top.slice(0, 3).map((b) => (
             <Worn key={b.id} who={who(b.id)} as="winner" size={top.length > 1 ? 64 : 84} />
           ))}
         </span>
         <h2>{top.length === 1 ? say(S.nightWon, { name: who(top[0].id).name }) : say(S.tie, { names: top.map((b) => who(b.id).name).join(lang === "zh" ? "、" : ", "), penalty })}</h2>
       </div>
-      <div className="seg night-tabs" role="group" aria-label={say(S.nightTitle)}>
+      <div className="seg sf-night-tabs" role="group" aria-label={say(S.nightTitle)}>
         <button type="button" aria-pressed={!words} onClick={() => go(0)}>
           {say(S.nightPeople, { n: pages.length })}
         </button>
@@ -109,15 +109,15 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
           {say(S.nightWords, { n: night.words.length })}
         </button>
       </div>
-      <ol className="night-deck" ref={deck} onScroll={seen} tabIndex={0} aria-label={say(S.nightTitle)}>
+      <ol className="sf-night-deck" ref={deck} onScroll={seen} tabIndex={0} aria-label={say(S.nightTitle)}>
         {pages.map((p) => (
           <li key={p.id}>
-            <article className="entry slip" style={{ backgroundImage: `url(${THING.page})` }}>
+            <article className="entry sf-slip" style={{ backgroundImage: `url(${THING.page})` }}>
               <span className="entry-head">
                 <span className="entry-pack">{say(S.nightTitle)}</span>
-                <b className="slip-score tabular">{points(say, p.score)}</b>
+                <b className="sf-slip-score tabular">{points(say, p.score)}</b>
               </span>
-              <span className="slip-who">
+              <span className="sf-slip-who">
                 <Worn who={who(p.id)} as={p.place === 1 ? "winner" : null} size={52} />
                 <span>
                   <strong className="entry-word" style={{ ["--ems" as string]: serifEms(p.name) } as CSSProperties}>{p.name}</strong>
@@ -125,21 +125,21 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
                 </span>
               </span>
               <p className="entry-def">{p.means}</p>
-              <p className="slip-use">
+              <p className="sf-slip-use">
                 <b>{say(S.nightUse)}</b>
                 {p.use}
               </p>
-              {p.did.length > 0 && <p className="slip-did">{p.did.join(" · ")}</p>}
+              {p.did.length > 0 && <p className="sf-slip-did">{p.did.join(" · ")}</p>}
             </article>
           </li>
         ))}
         {night.words.map((w, i) => (
           <li key={i}>
-            <Entry term={w.term} pack={w.pack} level={w.level} definition={w.definition} shown className="slip" />
+            <Entry term={w.term} pack={w.pack} level={w.level} definition={w.definition} shown className="sf-slip" />
           </li>
         ))}
       </ol>
-      <p className="night-at tabular" aria-hidden="true">
+      <p className="sf-night-at tabular" aria-hidden="true">
         {at + 1} / {total}
       </p>
     </div>

@@ -4,16 +4,18 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { usePenaltyText, useStore } from "../store";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
-import { personColor } from "../lib/people";
+import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
-import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
+import { speedOf, step, type Speed, type Trail } from "../lib/trail";
+import { CARDS, CATS, MILD, type Cat, type Mode } from "../data/prompts";
 import { UI } from "../i18n";
+import { Guest } from "../online/table/Guest";
 import { awardsOf, FINGERS, type Fingers } from "../shared/prompts";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle } from "./Setup";
-import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled } from "./PromptCard";
+import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
@@ -40,7 +42,6 @@ export function PromptDecks({ onBack }: { onBack: () => void }) {
 
 /** Where a card is: moved by the finger, a throw or the way home. The card under it watches its `x`. */
 type Place = { x: MotionValue<number>; y: MotionValue<number>; o: MotionValue<number> };
-type Speed = { x: number; y: number };
 /** How far (px), or how fast (px/s), a card has to go sideways to leave. */
 const FAR = 100;
 const FAST = 450;
@@ -122,9 +123,10 @@ const Layer = memo(function Layer({
   const glareY = useMotionValue(0);
   const dragging = useRef(false);
   const from = useRef(0);
-  // where the finger came down, for a tap (motion's own would make every card a stop for the Tab key,
-  // and calls a drag that ends on the card a tap)
-  const down = useRef<{ x: number; y: number } | null>(null);
+  // where the finger came down and went from there, and where the card was then: for a tap (motion's own
+  // would make every card a stop for the Tab key, and calls a drag that ends on the card a tap) and a throw
+  const trail = useRef<Trail>([]);
+  const start = useRef(0);
   const hold = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - box.left) / box.width - 0.5;
@@ -141,6 +143,12 @@ const Layer = memo(function Layer({
     tipY.set(0);
     glare.set(0);
   };
+  /** Let go here, this fast: gone, if that's far or fast enough, or back home. */
+  const land = (x: number, v: Speed) => {
+    const back = Math.sign(v.x) !== Math.sign(x) && Math.abs(v.x) > 250;
+    if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(v.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), v);
+    else home(place, v);
+  };
 
   return (
     <motion.div
@@ -150,43 +158,61 @@ const Layer = memo(function Layer({
       drag={can ? "x" : false}
       dragMomentum={false}
       onPointerDown={(e) => {
-        down.current = can ? { x: e.clientX, y: e.clientY } : null;
+        trail.current = can ? [step(e)] : [];
+        start.current = place.x.get();
         if (!can) return;
         const box = e.currentTarget.getBoundingClientRect();
         if (Math.abs(place.x.get()) < 4) grip.current = e.clientY - box.top > box.height * 0.6 ? -1 : 1;
         hold(e);
       }}
       onPointerMove={(e) => {
-        if (can && (e.buttons || e.pointerType === "touch")) hold(e);
+        if (!can || !(e.buttons || e.pointerType === "touch")) return;
+        hold(e);
+        if (trail.current.length) trail.current.push(step(e));
       }}
       onPointerUp={(e) => {
         letGo();
-        const at = down.current;
-        down.current = null;
+        const [at] = trail.current;
+        // (a drag that motion saw ends below)
         if (!can || dragging.current || !at) return;
+        trail.current.push(step(e));
+        const dx = e.clientX - at.x;
+        const dy = e.clientY - at.y;
+        const v = speedOf(trail.current);
+        trail.current = [];
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          // over before the page drew a single frame of it
+          place.x.set(start.current + dx);
+          land(start.current + dx, v);
+        }
         // caught on its way home and let go again without a drag, or just tapped
-        if (Math.abs(place.x.get()) > 0.5) home(place);
-        else if (Math.hypot(e.clientX - at.x, e.clientY - at.y) < 8) onTouch();
+        else if (Math.abs(place.x.get()) > 0.5) home(place);
+        else if (Math.hypot(dx, dy) < 8) onTouch();
       }}
       onPointerCancel={() => {
-        down.current = null;
+        trail.current = [];
         letGo();
       }}
       onPointerLeave={letGo}
       onDragStart={() => {
         dragging.current = true;
-        down.current = null;
         place.y.stop();
         from.current = place.y.get();
       }}
       onDrag={(_, info) => place.y.set(from.current + info.offset.y * 0.55)}
-      onDragEnd={(_, { velocity }) => {
+      onDragEnd={(e, { velocity }) => {
         dragging.current = false;
         letGo();
-        const x = place.x.get();
-        const back = Math.sign(velocity.x) !== Math.sign(x) && Math.abs(velocity.x) > 250;
-        if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(velocity.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), velocity);
-        else home(place, velocity);
+        const [at] = trail.current;
+        if (at && e.type === "pointerup") {
+          // (where the finger is, not where the last frame drew the card)
+          const up = step(e as globalThis.PointerEvent);
+          const v = speedOf([...trail.current, up]);
+          trail.current = [];
+          const x = start.current + up.x - at.x;
+          place.x.set(x);
+          land(x, v);
+        } else land(place.x.get(), velocity);
       }}
     >
       {children(toy)}
@@ -339,10 +365,11 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const later = (ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
-  // the counting gloves are big: ask for them before the first count
+  // the counting gloves are big: ask for them before the first count; and for the little toys on 分类
   useEffect(() => {
     const id = window.setTimeout(() => {
       for (const n of ["count-3", "count-2", "count-1", "cheers"]) new Image().src = art("hero", n);
+      for (const n of [...CATS.map((k) => TOY[k.id]), TOY.own]) new Image().src = art("thumb", n);
     }, 1200);
     return () => window.clearTimeout(id);
   }, []);
@@ -366,7 +393,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const names = (list: readonly string[]) => list.map(nameOf).join(zh ? "、" : ", ");
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
-  const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+  const people = players.map((p, i) => ({ id: p.id, name: p.name, hue: personHue(i) }));
   /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
   const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
@@ -612,7 +639,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setSharing(true);
     try {
       const { shareRecap } = await import("./recapPoster");
-      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0 })).sort((a, b) => b.count - a.count);
+      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0, c: p.c, h: p.h }));
       if (await shareRecap("prompts", lang, scores, pen.isCustom)) track("share", "prompts", "one");
     } catch {
       /* closed, or no way to share here: nothing lost */
@@ -855,6 +882,10 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </div>
           <PromptPeople
             people={people}
+            stand={(id, mood) => {
+              const i = players.findIndex((p) => p.id === id);
+              return <Guest c={people[i].hue} hat={players[i].h} mood={mood} />;
+            }}
             picked={paid ? paid.who : chosen}
             named={up.who}
             star={paid?.kind === "only" ? paid.who[0] : null}

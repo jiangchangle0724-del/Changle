@@ -1,6 +1,7 @@
 import { Card, hex, linear, pure, Spread, type Batch, type Program, type Target } from "./card";
 import { trace, Tracer } from "./curve";
 import { DOWN_F, FULL_V, GLOW_F, INK_F, INK_V, SHOW_F, SPARK_F, SPARK_V, UP_F, WALL_F } from "./glsl";
+import { paceOf } from "./pace";
 import { FLOATS, LINES, packed, Pieces } from "./pieces";
 import type { Ink } from "../Replay";
 import { INK_ERASER } from "../../../shared/protocol";
@@ -62,17 +63,14 @@ export class Neon {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private quality = 1;
+  private pacer = paceOf("wall", 0.7);
+  /** canvas px to a css px, as it was last sized */
+  private px = 1;
   private scale = 1;
   private at: Place = { x: 0, y: 0, size: 100 };
   private raf = 0;
   private until = 0;
   private last = 0;
-  private slow = 0;
-  private seen = 0;
-  /** how long a picture took before it was made smaller (ms; 0: it hasn't been), and whether that is settled */
-  private wasSlow = 0;
-  private settled = false;
   private gone = false;
 
   // the drawing: whole lines, and the pieces they are drawn from
@@ -156,9 +154,6 @@ export class Neon {
     this.wake();
   }
 
-  private get px() {
-    return this.dpr * this.quality;
-  }
   private get pad() {
     return PAD * this.scale;
   }
@@ -166,6 +161,7 @@ export class Neon {
   private sizeUp() {
     if (this.gone || !this.w || !this.h) return;
     const gl = this.gl;
+    this.px = this.dpr * this.pacer.quality;
     const W = (this.canvas.width = Math.max(4, Math.round(this.w * this.px)));
     const H = (this.canvas.height = Math.max(4, Math.round(this.h * this.px)));
     this.blank = true;
@@ -439,35 +435,14 @@ export class Neon {
   private loop = (now: number) => {
     this.raf = 0;
     if (this.gone) return;
+    this.last = now;
     // (first: a canvas that changes its size is empty until it is drawn on)
-    this.pace(now);
+    // (and not in the checks' browsers, which draw without a graphics chip: their pictures are compared)
+    if (!navigator.webdriver && this.pacer.beat(now, 0.75 / this.dpr)) this.sizeUp();
     const more = this.frame(now);
     if (more || now < this.until) this.raf = requestAnimationFrame(this.loop);
+    else this.pacer.rest(true);
   };
-
-  /**
-   * A phone that can't keep up gets a smaller picture, not a slower one. If that doesn't help, the phone
-   * is only saving its battery (30 pictures a second and no more): the picture is as it was.
-   */
-  private pace(now: number) {
-    const gap = now - this.last;
-    this.last = now;
-    if (gap > 100 || this.settled) return;
-    this.slow += gap;
-    if (++this.seen < 50) return;
-    const mean = this.slow / this.seen;
-    this.seen = 0;
-    this.slow = 0;
-    if (this.wasSlow && mean > this.wasSlow * 0.85) {
-      this.quality = 1;
-      this.settled = true;
-      this.sizeUp();
-    } else if (mean > 23 && this.px > 1) {
-      this.wasSlow = mean;
-      this.quality = Math.max(1 / this.dpr, this.quality * 0.7);
-      this.sizeUp();
-    } else this.settled = this.settled || mean < 18;
-  }
 
   /** The new pieces go into the board's picture. */
   private drawInk() {

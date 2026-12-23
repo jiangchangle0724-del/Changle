@@ -7,6 +7,7 @@ import { BASE } from "../../base";
 import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, vancouverDay } from "../../engine";
 import type { Activity, Day, EventState, Grain, Lang } from "../../engine";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
+import { tap } from "../carry";
 import { t, type Key } from "../i18n";
 import { track } from "../track";
 import { Sheet, TopBar, useLang } from "./common";
@@ -34,7 +35,7 @@ function again(): { title: string; crew: Crew | null } | null {
  * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
  * sees from here that more have filled in, or that it can be set.
  */
-function useRecents(today: Day): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
+function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
   const [recent, setRecent] = useState(recents);
   const [now, setNow] = useState<Readonly<Record<string, EventState>>>({});
   useEffect(() => {
@@ -51,7 +52,7 @@ function useRecents(today: Day): { recent: Recent[]; now: Readonly<Record<string
     };
     look();
     // back from one of them with the page as it was left: it has been looked at since
-    const back = (e: PageTransitionEvent) => e.persisted && look();
+    const back = (e: PageTransitionEvent) => e.persisted && (onBack(), look());
     addEventListener("pageshow", back);
     return () => removeEventListener("pageshow", back);
   }, []);
@@ -86,7 +87,8 @@ export function Home() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
-  const { recent, now } = useRecents(today);
+  // (it was left as the gathering's page was opening: another can be made)
+  const { recent, now } = useRecents(today, () => (setBusy(false), tap(null)));
   const crewList = useMemo(() => crews(), []);
   const field = useRef<HTMLInputElement>(null);
   const weeks = useMemo(() => calendarWeeks(today, ahead), [today, ahead]);
@@ -178,12 +180,13 @@ export function Home() {
     if (picked.size > MAX_DAYS) return setProblem("tooManyDays");
     setBusy(true);
     setProblem(null);
+    tap(null);
     try {
       const key = newKey();
       const made = await api.create({ title: name, days: [...picked].sort(), grain }, key);
       adoptKey(made.code, key);
       keepAdminCode(made.code, made.adminCode);
-      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain });
+      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain, seat: false });
       track(before || crew ? "again" : "start");
       // the same people as before: their names are the new gathering's list (it can do without)
       if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
@@ -202,7 +205,7 @@ export function Home() {
 
   const long = [...title].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1.1), 0);
   return (
-    <form class="page home" onSubmit={make} noValidate>
+    <form class="page home" data-been={recent.length > 0 ? "" : undefined} onSubmit={make} noValidate>
       <TopBar title={t("brand")} back="/tools" backLabel={t("backToTools")} />
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
@@ -211,7 +214,7 @@ export function Home() {
               const { text, news } = standing(r, now[r.code], lang);
               return (
                 <li key={r.code}>
-                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined}>
+                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined} onClick={(e) => tap(e.currentTarget)}>
                     <Plate activity={activityOf(r.title)} size={40} />
                     <span>
                       <b>{r.title}</b>
@@ -226,7 +229,7 @@ export function Home() {
       )}
       <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
         <h1 class="home-ask">{t("homeAsk")}</h1>
-        <Wheel at={activity} onPick={onPick} />
+        <Wheel at={activity} onPick={onPick} lift={busy} />
         <div class="home-name">
           <label class="what" data-long={long > 30 ? "3" : long > 20 ? "2" : long > 13 ? "1" : undefined}>
             <span class="sr-only">{t("titleLabel")}</span>
@@ -300,11 +303,14 @@ export function Home() {
         </div>
       </div>
       <div class="home-go">
-        <ol class="steps" aria-label={t("stepsLabel")}>
-          <li aria-current="step">{t("step1")}</li>
-          <li>{t("step2")}</li>
-          <li>{t("step3")}</li>
-        </ol>
+        {/* how it goes, for someone who hasn't been here before; the others have the room for their days */}
+        {recent.length === 0 && (
+          <ol class="steps" aria-label={t("stepsLabel")}>
+            <li aria-current="step">{t("step1")}</li>
+            <li>{t("step2")}</li>
+            <li>{t("step3")}</li>
+          </ol>
+        )}
         {problem && (
           <p class="problem" role="alert">
             {t(problem)}

@@ -1,6 +1,8 @@
 /* The table's QR code and number (CallCard.tsx). */
 .call-card {
-  width: 212px;
+  --wide: 212px;
+  width: var(--wide);
+  max-width: 100%;
   padding: var(--space-4) var(--space-4) var(--space-2);
   border-radius: var(--r-panel);
   background: var(--color-paper);
@@ -8,12 +10,14 @@
   box-shadow: var(--shadow-float);
   text-align: center;
 }
+/* (it grows and shrinks with the table: a short phone has its title and the button under it as well) */
 .round-table .call-card {
+  --wide: min(212px, calc(var(--u) * 282));
   position: absolute;
   left: 50%;
   top: calc(var(--u) * var(--hub));
   z-index: 95;
-  margin: calc(var(--u) * -100) 0 0 -106px;
+  margin: calc(var(--u) * -100) 0 0 calc(var(--wide) / -2);
   cursor: default;
 }
 /* 叫人 */
@@ -23,11 +27,21 @@
   gap: var(--space-4);
   text-align: center;
 }
+/* (as big as leaves the button under it on a short screen, and on a phone on its side whole) */
 .call .call-card {
-  width: min(100%, 300px);
+  --wide: min(300px, max(180px, 100svh - 322px));
 }
 .call .hint {
   text-wrap: balance;
+}
+/* (and your friends' faces, where there are any to call) */
+.call:has(.call-friends) .call-card {
+  --wide: min(300px, max(160px, 100svh - 440px));
+}
+@media (max-height: 620px) {
+  .call:has(.call-friends) > .hint {
+    display: none;
+  }
 }
 /* (a big screen is holding it up as well) */
 .call-tv {
@@ -67,10 +81,101 @@
   justify-content: center;
   gap: var(--space-2);
   margin: var(--space-1) 0 0;
-  font: 800 var(--text-xl) / 1.5 var(--font-display);
+  /* (on a narrow card the widest number, WMWM, still has its 桌号 beside it) */
+  --digits: min(var(--text-xl), calc(var(--wide) * 0.113));
+  font: 800 var(--digits) / 1.5 var(--font-display);
   letter-spacing: 0.04em;
 }
 .call-code small {
   font: 700 var(--text-sm) / 1 var(--font-text);
   letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* 叫好友 (CallFriends.tsx): your friends in a row, a tap calls one over */
+.call-friends {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.call-friends > p {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* (under the table on a short phone, their faces and the button need its room: the title says it) */
+@media (orientation: portrait) and (max-height: 700px) {
+  .lobby-pick .call-friends > p {
+    display: none;
+  }
+}
+.call-friends > ul {
+  display: flex;
+  gap: var(--space-1);
+  /* (to the edges of the page, so it's plain there are more) */
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.call-friends > ul::-webkit-scrollbar {
+  display: none;
+}
+/* (a few stand in the middle; more begin at the left) */
+.call-friends li:first-child {
+  margin-inline-start: auto;
+}
+.call-friends li:last-child {
+  margin-inline-end: auto;
+}
+.call-friends button {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 76px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 var(--text-xs) / 1.4 var(--font-text);
+  cursor: pointer;
+}
+.call-face {
+  position: relative;
+  display: grid;
+  transition: transform var(--dur-enter) var(--ease-pop);
+}
+.call-friends button:active .call-face {
+  transform: scale(0.9);
+}
+.call-friends .is-going .call-face {
+  opacity: 0.6;
+}
+.call-face > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 3px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-bg);
+  stroke-width: 4;
+}
+.call-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-gone > .call-name {
+  color: var(--color-success);
+}
+.is-failed > .call-name,
+.is-wait > .call-name {
+  color: var(--color-warning);
 }

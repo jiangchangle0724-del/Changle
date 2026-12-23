@@ -9,6 +9,7 @@ import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { running } from "../../shared/straightface/show";
 import { DictBook, useOpening } from "./Dictionary";
 import { num, points, useSay } from "./say";
@@ -24,6 +25,33 @@ type Look = "shut" | "roll" | "blank" | "true";
 type Stand = "row" | "up" | "back";
 
 export type Verdict = { judge: Who; accused: Who; honest: Who; speakers: Who[] };
+
+/** The light behind the golden one: drawn once, and from then on only turned (a gradient under a mask would be worked out again for every picture). */
+function Rays() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext("2d");
+    if (!c || !g) return;
+    const r = c.width / 2;
+    const turn = Math.PI / 180;
+    g.translate(r, r);
+    g.fillStyle = getComputedStyle(c).color;
+    for (let a = -90; a < 270; a += 20) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, r, a * turn, (a + 9) * turn);
+      g.fill();
+    }
+    const fade = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    fade.addColorStop(0.2, "rgba(0, 0, 0, 0.55)");
+    fade.addColorStop(0.92, "rgba(0, 0, 0, 0)");
+    g.globalCompositeOperation = "destination-in";
+    g.fillStyle = fade;
+    g.fillRect(-r, -r, 2 * r, 2 * r);
+  }, []);
+  return <canvas ref={ref} className="show-rays" width={760} height={760} aria-hidden="true" />;
+}
 
 /** One of the row: shut, all eyes on it, or open with somebody standing out of its page. */
 function ShowBook({ who, look, stand, picked, i }: { who: Who; look: Look; stand: Stand; picked: boolean; i: number }) {
@@ -41,7 +69,7 @@ function ShowBook({ who, look, stand, picked, i }: { who: Who; look: Look; stand
     <li data-book={who.id} className={`show-book is-${look} ${stand === "row" ? "" : `is-${stand}`} ${picked ? "is-picked" : ""}`} style={vars({ "--i": i })}>
       <span className="show-lift">
         <span className="show-hold">
-          {look === "true" && <span className="show-rays" aria-hidden="true" />}
+          {look === "true" && <Rays />}
           <DictBook p={p} color={who.color} face={who.face(60)} title={who.name} fade>
             <span className={`show-page ${look === "true" ? "is-true" : ""}`} />
           </DictBook>
@@ -89,8 +117,26 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   // whose book is in the middle of the stage, and whose was there before it
   const [front, setFront] = useState<{ id: string | null; was: string | null }>({ id: settled ? honest.id : null, was: null });
   const forward = (id: string) => setFront((f) => (f.id === id ? f : { id, was: f.id }));
+  // (home again, it is a small one like the others: kept at the size it had on the stage it would weigh on the
+  // graphics chip through the best part of the show. show.css: `show-back` takes 460)
+  useEffect(() => {
+    if (!front.was) return;
+    const id = window.setTimeout(() => setFront((f) => ({ ...f, was: null })), 520);
+    return () => window.clearTimeout(id);
+  }, [front.was]);
   const over = useRef(settled);
   const timers = useRef<number[]>([]);
+
+  // (who stands out of the books: unpacked before the first one opens, or a phone shows an empty page for a moment)
+  const pops = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    pops.current = [CAST.bluffer, CAST.honest].map((src) => {
+      const img = new Image();
+      img.src = src;
+      void img.decode?.().catch(() => undefined);
+      return img;
+    });
+  }, []);
 
   // how far each of them has to come to the middle, and how much bigger it is there (show.css: --hero)
   const stage = useRef<HTMLButtonElement>(null);
@@ -102,7 +148,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
     const measure = () => {
       const hero = el.querySelector<HTMLElement>(".show-size")!.offsetWidth;
       const x = el.offsetWidth / 2;
-      const y = books.offsetTop + Math.max(books.offsetHeight / 2, hero * 0.72);
+      const y = books.offsetTop + books.offsetHeight / 2;
       for (const li of books.children as unknown as HTMLElement[]) {
         const lift = li.firstElementChild as HTMLElement;
         const dx = x - li.offsetLeft - li.offsetWidth / 2;
@@ -247,6 +293,7 @@ export function Standings({ rows, pointed, onPoint }: { rows: Standing[]; pointe
             {can ? (
               <button type="button" aria-pressed={on} aria-label={say(S.pointedMe, { name: r.who.name })} onClick={() => onPoint!(r.who.id)}>
                 {inner}
+                <Tick />
               </button>
             ) : (
               <span>{inner}</span>

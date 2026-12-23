@@ -621,7 +621,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }
 
   return (
-    <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         <BackLink or={`${BASE}/my`} />
         <button type="button" class="bar-lang" disabled={busy !== null} onClick={() => void load()}>

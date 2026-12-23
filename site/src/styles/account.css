@@ -409,6 +409,23 @@ form.email-change .ui-otp + .field-label {
   width: min(200px, 46vw);
   height: auto;
 }
+/* (as tall as the mascot, whose place it is) */
+.signin-toy {
+  display: flex;
+  align-items: center;
+  height: min(200px, 46vw);
+}
+.signin-toy img {
+  /* (its picture has room round it for arms) */
+  height: 126%;
+  animation: toy-door var(--dur-enter) var(--ease-pop);
+}
+@keyframes toy-door {
+  from {
+    transform: translateY(12%) scale(0.86);
+    opacity: 0;
+  }
+}
 .signin-door h1 {
   margin: 0;
   font-family: var(--font-display);
@@ -424,6 +441,9 @@ form.email-change .ui-otp + .field-label {
 }
 .signin-page {
   --sheet: var(--night);
+}
+.signin-page .signin-lead {
+  text-align: center;
 }
 .signin-page .signup-go {
   bottom: var(--safe-bottom);
@@ -752,19 +772,6 @@ button.face-dot:disabled {
   position: relative;
   flex: none;
   display: inline-grid;
-}
-.seat-face .seat-dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 11px;
-  height: 11px;
-  background: var(--dusk-3);
-  box-shadow: 0 0 0 2.5px var(--dusk);
-}
-.seat-face .seat-dot.on {
-  background: var(--go);
-  box-shadow: 0 0 0 2.5px var(--dusk);
 }
 .stamp-face {
   margin-right: 6px;
@@ -1231,10 +1238,5 @@ button.tag {
   background: var(--gel-amber);
   color: var(--night);
   vertical-align: middle;
-}
-.acct-me .member-mark {
-  position: absolute;
-  left: -2px;
-  bottom: -2px;
 }
 

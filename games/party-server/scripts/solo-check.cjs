@@ -63,6 +63,8 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   await p.waitForFunction(() => window.partyDebug.state().phase !== "lobby", null, { timeout: 8000 });
   await phone.evaluate(() => window.partyDebug.camera({}));
   await p.waitForFunction(() => window.partyDebug.tube().status === "playing", null, { timeout: 15000 });
+  // (the video held ready is the one that plays: it isn't fetched again as the room starts)
+  said.fetchedOnce = await p.evaluate(() => (window.__cued ?? []).length);
   await p.waitForTimeout(700);
   said.video = await p.evaluate(() => {
     const v = document.querySelector(".fake-yt").getBoundingClientRect();
@@ -189,6 +191,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "the page drawn before any script gives way to the songs": said.first === true,
     "it waits for the sign": said.waits === "lobby",
     "the video is 200 px high or more, in sight, nothing over it": said.video.height >= 200 && said.video.width >= 200 && said.video.inSight && said.video.over.length === 0,
+    "the video held ready is the one that plays": said.fetchedOnce === 0,
     "a word for the beats": !!said.word,
     "the stars fill up": said.stars > 20,
     "dancing like the coach scores": said.score >= 80,

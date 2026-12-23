@@ -315,9 +315,11 @@ function onMsg(m: ServerMsg) {
       if (SOLO && state.phase !== before) {
         phaseAt = performance.now();
         saidAfter = false;
+        // (the stage lets go of the video it got ready when its own word of this comes: sooner, and
+        // it would be fetched all over again)
         if (state.phase === "learning" || state.phase === "dancing") {
           ready = null;
-          stage()?.need(null);
+          askedAt = 0;
         }
       }
       if (state.phase === "results" && results) {
@@ -569,6 +571,8 @@ const AGAIN_MS = 1500;
 const CHEER_MS = 5000;
 /** The camera rests when nothing needs it for this long (ms). */
 const REST_MS = 30000;
+/** When the room was asked to start a dance (page clock); 0 once it has. */
+let askedAt = 0;
 /** The song's video still isn't here after this long: it's said that the connection is slow. */
 const SLOW_MS = 8000;
 
@@ -673,6 +677,7 @@ function go() {
   told = { what: "", at: 0 };
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   leaveHistory();
+  askedAt = performance.now();
   act({ type: "START_LEARNING", routineId: r.id, mode: r.mode });
   render();
 }
@@ -742,6 +747,11 @@ if (SOLO)
         if (up.both >= 1) act({ type: "START_DANCING" });
         else startSolo(afterNow()[0]!, "dance", true);
       }
+    }
+    // (the room was asked to start and hasn't: the stage needn't keep the video for it)
+    if (askedAt && !ready && local - askedAt > 4000) {
+      askedAt = 0;
+      stage()?.need(null);
     }
     // (the camera isn't left watching a room where nobody's dancing)
     if (cam?.on && !ready && (state?.phase === "lobby" || state?.phase === "results") && local - phaseAt > REST_MS) doing.camera(false);

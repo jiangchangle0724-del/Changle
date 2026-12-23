@@ -49,6 +49,12 @@
   font-size: var(--text-2xl);
   text-align: center;
 }
+/* on one line in English too: a second one pushes the days under the button */
+@media (max-width: 385px) {
+  :lang(en) .home-ask {
+    font-size: var(--text-xl);
+  }
+}
 
 /* the days speak for themselves on a phone; a wide screen has two questions side by side */
 .home-when {
@@ -99,6 +105,9 @@
   line-height: 1.25;
 }
 .mine b {
+  /* as wide as its words: they fly to the gathering's page (carry.ts) */
+  align-self: flex-start;
+  max-width: 100%;
   overflow: hidden;
   font-size: var(--text-sm);
   text-overflow: ellipsis;
@@ -189,6 +198,17 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+/* picked up, while the gathering is being made: it goes to its page from here */
+.wheel-dish .plate,
+.wheel-dish::before {
+  transition: transform var(--dur-emphasis) var(--ease-pop);
+}
+.wheel[data-lift] .wheel-dish[aria-pressed="true"] .plate {
+  transform: translateY(-9px) scale(1.05);
+}
+.wheel[data-lift] .wheel-dish[aria-pressed="true"]::before {
+  transform: translateY(5px) scale(0.94);
 }
 @media (max-width: 359px) {
   .wheel {
@@ -429,6 +449,12 @@
 }
 .home-go .fine {
   color: inherit;
+}
+/* someone who has been here knows: on a low screen the days need the room more */
+@media (max-height: 660px) {
+  .home[data-been] .home-go .fine {
+    display: none;
+  }
 }
 .home .bar {
   position: relative;

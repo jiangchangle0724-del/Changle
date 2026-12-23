@@ -33,6 +33,7 @@ import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
 import { enterLook, lookingAt } from "./look";
 import { LookBar } from "./ui/LookBar";
+import { Frame, useWide } from "./ui/Frame";
 
 // 示例店的商家后台 (T72): a page asked for with ?look=<shop> looks from here on, before anything asks who's signed in
 enterLook();
@@ -245,11 +246,19 @@ function MyApp() {
   const looking = lookingAt();
   const [words, setWords] = useState(false);
   useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
-  const route = merchantRoute(partsOf(path.split("?")[0]));
+  const parts = partsOf(path.split("?")[0]);
+  const route = merchantRoute(parts);
+  // on a computer the places stay at the side of every page (ui/Rail.tsx, T96); on a phone it's never fetched
+  const wide = useWide();
+  const [rail, setRail] = useState<typeof import("./ui/Rail") | null>(null);
+  useLayoutEffect(() => { if (wide && !rail && session()) void Promise.all([import("./ui/Rail"), dictionary]).then(([came]) => setRail(came), () => {}); }, [wide]);
+  const at = (wide && route && rail?.PART_OF[route]) || null;
   // (店里的大屏 is for the wall: nothing of the back office is over it)
   return <>
     {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(route ?? "")} />}
-    <MyPage key={path} path={path} />
+    <Frame rail={at && rail && <rail.Rail key="rail" at={at} id={parts[2]} />}>
+      <MyPage key={path} path={path} />
+    </Frame>
   </>;
 }
 
