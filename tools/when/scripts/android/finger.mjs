@@ -1,0 +1,170 @@
+// 约时间 with a finger in Chrome on an Android phone (run.sh). The page is looked at through Chrome's own debugging
+// door, and touched only from outside, by the phone: a tap or a drag at a place on the glass, as a finger's.
+//   node finger.mjs OUT
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { _android } from "playwright";
+
+const out = process.argv[2];
+const SITE = "http://127.0.0.1:8787/when";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const adb = (...what) => execFileSync("adb", what, { maxBuffer: 1 << 26 });
+const shell = (what) => adb("shell", what).toString().trim();
+const picture = (name) => writeFileSync(join(out, `${name.replace(/\s+/g, "-")}.png`), adb("exec-out", "screencap", "-p"));
+const say = (when, what, found, good, more = "") => console.log(`FINGER | ${when} | ${what} | ${found} | ${good ? "yes" : "NO"} | ${more} |`);
+
+// a gathering somebody else made, with one answer in it
+const key = "h".repeat(43);
+const day = (n) => new Date(Date.now() - 7 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+const api = async (path, data) => (await fetch(`${SITE}/api${path}`, { method: "POST", headers: { "content-type": "application/json", "x-when-key": key }, body: JSON.stringify(data) })).json();
+const { code } = await api("/events", { title: "周五火锅", days: [3, 4, 5, 6, 7, 8, 9].map(day), grain: "periods" });
+await api(`/e/${code}/me`, { name: "小李", answers: { [`${day(4)}:eve`]: 2 } });
+
+const [phone] = await _android.devices();
+shell("am force-stop com.android.chrome");
+const browser = await phone.launchBrowser();
+const page = browser.pages()[0] ?? (await browser.newPage());
+page.on("pageerror", (e) => say("a mistake in the page", e.message, "–", false));
+await browser.addInitScript(() => {
+  localStorage.setItem("when.lang", "zh");
+  // where the page begins on the glass: told by the first touch
+  addEventListener("pointerdown", (e) => (window.glass = { x: e.screenX - e.clientX + (window.visualViewport?.offsetLeft ?? 0), y: e.screenY - e.clientY + (window.visualViewport?.offsetTop ?? 0) }), true);
+});
+console.log(`PHONE ${shell("getprop ro.product.model")}, Android ${shell("getprop ro.build.version.release")}, ${/versionName=(\S+)/.exec(shell("dumpsys package com.android.chrome | grep versionName"))?.[0]}, keyboard ${shell("settings get secure default_input_method")}`);
+
+/** Where something is on what can be seen of the page (CSS pixels), and whether a touch there would be its. */
+const at = (what) =>
+  what.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const v = window.visualViewport;
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const hit = document.elementFromPoint(x, y);
+    const seen = r.top >= v.offsetTop - 1 && r.bottom <= v.offsetTop + v.height + 1;
+    return { x: x - v.offsetLeft, y: y - v.offsetTop, top: Math.round(r.top - v.offsetTop), bottom: Math.round(r.bottom - v.offsetTop), free: seen && !!hit && (el.contains(hit) || hit.contains(el)), seen: Math.round(v.height), above: Math.round(v.offsetTop), whole: innerHeight, dpr: devicePixelRatio };
+  });
+let glass = null;
+const onGlass = (p) => [(p.x + glass.x) * p.dpr, (p.y + glass.y) * p.dpr].map(Math.round);
+/** The first touch lands on words that do nothing, and says where the page begins. */
+async function findGlass() {
+  const { dpr, width } = await page.evaluate(() => ({ dpr: devicePixelRatio, width: innerWidth }));
+  shell(`input tap ${Math.round((width * dpr) / 2)} ${Math.round(200 * dpr)}`);
+  await wait(400);
+  glass = await page.evaluate(() => window.glass);
+}
+async function touch(what) {
+  await what.waitFor();
+  const [x, y] = onGlass(await at(what));
+  shell(`input tap ${x} ${y}`);
+}
+async function drag(what, dx, dy, ms = 350) {
+  const p = await at(what);
+  const [[x, y], [x2, y2]] = [onGlass(p), onGlass({ ...p, x: p.x + dx, y: p.y + dy })];
+  shell(`input swipe ${x} ${y} ${x2} ${y2} ${ms}`);
+}
+async function look(when, things) {
+  for (const [name, what] of Object.entries(things)) {
+    if (!(await what.count())) say(when, name, "not there", false);
+    else {
+      const p = await at(what);
+      say(when, name, `${p.top}–${p.bottom}`, p.free, p.seen < p.whole - 80 ? `${p.seen} of ${p.whole} seen${p.above ? `, from ${p.above}` : ""}` : "no keyboard");
+    }
+  }
+  picture(when);
+}
+const sheet = page.locator(".scrim:not(.scrim-leaving) .sheet");
+const field = sheet.locator("input, textarea").first();
+const go = sheet.locator(".btn").last();
+const marked = () => page.locator('.grid .cell[data-mine="yes"]').count();
+
+async function friend() {
+  await page.goto(`${SITE}/${code}`);
+  await page.locator(".grid .cell").first().waitFor();
+  await wait(2500);
+  picture("1 the link opened");
+  await findGlass();
+  await touch(page.getByRole("button", { name: "说一句" }));
+  await field.waitFor();
+  await wait(2500);
+  await look("2 a sentence, as it opens", { field, button: go });
+  await touch(field);
+  await wait(2000);
+  await look("3 a sentence, the field tapped", { field, button: go });
+  // (the phone's `input text` has no Chinese in it)
+  await touch(sheet.locator(".chip").first());
+  await wait(1200);
+  await look("4 a phrase tapped", { field, "what it says back": sheet.locator(".say-heard .hint"), button: go });
+  await touch(go);
+  await wait(1500);
+  say("5 filled in", "times marked", await marked(), (await marked()) > 0);
+  await touch(page.locator(".foot .btn").last());
+  await field.waitFor();
+  await wait(2500);
+  await look("6 who are you, as it opens", { field, button: go });
+  await touch(field);
+  await wait(1500);
+  shell("input text Bei");
+  await wait(800);
+  await look("7 who are you, typed", { field, button: go });
+  shell("settings put system user_rotation 1");
+  await wait(3500);
+  await look("8 the phone on its side", { field, button: go });
+  shell("settings put system user_rotation 0");
+  await wait(3500);
+  await look("9 upright again", { field, button: go });
+  await touch(go);
+  await wait(3500);
+  say("10 at the table", "the sheet has gone", await sheet.count(), !(await sheet.count()) && (await page.locator(".everyone").isVisible()));
+  picture("10 at the table");
+}
+
+async function host() {
+  await page.goto(`${SITE}/`);
+  await page.locator(".wheel").waitFor();
+  await wait(2500);
+  const name = page.locator(".home-name input").or(page.locator('input[name="title"]')).first();
+  const send = page.locator(".home-go .btn");
+  const first = await name.inputValue();
+  await drag(page.locator('.wheel-dish[aria-pressed="true"]'), -110, 0);
+  await wait(1500);
+  const second = await name.inputValue();
+  say("11 the turntable dragged", "what's in front", `${first} → ${second}`, first !== second);
+  await touch(name);
+  await wait(2500);
+  await look("12 its name, tapped", { field: name });
+  shell("input text X");
+  await wait(500);
+  shell("input keyevent ENTER");
+  await wait(2000);
+  await look("13 the keys put away", { field: name, button: send });
+  await touch(send);
+  await page.waitForURL(/\/when\/[a-z0-9]{8}/);
+  await sheet.waitFor();
+  await wait(2000);
+  await look("14 the sheet to send it with", { button: go });
+  await drag(sheet.locator("h2"), 0, 330);
+  await wait(1500);
+  say("15 the sheet dragged down", "gone", !(await sheet.count()), !(await sheet.count()));
+  const evenings = page.locator('.grid .cell[data-slot$=":eve"]');
+  const [a, b] = [await at(evenings.first()), await at(evenings.last())];
+  await drag(evenings.first(), b.x - a.x, 0, 600);
+  await wait(800);
+  say("16 a thumb across the evenings", "marked", `${await marked()} of ${await evenings.count()}`, (await marked()) === (await evenings.count()));
+  picture("16 a thumb across the evenings");
+  const before = await marked();
+  await drag(evenings.first(), 0, -250);
+  await wait(1200);
+  say("17 a swipe up the page", "marked by it", (await marked()) - before, (await marked()) === before);
+  picture("17 a swipe up the page");
+}
+
+for (const part of [friend, host])
+  try {
+    await part();
+  } catch (e) {
+    console.log(`STOPPED ${part.name}: ${String(e?.message ?? e).split("\n")[0]}`);
+    picture(`stopped ${part.name}`);
+  }
+await browser.close().catch(() => undefined);
+await phone.close().catch(() => undefined);
+process.exit(0);
