@@ -960,6 +960,8 @@ li.is-ready .dm-roster-state {
 .dm-card-inner::before {
   content: "";
   grid-area: 1 / 1;
+  width: 100%;
+  max-height: calc(100svh - 164px); /* above the button, on a short phone */
   aspect-ratio: 3 / 4.15;
 }
 .dm-card-back {
@@ -1084,7 +1086,7 @@ li.is-ready .dm-roster-state {
 }
 /* minutes and seconds (5:00): four characters in the same ring */
 .dm-clock.is-long span {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 @keyframes dm-pulse {
   50% {

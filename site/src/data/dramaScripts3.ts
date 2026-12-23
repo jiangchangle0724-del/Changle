@@ -625,8 +625,8 @@ export const SPICY_SCRIPTS: Record<string, SceneScript> = {
         t("哭得很好看，一边哭，一边把桌上的小东西塞进包里", "Cry beautifully while slipping small things off the table into your bag."),
         s(t("老爷，您好狠的心！一分钱都不留给我！（收起一个烟灰缸）", "Oh, my love, how could you! Not one cent for me! (pockets an ashtray)"), t("小女儿，你三年没回来，一回来遗嘱就变了？", "Youngest daughter, you've been away three years. You come home, and the will changes?")),
         s(t("我昨晚在房里哭！哭累了，就……收拾收拾东西！散散心！", "I was crying in my room! And when I got tired of crying, I... tidied up a little! It helps!"), t("大儿子，你昨晚进书房，怎么不开灯？", "Eldest son, when you went into the study last night, why didn't you turn on the light?")),
-        s(t("亲生女儿？那我不就是……她妈？！孩子，来，妈给你擦眼泪！", "His daughter? So I'm... her mother?! Come here, child! Let Mummy dry your tears!"), t("老管家，青花瓶呢？不是我拿的！我就问问！", "Butler, where's the blue and white vase? I didn't take it! I'm only asking!")),
-        s(t("好孩子，你爸留下的这些小玩意儿，妈先帮你……保管！", "Sweet child, all these little things your father left... let Mummy look after them for you!"), t("昨晚走廊里有人撞到我，还掉了东西，是谁？", "Somebody bumped into me in the hall last night, and dropped something. Who?")),
+        s(t("亲生女儿？那我不就是……她妈？！孩子，来，妈给你擦眼泪！", "His daughter? So I'm... her mother?! Come here, child! Let Mommy dry your tears!"), t("老管家，青花瓶呢？不是我拿的！我就问问！", "Butler, where's the blue and white vase? I didn't take it! I'm only asking!")),
+        s(t("好孩子，你爸留下的这些小玩意儿，妈先帮你……保管！", "Sweet child, all these little things your father left... let Mommy look after them for you!"), t("昨晚走廊里有人撞到我，还掉了东西，是谁？", "Somebody bumped into me in the hall last night, and dropped something. Who?")),
       ),
       r(
         t("站得笔直，问什么都说「不方便说」，一提保姆就理一理头发", "Stand very straight and answer everything with “I couldn't possibly say.” Smooth your hair whenever the nanny comes up."),
@@ -776,22 +776,22 @@ export const SPICY_SCRIPTS: Record<string, SceneScript> = {
   "family-designer-bag": {
     roles: [
       r(
-        t("嘴特别甜：「妈真有眼光！」谁要打开包，就把手按上去", "Lay on the sweetness: “Mum, you have such good taste!” If anyone tries to open the bag, put your hand on it."),
-        s(t("假的？！不可能！妈这么有眼光！……妈，别打开，里面有灰！", "A fake?! Impossible! Mum has such good taste! ...Don't open it, Mum! It's dusty in there!"), t("你拍几张照片要借三天？拍的是照片，还是电影？", "You needed it for three days, for photos? What were you shooting, a film?")),
+        t("嘴特别甜：「妈真有眼光！」谁要打开包，就把手按上去", "Lay on the sweetness: “Mom, you have such good taste!” If anyone tries to open the bag, put your hand on it."),
+        s(t("假的？！不可能！妈这么有眼光！……妈，别打开，里面有灰！", "A fake?! Impossible! Mom has such good taste! ...Don't open it, Mom! It's dusty in there!"), t("你拍几张照片要借三天？拍的是照片，还是电影？", "You needed it for three days, for photos? What were you shooting, a film?")),
         s(t("年会一完我就还了！干干净净！比原来……还干净！", "I brought it back right after the gala! Spotless! Cleaner than... than before!"), t("你还包的时候，怎么是半夜放回去的？", "Why did you put it back in the middle of the night?")),
         s(t("买回来！我出钱！里面的衬布要是换了颜色……别问我！", "Buy it back! I'll pay! And if the lining's a different colour... don't ask me!"), t("你抢着要买，你哪来的钱？", "You're very keen to pay for it. Where did you get the money?")),
-        s(t("妈，我交代：是红酒……红包！今年给您包个大红包！", "Mum, I confess! It was the red wi... the red envelope! You're getting a very big one this year!"), t("敢不敢把你手机里的收款记录，给妈看看？", "Would you dare show Mum the payments on your phone?")),
+        s(t("妈，我交代：是红酒……红包！今年给您包个大红包！", "Mom, I confess! It was the red wi... the red envelope! You're getting a very big one this year!"), t("敢不敢把你手机里的收款记录，给妈看看？", "Would you dare show Mom the payments on your phone?")),
       ),
       r(
         t("歪在沙发上刷手机，一提网上卖东西，就「啪」地锁屏", "Lounge about scrolling. Lock your phone with a snap whenever selling things online comes up."),
-        s(t("妈，假就假呗，照片上又看不出来！……我是说，朋友圈的照片！", "So it's a fake, Mum. Nobody can tell from the photos! ...The ones for my friends, I mean!"), t("嫂子，年会那天你回来，怎么抱着包不撒手？", "The night of your gala, you came home hugging that bag. Why?")),
+        s(t("妈，假就假呗，照片上又看不出来！……我是说，朋友圈的照片！", "So it's a fake, Mom. Nobody can tell from the photos! ...The ones for my friends, I mean!"), t("嫂子，年会那天你回来，怎么抱着包不撒手？", "The night of your gala, you came home hugging that bag. Why?")),
         s(t("我就拍了几张！正面、侧面、底部、编号……就是随便拍拍！", "I only took a few! Front, side, base, serial number... just for fun!"), t("你还包的时候，它怎么一股干洗店的味道？", "When you gave it back, why did it smell like a dry cleaner's?")),
-        s(t("买回来！多少钱？我有个买家……有个朋友，特别会砍价！", "Buy it back! How much? I've got a buyer... a buddy, who's brilliant at haggling!"), t("你比妈还着急，你急什么？", "You're more upset than Mum is. Why's that?")),
-        s(t("妈，我坦白：您那件旧大衣……特别抢手！不是，抢眼！", "Mum, I confess: that old coat of yours... sold in a minu... is solid gold! Solid gold, Mum!"), t("咱俩把信用卡账单都拿给妈看，行不行？", "Let's both show Mum our credit card bills. Right now. Deal?")),
+        s(t("买回来！多少钱？我有个买家……有个朋友，特别会砍价！", "Buy it back! How much? I've got a buyer... a buddy, who's brilliant at haggling!"), t("你比妈还着急，你急什么？", "You're more upset than Mom is. Why's that?")),
+        s(t("妈，我坦白：您那件旧大衣……特别抢手！不是，抢眼！", "Mom, I confess: that old coat of yours... sold in a minu... is solid gold! Solid gold, Mom!"), t("咱俩把信用卡账单都拿给妈看，行不行？", "Let's both show Mom our credit card bills. Right now. Deal?")),
       ),
     ],
     culprit: [
-      t("坚持包一开始就是假的：「妈，您当年是不是被专卖店骗了？」", "Insist it was always a fake: “Mum, do you think the boutique cheated you back then?”"),
+      t("坚持包一开始就是假的：「妈，您当年是不是被专卖店骗了？」", "Insist it was always a fake: “Mom, do you think the boutique cheated you back then?”"),
       t("专卖店的话还没说完，你就抢着喊：「打错了，打错了！」", "Before the boutique can finish, call out: “Wrong number! Wrong number!”"),
     ],
   },
@@ -1025,7 +1025,7 @@ export const SPICY_SCRIPTS: Record<string, SceneScript> = {
       r(
         t("手抖，冒汗，说话卡壳；一出事就小声数：「一劫了……」", "Shake, sweat, and stumble over your words. Whenever something goes wrong, mutter: “That's one...”"),
         s(t("反、反对？！谁反对？！……（掰手指）一劫了。", "O-objects?! Who objects?! ...(counts on a finger) That's one."), t("伴娘，声音是从你那边传来的吧？", "Maid of honour, that came from your side, didn't it?")),
-        s(t("我当时在看新娘！在出汗！在想……剩下两劫是什么！", "I was looking at my bride! I was sweating! I was wondering... what the other two disasters were!"), t("妈，您昨晚说「现在反悔还来得及」，是什么意思？", "Mum, last night you said it wasn't too late to back out. What did you mean?"), 3),
+        s(t("我当时在看新娘！在出汗！在想……剩下两劫是什么！", "I was looking at my bride! I was sweating! I was wondering... what the other two disasters were!"), t("妈，您昨晚说「现在反悔还来得及」，是什么意思？", "Mom, last night you said it wasn't too late to back out. What did you mean?"), 3),
         s(t("跟我的戒指一样？！我的在……在手上！二、二劫了！", "Just like mine?! Mine's... on my finger! Th-that's two!"), t("新娘，我们的戒指，是不是买一送一的？", "Darling, those rings. Were they buy one, get one free?")),
         s(t("结！今天必须结！算命的说，过了三劫，就白头到老！", "We're getting married! Today! The fortune-teller said that after the third one, it's happily ever after!"), t("还有谁反对？一次说完，我数着呢！", "Does anyone else object? Say it now! I'm counting!")),
       ),

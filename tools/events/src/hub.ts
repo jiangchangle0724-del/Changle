@@ -19,7 +19,7 @@ import { areaList, brief, clock, dayLinks, dayName, deckHtml, dockHtml, eventHtm
 import { findHtml, goneHtml, hourHtml, openSheet, stubHtml } from "./view/sheets";
 import { ART, cityAt, dullness, frameAt, isNight, lightWords, onTable, REST, skyAt, skyCss } from "./view/sky";
 import { CSS, TOKENS } from "./view/style";
-import { kindOf, type Weather } from "./weather";
+import type { Weather } from "./weather";
 
 export { TOKENS };
 
@@ -47,7 +47,7 @@ export function evsOf(pub: Published, lang: Lang): Ev[] {
   return kept[lang]!;
 }
 
-const skies = (weather: Weather | null): Record<string, Sky> => Object.fromEntries(Object.entries(weather?.days ?? {}).map(([d, x]) => [d, { k: kindOf(x.code), lo: x.lo, hi: x.hi, r: x.rain }]));
+const skies = (weather: Weather | null): Record<string, Sky> => Object.fromEntries(Object.entries(weather?.days ?? {}).map(([d, x]) => [d, { k: x.kind, lo: x.lo, hi: x.hi }]));
 
 export function worldOf(pub: Published, lang: Lang, now: number, weather: Weather | null): World {
   const p = vanParts(now);
@@ -148,7 +148,7 @@ function footer(pub: Published, v: View, weather: boolean): string {
     `<a href="/go/submit?lang=${lang}">${I.TICKET}<span>${t("清单上没有的活动，告诉我们", "Know one that isn't here? Send it in")}</span>${I.MORE}</a>${feedLinks(v)}` +
     `<button type="button" class="install" hidden>${I.PHONE}<span>${t("装到手机桌面，像 App 一样打开", "Add it to your home screen")}</span>${I.MORE}</button></div>` +
     `<p>${zh ? `每天早上 6 点更新，上次 ${updated}。时间、地点和票价以主办方的页面为准。` : `Updated every morning at 6, last ${updated}. Check the organiser's page for the latest times, places and prices.`}</p>` +
-    `<p>${sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `Events from ${sources.map(esc).join(", ")}. `) : ""}${weather ? (zh ? `天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。` : `Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. `) : ""}` +
+    `<p>${sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `Events from ${sources.map(esc).join(", ")}. `) : ""}${weather ? (zh ? `天气来自<a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">挪威气象局 MET Norway</a>。` : `Weather by <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a>. `) : ""}` +
     `${zh ? `地图 © ${osm} 贡献者；地点由 OpenStreetMap 和 BC Address Geocoder 查到（含 Open Government Licence – British Columbia 授权的信息），可能有偏差，以主办方写的地址为准。` : `Map © ${osm} contributors; places found with OpenStreetMap and the BC Address Geocoder (contains information licensed under the Open Government Licence – British Columbia) may be off, so go by the organiser's address.`}</p>` +
     `<p><a href="https://changle.ca/">changle.ca</a></p></footer>`
   );

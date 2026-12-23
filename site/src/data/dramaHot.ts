@@ -54,7 +54,7 @@ export const HOT_SCENES: DramaScene[] = [
     ),
     roles: [
       role(t("宝宝的爸爸", "The baby's dad"), t("今天的主人，抱着宝宝挨桌敬酒", "The host, carrying the baby from table to table"), t("你的大学文凭是花钱买的，一看到「鉴定」「证书」这种字就心虚", "Your university degree was bought online. Anything that says “certified” makes you sweat")),
-      role(t("爸爸最好的兄弟", "The dad's best friend"), t("宝宝的干爹，红包包得最大", "The baby's godfather; gave the biggest red envelope"), t("你暗恋宝宝的妈妈很多年，红包里还夹着一封没寄出去的信", "You've been quietly in love with the baby's mum for years, and there's an unsent letter in your red envelope")),
+      role(t("爸爸最好的兄弟", "The dad's best friend"), t("宝宝的干爹，红包包得最大", "The baby's godfather; gave the biggest red envelope"), t("你暗恋宝宝的妈妈很多年，红包里还夹着一封没寄出去的信", "You've been quietly in love with the baby's mom for years, and there's an unsent letter in your red envelope")),
     ],
     culprit: t("偷换了鉴定样本的人", "The one who swapped the sample"),
     culpritCard: t(
@@ -302,7 +302,7 @@ export const HOT_SCENES: DramaScene[] = [
       role(t("主播的老公", "The streamer's husband"), t("在镜头外递水，从来不能出镜", "Hands her water off camera; never allowed to be seen"), t("你偷偷用小号给别的女主播刷礼物", "You secretly tip other streamers from a burner account")),
       role(t("经纪人", "The manager"), t("签了她五年，抽成五成", "Signed her five years ago; takes fifty percent"), t("你一直在偷偷少报她的收入", "You've been underreporting her earnings")),
       role(t("运营小哥", "The tech guy"), t("管账号、管设备、管刷数据", "Runs the accounts, the gear and the fake numbers"), t("你给直播间买了五千个假粉丝", "You bought her five thousand fake followers")),
-      role(t("主播的妈妈", "The streamer's mum"), t("来送饭，顺便看女儿直播", "Dropped by with dinner and stayed to watch"), t("你每晚都用小号在直播间夸女儿漂亮", "Every night you hype your daughter in her own chat from a burner account")),
+      role(t("主播的妈妈", "The streamer's mom"), t("来送饭，顺便看女儿直播", "Dropped by with dinner and stayed to watch"), t("你每晚都用小号在直播间夸女儿漂亮", "Every night you hype your daughter in her own chat from a burner account")),
     ],
     min: 4,
     culprit: t("榜一大哥背后的人", "The person behind the top tipper"),

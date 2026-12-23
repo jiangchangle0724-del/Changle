@@ -58,12 +58,11 @@ export interface Deck {
   evs: Ev[];
 }
 
-/** A day's weather: its kind, the lowest and highest °C, the likeliest rain in %. */
+/** A day's weather: its kind, the lowest and highest °C. */
 export interface Sky {
   k: string;
   lo: number;
   hi: number;
-  r: number | null;
 }
 
 export const dayOf = (iso: string): string => iso.slice(0, 10);

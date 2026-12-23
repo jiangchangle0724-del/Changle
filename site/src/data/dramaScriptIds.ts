@@ -57,6 +57,6 @@ const t = (zh: string, en: string): T => ({ zh, en });
  * a script that turns over looks the same for everyone: only the words say who the culprit is.
  */
 export const INNOCENT: T[] = [
-  t("盯住一个你觉得可疑的人，追问他一个细节：「你刚才说的，再说一遍？」", "Pick whoever looks shifty and press them on one detail: “Say that again?”"),
-  t("你也有小秘密：被问到的时候别慌，反问回去：「你怎么这么关心我？」", "You've got a secret too. If anyone gets close, don't panic. Answer with a question: “Why so interested in me?”"),
+  t("盯住一个可疑的人，追问一句：「你刚才说的，再说一遍？」", "Pick whoever looks shifty and press them: “Say that again?”"),
+  t("有人问到你的小秘密，别慌，反问他：「你怎么这么关心我？」", "If anyone gets near your secret, turn it round: “Why so interested in me?”"),
 ];

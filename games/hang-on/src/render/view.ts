@@ -13,6 +13,8 @@ export interface ArmView {
   hand: Pt;
   /** 肩、两个肘、手心。 */
   pts: Pt[];
+  /** 卡住被摆回来过几次（物理的 freeNear；快照里没有，快照本来就是一格一格补过去的）。 */
+  put?: number;
   /** 抓着什么就有，t 是抓了多久（秒）。 */
   /** 抓着的话：抓了几秒；max 是冰溜子（雪山）最多抓几秒就滑。 */
   grip: { t: number; max?: number } | null;

@@ -156,7 +156,8 @@ async function boot(search: string): Promise<void> {
       classList: { toggle: (c: string, on: boolean) => (on ? harness.bodyClasses.add(c) : harness.bodyClasses.delete(c)), contains: (c: string) => harness.bodyClasses.has(c) },
     },
   });
-  vi.stubGlobal('window', { addEventListener() {} });
+  // 物理引擎走一步要看 window.performance 的钟（newSim 里的 loosen 会先走一步），没有它整个引擎就崩了
+  vi.stubGlobal('window', { addEventListener() {}, performance });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} });
   vi.stubGlobal('getComputedStyle', () => ({ gap: '8px' }));
   vi.stubGlobal('location', { origin: 'http://localhost', search });

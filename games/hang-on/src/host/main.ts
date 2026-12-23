@@ -188,6 +188,8 @@ async function newSim(l: Level, n: number, r?: Rules): Promise<Sim> {
   const s = await createSim(l, n, r);
   // 大厅里只是站着玩（lobbyStep），不用帮手找地方抓
   s.live = phase !== 'lobby';
+  // 手不许卡住：大厅里站着也算
+  s.loosen();
   return s;
 }
 /** 画面上现在画的是哪一版关卡（按人数摆出来的那个对象）。 */
