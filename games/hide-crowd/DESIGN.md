@@ -1199,7 +1199,9 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 * **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with several
   phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by when the
   room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two seconds;
-  when that quickest frame drops out, the reading slips 10 ms a second, never in one go), not when
+  when that quickest frame drops out, the reading slips 10 ms a second, never in one go; read apart for
+  this phone's own body, `RoomClock`, since on a busy host the beat's timer comes a steady while after
+  its time, and by then the room has heard more of the stick than the step's date says), not when
   it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a late
   frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
   further on (`ahead`): the room's own 50 ms steps replayed on the room's beat (a punch's own frame
