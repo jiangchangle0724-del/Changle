@@ -91,7 +91,7 @@ describe("the days a view shows", () => {
   });
 
   it("a day's temperatures: below zero, no dash that reads as one more minus", () => {
-    expect([degrees(0, 4, "zh"), degrees(-2, 2, "zh"), degrees(-5, -2, "en")]).toEqual(["0–4°", "-2~2°", "-5 to -2°"]);
+    expect([degrees(0, 4, "zh"), degrees(-2, 2, "zh"), degrees(-5, -2, "en"), degrees(3, 3, "zh")]).toEqual(["0–4°", "-2~2°", "-5 to -2°", "3°"]);
   });
 
   it("opens on tomorrow only late, with fewer than three things left that aren't a library's", () => {

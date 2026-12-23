@@ -186,5 +186,5 @@ test("许可证全文：licences.txt 里有打包进游戏的程序库、地图�
     expect(text).toContain(`=== ${name}`);
   expect(text).toContain("Permission is hereby granted");
   expect(text).toContain("SIL OPEN FONT LICENSE Version 1.1");
-  expect(text).toContain("Weather data by Open-Meteo.com, licensed under CC BY 4.0");
+  expect(text).toContain("Weather data by MET Norway (the Norwegian Meteorological Institute), licensed under CC BY 4.0");
 });

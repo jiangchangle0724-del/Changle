@@ -187,6 +187,7 @@ export async function attempt({ createSim, CFG }, job, k) {
   const mode = job.wholeLevel ? 'climb' : 'team';
   const sim = await createSim(job.level, job.players, { mode });
   sim.live = process.env.HANG_ON_LIVE === '1';
+  if (sim.live) sim.loosen();
   try {
     if (job.openAllGates) openSimGatesAndLevers(sim);
     if (!job.wholeLevel) {

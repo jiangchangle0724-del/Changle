@@ -74,7 +74,7 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const clocked = inTheWay(v) || !!busy;
   const busyNow = useRef(busy);
   busyNow.current = busy;
-  // The real weather there right now (live, from Open-Meteo through the game's server), if known.
+  // The real weather there right now (live, from MET Norway through the game's server), if known.
   const wx = useWeather(show?.city ?? land?.city);
   const wxNow = useRef(wx);
   wxNow.current = wx;
