@@ -38,18 +38,18 @@ export const way = () => wayFor(navigator.userAgent, !!window.installOffer, navi
 
 /** {glyph} in the words is the button's own sign, so that it can be found by its looks: share, page (Safari's page menu), dots, plus */
 export function stepsFor(which: Exclude<Way, "ask">, android: boolean): T[] {
-  const add: T = { zh: "往下滑，点 {plus}「添加到主屏幕」", en: "Scroll down and tap {plus} Add to Home Screen" };
+  const add: T = { zh: "往下滑，点 {plus}「添加到主屏幕」", en: "Scroll down and tap {plus}\u00a0Add to Home Screen" };
   const asApp: T = { zh: "打开「作为网页 App 打开」，点「添加」", en: "Turn on Open as Web App, then tap Add" };
   const here: T = { zh: "在那边再点一次「放到桌面」", en: "There, open this again" };
   switch (which) {
     case "safari27":
-      return [{ zh: "点地址栏左边的 {page}，再点 {share}「共享」", en: "Tap {page}, left of the address, then {share} Share" }, add, asApp];
+      return [{ zh: "点地址栏左边的 {page}，再点 {share}「共享」", en: "Tap {page}, left of the address, then {share}\u00a0Share" }, add, asApp];
     case "safari26":
-      return [{ zh: "点地址栏右边的 {dots}，再点 {share}「共享」", en: "Tap {dots}, right of the address, then {share} Share" }, add, asApp];
+      return [{ zh: "点地址栏右边的 {dots}，再点 {share}「共享」", en: "Tap {dots}, right of the address, then {share}\u00a0Share" }, add, asApp];
     case "safari":
-      return [{ zh: "点浏览器的 {share} 分享按钮", en: "Tap Safari's {share} Share button" }, add, { zh: "点右上角的「添加」", en: "Tap Add, at the top right" }];
+      return [{ zh: "点浏览器的 {share} 分享按钮", en: "Tap Safari's {share}\u00a0Share button" }, add, { zh: "点右上角的「添加」", en: "Tap Add, at the top right" }];
     case "chrome-ios":
-      return [{ zh: "点地址栏右边的 {share} 分享按钮", en: "Tap {share} Share, right of the address" }, add, { zh: "点「添加」", en: "Tap Add" }];
+      return [{ zh: "点地址栏右边的 {share} 分享按钮", en: "Tap {share}\u00a0Share, right of the address" }, add, { zh: "点「添加」", en: "Tap Add" }];
     case "wechat":
       return [{ zh: "点右上角的 {dots}", en: "Tap {dots} at the top right" }, android ? { zh: "选「在浏览器打开」", en: "Choose Open in Browser" } : { zh: "选「在 Safari 中打开」", en: "Choose Open in Safari" }, here];
     case "app":

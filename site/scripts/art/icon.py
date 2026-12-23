@@ -104,6 +104,7 @@ if __name__ == "__main__":
     two.save(f"{OUT}/icon-far-on.png")
     if not draft:
         size = lambda im, n: im.resize((n, n), Image.LANCZOS)
-        for n in (192, 512): rounded(size(one, n)).save(f"{PUBLIC}/icons/icon-{n}-v2.png", optimize=True)
-        size(two, 512).save(f"{PUBLIC}/icons/maskable-512-v2.png", optimize=True)
+        for v in ("-v2", ""):      # (the names without a number are what phones that had it before still ask for)
+            for n in (192, 512): rounded(size(one, n)).save(f"{PUBLIC}/icons/icon-{n}{v}.png", optimize=True)
+            size(two, 512).save(f"{PUBLIC}/icons/maskable-512{v}.png", optimize=True)
         for path in ("icons/touch-180-v2.png", "apple-touch-icon.png"): size(one, 180).save(f"{PUBLIC}/{path}", optimize=True)

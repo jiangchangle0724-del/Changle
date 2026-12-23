@@ -77,6 +77,8 @@
 ## 交给别的对话
 
 - 游戏 · 一起跳：首页上线做完了（卡片、路由、`/g/dance-along/play` 跳到 `/party/screen`、手机的「用手机加入」到 `/party/join`）。合并上线后拿掉你档案「还剩什么」里「首页卡片还在即将上线」那条和「交给别的对话」里给这边的那条。
+- 随便、约时间、温村好物（12-22）：从手机桌面的图标打开时没有浏览器边框，iPhone 自己的时间和电量是白字，浅色页面上看不见。给顶上 `env(safe-area-inset-top)` 那么高垫一条深色就好，哪个更划算是现成的例子（`src/tools/price/price.css` 的 `.shop-bar::before`）。在浏览器里这条高度是 0，不影响。
+- 有自己结束画面的游戏（12-22）：结束画面放上「下一道」，一行：`<NextUp after="游戏 id" onStart={run.next} onAll={…} />`，`run` 是 `useGameRun()`（`games/NextUp.tsx`，GameShell 的小结和结束页已经有了）。
 
 ## 最近的改动
 
@@ -102,3 +104,5 @@
 - 2026-12-22 Steve 要「完整扫描，迭代大升级」。扫描结果和施工单在 Project 文档 claude/home-upgrade-2026-12.md。这一批：小屏不遮挡、每个地方记住位置、弹层跟手搬成全站的、号码位、「下一道」、设置瘦身。CI 装中文字体那步加了时限和重试（以前三次卡到整个检查超时）。
 - 2026-12-22 工具对话（世界时间）顺手修了一处：顶上「跨年夜」的天数多算了一天（算到 1 月 1 日），31 号当晚还写「还有 1 天」。改成算到 31 号，当天写「就在今晚」；英文写的是 New Year，算到 1 月 1 日。和世界时间的「跨年还有 9 天」对上了（`router.ts` 的 `daysToEve`，`tests/cny-dates.test.ts`）。
 - 2026-12-22 跨年页 `/nye` 和 `/nye/tv` 整个重做（原来是全站设计对话交给 Codex 的 C2，离跨年 9 天，这边接过来升级；倒数、二维码、海报、`?from=` 都照旧）。一张会动的温哥华夜景（电视上那张 `tv/city.webp`），团子站在海边，点一下天空放一朵烟花（`online/fire/sky.ts` 和 `sound.ts`，和「放烟花」同一套）；最后十秒一个数字占满，零点一起放。「大人局 / 带小朋友」各六个游戏，后者开的时候打开全家模式。海报换成 3D 金字（`season/nyePoster.ts`），有名字就画上今晚的人。聊天里发链接时带的图是 `public/og/nye.jpg`（`scripts/nye_og.mjs` 画，写着年份，每年 12 月重画一次，`postbuild.ts` 里 `?v=` 换成新的年份）。时间还是 `lib/here.ts` 的 `hereNow`（打碟对话做的那套纠正）。测试 `tests/nye.test.ts` 跟着改了（CI 不跑它：`npm run dev` 开着，`npx tsx tests/nye.test.ts`）。
+- 2026-12-22 网站能放到手机桌面了（以前也能，但图标还是最早那版的「席」字盘，没人告诉过大家）：图标换成转桌上笑着的骰子团子（`scripts/art/icon.py`，和首页同一个团子、同一张桌子），浏览器标签也是它；中文手机桌面上叫「开席」，英文的叫 Lazy Susan（两份 `public/manifest*.webmanifest`，`store.tsx` 按语言换）。「我的」里有一行「放到桌面」，打开是 `components/InstallSheet.tsx`：安卓一点就放上去，iPhone 写清点哪三下（iOS 18、26、27 不一样，都照苹果说明写），微信和小红书里先教怎么出去。玩过、又隔天回来的人，首页人数栏下面会问一次（`home/InstallCard.tsx`，点叉就不再问）。从桌面打开没有浏览器的边框，全站都看过一遍，`styles/day.css` 补了一条深色的顶边（iPhone 的时间是白字）。测试：`tests/install.test.ts`、`tests/visual/install.spec.ts`。
+- 2026-12-22 首页第一次下载又瘦了 1.4 KB（111.7 → 110.3，预算 112）：`i18n.ts` 里 43 句没有人用的话拿掉了；2023 年以前的浏览器用的预加载补丁不带了。
