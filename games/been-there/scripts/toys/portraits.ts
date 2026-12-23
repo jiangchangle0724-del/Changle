@@ -15,8 +15,10 @@ const FRAME: Record<Who, { y: number; tall: number }> = {
   trunky: { y: 1.42, tall: 1.9 },
   globey: { y: 1.46, tall: 1.86 },
 };
+/** The winner on the poster (src/client/ui/reportPicture.ts): the same, a step back, so the whole hat and both hands are in it. */
+const WIN = { up: 0.12, tall: 1.4 };
 
-(window as unknown as { portraits: (files: Record<string, string>, cell: number, hero: number) => Promise<Record<string, string>> }).portraits = async (files, cell, hero) => {
+(window as unknown as { portraits: (files: Record<string, string>, cell: number, hero: number, win: number) => Promise<Record<string, string>> }).portraits = async (files, cell, hero, win) => {
   const r = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setClearColor(0x000000, 0);
   r.toneMapping = ACESFilmicToneMapping;
@@ -32,7 +34,7 @@ const FRAME: Record<Who, { y: number; tall: number }> = {
   const cam = new PerspectiveCamera(20, 1, 0.1, 40);
   const out: Record<string, string> = {};
   // (drawn at twice its size and brought down: the edges stay clean at a thumbnail's size)
-  const shoot = async (who: Who, act: Act | null, t: number, size: number) => {
+  const shoot = async (who: Who, act: Act | null, t: number, size: number, back = false) => {
     const kit = await readToy(Uint8Array.from(atob(files[who]), (c) => c.charCodeAt(0)).buffer);
     const toy = new Toy(who, kit);
     toy.root.rotation.y = 0.3;
@@ -43,7 +45,7 @@ const FRAME: Record<Who, { y: number; tall: number }> = {
     for (let s = 0; s < t; s += 1 / 60) toy.update(1 / 60, inn);
     // (never in the middle of a blink)
     while (!act && toy.looks === "shut") toy.update(1 / 60, inn);
-    const f = FRAME[who];
+    const f = back ? { y: FRAME[who].y + WIN.up, tall: FRAME[who].tall * WIN.tall } : FRAME[who];
     const far = f.tall / 2 / Math.tan((10 * Math.PI) / 180);
     // (a jump doesn't take it out of its frame)
     const up = toy.root.children.length ? toy.mesh.skeleton.bones[0].parent!.position.y : 0;
@@ -67,6 +69,7 @@ const FRAME: Record<Who, { y: number; tall: number }> = {
     for (const [i, [, act, t]] of MOODS.entries()) g.drawImage(await shoot(who, act, t, cell), i * cell, 0);
     out[`portrait-${who}`] = strip.toDataURL("image/webp", 0.86);
     out[`portrait-${who}-hero`] = (await shoot(who, "cheer", 0.62, hero)).toDataURL("image/webp", 0.86);
+    out[`portrait-${who}-win`] = (await shoot(who, "cheer", 0.62, win, true)).toDataURL("image/webp", 0.86);
   }
   r.dispose();
   return out;

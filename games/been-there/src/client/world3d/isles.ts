@@ -178,6 +178,8 @@ function water(chart: DataTexture, sea: number, clock: { value: number }, rings:
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.7, foam);")
       // (seen from low over the table water turns to a mirror, and the lamp in it to a white sheet: not a toy's)
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.22;")
+      // (and the sun in it would whiten the whole sea as the camera passes: it's a soft sheen, bright only along the ripples)
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular = (1.0 - exp(-reflectedLight.directSpecular)) * mix(0.14, 0.85, 1.0 - smoothstep(0.0, 0.3, abs(net)));")
       .replace(
         "#include <normal_fragment_maps>",
         `vec2 slope = vec2(cos(vSea.x * 0.31 + uT * 1.1) * 0.007 + cos(vSea.x * 0.12 - vSea.y * 0.17 + uT * 0.7) * 0.01, cos(vSea.y * 0.37 - uT * 0.9) * 0.007 + cos(vSea.x * 0.15 + vSea.y * 0.11 - uT * 0.8) * 0.01);
@@ -422,7 +424,7 @@ export class Isles {
       if (who.getX(v) === j && stuff.getZ(v) > 0.5) at.setXYZ(v, k.r, k.g, k.b);
     }
     at.needsUpdate = true;
-    (this.puffs.material as MeshBasicMaterial).color.copy(this.flight.color).lerp(new Color("#ffffff"), 0.3);
+    (this.puffs.material as MeshBasicMaterial).color.copy(this.flight.color).lerp(new Color("#ffffff"), 0.72);
   }
 
   /**
