@@ -5,8 +5,9 @@
  */
 .rg-photo {
   position: relative;
-  width: min(72vw, 280px);
-  padding: 12px 12px 44px;
+  flex: none;
+  width: min(72vw, 280px, 42svh);
+  padding: 12px;
   border-radius: 6px;
   background: var(--color-paper);
   box-shadow: var(--shadow-sheet);
@@ -93,16 +94,117 @@
   gap: 6px;
 }
 .rg-photo-line {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  margin: 0;
+  min-height: 22px;
+  margin: 10px 0 0;
   color: var(--night);
   font-size: var(--text-sm);
   font-weight: 700;
   text-align: center;
   text-wrap: balance;
+}
+/* whatever moved, ringed in red pen once the still has come up, with a word on it (rogueCamera.tsx) */
+.rg-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rg-rings path {
+  fill: none;
+  stroke: var(--color-danger);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rg-rings .is-under {
+  stroke: var(--color-paper);
+  stroke-width: 3.8;
+}
+.rg-tag {
+  position: absolute;
+  translate: -50% -50%;
+  rotate: -5deg;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* while the camera opens (Opening) */
+.rg-aim {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.rg-ask {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  max-width: 320px;
+  text-align: center;
+}
+.rg-ask[hidden] {
+  display: grid;
+  visibility: hidden;
+}
+/* a big table on a small phone: what doesn't fit scrolls, from the top */
+.interrupt-layer:has(.rg-photo) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.interrupt-stage:has(.rg-photo) {
+  margin: auto;
+}
+.rg-photo-actions .btn {
+  padding-inline: var(--space-4);
+}
+/* a phone on its side: the photo on the left, what it asks on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  .interrupt-layer:has(.rg-photo) {
+    padding: 10px 24px;
+    box-shadow: 0 0 0 100vmax rgba(9, 8, 24, 0.97);
+  }
+  .interrupt-stage:has(.rg-photo) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    max-width: 660px;
+  }
+  .interrupt-stage > .rg-photo {
+    grid-row: 1 / -1;
+    width: min(260px, 100svh - 96px);
+  }
+  .interrupt-stage > .rg-photo ~ * {
+    grid-column: 2;
+    grid-row: 3;
+    max-width: none;
+  }
+  .interrupt-stage > .rg-photo + * {
+    grid-row: 2;
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .interrupt-layer:has(.rg-photo) {
+    padding: 14px;
+  }
+  .interrupt-stage:has(.rg-photo) {
+    gap: 10px;
+  }
+  .rg-photo {
+    width: min(62vw, 210px);
+  }
+  .rg-photo-actions .btn {
+    padding-inline: var(--space-3);
+    font-size: var(--text-sm);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rg-photo {
@@ -110,6 +212,36 @@
   }
   .rg-photo-pic > * {
     animation: rg-appear 1.4s var(--ease-out) both;
+  }
+  .rg-photo-pic > .rg-rings {
+    animation: none;
+  }
+  .rg-rings path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: rg-ring 0.46s cubic-bezier(0.45, 0.1, 0.4, 1) var(--at) both;
+  }
+  .rg-photo-pic > .rg-tag {
+    animation: rg-tag 0.3s var(--ease-pop) var(--at) both;
+  }
+}
+/* (a round end shows as a dot before the line has begun) */
+@keyframes rg-ring {
+  from {
+    stroke-dashoffset: 1;
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes rg-tag {
+  from {
+    opacity: 0;
+    scale: 1.9;
   }
 }
 @keyframes rg-develop {
