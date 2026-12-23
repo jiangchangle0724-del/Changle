@@ -116,7 +116,8 @@
   width: 19px;
   height: 19px;
 }
-.ts-tv {
+.ts-tv,
+.ts-fire {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -128,19 +129,25 @@
   box-shadow: var(--shadow-flat);
   text-align: left;
 }
-.ts-tv span {
+:is(.ts-tv, .ts-fire) span {
   display: grid;
   flex: 1;
   line-height: 1.35;
 }
-.ts-tv small {
+:is(.ts-tv, .ts-fire) small {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-.ts-tv svg {
+:is(.ts-tv, .ts-fire) svg {
   flex: none;
   width: 21px;
   height: 21px;
+}
+/* the quieter way out, under the two buttons (GameExitSheet) */
+.exit-leave {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-4) auto 0;
 }
 /* 投到电视 (TvSheet.tsx): the two ways */
 .cast {

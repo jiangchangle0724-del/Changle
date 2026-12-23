@@ -1,11 +1,12 @@
 import { ArrowUp, Dices, Eraser, Keyboard, PenLine } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { T } from "../../i18n";
-import { play, reduced } from "../../lib/motion";
+import { EASE, play, reduced } from "../../lib/motion";
+import { afterTap, Tick } from "../../lib/tick";
 import { paperRgb, type PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { NoteSays, Who } from "./notes";
-import { Paper, type Sheet } from "./paper/engine";
+import { Paper, type Shade, type Sheet } from "./paper/engine";
 import { sheetInk, writeWord } from "./paper/ink";
 import { markerReady } from "./paper/marker";
 import { drawInk, drawStrokes } from "./paper/scribbled";
@@ -17,7 +18,7 @@ export type Made = { text: string } | { ink: string } | { random: true };
 
 /** Where the note is on the forehead, in the picture of whoever wears it (scripts/art/postit.py, stuck()). */
 const WORN = { x: 0.4975, y: 0.3975, w: 0.4 };
-const FLY_MS = 430;
+const FLY_MS = 600;
 const plain = () => /[?&]paper=flat\b/.test(location.href);
 
 /**
@@ -85,16 +86,35 @@ export function WriteNote({
     const f = flight.current;
     let sheet: Partial<Sheet> & { w: number; h: number };
     let lift = Math.min(1, pull.current.y / 140);
+    /** on whoever it is coming down onto */
+    let shade: Shade | null = null;
     if (f) {
       const t = Math.min(1, (performance.now() - f.since) / FLY_MS);
       const box = who.current?.getBoundingClientRect();
       const at = root.current?.getBoundingClientRect();
       if (!box || !at) return;
-      const e = 1 - Math.pow(1 - t, 2.4);
+      // most of the way at once; then over the top, and down flat onto the forehead
+      const e = 1 - Math.pow(1 - t, 2.6);
+      const over = Math.sin(Math.PI * t);
       const to = { x: box.left - at.left + box.width * WORN.x - w / 2, y: h / 2 - (box.top - at.top + box.height * WORN.y), w: box.width * WORN.w };
       const nowW = f.from.w + (to.w - f.from.w) * e;
-      const over = Math.sin(Math.PI * t);
-      sheet = { w: nowW, h: (nowW * nh) / nw, x: f.from.x + (to.x - f.from.x) * e, y: f.from.y + (to.y - f.from.y) * e + over * 26, z: over * 60, rz: f.from.rz * (1 - e) + over * 0.16 + 0.02 * e, rx: -0.7 * over, bow: { dx: 0, dy: -1, from: -nh, k: (0.0052 * over * nw) / nowW } };
+      // (by the time it is on, it has the shape and the shade of the one in their picture)
+      const nowH = nowW * (nh / nw + (0.78 - nh / nw) * e);
+      const near = Math.max(0, (t - 0.4) / 0.6);
+      sheet = {
+        w: nowW,
+        h: nowH,
+        x: f.from.x + (to.x - f.from.x) * e,
+        y: f.from.y + (to.y - f.from.y) * e + over * 40,
+        z: over * 80,
+        rz: f.from.rz * (1 - e) + over * 0.22 + 0.02 * e,
+        rx: -0.4 * over,
+        // (its top edge leads and the rest trails, by as much whatever size it is by then)
+        bow: { dx: 0, dy: -1, from: -nowH / 2, k: (0.9 * over) / nowH },
+        wave: { up: nowH * 0.025 * over, many: 7 / nowH, at: t * 14 },
+        dim: 1 - 0.13 * near,
+      };
+      shade = { x: to.x + 3, y: to.y - 4 - over * 22, w: nowW * 0.96, h: nowH * 0.94, soft: 5 + over * 26, dark: 0.4 * near };
       lift = 1 - t;
       if (t >= 1) {
         const then = f.then;
@@ -129,7 +149,7 @@ export function WriteNote({
     }
     const soft = 10 + lift * 34;
     g.paper.draw([
-      ...(f ? [] : [{ shade: { x: (sheet.x ?? 0) + 5 + lift * 8, y: (sheet.y ?? 0) - 8 - lift * 30, w: sheet.w * 0.97, h: sheet.h * 0.96, soft, dark: 0.5 - lift * 0.2 } }]),
+      { shade: shade ?? { x: (sheet.x ?? 0) + 5 + lift * 8, y: (sheet.y ?? 0) - 8 - lift * 30, w: sheet.w * 0.97, h: sheet.h * 0.96, soft, dark: 0.5 - lift * 0.2 } },
       { sheet: { paper: paperRgb(paper), lamp: 0.35, ink: inked.current, ...sheet } },
     ]);
   }, [paper]);
@@ -267,6 +287,17 @@ export function WriteNote({
     },
     [paint],
   );
+  /** where they stand while the sheet is under them: once the note is on, they come forward from there */
+  const stood = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    const el = who.current;
+    if (writing) return void (stood.current = el?.getBoundingClientRect() ?? null);
+    const from = stood.current;
+    stood.current = null;
+    if (!el || !from?.width) return;
+    const to = el.getBoundingClientRect();
+    play(el, [{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transformOrigin: "0 0", transform: "none" }], { duration: 460, easing: EASE.settle });
+  });
   /** the sheet is put away, and the pad is clean for another go */
   const putAway = useCallback(() => {
     setFlying(false);
@@ -388,13 +419,15 @@ export function WriteNote({
           <strong>{zh ? `贴好了，${name} 自己看不到` : `Stuck on. ${name} can't see it`}</strong>
         </p>
         <div className="pi-write-tools">
-          <button type="button" className="pi-tool" onClick={() => setRedo(true)}>
+          <button type="button" className="pi-tool" onClick={() => (tick(), afterTap(() => setRedo(true)))}>
             <PenLine aria-hidden="true" />
             {zh ? "重新写" : "Write another"}
+            <Tick />
           </button>
           <button type="button" className="pi-tool" onClick={random}>
             <Dices aria-hidden="true" />
             {zh ? "随机换一个" : "Pick another for me"}
+            <Tick />
           </button>
         </div>
       </div>
@@ -441,11 +474,13 @@ export function WriteNote({
             className="pi-tool"
             onClick={() => {
               tick();
+              // (at once, inside the tap: only then does an iPhone bring the keyboard up)
               setHow("type");
             }}
           >
             <Keyboard aria-hidden="true" />
             {zh ? "打字" : "Type it"}
+            <Tick />
           </button>
         ) : (
           <button
@@ -453,16 +488,18 @@ export function WriteNote({
             className="pi-tool"
             onClick={() => {
               tick();
-              setHow("draw");
+              afterTap(() => setHow("draw"));
             }}
           >
             <PenLine aria-hidden="true" />
             {zh ? "手写" : "By hand"}
+            <Tick />
           </button>
         )}
         <button type="button" className="pi-tool" onClick={random} title={deck}>
           <Dices aria-hidden="true" />
           {zh ? "随机来一个" : "Pick for me"}
+          <Tick />
         </button>
         {how === "draw" && strokes.length > 0 && (
           <button
@@ -471,11 +508,12 @@ export function WriteNote({
             aria-label={zh ? "擦掉" : "Wipe it"}
             onClick={() => {
               tick();
-              setStrokes([]);
+              afterTap(() => setStrokes([]));
             }}
           >
             <Eraser aria-hidden="true" />
             <span>{zh ? "擦掉" : "Wipe"}</span>
+            <Tick />
           </button>
         )}
       </div>
@@ -491,6 +529,7 @@ export function WriteNote({
       >
         <ArrowUp size={20} strokeWidth={2.8} aria-hidden="true" />
         {zh ? `贴到 ${name} 额头上` : `Stick it on ${name}`}
+        <Tick />
       </button>
     </div>
   );

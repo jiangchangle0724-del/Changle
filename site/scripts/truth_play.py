@@ -23,21 +23,28 @@ def ready(pg, timeout=20000):
 
 
 def angle(pg):
-    """Where the bottle rests, in degrees clockwise from the top (the first seat is at the top)."""
+    """Where the bottle rests, in degrees clockwise from the top."""
     a = pg.evaluate("() => document.querySelector('.td-glass')?.dataset.angle ?? null")
     return None if a is None else float(a) % 360
 
 
 def seats(pg):
-    """Everyone round the bottle, clockwise from the top."""
+    """Everyone round the bottle, clockwise. The first is at the top on one phone and on the big screen;
+    online every phone has whoever holds it at the bottom."""
     return pg.evaluate("() => [...document.querySelectorAll('.td-seat-name')].map((e) => e.textContent)")
 
 
+def seat_angles(pg):
+    """Which way everyone is from the bottle, in degrees clockwise from the top, in the order of `seats`."""
+    return pg.evaluate("""() => [...document.querySelectorAll('.td-seat')].map((e) =>
+        (Math.atan2(+e.style.getPropertyValue('--x'), -e.style.getPropertyValue('--y')) * 180 / Math.PI + 360) % 360)""")
+
+
 def points_at(pg, n=None):
-    """Whose seat the bottle points at (a number, clockwise from the top)."""
-    n = n or len(seats(pg))
+    """Whose seat the bottle points at (a number, in the order of `seats`)."""
     a = angle(pg)
-    return None if a is None or not n else round(a / (360 / n)) % n
+    at = seat_angles(pg)[:n]
+    return None if a is None or not at else min(range(len(at)), key=lambda i: abs((a - at[i] + 180) % 360 - 180))
 
 
 def dock(pg):

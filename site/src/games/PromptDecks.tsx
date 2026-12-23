@@ -612,7 +612,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setSharing(true);
     try {
       const { shareRecap } = await import("./recapPoster");
-      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0 })).sort((a, b) => b.count - a.count);
+      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0, c: p.c, h: p.h }));
       if (await shareRecap("prompts", lang, scores, pen.isCustom)) track("share", "prompts", "one");
     } catch {
       /* closed, or no way to share here: nothing lost */

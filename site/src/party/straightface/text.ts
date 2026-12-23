@@ -134,6 +134,7 @@ export const S = {
   learned: t("今晚学到的 {n} 个词", "{n} words you learned tonight"),
   learnedOne: t("今晚学到的 1 个词", "One word you learned tonight"),
   playAgain: t("再来一局", "Play again"),
+  otherGame: t("换个游戏", "Another game"),
 
   // online: every phone its own
   roundOf: t("第 {n} / {m} 轮", "Round {n} / {m}"),
@@ -194,6 +195,7 @@ export const S = {
   scorePoint: t("{n} 分", "{n} point"),
   shareAlt: t("今晚学到的词和称号", "Tonight's words and titles"),
   shareHint: t("按住图片也能存到相册。", "You can also press and hold the picture to save it."),
+  shareHold: t("按住图片，发给朋友或者存到相册。存不了的话，截个屏也行。", "Press and hold the picture to send it or save it. If it won't save, take a screenshot."),
   shareSend: t("分享", "Share"),
   shareSave: t("存图片", "Save picture"),
   shareFailed: t("图没画出来，再试一次。", "The picture didn't come out. Try again."),

@@ -138,8 +138,9 @@ export type Fx =
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
+/** `quiet`: the game says it on its own screen (猜歌名's sip, song after song): counted, no stamp over what's on. */
 /** `much`: how much of it, under the big word (七八九: 喝一半，约 2 口); `glass`: the glass it is drunk from, before and after. */
-export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
+export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
 /**
  * How many times the table's own penalty is done: as the game says, else twice for two sips, once
  * otherwise. A forfeit the game names itself (`say`, Drama's "10 squats") is done once.
@@ -160,7 +161,7 @@ export type RoomEvent =
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
-  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string }
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
   | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
@@ -798,6 +799,8 @@ export type TuneView = {
   seed: number;
   /** at the end of a game of real songs: each song, who scored how much on it, and whether every phone has it (b) */
   log: { id: number; pts: Record<string, number>; b: boolean }[] | null;
+  /** at the end: those songs' names and covers, in the same order (null for one the room no longer has) */
+  cards: (NonNullable<TuneView["song"]> | null)[] | null;
   /** ms into the preview where the reveal picks up */
   revealPos: number;
   /** the next preview, so phones can load it while this one plays */
@@ -1312,6 +1315,12 @@ export type RoomView = {
   game: GameView | null;
   /** which game is on, even when this view leaves its details out (a big screen) */
   playing: GameId | null;
+  /**
+   * The host has put everyone where they really sit: `seats` (without those just watching) goes round
+   * the real table, clockwise as seen from above, so the next one is on each player's left. Gone as soon
+   * as someone new sits down, until the host has put them in their place too.
+   */
+  placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1342,11 +1351,15 @@ export type Action =
   | { a: "watch"; pid?: string; on: boolean }
   | { a: "leave" }
   | { a: "makeHost"; pid: string }
+  /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
+  | { a: "sit"; order: string[] }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
   | { a: "spark"; x: number; y: number }
+  /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
+  | { a: "eve"; key: string; at: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

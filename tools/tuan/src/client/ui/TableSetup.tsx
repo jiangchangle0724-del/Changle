@@ -20,6 +20,7 @@ import { BRAND_TOKENS, IconCheck, IconNext, IconPlus, Sheet, Skeleton, Toast, us
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PosterPicture } from "./PosterView";
+import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
 const newItem = (): string => `m${Math.random().toString(36).slice(2, 9).padEnd(7, "0")}`;
 const TROUBLES: Partial<Record<string, Key>> = { itemname: "tsErrName", itemprice: "bsPriceBad", network: "netDown", demo: "bsDemo" };
@@ -29,11 +30,9 @@ export function TableSetup({ slug }: { slug: string }) {
   useLang();
   useTitle(t("tsTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/codes`, () => getCodes(slug));
-  const [kept, setKept] = useState<Kept | null>(null);
+  const edits = useEdits<Kept>(`${slug}.codes`, useMemo(() => page && { on: page.codes?.on ?? true, menu: page.codes?.menu ?? [] }, [page]));
+  const kept = edits.now;
   const [toast, setToast] = useState<string | null>(null);
-  useEffect(() => {
-    if (page && !kept) setKept({ on: page.codes?.on ?? true, menu: page.codes?.menu ?? [] });
-  }, [page]);
   useEffect(() => onReturn(() => void (kept || load())), [load, kept]);
   useEffect(() => {
     if (!toast) return;
@@ -41,7 +40,7 @@ export function TableSetup({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
   return (
-    <div class={page?.plan ? "page page-grouped page-with-dock" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
+    <div class={page?.plan && (edits.changed || !page.codes) ? "page page-grouped page-with-dock" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
         <BackLink or={`${BASE}/my/s/${slug}/booking`} word="bsTitle" />
       </header>
@@ -58,33 +57,41 @@ export function TableSetup({ slug }: { slug: string }) {
           </a>
         </div>
       ) : (
-        <Setup slug={slug} page={page} plan={page.plan} kept={kept} onKept={setKept} onSaved={(saved) => (setPage(saved), setKept({ on: saved.codes!.on, menu: saved.codes!.menu }), setToast(t(saved.codes!.on ? "bsSaved" : "tsSavedOff")))} onRenewed={(saved) => (setPage(saved), setToast(t("tsRenewed")))} />
+        <Setup slug={slug} page={page} plan={page.plan} kept={kept} edits={edits} onSaved={(saved) => (setPage(saved), edits.drop(), setToast(t(saved.codes!.on ? "bsSaved" : "tsSavedOff")))} onRenewed={(saved) => (setPage(saved), setToast(t("tsRenewed")))} />
       )}
       <Toast text={toast} />
     </div>
   );
 }
 
-function Setup({ slug, page, plan, kept, onKept, onSaved, onRenewed }: { slug: string; page: CodesSetup; plan: BookingPlan; kept: Kept; onKept: (kept: Kept) => void; onSaved: (saved: CodesSetup) => void; onRenewed: (saved: CodesSetup) => void }) {
+function Setup({ slug, page, plan, kept, edits, onSaved, onRenewed }: { slug: string; page: CodesSetup; plan: BookingPlan; kept: Kept; edits: ReturnType<typeof useEdits<Kept>>; onSaved: (saved: CodesSetup) => void; onRenewed: (saved: CodesSetup) => void }) {
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const { codes } = page;
-  const changed = useMemo(() => !codes || JSON.stringify({ on: codes.on, menu: codes.menu }) !== JSON.stringify(kept), [codes, kept]);
   const set = (next: Partial<Kept>) => {
     setWrong(null);
-    onKept({ ...kept, ...next });
+    edits.set({ ...kept, ...next });
   };
-  async function save() {
+  /** Saved, or what's wrong said. */
+  async function save(): Promise<boolean> {
     setBusy(true);
     setWrong(null);
     try {
       onSaved(await saveCodes(slug, kept));
+      setBusy(false);
+      return true;
     } catch (e) {
       setWrong(TROUBLES[e instanceof ApiFail ? e.code : "failed"] ?? "failed");
     }
     setBusy(false);
+    return false;
   }
+  const discard = () => {
+    setWrong(null);
+    edits.drop();
+  };
+  const leaving = useLeaving(edits.changed && !busy, save, discard);
   return (
     <form
       class="plan-form"
@@ -97,6 +104,7 @@ function Setup({ slug, page, plan, kept, onKept, onSaved, onRenewed }: { slug: s
       <section class="hero">
         <h1>{t("tsTitle")}</h1>
         <p>{t("tsLead")}</p>
+        {edits.again && <p class="hint">{t("editStillHere")}</p>}
       </section>
       <label class="choice choice-tick">
         <input type="checkbox" name="on" checked={kept.on} onChange={(event) => set({ on: event.currentTarget.checked })} />
@@ -142,11 +150,16 @@ function Setup({ slug, page, plan, kept, onKept, onSaved, onRenewed }: { slug: s
           {t(wrong)}
         </p>
       )}
-      <div class="dock">
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy || !changed} aria-busy={busy}>
-          {t(busy ? "bsSaving" : !codes ? "tsMake" : changed ? "bsSave" : "bsNoChange")}
-        </button>
-      </div>
+      {!codes ? (
+        <div class="dock">
+          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+            {t(busy ? "bsSaving" : "tsMake")}
+          </button>
+        </div>
+      ) : (
+        edits.changed && <SaveBar busy={busy} onDrop={discard} />
+      )}
+      {leaving}
       {editing && (
         <ItemSheet
           key={editing.id}

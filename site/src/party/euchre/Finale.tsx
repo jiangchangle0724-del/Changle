@@ -2,14 +2,13 @@ import { RotateCcw, Share2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { clearConfetti, confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
-import { Guest } from "../../online/table/Guest";
 import { track } from "../../lib/track";
 import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
 import { Big } from "./Moments";
 import { bestOf, renderReport, sharePicture, type Player } from "./report";
-import type { Who } from "./Seat";
+import { Body, type Who } from "./Seat";
 import type { Layout } from "./space";
 import type { Lang } from "./words";
 
@@ -18,7 +17,7 @@ export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; siz
   if (who.look)
     return (
       <span className="eu-seatguest" style={{ width: size, height: size }}>
-        <Guest {...who.look} mood={who.away ? "sleep" : mood === "happy" ? "cheer" : mood === "sad" ? "dizzy" : "idle"} />
+        <Body look={who.look} mood={who.away ? "sleep" : mood === "happy" ? "cheer" : mood === "sad" ? "dizzy" : "idle"} />
       </span>
     );
   return <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
@@ -49,7 +48,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     setBusy(true);
     setFailed(false);
     try {
-      if (await sharePicture(await draw())) track("share", "euchre", mode);
+      if (await sharePicture(await draw(), lang)) track("share", "euchre", mode);
     } catch {
       made.current = null;
       setFailed(true);

@@ -29,7 +29,8 @@
 | #1993 #2008 #2021 | 现编一出快一倍：每部手机报一声看什么语言，都一样就只写那一种（10 秒上下）；漏写的几句单独补，不整出重写；中英混桌先写一种再转另一种 |
 | #2016 | 抽签和落幕搬上舞台：灯停在谁身上谁就从幕前走出来；谢幕先是全体演员在幕前鞠躬，幕布一开就是第一个奖；高一点的手机上舞台更大 |
 | #2038 客厅日报 | 每演完一幕就上头版：报纸转着飞出来，标题按真发生的事写，照片是当事人穿着戏服（落网的打黑条），报童念标题。大屏上有人扔番茄就把报纸砸飞 |
-| 头版整张 | 点报纸看整版（3 比 4 的图，带二维码，能存能发）；划一下或点翘起来的角收起来；谢幕有「今晚的头版」一叠；大屏片尾字幕里夹剪报，最后海报和头版轮着放；单机结束页接上「下一道」 |
+| #2057 头版整张 | 点报纸看整版（3 比 4 的图，带二维码，能存能发）；划一下或点翘起来的角收起来；谢幕有「今晚的头版」一叠；大屏片尾字幕里夹剪报，最后海报和头版轮着放；单机结束页接上「下一道」。游戏卡的三张画和分享图换成游戏自己的舞台（`scripts/art/drama_how.py` 画的） |
+| 一眼看完、台词补齐 | 演到一半不用往下滑了：台词卡长了就往上爬、盖住舞台的脚，还不够字再小一号（`oneLook.ts`）。以前演员自己手机上有一半台词的「问谁」压在按钮底下，iPhone SE 上几乎全压着；现在五种手机、中英文 1516 句一句都不压。全年龄的 92 个剧本全有台词了（新写 35 个） |
 
 ### 一晚上怎么走
 
@@ -47,7 +48,7 @@
   - 客厅日报（揭晓时才下载，`press.tsx` 管几时出）：写什么 `frontPage.ts`（纯函数，每块屏幕算出来一样），所有的字 `data/dramaPaper.ts`，台上那张 `Paper.tsx`（样式 `paper.css`）；
     整版 `bigPage.ts` 说有什么、`pagePicture.ts` 在画布上画；谢幕时今晚的几张 `nightPapers.ts`、`Papers.tsx`。能存能发的图都从 `PictureSheet.tsx` 出来（战报也是）
   - 剧本的台词和引导 `book.ts` 进桌以后才下载
-- 内容 `site/src/data/`：剧本 `drama.ts`（155 个，83 个有台词）加 `dramaCasts`、`dramaGroups`、`dramaHot`；台词 `dramaScripts.ts`；引导 `dramaGuide*.ts`；名场面 `dramaClassics.ts`；朗读 `dramaReadings*.ts`；戏服和背景的名字 `dramaSets.ts`
+- 内容 `site/src/data/`：剧本 `drama.ts`（155 个，118 个有台词）加 `dramaCasts`、`dramaGroups`、`dramaHot`；台词 `dramaScripts.ts` 和第二本 `dramaScripts2.ts`；引导 `dramaGuide*.ts`；名场面 `dramaClassics.ts`；朗读 `dramaReadings*.ts`；戏服和背景的名字 `dramaSets.ts`
   - **画面只许从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿东西**，不碰上面几个大文件，不然每部联机的手机又要多下载 280 KB（`tests/drama-stage.test.ts` 顺着 import 查）
 - 现编一出的作者：`site/worker/aiScene.ts`
 
@@ -63,7 +64,7 @@
 
 ### 定过的事（新的）
 
-- 默认三幕；新手模式先演有台词的剧本；家庭桌永远没有辣的。
+- 默认三幕；新手模式先演有台词的剧本；家庭桌永远没有辣的。**全年龄的新剧本必须带台词**（测试查），叫得出名字的问题要找得到那个人（女婿、闺女这种叫法在台词后面写上给第几个角色）。
 - 台词走完有一分钟自己发挥，然后投票；朗读和 PK 直接打星。
 - 谢幕时手机上只有「直接看结果」，颁完奖才问谁上台、再演三幕，免得主人手滑把颁奖切掉。
 - 全桌打平不颁奖（最佳演员除外）；三个人以上打平也不颁，两个人可以并列。
@@ -77,7 +78,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句在五种手机上量一遍，三分钟）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，
@@ -87,7 +88,7 @@
 ### 还剩什么
 
 1. Steve：真手机加电视玩一晚；用站长账号试一次现编一出（最好一部手机中文一部英文）；要不要换 Sonnet 5.6。
-2. 155 个剧本里还有 72 个没有台词（英文、新手模式里它们排在后面）。写台词可以写卡给 Codex（额度 12-26 恢复）。
+2. 还有 37 个辣的剧本没有台词（四个人上台的最多，19 个）。写台词可以写卡给 Codex（额度 12-26 恢复），照 `dramaScripts2.ts` 的样子写。
 3. 单机开场还是要下载整个剧本库（459 KB）：规则在手机上跑，发牌要用。想再快，把剧本库改成按「开演」时才下载。
 4. 李云龙、二营长这类名场面角色还没有自己的一般戏服（现在穿便装）。
 5. 旁白是浏览器自带的声音，好不好听看手机；以后可以换成事先生成的配音。
@@ -95,6 +96,7 @@
 ### 交给别的对话（新的）
 
 - 平台：`online/games/NetGame.tsx` 把二十来个游戏的手机画面一起打包（现在 644 KB），改成像最后一张、一本正经那样用到才下载，每桌都会快很多。
+- 平台、首页：游戏卡打开的时候就可以先把那个游戏的文件拿下来（`screens.tsx`、`GameModes`），人点「开始」就不用等。
 - 平台：每个页面控制台有一条安全策略报错：Cloudflare 自己插进来的反机器人小脚本（`__CF$cv$params`）被 #1880 的策略挡了。不影响玩，要么放行，要么在 Cloudflare 关掉那个检测（改设置要先问 Steve）。
 
 # 以前的档案（12-21 以前）

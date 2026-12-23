@@ -18,7 +18,7 @@ import { track, typedCode } from "../track";
 import { dayLabel, timeLabel, whenLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
 import { dietWords } from "./DietCard";
-import { Looking } from "./Finding";
+import { inWords, Looking, type Ask } from "./Finding";
 import { SayIt, type Heard } from "./SayIt";
 import { Across } from "./Seats";
 import { SignIn } from "./SignIn";
@@ -68,7 +68,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   /** Opening a table, or finding out where the phone is for a line that says 附近. */
   const [busy, setBusy] = useState<"table" | "places" | null>(null);
   /** Looking for places: the search is on screen from the tap on, before the table has even opened. */
-  const [looking, setLooking] = useState<Start | null>(null);
+  const [looking, setLooking] = useState<{ likes: CuisineId[]; ask: Ask } | null>(null);
   const [at, setAt] = useState<number | null>(link.at ?? was?.at ?? null);
   const [occasion, setOccasion] = useState<OccasionId>(link.occasion !== "casual" ? link.occasion : (was?.occasion ?? "casual"));
   const [signing, setSigning] = useState<Key | null>(null);
@@ -112,10 +112,15 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
    */
   const see = async (s: Start) => {
     setErr("");
+    const { limits: theirs, open, cant, ...rest } = s;
+    const card = { ...NO_LIMITS, ...me?.card };
+    // A line adds to what I don't eat; what it says about money is about this meal.
+    const limits = theirs ? { ...mergeLimits([card, theirs]), budget: theirs.budget || card.budget } : card;
+    const ask: Ask = { what: inWords(s.words, s.likes), range: s.range, area: s.center.label ?? null, at: s.at, has: s.has ?? [], limits };
     const shown = new Promise<void>((done) =>
       slide("forward", () => {
         setBusy(null);
-        setLooking(s);
+        setLooking({ likes: s.likes, ask });
         scrollTo({ top: 0, behavior: "instant" });
         done();
       }),
@@ -123,13 +128,9 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     prefs.start = { center: s.center, range: s.range };
     draft.set({ at: s.at, occasion: s.occasion, likes: s.likes, said: said.current });
     const { cid, key } = identity();
-    const { limits: theirs, open, cant, ...rest } = s;
-    const card = { ...NO_LIMITS, ...me?.card };
-    // A line adds to what I don't eat; what it says about money is about this meal.
-    const limits = theirs ? { ...mergeLimits([card, theirs]), budget: theirs.budget || card.budget } : card;
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
     const sit = (code: string) => {
-      Object.assign(opening, { code, openOnly: !!open, cant: cant ?? "" });
+      Object.assign(opening, { code, openOnly: !!open, cant: cant ?? "", ask });
       go(`/r/${code}`, true);
     };
     const mine = askedTable.get();
@@ -218,7 +219,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     return (
       <main class="page phase-finding">
         <TopBar title="title" noBack step={1} />
-        <Looking liked={looking.likes} at={looking.at}><Across face="think" /></Looking>
+        <Looking liked={looking.likes} ask={looking.ask}><Across face="think" /></Looking>
       </main>
     );
   }

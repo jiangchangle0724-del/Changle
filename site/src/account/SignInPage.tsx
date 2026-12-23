@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TopBar } from "../components/TopBar";
 import { PageLoading } from "../games/GameLoading";
 import { api, ApiError } from "../lib/api";
 import { LIGHTS, setLight } from "../lib/motion";
 import { ours } from "../router";
+import type { Toy } from "../shared/toy";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { ToastProvider } from "../ui/Toast";
 import { useAccount, type SelfUser } from "./AccountContext";
 import { backFromGoogle } from "./google";
 import { said, SignInSteps, type Step } from "./SignIn";
+import { readToy } from "./toy/keep";
 
 /** What waits behind the door: named, so it's clear why a sign-in is asked for. */
 const DOORS: { at: RegExp; art: string; zh: [string, string]; en: [string, string] }[] = [
@@ -17,6 +19,24 @@ const DOORS: { at: RegExp; art: string; zh: [string, string]; en: [string, strin
   { at: /^\/go(\/|$|\?)/, art: "go", zh: ["先登录，再看玩什么", "登录一次，这台手机以后都不用再登。收藏的活动跟着账号走。"], en: ["Sign in, then see what's on", "Once on this phone, and what you save follows your account."] },
   { at: /^\/tuan(\/|$|\?)/, art: "tuan", zh: ["先登录，再逛好物", "登录一次，这台手机以后都不用再登。订单和优惠都在账号里。"], en: ["Sign in, then shop", "Once on this phone. Your orders and coupons stay with your account."] },
 ];
+
+/** The 公仔 they made before there was an account for it (toy/keep.ts), waving where the mascot stands. */
+function TheirToy({ toy, instead }: { toy: Toy; instead: ReactNode }) {
+  const [pic, setPic] = useState<string | null>();
+  useEffect(() => {
+    let gone = false;
+    void import("./toy/studio")
+      .then((m) => m.stillOf(toy, "wave"))
+      .then(
+        (c) => !gone && setPic(c.toDataURL()),
+        () => !gone && setPic(null),
+      );
+    return () => {
+      gone = true;
+    };
+  }, [toy]);
+  return pic === null ? instead : <span className="signin-toy">{pic && <img src={pic} alt="" draggable={false} />}</span>;
+}
 
 /**
  * changle.ca/signin: signing in on a page of its own. A tool's door sends people here (`next`: where
@@ -39,6 +59,7 @@ function Page({ next, onBack }: { next?: string; onBack(): void }) {
   const to = (back && "next" in back ? ours(back.next) : next) || "/me";
   const [first, setFirst] = useState<{ step?: Step; trouble?: string } | null>(back ? ("trouble" in back ? { trouble: back.trouble === "cancelled" ? "cancelled" : "google" } : null) : {});
   const [profile, setProfile] = useState(false);
+  const [toy] = useState(readToy);
   const [asked, setAsked] = useState(false);
   const once = useRef(false);
   useEffect(() => setLight(LIGHTS.me), []);
@@ -69,12 +90,13 @@ function Page({ next, onBack }: { next?: string; onBack(): void }) {
 
   if (status === "loading" || leaving || !first) return <PageLoading lang={lang} />;
   const door = DOORS.find((d) => d.at.test(to));
-  const [title, line] = door ? door[zh ? "zh" : "en"] : [zh ? "登录 / 注册" : "Sign in or sign up", ""];
+  const [title, line] = door ? door[zh ? "zh" : "en"] : [zh ? "登录 / 注册" : "Sign in or sign up", toy ? (zh ? "登录以后，这就是你" : "Sign in, and this is you") : ""];
+  const art = <Art name={door?.art ?? "wave"} set={door ? "hero" : "mascot"} eager />;
   return (
     <div className="screen signin-page">
       <TopBar onBack={onBack} />
       <header className="signin-door">
-        {profile ? null : <Art name={door?.art ?? "wave"} set={door ? "hero" : "mascot"} eager />}
+        {profile ? null : toy && !door ? <TheirToy toy={toy} instead={art} /> : art}
         <h1>{profile ? (zh ? "就差这一步" : "One last step") : title}</h1>
         {!profile && line && <p>{line}</p>}
       </header>

@@ -28,8 +28,8 @@ export const LUNAR: Record<number, readonly [month: number, day: number]> = {
   2033: [1, 31],
   2034: [2, 19],
 };
-/** Where it's kept: the places that have it as a holiday on that date (Seoul's own calendar can be a day later, and is in 2027), and Canada, where this page is read. */
-const KEEPS = new Set("china beijing shanghai guangzhou shenzhen chengdu hongkong taipei singapore kualalumpur vancouver toronto calgary edmonton montreal ottawa winnipeg halifax".split(" "));
+/** Where it's kept, by their zones: the places that have it as a holiday on that date (Seoul's own calendar can be a day later, and is in 2027), and Canada, where this page is read. */
+const KEEPS = new Set(["Asia/Shanghai", "Asia/Hong_Kong", "Asia/Macau", "Asia/Taipei", "Asia/Singapore", "Asia/Kuala_Lumpur", "America/Vancouver", "America/Edmonton", "America/Winnipeg", "America/Toronto", "America/Halifax"]);
 
 export type Kind = "year" | "lunar";
 export type Feast = { kind: Kind; year: number };
@@ -41,7 +41,7 @@ export function feastAt(city: City, ms: number): Feast | null {
   const [year, month, day] = [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()];
   if (month === 1 && day === 1) return { kind: "year", year };
   const l = LUNAR[year];
-  return l && l[0] === month && l[1] === day && KEEPS.has(city.id) ? { kind: "lunar", year } : null;
+  return l && l[0] === month && l[1] === day && KEEPS.has(city.tz) ? { kind: "lunar", year } : null;
 }
 
 export type Relay = Feast & {
@@ -60,7 +60,7 @@ export function relayOf(cities: City[], now: number, here: string): Relay | null
   for (const [kind, year, month, day] of coming) {
     const stops = new Map<number, string[]>();
     for (const c of cities) {
-      if (kind === "lunar" && !KEEPS.has(c.id)) continue;
+      if (kind === "lunar" && !KEEPS.has(c.tz)) continue;
       const at = zonedToUtc(c.tz, year, month, day, 0, 0);
       if (at + PARTY * MINUTE > now) stops.set(at, [...(stops.get(at) ?? []), c.id]);
     }

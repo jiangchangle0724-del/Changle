@@ -15,7 +15,7 @@ import { HOST, type HostFile } from "./rogueHostLines";
 import { stingOf, type Sting } from "./rogueSounds";
 
 /** Things the host says that are not a card. */
-export type Call = "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open";
+export type Call = "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open" | "caught" | "both" | "steady";
 
 /** The table as the host needs to know it: which language, and whether it has a penalty of its own. */
 export type Table = { lang: Lang; custom: boolean };
@@ -101,7 +101,13 @@ function fileOf(line: string, { lang, custom }: Table): HostFile | null {
   const f = HOST[lang];
   if (custom && line in f.pay.lines) return f.pay;
   if (line in f.base.lines) return f.base;
-  return line in f.house.lines ? f.house : line in f.cup.lines ? f.cup : null;
+  return [f.house, f.cup, f.cam].find((part) => line in part.lines) ?? null;
+}
+
+/** The camera is coming out: what it may have to say of them (caught, both, steady) is fetched while they freeze. */
+export function warmCam(lang: Lang) {
+  const b = bus();
+  if (b && hostOn()) load(b, HOST[lang].cam);
 }
 
 /* ---------------- speaking ---------------- */

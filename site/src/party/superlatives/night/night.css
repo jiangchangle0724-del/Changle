@@ -495,8 +495,15 @@
   top: -57%;
   transform-origin: 50% 91.9%;
 }
+/* (someone's own 公仔 has the same box as a hat's picture; it breathes by itself) */
+.aw-doll > .guest {
+  position: absolute;
+  left: 0;
+  top: -57%;
+  width: 100%;
+}
 /* a pointed hat needs some room over the head: a part of their height */
-.aw:has(.aw-hat) {
+.aw:has(.aw-hat, .aw-doll > .guest) {
   --hat: 0.2;
 }
 .aw-doll > .aw-blink {
@@ -683,13 +690,16 @@ button.aw-star:disabled {
   flex: none;
   width: 0;
 }
+/* (sharing it, a little to the left: the last one's cup is whole on the narrowest screen) */
 [data-n="2"] .aw-win-row {
   --size: 68cqw;
   gap: 34cqw;
+  translate: -3.4cqw 0;
 }
 [data-n="3"] .aw-win-row {
   --size: 53cqw;
   gap: 26cqw;
+  translate: -2.6cqw 0;
 }
 [data-n="4"] .aw-win-row {
   --size: 46cqw;
@@ -698,6 +708,7 @@ button.aw-star:disabled {
 [data-n="5"] .aw-win-row {
   --size: 44cqw;
   gap: 15cqw;
+  translate: -2cqw 0;
 }
 /* from four on, every other one stands a step down, in front */
 .aw-winner:is([data-n="4"], [data-n="5"]) .aw-win-one:nth-child(even) {
@@ -729,6 +740,12 @@ button.aw-star:disabled {
   inset: 19.6% auto auto 7.8%;
   width: 70.1%;
   height: 70.1%;
+}
+/* (their own 公仔 on the card has no trophy beside it: in the middle) */
+.aw-slip-who .guest {
+  position: absolute;
+  inset: 2% auto auto 3%;
+  width: 88%;
 }
 .aw-win-arm {
   position: absolute;
@@ -894,6 +911,10 @@ button.aw-star:disabled {
     transform: translateY(90px);
   }
 }
+/* (room.ts, for as long as it takes to measure) */
+.aw[data-measured] .aw-house-row {
+  translate: 0 -90px;
+}
 .aw-back {
   position: absolute;
   left: 50%;
@@ -926,7 +947,7 @@ button.aw-star:disabled {
   margin-top: var(--space-1);
 }
 .aw-winner[data-tight] ~ .aw-house .aw-house-row {
-  padding-top: 0;
+  padding-top: calc(var(--fan) * 0.1);
 }
 .aw-winner[data-tight] ~ .aw-house > .aw-house-hint {
   display: none;
@@ -1168,7 +1189,12 @@ button.aw-star:disabled {
     opacity: 0;
   }
 }
-/* the card's face: whoever won it, the trophy first over the edge, the name last */
+/* (Envelope.tsx: an iPhone's ticks are felt wherever the finger may land, over everything in it) */
+.aw-env-body > [data-feel] {
+  inset: -34% -8% -10% !important;
+  z-index: 9;
+}
+/* the card's face: what it is for, the trophy, whoever won it, their name last */
 .aw-slip-face,
 .aw-slip-back {
   position: absolute;
@@ -1182,12 +1208,37 @@ button.aw-star:disabled {
     inset 0 0 0 2.3cqw var(--aw-gold);
   color: var(--aw-ink);
 }
+/* (a gold rule on either side, where the title leaves room for one) */
+.aw-slip-award {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 6.4%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  margin: 0;
+  color: var(--aw-ink-2);
+  font: 800 calc(var(--size, 6) * 1cqw) / 1.15 var(--font-text);
+  text-align: center;
+  text-wrap: balance;
+}
+.aw-slip-award:not(.is-long)::before,
+.aw-slip-award:not(.is-long)::after {
+  content: "";
+  flex: 1 1 0;
+  max-width: 13cqw;
+  height: 0.7cqw;
+  border-radius: 1cqw;
+  background: var(--aw-gold);
+}
 .aw-slip-who {
   position: absolute;
   left: 0;
   right: 0;
   top: 6%;
-  bottom: 24%;
+  bottom: 22.5%;
   display: flex;
   justify-content: center;
   /* (every trophy whole inside the gold line, however many share the award) */
@@ -1213,16 +1264,19 @@ button.aw-star:disabled {
 }
 .aw-slip-who[data-n="2"] {
   --size: 62cqw;
+  bottom: 25%;
   gap: 35cqw;
   translate: -2.5cqw 0;
 }
 .aw-slip-who[data-n="3"] {
   --size: 46cqw;
+  bottom: 32%;
   gap: 25cqw;
   translate: -2cqw 0;
 }
 .aw-slip-who[data-n="4"] {
   --size: 38cqw;
+  bottom: 35%;
   gap: 19.5cqw;
   translate: -2cqw 0;
 }

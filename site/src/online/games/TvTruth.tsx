@@ -1,7 +1,7 @@
 import { Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CardArt, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
-import { Dumpling, type Face } from "../../games/TruthDumpling";
+import type { Face } from "../../games/TruthDumpling";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -12,8 +12,8 @@ import { usePenaltyText } from "../../store";
 import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
-import { useReached } from "../RoomContext";
-import { hueOf, photoOf, useBottleAt } from "./truthSeat";
+import { useReached, useRoom } from "../RoomContext";
+import { hueOf, Sits, sitting, useBottleAt, useRises, useSway } from "./truthSeat";
 import "../../styles/tv-truth.css";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
@@ -29,6 +29,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const { zh, tx } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
+  const host = useRoom().room?.host;
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
 
@@ -38,6 +39,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const watched = useRef(false);
   const rest = useBottleAt(players, v.phase === "choose" && !stopped && !watched.current ? v.spinner : v.chosen, v.spinner);
   const table = useScreenSpin({ scope: "truth", count, rest, sound, friction: 1.1, tick: 0.55 });
+  const sway = useSway(table, players.map((s) => s.id).join(), 0, rest);
   watched.current = table.spinning || (watched.current && v.phase !== "spin");
   const landed = stopped && !table.spinning;
   const choosing = v.phase === "choose" && landed;
@@ -109,13 +111,15 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const fating = v.phase === "card" && !!v.rand && !fated && kind !== "secret";
   const slots = useRef<Slots>({});
 
-  const ring = useMemo(() => players.map((s) => ({ id: s.id, name: s.name, color: hueOf(s), avatar: photoOf(s, 100), dots: v.tally?.[s.id]?.p, away: !s.on })), [players, v.tally]);
+  const rises = useRises(players, host);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ring = useMemo(() => players.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host, 100), rise: rises[i], dots: v.tally?.[s.id]?.p, away: !s.on })), [players, v.tally, host, rises.join()]);
   const who = (id: string | null | undefined, face: Face, size: number) => {
     const i = players.findIndex((s) => s.id === id);
     if (i < 0) return null;
     return (
       <span className="tvtd-face" style={{ "--face": `${size}px` } as CSSProperties}>
-        {photoOf(players[i], size) ?? <Dumpling color={hueOf(players[i])} face={face} />}
+        <Sits seat={players[i]} host={host} face={face} size={size} />
       </span>
     );
   };
@@ -204,6 +208,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           seats={ring}
           slots={count}
           rotation={table.rotation}
+          sway={sway}
           heat={v.heat}
           dry={custom}
           lang={lang}

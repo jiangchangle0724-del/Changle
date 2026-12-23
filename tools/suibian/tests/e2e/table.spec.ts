@@ -229,6 +229,23 @@ test("a table's link says so in a chat: its number, that it's an invitation, a p
   expect((await request.get(app)).headers()["cache-control"]).toContain("immutable");
 });
 
+test("a new version's file that isn't there yet is asked for again, and nobody keeps the 404", async ({ browser, request }) => {
+  const none = await request.get("/eat/app.00000000.js");
+  expect(none.status()).toBe(404);
+  expect(none.headers()["cache-control"]).toBe("no-store");
+  const page = await phone(browser, "early");
+  const asked: string[] = [];
+  await page.route(/\/eat\/app\.\w+\.(js|css)/, (route) => {
+    const url = route.request().url();
+    asked.push(url.replace(/^.*\/app\.\w+\./, ""));
+    return /again=2/.test(url) ? route.continue() : route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("/eat/");
+  await expect(page.locator(".susan .plate").first()).toBeVisible();
+  expect(asked.sort()).toEqual(["css", "css?again=1", "css?again=2", "js", "js?again=1", "js?again=2"]);
+  await expect(page.locator(".susan-disc")).toHaveCSS("will-change", "transform");
+});
+
 test("three phones pick a restaurant", async ({ browser }) => {
   const host = await signedIn(browser, "小明");
   await expect(host.getByText("你好，小明")).toBeVisible();
@@ -1106,6 +1123,20 @@ test("a line asks for parking: the places that have it come first and say which 
   await expect(kaze.locator(".facts .has")).toHaveCount(0);
   await kaze.locator(".more").click();
   await expect(kaze.locator(".details .parking")).toContainText("免费停车场");
+});
+
+test("while it looks, the screen says what was understood, before the table has even answered; the list's capsules say the same", async ({ browser }) => {
+  const page = await signedIn(browser, "line-sought", HERE);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/eat/api/rooms", async (route) => (await held, route.continue()));
+  await page.locator(".say input").fill("周六晚上 市中心 好停车的日料 不吃牛肉");
+  await page.locator(".say-go").click();
+  const said = page.locator(".phase-finding .sought [data-part]");
+  await expect(said).toHaveText(["日料", "市中心", /18:30$/, "能停车", "不吃牛肉"]);
+  const [what, range, when, , diet] = await said.allInnerTexts();
+  answer();
+  for (const [part, text] of Object.entries({ what, range, when, diet })) await expect(page.locator(`.filters [data-part=${part}]`)).toHaveText(text.trim());
 });
 
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {

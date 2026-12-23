@@ -9,6 +9,7 @@ import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { running } from "../../shared/straightface/show";
 import { DictBook, useOpening } from "./Dictionary";
 import { num, points, useSay } from "./say";
@@ -89,8 +90,26 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   // whose book is in the middle of the stage, and whose was there before it
   const [front, setFront] = useState<{ id: string | null; was: string | null }>({ id: settled ? honest.id : null, was: null });
   const forward = (id: string) => setFront((f) => (f.id === id ? f : { id, was: f.id }));
+  // (home again, it is a small one like the others: kept at the size it had on the stage it would weigh on the
+  // graphics chip through the best part of the show. show.css: `show-back` takes 460)
+  useEffect(() => {
+    if (!front.was) return;
+    const id = window.setTimeout(() => setFront((f) => ({ ...f, was: null })), 520);
+    return () => window.clearTimeout(id);
+  }, [front.was]);
   const over = useRef(settled);
   const timers = useRef<number[]>([]);
+
+  // (who stands out of the books: unpacked before the first one opens, or a phone shows an empty page for a moment)
+  const pops = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    pops.current = [CAST.bluffer, CAST.honest].map((src) => {
+      const img = new Image();
+      img.src = src;
+      void img.decode?.().catch(() => undefined);
+      return img;
+    });
+  }, []);
 
   // how far each of them has to come to the middle, and how much bigger it is there (show.css: --hero)
   const stage = useRef<HTMLButtonElement>(null);
@@ -102,7 +121,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
     const measure = () => {
       const hero = el.querySelector<HTMLElement>(".show-size")!.offsetWidth;
       const x = el.offsetWidth / 2;
-      const y = books.offsetTop + Math.max(books.offsetHeight / 2, hero * 0.72);
+      const y = books.offsetTop + books.offsetHeight / 2;
       for (const li of books.children as unknown as HTMLElement[]) {
         const lift = li.firstElementChild as HTMLElement;
         const dx = x - li.offsetLeft - li.offsetWidth / 2;
@@ -247,6 +266,7 @@ export function Standings({ rows, pointed, onPoint }: { rows: Standing[]; pointe
             {can ? (
               <button type="button" aria-pressed={on} aria-label={say(S.pointedMe, { name: r.who.name })} onClick={() => onPoint!(r.who.id)}>
                 {inner}
+                <Tick />
               </button>
             ) : (
               <span>{inner}</span>

@@ -1,9 +1,10 @@
 /**
- * Tonight's dictionary as a picture: drawn in the phone when asked for (picture.ts, loaded then),
- * shared or saved from a sheet. On WeChat, where neither works, pressing and holding it saves it.
+ * Tonight's dictionary as a picture: drawn in the phone (picture.ts) once the evening's page has come in, so
+ * that it is there the moment someone asks for it; shared or saved from a sheet. On WeChat, where neither
+ * works, pressing and holding it saves it.
  */
 import { ImageDown, Share2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { personColor } from "../../lib/people";
 import { trackShare } from "../../lib/track";
@@ -16,23 +17,42 @@ import { points, useSay } from "./say";
 import { useCalmSheet } from "./sheet";
 import { S } from "./text";
 import type { Who } from "./who";
+import { inWeChat } from "../../split/share";
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** What draws the picture, fetched in the first round: by the end of the evening there may be no signal, or a newer site. */
+export const warmPicture = () => void import("./picture").catch(() => undefined);
+
+/** The cheering at the top of the evening's page is over by then. */
+const AHEAD = 3200;
+
+/** (an address that holds the picture itself: WeChat saves that one, not a blob's) */
+const addressOf = (file: Blob) =>
+  new Promise<string>((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(String(r.result));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(file);
+  });
 
 export function NightPicture({ night, who, board }: { night: NightData; who: (id: string) => Who; board: NightRow[] }) {
   const say = useSay();
   const { lang } = useStore();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<"drawing" | "ready" | "failed">("drawing");
-  const [src, setSrc] = useState("");
-  const made = useRef<{ lang: string; file: File } | null>(null);
+  const [made, setMade] = useState<{ of: string; file: File; src: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const drawing = useRef("");
   const game = GAME_BY_ID.straightface;
   useCalmSheet(open);
 
-  const make = async () => {
-    setOpen(true);
-    if (made.current?.lang === lang) return;
-    setState("drawing");
+  // what is on it: in the other language, or with someone's new name, it is another picture
+  const of = [lang, ...board.map((r) => `${who(r.id).name} ${r.score}`)].join("|");
+  const ready = made?.of === of ? made : null;
+  const draw = async () => {
+    if (ready || drawing.current === of) return;
+    drawing.current = of;
+    setFailed(false);
     try {
       const now = new Date();
       const { drawNight } = await import("./picture");
@@ -52,16 +72,25 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
       });
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
       if (!blob) throw new Error("picture: no image");
-      made.current = { lang, file: new File([blob], `changle-${game.slug}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.jpg`, { type: "image/jpeg" }) };
-      setSrc(canvas.toDataURL("image/jpeg", 0.92));
-      setState("ready");
+      // (an iPhone keeps a canvas's memory until it is told)
+      canvas.width = canvas.height = 0;
+      const file = new File([blob], `changle-${game.slug}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.jpg`, { type: "image/jpeg" });
+      const src = await addressOf(file);
+      if (drawing.current === of) setMade({ of, file, src });
     } catch {
-      made.current = null;
-      setState("failed");
+      if (drawing.current === of) setFailed(true);
+    } finally {
+      if (drawing.current === of) drawing.current = "";
     }
   };
+  const drawNow = useRef(draw);
+  drawNow.current = draw;
+  useEffect(() => {
+    const id = window.setTimeout(() => void drawNow.current(), open ? 0 : AHEAD);
+    return () => window.clearTimeout(id);
+  }, [open, of]);
 
-  const file = made.current?.file ?? null;
+  const file = ready?.file ?? null;
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   const share = async () => {
     if (!file) return;
@@ -75,7 +104,7 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
 
   return (
     <>
-      <button type="button" className="btn btn-quiet btn-lg" onClick={() => void make()}>
+      <button type="button" className="btn btn-quiet btn-lg" onClick={() => setOpen(true)}>
         <ImageDown size={18} aria-hidden="true" /> {say(S.nightShare)}
       </button>
       <Sheet
@@ -85,14 +114,14 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
         gel={game.gel}
         title={say(S.nightTitle)}
         footer={
-          state === "ready" && file ? (
+          ready && file && !inWeChat() ? (
             <div className="row sf-share-actions">
               {canShare && (
                 <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
                   <Share2 size={18} aria-hidden="true" /> {say(S.shareSend)}
                 </button>
               )}
-              <a className={`btn btn-lg ${canShare ? "btn-quiet" : "btn-primary"}`} href={src} download={file.name} onClick={() => trackShare("straightface")}>
+              <a className={`btn btn-lg ${canShare ? "btn-quiet" : "btn-primary"}`} href={ready.src} download={file.name} onClick={() => trackShare("straightface")}>
                 <ImageDown size={18} aria-hidden="true" /> {say(S.shareSave)}
               </a>
             </div>
@@ -100,21 +129,21 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
         }
       >
         <div className="stack sf-share">
-          {state === "drawing" && <Skeleton lang={lang} lines={4} height="var(--tap)" />}
-          {state === "failed" && (
+          {!ready && !failed && <Skeleton lang={lang} lines={4} height="var(--tap)" />}
+          {!ready && failed && (
             <>
               <p className="hint" role="alert">
                 {say(S.shareFailed)}
               </p>
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void make()}>
+              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void draw()}>
                 {say(S.shareRetry)}
               </button>
             </>
           )}
-          {state === "ready" && file && (
+          {ready && (
             <>
-              <p className="hint">{say(S.shareHint)}</p>
-              <img className="sf-share-img" src={src} alt={say(S.shareAlt)} />
+              <p className="hint">{say(inWeChat() ? S.shareHold : S.shareHint)}</p>
+              <img className="sf-share-img" src={ready.src} alt={say(S.shareAlt)} decoding="sync" />
             </>
           )}
         </div>

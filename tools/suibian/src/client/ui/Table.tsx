@@ -53,12 +53,12 @@ export function Table({ home }: { home: () => void }) {
   }, [guest]);
 
   // Straight from the home page's line: it's looking already, whatever the connection is doing.
-  if (!v && !fatal && opening.code) {
+  if (!v && !fatal && opening.code && opening.ask) {
     return (
       <main class="page phase-finding">
         <TopBar title="title" noBack step={STEP.finding} />
         {status === "reconnecting" && <Message class="small">{t("reconnecting")}</Message>}
-        <Looking liked={draft.get()?.likes ?? []} at={draft.get()?.at ?? null}><Across face="think" /></Looking>
+        <Looking liked={draft.get()?.likes ?? []} ask={opening.ask!}><Across face="think" /></Looking>
       </main>
     );
   }

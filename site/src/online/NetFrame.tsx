@@ -15,6 +15,7 @@ import { DressUp } from "./table/DressUp";
 import { FireSheet } from "./fire/FireSheet";
 import { isOver } from "./table/menu";
 import { NextDish } from "./table/NextDish";
+import { warmTv } from "./table/TvSet";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
@@ -87,6 +88,12 @@ export function NetFrame({
   }, []);
   useActionsInView(screenRef, bodyRef, following, lang);
   const more = useMoreBelow(bodyRef, following && dock);
+  // (whoever has the table is the one who puts it on a TV: once the line is quiet, so is the picture of one)
+  useEffect(() => {
+    if (!isHost || gid || bigScreen) return;
+    const id = window.setTimeout(() => warmTv(lang), 6000);
+    return () => window.clearTimeout(id);
+  }, [isHost, gid, bigScreen, lang]);
 
   return (
     <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openFire: () => setFireFor(null) }}>
@@ -107,7 +114,7 @@ export function NetFrame({
           <div className="topbar-title">{center ?? (title && <BiTitle name={title} size="sm" />)}</div>
           <div className="topbar-side topbar-right">
             {tv && (
-              <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>
+              <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onPointerDown={() => warmTv(lang)} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>
                 <Tv size={21} aria-hidden="true" />
               </button>
             )}
