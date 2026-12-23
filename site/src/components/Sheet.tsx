@@ -102,6 +102,8 @@ export function Sheet({
     if (!mounted || !open || !card.current) return;
     // (opened again while a throw was still carrying it out: what the drag left on it comes off, as when a dialog closes)
     card.current.dispatchEvent(new Event("close"));
+    // a shared card is on the screen before the app is (scripts/cards.ts): this one takes its place as it stands
+    if (document.getElementById("shell")) return;
     play(back.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
     play(card.current, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 550, easing: EASE.settle });
   }, [mounted, open]);

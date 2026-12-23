@@ -264,6 +264,19 @@
   font: 600 var(--text-sm) / 1.35 var(--font-text);
   letter-spacing: 0;
 }
+/* (a dot between the two, and none in front of one that has gone to a line of its own) */
+.game-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -1em;
+  clip-path: inset(0 0 0 1em);
+}
+.game-card-facts span::before {
+  content: "·";
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
 .game-card-how {
   margin: var(--space-4) 0 var(--space-2);
   font-size: var(--text-md);
@@ -321,6 +334,10 @@
 }
 .mode-help p {
   margin: 0 0 12px;
+}
+/* tapped before the app was up: it knows, and goes on as soon as it is (scripts/cards.ts) */
+.is-wanted {
+  animation: tab-loading var(--dur-emphasis) var(--ease-out) infinite alternate;
 }
 .mode-primary {
   background: var(--gel);
