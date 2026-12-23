@@ -42,6 +42,8 @@ class Wear:
         return Q
     def sheet(s,name,P,mat,uv,rim=(True,True),thick=.0028,wrap=True,blur=(2.,2.),faces=None,only=None,**a):
         """a sheet of cloth with a turned-in edge at its top and its bottom; its last column is its first again when it goes all the way round"""
+        # (its first column and its last are one line of cloth: evened out apart, a slit opened down it)
+        if wrap: P=P.copy(); P[:,0]=P[:,-1]=(P[:,0]+P[:,-1])/2
         t=grid(P,False); n=normals(P.reshape(-1,3),t).reshape(P.shape)
         if wrap: m=(n[:,0]+n[:,-1]); m/=np.linalg.norm(m,axis=1,keepdims=True); n[:,0]=n[:,-1]=m
         rows,nr,uu=[P],[n],[uv]
@@ -121,7 +123,7 @@ class Wear:
     def shell(s,name,phi,off,mat,smooth=8,uv=None,bump=None,rim=.004,only=None,hide=True,edge=.012,soft=None,over=None):
         """a fitted piece `off` metres off her, wherever `phi` (a number for every place on her) is above 0"""
         from fit import lap
-        h=s.h; on=phi>-.05; v=h.v.copy(); L=lap(len(v),h.q)
+        h=s.h; on=phi>-.05; v=h.v0.copy(); L=lap(len(v),h.q)     # (cloth goes straight over the hollows round her collarbones)
         for _ in range(smooth): v=v+(L@v-v)*.5*h.on[:,None]
         if soft is not None:
             for _ in range(60): v=v+(L@v-v)*.6*soft[:,None]

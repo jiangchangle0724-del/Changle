@@ -27,7 +27,7 @@ def pants(w,mat,top=.985,leg=.835):
     # (of the dress's own stuff: where a dance has the skirt ride up, it's the dress still)
     h=w.h; f=(h.v[:,1]<top)&(h.v[:,1]>leg-.03)&(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2)&h.on; cut_=leg+.30*np.maximum(np.abs(h.v[:,0])-.06,0); phi=np.minimum(top-h.v[:,1],h.v[:,1]-cut_); phi=np.where(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2,phi,-1.); w.shell('shorts',phi,.0034,mat,smooth=14,edge=.006,only=['Hips','Spine','LeftUpLeg','RightUpLeg'])
 def belt(w,T,U,y0,y1,mat,off=.0065,name='belt'):
-    a=np.linspace(0,2*np.pi,121); Y=np.linspace(y0,y1,6)[:,None]*np.ones(121); of=np.broadcast_to(np.linspace(*(off if isinstance(off,tuple) else (off,off)),6)[:,None],Y.shape); P=T.at(U(Y),np.broadcast_to(a,Y.shape),of); P=w.clear(P,of*.8); w.sheet(name,P,mat,np.stack([np.broadcast_to(a*.13,Y.shape),Y],-1),only=SK,blur=(1.,3.)); return P
+    a=np.linspace(0,2*np.pi,121); Y=np.linspace(y0,y1,6)[:,None]*np.ones(121); of=np.broadcast_to(np.linspace(*(off if isinstance(off,tuple) else (off,off)),6)[:,None],Y.shape); P=T.at(U(Y),np.broadcast_to(a,Y.shape),of); P=w.clear(P,of*.8); w.sheet(name,P,mat,np.stack([np.broadcast_to(a*.13,Y.shape),Y],-1),only=SK,blur=(2.5,3.)); return P
 def boots(w,mat,top=.50,sole_mat=None):
     """close-fitting boots on thin heels: her toes gone into one smooth toe"""
     h=w.h
@@ -47,8 +47,8 @@ def party():
     w.skirt(T,.985,.948,.232,1.16,nu=80,nv=13,weight=.34,bend=.30,air=.7); w.shapes(); w.meta['layers']=[dict(mat='sequin',off=0,to=1)]; straps(w,P,'gold'); pants(w,'sequin'); sandals(w,'gold'); w.skin(); w.save()
 def sweet():
     """甜美：心形领的缎面上身，粉色腰带，两层雪纺大摆裙；银色高跟凉鞋"""
-    h,w,T,yc,U=start('sweet'); P,_=bodice(w,T,U,{0:1.270,7:1.286,13:1.318,19:1.346,25:1.359,34:1.365,44:1.364,58:1.344,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.075,'satin:fbf1ea',bridge=.35)
-    belt(w,T,U,1.112,1.066,'satin:f4b9c9',(.0100,.0215)); w.skirt(T,1.098,1.066,.43,3.3,nu=96,nv=17,weight=.105,bend=.14,air=1.5,keep=80,out=.72); w.shapes(); w.meta['layers']=[dict(mat='satin:fdf6f1',off=0,to=.84),dict(mat='chiffon:fff4f1',off=.008,to=1)]
+    h,w,T,yc,U=start('sweet'); P,_=bodice(w,T,U,{0:1.270,7:1.286,13:1.318,19:1.346,25:1.359,34:1.365,44:1.364,58:1.344,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'satin:fbf1ea',bridge=.35)
+    belt(w,T,U,1.112,1.066,'satin:f4b9c9',(.0100,.0215)); w.skirt(T,1.082,1.058,.422,3.3,nu=96,nv=17,weight=.105,bend=.14,air=1.5,keep=80,out=.72); w.shapes(); w.meta['layers']=[dict(mat='satin:fdf6f1',off=0,to=.84),dict(mat='chiffon:fff4f1',off=.008,to=1)]
     straps(w,P,'satin:fbf1ea',44,132,.0075); pants(w,'cotton:f7efe9',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
 def gown():
     """晚礼服：酒红缎面，深 V 到胸下，露背，拖到脚踝，左腿高开叉；金色高跟凉鞋"""
@@ -68,7 +68,7 @@ def jacket(w,h,mat='leather'):
     v=h.v; arm=h.fam('LeftArm')+h.fam('RightArm')+h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand'); y=v[:,1]; x=np.abs(v[:,0]); z=v[:,2]
     along=np.full(len(v),-1.)
     for sd in ('Left','Right'): a,b=h.T[sd+'ForeArm'],h.T[sd+'Hand']; t=((v-a)@(b-a))/((b-a)@(b-a)); m=h.fam(sd+'Arm')+h.fam(sd+'ForeArm')+h.fam(sd+'Hand')>.5; along=np.where(m,t,along)
-    hem=(y-1.150)+ss(arm,.25,.6)*1.; cuff=(.90-along)*.2; o=np.interp(y,[1.14,1.22,1.30,1.36,1.42],[.078,.088,.092,.082,.060]); front=(x-o)+ss(-z+.045,0,.03)*1.*(1-ss(arm,.5,.8)*0)+ss(arm,.3,.7)*1.; nk=np.maximum(1.428-y,np.hypot(v[:,0],z+.012)-.072); phi=np.minimum(np.minimum(hem,cuff),np.minimum(front,nk)); phi=np.where(h.w('Head')>.3,-1.,phi)
+    hem=(y-1.150)+ss(arm,.25,.6)*1.; cuff=(.90-along)*.2; o=np.interp(y,[1.14,1.22,1.30,1.36,1.40,1.43],[.078,.088,.092,.084,.076,.084]); front=(x-o)+ss(-z+.020,0,.03)*1.+ss(arm,.3,.7)*1.; nk=np.maximum(1.428-y,np.hypot(v[:,0],z+.012)-.072); phi=np.minimum(np.minimum(hem,cuff),smin(front,nk,.012)); phi=np.where(h.w('Head')>.3,-1.,phi)
     def folds(v):
         f=np.zeros(len(v))
         for sd in ('Left','Right'):
@@ -77,19 +77,23 @@ def jacket(w,h,mat='leather'):
                 d=b-a; t=((v-a)@d)/(d@d); u=np.cross(d/np.linalg.norm(d),[0,0,1.]); q=v-a-np.outer(t,d); an=np.arctan2(q@u,q@np.array([0,0,1.])); near=np.linalg.norm(q,axis=1)<.09; f+=np.where(near,.0030*np.sin(t*46*np.linalg.norm(d)/.22+1.7*np.sin(an+.6))*np.exp(-((t-c)/wd)**2),0)
         return f
     P,N_,E=w.shell('jacket',phi,.0095+.003*(1-ss(arm,.3,.6)),mat,smooth=9,bump=folds,rim=.005,edge=.02,only=['Spine*','LeftShoulder','RightShoulder','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','Neck','Hips'])
-    # silver down both front edges, a collar laid back from them
+    # silver down both front edges, and a small collar standing round her neck
     for c in chainup(E):
         c=np.array(c); q=P[c]; 
         if len(c)<20: continue
-        fr=(np.abs(q[:,0])<.115)&(q[:,2]>.0)&(q[:,1]>1.155)&(q[:,1]<1.42)
+        up_=np.where((q[:,1]>1.400)&(np.hypot(q[:,0],q[:,2]+.012)<.115))[0]
+        if len(up_)>12: stand(w,q[up_[0]:up_[-1]+1],mat)
+        fr=(np.abs(q[:,0])<.14)&(q[:,2]>-.01)&(q[:,1]>1.158)&(q[:,1]<1.402)
         for sg in (1,-1):
             i=np.where(fr&(np.sign(q[:,0])==sg))[0]
             if len(i)<8: continue
             g=q[i]; o=np.argsort(g[:,1]); g=g[o]; nn=N_[c[i]][o]; k=np.linspace(0,len(g)-1,40); L=np.column_stack([np.interp(k,np.arange(len(g)),g[:,j]) for j in range(3)]); L=np.stack([gaussian_filter1d(L[:,j],2.5,mode='nearest') for j in range(3)],1); F=np.column_stack([np.interp(k,np.arange(len(g)),nn[:,j]) for j in range(3)]); F/=np.linalg.norm(F,axis=1,keepdims=True)
             w.ribbon(f'edge{"L" if sg>0 else "R"}',L+F*.0012,F,.0042,'silver',.0015,only=SK+['Neck'])
-            lapel(w,L,F,sg,mat)
-def lapel(w,L,F,sg,mat):
-    t=np.linspace(0,1,len(L)); wd=np.interp(t,[0,.10,.50,.74,.78,.84,1.],[.002,.012,.040,.058,.034,.050,.036]); out=np.tile([sg*1.,.10,-.25],(len(L),1)); out-=F*(out*F).sum(1,keepdims=True); out/=np.linalg.norm(out,axis=1,keepdims=True); s_=np.linspace(0,1,7); P=np.stack([L+out*(wd*q)[:,None]+F*(.0030+.0070*np.sin(q*np.pi*.8)+.0015*q)[None if False else ...,None] if np.ndim(q) else L+out*(wd*q)[:,None]+F*(.0030+.0070*np.sin(q*np.pi*.8)) for q in s_],1); P=w.clear(P,.013,passes=2); g=P if sg>0 else P[:,::-1]; w.sheet(f'lapel{"L" if sg>0 else "R"}',g.transpose(1,0,2) if False else g,mat,np.stack([np.broadcast_to(s_*.05,(len(L),7)),np.broadcast_to(t[:,None]*.3,(len(L),7))],-1),rim=(False,False),wrap=False,only=SK+['Neck'])
+def smin(a,b,k): m=np.minimum(a,b); return m-k*np.log(np.exp(-(a-m)/k)+np.exp(-(b-m)/k))
+def stand(w,L,mat,high=.021):
+    """a small collar standing up from a neckline (a line round her neck, one front corner to the other)"""
+    n=72; k=np.linspace(0,len(L)-1,n); L=np.column_stack([np.interp(k,np.arange(len(L)),L[:,j]) for j in range(3)]); L=np.stack([gaussian_filter1d(L[:,j],2.2,mode='nearest') for j in range(3)],1); o=L-[0,0,-.012]; o[:,1]=0; o/=np.linalg.norm(o,axis=1,keepdims=True); t=np.linspace(0,1,n); h=high*np.minimum(1,np.sin(np.clip(np.minimum(t,1-t)/.10,0,1)*np.pi/2)*1.); q=np.linspace(0,1,6)[:,None,None]
+    P=(L-[0,.004,0]+o*.0015)[None]+(np.array([0,1.,0])[None,None]*q*(h[None,:,None]+.004))+o[None]*(.0050*np.sin(q*np.pi*.5)-.0035*q*q); w.sheet('stand',P[::-1],mat,np.stack([np.broadcast_to(t[None]*.36,(6,n)),np.broadcast_to(1-q[...,0]*.02,(6,n))],-1),rim=(True,False),thick=.0034,wrap=False,only=['Spine2','LeftShoulder','RightShoulder','Neck'],blur=(1.,4.))
 def qipao():
     """旗袍：正红提花缎，立领，胸口水滴镂空，无袖，两边开叉到大腿，金色滚边和盘扣；金色高跟鞋"""
     h,w,T,yc,U=start('qipao'); v=h.v; y=v[:,1]; x=np.abs(v[:,0]); z=v[:,2]; arm=h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')
@@ -98,11 +102,12 @@ def qipao():
     P,N_,E=w.shell('dress',phi,.0036,'brocade:b01020',smooth=5,edge=.012,only=SK+['Neck','LeftArm','RightArm'])
     for i,c in enumerate(chainup(E)):
         c=np.array(c); q=P[c]
-        if len(c)<14 or q[:,1].max()<1.0: continue
+        # (not round her neck: the collar stands there)
+        if len(c)<14 or q[:,1].max()<1.0 or q[:,1].min()>1.39: continue
         cl=np.linalg.norm(q[0]-q[-1])<.02; k=np.linspace(0,len(c)-1,max(24,len(c)//1)); L=np.column_stack([np.interp(k,np.arange(len(c)),q[:,j]) for j in range(3)]); m='wrap' if cl else 'nearest'; L=np.stack([gaussian_filter1d(L[:,j],1.6,mode=m) for j in range(3)],1); F=np.column_stack([np.interp(k,np.arange(len(c)),N_[c][:,j]) for j in range(3)]); w.ribbon(f'pipe{i}',L+F*.0008,F,.0044,'gold',.0018,only=SK+['Neck','LeftArm','RightArm'])
     # her collar
-    nf=(h.w('Neck','Head','Spine2')>.5)&h.on&(y>1.36)&(y<1.56)&(x<.12); N2=Tube(h,h.t[nf[h.t].all(1)],[[0,1.505,.004],[0,1.47,-.003],[0,1.43,-.008],[0,1.40,-.006]],na=120,step=.003); a=np.linspace(.055,2*np.pi-.055,97); yt=1.476+.004*np.cos(a); yb=1.436-.004*np.cos(a); t=np.linspace(0,1,9)[:,None]; Y=yt[None]*(1-t)+yb[None]*t; u=np.interp(-Y,-N2.C[:,1],N2.u); C_=N2.at(u,np.broadcast_to(a,Y.shape),.0052); w.sheet('collar',C_,'brocade:b01020',np.stack([np.broadcast_to(a*.06,Y.shape),Y],-1),wrap=False,only=['Neck','Spine2']); 
-    for nme,j in (('ctop',0),('cbot',-1)): L=C_[j]; F=L-N2.at(u[j],a,-.02); w.ribbon(nme,L,F,.0042,'gold',.0016,only=['Neck','Spine2'])
+    nf=(h.w('Neck','Head','Spine2')>.5)&h.on&(y>1.36)&(y<1.56)&(x<.12); N2=Tube(h,h.t[nf[h.t].all(1)],[[0,1.505,.004],[0,1.47,-.003],[0,1.43,-.008],[0,1.40,-.006]],na=120,step=.003,even=(4.,6.)); a=np.linspace(.055,2*np.pi-.055,97); yt=1.476+.004*np.cos(a); yb=1.436-.004*np.cos(a); t=np.linspace(0,1,9)[:,None]; Y=yt[None]*(1-t)+yb[None]*t; u=np.interp(-Y,-N2.C[:,1],N2.u); C_=N2.at(u,np.broadcast_to(a,Y.shape),.0056+.0034*np.broadcast_to(t,Y.shape)); w.sheet('collar',C_,'brocade:b01020',np.stack([np.broadcast_to(a*.06,Y.shape),Y],-1),wrap=False,only=['Neck','Spine2']); 
+    L=C_[0]; F=L-N2.at(u[0],a,-.02); w.ribbon('ctop',L,F,.0042,'gold',.0016,only=['Neck','Spine2'])
     # frog buttons down from it
     for i,(yy) in enumerate((1.452,1.405)):
         c0=N2.at(np.interp(-yy,-N2.C[:,1],N2.u),0.,.0075) if yy>1.43 else np.array([0,yy,h.v[(np.abs(h.v[:,0])<.012)&(np.abs(y-yy)<.01)&h.on][:,2].max()+.006]); 
