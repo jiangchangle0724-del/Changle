@@ -10,7 +10,7 @@
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
 //   anything else              → the game's files (dist/client/hide)
 //
-// Each room is one Durable Object, the nearest of a handful (nearest.ts). While a round is on it moves the crowd 20 times
+// Each room is one Durable Object, the nearest of a dozen (nearest.ts). While a round is on it moves the crowd 20 times
 // a second in memory and sends every screen the new frame, and a punch has a step and a frame of its own
 // as it begins and as it lands (`plan`); it stores the room only when something worth keeping
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
@@ -43,23 +43,21 @@ interface Attachment {
  * Where the rooms live. A Durable Object stays for good where it was first asked for, and the 9,000 codes
  * come round again: a room whose code a test in another part of the world had tried first was 60 ms further
  * from everyone here (2026-12-22: one code answered in 38 ms, the next in 100). So a new room is the nearest
- * of a handful to whoever opens it (nearest.ts), and its codes have new names (`near:`), to leave the old
+ * of a dozen to whoever opens it (nearest.ts), and its codes have new names (`near:`), to leave the old
  * places behind. A code nobody has used is asked for in the west of North America, where most of us are,
  * unless `beside` whoever's asking.
  */
 const roomOf = (env: Env, code: string, beside = false) => env.ROOMS.get(env.ROOMS.idFromName(`near:${code}`), beside ? undefined : { locationHint: "wnam" });
-/** the codes a new room is offered at a time (half of them beside whoever opens it), and an answer this quick is as near as it gets: no second handful */
-const HANDFUL = 6;
-const CLOSE_MS = 12;
-const HANDFULS_MOST = 7;
-async function freeRooms(env: Env) {
-  const found: Found<ReturnType<typeof roomOf>>[] = [];
-  for (let handful = 1; handful <= HANDFULS_MOST; handful++) {
-    const codes = Array.from({ length: HANDFUL }, roomCode);
-    found.push(...(await nearest(codes.map((code, index) => ({ code, room: roomOf(env, code, index % 2 === 0) })))));
-    if (found.length && (handful > 1 || found[0].away <= CLOSE_MS)) break;
+/** the codes a new room is offered (every third beside whoever opens it), again if none of them is free */
+const DOZEN = 12;
+const DOZENS_MOST = 4;
+async function freeRooms(env: Env): Promise<Found<ReturnType<typeof roomOf>>[]> {
+  for (let dozen = 0; dozen < DOZENS_MOST; dozen++) {
+    const codes = Array.from({ length: DOZEN }, roomCode);
+    const found = await nearest(codes.map((code, index) => ({ code, room: roomOf(env, code, index % 3 === 0) })));
+    if (found.length) return found;
   }
-  return found.sort((a, b) => a.away - b.away);
+  return [];
 }
 /** The room someone comes to: that one, or one opened before the names changed, where it is (they're all gone three hours after 2026-12-23: then this can go). */
 async function roomWith(env: Env, code: string) {
