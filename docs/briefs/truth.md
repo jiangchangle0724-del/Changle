@@ -25,7 +25,8 @@
   - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
-- 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（照片、颜色、戴什么 `wearOf`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
+- 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（画一个人用 `Sits`：自己的公仔、照片，都没有就是团子；颜色、戴什么 `wearOf`；公仔有多高 `useRises`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
+- 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
@@ -37,6 +38,7 @@
 - `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
 - `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、416 张题在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/truthDare.ts` 要先重开 Vite 再跑
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
+- `truth_check.py toys`：联机时自己的公仔（三个编的公仔，`tests/fixtures/seats`，在脚本里给座位换上；还有一个图下不来的，变回团子）：每块屏都在、头朝着瓶子、被指到和欢呼、题卡边上、存图（给朋友的是公仔，给陌生人的是团子）、点名、手机走了就睡着
 - `truth_check.py pictures`：存图那一段（二维码读回来、两种版本、照片、微信里长按、七种屏幕、联机三部手机；装了 OpenCV 才读二维码）
 - 别的脚本要玩这个游戏，用 `site/scripts/truth_play.py`（转、等停下、选牌、答完、认罚、瓶子指着第几个座位）；画面改了只改这一个文件
 - `keyboard_check.py`（只用键盘走一轮）、`dare_timer_check.py`（倒计时）、`net_test.py truth`、`watch_test.py zh truth`、`watch_players_check.py truth`
