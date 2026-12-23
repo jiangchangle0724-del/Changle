@@ -9,7 +9,7 @@
  * point of it is that nobody does any more.
  */
 import type { Lang } from "../i18n";
-import { expensesOf, spent, type Ledger, type Settlement } from "./core";
+import { alongside, expensesOf, spent, type Ledger, type Settlement } from "./core";
 import { dayName, money } from "./format";
 import { spentOn } from "./lines";
 import { facesOf, grainOf, SITE, type PictureFace } from "./picture";
@@ -47,7 +47,8 @@ export function momentOf(l: Ledger, plan: Settlement, lang: Lang, thisYear: numb
   const first = days[0];
   const last = days.at(-1);
   const day = (d: string) => dayName(d, lang, thisYear);
-  const transfers = plan.steps.length;
+  // (one paid another way than the plan said counts too)
+  const transfers = plan.steps.length + alongside(l, plan).length;
   const lines = [
     say(lang, "momentSpent", { amount: money(spent(l), l.currency, lang) }),
     expenses.length === 1 ? say(lang, "momentPeopleOne", { n: l.members.length }) : say(lang, "momentPeople", { n: l.members.length, count: expenses.length }),

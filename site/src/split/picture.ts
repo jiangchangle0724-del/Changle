@@ -15,7 +15,7 @@
  * transfer marked as paid since doesn't make it out of date: what it says to pay is still right.
  */
 import type { Lang } from "../i18n";
-import type { Ledger, Settlement } from "./core";
+import { alongside, type Ledger, type Settlement } from "./core";
 import { money } from "./format";
 import { nameFor, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
@@ -96,16 +96,18 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
   const faces = new Map(facesOf(l, lang).map(({ id, ...face }) => [id, face]));
   const face = (id: string): PictureFace => faces.get(id) ?? { name: say(lang, "someone"), mark: markOf(say(lang, "someone")), tone: 0 };
   const summary = summaryLines(l, undefined, lang);
+  // (whoever has paid stays on it, whether or not what they paid was one of the plan's own: Steve, 2026-12-22)
+  const steps = [...plan.steps, ...alongside(l, plan).map((t) => ({ from: t.from, to: t.to, amount: t.amount, paid: t.id }))];
   const asOf = say(lang, "pictureAsOf", { when: dayText(at, lang) });
   const scan = say(lang, "posterScan");
   return {
     mark: `${W.name.zh} · ${W.name.en}`,
     name: l.name,
     world: worldOf(l),
-    head: plan.clear ? say(lang, "allSquare") : plan.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: plan.steps.length }),
+    head: plan.clear ? say(lang, "allSquare") : steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: steps.length }),
     clear: plan.clear,
     grain: grainOf(l),
-    rows: plan.steps.map((s) => ({
+    rows: steps.map((s) => ({
       from: face(s.from),
       to: face(s.to),
       amount: money(s.amount, l.currency, lang),

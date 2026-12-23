@@ -28,7 +28,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
-import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger } from "./core";
+import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
 import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
@@ -37,8 +37,9 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
+import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
@@ -159,6 +160,9 @@ export function LedgerPage({ id }: { id: string }) {
   const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
   useEffect(() => doneStarting(id), [id]);
   const [people, setPeople] = useState(false);
+  /** a payment open (已转), from its row in the list */
+  const [paid, setPaid] = useState<string | null>(null);
+  const takeBack = useTakeBack(id, lang);
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);
@@ -436,6 +440,8 @@ export function LedgerPage({ id }: { id: string }) {
             onOpen={locked ? undefined : openRow}
             onAgain={locked ? undefined : (again) => openEntry(null, undefined, again)}
             onDelete={locked ? undefined : deleteRow}
+            onPaid={locked ? undefined : setPaid}
+            onUndoPaid={locked ? undefined : takeBack}
             query={query}
             onSearch={searching || query ? undefined : openSearch}
           />
@@ -538,6 +544,7 @@ export function LedgerPage({ id }: { id: string }) {
         lang={lang}
       />
       <WorldSheet open={worlds} onClose={() => setWorlds(false)} ledger={ledger} lang={lang} />
+      <PaidSheet ledger={ledger} id={paid} me={me} lang={lang} mayChange={!locked} onClose={() => setPaid(null)} />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -963,6 +970,8 @@ export function ExpenseList({
   onOpen,
   onAgain,
   onDelete,
+  onPaid,
+  onUndoPaid,
   query = "",
   onSearch,
 }: {
@@ -978,6 +987,9 @@ export function ExpenseList({
   /** a row slid aside: 再记一笔 (a new expense like it) and 删除 behind it (SwipeRow.tsx); without them, rows don't slide */
   onAgain?: (id: string) => void;
   onDelete?: (id: string) => void;
+  /** a payment's row opened (已转, Paid.tsx), or slid aside and taken back */
+  onPaid?: (id: string) => void;
+  onUndoPaid?: (id: string) => void;
   /** what 搜索账目 holds: only the expenses it finds are listed (search.ts) */
   query?: string;
   /** opens 搜索账目: a glass beside the first day, once there is enough to search */
@@ -1031,14 +1043,17 @@ export function ExpenseList({
               // the landing is over when the wash of light on the row has faded (split.css): the mark comes off, so the row never lands twice
               <li key={e.id} id={landed.includes(e.id) ? `split-e-${e.id}` : undefined} className={landed.includes(e.id) ? "is-landing" : undefined} onAnimationEnd={e.id === last ? (ev) => ev.animationName === "split-lit" && onLanded?.() : undefined}>
                 {e.kind === "transfer" ? (
-                  <div className="split-row is-still">
-                    <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
-                    <span className="split-row-text">
-                      <strong>{say(lang, "rowTransfer", { from: nameFor(ledger, e.from, me, lang), to: e.to === me ? say(lang, "youInList") : nameFor(ledger, e.to, me, lang) })}</strong>
-                      <span>{say(lang, "paid")}</span>
-                    </span>
-                    <RowValue e={e} ledger={ledger} me={me} lang={lang} />
-                  </div>
+                  onPaid && onUndoPaid ? (
+                    <SwipeRow what={transferLine(ledger, e, me, lang)} lang={lang} reset={`${query}|${kept.size}`} undo onDelete={() => onUndoPaid(e.id)}>
+                      <button type="button" className="split-row" onClick={() => onPaid(e.id)}>
+                        <PaymentRow e={e} ledger={ledger} me={me} lang={lang} />
+                      </button>
+                    </SwipeRow>
+                  ) : (
+                    <div className="split-row is-still">
+                      <PaymentRow e={e} ledger={ledger} me={me} lang={lang} />
+                    </div>
+                  )
                 ) : onOpen && onAgain && onDelete ? (
                   <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
@@ -1059,6 +1074,20 @@ export function ExpenseList({
           </ul>
         </section>
       ))}
+    </>
+  );
+}
+
+/** A payment, as its row in the list says it. */
+function PaymentRow({ e, ledger, me, lang }: { e: Transfer; ledger: Ledger; me: string | undefined; lang: Lang }) {
+  return (
+    <>
+      <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
+      <span className="split-row-text">
+        <strong>{transferLine(ledger, e, me, lang)}</strong>
+        <span>{say(lang, "paid")}</span>
+      </span>
+      <RowValue e={e} ledger={ledger} me={me} lang={lang} />
     </>
   );
 }
