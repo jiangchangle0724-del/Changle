@@ -261,6 +261,7 @@
 
 ## 交给别的对话
 
+- 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。
 - 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
 - 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。
 - 给 平台 · 首页与上线（2026-12-22）：年夜饭页 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）里没有一起跳，可它有五首新年舞（恭喜发财、好运来、拜新年、欢乐中国年、Celebration），一台手机就能跳，适合全家。加不加、放第几个你们定（现在 6 个正好两排）。

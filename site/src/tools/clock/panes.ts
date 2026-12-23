@@ -2,16 +2,19 @@
  * The windows on the page: a canvas each, drawn again as the time moves. Only the ones in sight are
  * drawn; on a phone that can't keep up while a finger drags, they go a little coarser until it rests.
  */
+import type { Fall, Sky } from "../../shared/sky";
 import { offsetAt, type City } from "../tz";
+import { dress } from "./fall";
 import { paintWindow, viewOf } from "./paint";
 
-type Pane = { canvas: HTMLCanvasElement; city: City; w: number; h: number; seen: boolean; /** there are fireworks over it */ lit: boolean; /** it has another size since it was drawn */ stale: boolean };
+type Pane = { canvas: HTMLCanvasElement; /** what comes down over it, a layer of its own */ air: HTMLElement | null; fall: Fall; city: City; w: number; h: number; seen: boolean; /** there are fireworks over it */ lit: boolean; /** it has another size since it was drawn */ stale: boolean };
 /** thirty pictures a second are plenty for fireworks */
 const BEAT = 1000 / 31;
 
 export class Panes {
   private panes = new Map<HTMLCanvasElement, Pane>();
   private ms = Date.now();
+  private skies: Record<string, Sky> = {};
   private coarse = false;
   private slow = 0;
   private last = 0;
@@ -42,6 +45,7 @@ export class Panes {
         if (!p) continue;
         const was = p.seen;
         p.seen = e.isIntersecting;
+        if (p.air) p.air.hidden = !p.seen;
         if (p.seen && !was) this.draw(p);
       }
     },
@@ -52,9 +56,9 @@ export class Panes {
   constructor(private calm: () => boolean) {}
 
   /** Take a window on; gives back how to let it go. */
-  add(canvas: HTMLCanvasElement, city: City) {
+  add(canvas: HTMLCanvasElement, air: HTMLElement | null, city: City) {
     const box = canvas.getBoundingClientRect();
-    const p: Pane = { canvas, city, w: box.width, h: box.height, seen: true, lit: false, stale: false };
+    const p: Pane = { canvas, air, fall: "", city, w: box.width, h: box.height, seen: true, lit: false, stale: false };
     this.panes.set(canvas, p);
     this.sizes.observe(canvas);
     this.sight.observe(canvas);
@@ -64,6 +68,12 @@ export class Panes {
       this.sizes.unobserve(canvas);
       this.sight.unobserve(canvas);
     };
+  }
+
+  /** The forecasts have come, or changed. */
+  weather(skies: Record<string, Sky>) {
+    this.skies = skies;
+    for (const p of this.panes.values()) this.draw(p);
   }
 
   paint(ms: number, moving = false) {
@@ -92,10 +102,12 @@ export class Panes {
     const ctx = p.canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     ctx.setTransform(w / p.w, 0, 0, h / p.h, 0, 0);
-    const view = viewOf(p.city, this.ms, offsetAt(p.city.tz, this.ms));
+    const view = viewOf(p.city, this.ms, offsetAt(p.city.tz, this.ms), this.skies[p.city.id]);
+    const fall = view.weather && view.weather.sure > 0.5 ? view.weather.fall : "";
+    if (p.air && fall !== p.fall) dress(p.air, (p.fall = fall));
     p.lit = !!view.feast;
     if (!p.lit || this.calm()) return paintWindow(ctx, p.w, p.h, view);
-    paintWindow(ctx, p.w, p.h, view, performance.now() / 1000);
+    paintWindow(ctx, p.w, p.h, view, { beat: performance.now() / 1000 });
     this.party ||= requestAnimationFrame(this.revel);
   }
 
