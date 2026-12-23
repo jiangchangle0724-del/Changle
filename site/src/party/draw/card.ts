@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import type { T } from "../../i18n";
+import { oops } from "../../lib/oops";
 import { paintLines } from "./ink";
 import { streetWorks } from "./neon/ahead";
 import { posterPlan, type Plan } from "./neon/plan";
@@ -92,7 +93,9 @@ async function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, nigh
     await breath();
     night.putImageData(all, 0, 0);
     return true;
-  } catch {
+  } catch (e) {
+    // (a phone that took its graphics back in the middle is no fault of ours)
+    if (!s?.gone) oops("error", e);
     return false;
   } finally {
     s?.destroy();

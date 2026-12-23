@@ -369,8 +369,9 @@ const scenes = [
   { name: "limbo-video", path: "/g/limbo/play", players: 3, steps: [["wait", 10]], drive: "limbo", seconds: 330 },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
-  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
+  // (the lap last: a Mac that has only just started is too slow for it)
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
+  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
   // 大厅 from a game under way: the tally it opens, the same from the phone's back, and that twice is the hall. In
