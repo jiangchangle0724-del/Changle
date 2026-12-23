@@ -136,6 +136,9 @@ test("a cake, from what someone has in mind to their hands: asked with a picture
   await expect(stage(buyer)).toHaveText("说定了");
   await expect(buyer.locator(".made-pay")).toContainText("订金 $49.00，现在付给店家");
   await expect(buyer.getByText("pay@example.com").first()).toBeVisible();
+  // (T110) where to come for it, and the day on the phone's calendar
+  await expect(buyer.getByRole("link", { name: "怎么去" })).toHaveAttribute("href", /query=123%20Example%20St%2C%20Burnaby$/);
+  await expect(buyer.getByRole("link", { name: "加到日历" })).toHaveAttribute("href", /pickup\.ics\?day=\d{4}-\d{2}-\d{2}&how=pickup/);
 
   await shop.reload();
   await expect(stage(shop)).toHaveText("说定了，可以做了");

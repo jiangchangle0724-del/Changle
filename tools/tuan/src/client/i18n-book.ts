@@ -77,7 +77,6 @@ export const BOOK_STRINGS = {
   bkNow: { zh: "时间到了，快进去吧", en: "It's time. Go on in" },
   bkShow: { zh: "到店报名字，或出示这个码", en: "Give your name there, or show this code" },
   bkCode: { zh: "预约码", en: "Booking code" },
-  bkWay: { zh: "怎么去", en: "Directions" },
   bkMove: { zh: "改时间", en: "Change the time" },
   bkCancel: { zh: "取消预约", en: "Cancel it" },
   bkCancelAsk: { zh: "取消这个预约？", en: "Cancel this booking?" },

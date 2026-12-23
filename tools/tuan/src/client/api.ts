@@ -715,6 +715,9 @@ export const setGoodsPush = (input: PushInput & { goods: { offerId: string; item
 export const setShopsPush = (input: PushInput & { shops: string[] }): Promise<PushState> => ask("/shops/push", { method: "POST", body: input });
 /** 加到日历: a group buy's opening as a calendar file, in this language (the phone's calendar takes it from the link). */
 export const opensIcsUrl = (offerId: string, lang: string): string => `${BASE}/api/offers/${offerId}/opens.ics?lang=${lang}`;
+/** 加到日历 (T110): when something's to be picked up at a shop (or brought), or the day it's made for; `point`: which of its places. */
+export const pickupIcsUrl = (slug: string, when: { at: number; end: number } | { day: string }, how: "pickup" | "delivery", point: string, lang: string): string =>
+  `${BASE}/api/shops/${slug}/pickup.ics?${"day" in when ? `day=${when.day}` : `at=${when.at}&end=${when.end}`}&how=${how}${point ? `&point=${encodeURIComponent(point)}` : ""}&lang=${lang}`;
 /** 开团提醒我: this phone is told when a group buy put up ahead opens, or not any more (off: it wasn't kept, having opened meanwhile). */
 export const setOpensPush = (offerId: string, input: PushInput): Promise<PushState> => ask(`/offers/${offerId}/push`, { method: "POST", body: input });
 /** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */

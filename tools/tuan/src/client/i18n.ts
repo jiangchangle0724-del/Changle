@@ -159,6 +159,7 @@ const STRINGS = {
   opensLine: { zh: "还没开始接单，可以先看看商品和价格。到点这一页会自己打开。", en: "Not taking orders yet. Have a look at the goods and prices. This page opens by itself at that time." },
   opensWechat: { zh: "还没开始接单。想要开团提醒：点右上角的「…」，选「在浏览器打开」。", en: "Not taking orders yet. For a reminder, tap ··· at the top right and choose Open in Browser." },
   opensRemind: { zh: "开团提醒我", en: "Remind me" },
+  directions: { zh: "怎么去", en: "Directions" },
   opensCalendar: { zh: "加到日历", en: "Add to calendar" },
   opensNowSaid: { zh: "开团了，可以下单了。", en: "It's open. You can order now." },
   homeSoon: { zh: "即将开团", en: "Opening soon" },

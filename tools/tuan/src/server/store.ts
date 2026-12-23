@@ -182,6 +182,10 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   };
 }
 
+/** The address of one of a shop's pickup points ("": none, or not its). */
+export async function pointAddress(db: D1Database, shopId: string, point: string): Promise<string> {
+  return text((await db.prepare("SELECT p.address FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE p.id = ? AND f.shop_id = ?").bind(point, shopId).first<Row>())?.address);
+}
 const POINTS_SQL = "SELECT id, name, address, hours, area FROM pickup_points WHERE offer_id = ? ORDER BY pos";
 const RULES_SQL = "SELECT id, kind, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos";
 const pointOf = (r: Row): PickupPoint => ({ ...(r.area ? { area: text(r.area) } : {}), id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) });

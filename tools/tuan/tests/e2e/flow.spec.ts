@@ -962,6 +962,10 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await expect(page).toHaveURL(ORDER_URL);
   await expect(page.locator(".order-time")).toHaveText("23:00–00:00");
   await expect(page.locator(".ticket-day")).toContainText(when.split(" ")[0]);
+  // (T110) its time for the phone's calendar; where to come is a word and no address, so there's no map to open
+  const calendar = page.getByRole("link", { name: "加到日历" });
+  expect(await (await request.get((await calendar.getAttribute("href"))!)).text()).toContain("SUMMARY:取货 · ");
+  await expect(page.getByRole("link", { name: "怎么去" })).toHaveCount(0);
   const { orders } = await sheets(request, booked);
   expect(orders[0].slotEnd! - orders[0].slotAt!).toBe(3_600_000);
 

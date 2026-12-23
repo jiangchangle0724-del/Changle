@@ -5218,6 +5218,21 @@ describe("手机推送", () => {
     expect((await read("zzzz9999")).status).toBe(404);
   });
 
+  it("加到日历 (T110): when something's to be picked up at a shop, with the address of that shop's own place", async () => {
+    const at = await start({ points: [{ name: "本拿比", address: "123 Example St, Burnaby", hours: "" }] });
+    const other = await start();
+    const { points } = await page(at);
+    const read = async (query: string, slug = at.slug) => worker.fetch(new Request(`https://changle.ca/tuan/api/shops/${slug}/pickup.ics?${query}`, { headers: { "cf-connecting-ip": network } }), env);
+    const from = Math.ceil(Date.now() / HOUR) * HOUR + DAY;
+    const file = await read(`at=${from}&end=${from + HOUR}&how=pickup&point=${points[0].id}`);
+    expect([file.status, file.headers.get("content-type")]).toEqual([200, "text/calendar; charset=utf-8"]);
+    expect((await file.text()).replace(/\r\n /g, "")).toContain("LOCATION:123 Example St\\, Burnaby");
+    // (another shop's place isn't this one's; a day; and nothing that isn't a time)
+    expect(await (await read(`at=${from}&end=${from + HOUR}&point=${points[0].id}`, other.slug)).text()).not.toContain("LOCATION");
+    expect(await (await read(`day=${new Date(from).toISOString().slice(0, 10)}&lang=en`)).text()).toContain("SUMMARY:Pick up · ");
+    for (const query of ["", "at=1&end=2", `at=${from}&end=${from}`, "day=2020-01-01", "day=soon"]) expect((await read(query)).status, query).toBe(404);
+  });
+
   it("上新提醒: a kept shop's group buy put up ahead is said as coming, with when it opens; its news says so too", async () => {
     const lead = { session: SESSION.leader };
     const at = await start();

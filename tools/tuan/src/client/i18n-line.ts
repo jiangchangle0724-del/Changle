@@ -48,7 +48,6 @@ export const LINE_STRINGS = {
   lnKeep: { zh: "开着温村好物的任意一页，到你了就会响。手机锁屏了不会响，隔一会儿看一眼。", en: "Keep any page of Van Finds open, and it rings when it's your turn. It can't while your phone is locked, so look in now and then." },
   lnPush: { zh: "到我了通知我", en: "Tell me when it's my turn" },
   lnBrowse: { zh: "先去逛逛", en: "Look around" },
-  lnWay: { zh: "怎么去", en: "Directions" },
   lnLeave: { zh: "不等了", en: "Leave the line" },
   lnLeaveAsk: { zh: "真的不等了？", en: "Leave the line?" },
   lnLeaveBody: { zh: "你的位置会让给后面的人。想再等，要重新取号。", en: "Your place goes to whoever is next. To wait again, you'd need a new number." },

@@ -18,7 +18,7 @@ import { plainDollars } from "../../engine/money";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, savedMe, saveMe } from "../api";
+import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, pickupIcsUrl, savedMe, saveMe } from "../api";
 import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, reviewCustom, sendCustomPhoto, sendCustomShot, writeCustom, type CustomInput } from "../api-custom";
 import { came } from "../came";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
@@ -34,7 +34,7 @@ import { PrivatePicture } from "./PrivatePicture";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { QrCode, Stamp, TicketHead } from "./Ticket";
+import { QrCode, Stamp, TicketHead, ThereAndThen } from "./Ticket";
 
 /** A step of the sheet: its number, or a tick once it's done (as checkout's). */
 function Step({ id, done, children }: { id: string; done: boolean; children: string }) {
@@ -805,6 +805,8 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         </div>
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
+        {/* (T110: agreed, and still to come: where, and which day) */}
+        {coming && <ThereAndThen address={custom.how === "pickup" ? page.place : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
         {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}

@@ -7,11 +7,12 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { MineCard, OrderPage } from "../../api";
 import { BASE } from "../../base";
+import { isAddress, mapUrl } from "../../engine/place";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
-import { dayText, pickupStage, slotDayWords, t } from "../i18n";
-import { brandStyle, Copyable, IconNext, IconPin, initial, Lines, money } from "./common";
+import { dayText, inWeChat, pickupStage, slotDayWords, t } from "../i18n";
+import { brandStyle, Copyable, IconCalendar, IconNext, IconPin, initial, Lines, money } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -113,6 +114,32 @@ export function Ticket({ page, fresh, children }: { page: OrderPage; fresh: bool
           {gone && <Stamp word={t("statusCancelled")} bad />}
         </div>
       </section>
+    </div>
+  );
+}
+
+/**
+ * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
+ * phone's calendar (WeChat's own browser can't take a calendar file). Neither: nothing.
+ */
+export function ThereAndThen({ address, ics }: { address: string; ics: string | null }) {
+  const there = isAddress(address);
+  const then = ics !== null && !inWeChat();
+  if (!there && !then) return null;
+  return (
+    <div class="book-acts">
+      {then && (
+        <a class="btn btn-quiet" href={ics}>
+          <IconCalendar />
+          {t("opensCalendar")}
+        </a>
+      )}
+      {there && (
+        <a class="btn btn-quiet" href={mapUrl(address)} target="_blank" rel="noopener noreferrer">
+          <IconPin size={18} />
+          {t("directions")}
+        </a>
+      )}
     </div>
   );
 }

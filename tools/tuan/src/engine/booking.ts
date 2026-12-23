@@ -10,7 +10,7 @@
 // the evening before. Pure rules: the server keeps the plan with its shop and the bookings in their own
 // table (migrations/0070_bookings.sql, src/server/bookings.ts).
 import { cleanLine, cleanLines } from "./text";
-import { icsFold, icsText, icsTime } from "./opens";
+import { icsOf } from "./ics";
 import { phoneDigits, phoneKey } from "./phone";
 import { clockOf, slotText, weekdayOf } from "./slots";
 import { vancouverDay, vancouverTime } from "./time";
@@ -824,30 +824,18 @@ export const bookingWhen = (one: { at: number; end: number }, lang: "zh" | "en")
 
 /** 加到日历: a booking as a calendar file (RFC 5545), an alert an hour before. It holds nobody's name: what, when, where. */
 export function bookingIcs(event: { slug: string; shop: string; what: string; at: number; end: number; address: string; url: string }, lang: "zh" | "en", now: number): string {
-  const title = `${event.shop} · ${event.what}`;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//changle.ca//Van Finds//EN",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:booking-${event.slug}-${event.at}-${event.end}@changle.ca`,
-    `DTSTAMP:${icsTime(now)}`,
-    `DTSTART:${icsTime(event.at)}`,
-    `DTEND:${icsTime(event.end)}`,
-    `SUMMARY:${icsText(title)}`,
-    ...(event.address ? [`LOCATION:${icsText(event.address)}`] : []),
-    `DESCRIPTION:${icsText(lang === "zh" ? `预约票在「我的」里：${event.url}` : `Your booking is under Me: ${event.url}`)}`,
-    `URL:${event.url}`,
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${icsText(title)}`,
-    "TRIGGER:-PT60M",
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  return `${lines.map(icsFold).join("\r\n")}\r\n`;
+  return icsOf(
+    {
+      uid: `booking-${event.slug}-${event.at}-${event.end}`,
+      title: `${event.shop} · ${event.what}`,
+      when: event,
+      place: event.address,
+      about: lang === "zh" ? `预约票在「我的」里：${event.url}` : `Your booking is under Me: ${event.url}`,
+      url: event.url,
+      alert: 60,
+    },
+    now,
+  );
 }
 
 /** The stretch of time a day's bookings start in: from its start, or the evening before's close, to its own close (or midnight). */

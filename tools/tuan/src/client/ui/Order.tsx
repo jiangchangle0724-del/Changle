@@ -17,8 +17,8 @@ import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
-import { amountOf, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -26,7 +26,7 @@ import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { Ticket } from "./Ticket";
+import { Ticket, ThereAndThen } from "./Ticket";
 import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
@@ -451,6 +451,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* (T110: still to be picked up, or brought at a time: where, and when) */}
+      {!gone && !order.picked && !(order.how === "delivery" && rule?.kind === "post") && (
+        <ThereAndThen address={pickup ? (point?.address ?? "") : ""} ics={order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null} />
+      )}
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       </div>

@@ -15,6 +15,7 @@ import { BASE } from "../../base";
 import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
+import { mapUrl } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
@@ -644,9 +645,9 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
               </a>
             )}
             {page.address && (
-              <a class="btn btn-quiet" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.address)}`} target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-quiet" href={mapUrl(page.address)} target="_blank" rel="noopener noreferrer">
                 <IconPin size={18} />
-                {t("bkWay")}
+                {t("directions")}
               </a>
             )}
           </div>

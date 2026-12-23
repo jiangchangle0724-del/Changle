@@ -25,6 +25,7 @@
 //   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
 //   POST /tuan/api/offers/<id>/push           开团提醒我: tell this phone when a group buy put up ahead opens ({ do, sub, lang }), or not any more (src/engine/opens.ts)
 //   GET  /tuan/api/offers/<id>/opens.ics      加到日历: its opening as a calendar file (?lang=en), while it's still to open
+//   GET  /tuan/api/shops/<slug>/pickup.ics    …and when something's to be picked up there (?at=&end=, or ?day=; ?point=): T110
 //   GET  /tuan/api/offers/<id>/invites/<ref>  拼单: whose link to the group buy this is (kept short), and how many ordered from it
 //   POST /tuan/api/offers/<id>/goods/<item>/questions 商品问答: ask about a good ({ words, asker }); its page's GET says what's answered (?asker=: and this phone's own)
 //   POST /tuan/api/orders/<code>/answers      商品问答: its buyer answers a question about one of its goods (x-tail), once it's in their hands
@@ -120,6 +121,7 @@ import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { DESK_MAX, deskOrder } from "../engine/desk";
+import { pickupIcs } from "../engine/ics";
 import { pulseSince } from "../engine/pulse";
 import { CLERK, RIGHTS, can, lookOrder, maskName, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
@@ -287,6 +289,7 @@ import {
   buyerFactsOf,
   checkPermits,
   permitsToCheck,
+  pointAddress,
   shopFactsOf,
 } from "./store";
 import { lookSlug, tokenOf, whoIs, type Who } from "./who";
@@ -2475,6 +2478,7 @@ async function bookingPush(req: Request, env: Env, code: string, now: number): P
   return found instanceof Response ? found : found.shop.demo ? refuse("demo") : pushSwitch(req, env, "order", bookingRef(found.one.code), now);
 }
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** 加到日历: a time at a shop as a calendar file. The address says only the shop and the time, never whose booking it is. */
 async function bookingCalendar(db: D1Database, url: URL, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
@@ -2489,6 +2493,27 @@ async function bookingCalendar(db: D1Database, url: URL, slug: string, now: numb
   // (the address as the shop wrote it: a map reads it)
   const text = bookingIcs({ slug: shop.slug, shop: say(shop.name), what: say(what), at, end, address: plan.address, url: `https://changle.ca${BASE}/me` }, lang, now);
   return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="booking.ics"', "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
+}
+
+/**
+ * 取货 (T110): when an order's to be picked up (or brought), or the day something made to order is for, as a calendar file.
+ * The address says the shop, the time and which of its places, never whose it is. `point`: a pickup point of one of its
+ * lists; none: where it hands over what it makes to order.
+ */
+async function pickupCalendar(db: D1Database, url: URL, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  const ask = (name: string) => url.searchParams.get(name) ?? "";
+  const [at, end, day, point] = [Number(ask("at")), Number(ask("end")), ask("day"), ask("point")];
+  const when = DAY_RE.test(day) ? { day } : { at, end };
+  const from = "day" in when ? Date.parse(`${day}T12:00:00Z`) : at;
+  if (!shop || shop.status === "pending" || !Number.isSafeInteger(from) || from < now - 2 * 86_400_000 || from > now + 400 * 86_400_000) return refuse("notfound");
+  if (!("day" in when) && (!Number.isSafeInteger(end) || end <= at || end - at > 86_400_000)) return refuse("notfound");
+  const lang = readLang(ask("lang"));
+  const say = await sayer(db, lang, shop.slug, [shop.name]);
+  // (the address as the shop wrote it: a map reads it)
+  const place = point ? await pointAddress(db, shop.id, point) : ((await customPlanOf(db, shop.id))?.address ?? "");
+  const text = pickupIcs({ slug: shop.slug, shop: say(shop.name), how: ask("how") === "delivery" ? "delivery" : "pickup", when, place, url: `https://changle.ca${BASE}/me` }, lang, now);
+  return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="pickup.ics"', "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 }
 
 /** The shop's phones hear of a booking; where none asked to, its people's mail does, once an hour at most. */
@@ -2856,7 +2881,6 @@ async function saveSetup(req: Request, db: D1Database, who: Who, slug: string, n
   return mySetup(db, who, slug, now);
 }
 
-const BOARD_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Who may work a shop's board, as they may its orders; a name and a number only for those who may see its customers. */
 async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights: readonly Right[]; whole: boolean; see: (one: Booking) => Booking } | null> {
@@ -2885,7 +2909,7 @@ async function boardOf(db: D1Database, shop: Shop, member: NonNullable<Awaited<R
   const see = tidyOrderCode(url.searchParams.get("see") ?? "");
   const seen = ORDER_RE.test(see) ? await bookingByCode(db, see) : null;
   const asked = seen && seen.shopId === shop.id ? dayOf(plan, seen.at) : (url.searchParams.get("day") ?? "");
-  const day = BOARD_DAY_RE.test(asked) && days.includes(asked) ? asked : dayNow(plan, now);
+  const day = DAY_RE.test(asked) && days.includes(asked) ? asked : dayNow(plan, now);
   const today = dayNow(plan, now);
   const stretch = stretchOf(plan, day);
   const { from } = stretch;
@@ -4012,6 +4036,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   // 在线预约 (T80)
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking" && get) return seeBook(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking.ics" && get) return bookingCalendar(db, url, b, now);
+  if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "pickup.ics" && get) return pickupCalendar(db, url, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "bookings" && post) return placeBooking(req, env, ctx, b, now);
   // 排队等位 (T85): a number taken, looked at, given up, and the phone told
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "line" && post) return joinLine(req, env, ctx, b, now);
