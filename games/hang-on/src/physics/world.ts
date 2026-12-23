@@ -74,8 +74,8 @@ export interface PadInput {
   gl: boolean;
   /** 右手抓 */
   gr: boolean;
-  /** 偶发动作：召唤、表情、用道具（A9）。 */
-  act?: 'summon' | 'emote' | 'item';
+  /** 偶发动作：召唤、表情、用道具（A9）、自己回检查点（back，暂停那张纸里的键）。 */
+  act?: 'summon' | 'emote' | 'item' | 'back';
 }
 
 export type GripKind = 'terrain' | 'rope' | 'player' | 'prop';
@@ -172,7 +172,7 @@ export interface Player {
   /** 弹簧的冷却（秒），免得一次落地弹好几下。 */
   springCd: number;
   /** 手柄的偶发动作，等下一步处理。 */
-  pendingAct: 'summon' | 'emote' | null;
+  pendingAct: 'summon' | 'emote' | 'back' | null;
   actAt: number;
   /** 比谁先：到终点了（停在终点里，不再动、不会死）。 */
   done: boolean;
@@ -2520,7 +2520,7 @@ export class Sim {
     p.grab[0] = !!input.gl;
     p.grab[1] = !!input.gr;
     // 偶发动作：手柄会连发几帧保证送到，1 秒内同一个动作只算一次
-    if ((input.act === 'summon' || input.act === 'emote') && this.time - p.actAt >= CFG.actCooldown) {
+    if ((input.act === 'summon' || input.act === 'emote' || input.act === 'back') && this.time - p.actAt >= CFG.actCooldown) {
       p.actAt = this.time;
       p.pendingAct = input.act;
     }
@@ -3129,11 +3129,29 @@ export class Sim {
     return this.rules.teams ? (this.rules.teams[i] ?? i % 2) : i;
   }
 
+  /** 这一局里能不能自己回检查点：场地类玩法没有检查点，坐不住摔了就出局。 */
+  get canBack(): boolean {
+    return !this.level.arena && this.rules.mode !== 'last' && this.rules.mode !== 'gold' && this.rules.mode !== 'rain';
+  }
+
+  /**
+   * 自己回检查点（3.0）：卡住了，或者掉到下面几层又没摔死（汤圆填渠掉进升降井，得从头爬上来）。和摔了一样：算一次，
+   * 一秒后在检查点复活；是自己要回的，不算松手的队友害的。
+   */
+  back(i: number): boolean {
+    const p = this.players[i];
+    if (!p || p.dead || p.done || this.won || !this.canBack) return false;
+    p.heldBy = null;
+    this.kill(p, 'fall', { x: p.body.x, y: p.body.y });
+    return true;
+  }
+
   /** 手柄的偶发动作：召唤 = 摔死还没复活的队友立刻从你身上掉出来。 */
   private acts(): void {
     for (const p of this.players) {
       const act = p.pendingAct;
       p.pendingAct = null;
+      if (act === 'back') this.back(p.id);
       if (!act || p.dead || p.done || act !== 'summon') continue;
       // 坐不住摔了就出局；比谁先各跑各的没有队友可以拉
       if (this.rules.mode === 'last' || this.rules.mode === 'gold' || this.rules.mode === 'rain' || (this.rules.mode === 'race' && !this.rules.teams)) continue;

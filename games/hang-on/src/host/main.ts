@@ -321,6 +321,7 @@ function openMenu(): void {
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
+    ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
     ...(localOn()
       ? {

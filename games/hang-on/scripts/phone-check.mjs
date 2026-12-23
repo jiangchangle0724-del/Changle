@@ -308,6 +308,16 @@ try {
   await screenshot(pads[0].page, 'pad1-menu');
   await pads[0].page.locator('#resumeBtn').tap();
   check('手机 1 的菜单收起了', (await pads[0].page.locator('.sheet').count()) === 0);
+  // 卡住了自己回去（12-22）：加入的手机按，主机上是他那个人摔一次、一会儿在起点站好，别人不动
+  const fallen = () => host.evaluate(() => hangOn.sim.players.map((p) => p.deaths));
+  const beforeBack = await fallen();
+  await pads[0].page.locator('#pauseBtn').tap();
+  await pads[0].page.locator('#backBtn').tap();
+  await until(async () => (await fallen()).reduce((a, b) => a + b, 0) > beforeBack.reduce((a, b) => a + b, 0), 3000);
+  await sleep(400);
+  const afterBack = await fallen();
+  check('手机 1 按「卡住了？回起点」：只有他算摔一次，菜单收起', afterBack.filter((n, i) => n === beforeBack[i] + 1).length === 1 && afterBack.reduce((a, b) => a + b, 0) === beforeBack.reduce((a, b) => a + b, 0) + 1 && (await pads[0].page.locator('.sheet').count()) === 0, `${beforeBack} → ${afterBack}`);
+  check('一会儿他又站在起点', (await until(() => host.evaluate(() => hangOn.sim.players.every((p) => !p.dead)), 4000)) >= 0);
   await host.locator('.sheet #lobbyBtn').tap();
   assert(check('菜单里按「回大厅」', (await phase('lobby')) >= 0));
   // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：和房主一样能选关、按开始
@@ -360,7 +370,17 @@ try {
   await solo.page.locator('#pauseBtn').tap();
   check('一个人玩：暂停是真停下来', await still());
   await screenshot(solo.page, 'solo-paused');
+  const soloKeys = await reach(solo.page, ['resumeBtn', 'restartBtn', 'lobbyBtn', 'backBtn']);
+  check('暂停那张纸的几个键看得见、点得到', allOk(soloKeys), soloKeys.join(' '));
+  await solo.page.evaluate(() => hangOn.sim.teleport(0, hangOn.sim.level.checkpoints[0].x, hangOn.sim.level.checkpoints[0].y - 20));
   await solo.page.locator('#resumeBtn').tap();
+  await until(() => solo.page.evaluate(() => hangOn.sim.checkpoint === 0), 3000);
+  await solo.page.evaluate(() => hangOn.sim.teleport(0, hangOn.sim.level.spawn.x, hangOn.sim.level.spawn.y));
+  await solo.page.locator('#pauseBtn').tap();
+  check('过了检查点，键上写的是「回检查点」', (await solo.page.locator('#backBtn').innerText()).includes('检查点'));
+  await screenshot(solo.page, 'solo-back');
+  await solo.page.locator('#backBtn').tap();
+  check('按了就回到检查点，算摔一次', (await until(() => solo.page.evaluate(() => { const p = hangOn.sim.players[0]; const c = hangOn.sim.level.checkpoints[0]; return !p.dead && p.deaths === 1 && Math.abs(p.body.x - c.x) < 160; }), 5000)) >= 0, JSON.stringify(await solo.page.evaluate(() => { const p = hangOn.sim.players[0]; return [p.dead, p.deaths, Math.round(p.body.x), hangOn.sim.level.checkpoints[0].x]; })));
   check('接着玩：时间又走了', !(await still()));
   await solo.page.evaluate(() => Object.assign(hangOn.touch.aim, { x: 1, y: 0 }));
   check('手边有能抓的：两只手套亮起来', (await until(() => solo.page.evaluate(() => document.querySelectorAll('#touch .grab.can').length === 2), 3000)) >= 0);
@@ -377,8 +397,8 @@ try {
   await solo.page.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2, g.y + g.h - 30); });
   await until(() => solo.page.evaluate(() => hangOn.phase === 'results'), 12000);
   await solo.page.locator('#cardBtn').tap();
-  const made = await until(() => solo.page.evaluate(() => { const i = document.querySelector('.card-img'); return !!i && i.naturalWidth === 1080 && i.naturalHeight === 1440; }), 8000);
-  check('结算页「晒一下」：画出一张竖图，能存', made >= 0 && (await solo.page.evaluate(() => /\.jpg$/.test(document.getElementById('cardSave').download))), `${made} ms`);
+  const made = await until(() => solo.page.evaluate(() => { const i = document.querySelector('.card-img'); return !!i && i.naturalWidth === 1080 && i.naturalHeight === 1440 && /\.jpg$/.test(document.getElementById('cardSave').download); }), 8000);
+  check('结算页「晒一下」：画出一张竖图，能存', made >= 0, `${made} ms`);
   await screenshot(solo.page, 'share-card');
 
   // ---------- 第一次玩：手把手教，做到了自己往下走 ----------

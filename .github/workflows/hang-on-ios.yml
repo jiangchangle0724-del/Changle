@@ -21,7 +21,7 @@ jobs:
     if: github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository
     # （arm 的 Mac 快，可是要排一两个小时；Intel 的十来分钟就轮到，没有显卡，拍一张要一分多钟，所以只拍最要紧的几张）
     runs-on: macos-26-intel
-    timeout-minutes: 70
+    timeout-minutes: 100
     defaults:
       run:
         working-directory: games/hang-on
@@ -53,7 +53,7 @@ jobs:
         id: up
         continue-on-error: true
         timeout-minutes: 30
-        run: ONLY=20.01.03.09.12.13 node scripts/ios-look.mjs up
+        run: ONLY=20.01.13 node scripts/ios-look.mjs up
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -67,10 +67,23 @@ jobs:
         continue-on-error: true
         timeout-minutes: 24
         run: ONLY=20.01.04.09.12.13.30 node scripts/ios-look.mjs side
+      # 传图有一次卡了半个小时，整趟被掐掉、什么都没留下：录像已经在上面那一包里，这里不再传；卡住就再传一次
+      - name: 收拾一下
+        run: rm -f ios-look/*.mp4; cat ios-look/log.txt; ls -la ios-look
       - uses: actions/upload-artifact@v6
-        if: always()
+        id: keep
+        continue-on-error: true
+        timeout-minutes: 8
         with:
           name: hang-on-ios-${{ github.run_id }}
+          path: |
+            games/hang-on/ios-look/
+            games/hang-on/wrangler.log
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        if: steps.keep.outcome != 'success'
+        with:
+          name: hang-on-ios-again-${{ github.run_id }}
           path: |
             games/hang-on/ios-look/
             games/hang-on/wrangler.log
