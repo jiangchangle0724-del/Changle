@@ -8,8 +8,9 @@
  * sharing (the parts, the typed amounts, what is left over) is in the ledger's own, on what the
  * amount comes to at the rate. That is the plan's rule: convert first, then share.
  */
-import { CURRENCIES, type Rates } from "../tools/money";
+import type { Rates } from "../tools/money";
 import { allot, convert, expensesOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
+import { isKnown } from "./currencies";
 import { dayBefore, decimalsOf, localDay } from "./format";
 import { press, type Key } from "./input";
 import { NOTE_MAX, tidy, type ExpenseEdit } from "./ops";
@@ -250,7 +251,7 @@ export function amountOf(d: Draft, l: Ledger): number | null {
  * paid where nothing is typed. Null when the total can't be an amount in that currency (cents in yen).
  */
 export function readInto(d: Draft, got: Reading, l: Ledger, today: Rates | null | undefined, now: number, dayPicked = false): Draft | null {
-  const other = got.currency && got.currency !== d.currency && CURRENCIES.some((c) => c.code === got.currency) ? got.currency : null;
+  const other = got.currency && got.currency !== d.currency && isKnown(got.currency) ? got.currency : null;
   const next = other ? payIn(d, other, l, today, now) : d;
   const decimals = decimalsOf(next.currency);
   if (toMinor(got.total, decimals) === null) return null;
@@ -292,7 +293,7 @@ export type SaidPart = "amount" | "currency" | "payer" | "among" | "day" | "note
 export function fillFrom(d: Draft, said: Said, l: Ledger, today: Rates | null | undefined, now: number): { draft: Draft; parts: SaidPart[] } {
   let next = d;
   const parts: SaidPart[] = [];
-  if (said.currency && said.currency !== d.currency && CURRENCIES.some((c) => c.code === said.currency)) {
+  if (said.currency && said.currency !== d.currency && isKnown(said.currency)) {
     next = payIn(next, said.currency, l, today, now);
     parts.push("currency");
   }

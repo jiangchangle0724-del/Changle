@@ -14,13 +14,13 @@ import { haptic } from "../lib/sound";
 import { track } from "../lib/track";
 import { savedName, saveName } from "../online/config";
 import { go } from "../router";
-import { CURRENCIES } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { MAX_MEMBERS } from "./core";
 import { freshNames, nameOnce } from "./familiar";
+import { CurrencyPills } from "./CurrencyPills";
 import { PickFriends } from "./Friends";
 import { currencyName } from "./format";
 import { justStarted, pickFriends } from "./invites";
@@ -245,23 +245,15 @@ function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose
             <ChevronDown aria-hidden="true" />
           </button>
           {currencies && (
-            <div className="split-pills" role="group" aria-label={say(lang, "settleIn")}>
-              {CURRENCIES.map((c) => (
-                // the light is on the one that is chosen, and only there
-                <Pill
-                  key={c.code}
-                  kind="toggle"
-                  tone={currency === c.code ? "tool" : "neutral"}
-                  selected={currency === c.code}
-                  onToggle={() => {
-                    setCurrency(c.code);
-                    setCurrencies(false);
-                  }}
-                >
-                  {lang === "zh" ? c.zh : c.code}
-                </Pill>
-              ))}
-            </div>
+            <CurrencyPills
+              value={currency}
+              lang={lang}
+              label={say(lang, "settleIn")}
+              onPick={(code) => {
+                setCurrency(code);
+                setCurrencies(false);
+              }}
+            />
           )}
         </div>
         {/* (a group that has been on Splitwise until now: it needn't start from nothing) */}
