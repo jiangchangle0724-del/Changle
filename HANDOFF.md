@@ -293,8 +293,9 @@ for everyone near that data centre. A page that arrives before the app's files l
 | 心里有数 (`tools/moneylens`) | none | `ORIGIN`, `MAIN_SITE`, `GATE`, `ALLOWED_ACCOUNTS` (who is let in: account ids, which are not secrets), and optionally `QUOTA_VAULT_BYTES`, `QUOTA_WRITES_PER_DAY`; all in `wrangler.jsonc` |
 
 Once a day (03:41) `.github/workflows/site-patrol.yml` walks the live site (`site/scripts/patrol.mjs`: every page and
-every game's first screen, in both languages, and whether Cloudflare's newest build of every part went well). What is
-wrong becomes an issue that mentions Steve, and closes itself once it's put right.
+every game's first screen, in both languages, in Android's browser and in the iPhone's engine, and whether Cloudflare's
+newest build of every part went well). CI compares pictures in Chrome's engine only: `site/scripts/two-engines.mjs` puts
+a page in both side by side. What is wrong on the patrol becomes an issue that mentions Steve, and closes itself once it's put right.
 
 GitHub Actions use no secrets. `.github/workflows/events-libraries.yml` (each morning at 05:50 it
 hands the Vancouver and Richmond libraries' pages to the What's On Worker) signs in with GitHub's own
