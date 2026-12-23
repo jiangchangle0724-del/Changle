@@ -1,11 +1,11 @@
-// What a room can play: the dance library in games/dance (20 moves of 8 beats, 6 routines; its own
+// What a room can play: the dance library in games/dance (35 moves of 8 beats, 6 routines; its own
 // tests check the data), the 120 BPM metronome (A1's timing test) and a short routine for the
 // browser check. The room and both pages import the same data, so they agree on every beat with
 // nothing but the routine's id sent.
 import movesData from "../../../dance/data/moves.json";
 import routinesData from "../../../dance/data/routines.json";
 import type { Move, Routine } from "../../../dance/data/types";
-import { SONG_MOVES } from "./songmoves";
+import { MORE_MOVES, SONG_MOVES } from "./songmoves";
 
 export type { Move, Routine } from "../../../dance/data/types";
 
@@ -28,15 +28,18 @@ export const TEST_ROUTINE: Routine = {
   bpm: 120,
   style: "pop",
   sections: [
-    { move: "clap-2x", repeat: 1 },
-    { move: "raise-arms", repeat: 1 },
+    { move: "march", repeat: 1 },
+    { move: "side-wave", repeat: 1 },
   ],
   warmup: "shoulder-roll",
   cooldown: "open-arms",
 };
 
 // (the songs' own dances' moves too: src/shared/songmoves.ts)
-const byId = new Map([...MOVES, ...SONG_MOVES].map((m) => [m.id, m]));
+const byId = new Map([...MOVES, ...SONG_MOVES, ...MORE_MOVES].map((m) => [m.id, m]));
+/** Whether it's one of the library's (or a real step beside it), not a song's own. */
+export const inLibrary = (id: string): boolean => library.has(id);
+const library = new Set([...MOVES, ...MORE_MOVES].map((m) => m.id));
 export const moveById = (id: string): Move | null => byId.get(id) ?? null;
 
 export function routineById(id: string): Routine | null {

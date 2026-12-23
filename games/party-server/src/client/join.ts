@@ -497,7 +497,7 @@ function danced(id: string) {
 /** Any song, but not one they've just danced: in the season a New Year one as likely as a famous one. */
 function anySong(but: readonly string[]): string {
   const season = festiveSeason(new Date().getMonth());
-  const fit = SONGS.filter((s) => (s.festive ? season : s.aligned) && !but.includes(s.id) && !gone.has(s.id));
+  const fit = SONGS.filter((s) => (!s.festive || season) && !but.includes(s.id) && !gone.has(s.id));
   const from = fit.length ? fit : SONGS;
   return from[Math.floor(Math.random() * from.length)]!.id;
 }

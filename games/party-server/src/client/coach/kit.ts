@@ -1,7 +1,8 @@
 // What the coach's moves are written with (moves.ts: the library's 20; songmoves.ts: the songs'
 // own dances): both hands at once (the screen-left one mirrored), the hand shapes the moves share,
 // and a move's loop of key frames (pose.ts).
-import type { Foot, Part, Pose, V3 } from "./pose";
+import type { Feet } from "./footwork";
+import type { Ease, Foot, Part, Pose, V3 } from "./pose";
 
 /** Both hands, the screen-left one mirrored. */
 export const both = (x: number, y: number, z: number): Part => ({ hR: [x, y, z], hL: [-x, y, z] });
@@ -37,6 +38,11 @@ export const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Ma
 /** palm to palm at x, y, z (from between the shoulders), the fingers up and away; `up`: how much up */
 export const clapAt = (x: number, y: number, z: number, up = 0.62): Part => P({ hR: [x + 0.026, y, z], hL: [x - 0.026, y, z] }, palms(-1, 0, 0), fingers(0, up, 0.78), elbows(0.7, -0.7, -0.3));
 export const CLAP = clapAt(0, -0.12, 0.29);
+/** a clap on count `at`, the hands coming in side by side just before it (so no finger crosses another) */
+export const meet = (at: number, clap: Part, wide = 0.12): [number, Part, Ease?][] => {
+  const r = clap.hR!, l = clap.hL!;
+  return [[at - 0.34, { ...clap, hR: [r[0] + wide, r[1], r[2] - 0.02], hL: [l[0] - wide, l[1], l[2] - 0.02] }, "smooth"], [at, clap, "hit"]];
+};
 export const APART = P(both(0.17, -0.13, 0.29), palms(-1, 0, 0.2), fingers(0.10, 0.62, 0.78), elbows(0.7, -0.7, -0.3));
 export const OPEN_LOW = P(both(0.5, -0.24, 0.14), palms(0, 0.3, 1), elbows(1, -0.5, -0.4));
 export const OPEN_MID = P(both(0.27, -0.16, 0.22), palms(-0.4, 0, 1), elbows(0.8, -0.8, -0.3));
@@ -54,6 +60,8 @@ export interface MoveAnim {
   groove: number;
   /** what else moves between the key frames (twirls, rolls, a marching foot) */
   extra?: (p: number, pose: Pose) => void;
+  /** a move written as steps (footwork.ts): which foot comes down where, on which count */
+  feet?: Feet;
 }
 
 export const add = (v: V3, x: number, y: number, z: number): V3 => [v[0] + x, v[1] + y, v[2] + z];

@@ -12,7 +12,7 @@
 // the camera faces the player as the TV does, so the player's right hand is the coach's R hand
 // (everyone's mirror) and the picture's right is the TV's left.
 
-import type { Pose } from "../coach/pose";
+import { BASE, type Pose } from "../coach/pose";
 import { ANKLE_Y, CHEST_Y, FOREARM, HIP_W, HIP_Y, SHIN, SHOULDER_W, SHOULDER_Y, SPINE_Y, THIGH, UPPER_ARM } from "../coach/sizes";
 
 export const PARTS = ["upperArmR", "foreArmR", "upperArmL", "foreArmL", "thighR", "shinR", "thighL", "shinL", "footR", "footL", "back"] as const;
@@ -329,9 +329,13 @@ export function likeness(player: Body, coach: Body, weight: Float32Array = BASE_
   return of > 0 ? sum / of : 0;
 }
 
+/** somebody just standing there */
+const STANDING = coachBody(BASE);
+
 /**
  * Which parts a move is about: each part's weight, more for a part the coach moves a lot in it (how
- * far its direction strays over the move's beats), less for one that only stands by.
+ * far its direction strays over the move's beats) or holds somewhere it isn't when you just stand
+ * there (hands on the cheeks), less for one that only stands by.
  */
 export function moveWeights(bodies: readonly Body[]): Float32Array {
   const w = new Float32Array(N);
@@ -342,7 +346,8 @@ export function moveWeights(bodies: readonly Body[]): Float32Array {
     let spread = 0;
     for (const b of bodies) spread += Math.acos(Math.max(-1, Math.min(1, (b.dir[3 * k]! * m[0]! + b.dir[3 * k + 1]! * m[1]! + b.dir[3 * k + 2]! * m[2]!) / len)));
     spread /= Math.max(1, bodies.length);
-    w[k] = BASE_WEIGHT[k]! * (0.3 + Math.min(1, spread / 0.35));
+    const away = Math.acos(Math.max(-1, Math.min(1, (STANDING.dir[3 * k]! * m[0]! + STANDING.dir[3 * k + 1]! * m[1]! + STANDING.dir[3 * k + 2]! * m[2]!) / len)));
+    w[k] = BASE_WEIGHT[k]! * (0.3 + Math.min(1, Math.max(spread / 0.35, away / 1.1)));
   }
   return w;
 }
