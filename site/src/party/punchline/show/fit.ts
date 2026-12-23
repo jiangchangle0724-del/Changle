@@ -62,8 +62,8 @@ export function fit(el: HTMLElement, w: number, h: number, min: number, max: num
   return block;
 }
 
-/** The type of the line under an answer set at `size`: about a third of it, never too small to read across a table (or a room), nor as loud as the answer. */
-export const underSize = (size: number, tv: boolean) => (tv ? Math.min(46, Math.max(27, size * 0.4)) : Math.min(21, Math.max(14, size * 0.4)));
+/** The type of the line under an answer set at `size`: about a third of it, large enough to read across a table (or a room), and never as loud as the answer: under small type it is small too. */
+export const underSize = (size: number, tv: boolean) => (tv ? Math.min(46, Math.max(27, size * 0.4)) : Math.min(21, Math.max(12, Math.min(14, size * 0.8), size * 0.4)));
 
 /** ...and the air above it. */
 export const underGap = (size: number, tv: boolean) => size * 0.1 + (tv ? 4 : 2);

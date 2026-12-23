@@ -202,7 +202,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       return Math.floor(lo * 2) / 2;
     };
     let size = largest();
-    if (both && size < (tv ? 34 : 17)) {
+    if (both && size < (tv ? 34 : 15)) {
       both = false;
       size = largest();
     }

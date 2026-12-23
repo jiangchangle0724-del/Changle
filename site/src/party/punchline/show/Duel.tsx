@@ -201,7 +201,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     if (!shown) held.current.v = 1;
     const text = [0, 1].map((slot) => {
       const [t, line] = [".pn-say-text", ".pn-gloss"].map((it) => el.querySelector<HTMLElement>(`.pn-say[data-slot="${slot}"] > ${it}`));
-      return t ? grown(t, line, fitBoth(t, line, boxW, boxH - (slot ? Math.max(0, grip - lean * 0.8) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76, tv)) : { w: 1, h: 1, gw: 0, under: 0, type: 0 };
+      return t ? grown(t, line, fitBoth(t, line, boxW, boxH - (slot && !wide ? Math.max(lean * 0.8, grip) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76, tv)) : { w: 1, h: 1, gw: 0, under: 0, type: 0 };
     });
     el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
     // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
