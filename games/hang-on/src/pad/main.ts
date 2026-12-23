@@ -36,6 +36,7 @@ import { actionRow, enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/sheet';
 import { mountThumb } from '../ui/thumb';
 import { bindControls } from './controls';
+import { Keep } from './keep';
 import type { PhoneView } from './view';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -562,14 +563,21 @@ let menuSheet: Sheet | null = null;
 const playing = (): boolean => !!link && entered && (room?.phase === 'playing' || room?.phase === 'countdown');
 /** 这一局能不能自己回检查点（和 world.ts 的 canBack 一样）：场地类玩法没有检查点，坐不住摔了就出局。 */
 const canBack = (): boolean => room?.phase === 'playing' && !status?.out && ['climb', 'team', 'race'].includes(status?.mode ?? 'climb');
+/** 菜单开着的时候，抓着的手不松；关上以后再多抓一会儿，好把拇指放回去。 */
+const keep = new Keep();
+const myGrips = (): readonly boolean[] => view?.sim.players[view.me]?.arms.map((a) => !!a.grip) ?? status?.hands ?? [];
 function openMenu(): void {
   if (menuSheet || !playing()) return;
   emotes.close();
+  keep.start(myGrips());
   controls.reset();
   menuSheet = openPause({
     stopped: () => false,
     touch: true,
-    onClose: () => (menuSheet = null),
+    onClose: () => {
+      menuSheet = null;
+      keep.end(performance.now());
+    },
     ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => (backFrames = 12) } } : {}),
     lobby: () => send({ do: 'lobby' }),
     teach: () => {
@@ -615,6 +623,7 @@ function showPlay(): void {
     hands: v?.hands ?? [hand(0), hand(1)],
     ...(s.item !== undefined ? { item: { id: item, ready, on: !!s.itemOn, can: s.phase === 'playing' && ready >= 1 && !s.itemOn } } : {}),
     summon: s.phase === 'playing' && (s.teamDead ?? 0) > 0,
+    keep: keep.hands,
   });
 }
 
@@ -680,7 +689,8 @@ function tick(now: number): void {
       if (backFrames > 0) backFrames--;
       else if (itemFrames > 0) itemFrames--;
       else if (actFrames > 0) actFrames--;
-      link.send({ ax, ay, gl: grab.l || keys.has('KeyQ'), gr: grab.r || keys.has('KeyE'), act });
+      const [gl, gr] = keep.apply(grab.l || keys.has('KeyQ'), grab.r || keys.has('KeyE'), myGrips(), now);
+      link.send({ ax, ay, gl, gr, act });
     }
   }
   showPlay();

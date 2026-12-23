@@ -40,6 +40,7 @@ import { Highlights, momentOf, SNAP_EVERY, type Clip } from './highlights';
 import { CrowdBook, FX, fxBanner, SLOW_SCALE, type CheerId, type CrowdIn, type FxId } from '../crowd';
 import { betText, cheersAbove, floatCheer, floatLine, fxName, setFxLayer } from '../crowd-ui';
 import { bindControls } from '../pad/controls';
+import { Keep } from '../pad/keep';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
@@ -310,9 +311,13 @@ const thumb = mountThumb($('touch'));
 let pauseSheet: Sheet | null = null;
 const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
 const paused = (): boolean => !!pauseSheet && phase === 'playing' && alone();
+/** 菜单开着的时候，抓着的手不松；关上以后再多抓一会儿，好把拇指放回去。 */
+const keep = new Keep();
+const myGrips = (): boolean[] => sim.players[localIndex()]?.arms.map((a) => !!a.grip) ?? [];
 function openMenu(): void {
   if (pauseSheet || (phase !== 'playing' && phase !== 'countdown')) return;
   emotes.close();
+  keep.start(myGrips());
   touch.reset();
   sfx.tick();
   pauseSheet = openPause({
@@ -320,6 +325,7 @@ function openMenu(): void {
     touch: phoneMode,
     onClose: () => {
       pauseSheet = null;
+      keep.end(performance.now());
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
@@ -1865,7 +1871,9 @@ function touchInput(): PadInput {
   return input;
 }
 function localInput(): PadInput {
-  return phoneMode ? touchInput() : keyboardInput();
+  const input = phoneMode ? touchInput() : keyboardInput();
+  [input.gl, input.gr] = keep.apply(input.gl, input.gr, myGrips(), performance.now());
+  return input;
 }
 
 async function phoneScreen(): Promise<void> {
@@ -1942,6 +1950,7 @@ function showThumb(): void {
     hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
     ...(sim.itemsOn ? { item: { id, ready: sim.itemReady(me), on: !!p.itemOn, can: phase === 'playing' && sim.itemReady(me) >= 1 && !p.itemOn && !p.dead } } : {}),
     summon: phase === 'playing' && !p.dead && teamDead(me) > 0,
+    keep: keep.hands,
   });
 }
 /** 顶上那一条。 */

@@ -308,8 +308,15 @@ try {
   await host.locator('#pauseBtn').tap();
   check('房主手机：菜单打开了，写着大家还在玩，这一局没停', (await shown(host, '.sheet #lobbyBtn')) && (await host.locator('.pause-note').count()) === 1 && (await host.evaluate(async () => { const t = hangOn.sim.time; await new Promise((r) => setTimeout(r, 500)); return hangOn.sim.time > t; })));
   await screenshot(host, 'host-menu');
+  // 手机 1 抓着地开菜单：大家还在玩，他的手不松（pad/keep.ts）
+  await pads[0].page.evaluate(() => hangOnPad.set({ ax: 0.3, ay: 1, gl: true, gr: true }));
+  const holds = () => host.evaluate((me) => hangOn.sim.players[me].arms.some((a) => a.grip), me1);
+  await until(holds, 3000);
+  await until(() => pads[0].page.evaluate(() => hangOnPad.view.sim.players[hangOnPad.view.me].arms.some((a) => a.grip)), 2000);
   await pads[0].page.locator('#pauseBtn').tap();
   check('手机 1 也有菜单，点「接着玩」收起', await shown(pads[0].page, '.sheet #lobbyBtn'));
+  await sleep(1200);
+  check('手机 1 开着菜单，手没松', await holds());
   await screenshot(pads[0].page, 'pad1-menu');
   await pads[0].page.locator('#resumeBtn').tap();
   check('手机 1 的菜单收起了', (await pads[0].page.locator('.sheet').count()) === 0);
@@ -417,6 +424,17 @@ try {
   check('手边有能抓的：两只手套亮起来', (await until(() => solo.page.evaluate(() => document.querySelectorAll('#touch .grab.can').length === 2), 3000)) >= 0);
   await solo.page.evaluate(() => Object.assign(hangOn.touch.grab, { r: true }));
   check('抓住了：右手套握成拳', (await until(() => solo.page.evaluate(() => document.querySelector('#touch .grab.r').classList.contains('hold')), 3000)) >= 0);
+  // 抓着的时候开暂停（切出去回条微信也一样）：手不松，接着玩以后还多抓三秒，手套闪着等拇指回来；没按回去才松（pad/keep.ts）
+  const grips = () => solo.page.evaluate(() => { const g = document.querySelector('#touch .grab.r'); return { on: !!hangOn.sim.players[0].arms[1].grip, blink: g.classList.contains('hold') && g.classList.contains('keep') }; });
+  await solo.page.locator('#pauseBtn').tap();
+  await sleep(700);
+  await solo.page.locator('#resumeBtn').tap();
+  await sleep(1200);
+  const kept = await grips();
+  check('抓着的时候暂停，接着玩：手没松，手套闪着', kept.on && kept.blink, JSON.stringify(kept));
+  await sleep(2600);
+  const gone = await grips();
+  check('过了三秒拇指没回来：松开', !gone.on && !gone.blink, JSON.stringify(gone));
   await solo.page.evaluate(() => { Object.assign(hangOn.touch.grab, { r: false }); Object.assign(hangOn.touch.aim, { x: 0, y: 0 }); });
   await solo.page.goBack().catch(() => {});
   check('返回键：不离开这一局，打开暂停', (await until(() => shown(solo.page, '.sheet #restartBtn'), 3000)) >= 0 && (await solo.page.evaluate(() => hangOn.phase === 'playing')));
