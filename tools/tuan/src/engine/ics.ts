@@ -1,6 +1,7 @@
 // 加到日历: one event as a calendar file (RFC 5545), for a group buy's opening (opens.ts), a booking (booking.ts) and
 // something to be picked up (below). Nothing in one says whose it is. Times in UTC: the phone's calendar shows them on
 // its own clock; a whole day (`day`) is that day wherever the phone is.
+import { dayAfter } from "./time";
 
 export const icsText = (text: string): string => text.replace(/\\/g, "\\\\").replace(/([;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
 export const icsTime = (ms: number): string => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -38,7 +39,6 @@ export interface IcsEvent {
   alert: number;
 }
 
-const dayAfter = (day: string): string => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 export function icsOf({ uid, title, when, place = "", about, url, alert }: IcsEvent, now: number): string {
   const plain = (day: string) => day.replaceAll("-", "");
@@ -50,7 +50,7 @@ export function icsOf({ uid, title, when, place = "", about, url, alert }: IcsEv
     "BEGIN:VEVENT",
     `UID:${uid}@changle.ca`,
     `DTSTAMP:${icsTime(now)}`,
-    ...("day" in when ? [`DTSTART;VALUE=DATE:${plain(when.day)}`, `DTEND;VALUE=DATE:${plain(dayAfter(when.day))}`] : [`DTSTART:${icsTime(when.at)}`, `DTEND:${icsTime(when.end)}`]),
+    ...("day" in when ? [`DTSTART;VALUE=DATE:${plain(when.day)}`, `DTEND;VALUE=DATE:${plain(dayAfter(when.day, 1))}`] : [`DTSTART:${icsTime(when.at)}`, `DTEND:${icsTime(when.end)}`]),
     `SUMMARY:${icsText(title)}`,
     ...(place ? [`LOCATION:${icsText(place)}`] : []),
     `DESCRIPTION:${icsText(about)}`,

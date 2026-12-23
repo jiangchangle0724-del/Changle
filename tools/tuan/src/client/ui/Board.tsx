@@ -35,7 +35,7 @@ import { LinePart, NextUp, WaiterCard, WaiterForm } from "./BoardLine";
 import { minutesPast, pastText, Person, placeOf, running, whoOf } from "./BoardParts";
 import { Extras, extrasText, WantList, wantText } from "./BoardWants";
 import { dayIn, Facts, longText, spanText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
-import { brandStyle, IconBell, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { brandStyle, IconBell, IconDown, IconNext, IconPlus, Lines, money, Phrases, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { NameTags, NoteForm, SaveNote } from "./CustomerNote";
 import { Columns, FloorBar, useWide } from "./Desk";
 import { ding, DingRow } from "./ding";
@@ -736,7 +736,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           <TicketHead name={page.name} logo={page.look.logo} />
         </h1>
         <p class="board-free" data-full={open.open && spare.free === 0 ? "" : undefined} role="status">
-          {open.open ? (spare.free > 0 ? t("bookFreeNow", { what: unitCount(plan.unit, spare.free) }) : t("bookFullNow")) : open.next !== null ? t("bdClosedTill", { when: whenIn(open.next, now) }) : t("bdClosed")}
+          {open.open ? (spare.free > 0 ? t("bookFreeNow", { what: unitCount(plan.unit, spare.free) }) : t("bookFullNow")) : open.next !== null ? <Phrases text={t("bdClosedTill", { when: whenIn(open.next, now) })} /> : t("bdClosed")}
         </p>
         {/* (shut, with a table still running: nobody closed it) */}
         {(open.open || tally.busy > 0) && <FloorBar now={tally} />}

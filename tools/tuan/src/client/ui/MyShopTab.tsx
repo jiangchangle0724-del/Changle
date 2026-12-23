@@ -10,7 +10,8 @@ import { can, type Right } from "../../engine/helpers";
 import { photoUrl } from "../api";
 import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
-import { brandStyle, CopyButton, IconCalendar, IconNext, IconStar, IconTongues, kindWord } from "./common";
+import { awayWords, brandStyle, CopyButton, IconCalendar, IconMoon, IconNext, IconStar, IconTongues, kindWord } from "./common";
+import { useAwaySheet } from "./AwayBar";
 import { IconMade } from "./CustomCard";
 import { booksOnly, Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
@@ -83,6 +84,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const wide = useWide();
   const [sheet, setSheet] = useState<SheetName | null>(asked);
   const close = () => setSheet(null);
+  const rest = useAwaySheet({ shop, now, say, load });
   const may = (right: Right) => can(shop.rights, right);
   // (a shop still asking has no page yet, and what it says is changed in the asking itself)
   const live = shop.status !== "pending" && (owner || !shop.application);
@@ -176,6 +178,12 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t(shop.booking ? "doorSet" : "doorTile")}</span>
             </Row>
           )}
+          {/* 休息几天 (T112) */}
+          {may("page") && shop.status === "live" && (
+            <Row icon={<IconMoon size={20} />} onClick={() => rest.show()}>
+              <span>{shop.away ? awayWords(shop.away, now) : t("awayTitle")}</span>
+            </Row>
+          )}
           {/* 定制 (T83): what it's been asked to make; where it never said what it makes, the way to say so */}
           {(shop.custom || may("page")) && (
             <Row icon={<IconMade size={20} />} href={shop.custom ? `${at}/customs` : `${at}/custom`}>
@@ -216,6 +224,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   return (
     <>
       {wide ? <Columns main={front} side={back} /> : [front, back]}
+      {rest.sheet}
       {sheet === "xhs" && <XhsSheet slug={shop.slug} onClose={close} />}
       {sheet === "poster" && <ShopPoster slug={shop.slug} name={shop.name} onClose={close} />}
       {sheet === "gifts" && may("customers") && <GiftSheet slug={shop.slug} name={shop.name} onClose={close} />}

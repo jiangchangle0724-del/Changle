@@ -13,7 +13,7 @@ import { cleanLine, cleanLines } from "./text";
 import { icsOf } from "./ics";
 import { phoneDigits, phoneKey } from "./phone";
 import { clockOf, slotText, weekdayOf } from "./slots";
-import { vancouverDay, vancouverTime } from "./time";
+import { dayAfter, vancouverDay, vancouverTime } from "./time";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60;
@@ -276,7 +276,6 @@ export function presetPlan(preset: BookingPreset, names: readonly string[], addr
 
 // ---------- days and hours ----------
 
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 /** The moment so many minutes into a Vancouver day (past 1440: the next one). */
 export const momentOf = (day: string, minutes: number): number => vancouverTime(day, 0, 0) + minutes * MINUTE;
 

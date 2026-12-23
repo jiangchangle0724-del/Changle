@@ -5,6 +5,7 @@ import type { PickupFilter } from "../engine/areas";
 import type { Color, ShopLook } from "../engine/look";
 import type { CustomerNote } from "../engine/customers";
 import type { Announcement } from "../engine/announce";
+import type { Away } from "../engine/away";
 import type { InviteTerms } from "../engine/invite";
 import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
 import type { StampTerms } from "../engine/stamps";
@@ -13,7 +14,7 @@ import type { GiftTerms } from "../engine/gifts";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -927,6 +928,9 @@ export const moveQuestion = (id: string, move: { answer?: string; hidden?: boole
 export const hideAnswer = (id: string, hidden: boolean): Promise<QuestionsPage> => ask(`/my/answers/${id}`, { method: "POST", body: { hidden }, signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/shops/${slug}`);
+/** 休息几天 (T112): the days a shop is away, and what stands for the days asked about; and set, or put off. */
+export const getAway = (slug: string, from = "", until = ""): Promise<AwayPage> => ask(`/my/shops/${slug}/away${from ? `?from=${from}&until=${until}` : ""}`, { signedIn: true });
+export const saveAway = (slug: string, days: Away | { off: true }): Promise<AwayPage> => ask(`/my/shops/${slug}/away`, { method: "POST", body: days, signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */

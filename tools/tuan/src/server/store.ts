@@ -14,7 +14,7 @@ import { BASE } from "../base";
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import type { GrowthRows } from "../engine/growth";
-import { vancouverDay, vancouverTime } from "../engine/time";
+import { dayAfter, vancouverDay, vancouverTime } from "../engine/time";
 import { appliedIn, codeDeal, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
 import type { Decision, NewApplication } from "../engine/apply";
@@ -38,6 +38,7 @@ import { GIFT_CODE, GIFT_SENDS_A_DAY, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, 
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
 import { announcementIn, type Announcement } from "../engine/announce";
+import { AWAY_TOLD_FROM, awayIn, awayLeft, isAway, type Away } from "../engine/away";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, listIn, type Issue, type IssueAnswer, type NewIssue } from "../engine/issue";
 import { STEP_KINDS, STEP_NOTE_MAX, STEPS_MAX, type Step, type StepKind } from "../engine/timeline";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
@@ -105,6 +106,7 @@ const shopOf = (r: Row): Shop => ({
   stamps: stampTermsIn(r.stamps),
   invite: inviteTermsIn(r.invite_gift),
   notice: announcementIn(r.notice),
+  away: awayIn(r.away_from, r.away_until, r.away_say),
   ...(r.created_at !== undefined ? { createdAt: num(r.created_at) } : {}),
   ...(r.permit_checked_at !== undefined ? { checkedAt: numOrNull(r.permit_checked_at) } : {}),
 });
@@ -147,7 +149,7 @@ const itemOf = (r: Row): Item & { pack?: string } => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, demo, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, away_from, away_until, away_say, demo, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -161,7 +163,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -915,6 +917,34 @@ export async function setShopInvite(db: D1Database, shopId: string, terms: Invit
   await db.prepare("UPDATE shops SET invite_gift = ? WHERE id = ?").bind(terms ? JSON.stringify(terms) : "", shopId).run();
 }
 
+/** 休息几天 (T112, src/engine/away.ts): the days a shop is away, or none. */
+export async function setShopAway(db: D1Database, shopId: string, away: Away | null): Promise<void> {
+  await db.prepare("UPDATE shops SET away_from = ?, away_until = ?, away_say = ? WHERE id = ?").bind(away?.from ?? "", away?.until ?? "", away?.say ?? "", shopId).run();
+}
+/** The shops whose days off end today, where there were some: open again tomorrow. */
+export async function backTomorrow(db: D1Database, now: number, most: number): Promise<{ id: string; slug: string; name: string }[]> {
+  const today = vancouverDay(now);
+  const { results } = await db.prepare("SELECT id, slug, name FROM shops WHERE away_until = ?1 AND away_from <= ?2 AND status = 'live' AND demo = 0 LIMIT ?3").bind(today, dayAfter(today, 1 - AWAY_TOLD_FROM), most).all<Row>();
+  return results.map((row) => ({ id: text(row.id), slug: text(row.slug), name: text(row.name) }));
+}
+/** What stands at a shop for the days from one to another: its own goods' orders with a time then, bookings, and what's promised made for then. Said before it's away; nothing of it is called off. */
+export async function duringAway(db: D1Database, shopId: string, { from, until }: Pick<Away, "from" | "until">): Promise<{ orders: number; bookings: number; customs: number; loose: number }> {
+  const [start, end] = [vancouverTime(from, 0), vancouverTime(dayAfter(until, 1), 0)];
+  const [orders, bookings, customs, loose] = await db.batch<Row>([
+    db.prepare("SELECT COUNT(*) AS n FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = ?1 AND o.slot_at >= ?2 AND o.slot_at < ?3 AND o.status != 'cancelled' AND o.picked_at IS NULL").bind(shopId, start, end),
+    db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE shop_id = ?1 AND at >= ?2 AND at < ?3 AND status IN ('new', 'confirmed')").bind(shopId, start, end),
+    db.prepare("SELECT COUNT(*) AS n FROM customs WHERE shop_id = ?1 AND day >= ?2 AND day <= ?3 AND status IN ('agreed', 'making', 'ready')").bind(shopId, from, until),
+    // (its own goods with no time set: they may come for them any day)
+    db.prepare("SELECT COUNT(*) AS n FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = ?1 AND f.kind = 'store' AND o.slot_at IS NULL AND o.status != 'cancelled' AND o.picked_at IS NULL").bind(shopId),
+  ]);
+  return { orders: num(orders.results[0]?.n), bookings: num(bookings.results[0]?.n), customs: num(customs.results[0]?.n), loose: num(loose.results[0]?.n) };
+}
+/**
+ * …and what it sells any day, while it's away: not among what's to be had now, but where buyers book a time (there may be one
+ * after it's back). `f` and `s` are the list and its shop. (The day is worked out here, never anybody's words.)
+ */
+const HAD = (now: number, shop = "s"): string => `NOT (f.kind = 'store' AND f.slots = '' AND ${shop}.away_from != '' AND ${shop}.away_from <= '${vancouverDay(now)}' AND ${shop}.away_until >= '${vancouverDay(now)}')`;
+
 /** 店铺公告: the notice a shop hangs (src/engine/announce.ts), or none. */
 export async function setShopNotice(db: D1Database, shopId: string, notice: Announcement | null): Promise<void> {
   await db.prepare("UPDATE shops SET notice = ? WHERE id = ?").bind(notice ? JSON.stringify(notice) : "", shopId).run();
@@ -1442,7 +1472,7 @@ const HOME_SHOTS = 3;
  * Unfiltered pages include a compact index for changes on the phone. */
 export async function pickupAvailability(db: D1Database, now: number, filter?: PickupFilter, shopId?: string) {
   const { results } = await db.prepare(`
-    SELECT f.id, f.shop_id, s.slug, f.closes_at, f.slots,
+    SELECT f.id, f.kind, f.shop_id, s.slug, f.closes_at, f.slots, s.away_from, s.away_until,
       (SELECT json_group_array(area) FROM pickup_points WHERE offer_id = f.id) AS areas,
       EXISTS (SELECT 1 FROM delivery_rules WHERE offer_id = f.id AND kind = 'area') AS delivery,
       (SELECT json_group_object(slot_at, n) FROM (
@@ -1451,7 +1481,7 @@ export async function pickupAvailability(db: D1Database, now: number, filter?: P
       )) AS taken
     FROM offers f JOIN shops s ON s.id = f.shop_id
     WHERE s.status = 'live' AND ${shopId ? "s.id = ?2" : "s.listed = 1"}
-      AND f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1)
+      AND f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND ${HAD(now)}
       AND EXISTS (SELECT 1 FROM items i WHERE i.offer_id = f.id AND (i.stock IS NULL OR i.stock - i.sold >= i.least))
   `).bind(now, ...(shopId ? [shopId] : [])).all<Row>();
   const windows: Record<string, PickupWindow> = {};
@@ -1464,7 +1494,7 @@ export async function pickupAvailability(db: D1Database, now: number, filter?: P
       state: "open", closesAt: num(row.closes_at), inStock: true,
       points: (JSON.parse(text(row.areas)) as (string | null)[]).map(area => ({ area: area ?? undefined })),
       rules: row.delivery ? [{ kind: "area" }] : [],
-      slots: plan ? slotDays(plan, now, taken, true) : null,
+      slots: plan ? slotDays(plan, now, taken, true, row.kind === "store" ? awayIn(row.away_from, row.away_until, "") : null) : null,
     };
     const match = pickupMatch(source, filter ?? {}, now);
     if (!match) continue;
@@ -1511,15 +1541,17 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
   // Keep the same home selection and move examples to the end without changing the other cards’ order.
   const examplesLast = (a: Row, b: Row) => num(a.demo) - num(b.demo);
   const rows = [...taking.results, ...coming.results].sort(examplesLast);
-  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at,
-    (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open') AS store_id
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at, away_from, away_until,
+    (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open' AND ${HAD(now, "shops")}) AS store_id
     FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args).all<Row>()).results;
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   // 勋章 (T75; Steve: "勋章多的店在首页靠前"): the more a shop has earned, the sooner it comes; then the newest
   const badges = new Map([...(await shopFactsOf(db, shopRows.map(badgeInput), now, said))].map(([id, facts]) => [id, shopBadges(facts)]));
   const score = (row: Row) => badgeScore(badges.get(text(row.id)) ?? []);
-  shopRows.sort((a, b) => examplesLast(a, b) || score(b) - score(a));
+  // (休息几天, T112: one that's away today comes after those that aren't)
+  const away = (row: Row) => isAway(awayIn(row.away_from, row.away_until, ""), now);
+  shopRows.sort((a, b) => examplesLast(a, b) || Number(away(a)) - Number(away(b)) || score(b) - score(a));
   const open = new Map<string, number>();
   // (定时开团: one still to open isn't one open now)
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
@@ -1528,7 +1560,7 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
     const earned = badges.get(text(row.id)) ?? [];
     const health = earned.find((badge) => badge.id === "health")?.level ?? 0;
     const count = earned.filter((badge) => badge.level > 0).length;
-    return { pickup: available?.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ...(health ? { health: health as 1 | 2 } : {}), ...(count ? { badges: count } : {}), ways: null, shots: [] };
+    return { pickup: available?.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ...(health ? { health: health as 1 | 2 } : {}), ...(count ? { badges: count } : {}), ...(away(row) ? { away: text(row.away_until) } : {}), ways: null, shots: [] };
   });
   // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
   // still to be had first, then the first of each group buy's, those open now (soonest to close first)
@@ -1702,7 +1734,7 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id LEFT JOIN words wn ON wn.shop_id = s.id AND wn.src = i.name
-       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${terms.map(() => where).join(" AND ")}
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${HAD(now)} AND ${terms.map(() => where).join(" AND ")}
          ${allow.sql} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
        ORDER BY CASE instr(${named}, lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, ${terms.map(() => `(instr(${named}, lower(?)) > 0)`).join(" + ")} DESC, ${shorten ? `(${where}) DESC,` : ""} (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
        LIMIT ?`,
@@ -1743,7 +1775,7 @@ export async function forYouGoods(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, i.created_at AS added_at,
          (i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ?1 AND i.sale_until > ?1) AS on_sale, f.kind AS offer_kind, s.id AS shop_id, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
-       WHERE s.id IN (${shopIds.map((_, n) => `?${n + 2}`).join(", ")}) AND s.status = 'live' AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND (f.opens_at IS NULL OR f.opens_at <= ?1)
+       WHERE s.id IN (${shopIds.map((_, n) => `?${n + 2}`).join(", ")}) AND s.status = 'live' AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND ${HAD(now)}
          AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
        ORDER BY i.sold DESC, i.pos LIMIT 400`,
     )
@@ -1772,7 +1804,7 @@ export async function saleGoods(db: D1Database, now: number, limit: number, avai
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, f.closes_at, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
-       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED}
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${HAD(now)}
          AND i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ? AND i.sale_until > ?
          AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
          ${allow.sql}
@@ -1851,7 +1883,7 @@ export async function changeHelper(db: D1Database, shopId: string, email: string
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.permit_checked_at,
+const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.permit_checked_at, s.away_from, s.away_until, s.away_say,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
@@ -1999,6 +2031,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       status: shop.status as MyShop["status"],
       since: num(shop.created_at),
       listed: num(shop.listed) === 1,
+      // (休息几天, T112: on, or to come)
+      ...((away) => (away ? { away } : {}))(awayLeft(awayIn(shop.away_from, shop.away_until, shop.away_say), now)),
       role,
       rights,
       ...(can(rights, "goods") && shop.own_cover ? { cover: text(shop.own_cover) } : {}),

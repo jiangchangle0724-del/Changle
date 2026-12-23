@@ -25,7 +25,7 @@ import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getHome, keepShop, keepStands, keptGoods, keptShops, lookMine, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { getLang, leftText, said, slotDayWords, t, whenText } from "../i18n";
-import { brandStyle, IconCalendar, IconNext, IconSearch, initial, Keep, KindIcon, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconCalendar, IconMoon, IconNext, IconSearch, initial, Keep, KindIcon, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
 import { MineTicket, stageOf, toCome } from "./Ticket";
 import { MyBookings, MyNumbers, unitCount } from "./BookCard";
@@ -748,6 +748,13 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
           <span class="store-meta">
             {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}
             <span class="store-kind">{kindWord(shop.kind)}</span>
+            {/* 休息几天 (T112) */}
+            {shop.away && (
+              <span class="store-away">
+                <IconMoon size={14} />
+                {t("restChip", { day: slotDayWords(shop.away, vancouverDay(now)).date })}
+              </span>
+            )}
             {/* 在线预约 (T80) */}
             {shop.books && (
               <span class="store-books">

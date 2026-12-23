@@ -35,7 +35,7 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
   const shown = "f.shop_id = ?1 AND f.status != 'draft' AND (f.kind = 'store' OR f.closes_at > ?2)";
   const since = now - OLD_MS;
   const [shops, offers, items, points, rules, notes, reviews, questions, answers] = await db.batch<Row>([
-    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, booking, codes, custom FROM shops WHERE id = ?1").bind(shopId),
+    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, away_say, booking, codes, custom FROM shops WHERE id = ?1").bind(shopId),
     db.prepare(`SELECT kind, title, note, arrived_note FROM offers f WHERE ${shown} ORDER BY created_at DESC LIMIT 60`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT i.section, i.name, i.variant, i.pack, i.meal, i.detail, i.allergens FROM items i JOIN offers f ON f.id = i.offer_id WHERE ${shown} LIMIT ${GOODS_MOST}`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT p.name, p.address, p.hours FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE ${shown} LIMIT 100`).bind(shopId, since),
@@ -56,6 +56,7 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
   add("line", shop.tagline);
   add("about", shop.about);
   add("notice", announcementIn(shop.notice)?.text);
+  add("notice", shop.away_say);
   add("open", lookOf(text(shop.look)).hours);
   add("contact", shop.contact);
   add("pay", shop.pay);

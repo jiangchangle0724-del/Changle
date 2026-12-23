@@ -28,7 +28,7 @@ import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
 import { Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -449,6 +449,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
+      {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
+      <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>

@@ -11,7 +11,7 @@ import { PHOTO_RE } from "./ids";
 import { phoneDigits, phoneKey } from "./phone";
 import { weekdayOf } from "./slots";
 import { cleanLine, cleanLines } from "./text";
-import { vancouverDay } from "./time";
+import { dayAfter, vancouverDay } from "./time";
 
 /** What a shop asks about it: one of a few, any of a few, or words. */
 export const ASK_KINDS = ["one", "many", "text"] as const;
@@ -169,7 +169,6 @@ export const PRESET_NUMBERS: Record<CustomPreset, { lead: number; deposit: numbe
 
 // ---------- days ----------
 
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A day, and whether one can be had on it: open; "full", it makes no more for it; "shut", it makes none then; "soon", too close. */
 export interface CustomDay {

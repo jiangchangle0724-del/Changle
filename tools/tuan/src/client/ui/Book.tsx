@@ -24,7 +24,7 @@ import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
@@ -252,6 +252,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -406,7 +407,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
-          <Translated of={[page.shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
+          <Translated of={[page.shop.name, page.shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
           {wide && foot}
         </section>
       </div>

@@ -4,19 +4,22 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { MyOffer, MyShop } from "../../api";
 import { BASE } from "../../base";
+import { isAway, type Away } from "../../engine/away";
 import { can } from "../../engine/helpers";
 import type { ShopKind } from "../../engine/types";
 import { ApiFail, photoUrl, savedDraft, startStore } from "../api";
 import { t, type Key } from "../i18n";
 import { go } from "../nav";
-import { IconCalendar, IconCheck, IconNext, IconPlus, money } from "./common";
+import { awayWords, IconCalendar, IconCheck, IconNext, IconPlus, money } from "./common";
 import { IconMade } from "./CustomCard";
 import { IconBox, IconEdit, IconHourglass } from "./icons-my";
 import { offerState, stateLine, stateWord } from "./My";
 
 /** A group buy (or the shop's own goods) in a line: what it is, how it stands, what's come in, what waits; the way to its orders. `edit`: and to its goods. */
-export function OfferRow({ offer, now, came, edit = false }: { offer: MyOffer; now: number; came: ReadonlySet<string>; edit?: boolean }) {
+export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOffer; now: number; came: ReadonlySet<string>; /** 休息几天 (T112): its shop's days off */ away?: Away; edit?: boolean }) {
   const state = offerState(offer, now);
+  // (a shop's own goods keep to its days off; a group buy goes by its own times)
+  const rests = offer.kind === "store" && state === "open" && isAway(away, now);
   const name = offer.kind === "store" ? t("shopGoods") : offer.title;
   return (
     <li data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
@@ -27,8 +30,8 @@ export function OfferRow({ offer, now, came, edit = false }: { offer: MyOffer; n
         <span class="wb-list-words">
           <strong>{name}</strong>
           <span class="hint">
-            <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
-            {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
+            <span class={state === "open" && !rests ? "mine-dot mine-on" : "mine-dot"} />
+            {rests ? awayWords(away!, now) : offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
           </span>
           <span class="hint">
             {state === "draft" || (!offer.orders && state !== "closed") ? t("wbGoodsN", { n: offer.goods }) : t(offer.unweighed ? "offerEstimate" : "offerRow", { n: offer.orders, m: money(offer.total) })}

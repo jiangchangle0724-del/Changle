@@ -29,7 +29,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
   const list = (offers: MyOffer[]) => (
     <ul class="wb-lists">
       {offers.map((offer) => (
-        <OfferRow key={offer.id} offer={offer} now={now} came={came} edit={!looking} />
+        <OfferRow key={offer.id} offer={offer} now={now} came={came} away={shop.away} edit={!looking} />
       ))}
     </ul>
   );

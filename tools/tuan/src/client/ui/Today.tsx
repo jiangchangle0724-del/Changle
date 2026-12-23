@@ -14,9 +14,10 @@ import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { amountOf, dayText, slotDayWords, t, type Key } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
+import { AwayBar } from "./AwayBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, IconStar, money } from "./common";
+import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
 import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconBox, IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
@@ -94,6 +95,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
+      {live && !looking && <AwayBar shop={shop} now={now} say={say} load={load} />}
       {asked && (
         <section class="panel">
           <Asked application={asked} email={home.me.email} />
@@ -155,7 +157,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           </h2>
           <ul class="wb-lists">
             {selling.slice(0, goods ? ON_SALE : undefined).map((offer) => (
-              <OfferRow key={offer.id} offer={offer} now={now} came={came} />
+              <OfferRow key={offer.id} offer={offer} now={now} came={came} away={shop.away} />
             ))}
           </ul>
         </section>
@@ -406,7 +408,7 @@ function Floor({ shop, now }: { shop: MyShop; now: number }) {
           <IconNext size={18} />
         </span>
         <span class="board-free" data-full={floor.open && floor.spare === 0 ? "" : undefined}>
-          {floor.open ? (floor.spare > 0 ? t("bookFreeNow", { what: unitCount(floor.unit, floor.spare) }) : t("bookFullNow")) : floor.turns !== null ? t("bdClosedTill", { when: whenIn(floor.turns, now) }) : t("bdClosed")}
+          {floor.open ? (floor.spare > 0 ? t("bookFreeNow", { what: unitCount(floor.unit, floor.spare) }) : t("bookFullNow")) : floor.turns !== null ? <Phrases text={t("bdClosedTill", { when: whenIn(floor.turns, now) })} /> : t("bdClosed")}
         </span>
         {/* (shut, with a table still running: nobody closed it) */}
         {(floor.open || floor.now.busy > 0) && <FloorBar now={floor.now} />}

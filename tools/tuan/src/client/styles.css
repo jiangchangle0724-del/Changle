@@ -375,6 +375,15 @@ h1[tabindex="-1"]:focus {
 .field input::placeholder {
   color: var(--color-text-3);
 }
+/* a day or a time: on an iPhone it would be as wide as it likes, its words in the middle; here it's a field like the others */
+.field input:is([type="date"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+.field input::-webkit-date-and-time-value {
+  text-align: start;
+}
 .field input[aria-invalid="true"] {
   box-shadow: inset 0 0 0 2px var(--color-danger);
 }
@@ -8952,6 +8961,69 @@ html[data-step="back"]::view-transition-new(apply-step) {
   overflow-wrap: anywhere;
 }
 
+/* 休息几天 (T112): the shop's days off, in the colors of an evening */
+.rests {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background:
+    radial-gradient(circle at 92% 0%, color-mix(in oklab, var(--gel-periwinkle) 34%, transparent), transparent 58%),
+    color-mix(in oklab, var(--gel-periwinkle) 16%, var(--color-surface));
+}
+.rests > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: color-mix(in oklab, var(--gel-periwinkle) 58%, var(--night));
+}
+.rests-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.rests-words strong {
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+.rests-say {
+  overflow-wrap: anywhere;
+}
+/* a sentence that breaks at its commas, where it has to */
+.phrase {
+  display: inline-block;
+}
+/* (the merchant's own, with the way to change it beside) */
+.rests-mine {
+  align-items: center;
+}
+.rests-mine > svg {
+  margin-top: 0;
+}
+.rests-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* two short fields side by side, one under the other where they don't fit */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+.away-stands {
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-warning) 16%, var(--color-surface));
+  color: var(--color-text);
+  font-weight: 700;
+}
+
 /* 定时开团 (Opens.tsx Opening): under a group buy's name while it's still to open. When it opens,
    how long that is (large, its digits steady as they count down), the bell and the calendar, and
    what waiting means */
@@ -11714,12 +11786,17 @@ article[data-decided] {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
-.store-makes {
+.store-makes,
+.store-away {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   color: var(--gel-ink);
   font-weight: 700;
+}
+/* 休息几天 (T112) */
+.store-away {
+  color: color-mix(in oklab, var(--gel-periwinkle) 58%, var(--night));
 }
 
 /* ---------- 定制: the page to ask on, and a request's own (Custom.tsx) ---------- */
@@ -16043,6 +16120,10 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   }
   .page-room.page-form > * {
     grid-column: 1 / -1;
+  }
+  .page-room.page-form > .rests {
+    grid-column: 1;
+    margin: var(--space-2) 0 var(--space-1);
   }
   .page-room.page-form > .foot-link {
     grid-column: 1;

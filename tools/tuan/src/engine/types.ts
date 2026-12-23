@@ -3,6 +3,7 @@
 // (1500 = 1.5 lb, 2500 = 250 g, 2000 = 2 bags). Times are milliseconds since 1970.
 import type { MealLine } from "./meal";
 import type { Announcement } from "./announce";
+import type { Away } from "./away";
 import type { InviteTerms } from "./invite";
 import type { StampTerms } from "./stamps";
 import type { SlotPlan } from "./slots";
@@ -67,6 +68,8 @@ export interface Shop {
   invite?: InviteTerms | null;
   /** 店铺公告 (src/engine/announce.ts): the notice it hung, whenever its last day was, or none */
   notice?: Announcement | null;
+  /** 休息几天 (T112, src/engine/away.ts): the days it's away, whenever they were, or none */
+  away?: Away | null;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";

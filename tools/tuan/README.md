@@ -1591,6 +1591,22 @@ through its last day), amber with a megaphone. Its people still read one whose d
 (`MyShopPage.notice`), unticked, its words kept to hang again. Saved with the rest of the shop
 (`{ notice: { text, until } | null }`; left out, it stays as it is); one that doesn't hold is `notice` (400).
 
+## 休息几天
+
+A shop says once which days it's away (T112, 2026-12-22, `src/engine/away.ts`, `0080_away.sql`): under 店铺 any day, and on
+今天 from ten days before Christmas, New Year and Lunar New Year, which asks once a holiday on a phone. Two days (both
+off, Vancouver's; 120 at most, from today to 180 days ahead) and a line for customers if they like.
+
+* **All it does by the day keeps to them**: its own goods (nothing can be ordered, or, with times to book, those days
+  have none and the ones after can be booked meanwhile), 在线预约, 排队 and 定制 (which adds the days it needs to make
+  something). A group buy goes by its own times. What's ordered or booked for those days already stands: the sheet
+  says how much that is before they're set, and how many orders with no time of their own are still to be picked up.
+* **It's said**, from two weeks before: at the top of its page, its goods, its booking, line and 定制 pages, and on the
+  ticket of an order with no time of its own; while it's on, home's card says until when and stands after the open shops,
+  and its goods aren't in 限时特价, 为你推荐 or the search.
+* **Open again by itself** the day after the last, with nothing to switch on. Away three days or more, its people's phones
+  hear on the last afternoon that it's tomorrow, in time to take one more (`remindBack`, once a day at 16:00).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

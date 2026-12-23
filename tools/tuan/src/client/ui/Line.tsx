@@ -20,7 +20,7 @@ import { t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { aboutText, useClock, whenIn } from "./clock";
-import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Rests, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { pushCan, PushToggle } from "./push";
@@ -182,6 +182,7 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />

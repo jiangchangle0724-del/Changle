@@ -1,6 +1,6 @@
 // The parts every page of 跟一单 uses: the bar at the top, a sheet that rises from the bottom, a
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { kept } from "../kept";
 import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -10,10 +10,12 @@ import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
+import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
+import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
-import { asWritten, getLang, onLang, said, setLang, showWritten, t, translated, unitName, type Key } from "../i18n";
+import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
 
@@ -1008,6 +1010,8 @@ export const IconCalendar = ({ size = 18 }: IconProps) => svg(size, <path d="M5 
 
 /** A megaphone: 店铺公告. */
 export const IconHorn = ({ size = 18 }: IconProps) => svg(size, <path d="M4 10.5v3a1 1 0 0 0 1 1h2.5l7 4V5.5l-7 4H5a1 1 0 0 0-1 1zM18 9.5a4 4 0 0 1 0 5M8.5 14.5V19" />, 2);
+/** 休息几天 (T112): lucide's moon. */
+export const IconMoon = ({ size = 18 }: IconProps) => svg(size, <path d="M20.99 12.49a9 9 0 1 1-9.48-9.48 7 7 0 0 0 9.48 9.48z" />, 2);
 
 /** 文A: a text in another language. */
 export const IconTongues = ({ size = 18 }: IconProps) => svg(size, <path d="M3.500 6h9M8 4v2M10.500 6c-.8 3.200-3.200 6-6.500 7.500M5.500 9c1 2.200 3 3.800 5.500 4.700M12.500 20l4-9.500 4 9.500M13.800 17h5.400" />, 2);
@@ -1050,6 +1054,51 @@ export function Announce({ notice }: { notice: Announcement | null | undefined }
     <div class="announce" role="note" aria-label={t("announceLabel")}>
       <IconHorn />
       <Lines class="announce-words" text={notice.text} />
+    </div>
+  );
+}
+
+/** A sentence that breaks at its commas where it doesn't fit in a line, not in the middle of a day: "休息中，" / "周日 12月27日 10:00 开门". */
+export const Phrases = ({ text }: { text: string }) => (
+  <>
+    {(text.match(/.+?(?:[，。]|\. |$)/g) ?? [text]).map((part) => (
+      <Fragment key={part}>
+        <span class="phrase">{part.trimEnd()}</span>
+        {part.endsWith(" ") && " "}
+      </Fragment>
+    ))}
+  </>
+);
+
+/** 休息几天 (T112): a shop's days off in a line: "12月24日到26日休息", or that it's away now and when it's back. */
+export function awayWords(away: Away, now: number): string {
+  if (isAway(away, now)) return t("restNow", { day: dayWords(backOn(away), getLang()) });
+  if (away.from === away.until) return t("restOne", { day: dayWords(away.from, getLang()) });
+  // (the month once, where both are in it)
+  const [from, until] = [away.from, away.until].map((day) => slotDayWords(day, day).date);
+  return t("restRange", { from, until: away.from.slice(0, 7) === away.until.slice(0, 7) ? until.replace(/^(\d+月|[A-Z][a-z]+ )/, "") : until });
+}
+/** …and when it's back, where that isn't said in it. */
+export const backWords = (away: Away, now: number): string => (isAway(away, now) ? "" : t("restBack", { day: dayWords(backOn(away), getLang()) }));
+
+/**
+ * 休息几天 (T112): a shop's days off, at the top of its pages from two weeks before: that it's away and when it's back, or
+ * which days are coming; and what its people say about it.
+ */
+export function Rests({ away, now, more }: { away: Away | null | undefined; now: number; /** what that means where it stands */ more?: string }) {
+  if (!away) return null;
+  const back = backWords(away, now);
+  return (
+    <div class="rests" role="note" aria-label={t("restLabel")}>
+      <IconMoon />
+      <div class="rests-words">
+        <strong>
+          <Phrases text={awayWords(away, now)} />
+        </strong>
+        {back && <span>{back}</span>}
+        {away.say && <Lines class="rests-say" text={away.say} />}
+        {more && <span>{more}</span>}
+      </div>
     </div>
   );
 }

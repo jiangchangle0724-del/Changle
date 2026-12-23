@@ -26,7 +26,7 @@ import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { Calendar } from "./Calendar";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { fromText } from "./CustomCard";
 import { MadeTrack, PickPictures, readyAll, Talk, Wanted, type Ready } from "./CustomTalk";
@@ -290,6 +290,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -513,7 +514,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
           </ol>
           <p class="hint">{t("cfNoPay")}</p>
           {plan.note && <Lines class="hint" text={plan.note} />}
-          <Translated of={[shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note]), ...kind.asks.flatMap((ask) => [ask.name, ...ask.choices.map((choice) => choice.name)])]} />
+          <Translated of={[shop.name, shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note]), ...kind.asks.flatMap((ask) => [ask.name, ...ask.choices.map((choice) => choice.name)])]} />
           {wide && foot}
         </section>
       </div>

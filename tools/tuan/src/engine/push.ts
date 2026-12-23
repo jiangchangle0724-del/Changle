@@ -239,6 +239,12 @@ export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan
   return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
 }
 
+/** 休息几天 (T112): its own people hear, on the last day's afternoon, that it's open again tomorrow: in time to take one more. */
+export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
+}
+
 /** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */
 export function lineMessage(event: "called" | "next", lang: PushLang, shop: string, one: Pick<Waiter, "code" | "no" | "what">, hold: number): PushMessage {
   const zh = lang === "zh";
