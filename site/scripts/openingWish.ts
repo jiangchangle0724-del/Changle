@@ -42,6 +42,8 @@ export function openingWish(html: string, built: Built): Opening {
           var today = ${JSON.stringify(headings)}.filter(function (h, i) { return !i || h[0] <= Date.now(); }).pop();
           say(".wish-title", today[1]);
           ${JSON.stringify(words)}.forEach(function (w) { say(w[0], w[1]); });
+          // (not seen before its words: a phone may draw before it runs this, and the jar stood a line higher then)
+          shell.style.visibility = "";
           var scene = shell.querySelector(".jar-scene");
           scene.onload = function () { shell.querySelector(".jar").setAttribute("data-laid", ""); };
           // (the app's own file first: a slow line isn't shared with a picture until that is here)
@@ -80,7 +82,7 @@ export function openingWish(html: string, built: Built): Opening {
     ],
     script,
     root: `<div id="root"></div>
-    <div id="shell" aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none">
+    <div id="shell" aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden">
       <div class="room-light"></div>
       <div class="app"><div class="screen"><div class="screen home home-wish">
         <div class="home-head"></div>

@@ -11,7 +11,7 @@ import { Words } from "./Words";
 import "./night.css";
 
 const CUP = art("thumb", "superlatives");
-/** this many trophies stand at someone's feet; more are said as a number */
+/** this many trophies stand at someone's feet; more are one of them and a number */
 export const SHOWN = 4;
 /** when each flash of the photograph goes, in seconds */
 const FLASHES = [1.05, 1.5, 1.86];
@@ -49,13 +49,14 @@ export function Finale({ people, titles, awards, best, tr, onPick, quiet, label 
       {people.map((p) => {
         const last = titles[p.id];
         const cups = awards[p.id]?.length ?? 0;
+        const stand = cups > SHOWN ? 1 : cups;
         const inside = (
           <>
             <span className="aw-last-doll" aria-hidden="true">
               <Doll star={p} mood="cheer" />
               {cups > 0 && (
-                <span className="aw-last-cups" data-n={Math.min(cups, SHOWN)}>
-                  {Array.from({ length: Math.min(cups, SHOWN) }, (_, i) => (
+                <span className="aw-last-cups" data-n={stand}>
+                  {Array.from({ length: stand }, (_, i) => (
                     <img key={i} src={CUP} alt="" draggable={false} />
                   ))}
                   {cups > SHOWN && <b className="tabular">×{cups}</b>}

@@ -176,6 +176,35 @@ await walk('iPhone 15 Pro landscape', true, 'en');
 await walk('iPhone SE landscape', false, 'en');
 await walk('iPhone 15 Pro', false, 'en');
 
+/** 掉到下面几层、又没摔死（12-22 Steve 的第二张截图，汤圆填渠）：底下冒一个键，点一下回检查点，不压着别的键。 */
+async function fell(device, lang) {
+  const who = lang === 'zh' ? device : `${device} 英文`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none&level=kitchen-26`);
+  await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  await p.locator('#startBtn').tap();
+  await p.waitForFunction(() => hangOn.phase === 'playing', null, { timeout: 40000 });
+  await p.evaluate(() => { hangOn.sim.checkpoint = 3; hangOn.sim.teleport(0, 3150, 2030); });
+  await p.waitForTimeout(3000);
+  const soon = await p.locator('#fellBtn').isVisible();
+  const shown = await p.waitForFunction(() => !document.getElementById('fellBtn').hidden, null, { timeout: 15000 }).then(() => true, () => false);
+  check(`${who}：掉到最底下，过几秒问要不要回检查点`, shown && !soon, soon ? '一掉下来就问' : '');
+  if (shown) {
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-fell.png`) });
+    const bad = await p.evaluate(trouble);
+    check(`${who}：问的那个键不压着别的键`, !bad.length, bad.join('；'));
+    await p.locator('#fellBtn').tap();
+    const back = await p.waitForFunction(() => { const q = hangOn.sim.players[0]; return q.deaths === 1 && !q.dead && Math.hypot(q.body.x - 400, q.body.y - 896) < 160 && document.getElementById('fellBtn').hidden; }, null, { timeout: 8000 }).then(() => true, () => false);
+    check(`${who}：点一下就回到检查点，算摔一次，键收起来`, back);
+  }
+  await ctx.close();
+}
+await fell('iPhone 15 Pro landscape', 'zh');
+await fell('iPhone SE landscape', 'en');
+
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
   const miss = { re: /^$/, left: 0 };

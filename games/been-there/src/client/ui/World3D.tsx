@@ -526,7 +526,6 @@ export function World3D({
         angleOf,
         buildings,
         scale: scaleRef.current,
-        mask: p.dataset.mask ?? "",
         isles: { flight: fl && fl.kind !== undefined ? { ...fl, kind: fl.kind } : null, fresh },
         day: roomDay(startedRef.current),
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)

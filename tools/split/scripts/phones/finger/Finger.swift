@@ -93,7 +93,7 @@ final class Finger: XCTestCase {
 
   // ---------- the one who starts it ----------
 
-  func test1Start() throws {
+  func test2Start() throws {
     let start = page.buttons["开一个账本"].firstMatch
     try open(URL(string: site)!, until: start)
     look("1 the first page", [("start a ledger", start), ("the example", button("先看看示例")), ("sign in", button("登录找回账本"))])
@@ -225,8 +225,9 @@ final class Finger: XCTestCase {
   }
 
   // ---------- a friend who was sent the link ----------
+  // (the first of the two, by its name: what was made last is in it, and a slow Mac may not get to a second)
 
-  func test2Friend() throws {
+  func test1Friend() throws {
     let who = saying("你是哪一位")
     try open(invitation, until: who)
     let me = button("小北")

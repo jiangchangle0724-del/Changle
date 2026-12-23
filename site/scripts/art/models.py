@@ -662,8 +662,34 @@ def vip():
     for x, z, k in ((-1.02, 1.72, 0.13), (1.04, 1.40, 0.10), (0.92, 0.72, 0.07)): shape(star(k, k * 0.42), 0.05, 0.015, (x, -0.10, z), (90, 0, 0), mat("sp%.1f" % z, "gold", rough=0.2, metal=0.6, coat=0.6, sss=0))
 
 
+def peaks():
+    # 见山 (jian.changle.ca): a mountain painted blue and green, the moon behind it and mist round its foot
+    rock = mat("rock", "#ffffff", rough=0.28, coat=0.9, sss=0.04); nt = rock.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ"); half = nt.nodes.new("ShaderNodeMath"); ramp = nt.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
+    for k, (at, col) in enumerate(((0.10, "#e8963f"), (0.25, "#35c98a"), (0.55, "#0d9c98"), (0.88, "#2456e0"))):
+        el = e[k] if k < 2 else e.new(at); el.position = at; el.color = srgb(col)
+    half.operation = "MULTIPLY"; half.inputs[1].default_value = 0.6
+    for a, b in ((tc.outputs["Object"], sep.inputs[0]), (sep.outputs["Z"], half.inputs[0]), (half.outputs[0], ramp.inputs[0]), (ramp.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])): nt.links.new(a, b)
+    def hill(X, Y, Z):
+        d = None
+        for x, y, h, foot, tip, lean in ((-0.12, 0.12, 1.36, 0.62, 0.20, 0.05), (0.50, 0.02, 0.92, 0.50, 0.17, 0.06), (-0.66, -0.02, 0.76, 0.44, 0.16, -0.03), (0.16, -0.26, 0.42, 0.36, 0.15, 0.0)):
+            q = sd_cap(X, Y, Z, (x, y, 0.0), (x + lean, y, h), foot, tip) + 0.020 * np.sin(np.arctan2(Y - y, X - x) * 6 + x * 9) * np.clip(Z / h, 0, 1) * np.clip(1.25 - 1.45 * Z / h, 0, 1)
+            d = q if d is None else smin(d, q, 0.13)
+        return smax(d, -Z, 0.04)
+    moon = ball(0.33, (0.37, 0.75, 1.30), m=mat("moon", "#ffdf8a", rough=0.32, coat=0.8, sss=0.2, emit=0.5))
+    hills = sdf_mesh(hill, (-1.2, -0.75, -0.05), (1.15, 0.85, 1.66), 160, rock)
+    def mist(X, Y, Z):
+        d = None
+        for x, y, z, r in ((-1.02, -0.36, 0.15, 0.15), (-0.74, -0.54, 0.22, 0.22), (-0.42, -0.66, 0.17, 0.17), (-0.12, -0.72, 0.13, 0.13), (0.18, -0.72, 0.13, 0.13), (0.46, -0.66, 0.19, 0.19), (0.78, -0.52, 0.27, 0.25), (1.06, -0.34, 0.17, 0.17)):
+            q = np.sqrt((X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2) - r; d = q if d is None else smin(d, q, 0.13)
+        return smax(d, 0.02 - Z, 0.05)
+    fog = sdf_mesh(mist, (-1.3, -1.0, -0.02), (1.4, 0.0, 0.66), 170, mat("fog", "#ffffff", rough=0.36, coat=0.55, sss=0.3))
+    # as wide as the toys beside it on the Tools tab
+    return group([moon, hills, fog], scale=0.8)
+
+
 GAMES = dict(truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
-TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
+TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), jian=(peaks, "jade"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
 ALL = {**GAMES, **TOOLS}
 
 def cloche():

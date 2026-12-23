@@ -187,6 +187,22 @@ let openSheets = 0;
 /** One sheet opening another: the first one's step in the page's history becomes the second's, and the dimming stays as it is. */
 let stepBack: ReturnType<typeof setTimeout> | undefined;
 let leaving: HTMLElement | null = null;
+/**
+ * Off to another page. A sheet that has just closed is still taking its step back out of the page's
+ * history, and a step back calls off whatever the page was going to: that comes first.
+ */
+export function leaveFor(url: string): void {
+  if (!history.state?.sheet) return location.assign(url);
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    location.assign(url);
+  };
+  addEventListener("popstate", go, { once: true });
+  // (a page opened again with a sheet's step left in its history: nothing is on its way)
+  setTimeout(go, 500);
+}
 /** Let go past this share of its height, or faster than this (pixels a millisecond), and a sheet goes. */
 const FAR = 0.4;
 const FLICK = 0.5;

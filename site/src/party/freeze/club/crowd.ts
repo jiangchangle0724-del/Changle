@@ -8,6 +8,7 @@ import type * as THREE_NS from "three";
 import type { RoundedBoxGeometry as RoundedBox } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { makeDumpling, makeKit, type Dumpling } from "../../dj/crowd/dumpling3d";
 import type { Pose, Prop } from "../../dj/crowd/moves";
+import { bonesOf, seedOf, THICK, type At, type Rig } from "./statue";
 import { WOOD_GLSL, type ClubUniforms } from "./wood";
 
 type Three = typeof THREE_NS;
@@ -28,7 +29,10 @@ export type Stand = {
   /** pushed over: how far (0 up, 1 flat on the floor) and which way (radians on the floor, 0 to the right) */
   fall: number;
   fallTo: number;
-  pose: Pose & { /** one foot off the floor (0 to 1) */ foot?: number };
+  pose: Pose;
+  /** the shape its arms and legs make, and how far they are out of it (0: a 团子 on two stubs) */
+  rig: Rig | null;
+  limb: number;
   /** seconds, for its breath and blinks, and since the last frame (0: stopped dead) */
   t: number;
   dt: number;
@@ -63,7 +67,7 @@ type Batch = {
   state: THREE_NS.InstancedBufferAttribute | null;
 };
 
-type One = { look: Look; d: Dumpling; seed: number; pieces: Piece[]; eyes: { e: THREE_NS.Object3D; cross: THREE_NS.Object3D }[]; flat: THREE_NS.Object3D; foot: THREE_NS.Object3D | null; worn: Prop | null };
+type One = { look: Look; d: Dumpling; seed: number; pieces: Piece[]; eyes: { e: THREE_NS.Object3D; cross: THREE_NS.Object3D }[]; flat: THREE_NS.Object3D; /** all of it but the root: what squashes, and is lifted by its legs */ all: THREE_NS.Object3D; /** the stubs it dances with, and its shoes */ stubs: THREE_NS.Object3D[]; feet: THREE_NS.Object3D[]; worn: Prop | null };
 
 /** The crowd's own part of three's standard material: colour and shine from the piece, and the wood. */
 function patch(m: THREE_NS.MeshStandardMaterial, u: ClubUniforms, kind: "solid" | "sheer" | "mirror") {
@@ -174,10 +178,24 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
   const sheer = patch(new THREE.MeshStandardMaterial({ roughness: 0.7, transparent: true, opacity: 0.42, depthWrite: false }), u, "sheer");
   const below = patch(new THREE.MeshStandardMaterial({ roughness: 0.5 }), u, "mirror");
   const line = new THREE.CapsuleGeometry(0.019, 0.085, 4, 10);
+  // the arms and legs a statue has: a turned stick a bone long, a ball where two meet, a mitten and its
+  // thumb, and what a selfie is taken with
+  const shaft = new THREE.CylinderGeometry(THICK * 0.86, THICK, 1, 14, 1, true).translate(0, 0.5, 0);
+  const joint = new THREE.SphereGeometry(THICK * 1.24, 14, 10);
+  const mitt = new THREE.SphereGeometry(0.094, 16, 12);
+  const thumb = new THREE.SphereGeometry(0.043, 10, 8);
+  const slab = new RoundedBoxGeometry(0.15, 0.27, 0.03, 2, 0.014);
+  const LIMBS: [geo: THREE_NS.BufferGeometry, each: number][] = [
+    [shaft, 8],
+    [joint, 8],
+    [mitt, 2],
+    [thumb, 2],
+    [slab, 1],
+  ];
   const batches = new Map<string, Batch>();
   const ones = new Map<string, One>();
   /** the pieces too small to throw a shadow worth having */
-  const small = new Set<THREE_NS.BufferGeometry>([kit.geo.eye, kit.geo.glint, kit.geo.cheek, kit.geo.smile, kit.geo.mouth, kit.geo.tongue, kit.geo.pip, kit.geo.star, kit.geo.lens, line]);
+  const small = new Set<THREE_NS.BufferGeometry>([kit.geo.eye, kit.geo.glint, kit.geo.cheek, kit.geo.smile, kit.geo.mouth, kit.geo.tongue, kit.geo.pip, kit.geo.star, kit.geo.lens, line, thumb]);
 
   const batchFor = (geo: THREE_NS.BufferGeometry, isSheer: boolean) => {
     const key = `${geo.uuid}${isSheer ? "~" : ""}`;
@@ -229,11 +247,6 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
     b.size = size;
   };
 
-  const seedOf = (id: string) => {
-    let h = 17;
-    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    return (h % 97) / 97;
-  };
   const tagOf = (g: THREE_NS.BufferGeometry): Tag => {
     const k = kit.geo;
     return g === k.glint ? "glint" : g === k.eye ? "eye" : g === k.smile ? "smile" : g === k.mouth || g === k.tongue ? "mouth" : g === k.cheek ? "cheek" : "piece";
@@ -272,12 +285,15 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
       }
       face.add(cross);
     }
-    // the foot a pose can lift off the floor
-    let foot: THREE_NS.Object3D | null = null;
+    const all = d.root.children[0];
+    const stubs: THREE_NS.Object3D[] = [];
+    const feet: THREE_NS.Object3D[] = [];
     d.root.traverse((x) => {
       const m = x as THREE_NS.Mesh;
-      if (m.isMesh && m.geometry === kit.geo.foot && m.position.x > 0) foot = m;
+      if (m.isMesh && m.geometry === kit.geo.foot) feet.push(m);
+      if (m.isMesh && m.geometry === kit.geo.arm && m.parent) stubs.push(m.parent);
     });
+    feet.sort((a, b) => a.position.x - b.position.x);
     const face = eyes[0]?.e.parent;
     flat = new THREE.Mesh(line, kit.mat.ink);
     flat.userData.fz = "flat";
@@ -285,7 +301,7 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
     flat.position.set(0, 0.462, 0.012);
     face?.add(flat);
     d.root.matrixAutoUpdate = false;
-    return { look, d, seed, pieces: [], eyes, flat, foot, worn: null };
+    return { look, d, seed, pieces: [], eyes, flat, all, stubs, feet, worn: null };
   };
 
   const sync = (looks: Look[]) => {
@@ -307,6 +323,7 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
     }
     for (const b of batches.values()) b.need = 0;
     for (const o of ones.values()) for (const p of o.pieces) p.batch.need++;
+    for (const [geo, each] of LIMBS) batchFor(geo, false).need += each * ones.size;
     for (const b of batches.values()) grow(b);
   };
 
@@ -340,6 +357,74 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
     return true;
   };
 
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const way = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const quat = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  const here = new THREE.Matrix4();
+  const base = new THREE.Matrix4();
+  const ownWood = new THREE.Color();
+  const deep = new THREE.Color(0x3a1e10);
+  /** One piece of an arm or a leg, where `here` says, in this colour. */
+  const lay = (geo: THREE_NS.BufferGeometry, o: One, s: Stand, c: THREE_NS.Color, own: number, ink = 0) => {
+    const b = batches.get(geo.uuid);
+    if (!b?.mesh || b.n >= b.size) return;
+    const i = b.n++;
+    b.mesh.setMatrixAt(i, here.premultiply(base));
+    b.color!.setXYZ(i, c.r * s.bright, c.g * s.bright, c.b * s.bright);
+    b.surf!.setXYZW(i, 0.42, 0, 0.13 * (1 - ink), ink);
+    b.state!.setXYZW(i, s.wood, s.crack, s.gold, (o.seed + own) % 1);
+  };
+  const set = (p: At, v: THREE_NS.Vector3) => v.set(p[0], p[1], p[2]);
+  /** The arms and legs it has while it's a statue. `fat`: they come out thin, and fill. */
+  const stick = (o: One, s: Stand, bones: ReturnType<typeof bonesOf>, fat: number) => {
+    // (up with the body when it jumps)
+    base.copy(o.d.root.matrix).multiply(shift.makeTranslation(s.pose.x, s.pose.y, 0));
+    ownWood.copy(o.d.skin.color);
+    const ball = color.copy(ownWood).lerp(deep, 0.3);
+    let own = 0.11;
+    const all = [...bones.arms, ...bones.legs];
+    all.forEach((l, n) => {
+      const arm = n < 2;
+      for (let i = 0; i < 2; i++) {
+        set(l[i], from);
+        way.subVectors(set(l[i + 1], to), from);
+        const long = way.length();
+        if (long < 0.004) continue;
+        quat.setFromUnitVectors(UP, way.divideScalar(long));
+        const thick = fat * (arm ? 1 : 1.12);
+        here.compose(from, quat, size.set(thick, long, thick));
+        lay(shaft, o, s, ownWood, (own += 0.17));
+        here.compose(from, quat, size.setScalar(thick * (i ? 1 : 1.1)));
+        lay(joint, o, s, ball, own);
+      }
+      set(l[2], to);
+      if (arm) {
+        // a mitten, its thumb towards the head
+        here.compose(to, quat, size.set(fat * 0.92, fat * 1.12, fat * 0.8));
+        lay(mitt, o, s, ownWood, own);
+        const side = n ? -1 : 1;
+        from.set(side * 0.082 * fat, 0.022 * fat, 0.03 * fat).applyQuaternion(quat).add(to);
+        here.compose(from, quat, size.setScalar(fat));
+        lay(thumb, o, s, ownWood, own);
+        if (n && s.rig?.phone) {
+          from.set(0.02, 0.1, 0.05).multiplyScalar(fat).add(to);
+          here.compose(from, quat.identity(), size.setScalar(fat));
+          lay(slab, o, s, kit.mat.dark.color, own, 1);
+        }
+      } else {
+        // the shoe it dances in, flat under a leg it stands on, following one that's off the floor
+        const f = o.feet[n - 2];
+        const off = Math.min(1, Math.max(0, (to.y - 0.085) * 9));
+        f.matrixWorld.compose(from.set(to.x + 0.01 * (n === 2 ? -1 : 1), to.y - 0.014, to.z + 0.055 * (1 - off * 0.4)), quat.identity(), size.set(0.82, 0.54, 1.02));
+        if (off) f.matrixWorld.multiply(spin.makeRotationZ(-Math.atan2(way.x, -way.y) * 0.8 * off)).multiply(at.makeRotationX(0.5 * off));
+        f.matrixWorld.premultiply(base);
+      }
+    });
+  };
+
   /** Put everyone where they are this frame. */
   const draw = (stands: Stand[], woodAt: (x: number, y: number, z: number) => number) => {
     for (const b of batches.values()) b.n = 0;
@@ -356,13 +441,17 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
         if (s.eyes === "blank") e.scale.set(1.06, 1.02, 1);
         else e.scale.x = 1;
       }
-      if (o.foot) {
-        const up = s.pose.foot ?? 0;
-        o.foot.position.set(0.215 + 0.07 * up, 0.062 + 0.12 * up, 0.1 + 0.12 * up);
-        if (up) o.foot.rotation.x = -0.55 * up;
+      // its arms and legs: the body goes up on them, and the stubs and shoes go where they end
+      const k = s.rig ? s.limb : 0;
+      const bones = s.rig && k > 0.01 ? bonesOf(s.rig, k) : null;
+      for (const a of o.stubs) a.visible = !bones;
+      if (bones) {
+        o.all.position.y += bones.lift;
+        o.all.scale.multiplyScalar(bones.body);
       }
       o.flat.visible = stiff && s.eyes !== "open" && s.pose.open < 0.4;
       place(o, s);
+      if (bones) stick(o, s, bones, Math.min(1, k * 1.4));
       for (const p of o.pieces) {
         if (p.tag === "glint" && (stiff || s.eyes !== "open")) continue;
         if (p.tag === "smile" && o.flat.visible) continue;
@@ -411,6 +500,7 @@ export function makeCrowd(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, u
       sheer.dispose();
       below.dispose();
       line.dispose();
+      for (const [geo] of LIMBS) geo.dispose();
       kit.dispose();
     },
   };

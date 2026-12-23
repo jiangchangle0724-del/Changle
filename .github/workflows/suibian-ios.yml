@@ -24,7 +24,8 @@ jobs:
     if: github.event.label.name == 'ios-suibian' && github.event.pull_request.head.repo.full_name == github.repository
     # (the newer arm Macs are few and every chat waits for them; an Intel one comes at once, with the same simulators)
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    # (a slow one took 24 before the first number)
+    timeout-minutes: 60
     steps:
       - name: Take the label off, so putting it on again runs this again
         run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-suibian" || true

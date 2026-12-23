@@ -94,8 +94,10 @@ type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolea
 export function lightDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   const nav = navigator as Nav;
-  return !!nav.connection?.saveData || (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2);
+  return savingData() || (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2);
 }
+/** The phone is set to save data. */
+export const savingData = () => typeof navigator !== "undefined" && !!(navigator as Nav).connection?.saveData;
 
 /** Load a picture and have it decoded off the page's own thread before it's drawn. */
 export function loadPicture(url: string): Promise<HTMLImageElement> {
