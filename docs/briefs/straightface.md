@@ -41,6 +41,7 @@
   - `scripts/straightface_net_check.py` 联机：4 部手机、一个只看的、电视，4 轮；释义不漏、罚则等演出放完、演出只放一遍（房间里有人进出、发表情都不重播）。`TV_LANG=en` 换英文电视
   - `scripts/straightface_own_check.py` 自己出题；`scripts/straightface_crowd_check.py` 观众；`scripts/straightface_admin_check.py` 后台那块
   - `scripts/straightface_styles_check.py` 把全站别的样式表（一百四十来个）都加载进来，逐屏量一遍，一样都不许动。一个页面用过的样式表不会走，两处重名就互相影响：12-22 查出最后一屏的 `.night` 和「我的」页面重名，登录的人先看过「我的」再玩，今晚词典塌成一小块。我的类名都带 `sf-`，或者先跑这个
+- 真 iPhone Safari：PR 贴 `ios-look` 标签，正文写一行 `ios-look: serious`（只要整局那段就写 `serious-film`）。整局由 `scripts/ios_look/serious.js` 自己打：三个人翻书、上讲台、故意指错（两本大书先后上台）、喝酒、释义、今晚词典、存图，角上报每秒几帧，最后一屏把每一秒都列出来
 - `scripts/straightface_live_check.py` 对着 changle.ca 跑整局，只看屏幕上的字；报数、计数器和访客统计都由脚本自己接住，不进线上的数
 
 ## 定过的事
@@ -82,7 +83,7 @@
 
 - 2026-12-22 大改版（升级 9）：上面写的就是它。以前每轮 28 下、裁判开口前要等 67 秒，现在 20 下、40 秒；以前刷新就没了，现在 12 小时内能接着玩；以前 9 个人停不下来，现在随时能停。
 - 上线以来还没有人打完过一轮（12-22 看过线上的数，全是 0）。
-- 真的 iPhone Safari 看过了（12-22，模拟器拍的整局）：3D 翻书、撕黑条、彩带、字都对，字是锐的。
+- 真的 iPhone Safari 看过了（12-22，模拟器拍的整局，两遍）：3D 翻书、撕黑条、三二一的手、彩带、字都对，字是锐的。演出是最吃显卡的一段，量过：图层从 105 MB 减到 73 MB（飞回去的书恢复小图，光芒画一次只转）。
 
 ## 还剩什么
 
