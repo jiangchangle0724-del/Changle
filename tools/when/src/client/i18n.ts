@@ -20,6 +20,7 @@ const STRINGS = {
   daysLabel: { zh: "哪几天", en: "Which days" },
   daysCount: { zh: "选了 {n} 天", en: "{n} days picked" },
   pickDays: { zh: "这几天", en: "Coming days" },
+  pickFrom: { zh: "{day}起", en: "From {day}" },
   pickWeekend: { zh: "这周末", en: "This weekend" },
   pickNext: { zh: "下周末", en: "Next weekend" },
   pickAfter: { zh: "再下个周末", en: "The one after" },

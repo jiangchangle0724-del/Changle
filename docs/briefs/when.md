@@ -40,8 +40,8 @@
 在 `tools/when` 里（Node 22）：
 
 - `npm run typecheck`
-- `npm test`：233 个，规则、活动房间、设计规矩（样式里没有写死的颜色、字号、时长；每句话中英文都有；token 和主站一样）。
-- `npm run test:e2e`：真的服务器（`wrangler dev`）加手机尺寸的浏览器，37 个文件，一个文件管一件事，文件名就是它管的事（`flow` 从首页走到票、`paint` 手指和鼠标划、`sheet` 弹出层拖走和返回键、`opening` 每种手机上整个星期都在按钮上面、`sizes` 每一屏在三种宽度、中英文、平常和放大到 150% 的字下都不超宽不挤、`pictures` 用真的扫码程序读分享图、`crowd` 很多人一起填、`reconnect` 断网、`slow` 信号慢时连着点、`call` 几部手机在不同的时区……）。CI 里跑 Chromium 和 WebKit；本机下载不了 Playwright 的浏览器时用 `PW_CHROME=1`。
+- `npm test`：235 个，规则、活动房间、设计规矩（样式里没有写死的颜色、字号、时长；每句话中英文都有；token 和主站一样）。
+- `npm run test:e2e`：真的服务器（`wrangler dev`）加手机尺寸的浏览器，38 个文件，一个文件管一件事，文件名就是它管的事（`flow` 从首页走到票、`paint` 手指和鼠标划、`sheet` 弹出层拖走和返回键、`opening` 每种手机上整个星期都在按钮上面、`sizes` 每一屏在三种宽度、中英文、平常和放大到 150% 的字下都不超宽不挤、`pictures` 用真的扫码程序读分享图、`crowd` 很多人一起填、`reconnect` 断网、`slow` 信号慢时连着点、`call` 几部手机在不同的时区……）。CI 里跑 Chromium 和 WebKit；本机下载不了 Playwright 的浏览器时用 `PW_CHROME=1`。
 - 真的 iPhone（2026-12-22 起）：在 PR 上贴 `ios-when` 标签，GitHub 的 Mac 开一台 iPhone 模拟器，用里面真的 Safari 把约、填、定、回首页自己走一遍，录成片子（`tools/when/scripts/ios`，`gh run download` 拿）。整个放慢五倍，专门看过场。苹果芯片的 Mac 常常排不上，用的是 Intel 的（没有显卡，一秒只画几帧，只看样子，不看快慢）；急着看就贴 `webkit-when`，在 Linux 上用 WebKit 走同一遍，几分钟就有。微信进不去。想知道手指按不按得到，先贴 `android-finger`（谷歌的安卓模拟器，真的 Chrome，四分钟左右），再贴 `ios-finger`（苹果的模拟器，真的 Safari，半小时加排队）：在手机外面用手指点、拖，用手机自己的键盘打字，把手机横过来，每个框和按钮在哪、按不按得到，都写在那次运行的小结里，每一步有图（`tools/when/scripts/android`、`tools/when/scripts/ios/finger`，12-22 晚上起）。
 - 看改动时在 390 × 664（iPhone 的 Safari）、375 × 553（小 iPhone）、393 × 753（微信）看，别只在 844 高看：12-21 就是这样漏了一次（晚上那一行在按钮下面）。
 

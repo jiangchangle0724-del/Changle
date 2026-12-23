@@ -22,6 +22,8 @@ const SAT = days[3];
 /** A call with its cities, made the way the home page makes one; Steve is its host. */
 const call = (request: Parameters<typeof act>[0], places: string[], people: Record<string, ReturnType<typeof on>> = {}) => plan(request, "视频聊天", { days, places, people, host: "Steve" });
 const rows = (page: Page) => page.locator(".grid-fill .grid-part b").allInnerTexts();
+/** The days with a plate on them, on the home page's calendar. */
+const plates = (page: Page) => page.locator('.cal-day[aria-pressed="true"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.day));
 /** The days across the top, by their dates. */
 const across = (page: Page) => page.locator(".grid-fill .grid-day").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.head));
 
@@ -34,8 +36,8 @@ test("the world clock hands its cities and a day over; the host sends it, and th
   await expect(page.locator('.wheel-dish[aria-pressed="true"]')).toHaveAccessibleName("视频聊天");
   await expect(page.locator(".home-places")).toContainText("温哥华、中国、多伦多");
   // six days from that one: seven dates for whoever is in China
-  await expect(page.getByRole("button", { name: "这几天" })).toHaveAttribute("aria-pressed", "true");
-  expect(await page.locator('.cal-day[aria-pressed="true"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.day))).toEqual(days);
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveText(/^(这几天|.+起)$/);
+  expect(await plates(page)).toEqual(days);
   await fits(page);
   await page.getByRole("button", { name: "发给朋友" }).click();
   await page.waitForURL(/\/when\/[a-z0-9]{8}$/);
@@ -44,6 +46,18 @@ test("the world clock hands its cities and a day over; the host sends it, and th
   const state = await stateOf(request, code);
   expect(state.places).toEqual(["vancouver", "china", "toronto"]);
   expect(state.hours).toEqual(awakeHours(["vancouver", "china", "toronto"], days));
+});
+
+test("a time found weeks from now: the calendar goes that far, and the button says from when", async ({ browser }) => {
+  const first = day(20);
+  const page = await phone(browser, HERE);
+  await page.goto(`/when/?c=vancouver,china&t=${new Date(instant(first, 18)).toISOString().slice(0, 16).replace(/[-:]/g, "")}Z`);
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveText(`${dateLabel(first, "zh")}起`);
+  expect(await plates(page)).toEqual(Array.from({ length: 6 }, (_, i) => addDays(first, i)));
+  await fits(page);
+  // soon, it needs no date
+  await page.goto("/when/?c=vancouver,china");
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveText("这几天");
 });
 
 test("in China it's their own days and hours; what they tap is kept as the same time for everyone", async ({ browser, request }) => {

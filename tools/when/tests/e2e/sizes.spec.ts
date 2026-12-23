@@ -2,7 +2,8 @@
 // and half as large again: nothing wider than the phone, every button a thumb's size, no word
 // running out of its column. And WeChat's old browser, which won't let a page copy.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { WECHAT, act, ahead, closePhones, closeSheet, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
+import { placesAt } from "../../src/engine";
+import { WECHAT, act, ahead, closePhones, closeSheet, day, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -119,6 +120,19 @@ for (const viewport of [
         await look(late);
       });
 
+// "Today" is the longest word over a column, and only there on the day itself.
+test("today's name stays in its column on every phone, in large text too", async ({ browser, request }) => {
+  const p = await plan(request, TITLE, { days: [day(0), ...ahead(6)], people: { 佳佳: on(days, "eve:1") } });
+  for (const width of [320, 360, 390, 430])
+    for (const locale of ["zh-CN", "en-CA"])
+      for (const text of ["100%", "150%"]) {
+        const page = await phoneOf(browser, p, undefined, { viewport: { width, height: 664 }, locale }, text);
+        await expect(page.locator(".grid-day[data-today] small")).toHaveText(locale === "zh-CN" ? "今天" : "Today");
+        await uncrowded(page);
+        await page.context().close();
+      }
+});
+
 // A call between places has the most to say: hours to the quarter and a new day halfway down beside
 // the grid, whose clock it is over it, and every place's own time on the ticket.
 const PLACES = ["vancouver", "sanfrancisco", "mexicocity", "saopaulo", "toronto", "halifax", "winnipeg"];
@@ -152,8 +166,8 @@ for (const locale of ["zh-CN", "en-CA"])
       }
       await act(request, p, { do: "settle", slot: `${days[1]}:afternoon`, from: 870, to: 1050 });
       await expect(host.locator(".ticket")).toBeVisible();
-      // (Toronto and Winnipeg's winters read the same, so they share a line)
-      await expect(host.locator(".places li")).toHaveCount(PLACES.length - 1);
+      // (whose clocks read the same share a line: Toronto and Winnipeg in winter, others in summer)
+      await expect(host.locator(".places li")).toHaveCount(placesAt({ grain: "periods", places: PLACES }, "en", days[1], "afternoon", 870, 1050).length);
       await look(host);
       await act(request, p, { do: "starts", times: [870, 885, 900, 930] });
       await expect(host.locator(".starts-times button")).toHaveCount(4);

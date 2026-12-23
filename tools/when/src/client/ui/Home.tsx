@@ -20,6 +20,11 @@ const PICK_WORD = { days: "pickDays", weekend: "pickWeekend", nextWeekend: "pick
 /** How far ahead the calendar shows at first, and how much more each time. */
 const AHEAD = 11;
 const MORE = 14;
+/** As far as it has to go for these days to be on it, in whole weeks. */
+const aheadFor = (today: Day, days: readonly Day[]): number => {
+  const beyond = daysBetween(today, days[days.length - 1] ?? today) - AHEAD;
+  return beyond > 0 ? Math.min(MAX_AHEAD, AHEAD + Math.ceil(beyond / 7) * 7) : AHEAD;
+};
 /** How many of the gatherings on this phone are looked up again as the page opens. */
 const LOOK = 5;
 
@@ -98,7 +103,7 @@ export function Home() {
   const [picked, setPicked] = useState<ReadonlySet<Day>>(() => new Set(picks[0].days));
   // the days are as the host put them: a title that names others only offers them then
   const touched = useRef(false);
-  const [ahead, setAhead] = useState(AHEAD);
+  const [ahead, setAhead] = useState(() => aheadFor(today, picks[0].days));
   const [grain, setGrain] = useState<Grain>("periods");
   const [crew, setCrew] = useState<Crew | null>(before?.crew ?? null);
   const [more, setMore] = useState(false);
@@ -116,8 +121,7 @@ export function Home() {
     if (byHand) touched.current = true;
     setProblem(null);
     setPicked(new Set(days));
-    const reach = daysBetween(today, days[days.length - 1] ?? today);
-    if (reach > ahead) setAhead(Math.min(MAX_AHEAD, AHEAD + Math.ceil((reach - AHEAD) / 7) * 7));
+    setAhead(Math.max(ahead, aheadFor(today, days)));
   };
 
   // 一句话选日子: a title that names days puts the plates there, until the host has moved them;
@@ -282,7 +286,8 @@ export function Home() {
         <div class="picks" role="group" aria-label={t("daysLabel")}>
           {picks.map((x) => (
             <button key={x.kind} type="button" class="pick" aria-pressed={pick === x} onClick={() => choose(x.days)}>
-              {t(PICK_WORD[x.kind])}
+              {/* (a time found further on: which days those are, wherever the calendar has them) */}
+              {x.kind === "days" && daysBetween(today, x.days[0]) > 2 ? t("pickFrom", { day: dateLabel(x.days[0], lang) }) : t(PICK_WORD[x.kind])}
             </button>
           ))}
         </div>

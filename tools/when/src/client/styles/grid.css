@@ -60,8 +60,10 @@
 .grid-day[data-today] small {
   color: var(--color-text);
 }
+/* (the longest word up there, in English: large text would run out of its column) */
 .grid-day[data-today] small {
   padding: 1px 6px;
+  font-size: min(var(--text-xs), 3.5vw);
   border-radius: var(--r-pill);
   white-space: nowrap;
   background: var(--night);
@@ -573,10 +575,8 @@
   .grid-band {
     gap: 3px;
   }
-  /* ("Today", in English) */
   .grid-day[data-today] small {
     padding-inline: 2px;
-    font-size: min(var(--text-xs), 3.5vw);
   }
 }
 @media (prefers-reduced-motion: reduce) {
