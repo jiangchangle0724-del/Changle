@@ -33,7 +33,7 @@ import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
-import { AskWay, playHere, toHall, useUnseen, Ways, type Way } from "./ways";
+import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from "./ways";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
@@ -282,27 +282,6 @@ const askFor = (gate: Gate, full: Full, noGate?: boolean) => {
   const sound = !gate.armed && gate.sound && !noGate;
   return sound && full.waiting ? "both" : sound ? "sound" : full.waiting ? "full" : null;
 };
-
-/** Whether anyone has moved the mouse (or pressed a key of a remote) in the last few seconds. */
-function useAwake(ms: number) {
-  const [awake, setAwake] = useState(true);
-  useEffect(() => {
-    let id = 0;
-    const wake = () => {
-      setAwake(true);
-      window.clearTimeout(id);
-      id = window.setTimeout(() => setAwake(false), ms);
-    };
-    wake();
-    const events = ["pointermove", "pointerdown", "keydown"] as const;
-    events.forEach((e) => window.addEventListener(e, wake));
-    return () => {
-      window.clearTimeout(id);
-      events.forEach((e) => window.removeEventListener(e, wake));
-    };
-  }, [ms]);
-  return awake;
-}
 
 /** The one thing this screen itself needs from whoever put it up. In the lobby it takes the line under the table (TvLobby). */
 function FirstClick({ ask, lobby }: { ask: "both" | "sound" | "full"; lobby?: boolean }) {
