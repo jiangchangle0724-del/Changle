@@ -141,7 +141,7 @@ import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
-import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
+import { EVENING, clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
@@ -3064,17 +3064,19 @@ async function floorToday(db: D1Database, who: Who, shop: Pick<MyShop, "rights" 
 async function floorSales(db: D1Database, shop: Shop, by: "day" | "week" | "month", now: number): Promise<FloorSales | undefined> {
   const plan = await planOf(db, shop.id);
   if (!plan) return undefined;
-  const { since, first } = stretchesOf(by, now);
+  // (till six in the morning the last day is still the evening that's being played, not a new one with nothing in it)
+  const evening = now - EVENING;
+  const { since, first } = stretchesOf(by, evening);
   if (shop.demo) {
     const week = Array.from({ length: 7 }, (_, n) => sampleBookings(plan, shop.id, vancouverDay(now - (n + 1) * 86_400_000), now)).flat();
     const hours = Array.from({ length: 24 }, () => 0);
     for (const one of week) if (one.status === "done") hours[vancouverHour(one.hereAt ?? one.at)] += 1;
-    const report = floorOf(sampleFloor(plan, shop.id, since, now), by, now);
+    const report = floorOf(sampleFloor(plan, shop.id, since, now), by, evening);
     return { ...report, unit: plan.unit, priced: hasPrices(plan, []), hours, brought: sampleBrought(await codesOf(db, shop.id), report.total.n) };
   }
   const from = momentOf(first, 6 * 60);
   const [rows, hours, brought] = await Promise.all([floorRowsOf(db, shop.id, momentOf(since, 0), now, plan), floorHoursOf(db, shop.id, from), broughtOf(db, shop.id, from)]);
-  return { ...floorOf(rows, by, now), unit: plan.unit, priced: hasPrices(plan, rows), hours, brought };
+  return { ...floorOf(rows, by, evening), unit: plan.unit, priced: hasPrices(plan, rows), hours, brought };
 }
 
 /** What the shop does with a booking that whoever made it has to hear of. */

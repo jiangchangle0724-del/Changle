@@ -1,7 +1,7 @@
 // 台面 (T86): the rules (src/engine/floor.ts), then the Worker with a local D1: how a hall's tables stand
 // on its home, and what they came to in its sales report.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiError, BoardMoved, BookingPage, BookingSetup, Made, MyHome, ReportPage } from "../src/api";
 import { momentOf, type Booking, type BookingPlan } from "../src/engine/booking";
 import { due, floorCsv, floorNow, floorOf, rowsOf, sampleFloor, spotsOf, stateOf, type FloorRow } from "../src/engine/floor";
@@ -220,6 +220,20 @@ describe("a hall's report", () => {
     expect((await home(free)).booking!.priced).toBe(false);
     // the home's seven days say the same
     expect((await home(slug)).booking!.days!.reduce((sum, day) => sum + day.amount, 0)).toBe(24500);
+  });
+
+  it("in the small hours has the evening that's being played last, not a new day with nothing in it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: momentOf("2026-12-26", 46) });
+    try {
+      const slug = await hall();
+      await lasted(await open(slug, "party", 1), 90, 60); // from 23:16 till 0:16
+      const { periods } = (await report(slug)).data.floor!;
+      expect(periods.at(-1)).toMatchObject({ day: "2026-12-25", n: 1, amount: 20000 });
+      vi.setSystemTime(momentOf("2026-12-26", 6 * 60 + 1));
+      expect((await report(slug)).data.floor!.periods.slice(-2)).toMatchObject([{ day: "2026-12-25", n: 1 }, { day: "2026-12-26", n: 0 }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("charges for time by the hall's rule (计费规则, T89): what a table came to is settled when it's closed", async () => {
