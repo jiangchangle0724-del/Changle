@@ -80,7 +80,7 @@ export async function drawReport(v: RoomView, awardText: (a: Award) => string): 
   const order = s.ps.map((_, seat) => seat).sort((a, b) => (b === s.winner ? 1 : 0) - (a === s.winner ? 1 : 0) || g.worth[b] - g.worth[a]);
   const first = s.winner ?? order[0];
   const kindOf = (seat: number) => teamOf(v, seat)?.color ?? 0;
-  const face = (seat: number, hero: boolean) => file(`3d/portrait-${CHARACTERS[kindOf(seat) % CHARACTERS.length].key}${hero ? "-hero" : ""}.webp`);
+  const face = (seat: number, won: boolean) => file(`3d/portrait-${CHARACTERS[kindOf(seat) % CHARACTERS.length].key}${won ? "-win" : ""}.webp`);
   // (the fonts a page hasn't used yet load first, or the canvas would draw in the fallback; the
   // pictures with them)
   const [table, hero, ...faces] = await Promise.all([
@@ -99,23 +99,35 @@ export async function drawReport(v: RoomView, awardText: (a: Award) => string): 
   const right = w - 72;
   const cx = w / 2;
 
-  // The table, warm and out of the way; the night comes up from below.
+  // The table, warm and out of the way (out of focus, or its own travelers would crowd the winner; an
+  // older iPhone's canvas has no blur, so it's drawn small and brought back up); the night comes up from below.
   x.fillStyle = "#14112e";
   x.fillRect(0, 0, w, h);
   if (table) {
-    const k = w / table.width;
-    x.drawImage(table, 0, -90, w, table.height * k);
+    let from: CanvasImageSource = table;
+    for (const small of [360, 120, 40, 120, 360]) {
+      const step = document.createElement("canvas");
+      step.width = small;
+      step.height = Math.round((small * table.height) / table.width);
+      const sx = step.getContext("2d");
+      if (!sx) break;
+      sx.imageSmoothingQuality = "high";
+      sx.drawImage(from, 0, 0, step.width, step.height);
+      from = step;
+    }
+    x.imageSmoothingQuality = "high";
+    x.drawImage(from, 0, -120, w, (table.height * w) / table.width);
   }
   const night = x.createLinearGradient(0, 0, 0, h);
-  night.addColorStop(0, "rgba(20, 15, 46, 0.62)");
-  night.addColorStop(0.3, "rgba(20, 15, 46, 0.34)");
-  night.addColorStop(0.5, "rgba(18, 14, 42, 0.95)");
+  night.addColorStop(0, "rgba(20, 15, 46, 0.4)");
+  night.addColorStop(0.3, "rgba(20, 15, 46, 0.24)");
+  night.addColorStop(0.5, "rgba(18, 14, 42, 0.92)");
   night.addColorStop(1, "#100d26");
   x.fillStyle = night;
   x.fillRect(0, 0, w, h);
 
   // Light behind the winner, in rays.
-  const my = 330;
+  const my = 344;
   x.save();
   x.translate(cx, my);
   for (let i = 0; i < 18; i++) {
@@ -146,8 +158,8 @@ export async function drawReport(v: RoomView, awardText: (a: Award) => string): 
   x.strokeStyle = gold;
   x.stroke();
   if (hero) {
-    // (arms up and out of the poster: its own edge cuts them, never a line inside it)
-    const size = 560;
+    // (the whole hat under the poster's edge, whoever won)
+    const size = 610;
     const top = my + R - 8 - size;
     // (and the portrait's own sides, where an elbow leaves it, go soft)
     const soft = document.createElement("canvas");
