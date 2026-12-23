@@ -71,7 +71,7 @@ function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.modules.get(r, c)) ctx.fillRect(x + pad + c * m, y + pad + r * m, m + 0.6, m + 0.6);
 }
 
-/** The next picture of the screen is out: between two of them there is room for a piece of work, and nothing on it stands still. */
+/** The screen's next picture is out: a piece of work between two of those, and nothing on it stands still. */
 const breath = () => new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go)));
 
 /** The street itself, drawn at the picture's own size with what the one on the screen is drawn with. */
@@ -87,7 +87,7 @@ async function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, nigh
       plan,
     );
     s.lit = p.pieces.map((q) => ({ ...ON, lit: q.got.length || !p.whole ? 1.3 : 0.7 }));
-    s.frame(performance.now() + 4200);
+    for (const _ of s.passes(performance.now() + 4200)) await breath();
     const all = await s.pixels(breath);
     await breath();
     night.putImageData(all, 0, 0);

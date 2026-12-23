@@ -1,5 +1,6 @@
 import type { Ink } from "../Replay";
 import { hex, linear, Spread, type Batch, type Program, type Target } from "./card";
+import { paceOf, type Pace } from "./pace";
 import { FLOATS, LINES, Pieces } from "./pieces";
 import type { Plan } from "./plan";
 import { SLOTS } from "./streetGlsl";
@@ -24,8 +25,8 @@ const LINE = 104;
  * behind, a wet road in front with all of it upside down, and rain. What stands where is a `Plan`
  * (plan.ts); `cam` is how far along the street the view is; how it is drawn is in streetGlsl.ts.
  *
- * It draws itself while something moves (`wake`), and half as often while only the rain does. What it is
- * drawn with is there before it and stays after it (works.ts).
+ * It draws itself while something moves (`wake`), and less often (`idle`) while only the rain and the small
+ * lights do. What it is drawn with is there before it and stays after it (works.ts).
  */
 export class Street {
   cam = 0;
@@ -33,8 +34,10 @@ export class Street {
   lit: Lit[] = [];
   /** the cinema's panel and bulbs, 0..1 */
   show = 1;
-  /** rain, 0 (none: nothing on the street moves by itself) to 1 */
+  /** rain, 0 to 1 */
   rain = 1;
+  /** how long (ms) a picture stays while only the rain and the small lights move; 0: nothing moves by itself */
+  idle = 31;
   /** called before each picture: move `cam` and `lit` here. True: something is moving, keep going at full speed. */
   tick: ((now: number) => boolean) | null = null;
   private moving = false;
@@ -42,7 +45,10 @@ export class Street {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private quality = 1;
+  /** (a picture to keep is as sharp as asked) */
+  private pacer: Pace | null;
+  /** canvas px to a street px, as it was last sized */
+  private px = 1;
   private plan: Plan | null = null;
   private signs: Sign[] = [];
   private batches: { b: Batch; n: number }[] = [];
@@ -58,14 +64,14 @@ export class Street {
   private tubes: { a: WebGLTexture; b: WebGLTexture; fb: WebGLFramebuffer; z: WebGLRenderbuffer } | null = null;
   private light: Spread | null = null;
   private raf = 0;
+  private nap: ReturnType<typeof setTimeout> | undefined;
   private until = 0;
   private drawn = 0;
-  private last = 0;
-  private slow = 0;
-  private seen = 0;
   private over = false;
   private stopped = false;
-  private born = performance.now();
+  /** what the rain and the small lights go by (ms): it stands while nothing is drawn, so nothing jumps when it goes on */
+  private clock = 0;
+  private then = performance.now();
 
   constructor(
     readonly works: Works,
@@ -73,13 +79,11 @@ export class Street {
     private still = false,
   ) {
     works.finish();
+    this.pacer = still ? null : paceOf("street", 0.78, "wall");
     this.sparkBatch = works.card.batch();
     if (!still)
       works.up = {
-        lost: () => {
-          cancelAnimationFrame(this.raf);
-          this.raf = 0;
-        },
+        lost: () => this.halt(),
         back: () => {
           // (nothing it had is there any more)
           this.sparkBatch = works.card.batch();
@@ -125,9 +129,6 @@ export class Street {
     if (this.blank) this.frame();
   }
 
-  private get px() {
-    return this.dpr * this.quality;
-  }
   /** how much of the street is in view, across */
   get wide() {
     return this.w;
@@ -151,6 +152,7 @@ export class Street {
     if (this.gone || !this.w || !this.h) return;
     const { gl, card } = this;
     this.drop();
+    this.px = this.dpr * (this.pacer?.quality ?? 1);
     const W = (this.W = Math.max(8, Math.round(this.w * this.px)));
     const H = (this.H = Math.max(8, Math.round(this.h * this.px)));
     if (this.still) this.out = card.target(W, H, false);
@@ -256,7 +258,16 @@ export class Street {
   /** Something changed: draw, and keep drawing at full speed for `ms`. */
   wake(ms = 500) {
     this.until = Math.max(this.until, performance.now() + ms);
-    if (!this.raf && !this.gone && !this.still && !this.stopped) this.raf = requestAnimationFrame(this.loop);
+    if (!this.raf && !this.gone && !this.still && !this.stopped) this.next();
+  }
+  private next() {
+    clearTimeout(this.nap);
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  private halt() {
+    clearTimeout(this.nap);
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
   }
 
   /** Something lies over it: it stands still, and the phone has its hands free. */
@@ -270,31 +281,17 @@ export class Street {
     this.raf = 0;
     if (this.gone || this.stopped) return;
     const busy = now < this.until || this.moving || this.sparks.length > 0;
-    // (only the rain is moving: thirty pictures a second do)
-    if (busy || now - this.drawn > 31) {
+    if (busy || now - this.drawn > this.idle) {
       this.drawn = now;
       // (first: a canvas that changes its size is empty until it is drawn on)
-      if (busy) this.pace(now);
+      if (!busy) this.pacer?.rest(false);
+      else if (!navigator.webdriver && this.pacer?.beat(now, 0.75 / this.dpr)) this.sizeUp();
       this.frame(now);
     }
-    if (busy || this.moving || this.rain > 0) this.raf = requestAnimationFrame(this.loop);
+    if (busy || this.moving || (this.idle && this.idle < 60)) this.next();
+    // (a while until the next one: the phone may doze)
+    else if (this.idle) this.nap = setTimeout(() => this.next(), this.idle);
   };
-
-  /** A phone that can't keep up gets a smaller picture, not a slower one. */
-  private pace(now: number) {
-    const gap = now - this.last;
-    this.last = now;
-    if (gap > 100 || this.quality <= 0.5) return;
-    this.slow += gap;
-    if (++this.seen < 40) return;
-    const mean = this.slow / this.seen;
-    this.seen = 0;
-    this.slow = 0;
-    if (mean > 24 && this.px > 0.9 && !navigator.webdriver) {
-      this.quality *= 0.78;
-      this.sizeUp();
-    }
-  }
 
   private box(p: Program, x: number, y: number, w: number, h: number) {
     const gl = this.gl;
@@ -306,13 +303,16 @@ export class Street {
 
   private *standing(plan: Plan, time: number): Generator<void> {
     const { gl, card } = this;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.houses!.fb);
-    gl.viewport(0, 0, this.W, this.H);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
+    const onto = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.houses!.fb);
+      gl.viewport(0, 0, this.W, this.H);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(card.none);
+    };
+    onto();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.bindVertexArray(card.none);
     const seen = plan.lots.filter((l) => l.x + l.w > this.cam - 2 && l.x < this.cam + this.w + 2);
     let p = this.prog.sky;
     gl.useProgram(p.p);
@@ -320,6 +320,7 @@ export class Street {
     gl.uniform1f(p.u("uTime"), time);
     this.box(p, this.cam, 0, this.w, plan.ground);
     yield;
+    onto();
     p = this.prog.lot;
     gl.useProgram(p.p);
     gl.uniform1f(p.u("uTime"), time);
@@ -335,11 +336,14 @@ export class Street {
 
   private *hanging(plan: Plan): Generator<void> {
     const { gl, card, px, W, H } = this;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.tubes!.fb);
-    gl.viewport(0, 0, W, H);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LESS);
-    gl.disable(gl.BLEND);
+    const onto = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.tubes!.fb);
+      gl.viewport(0, 0, W, H);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.disable(gl.BLEND);
+    };
+    onto();
     gl.clearColor(0, 0, 0, 0);
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -357,6 +361,7 @@ export class Street {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
     });
     yield;
+    onto();
     const words = this.words;
     if (words) {
       p = this.prog.word;
@@ -426,14 +431,21 @@ export class Street {
     for (const _ of this.passes(now));
   }
 
-  /** The same a pass at a time: the first picture a program ever draws takes a phone a while (ahead.ts). */
+  /**
+   * The same a pass at a time: the first picture a program ever draws takes a phone a while (ahead.ts), and one
+   * to keep is made while the street on the screen goes on. Each pass sets up everything it needs, so that one
+   * may be drawn in between.
+   */
   *passes(now: number): Generator<void> {
     this.moving = this.tick?.(now) ?? false;
     const plan = this.plan;
     if (this.gone || !plan || !this.light || !this.houses || !this.tubes || this.gl.isContextLost()) return;
     const { gl, card, W, H, out } = this;
     const { down, up } = this.light;
-    const time = this.rain > 0 ? ((now - this.born) / 1000) % 600 : 7;
+    const past = now - this.then;
+    this.then = now;
+    this.clock += this.still ? past : Math.min(250, past);
+    const time = this.idle ? (this.clock / 1000) % 600 : 7;
     this.sparks = this.sparks.filter((s) => now - s.born < s.life * 1000);
     yield* this.standing(plan, time);
     yield;
@@ -509,13 +521,13 @@ export class Street {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
     }
+    if (bytes[3] !== 255) throw new Error("nothing came");
     return new ImageData(all, W, H);
   }
 
   /** Taken down: what is its own goes, what it was drawn with stays for the next one. */
   destroy() {
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.halt();
     if (!this.gone) {
       this.drop();
       [...this.batches.map((x) => x.b), this.sparkBatch].forEach((b) => this.forget(b));

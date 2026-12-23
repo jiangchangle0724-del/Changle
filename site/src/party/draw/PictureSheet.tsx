@@ -40,8 +40,6 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
     let gone = false;
     void (async () => {
       try {
-        // (the sheet first: the picture takes the graphics card a moment)
-        await new Promise((r) => setTimeout(r, 260));
         const m = await keep(picture);
         if (gone) return;
         setMade(m);

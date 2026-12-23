@@ -33,8 +33,11 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
+/** What the pictures are painted with, fetched when the street comes up: a phone may have to go to the network for it. */
+export const brushes = () => import("./card");
+
 async function make(p: Picture): Promise<Made> {
-  const { paintPoster, pictureOf } = await import("./card");
+  const { paintPoster, pictureOf } = await brushes();
   const whole = p.what === "street";
   const { canvas, lit } = await paintPoster({ zh: p.zh, whole, lap: p.lap, alone: p.alone, top: p.top, pieces: p.pieces });
   const blob = await pictureOf(canvas);
