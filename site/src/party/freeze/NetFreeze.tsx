@@ -341,7 +341,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
               {camLive ? (
                 <MirrorHint here={fc.here} />
               ) : justWatching ? (
-                <p className="fz-line">{zh ? "你在旁边看。要玩就点「上桌」" : "You're watching. Tap Play to join in"}</p>
+                <p className="fz-line">{zh ? "你在旁边看。要玩就点「变回玩家」" : "You're watching. Tap Play instead to join in"}</p>
               ) : sensors === "on" ? (
                 <p className={`fz-line fz-try ${felt ? "is-felt" : ""}`} role="status">
                   {felt ? (
