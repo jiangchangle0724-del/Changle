@@ -4,10 +4,10 @@
 First take the stage (in games/party-server, npm ci there; twenty seconds each):
 
   shot() { SIZE=$1 WORDS=0 OUT=/tmp/dance/$2.jpg node scripts/share.cjs "$3"; }; mkdir -p /tmp/dance
-  shot 1080x454 teach "song=song-gong-xi-fa-cai&move=raise-arms&at=2&left=-0.12&looks=3,8,10,1"
-  shot 1080x454 stars "song=song-apt&move=apt-drum&at=7&left=-0.12&looks=3,8,10,1"
-  shot 800x450 tv "song=song-hao-yun-lai&move=raise-arms&at=2&left=0&looks=3,8,10,1"
-  shot 300x640 phone "song=song-hao-yun-lai&move=raise-arms&at=2&left=0&looks="
+  shot 1080x454 teach "song=song-gong-xi-fa-cai&move=raise-arms&at=4&left=-0.12&looks=3,8,10,1"
+  shot 1080x454 stars "song=song-apt&move=apt-drum&at=7.2&left=-0.12&looks=3,8,10,1"
+  shot 800x450 tv "song=song-hao-yun-lai&move=raise-arms&at=4&left=0&looks=3,8,10,1"
+  shot 300x640 phone "song=song-hao-yun-lai&move=raise-arms&at=4&left=0&looks="
 
 then here: python3 scripts/art/dance_how.py /tmp/dance      (Playwright and Pillow)
 
