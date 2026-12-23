@@ -1345,7 +1345,7 @@ def t_prompts(t):
         """Whoever reads next deals. A card that names a player (who doesn't answer it) or changes the drinking is answered and passed over."""
         for _ in range(12):
             v = view(t.host)
-            by_pid(t, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+            by_pid(t, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pdn-foot .btn").first.click()
             if not until(lambda: view(t.host)["phase"] == "answer" and view(t.host)["n"] != v["n"], 4000):
                 return False
             v = view(t.host)
@@ -1355,7 +1355,7 @@ def t_prompts(t):
                 if v["mode"] == "likely":
                     g.locator(".pd-one:not([aria-disabled]):not(.is-me)").first.click()
                 elif me(g) != v.get("who"):
-                    g.locator(".pn-answer.is-no").click()
+                    g.locator(".pdn-answer.is-no").click()
             until(lambda: view(t.host)["phase"] == "reveal", 4000)
             time.sleep(1.5)
             clear_stamps(t.players)
@@ -1365,7 +1365,7 @@ def t_prompts(t):
     yes = t.players[:2]
     for g in yes:
         clear_stamps([g], wait=False)
-        g.locator(".pn-answer.is-yes").click()
+        g.locator(".pdn-answer.is-yes").click()
         time.sleep(0.3)
     ok(until(lambda: t.tv.locator(".tvpr-answered .tvx-face-in").count() == 2, 4000), "prompts: who has answered shows")
     for pg in t.screens:
@@ -1373,7 +1373,7 @@ def t_prompts(t):
     views_clean(t, "prompts answer")
     t.tv.wait_for_timeout(500)
     shot(t.screens, "pr-02-answer")
-    t.players[2].locator(".pn-answer.is-no").click()
+    t.players[2].locator(".pdn-answer.is-no").click()
     ok(t.wait_phase("reveal"), "prompts: all in, the reveal")
     ok(until(lambda: t.tv.locator(".tvpr-yes").count() == 2, 4000), "prompts: the two who have")
     ok(until(lambda: t.tv.locator(".tvpr-verdict").count() == 1, 4000), "prompts: what it came to, once every face has turned")

@@ -366,7 +366,7 @@ def t_prompts(host, everyone):
             time.sleep(0.2)
     def deal():
         v = view(host)
-        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pdn-foot .btn").first.click()
         return until(lambda: view(host)["phase"] == "answer")
     ok(deal(), "[prompts] card drawn, everyone answers")
     time.sleep(0.4)
@@ -374,7 +374,7 @@ def t_prompts(host, everyone):
     named = view(host).get("who")
     able = [g for g in everyone if me(g) != named]
     yes = able[:2]
-    answer_all(lambda g: g in able and g.locator(".pn-answer.is-yes" if g in yes else ".pn-answer.is-no").click())
+    answer_all(lambda g: g in able and g.locator(".pdn-answer.is-yes" if g in yes else ".pdn-answer.is-no").click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] all answered: reveal")
     time.sleep(1.2)
     r = view(host)["result"]

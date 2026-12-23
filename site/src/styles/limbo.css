@@ -518,30 +518,30 @@ html[data-turned="cw"] .ui-game-menu {
 }
 
 /* ---------- the page over the picture ---------- */
-/* one phone: the shell's bar, people and buttons lie on the picture (GameShell `bleed`) */
+/* one phone: the shell's bar, people and buttons lie on the picture (GameShell `bleed`; 七八九's picture is one too, with a bar of its own) */
 .app:has(.lb) {
   /* (the picture reaches the edges by itself; nothing here scrolls) */
   overflow: clip;
 }
-.game-screen.is-bleed > .ui-game-header,
+.game-screen.is-bleed:has(.lb) > .ui-game-header,
 .net-screen:has(.lb) > .ui-game-header {
   background: transparent;
   backdrop-filter: none;
 }
 /* the round's number is the bar's, and the picture says it; and the giant word is the other language's name */
-.is-bleed .ui-game-status,
-.is-bleed .ui-game-header h1 small {
+.is-bleed:has(.lb) .ui-game-status,
+.is-bleed:has(.lb) .ui-game-header h1 small {
   display: none;
 }
-.is-bleed .ui-game-header h1 span {
+.is-bleed:has(.lb) .ui-game-header h1 span {
   overflow: visible;
   text-shadow: 0 1px 10px color-mix(in oklab, var(--night) 70%, transparent);
 }
 /* tonight's people: faces only, each in the colour of their shirt on the stage (the name of whoever is up is the giant word) */
-.is-bleed .game-roster {
+.is-bleed:has(.lb) .game-roster {
   margin-bottom: 0;
 }
-.is-bleed .game-roster .ui-roster-name {
+.is-bleed:has(.lb) .game-roster .ui-roster-name {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -553,14 +553,14 @@ html[data-turned="cw"] .ui-game-menu {
   display: none;
 }
 /* while somebody leans, the screen is a sign for the room: nothing on it to press by accident */
-.is-bleed > :is(.ui-game-header, .game-roster) {
+.is-bleed:has(.lb) > :is(.ui-game-header, .game-roster) {
   transition: opacity var(--dur-enter);
 }
 .is-bleed:has(.lb:is([data-phase="count"], [data-phase="try"])) > :is(.ui-game-header, .game-roster) {
   opacity: 0;
   pointer-events: none;
 }
-.is-bleed .game-foot {
+.is-bleed:has(.lb) .game-foot {
   background: none;
 }
 
