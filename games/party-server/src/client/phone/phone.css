@@ -126,10 +126,46 @@ img {
   font-size: var(--text-sm);
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   transition: transform 120ms var(--ease-out), background-color 120ms;
 }
 .chip.is-round {
   padding: 0;
+}
+/* the way back to changle.ca's front page: the house and its word */
+.chip.hall {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .chip.hall {
+    justify-content: center;
+    padding: 0;
+  }
+  .chip.hall > span {
+    display: none;
+  }
+}
+/* the practice page in English: four things in one row, so its name gets the word's place */
+@media (max-width: 480px) {
+  .room .chip.hall:lang(en) {
+    justify-content: center;
+    padding: 0;
+  }
+  .room .chip.hall:lang(en) > span {
+    display: none;
+  }
+}
+/* …and on the narrowest it's read out only: the move's own name stands right below */
+@media (max-width: 380px) {
+  .room .brand:lang(en) {
+    font-size: 0;
+  }
 }
 .btn {
   display: grid;

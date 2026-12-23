@@ -458,6 +458,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const records = useMemo(() => solo?.records ?? loadLevels(), [solo?.records, menu]);
   const top = (
     <TopBar
+      hall={!!solo && !playing}
       onBack={leave}
       backLabel={t(table ? "backToTable" : "back")}
       center={solo && !playing ? <SoloTabs tab={solo.tab} onTab={solo.setTab} /> : undefined}

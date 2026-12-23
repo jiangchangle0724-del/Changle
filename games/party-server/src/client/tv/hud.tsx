@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Results, Team } from "../../shared/protocol";
 import { starsOf } from "../../shared/stars";
 import { tr } from "../common";
+import { Hall } from "../hall";
 import { awardName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 
 export interface HudPlayer {
@@ -164,6 +165,7 @@ function Brand() {
     <header class="marquee">
       <h1 class="brand">{tr("一起跳", "Dance Along")}</h1>
       <p class="tagline">{tr("手机拿在手里，跟着老师跳", "Phone in your hand, dance with the coach")}</p>
+      <Hall cls="tv-hall" />
     </header>
   );
 }
