@@ -8,7 +8,7 @@ import { END_BEATS } from "../../../shared/punchline";
 import { usePenaltyText } from "../../../store";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
 import { fit, hemOf, roomy, type Box } from "./fit";
-import { joined, Letters, pic, type StageProps, type Tx } from "./pieces";
+import { joined, Letters, Line, pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
 gsap.registerPlugin(Flip);
@@ -160,7 +160,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
           <section className="pn-best">
             <p className="pn-best-kicker">
               <b>{tx("今晚最佳神回复", "Line of the night")}</b>
-              <span>{lang === "zh" ? best.prompt.zh : best.prompt.en}</span>
+              <Line as="span" text={lang === "zh" ? best.prompt.zh : best.prompt.en} />
             </p>
             <strong className="pn-best-line" lang={/[\u4e00-\u9fff]/.test(bestText) ? "zh-CN" : "en"}>
               <Letters text={bestText} />

@@ -1,0 +1,92 @@
+# 抓紧了在真的 iPhone 的 Safari 里（苹果的模拟器）走一遍：给 PR 贴上 `ios-hang-on` 的标签就跑，页面自己点（games/hang-on/scripts/ios-look.mjs），
+# 竖着、横着各拍一套，图和录像在这次运行的 artifact 里（`gh run download`）。刘海、上下的栏、横过来，Linux 上的 WebKit 看不出来。
+# 公开仓库不花钱。不拦合并。
+name: hang-on ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: hang-on-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository
+    # （arm 的 Mac 快，可是要排一两个小时；Intel 的十来分钟就轮到，没有显卡，拍一张要一分多钟，所以只拍最要紧的几张）
+    runs-on: macos-26-intel
+    timeout-minutes: 100
+    defaults:
+      run:
+        working-directory: games/hang-on
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: 把标签拿下来，再贴一次就再跑一次
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-hang-on" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/hang-on/package-lock.json
+      - run: npm ci
+      - name: 起本地服务
+        run: |
+          (LOOK=1 npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &)
+          for i in $(seq 1 90); do curl -s http://127.0.0.1:8787/hang-on/ | grep -q "hang-on/mark/" && break; sleep 2; done
+      - name: 竖着走一遍
+        id: up
+        continue-on-error: true
+        timeout-minutes: 30
+        run: ONLY=20.01.13 node scripts/ios-look.mjs up
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: hang-on-ios-up-${{ github.run_id }}
+          path: |
+            games/hang-on/ios-look/
+            games/hang-on/wrangler.log
+          retention-days: 14
+      - name: 横过来走一遍
+        id: side
+        continue-on-error: true
+        timeout-minutes: 24
+        run: ONLY=20.01.04.09.12.13.30 node scripts/ios-look.mjs side
+      # 传图有一次卡了半个小时，整趟被掐掉、什么都没留下：录像已经在上面那一包里，这里不再传；卡住就再传一次
+      - name: 收拾一下
+        run: rm -f ios-look/*.mp4; cat ios-look/log.txt; ls -la ios-look
+      - uses: actions/upload-artifact@v6
+        id: keep
+        continue-on-error: true
+        timeout-minutes: 8
+        with:
+          name: hang-on-ios-${{ github.run_id }}
+          path: |
+            games/hang-on/ios-look/
+            games/hang-on/wrangler.log
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        if: steps.keep.outcome != 'success'
+        with:
+          name: hang-on-ios-again-${{ github.run_id }}
+          path: |
+            games/hang-on/ios-look/
+            games/hang-on/wrangler.log
+          retention-days: 14
+      - if: steps.up.outcome != 'success' || steps.side.outcome != 'success'
+        run: cat ios-look/log.txt; exit 1

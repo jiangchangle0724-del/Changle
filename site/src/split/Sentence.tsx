@@ -12,6 +12,7 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import type { Ledger } from "./core";
 import { withSaid, type Draft } from "./draft";
+import { localDay } from "./format";
 import { saidParts } from "./lines";
 import { readSentence } from "./sentence";
 import { say } from "./words";
@@ -27,7 +28,7 @@ export function SentenceSheet({ open, onClose, ledger, me, lang, draft, rates, o
     field.current?.focus();
   }, [open]);
   const now = Date.now();
-  const said = readSentence(text, ledger.members, me, new Date(now).getDay());
+  const said = readSentence(text, ledger.members, me, new Date(now).getDay(), localDay(now));
   const parts = saidParts(draft, said, ledger, me, lang, rates, now);
   const fill = () => {
     if (!parts.length) return;

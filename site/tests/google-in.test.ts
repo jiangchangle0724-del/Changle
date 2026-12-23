@@ -154,11 +154,12 @@ let annToken = "";
   const code = await hub.googleCode({ sub: "100000000000000000005", email: BOSS, verified: true } as never, NONCE);
   await req("POST", "/auth/google", { code, nonce: NONCE }, "", "a-phone-never-seen-before-01");
   assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM mail_out WHERE subject LIKE '%新设备%'").get() as Row).n, 1);
-  assert.deepEqual(await hub.doors(), { eat: false, go: false, tuan: false });
+  assert.deepEqual(await hub.doors(), { eat: true, go: false, tuan: false, order: true, keep: true }, "随便 asks at the door, an order and an event kept ask as they're wanted, until the owner says otherwise");
   assert.deepEqual(why(await req("POST", "/admin/doors", { door: "eat", on: true }, annToken)), [401, "signin"]);
-  assert.deepEqual((await req("POST", "/admin/doors", { door: "eat", on: true }, boss)).json, { doors: { eat: true, go: false, tuan: false } });
+  assert.deepEqual((await req("POST", "/admin/doors", { door: "tuan", on: true }, boss)).json, { doors: { eat: true, go: false, tuan: true, order: true, keep: true } });
+  assert.deepEqual((await req("POST", "/admin/doors", { door: "eat", on: false }, boss)).json, { doors: { eat: false, go: false, tuan: true, order: true, keep: true } });
   assert.deepEqual(why(await req("POST", "/admin/doors", { door: "window", on: true }, boss)), [400, "bad"]);
-  assert.equal((await hub.doors()).eat, true);
+  assert.deepEqual(await hub.doors(), { eat: false, go: false, tuan: true, order: true, keep: true }, "his word stays");
   ok("the owner is told of a new phone with Google too; a tool's door is his to open and shut");
 }
 {

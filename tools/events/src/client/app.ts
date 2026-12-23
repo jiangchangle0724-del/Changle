@@ -11,7 +11,7 @@ import { findIn, understand } from "../view/find";
 import { findHtml, hourWords, saidHtml, stubHtml, triesHead } from "../view/sheets";
 import { ART, FROM, isNight, onTable, REST, TO } from "../view/sky";
 import { slugOf } from "../view/slug";
-import { atTheDoor } from "../../../../site/src/lib/door";
+import { atTheDoor, shutLast, signedIn, signInAt, signInFirst } from "../../../../site/src/lib/door";
 import { Deck, LONG } from "./deck";
 import { openRoll } from "./roll";
 import { Saved } from "./saved";
@@ -371,6 +371,40 @@ function openEvent(slug: string, day: string | undefined, from?: HTMLElement | n
 }
 
 // ---- 想去
+// 收藏时登录 (Steve, 2026-12-22; the owner's switch, site/src/shared/doors.ts `keep`): what's kept is the account's,
+// so the first heart on a phone nobody is signed in on asks. What was tapped is kept as they come back.
+const WANTED = "changle.go.wanted.v1";
+if (!signedIn()) void signInFirst("keep");
+/** Whether these may be kept now; if not, the sheet that says why is open and they wait. */
+function mayKeep(wanted: [slug: string, day: string][]): boolean {
+  if (signedIn() || shutLast("keep") !== true) return true;
+  try {
+    sessionStorage.setItem(WANTED, JSON.stringify(wanted));
+  } catch {
+    // tapped again after signing in, then
+  }
+  Sheet.open({
+    id: "s-sign",
+    close,
+    html:
+      `<div class="empty-mine"><img src="${ART}/mascot/look.webp" width="132" height="132" alt=""><h2>${t("登录一下，就能收进票夹", "Sign in to save it")}</h2><p>${t("只用登录一次，换了手机也都在。", "Just once on this phone. What you save is on any phone you sign in on.")}</p></div>` +
+      `<div class="mine-acts"><a class="btn main" href="${esc(signInAt(location.pathname + location.search))}">${t("登录或注册", "Sign in or sign up")}</a></div>`,
+  });
+  return false;
+}
+/** Back from signing in: what was tapped before is kept. */
+function keepWanted() {
+  if (!signedIn()) return;
+  try {
+    const wanted = JSON.parse(sessionStorage.getItem(WANTED) ?? "[]") as [string, string][];
+    sessionStorage.removeItem(WANTED);
+    const found = wanted.flatMap(([slug, day]) => (bySlug.has(slug) ? [[bySlug.get(slug)!, day] as const] : []));
+    for (const [e, day] of found) saved.add(e, day, w);
+    if (found.length) say(t("放进票夹了，点右下角就能看", "Saved: it's in your wallet, bottom right"));
+  } catch {
+    // nothing waited
+  }
+}
 function toggle(btn: HTMLElement) {
   const box = btn.closest<HTMLElement>("[data-s]");
   const slug = box?.dataset.s;
@@ -382,6 +416,7 @@ function toggle(btn: HTMLElement) {
   }
   const e = bySlug.get(slug);
   if (!e) return;
+  if (!mayKeep([[slug, box.dataset.day || dayOf(e.a)]])) return;
   saved.add(e, box.dataset.day || dayOf(e.a), w);
   tick(10);
   fly(btn);
@@ -617,6 +652,7 @@ document.addEventListener("click", (e) => {
 });
 
 function keepAll() {
+  if (!mayKeep([...document.querySelectorAll<HTMLElement>("#s-plan .stub")].map((li) => [li.dataset.s ?? "", li.dataset.day || w.today]))) return;
   for (const li of document.querySelectorAll<HTMLElement>("#s-plan .stub")) {
     const e = bySlug.get(li.dataset.s ?? "");
     if (e) saved.add(e, li.dataset.day || dayOf(e.a), w);
@@ -828,6 +864,7 @@ async function start() {
   if (sheet?.el.id === "s-one") track("start");
   if (new URLSearchParams(location.search).get("view") === "map") void openMap();
   install();
+  keepWanted();
   await stage.load();
   if (!sheet) setTimeout(hint, 700);
 }

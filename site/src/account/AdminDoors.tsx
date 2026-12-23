@@ -11,6 +11,11 @@ const NAMES: [Door, string, string][] = [
   ["go", "玩什么", "What's On"],
   ["tuan", "温村好物", "Van Finds"],
 ];
+/** What someone may look at first, and signs in for as they want it. */
+const LATER: [Door, string, string][] = [
+  ["order", "温村好物：下单", "Van Finds: to order"],
+  ["keep", "玩什么：收藏活动", "What's On: to save an event"],
+];
 
 /** 进门先登录 in the back office (src/shared/doors.ts): which tools ask for a sign-in before anything else. A change reaches everyone within a minute. */
 export function AdminDoors() {
@@ -35,6 +40,17 @@ export function AdminDoors() {
       setBusy(null);
     }
   };
+  const list = (doorsOf: typeof NAMES) => (
+    <ul className="adm-list">
+      {doorsOf.map(([door, name, en]) => (
+        <li key={door} className="adm-row">
+          <Switch block on={!!doors?.[door]} disabled={!doors || busy !== null} onChange={(on) => void turn(door, on)}>
+            {zh ? name : en}
+          </Switch>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section className="adm-doors" data-copy-off>
       <h2 className="adm-h">{zh ? "进门先登录" : "Sign in at the door"}</h2>
@@ -42,15 +58,11 @@ export function AdminDoors() {
       {failed ? (
         <EmptyState tone="error" title={zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: load }} />
       ) : (
-        <ul className="adm-list">
-          {NAMES.map(([door, name, en]) => (
-            <li key={door} className="adm-row">
-              <Switch block on={!!doors?.[door]} disabled={!doors || busy !== null} onChange={(on) => void turn(door, on)}>
-                {zh ? name : en}
-              </Switch>
-            </li>
-          ))}
-        </ul>
+        <>
+          {list(NAMES)}
+          <p className="hint adm-empty">{zh ? "这两样是先逛，要的时候再登录：" : "These two can be looked at first, and ask when it's wanted:"}</p>
+          {list(LATER)}
+        </>
       )}
     </section>
   );

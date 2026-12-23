@@ -80,6 +80,30 @@ export const W = {
   worldPick: { zh: "换小世界", en: "Change the little world" },
   worldPickNote: { zh: "账本里每个人看到的都会换。", en: "It changes for everyone in the ledger." },
   settleIn: { zh: "用什么货币结算", en: "Settle in" },
+  // 从 Splitwise 搬过来 (MoveIn.tsx). What its menu says is in English there whatever the phone speaks
+  moveIn: { zh: "从 Splitwise 搬过来", en: "Move in from Splitwise" },
+  moveInWhy: { zh: "每一笔都搬过来，每个人差多少都不变。", en: "Every expense comes along, and everyone stands exactly where they did." },
+  moveInStep1: { zh: "在电脑上打开 splitwise.com，点开那个群组", en: "On a computer, open the group on splitwise.com" },
+  moveInStep2: { zh: "点右上角的齿轮，选 Export as spreadsheet", en: "Click the gear at the top right, then Export as spreadsheet" },
+  moveInStep3: { zh: "存下来的文件，在这里选上", en: "Choose the file it saved here" },
+  moveInChoose: { zh: "选文件", en: "Choose the file" },
+  moveInOther: { zh: "换一个文件", en: "Another file" },
+  moveInNotIt: { zh: "这不是 Splitwise 导出来的文件。要的是它存下来的那张 .csv 表格。", en: "This isn't a file from Splitwise. It should be the .csv it saved." },
+  moveInTooBig: { zh: "这个群组有 {people} 个人、{lines} 笔，一个账本放不下（最多 {most} 个人、{mostLines} 笔）。", en: "This group has {people} people and {lines} expenses, more than one ledger holds ({most} people, {mostLines} expenses)." },
+  moveInAllStrange: { zh: "里面都是 {codes}，两清还没有这种货币。", en: "It is all in {codes}, which ledgers here don't settle in yet." },
+  moveInNothing: { zh: "里面没有谁欠谁的账，不用搬。", en: "Nobody owes anybody in it, so there is nothing to move." },
+  moveInName: { zh: "Splitwise 搬来的", en: "From Splitwise" },
+  moveInWhoFirst: { zh: "先点一下你是哪一位", en: "First, tap which one you are" },
+  moveInDo: { zh: "搬过来", en: "Move it in" },
+  moveInSum: { zh: "{n} 笔花销，一共 {sum}。", en: "Expenses: {n}, {sum} in all. " },
+  moveInSumPaid: { zh: "{n} 笔花销，一共 {sum}，还有 {m} 笔转账。", en: "Expenses: {n}, {sum} in all. Payments: {m}. " },
+  moveInSame: { zh: "每个人差多少，和那边一样。", en: "Everyone stands where they did." },
+  moveInRate: { zh: "{codes}按今天的汇率折成{currency}，原来的数也留着。", en: "{codes} at today's rate, in {currency}. What was paid is kept beside it." },
+  moveInRateWait: { zh: "正在查今天的汇率…", en: "Getting today's rate…" },
+  moveInNoRate: { zh: "里面有别的货币，查不到今天的汇率。有信号了会自己再查。", en: "Some of it is in another currency, and today's rate can't be had. It tries again by itself." },
+  moveInStrange: { zh: "{n} 笔 {codes} 没搬，两清还没有这种货币。", en: "Left behind: {n} in {codes}, which ledgers here don't settle in yet." },
+  moveInIdle: { zh: "{n} 笔谁也不欠谁的，没搬。", en: "Left behind: {n} that nobody owes anybody for." },
+  moveInOdd: { zh: "{n} 笔的数对不上，没搬。", en: "Left behind: {n} that didn't add up." },
   startIt: { zh: "开账本", en: "Start the ledger" },
   nameTaken: { zh: "已经有人叫这个名字了", en: "Someone already has that name" },
   full: { zh: "一个账本最多 {n} 人", en: "A ledger holds {n} people at most" },
@@ -88,6 +112,9 @@ export const W = {
   // a ledger
   expenses: { zh: "账目", en: "Expenses" },
   settle: { zh: "结清", en: "Settle up" },
+  monthlyDue: { zh: "「{name}」又该记了", en: "{name} is due again" },
+  monthlyLast: { zh: "上次 {day}，{amount}", en: "Last time {day}, {amount}" },
+  monthlyAdd: { zh: "记上", en: "Record" },
   settleTime: { zh: "两天没记账了，要结了吗？", en: "Nothing new for two days. Time to settle?" },
   settleSee: { zh: "看怎么结", en: "See how" },
   views: { zh: "账目和结清", en: "Expenses and settling up" },
@@ -174,6 +201,18 @@ export const W = {
   sentencePaid: { zh: "{who}付", en: "{who} paid" },
   sentenceFor: { zh: "{who}平分", en: "{who}, evenly" },
   sentenceFill: { zh: "填上", en: "Fill it in" },
+  // 一句话 at the ledger's foot (SayIt.tsx): the row it will be under it, recorded from there, several at once
+  sayHow: { zh: "打字，或者按键盘上的麦克风说一句。", en: "Type it, or tap the mic on your keyboard." },
+  sayMany: { zh: "几笔一起记：一行一笔，从聊天里贴过来也行。", en: "Several at once: one per line, or paste them from a chat." },
+  sayEdit: { zh: "改一改", en: "Edit" },
+  sayDone: { zh: "记好了", en: "Saved" },
+  sayDoneMany: { zh: "记好 {n} 笔", en: "Save {n}" },
+  sayAmount: { zh: "还差金额。", en: "How much was it?" },
+  sayRate: { zh: "正在看今天的汇率…", en: "Getting today's rate…" },
+  sayNoRate: { zh: "没连上，查不到今天的汇率。点「改一改」自己填。", en: "Not connected, so today's rate isn't known. Tap Edit to type one in." },
+  sayUnread: { zh: "没看到金额，没算进去：{what}", en: "No amount, so left out: {what}" },
+  saySumRight: { zh: "加起来 {sum}，和合计对得上。", en: "They add up to {sum}, as the list says." },
+  saySumOff: { zh: "加起来 {sum}，合计写的是 {total}。", en: "They add up to {sum}. The list says {total}." },
   readExtras: { zh: "从小票读的：{what}", en: "Receipt: {what}" },
   withExtras: { zh: "含{extras}", en: "with {extras}" },
   extraTip: { zh: "小费 {amount}", en: "tip {amount}" },
@@ -504,6 +543,7 @@ export const W = {
   historyHub: { zh: "改成都转给{who}", en: "Set everyone to settle up with {who}" },
   historyHubOff: { zh: "改回最少几笔转账", en: "Back to the fewest transfers" },
   historyWorld: { zh: "小世界换成了{world}", en: "Changed the little world to {world}" },
+  historyWorldNew: { zh: "新的", en: "a new one" },
   historyWorldOff: { zh: "小世界改回跟着名字走", en: "The little world follows the name again" },
   worldTable: { zh: "团子", en: "Dumpling" },
   worldDinner: { zh: "聚餐", en: "Dinner" },
@@ -515,6 +555,7 @@ export const W = {
   worldParty: { zh: "派对", en: "Party" },
   worldCamp: { zh: "露营", en: "Camping" },
   worldFly: { zh: "旅行", en: "Travel" },
+  worldChristmas: { zh: "圣诞", en: "Christmas" },
   worldNewyear: { zh: "过年", en: "New Year" },
   worldGames: { zh: "打牌", en: "Game night" },
   worldShop: { zh: "买菜", en: "Groceries" },
@@ -1067,6 +1108,16 @@ export const FIRST_WORLDS: readonly (readonly [World, T])[] = [
   ["road", { zh: "落日自驾", en: "Road trip" }],
 ];
 
+/**
+ * What the time of year puts first (season.ts): from one day to another, month and day, both of them in it; the first
+ * page's ledger then, and the name that can be had in one tap. (年夜饭 is eaten between January 20 and February 20.)
+ */
+export const SEASONS: readonly { from: string; to: string; world: World; ledger: T; idea: T }[] = [
+  { from: "12-01", to: "12-26", world: "christmas", ledger: { zh: "圣诞聚餐", en: "Christmas dinner" }, idea: { zh: "圣诞", en: "Christmas" } },
+  { from: "12-27", to: "12-31", world: "newyear", ledger: { zh: "一起跨年", en: "New Year's Eve" }, idea: { zh: "跨年", en: "New Year's Eve" } },
+  { from: "01-15", to: "02-20", world: "newyear", ledger: { zh: "年夜饭", en: "Lunar New Year" }, idea: { zh: "年夜饭", en: "Lunar New Year" } },
+];
+
 /** Names for a ledger that can be had in one tap (Start.tsx), each with a little world of its own. */
 export const NAME_IDEAS: Record<Lang, readonly string[]> = {
   zh: ["聚餐", "周末出游", "合租", "生日", "自驾", "KTV", "麻将", "团购"],
@@ -1078,7 +1129,8 @@ export const NAME_IDEAS: Record<Lang, readonly string[]> = {
  * wherever it is, 海底捞 is dinner and 上海 a city before either is the sea.
  */
 export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
-  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|圣诞|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|christmas|x-?mas|valentine'?s?)\b/i],
+  ["christmas", /圣诞|平安夜|交换礼物|\b(christmas|x-?mas|secret santa|white elephant|gift exchange)\b/i],
+  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|valentine'?s?)\b/i],
   ["newyear", /过年|年夜|除夕|春节|跨年|元旦|新年|新春|拜年|元宵|灯会|\b(new year'?s?|nye|cny|lunar)\b/i],
   ["dinner", /火锅|海底捞|海鲜|聚餐|饭局|烧烤|烤肉|寿司|拉面|早茶|小龙虾|串串|麻辣|\b(hot ?pot|bbq|sushi|ramen|dim sum|potluck)\b/i],
   ["snow", /滑雪|雪山|雪场|玩雪|单板|双板|惠斯勒|班夫|落基|二世谷|北海道|缆车|\b(ski(ing)?|snow(board(ing)?)?|whistler|blackcomb|banff|cypress|grouse|big white|sun peaks|revelstoke|niseko|hokkaido)\b/i],
@@ -1094,6 +1146,18 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];
+
+/** The months as a bill's name says them (11月房租, Nov rent), January first, in the same order of spellings each. */
+export const MONTHS_SAID: readonly (readonly string[])[] = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"].map((zh, i) => [
+  `${i + 1}月`,
+  `${zh}月`,
+  ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i],
+  ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i],
+]);
+
+/** What a bill that comes every month is called (smart.ts, monthlyDue): known by its name from its first time on. */
+export const MONTHLY_SAYS =
+  /房租|租金|月租|网费|宽带|水电|电费|水费|煤气|燃气|暖气|话费|手机费|管理费|物业|车位费|月费|会员费|\b(rent|internet|wi-?fi|hydro|electric(ity)?( bill)?|water bill|gas bill|heating|utilit(y|ies)|phone (bill|plan)|strata|hoa|netflix|spotify|disney\+|icloud|subscriptions?)\b/i;
 
 /**
  * Not lines to show: the words a note or a business's name uses for each kind of spending
@@ -1146,6 +1210,46 @@ export const KIND_HINTS: typeof KIND_SAYS = {
 export const KIND_TURNS = /\s(?:at|for|to|in|from|near|by|with|on)\s|\s?@\s?|去|到|在|[,，;；(（]/i;
 
 /**
+ * What the file Splitwise makes of a group calls things (movein.ts): a payment, in the languages it comes in; its
+ * kinds of spending as ours (rent, power and the internet are where you live, as in KIND_SAYS); and the vague ones,
+ * which count only where the note itself says nothing. The rest (General, Pets, Insurance) say nothing here.
+ */
+export const MOVED_FROM = {
+  payment: ["payment", "zahlung", "pago", "paiement", "pagamento", "betaling", "betalning", "płatność", "оплата", "支付", "付款", "支払い", "お支払い", "결제", "지불"],
+  kinds: {
+    "dining out": "food",
+    liquor: "food",
+    groceries: "groceries",
+    "household supplies": "groceries",
+    taxi: "transport",
+    car: "transport",
+    "gas/fuel": "transport",
+    parking: "transport",
+    plane: "transport",
+    "bus/train": "transport",
+    bicycle: "transport",
+    hotel: "lodging",
+    rent: "lodging",
+    mortgage: "lodging",
+    electricity: "lodging",
+    "heat/gas": "lodging",
+    water: "lodging",
+    trash: "lodging",
+    cleaning: "lodging",
+    "tv/phone/internet": "lodging",
+    games: "fun",
+    movies: "fun",
+    music: "fun",
+    sports: "fun",
+    clothing: "shopping",
+    gifts: "shopping",
+    electronics: "shopping",
+    furniture: "shopping",
+  } as Record<string, Category>,
+  vague: { "food and drink": "food", "food and drink - other": "food", transportation: "transport", "transportation - other": "transport", entertainment: "fun", "entertainment - other": "fun", utilities: "lodging", "utilities - other": "lodging" } as Record<string, Category>,
+};
+
+/**
  * Not lines to show: the words 一句话记账 (sentence.ts) reads an expense out of one sentence by, in
  * both languages. Words with Latin letters count only as whole words, in any case; the others
  * wherever they are. Where two overlap, the longer one wins.
@@ -1160,10 +1264,17 @@ export const SENTENCE_SAYS = {
   punctuation: ["逗号", "句号", "comma", "full stop"],
   /** someone, then one of these: they paid (先, 已经 may come between) */
   paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  /** the same, with nothing more after it (小王请; 小王请假 isn't) */
+  paidAtEnd: ["请"],
   selfTreat: ["我请客", "我 请客"],
   paidBetween: ["先", "已经", "already"],
   /** one of these, then someone: they paid */
   paidBefore: ["paid by"],
+  /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
+  notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
+  /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */
+  meAlone: ["我"],
+  meAtAnEnd: ["me"],
   /** "on me", "dinner on Steve": at the end of a part of the sentence */
   paidOn: ["on"],
   /** everyone it could be for */
@@ -1176,6 +1287,8 @@ export const SENTENCE_SAYS = {
   alone: ["一人", "一个人"],
   perItem: ["each way", "each day", "each night", "each time", "each ticket"],
   totalBefore: ["一共", "总共", "合计", "共", "total"],
+  /** what a line that adds up the list begins with */
+  totalLine: ["合计", "总计", "共计", "总共", "一共", "总额", "total", "in total", "sum", "altogether"],
   peopleUnits: ["个人", "人", "位", "people", "persons"],
   pair: ["俩人", "俩"],
   justUs: ["就我俩", "只有我俩", "我们俩", "just us two", "just the two of us"],
@@ -1210,6 +1323,11 @@ export const SENTENCE_SAYS = {
     ["周六", "星期六", "礼拜六", "saturday"],
   ],
   lastWeek: ["上", "last"],
+  /** a date: 2026年12月20日, 12月20号; December 20, Dec 20 */
+  yearMark: "年",
+  monthMark: "月",
+  dayMarks: "日号",
+  months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   /** Chinese numerals: digits (两 is 2) and the places they stand for */
   digits: "零〇一二两三四五六七八九",
   digitValues: [0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9],

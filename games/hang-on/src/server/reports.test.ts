@@ -72,6 +72,11 @@ describe('闪退记录', () => {
     expect(signature(a)).not.toBe(signature(c));
     expect(signature(readReport({ kind: 'freeze', msg: 'frozen 7 s', screen: 'pad', phase: 'playing' })!)).toBe('freeze|pad|playing');
     expect(signature(readReport({ kind: 'killed', msg: 'died', screen: 'phone', phase: 'playing' })!)).toBe('killed|phone|playing');
+    // 「卡住了？回检查点」：同一关、同一块地方算一种，站得差几步、差几秒不另算
+    const stuck = (level: string, msg: string) => signature(readReport({ kind: 'stuck', msg, level, screen: 'phone', phase: 'playing' })!);
+    expect(stuck('kitchen-26', '3400,1800 人 3404,1796 手 3380,1790 3420,1850 第 226 秒')).toBe('stuck|kitchen-26|3400,1800');
+    expect(stuck('kitchen-26', '3400,1800 人 3391,1812 手 3360,1790 3410,1840 第 90 秒')).toBe('stuck|kitchen-26|3400,1800');
+    expect(stuck('kitchen-26', '1700,900 人 1697,916 手 1690,930 1700,930 第 60 秒')).not.toBe(stuck('kitchen-26', '3400,1800 人'));
     expect(signature(readReport({ kind: 'webgl', msg: 'lost', screen: 'padview' })!)).toBe('webgl|padview|-');
     expect(signature(readReport({ kind: 'offline', msg: 'offline 40 s', screen: 'tv' })!)).toBe('offline|tv');
     expect(keyOf(signature(a))).toMatch(/^sig:[0-9a-f]{8}$/);

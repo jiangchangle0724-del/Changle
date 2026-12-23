@@ -5,6 +5,7 @@
  * on the cover or a second on the lectern without measuring anything.
  */
 import { prop, warm } from "../../ui/props";
+import { warmSong } from "./song";
 
 export const THING = {
   cover: prop("dict-cover"),
@@ -31,8 +32,9 @@ export const CAST = {
   caught: prop("bluffer-caught"),
 } as const;
 
-/** Ask for a game's pictures as it opens, so that the first book isn't a grey one. */
+/** Ask for a game's pictures and its type as it opens, so that the first book isn't a grey one. */
 export function warmThings() {
+  warmSong();
   warm(["dict-cover", "dict-foil", "dict-page", "lectern", "gavel", "block", "suspect", "wig", "halo", "moustache", "part-judge"]);
 }
 /** Those the verdict needs, asked for while someone is still explaining. */

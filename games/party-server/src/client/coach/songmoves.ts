@@ -4,7 +4,7 @@
 // frames on the beat, `p` the beat position in the move's 8-count (0 is count 1).
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { AKIMBO, APART, CLAP, P, TAU, UP, both, countAt as at, ease, elbows, feet, footOf, hand, palms, type MoveAnim } from "./kit";
+import { AKIMBO, APART, CLAP, P, TAU, UP, both, clapAt, countAt as at, ease, elbows, feet, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, type Foot, type Part, type Pose, type V3 } from "./pose";
 
 const S: Record<string, MoveAnim> = {};
@@ -169,10 +169,11 @@ S["gangnam-pose"] = {
 
 const FWD = (side: 1 | -1, up: boolean): Part => hand(side, [0.3, -0.04, 0.5], [0, up ? 1 : -1, 0.1], [1, -0.2, -0.4]);
 const SIDE_DOWN = (side: 1 | -1): Part => hand(side, [0.23, -0.5, 0.06], [-1, 0, 0.2], [0.5, -0.3, -1]);
-const SHOULDER = (side: 1 | -1): Part => hand(side, [-0.15, -0.02, 0.11], [-0.5, 0, -1], [0.7, -0.6, 0.3]);
-const HEAD = (side: 1 | -1): Part => hand(side, [0.07, 0.27, -0.05], [-0.4, 0, -1], [1, 0.5, 0.2]);
-const HIP_FRONT = (side: 1 | -1): Part => hand(side, [-0.1, -0.4, 0.17], [-0.3, 0, -1], [0.8, -0.3, 0.2]);
-const POCKET = (side: 1 | -1): Part => hand(side, [0.17, -0.44, -0.13], [0, 0, -1], [1, -0.1, -0.3]);
+// (the second hand to cross goes over the first: further forward)
+const SHOULDER = (side: 1 | -1, over = false): Part => hand(side, [-0.105, -0.05, over ? 0.235 : 0.165], [-0.1, -0.1, -1], [0.35, -1, 0.25], [-0.8, 0.45, -0.15]);
+const HEAD = (side: 1 | -1): Part => hand(side, [0.155, 0.25, -0.05], [-0.9, 0.1, 0.2], [1, 0.25, 0.1], [-0.7, 0.3, -0.62]);
+const HIP_FRONT = (side: 1 | -1, over = false): Part => hand(side, [-0.115, -0.385, over ? 0.225 : 0.165], [-0.2, 0, -1], [0.9, -0.35, 0.1], [-0.55, -0.8, -0.05]);
+const POCKET = (side: 1 | -1): Part => hand(side, [0.15, -0.42, -0.14], [0, 0, 1], [1, -0.1, -0.4], [-0.3, -0.95, 0]);
 S["macarena-arms"] = {
   len: 8,
   groove: 0.6,
@@ -182,8 +183,8 @@ S["macarena-arms"] = {
     [2, P(feet(0.13), FWD(1, true), FWD(-1, false)), "snap"],
     [3, P(feet(0.13), FWD(1, true), FWD(-1, true)), "snap"],
     [4, P(feet(0.13), SHOULDER(1), FWD(-1, true)), "snap"],
-    [5, P(feet(0.13), SHOULDER(1), SHOULDER(-1)), "snap"],
-    [6, P(feet(0.13), HEAD(1), SHOULDER(-1)), "snap"],
+    [5, P(feet(0.13), SHOULDER(1), SHOULDER(-1, true)), "snap"],
+    [6, P(feet(0.13), HEAD(1), SHOULDER(-1, true)), "snap"],
     [7, P(feet(0.13), HEAD(1), HEAD(-1)), "snap"],
   ]),
 };
@@ -194,8 +195,8 @@ S["macarena-hips"] = {
   groove: 0.5,
   pose: keys(BASE, 8, [
     [0, P(feet(0.13), HIP_FRONT(1), HEAD(-1)), "snap"],
-    [1, P(feet(0.13), HIP_FRONT(1), HIP_FRONT(-1)), "snap"],
-    [2, P(feet(0.13), POCKET(1), HIP_FRONT(-1)), "snap"],
+    [1, P(feet(0.13), HIP_FRONT(1), HIP_FRONT(-1, true)), "snap"],
+    [2, P(feet(0.13), POCKET(1), HIP_FRONT(-1, true)), "snap"],
     [3, P(feet(0.13), POCKET(1), POCKET(-1)), "snap"],
     [4, POCKETS],
     [6.5, POCKETS],
@@ -420,7 +421,7 @@ S["zx-oath"] = {
 };
 
 const ARMS_SIDE: Part = P(both(0.6, -0.02, 0.06), palms(0, -0.3, 1), elbows(0.2, -1, -0.3));
-const clapOver = (side: 1 | -1): Part => ({ hR: [0.18 * side + 0.03, 0.12, 0.2], hL: [0.18 * side - 0.03, 0.12, 0.2], pR: [-1, 0, 0], pL: [1, 0, 0], eR: [0.8, -0.4, -0.3], eL: [-0.8, -0.4, -0.3], cRoll: -0.06 * side });
+const clapOver = (side: 1 | -1): Part => ({ ...clapAt(0.13 * side, 0.1, 0.25, 1.1), cRoll: -0.06 * side });
 S["zx-travel-clap"] = {
   len: 8,
   groove: 0.8,
@@ -559,7 +560,8 @@ S["aini-skip-turn"] = {
   },
 };
 
-const HEART: Part = { hR: [0.04, 0.1, 0.24], hL: [-0.04, 0.1, 0.24], pR: [-0.6, 0, 0.8], pL: [0.6, 0, 0.8], eR: [0.7, -0.6, 0], eL: [-0.7, -0.6, 0] };
+/** two hands make a heart: each half of it, the fingertips and the thumbs meeting */
+const HEART: Part = P(hand(1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]), hand(-1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]));
 S["aini-heart"] = {
   len: 4,
   groove: 0.6,
@@ -657,7 +659,7 @@ S["apt-climb"] = {
   ]),
 };
 
-const EARS: Part = { hR: [0.12, 0.13, 0.02], hL: [-0.12, 0.13, 0.02], pR: [-1, 0, 0], pL: [1, 0, 0], eR: [1, -0.5, 0], eL: [-1, -0.5, 0] };
+const EARS: Part = P(hand(1, [0.165, 0.085, 0.02], [-1, 0, -0.1], [1, -0.8, 0.1], [-0.22, 1, -0.02]), hand(-1, [0.165, 0.085, 0.02], [-1, 0, -0.1], [1, -0.8, 0.1], [-0.22, 1, -0.02]));
 S["apt-headphones"] = {
   len: 8,
   groove: 0.9,
@@ -666,7 +668,7 @@ S["apt-headphones"] = {
     [1, P(feet(0.12), APART)],
     [2, P(hand(-1, [0.55, 0, 0.2], [0, 0, 1], [1, -0.4, -0.3]), { fL: { x: -0.34 }, px: -0.08 }), "snap"],
     [3, P(feet(0.12), APART)],
-    [4, P(feet(0.15), { hR: [0.36, -0.06, 0.24], hL: [0.3, -0.06, 0.26], pR: [-1, 0, 0], pL: [1, 0, 0], cYaw: 0.2 }), "hit"],
+    [4, P(feet(0.15), clapAt(0.16, -0.04, 0.28), { cYaw: 0.3 }), "hit"],
     [5, P(EARS, feet(0.15)), "snap"],
     [6, P(EARS, feet(0.15), { px: 0.03 })],
     [7, P(EARS, feet(0.15), { px: -0.03 })],

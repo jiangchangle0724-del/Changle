@@ -40,6 +40,7 @@
 /split/:ledger/party /split-in/party 200
 /split/:ledger/camp /split-in/camp 200
 /split/:ledger/fly /split-in/fly 200
+/split/:ledger/christmas /split-in/christmas 200
 /split/:ledger/newyear /split-in/newyear 200
 /split/:ledger/games /split-in/games 200
 /split/:ledger/shop /split-in/shop 200

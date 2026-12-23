@@ -102,9 +102,11 @@ def online(browser):
         screens.append(pg)
     host.locator(".lobby .ui-tile", has_text="猜歌名").first.click()
     host.locator(".dish-do .btn-primary").click()
-    # (the table turns to it, and only then can it be started)
-    T.until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text="猜歌名").count(), 8000)
-    host.locator(".lobby-actions .btn-primary:not([disabled])").click()
+    # (a table opened from the game's card has it up already, and the button on its card starts it; if it hasn't,
+    # that button turns the table to it, and only then can it be started)
+    if not T.until(lambda: host.locator(".shf").count(), 5000):
+        T.until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text="猜歌名").count(), 8000)
+        host.locator(".lobby-actions .btn-primary:not([disabled])").click()
     ok(T.until(lambda: all(g.locator(".shf").count() == 1 for g in everyone), 12000), "every phone sees the host's crate")
     host.locator(".crate-all").click()
     host.locator(".crate-grid button", has_text="KTV").first.click()

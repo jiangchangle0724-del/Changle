@@ -83,7 +83,7 @@ async function page(js, cssName, { preload = [], file = "index.html", parts = []
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyTop", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
   ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/Frame.tsx",
   "src/client/nav-my.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
@@ -110,7 +110,7 @@ const PAGES = [
 /** A merchant's pages (src/engine/routes.ts) and the script each is in (src/client/my.tsx openPage). */
 const MERCHANT_PAGES = {
   home: "Today", list: "MyOrders", goods: "MyGoods", mine: "MyShopTab", site: "SiteTab", apply: "Apply", growth: "Growth", weekly: "Weekly", orders: "MyOffer", edit: "Editor", create: "Editor",
-  shop: "ShopEdit", customers: "Customers", report: "Report", payments: "Payments", bookings: "Board", booking: "BookSetup", screen: "Screen", codes: "TableSetup", customs: "CustomDesk", custom: "CustomDesk", makes: "CustomSetup", words: "Words",
+  shop: "ShopEdit", customers: "Customers", report: "Report", payments: "Payments", bookings: "Board", booking: "BookSetup", screen: "Screen", codes: "TableSetup", customs: "CustomDesk", custom: "CustomDesk", makes: "CustomSetup", words: "Words", top: "MyTop",
 };
 
 // Left to itself the split would make a dozen crumbs of what the pages share, one for every set of pages that shares a

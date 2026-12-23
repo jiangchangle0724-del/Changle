@@ -371,6 +371,10 @@ export const CFG = {
    */
   looseStretch: 128,
   looseSlipT: 0.35,
+  /** 升降台压到人身上这么深（px）、这么多秒，人就直接站到台子上面去（hopOn）；手里抓着东西、被队友抓着的多等一会儿，还压着就松手上去。 */
+  squashDeep: 9,
+  squashT: 0.1,
+  squashHoldT: 0.25,
   /** 走一步引擎，谁的速度一下子多了这么多（px/s）就是算炸了（弹簧、甩人、被撞都到不了）：速度放回走之前的。 */
   looseJump: 1500,
 

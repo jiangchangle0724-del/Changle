@@ -40,12 +40,14 @@ export function NetPenaltyLayer() {
   // (七八九 shows the drinking itself, behind the words)
   const own = useStampOf(pen?.id);
 
-  // a phone that is only watching lets the stamp go by itself
+  // a phone that is only watching lets the stamp go by itself (a game that shows the drinking itself takes
+  // it away when they are done: this is only in case it doesn't)
+  const long = !!own;
   useEffect(() => {
     if (!pen || mine) return;
-    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : 4200);
+    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : 4200);
     return () => window.clearTimeout(id);
-  }, [pen, mine, dismissPen]);
+  }, [pen, mine, long, dismissPen]);
 
   // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
   const deal = room?.game?.id === "rogue" ? room.game.left : null;
