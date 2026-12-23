@@ -20,6 +20,8 @@ import type { View } from "./view";
 
 /** How often a ticket that lies open looks at the ledger again; it does each time the page comes back to the front, too. */
 const LOOK_MS = 30_000;
+/** After a look that came to nothing it does so sooner: at a table with hardly any signal, what one owes shouldn't be half a minute in coming. */
+const AGAIN_MS = [1500, 4000, 10_000];
 
 /** The ledger as 两清's server has it; "lost" when it is gone, or its owner has changed the key; null when nothing answered. */
 async function read({ id, key }: LedgerWay): Promise<Ledger | "lost" | null> {
@@ -73,29 +75,36 @@ export function useBill(code: string, g: Gathering, view: View | null) {
   useEffect(() => {
     if (!on || !mine) return;
     let stopped = false;
-    const look = async () => {
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const look = async (tries = 0) => {
       if (document.visibilityState === "hidden") return;
+      clearTimeout(again);
+      let ledger: Ledger | "lost" | null = null;
       try {
         // (what this phone opens it with, where it's in it already: its owner may have changed the key since)
         const held = heldHere(on.id);
         if (held) way.current = { id: on.id, key: held.key };
         else if (way.current?.id !== on.id) way.current = await api.ledger(code);
-        const ledger = await read(way.current!);
-        if (ledger && !stopped) setGot({ of: on.id, ledger });
+        ledger = await read(way.current!);
       } catch {
-        // looked at again in a while
+        // the way to it couldn't be had: as when nothing answers
       }
+      if (stopped) return;
+      if (ledger) setGot({ of: on.id, ledger });
+      else if (tries < AGAIN_MS.length) again = setTimeout(() => void look(tries + 1), AGAIN_MS[tries]);
     };
-    void look();
+    const back = () => void look();
+    back();
     // (all square, it is only looked at again when somebody comes back to it)
     const timer = setInterval(() => void (square.current || look()), LOOK_MS);
-    document.addEventListener("visibilitychange", look);
-    addEventListener("pageshow", look);
+    document.addEventListener("visibilitychange", back);
+    addEventListener("pageshow", back);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
-      removeEventListener("pageshow", look);
+      clearTimeout(again);
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("pageshow", back);
     };
   }, [on?.id, mine]);
 

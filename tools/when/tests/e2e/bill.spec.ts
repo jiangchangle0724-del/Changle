@@ -5,7 +5,7 @@
 // together are walked through by hand before a release (docs/briefs/when.md).
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import type { Entry, Ledger } from "../../../../site/src/split/core";
-import { act, ahead, become, catchCopies, closePhones, copied, fits, KEY, on, phone, plan, sheet, stateOf, thumbs, type Plan } from "./helpers";
+import { act, ahead, become, catchCopies, closePhones, copied, fits, KEY, newcomer, on, phone, plan, sheet, stateOf, thumbs, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -109,7 +109,8 @@ test("what it came to prints on every phone: each sees their own part, and goes 
   expect(await late.content()).not.toContain(LEDGER.key);
   expect(await (await request.get(`/when/api/e/${p.code}`)).text()).not.toContain(LEDGER.key);
   expect((await request.get(`/when/api/e/${p.code}/ledger`, { headers: { [KEY]: p.keys["老王"] } })).status()).toBe(200);
-  expect((await request.get(`/when/api/e/${p.code}/ledger`, { headers: { [KEY]: "x".repeat(43) } })).status()).toBe(403);
+  // (a phone nobody here knows, by no cookie either)
+  expect(await late.evaluate(async ([code, header]) => (await fetch(`/when/api/e/${code}/ledger`, { headers: { [header]: "x".repeat(43) } })).status, [p.code, KEY] as const)).toBe(403);
 
   // 老王 pays: straight to 结清, as 老王
   await expect(main(wang)).toHaveText("转给小美");
@@ -225,6 +226,40 @@ test("with no signal it says so, and stays", async ({ browser, request }) => {
   await main(host).click();
   await expect(host.locator(".toast")).toContainText("没有信号，连上网再算");
   await expect(host).toHaveURL(p.url);
+});
+
+test("back after a week, its browser having cleared all it kept: what they owe is there, and the way to pay", async ({ browser, request }) => {
+  const p = await dinner(request);
+  await tell(request, p);
+  // (no scripts of the helpers' own on this one, as in remembered.spec.ts: they would put back what it is about)
+  const wang = await newcomer(browser);
+  await split(wang, { ledger: await ledgerOf(request, p) });
+  await wang.clock.install({ time: time("10:00", 9) });
+  await wang.goto("/when/");
+  await wang.evaluate(([code, key]) => localStorage.setItem(`when.k.${code}`, key), [p.code, p.keys["老王"]] as const);
+  await wang.goto(p.url);
+  await expect(slip(wang)).toContainText("你该给小美$53.10");
+  await wang.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  // the page knows who has it from its first frame, and asks what opens the ledger before it has its key back
+  await wang.route(/\/when\/api\/e\/[a-z0-9]+$/, () => undefined);
+  await wang.goto(p.url);
+  await expect(slip(wang)).toContainText("你该给小美$53.10");
+  await wang.getByRole("button", { name: "转给小美" }).click();
+  await expect(wang).toHaveURL(new RegExp(`/split/${LEDGER.id}#k=${LEDGER.key}$`));
+});
+
+test("hardly any signal: a look that comes to nothing is followed by another soon, not half a minute on", async ({ browser, request }) => {
+  const p = await dinner(request);
+  const wang = await at(browser, p, "老王", time("21:30"), { ledger: await ledgerOf(request, p) });
+  let looks = 0;
+  await wang.route(`**/split/api/ledgers/${LEDGER.id}`, (route) => (++looks < 3 ? route.abort() : route.fallback()));
+  await tell(request, p);
+  await expect.poll(() => looks).toBe(1);
+  await expect(slip(wang)).toHaveCount(0);
+  await wang.clock.fastForward("00:02");
+  await expect.poll(() => looks).toBe(2);
+  await wang.clock.fastForward("00:05");
+  await expect(slip(wang)).toContainText("你该给小美$53.10");
 });
 
 test("two weeks on, the next time comes first; the front page says that a bill is in", async ({ browser, request }) => {
