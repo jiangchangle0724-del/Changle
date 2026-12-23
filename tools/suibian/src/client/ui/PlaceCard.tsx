@@ -116,11 +116,16 @@ export function Cover({ c, children, eager, small, links = true }: {
 }) {
   const p = c.place;
   const dish = cuisinesOn(c)[0];
-  const [seen, setSeen] = useState(false);
+  /** Its photo is there: faded in when it comes while someone looks, or simply there. */
+  const [seen, setSeen] = useState<"" | " seen" | " seen fades">("");
+  const came = (el: HTMLImageElement) => {
+    const r = el.getBoundingClientRect();
+    setSeen(r.top < innerHeight && r.bottom > 0 ? " seen fades" : " seen");
+  };
   return (
-    <figure class={`cover${p.photo ? " has-photo" : ""}${seen ? " seen" : ""}`} style={`--cloth:${clothOf(dish)}`}>
+    <figure class={`cover${p.photo ? " has-photo" : ""}${seen}`} style={`--cloth:${clothOf(dish)}`}>
       <Dish id={dish} big={!p.photo && !small} lazy={!eager} />
-      {p.photo && <img src={p.photo} alt="" class={`photo${seen ? " seen" : ""}`} loading={eager ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={() => setSeen(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !seen) setSeen(true); }} />}
+      {p.photo && <img src={p.photo} alt="" class={`photo${seen}`} loading={eager ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={(e) => came(e.currentTarget)} ref={(el) => { if (el?.complete && el.naturalWidth && !seen) setSeen(" seen"); }} />}
       {p.photo && p.photoBy && (
         <figcaption>
           <Camera aria-hidden="true" />{" "}
