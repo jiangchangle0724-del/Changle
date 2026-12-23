@@ -64,17 +64,15 @@
 }
 .ui-tile-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-1);
   color: var(--color-text-2);
   font: 600 var(--text-xs) / var(--leading) var(--font-text);
   font-variant-numeric: tabular-nums;
-}
-.ui-tile-meta > span {
   word-break: keep-all;
 }
 .ui-tile-meta svg {
-  flex: none;
   width: var(--text-xs);
   height: var(--text-xs);
 }

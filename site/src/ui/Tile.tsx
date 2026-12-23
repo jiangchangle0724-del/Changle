@@ -32,12 +32,10 @@ export function Tile({ name, lang, art, category, players, minutes, drinking, is
           <span className="ui-tile-meta">
             {/* short enough for one line of a small card: 2–15 人 · 10 分钟, and in English a little person for the word */}
             {lang === "en" && <UserRound aria-hidden="true" />}
-            {/* (too narrow for one line, it breaks after the dot and nowhere else) */}
-            <span>
-              {players.min === players.max ? players.min : `${players.min}–${players.max}`}
-              {lang === "zh" ? "\u00a0人" : <span className="ui-visually-hidden"> players</span>}
-              {minutes !== undefined && `\u00a0· ${minutes}\u00a0${labels.minutes[lang]}`}
-            </span>
+            {players.min === players.max ? players.min : `${players.min}–${players.max}`}
+            {lang === "zh" ? " 人" : <span className="ui-visually-hidden"> players</span>}
+            {/* (Chinese too long for a small phone breaks after the dot, never inside 分钟) */}
+            {minutes !== undefined && (lang === "zh" ? `\u00a0· ${minutes}\u00a0${labels.minutes.zh}` : ` · ${minutes} ${labels.minutes.en}`)}
           </span>
         )}
       </span>
