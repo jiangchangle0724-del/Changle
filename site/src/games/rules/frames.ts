@@ -57,7 +57,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   // (the real 3D table: games/been-there)
   trip: [
     real(
-      "trip-roll",
+      "trip-dice",
       f("掷骰子，绕地球一圈", "Roll the dice and travel the world.", {
         left: { prop: "dice", motion: "shake" },
         center: { prop: "globe", motion: "spin" },
@@ -65,7 +65,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "trip-build",
+      "trip-town",
       f("买城市、盖房子，别人来了付租金", "Buy cities and build. Visitors pay you rent.", {
         left: { prop: "city" },
         center: { mascot: "cheer" },
@@ -73,7 +73,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "trip-win",
+      "trip-party",
       f("总资产先到 $3,500 的赢", "First to $3,500 in cash and cities wins.", {
         left: { prop: "coins" },
         center: { mascot: "cheer", wear: "crown" },

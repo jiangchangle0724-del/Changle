@@ -9,6 +9,7 @@ import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import type { PosterInput, TableInput } from "./poster";
+import { trouble } from "./trouble";
 import "./poster.css";
 
 type Made = { file: File; url: string; width: number; height: number };
@@ -46,8 +47,10 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
         const png = await pngOf(canvas);
         const url = await dataUrlOf(png);
         if (!gone) setMade({ file: new File([png], posterName(Date.now()), { type: "image/png" }), url, width: canvas.width, height: canvas.height });
-      } catch {
-        if (!gone) setMade(null);
+      } catch (e) {
+        if (gone) return;
+        setMade(null);
+        trouble("no picture of the round", e);
       }
     })();
     return () => {
