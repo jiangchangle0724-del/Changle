@@ -13,7 +13,7 @@
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
  * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px], ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
+ * ["scroll", px], ["gaps", ms] (note when the page stood still from here on), ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
  * report). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
@@ -328,8 +328,8 @@ const scenes = [
     path: "/wish",
     players: 0,
     wishes: true,
-    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
-    seconds: 29,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["gaps", 4600], ["click", ".write-send button"], ["wait", 4800], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
+    seconds: 30,
     film: true,
   },
   // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
@@ -430,6 +430,32 @@ const driver = async () => {
     }
     if (what === "until") {
       if (!(await find(a))) return;
+      continue;
+    }
+    // from here on, for so long and while the rest goes on: when no frame came for a tenth of a second or more, when no
+    // timer did (then the page itself was busy, not only its drawing), and when it stepped back in the history
+    if (what === "gaps") {
+      const t0 = performance.now();
+      const at = () => Math.round(performance.now() - t0);
+      const said = [];
+      for (const how of ["back", "go"]) {
+        const real = history[how].bind(history);
+        history[how] = (...n) => (said.push(`${how}() ${at()}`), real(...n));
+      }
+      addEventListener("popstate", () => said.push(`popstate ${at()}`));
+      const watch = (name, again) => {
+        let last = at();
+        const look = () => {
+          const now = at();
+          if (now - last > 100) said.push(`${name} ${last}-${now}`);
+          last = now;
+          if (now < a) again(look);
+        };
+        again(look);
+      };
+      watch("no frame", requestAnimationFrame);
+      watch("no timer", (f) => setTimeout(f, 10));
+      setTimeout(() => notes.push(`gaps (ms): ${said.join(", ") || "none"}`), a + 50);
       continue;
     }
     if (what === "camera") {
