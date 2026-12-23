@@ -117,14 +117,16 @@ no player sees them.
   on a sound file it's given, and calls `ffmpeg` for anything but a WAV; its preview page
   (`assets/sound-preview.html`) loads Google's fonts when opened. Neither is part of the site.
 
-# 世界时间 · World clock: where its weather comes from
+# Where the weather comes from: 世界时间, 到此一游 and 玩什么
 
 * **The forecasts** are [MET Norway](https://www.met.no/en)'s (the Norwegian Meteorological Institute, the
   people behind yr.no), from its Locationforecast 2.0. They're under
   [CC BY 4.0 and the Norwegian Licence for Open Government Data 2.0](https://api.met.no/doc/License): free to
-  use, commercially too, with the source named. It's named at the foot of the 城市 sheet, with a link, and on
-  every picture with a temperature on it. We cut a forecast down to the temperature, the clouds and what falls
+  use, commercially too, with the source named. It's named with a link at the foot of 世界时间's 城市
+  sheet, in 到此一游's credits and at the foot of 玩什么, and on every picture with a temperature on it. We cut a forecast down to the temperature, the clouds and what falls
   (`site/src/shared/sky.ts`).
-* **How it's asked for** is in [its terms](https://api.met.no/doc/TermsOfService): `site/worker/sky.ts` keeps them.
-* **Not Open-Meteo**: its free API is for non-commercial use only, and a site with memberships isn't that.
+* **How it's asked for** is in [its terms](https://api.met.no/doc/TermsOfService): `site/worker/sky.ts` keeps
+  them for 世界时间 and 到此一游, `tools/events/src/weather.ts` for 玩什么.
+* **Not Open-Meteo**, which 到此一游 and 玩什么 used until 2026-12-22: its free API is for non-commercial use
+  only, and a site with memberships isn't that. (约时间's weather is Environment Canada's.)
 * **The skies, the rain and the cities** are the site's own drawings, in code (`site/src/tools/clock/`).
