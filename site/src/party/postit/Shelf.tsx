@@ -4,6 +4,7 @@ import { DECK_GROUPS, inSeason, wordsOf, type DeckGroup, type HeadsDeck } from "
 import type { T } from "../../i18n";
 import { landing } from "../../lib/flight";
 import { EASE, play, reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { Tabs } from "../../ui/Tabs";
 import { deckArt, padArt, padOf, warm } from "./art";
 import { BUZZ, buzz, paper } from "./feel";
@@ -153,6 +154,7 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       <div className="pi-shelf-row side-picture">
         <button type="button" className="pi-shelf-arrow is-prev" aria-label={zh ? "上一本" : "Previous"} disabled={i <= 0} onClick={() => goTo(i - 1)}>
           <ChevronLeft aria-hidden="true" />
+          <Tick />
         </button>
         <div
           className="pi-shelf-track"
@@ -193,12 +195,14 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
                   {placeOf(d) === "season" && <span className="pi-shelf-tag">{zh ? "当季限定" : "This season"}</span>}
                   <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding="async" loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
                 </span>
+                <Tick />
               </button>
             );
           })}
         </div>
         <button type="button" className="pi-shelf-arrow is-next" aria-label={zh ? "下一本" : "Next"} disabled={i >= decks.length - 1} onClick={() => goTo(i + 1)}>
           <ChevronRight aria-hidden="true" />
+          <Tick />
         </button>
       </div>
       <p className={`pi-shelf-says ${deck.group === "own" ? "is-own" : ""}`} key={deck.id}>
