@@ -281,7 +281,6 @@ const scenes = [
   { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
   { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
   // (it follows the round wherever it goes: ios_look/serious.js)
-  { name: "serious-zbench", path: SERIOUS, players: 4, drive: "serious-bench", seconds: 75, film: true },
   { name: "serious-film", path: SERIOUS, players: 4, drive: "serious", seconds: 105, film: true },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
@@ -508,7 +507,6 @@ if (!existsSync(engine)) {
 }
 
 const MEMBER = { id: "u1", name: NAMES[0], city: "", gender: "private", bio: "", av: 0, ac: 0, handle: "", since: 1, email: "", phone: "", admin: false, member: { tier: "gift", until: null, since: 1 } };
-writeFileSync(join(dist, "ios-picture.json"), JSON.stringify({ file: `/assets/${readdirSync(join(dist, "assets")).find((f) => /^picture-.*\.js$/.test(f))}` }));
 const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
 for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
