@@ -7,7 +7,8 @@
  * opens the transfer, as its line in the list does. The list under the picture says and does the same
  * (its rings, its rows), so the picture isn't read out and nothing needs the push.
  *
- * Paid paths stay put, fully gone, ready for undo. The faces come from the ledger's table (fly.ts).
+ * Whoever has paid stays where they were (Steve, 2026-12-22): their line faint, the amount with a check on it, and a
+ * tap on that opens it, to take back one marked by mistake. The faces come from the ledger's table (fly.ts).
  */
 import { Hand } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -19,6 +20,7 @@ import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
 import { drawable, GRAPH, graphOf, nameUnder } from "./graph";
+export { mineFirst, pictured } from "./graph";
 import { nameFor } from "./lines";
 import { leave, settle, type Moving } from "./move";
 import { markOf, tonesOf } from "./people";
@@ -42,25 +44,10 @@ const pushedOnce = () => {
   }
 };
 
-/** Your own transfers first (what you pay, then what comes to you), the others' after them, each lot in the plan's order. */
-export function mineFirst(plan: Settlement, me: string | undefined): Settlement {
-  if (!me || plan.steps.length < 2) return plan;
-  const rank = (s: Line) => (s.from === me ? 0 : s.to === me ? 1 : 2);
-  const steps = [...plan.steps].sort((a, b) => rank(a) - rank(b));
-  return steps.every((s, i) => s === plan.steps[i]) ? plan : { ...plan, steps };
-}
-
-/** The plan as it is drawn: all of it while a picture can hold it, or else only your own part. */
-export function pictured(plan: Settlement, me: string | undefined): Settlement {
-  if (plan.steps.length <= GRAPH.most || !me) return plan;
-  const steps = plan.steps.filter((s) => s.from === me || s.to === me);
-  return { ...plan, steps };
-}
-
 /** The picture's footprint, from graphOf's viewBox, and its names a size up where it is drawn
  * narrower than it was made. */
-export function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, square: boolean, way: string | undefined) {
-  const hasGraph = !square && drawable(picture.steps.length);
+export function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, way: string | undefined) {
+  const hasGraph = drawable(picture.steps.length);
   useLayoutEffect(() => {
     const box = area.current;
     const svg = graph.current;
@@ -90,18 +77,6 @@ function samePlan(a: Settlement, b: Settlement) {
   );
 }
 
-/** After an expense edit settlement() can replan and move a payment straight into others.
- * In that case draw its exit on the old curves. An older payment can have the very same amount
- * and endpoints, so only a new transfer id counts. Never change the plan used by the rows. */
-function paymentFrame(plan: Settlement, before: Settlement | null) {
-  if (!before || !plan.others.length || !drawable(before.steps.length)) return plan;
-  const known = new Set(before.others.map((t) => t.id));
-  const paid = new Map(plan.others.filter((t) => !known.has(t.id)).map((t) => [stepKey(t), t.id]));
-  if (!paid.size || !before.steps.some((s) => !s.paid && paid.has(stepKey(s)))) return plan;
-  const steps = before.steps.map((s) => paid.has(stepKey(s)) ? { ...s, paid: paid.get(stepKey(s)) } : s);
-  return { ...plan, steps };
-}
-
 /** The rows change immediately. Keep the graph only until the final stroke is gone. An undo
  * cancels that stroke (and its stamp), even if the payment arrived from another phone. */
 export function useGraph(current: Settlement, page?: object) {
@@ -112,31 +87,28 @@ export function useGraph(current: Settlement, page?: object) {
   const plan = useMemo(() => samePlan(accepted.current, current) ? accepted.current : current, [current]);
   const last = useRef<Settlement | null>(null);
   const [seal, setSeal] = useState<"open" | "stamp" | "still">(plan.clear ? "still" : "open");
-  const [exited, setExited] = useState<Settlement | null>(null);
-  const picture = useMemo(() => plan === exited ? plan : paymentFrame(plan, last.current), [plan, exited]);
   useLayoutEffect(() => {
     accepted.current = plan;
     const before = last.current;
-    last.current = picture;
+    last.current = plan;
     const svg = graph.current;
     let exit: Animation | undefined;
     if (svg) {
       const owner = page ?? svg.closest(".split-page") ?? svg;
       const first = !drawn.has(owner);
       drawn.add(owner);
-      if (!reduced() && (first || before !== picture)) exit = draw(svg, picture, before, first || flying(), pushed.current);
+      if (!reduced() && (first || before !== plan)) exit = draw(svg, plan, before, first || flying(), pushed.current);
       putBack(svg);
     }
     pushed.current = null;
     if (!plan.clear) setSeal("open");
     const done = () => {
-      if (picture !== plan && last.current === picture) setExited(plan);
       if (before && !before.clear && plan.clear && last.current?.clear) setSeal("stamp");
     };
     if (exit) exit.finished.then(done, () => {});
     else done();
-  }, [plan, picture, page]);
-  return { graph, pushed, picture, square: plan.clear && seal !== "open", stamping: plan.clear && seal === "stamp" };
+  }, [plan, page]);
+  return { graph, pushed, picture: plan, square: plan.clear && seal !== "open", stamping: plan.clear && seal === "stamp" };
 }
 
 /** Whatever a finger moved on the picture is put back as it is drawn (what it became is the plan's to say now). */
@@ -152,15 +124,38 @@ function putBack(svg: SVGSVGElement) {
   }
 }
 
-/** An amount's way along its curve to whoever is paid, as keyframes for its label: from where it sits, into their face. */
-function across(edge: SVGPathElement, label: SVGGElement): Keyframe[] {
+/** How much of a paid one's line is left to see (split.css, .split-graph-edge.is-paid). */
+const PAID = 0.4;
+/** The room a check takes before a paid amount. */
+const CHECK = 13;
+
+/**
+ * An amount on its way along its curve, from where it sits into the face it is for, over everything else in the picture:
+ * a copy of it as it was a moment ago, still to be paid (its own label is there already, checked, and comes in after).
+ */
+function fly(svg: SVGSVGElement, edge: SVGPathElement, label: SVGGElement, time: number) {
   const home = middleOf(label);
   const { length, from } = along(edge, home.x);
+  const hand = label.cloneNode(true) as SVGGElement;
+  hand.classList.remove("is-paid");
+  hand.classList.add("split-graph-flight");
+  for (const name of ["data-i", "data-paid", "data-push"]) hand.removeAttribute(name);
+  hand.querySelector(".split-graph-check")?.remove();
+  hand.querySelector(".split-graph-grip")?.remove();
+  const pill = hand.querySelector("rect")!;
+  pill.setAttribute("x", `${pill.x.baseVal.value + CHECK / 2}`);
+  pill.setAttribute("width", `${pill.width.baseVal.value - CHECK}`);
+  hand.querySelector("text")?.setAttribute("x", `${home.x}`);
+  svg.append(hand);
   const steps = 10;
-  return Array.from({ length: steps + 1 }, (_, i) => {
+  const way = Array.from({ length: steps + 1 }, (_, i) => {
     const p = edge.getPointAtLength(from + ((length - from) * i) / steps);
     return { transform: `translate(${p.x - home.x}px, ${p.y - home.y}px) scale(${i === steps ? 0.4 : 1})`, opacity: i === steps ? 0 : 1 };
   });
+  const gone = () => hand.remove();
+  const flight = change(hand, way, time, "linear");
+  if (flight) flight.finished.then(gone, gone);
+  else gone();
 }
 
 /** Where an amount's pill sits in the picture (its middle). */
@@ -185,7 +180,7 @@ function along(edge: SVGPathElement, x: number) {
 }
 
 function draw(svg: SVGSVGElement, plan: Settlement, before: Settlement | null, first: boolean, pushed: string | null) {
-  const { enter, exit, emphasis, out, pop } = timings();
+  const { enter, emphasis, out, pop } = timings();
   const nodes = [...svg.querySelectorAll(".split-graph-node")];
   if (first) {
     // (from 账目, the faces come from their seats at the table: then nobody has to appear)
@@ -198,38 +193,43 @@ function draw(svg: SVGSVGElement, plan: Settlement, before: Settlement | null, f
   }
   // With many faces the two waves overlap: at most 300 + 5 × 90 + 400 = 1150ms.
   const start = Math.min(enter + (nodes.length - 1) * enter / 5, enter * 1.5);
-  const edges = svg.querySelectorAll<SVGPathElement>(".split-graph-edge");
-  const tips = svg.querySelectorAll(".split-graph-tip");
-  const labels = svg.querySelectorAll<SVGGElement>(".split-graph-label");
-  const previous = new Map(before?.steps.map((s) => [stepKey(s), !!s.paid]));
-  if (before?.others.length) {
-    const kept = new Set(plan.others.map((t) => t.id));
-    for (const t of before.others) if (!kept.has(t.id)) previous.set(stepKey(t), true);
+  const edges = plan.steps.map((_, i) => svg.querySelector<SVGPathElement>(`.split-graph-flow[data-i="${i}"] > .split-graph-edge`)!);
+  // (none for one paid whose arrow would lie under another at the same face)
+  const tips = plan.steps.map((_, i) => svg.querySelector(`.split-graph-flow[data-i="${i}"] > .split-graph-tip`));
+  const labels = plan.steps.map((_, i) => svg.querySelector<SVGGElement>(`.split-graph-label[data-i="${i}"]`)!);
+  // (what was drawn a moment ago, by who pays whom how much: how many of each were still to come, and how many paid)
+  const was = { due: new Map<string, number>(), paid: new Map<string, number>() };
+  for (const s of before?.steps ?? []) {
+    const of = s.paid ? was.paid : was.due;
+    of.set(stepKey(s), (of.get(stepKey(s)) ?? 0) + 1);
   }
+  const known = new Set(before?.steps.map((s) => s.paid));
   let leaving: Animation | undefined;
   plan.steps.forEach((s, i) => {
-    const wasPaid = previous.get(stepKey(s));
-    if (s.paid && wasPaid === false) {
-      // the amount goes along its curve into the face it is for, the line drawn in after it; one a
-      // finger pushed is there already
-      const there = pushed === stepKey(s);
+    const key = stepKey(s);
+    if (s.paid && !first && !known.has(s.paid)) {
+      // paid a moment ago: the amount goes along its curve into the face it is for, the line spent behind it (one a
+      // finger pushed is there already); then the line is back, faint, and the amount on it with its check
+      const there = pushed === key || !was.due.has(key);
       const time = there ? 0 : emphasis;
-      if (!there) {
-        change(labels[i], across(edges[i], labels[i]), time, out);
-        change(edges[i], [{ strokeDashoffset: 0 }, { strokeDashoffset: -1 }], time, out);
-        change(tips[i], [{ opacity: 1 }, { opacity: 0 }], exit, out);
-      }
+      const gone = time / (time + emphasis);
+      const tip = tips[i];
+      if (tip && !there) change(tip, [{ opacity: 1 }, { opacity: 0, offset: gone / 2 }, { opacity: 0, offset: gone }, { opacity: PAID }], time + emphasis, "linear");
+      else if (tip) change(tip, [{ opacity: 0 }, { opacity: PAID }], emphasis, out);
+      change(edges[i], [...(there ? [] : [{ strokeDashoffset: 0, opacity: 1, offset: 0, easing: out }, { strokeDashoffset: -1, opacity: 1, offset: gone }]), { strokeDashoffset: 1, opacity: PAID, offset: gone, easing: out }, { strokeDashoffset: 0, opacity: PAID, offset: 1 }], time + emphasis, "linear");
+      if (!there) fly(svg, edges[i], labels[i], time);
+      change(labels[i], [...(there ? [] : [{ opacity: 0, offset: 0 }]), { opacity: 0, transform: "scale(.6)", offset: gone, easing: pop }, { opacity: 1, transform: "none", offset: 1 }], time + emphasis, "linear");
       const ring = nodes.find((n) => n.getAttribute("data-member") === s.to)?.querySelector(".split-graph-pulse");
       if (ring) leaving = change(ring, [
         { opacity: 0, transform: "scale(1)" },
         { opacity: 0.85, transform: "scale(1.08)" },
         { opacity: 0, transform: "scale(1.5)" },
       ], emphasis, out, time * 0.7);
-    } else if (!s.paid && (first || wasPaid)) {
+    } else if (s.paid ? first : first || was.paid.has(key)) {
       const delay = first ? start + Math.min(i, 5) * enter * 0.45 : 0;
       const arrival = delay + emphasis - enter;
       change(edges[i], [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], emphasis, out, delay, first);
-      change(tips[i], [{ opacity: 0 }, { opacity: 1 }], enter, out, arrival, first);
+      if (tips[i]) change(tips[i], [{ opacity: 0 }, { opacity: s.paid ? PAID : 1 }], enter, out, arrival, first);
       change(labels[i], [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }], enter, pop, arrival, first);
     }
   });
@@ -266,7 +266,7 @@ const THROWN_PX = 12;
  * The push (推过去). `done` marks the transfer and says whether it could; `tap` opens it. Up and down
  * is still the page's to scroll.
  */
-function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: RefObject<string | null>, done: (key: string) => boolean, tap: (key: string) => void) {
+function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: RefObject<string | null>, done: (key: string) => boolean, tap: (key: string, paid?: string) => void) {
   const on = useRef({ done, tap });
   on.current = { done, tap };
   const held = useRef<Held | null>(null);
@@ -334,7 +334,7 @@ function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: 
       if (!e.isPrimary || e.button !== 0 || held.current) return;
       const unit = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width;
       // the amount nearest the finger, of those near enough to be meant (they can sit close together)
-      const near = [...svg.querySelectorAll<SVGGElement>("[data-push]")]
+      const near = [...svg.querySelectorAll<SVGGElement>("[data-push], [data-paid]")]
         .map((label) => {
           const r = label.querySelector("rect")!.getBoundingClientRect();
           return { label, dx: Math.max(0, r.left - e.clientX, e.clientX - r.right), dy: Math.abs(e.clientY - (r.top + r.height / 2)) };
@@ -342,6 +342,8 @@ function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: 
         .filter((l) => l.dx <= 10 && l.dy <= 24)
         .sort((a, b) => a.dy - b.dy || a.dx - b.dx)[0]?.label;
       if (!near) return;
+      // (paid already: there is nothing to push, only what it was to look at, and to take back)
+      if (near.dataset.paid) return touch(e, near.dataset.paid);
       const key = near.dataset.push!;
       const flow = [...svg.querySelectorAll<SVGGElement>(".split-graph-flow")].find((f) => f.dataset.step === key);
       const edge = flow?.querySelector<SVGPathElement>(".split-graph-edge");
@@ -355,6 +357,17 @@ function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: 
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
       window.addEventListener("pointercancel", up);
+    };
+    /** A finger down on a paid one: lifted where it came down, it opens it. */
+    const touch = (e: PointerEvent, paid: string) => {
+      const lift = (u: PointerEvent) => {
+        if (u.pointerId !== e.pointerId) return;
+        window.removeEventListener("pointerup", lift);
+        window.removeEventListener("pointercancel", lift);
+        if (u.type === "pointerup" && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < SLOP) on.current.tap("", paid);
+      };
+      window.addEventListener("pointerup", lift);
+      window.addEventListener("pointercancel", lift);
     };
     const move = (e: PointerEvent) => {
       const h = held.current;
@@ -438,6 +451,7 @@ export function SettleGraph({
   part: boolean;
   /** an amount pushed all the way: marks it, and says whether it could */
   onPush: (s: Line) => boolean;
+  /** an amount tapped; a paid one, by the transfer that paid it (the last of them, where one line stands for several) */
   onTap: (s: Line) => void;
 }) {
   const amounts = plan.steps.map((s) => money(s.amount, ledger.currency, lang));
@@ -445,15 +459,21 @@ export function SettleGraph({
   const g = graphOf(
     plan,
     ledger.members.map((m) => m.id),
-    (i) => 18 + [...amounts[i]].length * 7.2,
+    // (a paid one has its check before it)
+    (i) => 18 + [...amounts[i]].length * 7.2 + (plan.steps[i].paid ? CHECK : 0),
+    me,
   );
   const byKey = (key: string) => plan.steps.find((s) => !s.paid && stepKey(s) === key);
-  const [taught] = useState(pushedOnce);
+  // (said until it has been done once; read again as everyone is square, when the picture is all done and nothing under it moves for it)
+  const [taught, setTaught] = useState(pushedOnce);
+  useEffect(() => {
+    if (plan.clear) setTaught(pushedOnce());
+  }, [plan.clear]);
   usePush(graph, live && !!g, pushed, (key) => {
     const s = byKey(key);
     return !!s && onPush(s);
-  }, (key) => {
-    const s = byKey(key);
+  }, (key, paid) => {
+    const s = paid ? plan.steps.find((x) => x.paid === paid) : byKey(key);
     if (s) onTap(s);
   });
   if (!g) return null;
@@ -461,16 +481,22 @@ export function SettleGraph({
   const member = (id: string) => ledger.members.find((m) => m.id === id);
   // (until one has been pushed, the first of them leans the way it can go)
   const teach = live && !taught ? plan.steps.findIndex((s) => !s.paid) : -1;
+  // (one paid and one still to come between the same two can be the very same amount)
+  const keyOf = (i: number) => `${stepKey(plan.steps[i])}${plan.steps.slice(0, i).filter((s) => stepKey(s) === stepKey(plan.steps[i])).length}`;
+  // (what is still to come is drawn over what has been paid: where their arrows meet at a face, the live one is the one seen)
+  const edges = [...g.edges].sort((a, b) => Number(b.paid) - Number(a.paid));
+  // (and of those paid that meet at one face, one arrow is drawn: faint ones on each other would come out bright)
+  const under = (i: number) => edges[i].paid && edges.slice(i + 1).some((e) => e.tip.x === edges[i].tip.x && e.tip.y === edges[i].tip.y);
   return (
     <>
       <svg ref={graph} className={`split-graph${live ? " is-live" : ""}`} viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
         {/* each one's curve, its arrowhead and its amount in the colour of the face it leaves (2026-12-20),
             so a line can be followed by its colour where several cross */}
-        {g.edges.map((e) => (
-          <g key={stepKey(plan.steps[e.step])} className={`split-graph-flow is-tone-${tones[plan.steps[e.step].from]}`} data-step={stepKey(plan.steps[e.step])} data-to={plan.steps[e.step].to}>
+        {edges.map((e, i) => (
+          <g key={keyOf(e.step)} className={`split-graph-flow is-tone-${tones[plan.steps[e.step].from]}`} data-i={e.step} data-step={e.paid ? undefined : stepKey(plan.steps[e.step])} data-to={plan.steps[e.step].to}>
             <path d={e.path} pathLength={1} className={`split-graph-edge${e.paid ? " is-paid" : ""}`} />
             {/* A marker-end would show at the far end even before the stroke reaches it. */}
-            <path d={`M ${e.to.x - GRAPH.r - 4} ${e.to.y} l -14 -7 v 14 z`} className={`split-graph-tip${e.paid ? " is-paid" : ""}`} />
+            {!under(i) && <path d={`M ${e.tip.x} ${e.tip.y} l -14 -7 v 14 z`} className={`split-graph-tip${e.paid ? " is-paid" : ""}`} />}
           </g>
         ))}
         {g.nodes.map((n) => (
@@ -485,16 +511,18 @@ export function SettleGraph({
             </text>
           </g>
         ))}
-        {g.edges.map((e) => {
+        {edges.map((e) => {
           const s = plan.steps[e.step];
+          const start = e.label.x - e.label.w / 2;
           return (
-            <g key={stepKey(s)} className={`split-graph-label is-tone-${tones[s.from]}${e.paid ? " is-paid" : ""}${e.step === teach ? " is-leaning" : ""}`} data-push={live && !e.paid ? stepKey(s) : undefined}>
-              <rect x={e.label.x - e.label.w / 2} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
-              <text x={e.label.x} y={e.label.y}>
+            <g key={keyOf(e.step)} className={`split-graph-label is-tone-${tones[s.from]}${e.paid ? " is-paid" : ""}${e.step === teach ? " is-leaning" : ""}`} data-i={e.step} data-push={live && !e.paid ? stepKey(s) : undefined} data-paid={live ? s.paid : undefined}>
+              <rect x={start} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
+              {e.paid && <path className="split-graph-check" d={`M ${start + 10} ${e.label.y} l 3.5 3.5 l 6 -7`} />}
+              <text x={e.label.x + (e.paid ? CHECK / 2 : 0)} y={e.label.y}>
                 {amounts[e.step]}
               </text>
               {/* (what a thumb gets is bigger than what it sees) */}
-              {live && !e.paid && <rect className="split-graph-grip" x={e.label.x - e.label.w / 2 - 8} y={e.label.y - GRAPH.grip / 2} width={e.label.w + 16} height={GRAPH.grip} />}
+              {live && <rect className="split-graph-grip" x={start - 8} y={e.label.y - GRAPH.grip / 2} width={e.label.w + 16} height={GRAPH.grip} />}
             </g>
           );
         })}
