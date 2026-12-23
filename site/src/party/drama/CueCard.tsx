@@ -7,6 +7,7 @@ import type { T } from "../../i18n";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import type { DramaCall } from "./calls";
+import { StepsPill } from "./film";
 import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
 import { Words } from "./Words";
 import { Ktv, ktvMs } from "./Ktv";
@@ -119,6 +120,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold }: 
         <header className="dm-cue-top">
           <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : `Step ${c.i + 1} of the story`}</span>
           {progress}
+          {v.classic && <StepsPill />}
         </header>
         {c.beat && <p className="dm-cue-say" data-size={sizeOf(tx(c.beat), zh)}><Words text={tx(c.beat)} /></p>}
         {v.twist && c.i === 2 && (

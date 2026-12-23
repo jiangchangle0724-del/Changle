@@ -59,6 +59,8 @@ export const SHOW = {
   again: t("台下点戏：换个说法！", "The house says: put it another way!"),
   // (the newsboy's: a voice of his own)
   extra: t("号外！号外！", "Extra! Extra!"),
+  // a famous scene's original, on the big screen before they act it (看原片)
+  original: t("先看一眼原片！", "First, a look at the original!"),
 } satisfies Record<string, T>;
 
 /** Each award, up to where the name goes. What it's for is on the screen (awards.ts), and there are under three seconds. */

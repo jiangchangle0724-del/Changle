@@ -19,6 +19,7 @@ import { Pill } from "../../ui/Pill";
 import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
+import { FamousRow } from "./film";
 import { useWhole } from "./oneLook";
 import { EarSwitch } from "./Reader";
 import { Words } from "./Words";
@@ -56,24 +57,24 @@ const READ_STAGE: Record<ReadKind, DramaKind | "classic" | null> = {
 };
 
 /** Where an act is set: a scene of its own, one of its kind, a community's, the duel's stage or a film set. */
-export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string };
+export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boolean; /** which famous scene */ famous?: string; group?: string };
 
 /** What the stage shows for the act on now: a scene's own picture, kind and group, the duel, a famous scene, a reading's set. */
-export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): Set {
+export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read" | "classic">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
     return at === "classic" ? { classic: true } : at ? { kind: at } : {};
   }
   // (one written at the table borrows a built-in scene's picture)
-  return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", group: v.scene?.group };
+  return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", famous: v.classic?.id, group: v.scene?.group };
 }
 
 /* ------------------------------------------------------------------ the stage */
 
 /** The pictures a set could have, best first (what Backdrop says below). */
-export const setsOf = ({ scene, kind, pk, classic, group }: Set): string[] =>
-  (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
-    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
+export const setsOf = ({ scene, kind, pk, classic, famous, group }: Set): string[] =>
+  (pk ? ["pk"] : classic ? [`classic-${famous}`, "classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
+    (n) => !(n.startsWith("classic") || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
   );
 
 /**
@@ -81,12 +82,12 @@ export const setsOf = ({ scene, kind, pk, classic, group }: Set): string[] =>
  * scene plays, with the cast standing along the front and the curtain in front of it all.
  *
  * A built-in scene has a picture of its own (`scene-<id>`), a scene set in one community's everyday
- * life one for that community (`group-cn`...), and a famous scene the film set (`classic`), each
- * once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the community's, the
- * scene's kind, the empty stage.
+ * life one for that community (`group-cn`...), and a famous scene its own (`classic-<id>`), or the film
+ * set (`classic`), each once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the
+ * community's, the scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
-  const names = setsOf({ scene, kind, pk, classic, group });
+export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+  const names = setsOf({ scene, kind, pk, classic, famous, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);
@@ -364,7 +365,7 @@ export function Playbill({ v, credit }: { v: DramaView; credit?: string | null }
             <Both t={v.classic.title} />
           </h2>
           <p className="dm-premise">{zh ? v.classic.setup.zh : v.classic.setup.en}</p>
-          <SeeOriginal c={v.classic} />
+          <FamousRow c={v.classic} />
           <Beats beats={v.classic.beats} />
           {v.peer && v.phase !== "reveal" && (
             <p className="dm-peer-note">{zh ? "这一幕没人当观众：演完以后，演员互相打星，不能投自己。" : "Nobody's watching this one: when it's over, the actors rate each other (never themselves)."}</p>
@@ -422,7 +423,7 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         </p>
       )}
       {v.options && <Secrets v={v} />}
-      {v.classic && <SeeOriginal c={v.classic} />}
+      {v.classic && <FamousRow c={v.classic} />}
       {v.peer && <p className="dm-peer-note">{zh ? "没人当观众：演完互相指认，不能指自己。" : "Nobody's watching: afterwards you'll judge each other, never yourself."}</p>}
     </section>
   );
@@ -502,24 +503,6 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
         </DramaAction>
       )}
     </div>
-  );
-}
-
-/** Where to watch the original: a video search, on Bilibili for the Chinese set and YouTube for the English. */
-export function SeeOriginal({ c }: { c: { set: "zh" | "en"; see: string } }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <a
-      className="dm-card-see dm-see-original"
-      href={pkSeeUrl(c.set, c.see)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={zh ? "看原片（在新页面打开视频搜索）" : "Watch the original (opens a video search in a new page)"}
-    >
-      {zh ? "看原片" : "Watch the original"}
-      <ExternalLink size={16} strokeWidth={2.4} aria-hidden="true" />
-    </a>
   );
 }
 
@@ -674,7 +657,7 @@ function StyleHelp({ st, line }: { st: PkStyle | undefined; line?: T | null }) {
  * There the paper has two sides (Dec 22), everybody's alike: who you are and what you're hiding, big;
  * turned over, how to play it. One long side ended under the button on most phones, for most roles.
  */
-export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, inShell, line, sceneId, first, see, script, figure, solo, extras, holder }: { role: T; brief: T; card: DramaCard; culprit: T | null; pk: boolean; onDone?: () => void; doneLabel?: string; inShell?: boolean; line?: T | null; sceneId?: string | null; first?: T | null; see?: { set: "zh" | "en"; see: string } | null; script?: RoleScript; figure?: ReactNode; solo?: boolean; extras?: T[]; holder?: string }) {
+export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, inShell, line, sceneId, first, see, script, figure, solo, extras, holder }: { role: T; brief: T; card: DramaCard; culprit: T | null; pk: boolean; onDone?: () => void; doneLabel?: string; inShell?: boolean; line?: T | null; sceneId?: string | null; first?: T | null; see?: NonNullable<DramaView["classic"]> | null; script?: RoleScript; figure?: ReactNode; solo?: boolean; extras?: T[]; holder?: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const classic = !!first;
@@ -827,7 +810,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
           <ExternalLink size={16} strokeWidth={2.4} aria-hidden="true" />
         </a>
       )}
-      {see && flipped && <SeeOriginal c={see} />}
+      {see && flipped && <FamousRow c={see} />}
       {onDone && (
         <DramaAction inShell={inShell}>
           <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={two ? settle(side ? onDone : () => turnOver(1)) : onDone}>
@@ -1215,7 +1198,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "own">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1301,6 +1284,11 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
+      {cfg.mode === "classic" &&
+        seg("steps", zh ? "每一步的提示念出来" : "Read each step out loud", [
+          { value: true, label: zh ? "要" : "On" },
+          { value: false, label: zh ? "不要" : "Off" },
+        ])}
       {cfg.mode === "show" && !cfg.own && GROUPS.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>

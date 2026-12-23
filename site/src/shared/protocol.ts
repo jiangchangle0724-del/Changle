@@ -1017,6 +1017,15 @@ export type DramaView = {
   pen: "drink" | "move" | "prank";
   /** 旁白: a voice from the wings reads the premise, the twist, the calls and the awards */
   voice?: boolean;
+  /** 名场面: each step is read out as the act gets to it */
+  steps?: boolean;
+  /**
+   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
+   * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
+   */
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null } | null;
+  /** when the act on now was dealt */
+  dealtAt?: number;
   round: number;
   total: number;
   /**
@@ -1189,7 +1198,7 @@ export type DramaView = {
   /** whose stories come first: the groups the host picked (none: everyone's only) */
   groups?: DramaGroupKey[];
   /** the famous scene on now; `see` is what to search for to watch the original */
-  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string } | null;
+  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: [id: string, seconds?: number][] } | null;
   /** 朗读: the set the host picked, and the kinds of piece on (none: every kind) */
   rset?: DramaReadSet;
   rkinds?: DramaReadKind[];
