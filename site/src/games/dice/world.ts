@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { bowlAt, DEEP, RIM, ROUND } from "./throw";
 import { under, type Eye, type Look, type Tone } from "./table";
+import { oops } from "../../lib/oops";
 
 /**
  * 七八九 in 3D: a round lacquer table at night, a night-sky porcelain bowl with a gold rim, the two
@@ -429,7 +430,10 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   // (a shader this phone's chip won't take: the photograph is better than a table with holes in it)
   let broken = false;
-  renderer.debug.onShaderError = () => {
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    // (whoever plays only sees a photograph: this is how anybody finds out)
+    const why = gl.getShaderInfoLog(fragment)?.trim() || gl.getShaderInfoLog(vertex)?.trim() || gl.getProgramInfoLog(program)?.trim();
+    if (!broken && !gl.isContextLost()) oops("error", new Error(`七八九: a shader didn't compile. ${why?.slice(0, 200) ?? ""}`));
     broken = true;
   };
   renderer.outputColorSpace = THREE.SRGBColorSpace;

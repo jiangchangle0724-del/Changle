@@ -29,7 +29,7 @@
 - `site/src/games/dice/table.ts`：桌子此刻的样子（骰子在哪、酒多少、镜头在哪、灯怎么跑），不认识 React 和 three.js。
 - `site/src/games/dice/tip.ts`：手机当酒杯的几何：歪成这样酒面在哪、还装得下多少、从哪个角流出去。横过来、屏幕自己转向都算在内。只有算式，没有时间和屏幕。
 - `site/src/games/dice/throw.ts`：骰子的物理。自己写的刚体，出手前整段算好，点数先定、再把点子贴到会朝上的那面；只用加减乘除和开方，所以每部手机算出来是同一掷。
-- `site/src/games/dice/world.ts`：3D（three.js，全部用代码做，不下载模型）。`Stage.tsx`：画布、手指；画得慢、着色器建不起来、或者画着画着整页被浏览器收走的手机，都退回照片版。`stage.css`（`container-type` 不能放在 `.dc-box` 上：iOS 18.4 以前会把全屏的画框在里面）。
+- `site/src/games/dice/world.ts`：3D（three.js，全部用代码做，不下载模型）。`Stage.tsx`：画布、手指；画得慢、着色器建不起来、或者画着画着整页被浏览器收走的手机，都退回照片版；着色器建不起来的，会自己告诉后台（数据 · 出错），不用等人来说。`stage.css`（`container-type` 不能放在 `.dc-box` 上：iOS 18.4 以前会把全屏的画框在里面）。
 - `site/src/games/dice/sound.ts`：声音全是合成的。碰碗的每一声在出手时就排进音频时钟，和画面同一帧。
 - `site/src/games/dice/words.ts`：所有的字，大屏也用。
 - 套框：`site/src/games/Dice789.tsx`（单机）、`site/src/online/games/NetDice.tsx`（联机）、`site/src/online/games/TvDice.tsx` + `styles/tv-dice.css`（大屏）。
