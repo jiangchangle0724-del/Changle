@@ -5,8 +5,9 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Lang } from "../../room/protocol";
 import { t } from "../i18n";
+import { lineWord } from "../line";
 import { musicOn, setMusic, setSound, soundOn } from "../sound";
-import { Sheet, Switch } from "./chrome";
+import { Icon, Sheet, Switch } from "./chrome";
 import { CreditsText } from "./Credits";
 import { HomeGuideBody } from "./HomeScreen";
 import { Rules } from "./Rules";
@@ -27,6 +28,8 @@ export interface MenuProps {
   /** the way out: back to the table (or the game's card); `ask` first when it ends the game for everyone (the host) */
   leave?: { label: string; ask: boolean; go: () => void };
   custom: string;
+  /** in a room online: how late this phone sees it, ms (line.ts; 0: not known yet) */
+  line?: number;
   /** once there's one to put on: 闯关's hats (ui/Hats.tsx), inside this sheet */
   hats?: ComponentChildren;
   /** a round by yourself waits while this is open: what it's about, on with it, from the start again, or out of it */
@@ -136,6 +139,18 @@ export function Menu(props: MenuProps) {
               }}
             />
             <Switch label={t("reduceMotion")} on={props.reduced} onChange={props.onReduced} />
+            {!!props.line && (
+              <div class={`menu-line is-${lineWord(props.line)}`}>
+                <span class="switch-text">
+                  <span class="switch-label">{t("line")}</span>
+                  {lineWord(props.line) === "lineBad" && <span class="switch-hint">{t("lineHint")}</span>}
+                </span>
+                <span class="menu-line-is tabular">
+                  <Icon name="signal" size={18} />
+                  {t("lineMs", { ms: props.line })} · {t(lineWord(props.line))}
+                </span>
+              </div>
+            )}
             {props.homeScreen ? (
               <button type="button" class="btn btn-quiet btn-block" onClick={() => setHome(true)}>
                 {t("homeTitle")}

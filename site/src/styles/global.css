@@ -97,6 +97,11 @@ body,
 #root {
   height: 100%;
 }
+/* (what flies past the side of the screen, a stamp coming down or a light thrown up, is cut off there:
+   an Android phone draws the whole page smaller to fit it in, and big again once it is gone) */
+#root {
+  overflow-x: clip;
+}
 
 html {
   -webkit-text-size-adjust: 100%;

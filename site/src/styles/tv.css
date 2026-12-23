@@ -138,22 +138,37 @@ html.tv-mode .room-light {
   cursor: pointer;
 }
 
-/* top right: language and sound */
+/* Language, sound and full screen, and the ways off this screen (tv/ways.tsx). In the lobby two rows in the corner, the
+   first beside the site's name (tv-lobby.css). A small screen has them bigger, for a finger (--press, tv/stageOf.ts). */
 .tv-controls {
   position: absolute;
-  top: 32px;
+  /* (its first row on one line with the site's name, however big it is) */
+  top: calc(60px - 28px * var(--press, 1));
   right: 40px;
   z-index: 30;
-  display: flex;
+  display: grid;
+  justify-items: end;
   gap: 10px;
+  transform: scale(var(--press, 1));
+  transform-origin: 100% 0;
   transition: opacity 0.5s;
 }
-/* (in a game: top middle, the one edge that no game's picture needs for long) */
+.tv-controls > div {
+  display: flex;
+  gap: 10px;
+}
+.tv-controls.is-lobby > :first-child {
+  margin-right: calc(244px / var(--press, 1));
+}
+/* (in a game: one row along the top, the one edge that no game's picture needs for long, between the longest name on
+   the left and what stands on the right) */
 .tv-controls.is-game {
   top: 18px;
   right: auto;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 54%;
+  display: flex;
+  transform: translateX(-50%) scale(var(--press, 1));
+  transform-origin: 50% 0;
 }
 .tv-controls.is-idle {
   opacity: 0;
@@ -172,15 +187,31 @@ html.tv-mode.is-still * {
   height: 56px;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--dusk-2) 85%, transparent);
+  background: color-mix(in oklab, var(--dusk-2) 92%, transparent);
   color: var(--moon);
   font-size: 18px;
   font-weight: 800;
   box-shadow: inset 0 0 0 1px var(--line-soft);
   cursor: pointer;
 }
+.tv-ctl.is-word {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  padding: 0 24px 0 20px;
+  font-size: 22px;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .tv-ctl:hover {
+    background: var(--dusk-3);
+  }
+}
 /* in a game it takes the place of the buttons, which are there only while a hand is on the mouse: a game's title is right under it */
 .tv-gate {
+  /* (it stands over them, and lets every click through: until the first one no button there could be pressed) */
+  pointer-events: none;
   position: absolute;
   top: 18px;
   left: 0;
@@ -251,18 +282,10 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
 /* ---------- a phone or tablet held upright: the stage is small, a word below it to turn the device ---------- */
 /* On the screen itself, outside the stage, so in the page's own tokens. Only an upright touch
    screen sees it (a TV or a computer never does); turning the device makes it go. */
-.tv-turn,
-.tv-hall {
+.tv-turn {
   display: none;
 }
 @media (orientation: portrait) and (max-width: 1024px) and (any-pointer: coarse) {
-  .tv-hall {
-    position: absolute;
-    top: calc(var(--safe-top) + var(--space-2));
-    left: var(--space-2);
-    z-index: 1;
-    display: block;
-  }
   .tv-turn {
     position: absolute;
     left: var(--space-4);
@@ -322,6 +345,8 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
 
 /* ---------- notices: connecting, ended, moved ---------- */
 .tv-notice {
+  /* (on a phone its buttons are as big for a finger as the screen's own: tv/stageOf.ts) */
+  zoom: var(--press, 1);
   position: absolute;
   inset: 0;
   display: flex;

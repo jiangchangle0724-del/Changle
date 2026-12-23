@@ -1,7 +1,8 @@
 import { Check, X } from "lucide-react";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { labelArt, type Rec } from "../../data/records";
 import { useKeepProgress } from "../../games/Resume";
+import { soundAs } from "../../lib/audio/core";
 import { haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Buddy, Buzzers, padCols, useLooks, type Pad } from "./Buzzers";
@@ -49,6 +50,11 @@ export function Own({
   const deck = useRef<HTMLDivElement>(null);
   const disc = useRef<HTMLDivElement>(null);
   useFlight(from, deck, disc);
+  // their songs may come from this very phone: our buzzers are heard over them, and don't stop them
+  useEffect(() => {
+    soundAs("ambient");
+    return () => soundAs("playback");
+  }, []);
 
   const buzz = (id: string, i: number) => {
     if (who || out.includes(id)) return;

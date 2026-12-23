@@ -4,10 +4,11 @@ import { expect, players, test } from './fixtures';
 
 const allAges = [
   'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
-  'postit', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
+  'postit', 'prompts', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);
-const familyBoard = board.filter(g => g.category !== 'drink');
+// (我从来没有 is a drinking game with an edition for the family: it's there, in another colour)
+const familyBoard = board.filter(g => g.category !== 'drink' || g.family);
 
 test('the all-ages badge is an explicit list, separate from the drinking filter', () => {
   expect(GAMES.filter(g => g.family).map(g => g.id).sort()).toEqual(allAges);

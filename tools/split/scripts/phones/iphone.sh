@@ -1,7 +1,7 @@
 #!/bin/bash
 # 两清 with a finger, in Safari on Apple's iPhone simulator (finger/Finger.swift). macOS with Xcode only;
-# .github/workflows/split-ios.yml runs it.
-#   bash run.sh OUT
+# .github/workflows/split-phones.yml runs it.
+#   bash iphone.sh OUT
 # The site is built already (site/dist: on Linux, a Mac's disk doesn't tell photos.ts from Photos.tsx), and `npm ci`
 # done in tools/split. OUT gets a picture of every step, a film of the screen, and what the pages said (said.log).
 set -u
@@ -40,11 +40,19 @@ xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -ar
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
 for i in $(seq 1 300); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/split/api/nothing)" = 404 ] && break; sleep 1; done; stamp "the server is up"
+# (Safari's first start takes minutes on a slow Mac, its own welcome with it: on a picture, before anybody waits for a page)
+xcrun simctl openurl "$ID" http://127.0.0.1:4173/apple-touch-icon.png
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
 
 LINK=$(node "$HERE/ledger.mjs" http://127.0.0.1:4173) || { tail -20 "$OUT/server.log"; exit 1; }
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
-TEST_RUNNER_PAGE="$LINK" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+# (a slow Mac can be too slow for Apple's own test runner to start: "Timed out waiting for AX loaded notification". Again then)
+for try in 1 2 3; do
+  rm -rf "$WORK/result.xcresult"
+  TEST_RUNNER_PAGE="$LINK" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+  grep -q "failed to initialize for UI testing" "$OUT/finger.log" || break
+  stamp "the finger didn't start (try $try)"; sleep 20
+done
 stamp "the finger is done"
 kill -INT $film; wait $film 2>/dev/null
 xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null

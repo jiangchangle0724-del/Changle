@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { SIMULATION_STEP_MS } from "../../engine";
 import type { ClientMsg, MeView } from "../../room/protocol";
 import { t } from "../i18n";
+import { EARLY_MS } from "../moves";
+import { SOON_MS, turned } from "../stick";
 import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
 import { wallNow } from "../now";
@@ -38,8 +40,10 @@ export function push(length: number): number {
 const quantize = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
 
 export function Controls(props: {
+  /** (with each move ready again as this phone's own presses have it: moves.ts) */
   me: MeView;
-  now: number;
+  /** the room's clock less this device's */
+  offset: number;
   send: (message: ClientMsg) => boolean | void;
   drill?: Drill | null;
   /** a punch thrown now would reach someone */
@@ -66,6 +70,27 @@ export function Controls(props: {
   const { send } = props;
   const onMove = useRef(props.onMove);
   onMove.current = props.onMove;
+  /** how long until a move is ready, on this device's clock as it is now (not as the last picture was made) */
+  const waits = useRef<Record<"punch" | "blend", () => number>>({ punch: () => 0, blend: () => 0 });
+  waits.current = { punch: () => props.me.punchReadyAt - props.offset - wallNow(), blend: () => props.me.blendReadyAt - props.offset - wallNow() };
+  const early = useRef(0);
+  useEffect(() => () => window.clearTimeout(early.current), []);
+
+  /** A punch; one pressed just before it's ready again goes the moment it is (a thumb is often that much too soon, and it used to be lost). */
+  const punch = (again = false) => {
+    window.clearTimeout(early.current);
+    const wait = waits.current.punch();
+    if (wait <= 0) {
+      send({ t: "punch" });
+      if (!again) navigator.vibrate?.(24);
+    } else if (wait <= EARLY_MS) {
+      if (!again) navigator.vibrate?.(24);
+      early.current = window.setTimeout(() => punch(true), wait + 1);
+    }
+  };
+  const blend = () => {
+    if (waits.current.blend() <= 0) send({ t: "blend" });
+  };
 
   /** the stick out to the room, if it changed (or now and then while it's held) */
   const flush = (keepalive: boolean) => {
@@ -90,8 +115,10 @@ export function Controls(props: {
     setVector(next);
     // (and, for the step under way, by the stick as it is this moment)
     holdStick(quantize(next));
-    // a stick that moves after a quiet moment goes out at once; while it keeps moving, once a frame
-    if (wallNow() - lastSent.current.at >= SIMULATION_STEP_MS) flush(false);
+    // a stick that moves after a quiet moment goes out at once, and so does a push, a stop or a sharp turn;
+    // while it wanders on, once a frame
+    const since = wallNow() - lastSent.current.at;
+    if (since >= SIMULATION_STEP_MS || (since >= SOON_MS && turned(lastSent.current.v, quantize(next)))) flush(false);
   };
 
   // movement goes out once a frame at most: when it changed, and now and then while held
@@ -192,7 +219,9 @@ export function Controls(props: {
         send({ t: "lights" });
       } else if ((key === "Shift" || key === " " || key === "e") && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
-        send({ t: key === "Shift" ? "blend" : key === "e" ? "distract" : "punch" });
+        if (key === " ") punch();
+        else if (key === "Shift") blend();
+        else send({ t: "distract" });
       }
     };
     const keyUp = (event: KeyboardEvent) => {
@@ -255,29 +284,28 @@ export function Controls(props: {
       const dpadY = (pad.buttons[13]?.pressed ? 1 : 0) - (pad.buttons[12]?.pressed ? 1 : 0);
       const x = Math.max(-1, Math.min(1, axis(pad.axes[0] ?? 0) + dpadX));
       const y = Math.max(-1, Math.min(1, axis(pad.axes[1] ?? 0) + dpadY));
-      const punch = Boolean(pad.buttons[0]?.pressed);
-      const blend = Boolean(pad.buttons[2]?.pressed);
-      const distract = Boolean(pad.buttons[3]?.pressed);
-      const lights = Boolean(pad.buttons[1]?.pressed);
-      const active = Math.hypot(x, y) > 0 || punch || blend || distract || lights;
+      const down = { punch: Boolean(pad.buttons[0]?.pressed), blend: Boolean(pad.buttons[2]?.pressed), distract: Boolean(pad.buttons[3]?.pressed), lights: Boolean(pad.buttons[1]?.pressed) };
+      const active = Math.hypot(x, y) > 0 || down.punch || down.blend || down.distract || down.lights;
       padReady.current = gamepadReady(padReady.current, active);
       if (!padReady.current) return;
       if (active || gamepadDriving.current) {
         gamepadDriving.current = active;
         apply({ x, y });
       }
-      if (punch && !gamepadButtons.current.punch) send({ t: "punch" });
-      if (blend && !gamepadButtons.current.blend) send({ t: "blend" });
-      if (distract && !gamepadButtons.current.distract) send({ t: "distract" });
-      if (lights && !gamepadButtons.current.lights) send({ t: "lights" });
-      gamepadButtons.current = { punch, blend, distract, lights };
-    }, 50);
+      if (down.punch && !gamepadButtons.current.punch) punch();
+      if (down.blend && !gamepadButtons.current.blend) blend();
+      if (down.distract && !gamepadButtons.current.distract) send({ t: "distract" });
+      if (down.lights && !gamepadButtons.current.lights) send({ t: "lights" });
+      gamepadButtons.current = down;
+      // (a gamepad is asked, it doesn't say: as often as the screen draws, or a press waited up to 50 ms)
+    }, 16);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [send]);
 
-  const punchReady = props.now >= props.me.punchReadyAt;
-  const blendReady = props.now >= props.me.blendReadyAt;
+  const now = wallNow() + props.offset;
+  const punchReady = now >= props.me.punchReadyAt;
+  const blendReady = now >= props.me.blendReadyAt;
   const distracts = props.me.distracts ?? 0;
   // (the transit hall: standing by a light switch, with a pull left, the switches ready)
   const canPull = !!props.me.canPull;
@@ -289,7 +317,7 @@ export function Controls(props: {
   // (the keys' and a gamepad's push shows on the knob too)
   const knob = held ? thumb : vector;
   /** what's left of a move's wait, drawn as a slice that closes round its button */
-  const cooling = (readyAt: number) => (props.now < readyAt ? <i class="move-cool" key={readyAt} style={{ animationDuration: `${Math.max(60, readyAt - props.now)}ms` }} aria-hidden="true" /> : null);
+  const cooling = (readyAt: number) => (now < readyAt ? <i class="move-cool" key={readyAt} style={{ animationDuration: `${Math.max(60, readyAt - now)}ms` }} aria-hidden="true" /> : null);
   return (
     <div class="controls" ref={root}>
       <div
@@ -368,10 +396,10 @@ export function Controls(props: {
             aria-disabled={!blendReady}
             onPointerDown={(event) => {
               event.preventDefault();
-              if (blendReady) send({ t: "blend" });
+              blend();
             }}
             onClick={(event) => {
-              if (event.detail === 0 && blendReady) send({ t: "blend" });
+              if (event.detail === 0) blend();
             }}
           >
             {cooling(props.me.blendReadyAt)}
@@ -386,12 +414,10 @@ export function Controls(props: {
           aria-label={t(trickster ? "feint" : "punch")}
           onPointerDown={(event) => {
             event.preventDefault();
-            if (!punchReady) return;
-            send({ t: "punch" });
-            navigator.vibrate?.(24);
+            punch();
           }}
           onClick={(event) => {
-            if (event.detail === 0 && punchReady) send({ t: "punch" });
+            if (event.detail === 0) punch();
           }}
         >
           {cooling(props.me.punchReadyAt)}

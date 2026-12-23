@@ -122,7 +122,7 @@ export const savedName = () => read(globalThis.localStorage, NAME) ?? "";
 export const saveName = (n: string) => write(globalThis.localStorage, NAME, n.trim().slice(0, 14));
 
 /** What the person asked for on the way in: open a new table (maybe with a game queued), or sit at an existing one. */
-export type Intent = { code: string; create: boolean; name: string; game?: string };
+export type Intent = { code: string; create: boolean; name: string; game?: string; /** it was the big screen, and plays from now on (tv/ways.tsx) */ play?: boolean };
 export function setIntent(i: Intent) {
   write(globalThis.sessionStorage, INTENT, JSON.stringify(i));
 }

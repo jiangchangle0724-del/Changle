@@ -111,10 +111,11 @@ test("a hall says what weekday afternoons cost and how time is charged; whoever 
 });
 
 test("a table that ran over two prices is billed for each, by the half hour; what was really taken is written in its place", async ({ browser, request }) => {
-  // (the price changes some twenty minutes from now, whatever the hour)
+  // (the price changes some twenty minutes from now, whatever the hour; today's alone, so that late in the evening the
+  // next day, which comes into the time played, isn't a third price)
   const [hour, minute] = vancouverClock(Date.now()).slice(11).split(":").map(Number);
   const turns = Math.ceil((hour * 60 + minute + 20) / 15) * 15;
-  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], rates: [{ days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
+  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], rates: [{ days: [weekdayOf(vancouverDay(Date.now()))], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
   const page = await phone(browser);
   // (an example hall is played with on this phone; its clock, and the server's as it hears of it, go on by hand)
   let ahead = 0;
