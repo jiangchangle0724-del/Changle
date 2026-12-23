@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { afterTap, Tick } from "../lib/tick";
 import { NameFace } from "../party/common";
 import "./PlayerPicker.css";
 
@@ -31,12 +32,13 @@ export function PlayerPicker<P extends Who>({
       {players.map((p) => {
         const on = !!selected?.includes(p.id);
         return (
-          <button key={p.id} type="button" className="who" aria-pressed={selected ? on : undefined} disabled={exclude?.includes(p.id)} onClick={() => onPick(p)}>
+          <button key={p.id} type="button" className="who" aria-pressed={selected ? on : undefined} disabled={exclude?.includes(p.id)} onClick={() => afterTap(() => onPick(p))}>
             <span className="who-face">
               {face ? face(p, size) : <NameFace name={p.name} size={size} />}
               {on && <Check className="who-check" strokeWidth={3.5} aria-hidden="true" />}
             </span>
             <span className="who-name">{p.name}</span>
+            <Tick />
           </button>
         );
       })}

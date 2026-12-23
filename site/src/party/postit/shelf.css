@@ -3,7 +3,9 @@
  * script leans each pad as it goes by. Everything on a pad is sized by the pad (cqw).
  */
 .pi-shelf {
-  --pad-w: min(68vw, 290px, 37dvh);
+  /* (and never so big that what is said under it goes under the buttons: all the rest is 492px) */
+  --room: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  --pad-w: min(68vw, 290px, 37dvh, var(--room) - 492px);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -191,14 +193,32 @@
     right: var(--gutter);
   }
 }
-/* a short phone: a smaller pad, so what is said under it is over the button */
-@media (orientation: portrait) and (max-height: 680px) {
+/* (the buttons stand a little higher in a wide window) */
+@media (orientation: landscape) {
   .pi-shelf {
-    --pad-w: min(68vw, 44dvh - 94px);
+    --room: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 18px);
   }
 }
-@media (orientation: portrait) and (max-height: 600px) {
+/* shorter than a whole phone (a browser's bars around it, a laptop, a tablet on its side): everything closer
+   together and a smaller pad, so what is said under it stays over the buttons */
+@media (min-height: 521px) and (max-height: 740px) {
   .pi-shelf {
+    --pad-w: max(130px, min(68vw, 290px, 37dvh, var(--room) - 468px));
+    gap: var(--space-2);
+  }
+  .pi-shelf-track {
+    padding-block: var(--space-1) var(--space-2);
+  }
+}
+/* (shorter still, the line over the tabs is gone: postit.css) */
+@media (min-height: 521px) and (max-height: 640px) {
+  .pi-shelf {
+    --pad-w: max(130px, min(68vw, var(--room) - 428px));
+  }
+}
+@media (orientation: portrait) and (max-height: 520px) {
+  .pi-shelf {
+    --pad-w: min(68vw, 44dvh - 94px);
     gap: var(--space-2);
   }
   .pi-shelf-track {

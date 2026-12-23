@@ -58,3 +58,33 @@ export function useOneLook(ref: RefObject<HTMLElement | null>, words: string) {
     };
   }, [ref, words]);
 }
+
+/**
+ * A role's card, whole, above the button: what wouldn't fit is set smaller, a size at a time (`data-tight`,
+ * cards.css). By its wrapper's place, because the card itself is turning over. `words`: what it says;
+ * `never`: called when the smallest words are still too many. (In a sheet it scrolls with the sheet.)
+ */
+export function useWhole(ref: RefObject<HTMLElement | null>, words: string, never?: () => void) {
+  useLayoutEffect(() => {
+    const card = ref.current;
+    const wrap = card?.closest<HTMLElement>(".dm-cardwrap");
+    if (!card || !wrap || card.closest("dialog")) return;
+    const fit = () => {
+      delete card.dataset.tight;
+      const key = document.querySelector(".dm-dock .btn, .game-actions .btn");
+      if (!key) return;
+      const body = card.closest<HTMLElement>(".net-body, .game-body");
+      const room = key.getBoundingClientRect().top - AIR - (wrap.getBoundingClientRect().top + window.scrollY + (body?.scrollTop ?? 0));
+      for (let k = 1; k <= SMALLER && card.offsetHeight > room; k++) card.dataset.tight = String(k);
+      if (card.offsetHeight > room) never?.();
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    let on = true;
+    void document.fonts?.ready.then(() => on && fit());
+    return () => {
+      on = false;
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref, words]);
+}

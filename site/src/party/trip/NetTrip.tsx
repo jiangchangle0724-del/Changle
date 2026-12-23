@@ -220,10 +220,10 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
         <p className="trip-lead">{zh ? "这局玩完了。" : "That trip is over."}</p>
         {isHost ? (
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => act({ a: "end" })}>
-            {zh ? "回到这桌的大厅" : "Back to the table's lobby"}
+            {zh ? "回到桌上" : "Back to the table"}
           </button>
         ) : (
-          <Waiting>{zh ? "等主人回到大厅" : "Waiting for the host"}</Waiting>
+          <Waiting>{zh ? "等主人带大家回到桌上" : "Waiting for the host"}</Waiting>
         )}
       </>
     );

@@ -5,6 +5,7 @@ import { Tick } from "../lib/tick";
 import { navigate } from "../router";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { fetchInfo, isCode, lastRoom, showOn, type RoomInfo } from "./config";
 import { seatedLine } from "./table/BackToTable";
@@ -75,7 +76,7 @@ export function ScreenDoor({ code, onBack, onSit }: { code: string; onBack: () =
   const busy = step === "going" || step === "there";
   return (
     <div className="screen net-screen lobby-screen door screen-door">
-      <TopBar onBack={onBack} left={<LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />} />
+      <TopBar lead={<HallButton lang={lang} onClick={onBack} />} right={<LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />} />
       <div className="lobby">
         <div className="lobby-scene screen-door-set">
           <div className="lobby-light" aria-hidden="true" />

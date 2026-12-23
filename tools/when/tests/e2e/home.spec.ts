@@ -45,7 +45,9 @@ test("the table turns under the finger, goes on by itself, and rests with a dish
   await rest(page);
   await expect(front(page)).toHaveCount(1);
   await expect(front(page)).not.toHaveAccessibleName("吃火锅");
-  await expect(title(page)).toHaveValue((await front(page).getAttribute("aria-label"))!);
+  // (flicked as fast as this it can go as far as the pencil, which leaves the title to be written)
+  const dishName = (await front(page).getAttribute("aria-label"))!;
+  await expect(title(page)).toHaveValue(dishName === "自己写" ? "" : dishName);
   // it always rests square: the one in front is in the middle
   const dish = (await front(page).boundingBox())!;
   expect(Math.abs(dish.x + dish.width / 2 - (box.x + box.width / 2))).toBeLessThan(2);

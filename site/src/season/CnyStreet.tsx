@@ -26,6 +26,10 @@ const HANG = {
 };
 const roomNow = (): keyof typeof HANG => (innerHeight <= 480 && innerWidth > innerHeight ? "side" : innerWidth >= 900 ? "wide" : "phone");
 
+/** ms: a rocket's climb (online/fire/sky.ts), and a string's fuse (crackers.ts) */
+const CLIMB = 620;
+const FUSE = 380;
+
 type Drawn = { n: number; /** where it was caught, from the middle of the scene */ x: number; y: number; key: number };
 
 /** What an envelope says: four words to wish by, and something to do at the table. The wish can go to the family, as a card with everyone here on it (`onCard`). */
@@ -68,8 +72,9 @@ function Slip({ drawn, onClose, onCard }: { drawn: Drawn; onClose: () => void; o
  * Chinatown on the night of the Lunar New Year: the gate on Pender Street, whoever is here in front of it, and
  * strings of firecrackers to light. A tap lights one; envelopes come down after it, with something in them for
  * whoever catches one. `grand`: it is midnight, and everything goes: the strings, the sky behind the roofs, the drums.
+ * `soon`: the last second before it, in which the fuses are lit and the rockets climb, so that the first bang is midnight.
  */
-export function CnyStreet({ crew, grand, tv = false, hold = false, onCard, children }: { crew: Someone[]; grand: boolean; tv?: boolean; /** the last minute: nothing goes off by itself, nothing says what a tap does */ hold?: boolean; onCard?: (n: number) => Promise<unknown>; children: ReactNode }) {
+export function CnyStreet({ crew, grand, soon = false, tv = false, hold = false, onCard, children }: { crew: Someone[]; grand: boolean; soon?: boolean; tv?: boolean; /** the last minute: nothing goes off by itself, nothing says what a tap does */ hold?: boolean; onCard?: (n: number) => Promise<unknown>; children: ReactNode }) {
   const { sound, tr } = useStore();
   const root = useRef<HTMLDivElement>(null);
   const air = useRef<HTMLCanvasElement>(null);
@@ -178,11 +183,18 @@ export function CnyStreet({ crew, grand, tv = false, hold = false, onCard, child
     };
   }, [tv, calm]);
 
-  // midnight: every string there is and the next ones after it, envelopes all the while, and the sky behind the roofs
   useEffect(() => {
-    if (!grand) return;
-    if (live.current.sound) lion();
-    if (calm || !far.current) return;
+    if (grand && live.current.sound) lion();
+  }, [grand]);
+  // midnight: every string there is and the next ones after it, envelopes all the while, and the sky behind the roofs
+  const midnight = soon || grand;
+  const early = useRef(soon);
+  early.current = soon;
+  useEffect(() => {
+    if (!midnight || calm || !far.current) return;
+    heard.current = true;
+    /** ms until it is (a page opened later in the night has it all at once) */
+    const left = early.current ? 1000 : 0;
     const sky: Sky = openSky(far.current, { water: 1.5, light: (navigator.hardwareConcurrency ?? 8) <= 4, onOpen: (b) => live.current.sound && boom(b.size * 0.7) });
     const timers = new Set<number>();
     const every = (from: number, to: number, what: () => void) => {
@@ -193,16 +205,18 @@ export function CnyStreet({ crew, grand, tv = false, hold = false, onCard, child
       }, from + Math.random() * (to - from));
       timers.add(id);
     };
-    street.current?.light("all");
-    street.current?.rain(8);
+    const then = (ms: number, what: () => void) => timers.add(window.setTimeout(what, Math.max(0, ms)));
+    then(left - FUSE, () => street.current?.light("all"));
+    then(left, () => street.current?.rain(8));
+    const send = (x: number, y: number, size: number) => {
+      const [w, h] = [far.current?.offsetWidth ?? 1, far.current?.offsetHeight ?? 1];
+      const color = ["#ffd36b", "#ff5a4a", "#ffb03a", "#ff8fb0"][Math.floor(Math.random() * 4)];
+      sky.launch({ from: [w * (0.3 + Math.random() * 0.4), h * 0.7], to: [w * x, h * y], color, size });
+    };
+    [0.5, 0.28, 0.72, 0.1, 0.9].forEach((x, i) => then(left - CLIMB + i * 45, () => send(x, 0.1 + Math.abs(x - 0.5) * 0.4, 1.1)));
     every(700, 1500, () => street.current?.light());
     every(1100, 2000, () => street.current?.rain(1));
-    every(420, 1100, () => {
-      const [w, h] = [far.current?.offsetWidth ?? 1, far.current?.offsetHeight ?? 1];
-      const x = 0.08 + Math.random() * 0.84;
-      const color = ["#ffd36b", "#ff5a4a", "#ffb03a", "#ff8fb0"][Math.floor(Math.random() * 4)];
-      sky.launch({ from: [w * (0.3 + Math.random() * 0.4), h * 0.7], to: [w * x, h * (0.1 + Math.random() * 0.3)], color, size: 0.7 + Math.random() * 0.45 });
-    });
+    every(420, 1100, () => send(0.08 + Math.random() * 0.84, 0.1 + Math.random() * 0.3, 0.7 + Math.random() * 0.45));
     const resize = () => sky.resize();
     addEventListener("resize", resize);
     return () => {
@@ -211,7 +225,7 @@ export function CnyStreet({ crew, grand, tv = false, hold = false, onCard, child
       sky.stop();
       far.current?.getContext("2d")?.clearRect(0, 0, 9999, 9999);
     };
-  }, [grand, calm]);
+  }, [midnight, calm]);
 
   /** (with less motion nothing burns or falls: an envelope opens where the finger is) */
   const light = (x?: number) => {

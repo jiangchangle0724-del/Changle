@@ -566,8 +566,9 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
 - As an app (`src/pwa.ts`): `/go/manifest.webmanifest?lang=` (id and scope `/go/`), icons from `assets/app` (`npm run icons`), and
   `/go/sw.js` (scope `/go/`; the site's own worker leaves /go alone): pages and the deck from the network first, the last copy with none (40 pages at
   most), else `/go/offline`; the city, the toys and the script kept once.
-- The weather (`src/weather.ts`): Open-Meteo's Vancouver forecast, asked by the :05 cron and kept in KV `events:weather` for two days; none kept: none
-  shown. Credited at the foot (CC BY 4.0), as are OpenStreetMap and the BC Address Geocoder.
+- The weather (`src/weather.ts`): MET Norway's Vancouver forecast, asked by the :05 cron and kept in KV `events:weather:met` for two days; none kept: none
+  shown. It reaches nine or ten days, so the last days of the two weeks have none. A day's kind is what it's like from 7:00 to midnight (two hours of
+  rain make a rainy one); today's is what's left of it. Credited at the foot (CC BY 4.0), as are OpenStreetMap and the BC Address Geocoder.
 - Counted (`client/track.ts`): the first page of a visit, the first event opened in it, a share, as the site's own daily totals
   (`docs/codex-tasks/design/grow-C1-events.md`): nothing about anybody. Only on changle.ca, never a test robot.
 - The free plan's 10 ms: a page takes the Worker 2.7 ms once warm (in Node; the page before it took

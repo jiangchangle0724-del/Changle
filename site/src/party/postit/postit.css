@@ -57,11 +57,11 @@
   max-width: 26em;
   text-wrap: balance;
 }
-/* a short phone (Safari's bars take a fifth of it): all there is to switch is over the button. The next
-   screen says to hold it up, with a picture; without a motion sensor it is only said here */
-@media (max-height: 740px) and (orientation: portrait) {
+/* a short phone (Safari's bars take a fifth of it), a laptop, a tablet on its side: all there is to switch is
+   over the button. The next screen says to hold it up, with a picture; without a motion sensor it is only said here */
+@media (max-height: 740px) and (orientation: portrait), (min-height: 521px) and (max-height: 780px) {
   .pi-hand-who {
-    width: min(64vw, 30dvh);
+    width: min(64vw, 30dvh, 100dvh - 474px);
   }
   .pi-hand > .hint:not(.is-needed) {
     display: none;
