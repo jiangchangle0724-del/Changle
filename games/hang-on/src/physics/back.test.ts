@@ -41,6 +41,9 @@ describe('自己回检查点', () => {
     s.teleport(0, 2400, 560);
     run(s, 0.2);
     expect(s.back(0)).toBe(true);
+    run(s, CFG.step);
+    // 在哪儿卡的说一声（主机记一份）
+    expect(s.events.find((e) => e.type === 'stuck')).toMatchObject({ player: 0, x: expect.closeTo(2400, -1) });
     run(s, CFG.respawnDelay + 0.3);
     const p = s.players[0]!;
     expect(p.dead).toBe(false);

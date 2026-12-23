@@ -356,6 +356,8 @@ export type SimEvent =
   | { type: 'crumble'; x: number; y: number; w: number; h: number }
   /** 坐不住：一个地方抓太久，手滑了。 */
   | { type: 'slip'; player: number; arm: number }
+  /** 自己按了「卡住了？回检查点」：在哪儿卡的（主机记一份，npm run reports 看得到）。 */
+  | { type: 'stuck'; player: number; x: number; y: number }
   /** 这一局结束：闯关是大家都到了；比谁先、坐不住带赢的人（平局可能几个，坐不住一个人玩摔了是空的）。 */
   | { type: 'win'; who?: number[] }
   /** 拿到一个红包（A9b）：第几个、谁拿的、在哪。 */
@@ -3186,9 +3188,16 @@ export class Sim {
   back(i: number): boolean {
     const p = this.players[i];
     if (!p || p.dead || p.done || this.won || !this.canBack) return false;
-    p.heldBy = null;
-    this.kill(p, 'fall', { x: p.body.x, y: p.body.y });
+    // 下一步里再回（暂停着的时候按的，事件要等步子走起来才有人听）
+    p.pendingAct = 'back';
     return true;
+  }
+
+  private goBack(p: Player): void {
+    if (p.dead || p.done || !this.canBack) return;
+    p.heldBy = null;
+    this.events.push({ type: 'stuck', player: p.id, x: p.body.x, y: p.body.y });
+    this.kill(p, 'fall', { x: p.body.x, y: p.body.y });
   }
 
   /** 手柄的偶发动作：召唤 = 摔死还没复活的队友立刻从你身上掉出来。 */
@@ -3196,7 +3205,7 @@ export class Sim {
     for (const p of this.players) {
       const act = p.pendingAct;
       p.pendingAct = null;
-      if (act === 'back') this.back(p.id);
+      if (act === 'back') this.goBack(p);
       if (!act || p.dead || p.done || act !== 'summon') continue;
       // 坐不住摔了就出局；比谁先各跑各的没有队友可以拉
       if (this.rules.mode === 'last' || this.rules.mode === 'gold' || this.rules.mode === 'rain' || (this.rules.mode === 'race' && !this.rules.teams)) continue;

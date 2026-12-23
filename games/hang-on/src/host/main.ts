@@ -18,7 +18,7 @@ import { EMOTE_GAP_MS, EMOTES, FART_GAP_MS, FART_REACH, fartKind, type EmoteId }
 import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
 import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
-import { installReports, reportError, watchCanvas, type ReportContext } from '../report';
+import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
@@ -1986,6 +1986,7 @@ function sendStatus(): void {
 
 function onEvents(): void {
   for (const ev of sim.events) {
+    if (ev.type === 'stuck') reportStuck(ev, sim.players[ev.player]?.arms.map((a) => a.hand) ?? [], sim.time);
     // 成就（11-25）：松手、召唤、接住、红包、道具、被撞晕、掉进汤里
     award(roundNow().onEvent(ev));
     // 精彩回放（11-26）：值得回放的事记一下，从事前 3 秒录到事后 1.5 秒
