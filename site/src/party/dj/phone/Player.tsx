@@ -215,7 +215,7 @@ export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G;
         <Keys v={v} g={g} zh={zh} big />
         <Jump back={false} zh={zh} on={live && !!d.song} press={() => jump(DECK.seekS)} />
       </div>
-      {d.song?.yt && (
+      {(d.song?.yt || d.song?.video) && (
         <button type="button" className="djr-wide" aria-pressed={v.full} onClick={() => g("full", { on: !v.full })}>
           {v.full ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
           {v.full ? (zh ? "电视上缩回小窗" : "Back to the stage on the TV") : zh ? "视频铺满电视" : "Video over the whole TV"}

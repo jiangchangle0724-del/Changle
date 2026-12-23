@@ -137,6 +137,7 @@ def start_game(host, everyone, gid):
         settled(host)
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
+        host.locator(".dish-do .btn-primary").click()  # 就玩这个, on its card
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
     # (.is-short: 还差 1 人，叫人来, while the table turns past a game that needs more people)
@@ -1315,6 +1316,15 @@ def t_postit_ai(browser):
     shot(pg, "pi-ai-dealt")
     pg.get_by_role("button", name="好了，30 个词").click()
     ok(until(lambda: pg.get_by_role("radio", name="港片 (30 个词)").get_attribute("aria-checked") == "true"), "it stands on the shelf, to be played")
+    # more for the same pad, on another day: it is told what it wrote, and says so when nothing new comes
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("button", name="改一改").click()
+    pg.get_by_role("button", name="AI 写", exact=True).click()
+    pg.locator(".pi-own-says.is-themes button").first.click()
+    go.click()
+    ok(until(lambda: "都是这本里有的" in pg.locator(".pi-own-says").inner_text()) and down.count() == 30, "nothing new came, and it says so")
+    ok(len(asked) == 2 and len(asked[1]["had"]) == 30, "it was told what it had written, though the page is new")
     errors([pg])
     pg.context.close()
     pg = phone(browser, "ai-guest", players=PLAYERS[:3])

@@ -183,7 +183,7 @@
   }
 }
 /* a low pad: a smaller name, and the 团子 as big as it can be, its hat over the edge */
-@container (max-aspect-ratio: 5 / 3) and (max-height: 104px) {
+@container ((max-aspect-ratio: 5 / 3) or (max-width: 112px)) and (max-height: 104px) {
   .bz-pad .bz-in {
     padding: 0 var(--space-1) 10px;
   }
@@ -194,8 +194,9 @@
     font-size: var(--text-sm);
   }
 }
-/* a pad wider than it's tall: the name beside its 团子, so both can be big */
-@container (min-aspect-ratio: 5 / 3) and (max-height: 104px) {
+/* a pad wider than it's tall: the name beside its 团子, so both can be big (narrower than this, a name
+   beside it is one letter: fifteen round a phone on its side) */
+@container (min-aspect-ratio: 5 / 3) and (min-width: 112.02px) and (max-height: 104px) {
   .bz-in {
     flex-direction: row;
     justify-content: center;

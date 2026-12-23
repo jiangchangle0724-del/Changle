@@ -368,11 +368,42 @@
   .tb.is-net.is-two .nt-one {
     flex-basis: min(44px, 100% / var(--nt-all));
   }
-  .tb.is-net .tb-below:has(> .nt-next) > .fo {
-    bottom: 64px;
+  /* the host's way on stands where 看答案 stood while the song was on: between the titles and everyone
+     there's no room for it, and it used to push their points off the screen */
+  .tb.is-net .tb-below:has(> .fo) > .nt-next {
+    inset: auto 0 calc(100% + 4px) auto;
+    width: auto;
+    min-height: var(--tap);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    font-size: var(--text-md);
   }
-  .tb.is-net[data-told] .tb-below:has(> .nt-next) {
-    min-height: 170px;
+  .tb.is-net[data-host][data-step="reveal"] .tb-line {
+    padding-right: 108px;
+  }
+  .tb.is-net[data-host][data-step="reveal"]:lang(en) .tb-line {
+    padding-right: 132px;
+  }
+  /* (landscape.css's last few pixels, for a page that scrolls: this one doesn't) */
+  .net-body:has(> .tb.is-net)::after {
+    display: none;
+  }
+  /* two lines of a title and its singer fit a pad this low */
+  .tb.is-net .fo-one {
+    padding-block: 3px 6px;
+  }
+  .tb.is-net .fo-words {
+    gap: 0;
+  }
+  .tb.is-net .fo-words strong {
+    font-size: var(--text-md);
+    line-height: 1.14;
+  }
+  .tb.is-net .fo-words strong.is-long {
+    font-size: var(--text-sm);
+  }
+  .tb.is-net .fo-words small {
+    font-size: var(--text-xs);
+    line-height: 1.25;
   }
   .net-screen .net-body > .shf {
     width: auto;
@@ -381,6 +412,29 @@
   }
   .net-body .shf .nt-acts {
     padding-top: 0;
+  }
+  /* the end: the songs go by behind the buttons, and nothing under them */
+  .net-body:has(> .fin) {
+    padding-bottom: 0;
+  }
+  .net-body:has(> .fin)::after {
+    display: none;
+  }
+  .net-body > .nt-acts.is-end {
+    width: auto;
+    max-width: none;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3) 0 var(--space-1);
+  }
+}
+
+/* (a small phone, or Safari with its bar out) */
+@media (orientation: landscape) and (max-height: 345px) and (pointer: coarse) {
+  .net-body .shf-peek {
+    min-height: 82px;
+  }
+  .net-body .shf .nt-wait {
+    min-height: 32px;
   }
 }
 

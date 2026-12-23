@@ -1,7 +1,9 @@
 import { Mic, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { firstRec, REC, recOf, shelf, type RecordId } from "../../data/records";
+import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { NextUp } from "../../games/NextUp";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
 import { GAME_BY_ID } from "../../games/registry";
@@ -122,6 +124,8 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const deck = useRef<HTMLDivElement>(null);
   const refs = useRef({ crate, disc, deck }).current;
   const penalty = usePenalty();
+  /** the site round this game: another one, with the same people (下一道) */
+  const site = useGameRun();
 
   // the game has its own sound (the songs, the tunes, the players' own app): the lounge music waits
   useEffect(() => holdBackground(), []);
@@ -387,6 +391,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
               <Finale
                 key={run}
                 r={ended}
+                foot={site && <NextUp after="tune" onStart={site.next} onAll={onBack} />}
                 note={game?.challenge && log.length > 0 ? <ChallengeResult c={game.challenge} ids={log.map((r) => r.id)} best={bestOf(playing, scores)} /> : ended.day && daily ? <DailyNote done={daily} zh={zh} /> : null}
               />
             )}

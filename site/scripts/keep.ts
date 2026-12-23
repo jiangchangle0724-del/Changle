@@ -16,8 +16,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** The live site at the project's own address: at changle.ca the guard against bots turns the machine that builds away. */
-const LIVE = "https://changle-ets.pages.dev";
+/** The live site; and the project's own address, should changle.ca turn the machine that builds away. */
+const LIVE = ["https://changle.ca", "https://changle-ets.pages.dev"];
+/** The firewall lets nobody in who only says "node": this says who is asking. */
+const WHO = { "User-Agent": "changle-build/1 (+https://changle.ca)" };
 
 /** How long a page may have been open, and how many updates may have gone by. (Pages takes 20,000 files; the site has 2,000 and changes 400 of them each time.) */
 export const HOURS = 72;
@@ -46,6 +48,9 @@ export function follow(live: Kept | null, entry: string, files: string[], now: n
   return { entry, files, past };
 }
 
+/** The newest of the lists heard (for a minute after an update the last version and the new one answer in turns). */
+export const latest = (lists: (Kept | null)[]) => lists.reduce((a, b) => (!a || (b && (b.past[0]?.gone ?? 0) > (a.past[0]?.gone ?? 0)) ? b : a), null);
+
 /** A file of a build: a plain name, nothing that could lead out of the folder, and not the folder's own 404.html. */
 const isFile = (f: unknown): f is string => typeof f === "string" && /^\w[\w.-]*\.(?!html$)\w{2,5}$/.test(f) && !f.includes("..");
 export function read(text: string): Kept | null {
@@ -64,26 +69,28 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const from = process.env.KEEP_FROM ?? (process.env.CF_PAGES_BRANCH === "main" ? LIVE : "");
-  if (!from) return;
+  const places = process.env.KEEP_FROM ? [process.env.KEEP_FROM] : process.env.CF_PAGES_BRANCH === "main" ? LIVE : [];
+  if (!places.length) return;
   const assets = join(root, "dist/assets");
   const entry = entryOf(readFileSync(join(root, "dist/index.html"), "utf8"));
   const files = readdirSync(assets).filter(isFile).sort();
   const began = Date.now();
-  let status = 0;
-  const fresh = (path: string) =>
-    fetch(`${from}${path}?z=${Math.random()}`, { signal: AbortSignal.timeout(15_000) }).then((r) => {
-      status = r.status;
-      return r.text();
-    });
-
+  const heard: string[] = [];
+  let from = "";
   let live: Kept | null = null;
-  // (the version before this one may not have reached every data centre yet: its page and its list have to be of one version)
-  for (let i = 0; i < 6; i++) {
-    const [page, list] = await Promise.all([fresh("/"), fresh("/kept.json")]);
-    live = read(list);
-    if (!live || live.entry === entryOf(page)) break;
-    await wait(5000);
+  // (only files, never a page: a rented machine that opens a page has to pass a check there)
+  for (from of places) {
+    const lists: (Kept | null)[] = [];
+    let status = "";
+    for (let i = 0; i < 3; i++) {
+      if (i) await wait(2000);
+      const r = await fetch(`${from}/kept.json?z=${Math.random()}`, { headers: WHO, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      status = r ? String(r.status) : "no answer";
+      lists.push(r?.ok ? read(await r.text()) : null);
+    }
+    live = latest(lists);
+    if (live) break;
+    heard.push(`no list at ${from} (${status})`);
   }
 
   const kept = follow(live, entry, files, Date.now());
@@ -96,7 +103,7 @@ async function main() {
     if (existsSync(join(assets, f))) return;
     for (let i = 0; i < 3; i++) {
       try {
-        const r = await fetch(`${from}/assets/${f}`, { signal: AbortSignal.timeout(20_000) });
+        const r = await fetch(`${from}/assets/${f}`, { headers: WHO, signal: AbortSignal.timeout(20_000) });
         if (!r.ok || r.headers.get("content-type")?.includes("text/html")) break;
         const body = Buffer.from(await r.arrayBuffer());
         writeFileSync(join(assets, f), body);
@@ -115,7 +122,7 @@ async function main() {
   }));
   for (const v of kept.past) v.files = v.files.filter((f) => !missing.has(f));
   kept.past = kept.past.filter((v) => v.files.length);
-  kept.said = `${wanted.length - missing.size} files of the last ${kept.past.length} versions came along (${Math.round(bytes / 1e6)} MB, ${Math.round((Date.now() - began) / 1000)} s)${missing.size ? `; ${missing.size} were gone already` : ""}${live ? "" : `; no list at ${from} (${status})`}`;
+  kept.said = `${wanted.length - missing.size} files of the last ${kept.past.length} versions came along${live ? ` from ${from}` : ""} (${Math.round(bytes / 1e6)} MB, ${Math.round((Date.now() - began) / 1000)} s)${missing.size ? `; ${missing.size} were gone already` : ""}${heard.map((h) => `; ${h}`).join("")}`;
   writeFileSync(join(root, "dist/kept.json"), JSON.stringify(kept));
   console.log(`keep: ${kept.said}`);
 }
