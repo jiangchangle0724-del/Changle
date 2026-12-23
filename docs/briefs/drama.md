@@ -34,6 +34,7 @@
 | #2131 辣的也有台词 | 剩下 37 个辣的剧本全写了台词（第三本 `dramaScripts3.ts`），155 个剧本个个能照着念。以前选了辣的新手桌翻来覆去就那几出，因为只有它们有台词。狗血归狗血，不写露骨的：出轨、前任、豪门遗产、报销单 |
 | #2155 旁白是录好的 | 以前是浏览器自带的声音：在 iPhone 上一开口就把音乐停掉，安卓微信里根本没有。现在有自己的旁白，中英文各录了一整套：报第几幕、讲剧情、「开演」、反转、投票怎么投、真相、颁奖，还有喊号外的报童。155 个剧本和 48 段名场面的开场白和反转全录了，音乐会让路。新手不看屏幕也知道下一步干什么 |
 | #2161 老剧本改短 | 最早那批和八个人群的 47 个剧本，台词整出重写：短一截，包袱也更密。全书一句台词的中位数从中文 27 个字、英文 83 个字母，减到 24 和 74；最长的十分之一从 36 和 103 减到 30 和 94。英文里的 Mum 统一成 Mom。舞台左上角「找出谁」那颗按钮只占一行，英文不再盖住人脸 |
+| #NNNN 身份牌两面 | 单机传手机时，身份牌一张纸写得太长：在 Steve 的手机上中文有近一半的牌、英文每一张都有字压在按钮底下，压着的正好是「台上要做的两件事」。现在翻开是大字的「你是谁、你的秘密」，再翻过来是「怎么演」，每面一眼看完；人人的牌一样翻两次，不会露出谁是坏人。自己手机上的牌自动挑字号，也不用滑了。前台不再穿成服务员；倒计时的数字不再碰到圈 |
 
 ### 一晚上怎么走
 
@@ -84,7 +85,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句在五种手机上量一遍，三分钟）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，
