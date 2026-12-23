@@ -6892,3 +6892,125 @@ button.play-option:active {
 :root[data-reduced="1"] :is(.level.is-now .level-disc::before, .level-you .dango, .level-goals .star, .level-hearts .heart, .level-count, .level-fists b, .big-star .star, .big-star::before) {
   animation: none;
 }
+
+/* ---------- 变回玩家 and 退出, on the big screen (ui/TvWays.tsx) ---------- */
+/* (in the lobby between the name and the code; in a round at the top right, clear of the clock) */
+.tv-ways {
+  position: fixed;
+  top: max(1.8vmin, env(safe-area-inset-top, 0px));
+  left: 59%;
+  z-index: 60;
+  display: flex;
+  gap: 0.6em;
+  font-size: var(--text-md);
+  transform: translateX(-50%);
+  transition: opacity 0.4s;
+}
+.tv-ways.is-game {
+  left: auto;
+  right: max(1.8vmin, env(safe-area-inset-right, 0px));
+  transform: none;
+}
+.tv-ways.is-idle {
+  opacity: 0;
+}
+.tv-ways.is-idle:focus-within {
+  opacity: 1;
+}
+.tv-ways.is-unseen {
+  pointer-events: none;
+}
+.tv-ways button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: max(48px, 2.6em);
+  padding: 0 1.1em 0 0.95em;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-surface) 92%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-line-soft);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tv-ways svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.tv-ask {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in oklab, var(--color-bg) 66%, transparent);
+  color: var(--color-text);
+}
+.tv-ask[open] {
+  display: grid;
+  place-items: center;
+}
+.tv-ask::backdrop {
+  background: none;
+}
+.tv-ask > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75em;
+  box-sizing: border-box;
+  width: min(100% - 32px, 26em);
+  padding: 1.5em;
+  border-radius: 28px;
+  background: var(--color-surface);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+.tv-ask :is(h2, p) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.tv-ask h2 {
+  font: 900 var(--text-2xl) / 1.2 var(--font-display);
+}
+.tv-ask p {
+  margin-bottom: 0.6em;
+  color: var(--color-text-2);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.tv-ask button {
+  min-height: max(48px, 2.5em);
+  padding: 0 0.75em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.tv-ask .is-stay {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+:is(.tv-ways, .tv-ask) button:focus-visible {
+  outline: 0.14em solid var(--color-text);
+  outline-offset: 0.14em;
+}
+/* (a phone that is the big screen, on its side) */
+@media (max-height: 500px) {
+  .tv-ways,
+  .tv-ask > div {
+    font-size: var(--text-xs);
+  }
+  .tv-ask h2 {
+    font-size: var(--text-lg);
+  }
+}

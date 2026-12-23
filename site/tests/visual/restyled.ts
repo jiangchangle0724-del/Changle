@@ -34,11 +34,11 @@ export async function restyled(page: Page): Promise<string[]> {
         }
       }
     };
-    // (a letter's width can move by a fraction of a pixel as its font comes in: 16px and 16.375px are the same)
-    const px = /-?[\d.]+px/g;
+    // (less than half a pixel is words measured again, not a rule: the EN on a game's card, 16px and then 16.375px, turned two runs of seven red one evening)
+    const px = /^-?[\d.]+px$/;
     const same = (a: string, b: string) => {
-      const [x, y] = [a.match(px) ?? [], b.match(px) ?? []];
-      return a === b || (a.replace(px, '') === b.replace(px, '') && x.length === y.length && x.every((v, i) => Math.abs(parseFloat(v) - parseFloat(y[i])) < 0.5));
+      const [x, y] = [a.split(' '), b.split(' ')];
+      return a === b || (x.length === y.length && x.every((v, n) => v === y[n] || (px.test(v) && px.test(y[n]) && Math.abs(parseFloat(v) - parseFloat(y[n])) < 0.5)));
     };
     const said = new Set<string>();
     all.forEach((e, i) => {

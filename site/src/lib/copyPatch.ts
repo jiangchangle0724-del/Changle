@@ -15,8 +15,8 @@ let langWatch: MutationObserver | null = null;
 /** the editor's own sheet, and whatever people type into, stay as they are */
 const SKIP = "script,style,textarea,[contenteditable],[data-copy-off]";
 
-/** a text without the marks that say where its lines may end (a card's words: games/truthRules.ts) */
-const bare = (s: string) => s.replace(/\u200b/g, "");
+/** a text without the marks that say where its lines may end, or may not (a card's words: games/truthRules.ts, party/punchline/show/words.ts) */
+const bare = (s: string) => s.replace(/[\u200b\u2060]/g, "");
 
 export const pageLang = (): "zh" | "en" => (document.documentElement.lang.startsWith("zh") ? "zh" : "en");
 

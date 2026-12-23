@@ -120,8 +120,11 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
 
   const refresh = () =>
     api.get(code).then(
-      (fresh) => {
+      ({ key, ...fresh }) => {
         setReach(true);
+        // it was here before, and its browser has cleared what it kept since: it is who it was again,
+        // and the live line opens anew as them
+        if (key) (adoptKey(code, key), setKeyTurn((n) => n + 1));
         // An answer older than what the page has was on its way while something newer arrived
         // (this phone's name being saved, say): it takes nothing back. Not the gathering, not
         // "this row is yours", not "you manage this".
