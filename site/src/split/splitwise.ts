@@ -12,10 +12,10 @@
  * Nothing here touches the screen or the network (tests/split-movein.test.ts, with thousands of ledgers made up).
  */
 import type { Rates } from "../tools/money";
-import { isCode } from "../tools/money";
 import type { Category } from "./categories";
 import { applyChange, type Change } from "./changes";
 import { allot, convert, isAmount, MAX_MEMBERS, type Decimals, type Ledger, type Split } from "./core";
+import { isKnown } from "./currencies";
 import { decimalsOf } from "./format";
 import { guessed } from "./kinds";
 import { isDay, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, startLedger, tidy } from "./ops";
@@ -169,7 +169,7 @@ export function readSplitwise(text: string, file = ""): MovedIn | TooBig | null 
   let odd = 0;
   for (const { r, day } of real) {
     const currency = r[4].toUpperCase();
-    if (!isCode(currency)) {
+    if (!isKnown(currency)) {
       strange.set(currency, (strange.get(currency) ?? 0) + 1);
       continue;
     }
