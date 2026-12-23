@@ -61,7 +61,7 @@ jobs:
     # Cancelled without a word? Put the label on again)
     # (xcode-27, tried 2026-12-22: an image of its own, the newest iPhone and iOS 27)
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: site
