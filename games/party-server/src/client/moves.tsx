@@ -68,7 +68,7 @@ function Room() {
     <div class="room" style={{ "--a": t.a, "--b": t.b, "--n": t.neon, "--c": t.a } as JSX.CSSProperties}>
       <header class="top">
         <Hall />
-        <h1 class="brand">{tr("练动作", "Learn the moves")}</h1>
+        <h1 class="brand">{tr("练动作", "Practice")}</h1>
         <a class="chip" href="/party">{tr("一起跳", "Dance Along")}</a>
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>
