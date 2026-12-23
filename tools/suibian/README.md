@@ -186,26 +186,45 @@ search look further out, and the list says they're outside (`Place.far`). From t
 50 km, which covers Greater Vancouver from anywhere in the city). Any distance is for that time only: the next visit
 starts with the last walk or drive.
 
-**Where the places come from** (`src/engine/search.ts`). Google returns at most 20 restaurants per
-search, so asking one circle for its most popular and its nearest gave the same 40 places every
-time, and in a big area like Burnaby most restaurants never came up. Round 1 now comes before the
-search, so a table's (at most) four searches go where people want to eat: the whole circle's most
-popular; then each cuisine more people liked than refused, most liked first, over the whole circle
-(by Google's place types, a Nearby Search; for the six Google has no type for, Sichuan,
-Shanghainese, Northern Chinese, Chinese BBQ skewers, HK cafés and all you can eat, a Text Search by words, at most
-two a table; liked cuisines past the fourth search are added to the last search by type); and with
-what's left: walking, the nearest; inside a drive, smaller circles turned a different way each
-time; for any distance, other neighbourhoods picked at random. A search that fails doesn't lose the
-others. Everything those searches find that is open and within budget is on the list, in a fixed
-order: the same places give the same ranking (no random nudge, no "seen lately"; both went with the
-list, 2026-11-11).
+**Where the places come from** (`src/engine/search.ts`). A table asks for a kind of food in a place at a time, and
+gets every one of them Google knows there (Steve, 2026-12-22: 「我选了明晚西温中餐，你就给我四个？Lao Cai 为什么没上榜，
+我需要你把所有的都列出来」). Google has two kinds of search, and neither gives it all at once:
 
-A Text Search names a cuisine for the places it finds that said nothing else ("Chinese restaurant"
-found by a search for Sichuan is Sichuan, `foundBy()`), with one exception: **all you can eat**
-(Steve, 2026-11-25: picked near Metrotown, and the first places weren't). Google's search for it
-("all you can eat") also lists the sushi bar and the noodle shop next door, so a place only counts
-as all you can eat when it says so itself: a buffet type, or 自助 / 放题 / AYCE / all-you-can-eat in
-its name or in Google's description of it.
+* by its place types (Nearby Search): in a circle, the 20 most popular in it, no second page. The circle around West
+  Vancouver has downtown in it, across the water, and downtown had all 20: that's why there were four;
+* by words (Text Search): inside a rectangle, 20 at a time, and it says when there is more (a page token, 60 at most).
+
+So one go (at most four searches, `SEARCHES_PER_PICK`) works like this. In a city the words come first, held to the
+city's own edges ("Chinese restaurant", "hot pot", "Sichuan restaurant"), and one search by types for the most popular; in a circle the
+types come first. With more cuisines liked than searches, the ones that are kin go together (`KIN`: all of 中餐 is
+"Chinese restaurant" and "hot pot", which to Google is often nothing else). A search that comes back full of what they
+want is asked for its next page before anything else is; only when none is does the last search go to whatever else is around (`spare`). With
+something wanted and still more to have, the list ends in **接着找** (`dig`, the host): the same words again in smaller
+and smaller parts of the area, split where the places found so far are, four searches a go, each go one of the table's
+four (`MAX_SEARCHES`). What it finds goes on the end of the list, so nothing moves under a finger, and the votes stay.
+When nothing had more, the list says so: 「共 7 家，能找到的都在这了」.
+
+With nothing in particular wanted, the searches are for the area: its most popular, the occasion's kinds of place, the
+nearest when walking, smaller circles inside a drive turned a different way each time, other neighbourhoods for any
+distance. A search that fails doesn't lose the others. Everything found is on the list, the closed ones too, but the
+places over someone's budget: the list says how many those are, with 改预算 next to it, and they're there at once when the budget goes up.
+
+A search by words fills up its page with whatever is near: ask for Sichuan in West Vancouver and it lists every Chinese
+place there is. So a place that said nothing else ("Chinese restaurant") counts as the cuisine it was found by
+(`foundBy()`) only when the search had more of them than fit on a page, or when someone's review says so (the searches
+bring five reviews a place at no extra cost, `speaksOf()`); and a Chinese place whose name says nothing is what two of
+its reviews say it is (`cuisineHeard()`: noodles, hot pot, Cantonese…). One exception, **all you can eat**
+(Steve, 2026-11-25: picked near Metrotown, and the first places weren't): a place counts only when it says so itself: a
+buffet type, or 自助 / 放题 / AYCE / all-you-can-eat in its name or in Google's description of it.
+
+**Which comes first** (`score()` and `WEIGHTS` in `src/engine/pick.ts`). What they want before the rest, what's open then
+before what's closed, places for the occasion before the ones plainly not. Then the score, and in it most of all **how
+many people go** (Steve, 2026-12-22: 「你应该优先推荐这些评论多的或者开业时间长的，评分可能低一点但是人家去的人多啊」), as far as
+the number of Google's ratings tells. Twice as many ratings are worth 0.14 points, a whole star 0.33, so 4.3 from 3,500 people comes
+before 4.9 from 300, while between two places about as well known the stars decide. Below 4 stars a place loses ground
+fast, however many go. A place on a list (Michelin, the Chinese Restaurant Awards…) counts as known with few ratings of its own, and each list adds a
+little; then our own ratings, the distance, the queue, the occasion, and what someone at the table doesn't eat. The same places give the same order. A card says 去的人多
+from 1,000 ratings, and every card shows how many there are.
 
 **What a place is** (`cuisineGuess()` in `src/engine/cuisines.ts`). Steve, 2026-11-13: a table that
 wanted 中式烧烤 · 串串 got Earls and Cactus Club before The Meat Up BBQ, an all-you-can-eat skewer
@@ -235,7 +254,7 @@ for allergies.
 
 **What it's for** (`src/engine/occasion.ts`). Steve, 2026-11-11: a business dinner put a 4.5★ bagel
 shop first. Each occasion now weighs everything we know about a place, a Google star being worth
-about 0.67 points and the occasion up to about 2: the kind of place from Google's main type (a café,
+0.33 points and the occasion up to about 2: the kind of place from Google's main type (a café,
 bakery or dessert shop, a breakfast or bagel place, a counter or takeout-only spot, fast food, a
 bar), fine dining, price, bookings, wine and cocktails, good for groups or kids, a kids' menu, which
 meals it serves (Google's servesDinner and the like), how late it's open, the words of Google's
@@ -414,9 +433,9 @@ its sign-in, so there the page offers the changle.ca account's code by email onl
    server, never sent to phones).
 4. Billing → Budgets & alerts: a monthly budget (e.g. CA$20) with email alerts at 50% and 90%.
 5. APIs & Services → Places API (New) → Quotas: cap requests per day, e.g. Nearby Search 200,
-   Text Search 100, Place Details 600, Place Photos 600. Each table runs up to four searches (two
-   of them may be Text Searches, for cuisines Google has no type for), so that is about 50 tables a
-   day; past it, searches fail until tomorrow instead of costing more.
+   Text Search 300, Place Details 600, Place Photos 600. Each go runs up to four searches, most of them
+   Text Searches in a city, and a table has four goes; past the cap, searches fail until tomorrow instead of
+   costing more.
 6. Cloudflare: add Secret `GOOGLE_PLACES_KEY`.
 
 Check: open changle.ca/eat; the yellow "示例数据" banner is gone. Start a table where you are: after
@@ -426,7 +445,8 @@ them), opening hours and phone numbers. If the table says "搜索出错了", ope
 wrong API, or Places API (New) isn't enabled; `google 429` means today's quota is used up.
 
 Real Google data is used only when both sign-in and the Places key are set, so that what strangers can
-spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches, plus details and one photo for each of
+spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches (and up to 4 more each time
+someone looks further, asks another line or taps 接着找, four goes in all), plus details and one photo for each of
 the six full cards at the top of the list; the rest of the list comes from the searches alone.
 What the meal is for uses fields the searches already return at the same price (good for groups,
 wine, cocktails, kids' menu…). Google gives every kind of request a monthly free allowance; a group of friends eating

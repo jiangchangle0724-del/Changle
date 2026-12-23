@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { finishLogin, sign, startLogin, verify } from "../src/server/auth";
-import { closingTime, doorOf, openingTime, vancouverClock, vancouverMs } from "../src/engine";
+import { PAGE, SEARCHES_PER_PICK, closingTime, doorOf, openingTime, vancouverClock, vancouverMs } from "../src/engine";
 import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle, weekFrom } from "../src/server/places";
 
 type Call = { url: string; init?: RequestInit };
@@ -62,7 +62,7 @@ test("search: a short walk is two Nearby Search calls, the right headers and bod
       },
     ],
   ]);
-  const places = await searchGoogle("KEY", center, "walk10", "en");
+  const { places } = await searchGoogle("KEY", center, "walk10", "en");
   assert.equal(calls.length, 2);
   for (const c of calls) {
     const h = new Headers(c.init?.headers);
@@ -103,7 +103,7 @@ test("search: a short walk is two Nearby Search calls, the right headers and bod
 
 test("search: Chinese names when the host uses Chinese", async () => {
   mockFetch([[/searchNearby/, () => json({})]]);
-  assert.deepEqual(await searchGoogle("KEY", center, "walk10", "zh"), []);
+  assert.deepEqual(await searchGoogle("KEY", center, "walk10", "zh"), { places: [], leads: [], all: true });
   assert.equal(JSON.parse(String(calls[0].init?.body)).languageCode, "zh-CN");
 });
 
@@ -123,7 +123,7 @@ test("search: a drive asks the whole area and three parts of it, so more than th
       },
     ],
   ]);
-  const places = await searchGoogle("KEY", center, "drive15", "en", { random: () => 0.25 });
+  const { places } = await searchGoogle("KEY", center, "drive15", "en", { random: () => 0.25 });
   assert.equal(calls.length, 4);
   const bodies = calls.map((c) => JSON.parse(String(c.init?.body)));
   assert.deepEqual(bodies[0].locationRestriction.circle, { center: { latitude: center.lat, longitude: center.lng }, radius: 6000 });
@@ -135,16 +135,17 @@ test("search: a drive asks the whole area and three parts of it, so more than th
 });
 
 test("search: round 1's liked cuisines get their own searches: by Google's type, or by words where it has none", async () => {
-  // A 川菜 place whose name and descriptions don't say so, one just outside the circle, and one found
-  // twice (its description says Cantonese: so it stays).
-  const tony = { ...golden, id: "ChIJtony", displayName: { text: "Chef Tony" }, generativeSummary: undefined, location: { latitude: center.lat + 0.004, longitude: center.lng } };
+  // A 川菜 place whose name and descriptions don't say so but its guests do, one nobody says it of, one
+  // just outside the circle, and one found twice (its description says Cantonese: so it stays).
+  const tony = { ...golden, id: "ChIJtony", displayName: { text: "Chef Tony" }, generativeSummary: undefined, location: { latitude: center.lat + 0.004, longitude: center.lng }, reviews: [{ text: { text: "正宗的川菜，水煮鱼很香" }, originalText: { text: "Proper Szechuan, great boiled fish" } }, { text: { text: "Friendly" } }] };
+  const wok = { ...tony, id: "ChIJwok", displayName: { text: "Corner Wok" }, reviews: [{ text: { text: "Sweet and sour pork as I remember it" } }] };
   const far = { ...golden, id: "ChIJfar", displayName: { text: "Corner Spot" }, location: { latitude: center.lat + 0.0071, longitude: center.lng + 0.0105 } };
   const pot = { ...golden, id: "ChIJpot", displayName: { text: "Liuyishou" }, types: ["chinese_restaurant", "hot_pot_restaurant", "restaurant"] };
   mockFetch([
-    [/places:searchText$/, () => json({ places: [tony, far, golden] })],
+    [/places:searchText$/, () => json({ places: [tony, wok, far, golden] })],
     [/places:searchNearby$/, (c) => json({ places: JSON.parse(String(c.init?.body)).includedTypes[0] === "hot_pot_restaurant" ? [pot] : [golden] })],
   ]);
-  const places = await searchGoogle("KEY", center, "walk10", "zh", { liked: ["sichuan", "hotpot"] });
+  const { places } = await searchGoogle("KEY", center, "walk10", "zh", { liked: ["sichuan", "hotpot"] });
   assert.equal(calls.length, 4);
   const text = calls.find((c) => /searchText$/.test(c.url))!;
   const body = JSON.parse(String(text.init?.body));
@@ -155,14 +156,46 @@ test("search: round 1's liked cuisines get their own searches: by Google's type,
   const { low, high } = body.locationRestriction.rectangle;
   assert.ok(low.latitude < center.lat && high.latitude > center.lat && low.longitude < center.lng && high.longitude > center.lng);
   assert.ok(Math.abs(high.latitude - low.latitude - (2 * 800) / 111_320) < 1e-9);
-  assert.equal(new Headers(text.init?.headers).get("X-Goog-FieldMask"), new Headers(calls[0].init?.headers).get("X-Goog-FieldMask"), "the same fields, the same price tier");
-  const nearby = calls.filter((c) => /searchNearby$/.test(c.url)).map((c) => JSON.parse(String(c.init?.body)));
+  const around = calls.filter((c) => /searchNearby$/.test(c.url));
+  const fields = (c: Call) => new Headers(c.init?.headers).get("X-Goog-FieldMask");
+  assert.equal(fields(text), `${fields(around[0])},nextPageToken`, "the same fields, the same price tier, and whether there are more");
+  const nearby = around.map((c) => JSON.parse(String(c.init?.body)));
   assert.deepEqual(nearby.map((b) => b.includedTypes), [["hot_pot_restaurant"], ["restaurant"]], "and one for everything else around");
-  assert.deepEqual(places.map((p) => p.id).sort(), ["ChIJgolden", "ChIJpot", "ChIJtony"], "outside the circle dropped, the same place once");
+  assert.deepEqual(places.map((p) => p.id).sort(), ["ChIJgolden", "ChIJpot", "ChIJtony", "ChIJwok"], "outside the circle dropped, the same place once");
   const by = (id: string) => places.find((p) => p.id === id)!;
-  assert.equal(by("ChIJtony").cuisine, "sichuan", "found by the Sichuan search, its name doesn't say otherwise");
+  assert.equal(by("ChIJtony").cuisine, "sichuan", "found by the Sichuan search, and someone says so");
+  assert.equal(by("ChIJwok").cuisine, "chinese", "found by it too, among the neighbours Google fills up with (2026-12-23)");
   assert.equal(by("ChIJgolden").cuisine, "cantonese", "its name says Cantonese");
   assert.equal(by("ChIJpot").cuisine, "hotpot", "Google's other types say hot pot");
+});
+
+test("search: a page full of what they want is followed by its next one, the same search with its token, before anything else is asked", async () => {
+  // Twenty hot pots a page, two pages of them. Around here a search by words gives them in pages; the one by type can't.
+  const pots = (from: number) => Array.from({ length: PAGE }, (_, i) => ({ ...golden, id: `pot${from + i}`, displayName: { text: `Hot Pot No. ${from + i}` }, primaryType: "hot_pot_restaurant", types: ["hot_pot_restaurant", "restaurant"], generativeSummary: undefined }));
+  const answers = (last: boolean) =>
+    mockFetch([
+      [/places:searchText$/, (c) => (JSON.parse(String(c.init?.body)).pageToken ? json({ places: pots(20), ...(last ? {} : { nextPageToken: "three" }) }) : json({ places: pots(0), nextPageToken: "two" }))],
+      [/places:searchNearby$/, () => json({ places: pots(0).slice(0, 5) })],
+    ]);
+  answers(true);
+  const all = await searchGoogle("KEY", center, "walk10", "en", { liked: ["hotpot"] });
+  const body = (c: Call) => JSON.parse(String(c.init?.body));
+  const texts = calls.filter((c) => /searchText$/.test(c.url)).map(body);
+  assert.equal(calls.length, SEARCHES_PER_PICK);
+  assert.deepEqual(texts.map((b) => b.pageToken), [undefined, "two"]);
+  assert.deepEqual({ ...texts[1], pageToken: undefined }, { ...texts[0], pageToken: undefined }, "Google wants the rest of it the same");
+  assert.equal(all.places.length, 40);
+  assert.deepEqual([all.leads, all.all], [[], true]);
+  answers(false);
+  const some = await searchGoogle("KEY", center, "walk10", "en", { liked: ["hotpot"] });
+  assert.deepEqual([some.leads.map((l) => l.text), some.all], [["火锅"], false], "more of them than the table's four searches bring");
+  // The page that failed leaves what was there, and what's left to ask for.
+  mockFetch([
+    [/places:searchText$/, (c) => (body(c).pageToken ? json({ error: "busy" }, 503) : json({ places: pots(0), nextPageToken: "two" }))],
+    [/places:searchNearby$/, () => json({ places: pots(0).slice(0, 5) })],
+  ]);
+  const half = await searchGoogle("KEY", center, "walk10", "en", { liked: ["hotpot"] });
+  assert.deepEqual([half.places.length, half.leads.length, half.all], [20, 1, false]);
 });
 
 test("search: a place the cuisine search found counts as that cuisine, whichever search found it first (Steve, 2026-11-13)", async () => {
@@ -175,7 +208,7 @@ test("search: a place the cuisine search found counts as that cuisine, whichever
     [/places:searchText$/, () => json({ places: [meatUp, memphis] })],
     [/places:searchNearby$/, () => json({ places: [meatUp, memphis, golden] })],
   ]);
-  const places = await searchGoogle("KEY", center, "walk10", "en", { liked: ["chinese_bbq"] });
+  const { places } = await searchGoogle("KEY", center, "walk10", "en", { liked: ["chinese_bbq"] });
   const by = (id: string) => places.find((p) => p.id === id)!;
   assert.equal(by("ChIJmeat").cuisine, "chinese_bbq");
   assert.deepEqual(by("ChIJmeat").dishes, ["skewers"], "what it mainly serves, for skewers");
@@ -194,7 +227,7 @@ test("search: one search failing (a daily cap running out) keeps what the others
   const quiet = console.error;
   console.error = () => {};
   try {
-    const places = await searchGoogle("KEY", center, "walk10", "en");
+    const { places } = await searchGoogle("KEY", center, "walk10", "en");
     assert.deepEqual(places.map((p) => p.id), [golden.id]);
   } finally {
     console.error = quiet;
@@ -516,7 +549,7 @@ test("search: a halal table's search finds the place halal in its name; what it 
     [/places:searchText$/, () => json({ places: [hui, noodle] })],
     [/places:searchNearby$/, () => json({ places: [golden] })],
   ]);
-  const places = await searchGoogle("KEY", center, "walk10", "zh", { halal: true });
+  const { places } = await searchGoogle("KEY", center, "walk10", "zh", { halal: true });
   const text = calls.find((c) => /searchText$/.test(c.url))!;
   assert.equal(JSON.parse(String(text.init?.body)).textQuery, "halal restaurant");
   const by = (id: string) => places.find((p) => p.id === id)!;

@@ -31,7 +31,7 @@ import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } 
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession, type AuthEnv } from "./auth";
 import { oneMore, type GuestDay } from "./guests";
 import { doorShut, sessionOf, whoIs } from "./who";
-import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
+import { demoFound, detailsGoogle, digGoogle, searchGoogle, type Found } from "./places";
 import { placePhoto } from "./photo";
 import { INTENTS_PER_DAY, askClaude } from "./intent";
 
@@ -347,6 +347,7 @@ export class RoomDO extends DurableObject<Env> {
       this.room.presence(ctx.getWebSockets().flatMap((ws) => (ws.deserializeAttachment() as Attachment | null)?.id ?? []));
       // Restarted in the middle of a search: start it again.
       if (st.phase === "finding") void this.work(this.room.searchWant());
+      else if (st.digging) void this.work(this.room.digWant());
     });
   }
 
@@ -459,11 +460,19 @@ export class RoomDO extends DurableObject<Env> {
     if (!room) return;
     const key = room.st.demo ? undefined : this.env.GOOGLE_PLACES_KEY;
     try {
-      if (want.k === "search") {
-        const places = key ? await searchGoogle(key, want.center, want.range, want.lang, { liked: want.liked, words: want.words, occasion: want.occasion, at: want.at, now: want.now, halal: want.halal, random: randomUnit }) : demoPlaces(want.center, want.range, Date.now(), want.lang);
+      if (want.k !== "details") {
+        const o = { liked: want.liked, words: want.words, occasion: want.occasion, at: want.at, now: want.now, halal: want.halal, random: randomUnit };
+        const got: Found = !key
+          ? demoFound(want.center, want.range, Date.now(), want.lang, want.k === "dig")
+          : want.k === "dig"
+            ? await digGoogle(key, want.center, want.range, want.lang, want.leads, want.known, o)
+            : await searchGoogle(key, want.center, want.range, want.lang, o);
         // Our own numbers, for real places only (demo ones are made up).
-        if (key) await Promise.all(places.map(async (p: Place) => (p.ours = (await this.env.PLACES.get(this.env.PLACES.idFromName(p.id)).get()) ?? undefined)));
-        if (this.room === room) room.found(places, want.run);
+        if (key) await Promise.all(got.places.map(async (p: Place) => (p.ours = (await this.env.PLACES.get(this.env.PLACES.idFromName(p.id)).get()) ?? undefined)));
+        if (this.room === room) {
+          if (want.k === "dig") room.dug(got, want.run);
+          else room.found(got.places, want.run, got);
+        }
       } else if (key) {
         const got = await Promise.allSettled(want.ids.map(async (id) => [id, await detailsGoogle(key, id)] as const));
         const details: Record<string, Partial<Place>> = {};
@@ -473,6 +482,7 @@ export class RoomDO extends DurableObject<Env> {
     } catch (e) {
       console.error("places", String(e));
       if (want.k === "search" && this.room === room) room.fail("searchFailed", want.run);
+      if (want.k === "dig" && this.room === room) room.dug(null, want.run);
     }
     await this.commit();
   }
