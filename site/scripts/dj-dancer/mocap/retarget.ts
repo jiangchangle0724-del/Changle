@@ -5,46 +5,15 @@
  * frames a second, each bone's local turn as four 16-bit numbers, the hips' place in millimetres,
  * and what the motion says of its beat (the period, where the beats fall).
  *
- * usage (from site/): npx tsx <this> <body.glb.gz> <out dir> <a.fbx> [b.fbx …]
+ * usage (from site/): npx tsx <this> <her figure's file: public/models/dancer/fig/party.fig.gz> <out dir> <a.fbx> [b.fbx …]
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { herBones } from "./skeleton";
 
 const FPS = 30;
-
-function withoutTextures(glb: Uint8Array): ArrayBuffer {
-  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
-  const jsonLen = view.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
-  delete json.images;
-  delete json.textures;
-  delete json.samplers;
-  for (const m of json.materials ?? []) {
-    if (m.pbrMetallicRoughness) {
-      delete m.pbrMetallicRoughness.baseColorTexture;
-      delete m.pbrMetallicRoughness.metallicRoughnessTexture;
-    }
-    delete m.normalTexture;
-  }
-  let text = new TextEncoder().encode(JSON.stringify(json));
-  const pad = (4 - (text.length % 4)) % 4;
-  text = Uint8Array.from([...text, ...new Array(pad).fill(0x20)]);
-  const rest = glb.subarray(20 + jsonLen);
-  const out = new Uint8Array(12 + 8 + text.length + rest.length);
-  const o = new DataView(out.buffer);
-  out.set(glb.subarray(0, 12));
-  o.setUint32(8, out.length, true);
-  o.setUint32(12, text.length, true);
-  o.setUint32(16, 0x4e4f534a, true);
-  out.set(text, 20);
-  out.set(rest, 20 + text.length);
-  return out.buffer;
-}
 
 /** which child a bone points at (for lining up the rests) */
 const AIM: Record<string, string> = {
@@ -81,10 +50,7 @@ export type Retargeted = { name: string; frames: number; fps: number; bones: str
 async function main() {
   const [bodyPath, outDir, ...fbxs] = process.argv.slice(2);
   mkdirSync(outDir, { recursive: true });
-  const gl = new GLTFLoader();
-  gl.setMeshoptDecoder(MeshoptDecoder);
-  const body = (await gl.parseAsync(withoutTextures(new Uint8Array(gunzipSync(readFileSync(bodyPath)))), "")).scene;
-  body.updateMatrixWorld(true);
+  const body = herBones(bodyPath);
   const tBones = new Map<string, THREE.Object3D>();
   body.traverse((o) => {
     if ((o as THREE.Bone).isBone) tBones.set(o.name, o);

@@ -3,7 +3,7 @@
  * both. Run with `npx tsx tests/split-sentence.test.ts`.
  */
 import { LINES_MAX, readLines, readSentence, type Said } from "../src/split/sentence";
-import { CURRENCIES } from "../src/tools/money";
+import { isKnown } from "../src/split/currencies";
 import { SENTENCE_SAYS } from "../src/split/words";
 import { rng } from "./split/ledgers";
 import { chinese, mixed, english } from "./split/sentences";
@@ -106,6 +106,14 @@ reads("S$20 hawker", { amount: "20", currency: "SGD", note: "hawker" });
 reads("A$30 brunch", { amount: "30", currency: "AUD", note: "brunch" });
 reads("JP¥1500 ramen", { amount: "1500", currency: "JPY", note: "ramen" });
 reads("usd 40 dinner", { amount: "40", currency: "USD", note: "dinner" });
+// the money of the places people go; a word that is only a code as well is left a word
+reads("按摩 600 泰铢 小王付的", { amount: "600", currency: "THB", payer: "w", note: "按摩" });
+reads("tacos 250 mexican pesos", { amount: "250", currency: "MXN", note: "tacos" });
+reads("河粉 八万越南盾", { amount: "80000", currency: "VND", note: "河粉" });
+reads("MX$120 taxi", { amount: "120", currency: "MXN", note: "taxi" });
+reads("雪山火车 85 瑞士法郎", { amount: "85", currency: "CHF", note: "雪山火车" });
+reads("try the pen 12", { amount: "12", note: "try the pen" });
+reads("mop 15", { amount: "15", note: "mop" });
 reads("300 人民币 话费", { amount: "300", currency: "CNY", note: "话费" });
 reads("人民币300 话费", { amount: "300", currency: "CNY", note: "话费" });
 reads("2000 yen sushi", { amount: "2000", currency: "JPY", note: "sushi" });
@@ -215,7 +223,6 @@ reads("Bo(s) 10", { amount: "10", note: "Bo(s)" }, [{ id: "x", name: "Bo(s" }], 
     ..."0123456789.,+$¥€£ ,，。、!?:/%-()".split(""),
     "晚饭", "Uber", "lunch", "的", "了", "我们", "and", "with",
   ];
-  const codes = new Set<string>(CURRENCIES.map((c) => c.code));
   const amountShape = /^(0|[1-9]\d*)(\.\d{1,2})?(\+(0|[1-9]\d*)(\.\d{1,2})?)*$/;
   let bad = "";
   let ms = 0;
@@ -233,7 +240,7 @@ reads("Bo(s) 10", { amount: "10", note: "Bo(s)" }, [{ id: "x", name: "Bo(s" }], 
     if (s.amount !== undefined && (!amountShape.test(s.amount) || !/[1-9]/.test(s.amount))) bad = `${JSON.stringify(text)}: amount ${s.amount}`;
     else if (s.payer !== undefined && !all.includes(s.payer)) bad = `${JSON.stringify(text)}: payer ${s.payer}`;
     else if (s.among !== undefined && (!s.among.length || new Set(s.among).size !== s.among.length || s.among.some((id) => !all.includes(id)) || s.among.join() !== all.filter((id) => s.among!.includes(id)).join())) bad = `${JSON.stringify(text)}: among ${s.among}`;
-    else if (s.currency !== undefined && !codes.has(s.currency)) bad = `${JSON.stringify(text)}: currency ${s.currency}`;
+    else if (s.currency !== undefined && !isKnown(s.currency)) bad = `${JSON.stringify(text)}: currency ${s.currency}`;
     else if (s.daysAgo !== undefined && !(Number.isInteger(s.daysAgo) && s.daysAgo >= 0 && s.daysAgo <= 7)) bad = `${JSON.stringify(text)}: daysAgo ${s.daysAgo}`;
     else if (s.note !== undefined && (s.note !== s.note.trim() || !s.note)) bad = `${JSON.stringify(text)}: note ${JSON.stringify(s.note)}`;
   }

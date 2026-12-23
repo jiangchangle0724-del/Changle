@@ -36,6 +36,8 @@ export function ArenaFallback(props: {
   receivedAt: number;
   /** this phone's round trip to the room: its own body is drawn that much further on (predict.ts) */
   lead?: number;
+  /** up to when the latest frame had heard this phone's stick (clock.ts; missing: receivedAt) */
+  heardAt?: number;
   /** a frame between two of the room's steps (GameView.off) */
   off?: number;
   /** this phone's latest punch, and when it last blended in: seen at once (moves.ts) */
@@ -67,6 +69,7 @@ export function ArenaFallback(props: {
   const speedRef = useRef(props.maxSpeed);
   const driftRef = useRef(props.drift);
   const receivedAtRef = useRef(props.receivedAt);
+  const heardAtRef = useRef(props.heardAt ?? props.receivedAt);
   const visuals = useRef<VisualAvatar[]>([]);
   const [shaking, setShaking] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
@@ -90,6 +93,7 @@ export function ArenaFallback(props: {
   speedRef.current = props.maxSpeed;
   driftRef.current = props.drift;
   receivedAtRef.current = props.receivedAt;
+  heardAtRef.current = props.heardAt ?? props.receivedAt;
 
   useEffect(() => {
     let frame = 0;
@@ -122,7 +126,7 @@ export function ArenaFallback(props: {
         const node = avatarNodes.current[index];
         if (!node) continue;
         // (a passer-by walking off at a round's end goes on past the floor's sides, out of the picture)
-        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current), offRef.current, avatar.me ? { bodies: snapshot, me: index } : undefined);
+        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, avatar.me ? heardAtRef.current : receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current), offRef.current, avatar.me ? { bodies: snapshot, me: index } : undefined);
         const visual = visuals.current[index] ?? (visuals.current[index] = { x: on.x, y: on.y });
         if (snap) {
           visual.x = on.x;
