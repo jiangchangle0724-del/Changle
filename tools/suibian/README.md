@@ -63,7 +63,8 @@ How a table goes:
    nobody opens a table without signing in (`doorShut`, `src/server/who.ts`). A friend's link never asks.
    **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
    restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
-   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
+   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, saying what was understood
+   (♡ 自助烤肉, 📍 列治文, 🕐 周六 18:30; each goes to its capsule over the list when that comes), and the first round is
    skipped (`RoomView.direct`). Back is the line, still there to change; the next one is asked at the same table
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
