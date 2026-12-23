@@ -56,9 +56,10 @@ jobs:
 
   finger:
     needs: build
-    # (not an Intel one: with no graphics chip a page like this takes minutes to draw)
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # (an Intel one: slow, with no graphics chip, but there to be had. On 2026-12-22 none of the others came for half an
+    # hour, and GitHub gave the job up)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:

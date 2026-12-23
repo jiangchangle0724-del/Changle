@@ -40,6 +40,8 @@ xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -ar
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
 for i in $(seq 1 300); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/split/api/nothing)" = 404 ] && break; sleep 1; done; stamp "the server is up"
+# (Safari's first start takes minutes on a slow Mac, its own welcome with it: on a picture, before anybody waits for a page)
+xcrun simctl openurl "$ID" http://127.0.0.1:4173/apple-touch-icon.png
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
 
 LINK=$(node "$HERE/ledger.mjs" http://127.0.0.1:4173) || { tail -20 "$OUT/server.log"; exit 1; }

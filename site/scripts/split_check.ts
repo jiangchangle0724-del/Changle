@@ -57,6 +57,10 @@
  *   npx tsx scripts/split_check.ts own      nobody signed in: a ledger started, shared, locked by its owner; everything
  *                                           the phone kept wiped (as Safari does after a week away) and back again,
  *                                           a friend's phone too; signed in at last, all of it the account's
+ *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
+ *                                           recorded from there and taken back, several at once, 改一改, another
+ *                                           currency, shut in one step, Enter on a phone and on a computer, and over
+ *                                           a small phone's keyboard
  *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
  *                                           each a face in sight; one taken; your own behind your face; the next ledger
  *                                           offers everyone from the last one in a tap, and each of them
@@ -5007,19 +5011,20 @@ async function sayingIt() {
   const three = await rows();
   ok(three.length === 3 && three[0].startsWith("酒店 阿甲付 · 3 人平分") && three[1].startsWith("超市 你付") && three[2].startsWith("加油 昨天 · 阿乙付"), `a line each: ${three.join(" | ")}`);
   const said = await notes();
-  ok(said.length === 2 && said[0] === t("saySumRight", { sum: "$630.60" }) && said[1] === t("sayUnread", { what: "周末账单" }), `and under them: ${said.join(" ")}`);
-  ok((await save.innerText()).trim() === t("sayDoneMany", { n: 3 }) && !(await edit.count()), `the button says how many: ${(await save.innerText()).trim()}`);
+  ok(said.length === 2 && said[0] === say("zh", "saySumRight", { sum: "$630.60" }) && said[1] === say("zh", "sayUnread", { what: "周末账单" }), `and under them: ${said.join(" ")}`);
+  ok((await save.innerText()).trim() === say("zh", "sayDoneMany", { n: 3 }) && !(await edit.count()), `the button says how many: ${(await save.innerText()).trim()}`);
   await pa.waitForTimeout(400);
   await pa.screenshot({ path: join(out, "say-several-zh-390x664.png") });
   found = await tidy();
   ok(!found.length, `several rows: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
-  await field.fill("酒店 420 阿甲\n超市 138.6 我\n合计 600");
-  ok((await notes()).join() === t("saySumOff", { sum: "$558.60", total: "$600.00" }), `a list that doesn't add up says so: ${(await notes()).join()}`);
+  await field.fill("酒店 100 阿甲\n超市 50 我\n合计 600");
+  ok((await notes()).join() === say("zh", "saySumOff", { sum: "$150.00", total: "$600.00" }), `a list that doesn't add up says so: ${(await notes()).join()}`);
   await save.click();
   await pa.locator("#split-list .split-row", { hasText: "超市" }).waitFor();
   ok((await onLedger()) && (await listed()).length === 2, "both recorded at once");
-  const [first, second] = (await pa.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.entries.concat(JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.map((w) => w.change.expense)).slice(-2)`)) as { rot: number; at: number }[];
-  ok(!!first && !!second && second.rot !== first.rot && second.at > first.at, "each with its own turn for the odd cents, in the order they were said");
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.length === 0`);
+  const [first, second] = (await keptBy(pa)).held[0].server.entries.slice(-2) as { rot: number; at: number }[];
+  ok(second.rot === first.rot + 1 && second.at > first.at, `each with its own turn for the odd cents, in the order they were said (${first.rot}, ${second.rot})`);
   await pa.getByRole("button", { name: t("undo"), exact: true }).click();
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
   ok(true, "and taken back at once");
@@ -5098,42 +5103,31 @@ async function sayingIt() {
   await a.close();
 
   // on a computer Enter records it, and Shift with it starts the next line
-  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-CA", reducedMotion: "reduce", serviceWorkers: "block" });
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "zh-CN", reducedMotion: "reduce", serviceWorkers: "block" });
   await rooms(c);
   const pc = await open(c, true);
-  await pc.getByRole("button", { name: say("en", "start"), exact: true }).first().click();
-  await pc.getByRole("dialog").getByRole("textbox").first().fill("Cabin");
-  if (await pc.getByLabel(say("en", "yourName"), { exact: true }).count()) await pc.getByLabel(say("en", "yourName"), { exact: true }).fill("Steve");
-  await pc.getByLabel(say("en", "whoIn"), { exact: true }).fill("Mia, Dave");
-  await pc.getByLabel(say("en", "whoIn"), { exact: true }).press("Enter");
-  await pc.getByRole("dialog").getByRole("button", { name: say("en", "startIt"), exact: true }).click();
-  await pc.locator("dialog[open]").waitFor();
-  await pc.keyboard.press("Escape");
-  await closed(pc);
+  await start(pc, "电脑", ["阿甲"]);
   await pc.locator(".split-dock-way").nth(1).click();
   const line = pc.getByRole("dialog").locator("textarea");
-  await line.pressSequentially("dinner 186, Mia paid", { delay: 5 });
+  await line.pressSequentially("晚饭 186 阿甲付", { delay: 5 });
   await line.press("Shift+Enter");
-  await line.pressSequentially("taxi 24 me", { delay: 5 });
-  ok((await pc.getByRole("dialog").locator(".split-say-rows > li").count()) === 2, "in English, on a computer: Shift+Enter starts the next line");
+  await line.pressSequentially("打车 24 我付", { delay: 5 });
+  ok((await pc.getByRole("dialog").locator(".split-say-rows > li").count()) === 2, "on a computer Shift+Enter starts the next line");
   await line.press("Enter");
   await closed(pc);
   const both = flat(await pc.locator("#split-list .split-rows .split-row").allInnerTexts());
-  ok(both.length === 2 && both[0].startsWith("taxi You paid") && both[1].startsWith("dinner Mia paid"), `Enter records them: ${both.join(" | ")}`);
+  ok(both.length === 2 && both[0].startsWith("打车 你付") && both[1].startsWith("晚饭 阿甲付"), `and Enter records them: ${both.join(" | ")}`);
   await c.close();
 
   // English at 320: the rows and what is under them inside the phone
-  const e = await phone(320, 568, "en");
+  const e = await phone(320, 568, "zh");
   const pe = await open(e, true);
-  await pe.getByRole("button", { name: say("en", "start"), exact: true }).first().click();
-  await pe.getByRole("dialog").getByRole("textbox").first().fill("Weekend");
-  if (await pe.getByLabel(say("en", "yourName"), { exact: true }).count()) await pe.getByLabel(say("en", "yourName"), { exact: true }).fill("Steve");
-  await pe.getByLabel(say("en", "whoIn"), { exact: true }).fill("Wilhelmina, Dave");
-  await pe.getByLabel(say("en", "whoIn"), { exact: true }).press("Enter");
-  await pe.getByRole("dialog").getByRole("button", { name: say("en", "startIt"), exact: true }).click();
-  await pe.locator("dialog[open]").waitFor();
-  await pe.keyboard.press("Escape");
-  await closed(pe);
+  await start(pe, "Weekend", ["Wilhelmina", "Dave"]);
+  await pe.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pe.reload();
   await pe.locator(".split-dock-way").nth(1).click();
   await pe.getByRole("dialog").locator("textarea").fill("Weekend\ncabin 1420.50 Wilhelmina\nTotal 1500");
   await pe.waitForTimeout(400);

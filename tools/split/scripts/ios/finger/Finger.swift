@@ -46,7 +46,7 @@ final class Finger: XCTestCase {
       safari.launch()
       safari.open(address)
       // (and whatever comes in with the page has settled)
-      if thing().waitForExistence(timeout: 90) { sleep(3); return }
+      if thing().waitForExistence(timeout: 180) { sleep(3); return }
       picture("didn't open")
       safari.terminate()
     }
@@ -60,25 +60,30 @@ final class Finger: XCTestCase {
   /// Whatever on the page is called this (a tab, a line of text), or has it in its name.
   func called(_ words: String) -> XCUIElement { page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", words)).firstMatch }
   func saying(_ words: String) -> XCUIElement { page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-  func button(_ words: String) -> XCUIElement { page.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-  func field(_ words: String) -> XCUIElement { page.textFields.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-  /// The × a finger can reach: the page behind an open sheet has one of its own.
-  func close() {
-    page.buttons.matching(NSPredicate(format: "label == %@", "关闭")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
-    sleep(3)
+  /// (one that can be on or off, `aria-pressed`, is a switch to the iPhone)
+  func button(_ words: String) -> XCUIElement {
+    let kinds = [XCUIElement.ElementType.button, .switch].map { "elementType == \($0.rawValue)" }.joined(separator: " OR ")
+    return page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND (\(kinds))", words)).firstMatch
   }
+  func field(_ words: String) -> XCUIElement { page.textFields.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
   func text(_ field: XCUIElement) -> String { field.exists ? (field.value as? String ?? "–") : "not there" }
+  /// The keyboard, once it's up. (The first one after the phone was started takes a slow Mac more than a minute.)
+  func keysUp(_ most: TimeInterval = 150) -> Bool {
+    let up = keys.waitForExistence(timeout: most)
+    sleep(2)
+    return up
+  }
   /// Tapped, and the phone's keyboard up for it.
   func type(in field: XCUIElement, _ words: String) {
     field.tap()
-    sleep(2)
+    _ = keysUp()
     safari.typeText(words)
-    sleep(1)
+    sleep(2)
   }
 
   // ---------- the one who starts it ----------
 
-  func testStart() throws {
+  func test1Start() throws {
     let start = page.buttons["开一个账本"].firstMatch
     try open(URL(string: site)!, until: start)
     look("1 the first page", [("start a ledger", start), ("the example", button("先看看示例")), ("sign in", button("登录找回账本"))])
@@ -211,7 +216,7 @@ final class Finger: XCTestCase {
 
   // ---------- a friend who was sent the link ----------
 
-  func testFriend() throws {
+  func test2Friend() throws {
     let who = saying("你是哪一位")
     try open(invitation, until: who)
     let me = button("小北")
@@ -226,8 +231,8 @@ final class Finger: XCTestCase {
 
     // the search field gets the keyboard in the tap that opens it
     button("搜索账目").tap()
-    sleep(3)
-    say("3 search", "the keyboard", keys.exists ? "up" : "not up", keys.exists)
+    let searching = keysUp(60)
+    say("3 search", "the keyboard comes with the tap", searching ? "up" : "not up", searching)
     if keys.exists { safari.typeText("超市") }
     sleep(2)
     picture("3 search")
@@ -237,23 +242,27 @@ final class Finger: XCTestCase {
     if clear.exists { clear.tap(); sleep(2) }
     look("3 search put away", [("record", record), ("settle", settle)])
 
-    // a sentence, on the phone's keyboard
+    // 一句话: the keyboard comes with the tap, the row it will be stands over the button, and it is recorded from there
     button("一句话").tap()
     let sentence = page.textViews.firstMatch
     XCTAssert(sentence.waitForExistence(timeout: 15))
-    sleep(3)
+    let spoken = keysUp(60)
+    say("4 a sentence, as it opens", "the keyboard comes with the tap", spoken ? "up" : "not up", spoken)
     look("4 a sentence, as it opens", [("the field", sentence)])
-    if !keys.exists { sentence.tap(); sleep(2) }
+    if !spoken { sentence.tap(); _ = keysUp() }
     safari.typeText("晚饭 186 小李付的")
     sleep(3)
-    let fill = page.buttons["填上"].firstMatch
-    look("5 a sentence, typed", [("the field", sentence), ("fill it in", fill)])
-    fill.tap()
+    let done = page.buttons["记好了"].firstMatch
+    look("5 a sentence, typed", [("the field", sentence), ("the row", saying("186.00")), ("edit it", button("改一改")), ("record it", done)])
+    safari.typeText("\n打车 24 我付的")
     sleep(3)
-    say("6 filled in", "the keyboard", keys.exists ? "still up" : "away", !keys.exists)
-    look("6 filled in", [("save", page.buttons["记好了"].firstMatch), ("details", button("详情"))])
-    close()
-    look("7 the sentence put away", [("record", record), ("settle", settle)])
+    let both = page.buttons["记好 2 笔"].firstMatch
+    look("6 another line", [("the field", sentence), ("record both", both)])
+    both.tap()
+    sleep(4)
+    say("7 both recorded", "the keyboard", keys.exists ? "still up" : "away", !keys.exists)
+    say("7 both recorded", "their rows", "\(button("打车").exists), \(button("晚饭").exists)", button("打车").exists && button("晚饭").exists)
+    look("7 both recorded", [("record", record), ("settle", settle), ("take it back", button("撤销"))])
 
     // settling up: the amount pushed across to whoever is owed
     settle.tap()
