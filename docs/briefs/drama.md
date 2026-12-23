@@ -31,7 +31,9 @@
 | #2038 客厅日报 | 每演完一幕就上头版：报纸转着飞出来，标题按真发生的事写，照片是当事人穿着戏服（落网的打黑条），报童念标题。大屏上有人扔番茄就把报纸砸飞 |
 | #2057 头版整张 | 点报纸看整版（3 比 4 的图，带二维码，能存能发）；划一下或点翘起来的角收起来；谢幕有「今晚的头版」一叠；大屏片尾字幕里夹剪报，最后海报和头版轮着放；单机结束页接上「下一道」。游戏卡的三张画和分享图换成游戏自己的舞台（`scripts/art/drama_how.py` 画的） |
 | #2099 一眼看完、台词补齐 | 演到一半不用往下滑了：台词卡长了就往上爬、盖住舞台的脚，还不够字再小一号（`oneLook.ts`）。以前演员自己手机上有一半台词的「问谁」压在按钮底下，iPhone SE 上几乎全压着；现在五种手机、中英文 1516 句一句都不压。全年龄的 92 个剧本全有台词了（新写 35 个） |
-| 辣的也有台词 | 剩下 37 个辣的剧本全写了台词（第三本 `dramaScripts3.ts`），155 个剧本个个能照着念。以前选了辣的新手桌翻来覆去就那几出，因为只有它们有台词。狗血归狗血，不写露骨的：出轨、前任、豪门遗产、报销单 |
+| #2131 辣的也有台词 | 剩下 37 个辣的剧本全写了台词（第三本 `dramaScripts3.ts`），155 个剧本个个能照着念。以前选了辣的新手桌翻来覆去就那几出，因为只有它们有台词。狗血归狗血，不写露骨的：出轨、前任、豪门遗产、报销单 |
+| #2155 旁白是录好的 | 以前是浏览器自带的声音：在 iPhone 上一开口就把音乐停掉，安卓微信里根本没有。现在有自己的旁白，中英文各录了一整套：报第几幕、讲剧情、「开演」、反转、投票怎么投、真相、颁奖，还有喊号外的报童。155 个剧本和 48 段名场面的开场白和反转全录了，音乐会让路。新手不看屏幕也知道下一步干什么 |
+| #2161 老剧本改短 | 最早那批和八个人群的 47 个剧本，台词整出重写：短一截，包袱也更密。全书一句台词的中位数从中文 27 个字、英文 83 个字母，减到 24 和 74；最长的十分之一从 36 和 103 减到 30 和 94。英文里的 Mum 统一成 Mom。舞台左上角「找出谁」那颗按钮只占一行，英文不再盖住人脸 |
 
 ### 一晚上怎么走
 
@@ -48,6 +50,7 @@
   - 谢幕：谁拿什么奖、谁穿什么来、名次 `awards.ts`（纯计算，测试查），台上的鞠躬（`Opening`）、颁奖和合影 `Gala.tsx`（手机和大屏共用，样式 `gala.css`），手机上的整段 `ceremony.tsx`，大屏的 `TvCeremony.tsx`，战报 `poster.ts`
   - 客厅日报（揭晓时才下载，`press.tsx` 管几时出）：写什么 `frontPage.ts`（纯函数，每块屏幕算出来一样），所有的字 `data/dramaPaper.ts`，台上那张 `Paper.tsx`（样式 `paper.css`）；
     整版 `bigPage.ts` 说有什么、`pagePicture.ts` 在画布上画；谢幕时今晚的几张 `nightPapers.ts`、`Papers.tsx`。能存能发的图都从 `PictureSheet.tsx` 出来（战报也是）
+  - 旁白：什么时候说什么 `narrator.ts`，怎么放（一个接一个、音乐让路、没录到的才用浏览器的声音）`voice.ts`；旁白自己的词 `data/dramaVoiceWords.ts`，每句在录音里的位置 `data/dramaVoice.ts`（机器写的，别手改），录音 `public/sounds/drama/{zh,en}/`（一个剧本一个文件，发到哪一出才下载哪一出，80 KB 上下）
   - 剧本的台词和引导 `book.ts` 进桌以后才下载
 - 内容 `site/src/data/`：剧本 `drama.ts`（155 个，全有台词）加 `dramaCasts`、`dramaGroups`、`dramaHot`；台词 `dramaScripts.ts`、第二本 `dramaScripts2.ts`、第三本（辣的）`dramaScripts3.ts`；引导 `dramaGuide*.ts`；名场面 `dramaClassics.ts`；朗读 `dramaReadings*.ts`；戏服和背景的名字 `dramaSets.ts`
   - **画面只许从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿东西**，不碰上面几个大文件，不然每部联机的手机又要多下载 280 KB（`tests/drama-stage.test.ts` 顺着 import 查）
@@ -70,6 +73,8 @@
 - 谢幕时手机上只有「直接看结果」，颁完奖才问谁上台、再演三幕，免得主人手滑把颁奖切掉。
 - 全桌打平不颁奖（最佳演员除外）；三个人以上打平也不颁，两个人可以并列。
 - 报纸只笑演技，不笑长相、年纪、口音；笑话轮完一遍之前不重样（规则给每张报纸编号，`result.paper`）；罚酒的章等标题念完再盖（`STAMP_AFTER`）。
+- 旁白不念任何人的名字（录好的念不了）：念到「获奖的是」就停，鼓一响、灯一照，全屋的人自己喊。
+- **改了剧本的开场白或者反转，要重录那一句**，不然 `drama-stage.test.ts` 不过：`scripts/drama_voice.py`（免费，在电脑上跑，声音是开源的 Kokoro；怎么装写在文件开头）。没录的那句会退回浏览器的声音，不会没声。
 - 战报上只画木偶的脸，不放任何人的照片：战报是要发出去的。
 - 名场面的角色穿一般的戏服，不画认得出的影视人物。
 - 给 iPhone 写动画：同一个东西上不能同时有 `filter` 和 `transform` 两个动画（会崩）；藏秘密不能只靠 `backface-visibility`（会反着露出来），
@@ -79,7 +84,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句在五种手机上量一遍，三分钟）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句在五种手机上量一遍，三分钟）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，
@@ -89,10 +94,9 @@
 ### 还剩什么
 
 1. Steve：真手机加电视玩一晚；用站长账号试一次现编一出（最好一部手机中文一部英文）；要不要换 Sonnet 5.6。
-2. 第一本里各族群和最早那批台词偏长（中文一句 34 到 38 个字、英文 95 个字母上下，后来写的是 23 到 27、76 到 83）。都看得完、念得完，改短更好演：照第二、第三本的写法改，一次一个剧本，改完跑 `drama_lines_check.py`。
-3. 单机开场还是要下载整个剧本库（459 KB）：规则在手机上跑，发牌要用。想再快，把剧本库改成按「开演」时才下载。
-4. 李云龙、二营长这类名场面角色还没有自己的一般戏服（现在穿便装）。
-5. 旁白是浏览器自带的声音，好不好听看手机；以后可以换成事先生成的配音。
+2. 单机开场还是要下载整个剧本库（459 KB）：规则在手机上跑，发牌要用。想再快，把剧本库改成按「开演」时才下载。
+3. 李云龙、二营长这类名场面角色还没有自己的一般戏服（现在穿便装）。
+4. 旁白是用电脑一句句核对过的，**没有人从头听过**；玩的时候听到念错的字，记下是哪一出，重录那一句就行。
 
 ### 交给别的对话（新的）
 

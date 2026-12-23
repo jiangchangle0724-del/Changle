@@ -299,6 +299,7 @@ h1[tabindex="-1"]:focus {
 }
 /* under a group buy's page and a shop's: the way in for other merchants */
 .foot-link {
+  text-align: center;
   align-self: center;
   margin-top: calc(-1 * var(--space-3));
   font-size: var(--text-xs);
@@ -2450,7 +2451,44 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding-top: var(--space-1);
+  margin: 0;
+}
+/* somebody at a place people come to (BoardParts.tsx): who it is and their number, whether they've been before,
+   and what the shop knows about them, on a slip of its own (CustomerNote.tsx) */
+.person {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.person > .who-card,
+.known {
+  width: 100%;
+}
+/* a name in a list, the shop's tags for them after it */
+.name-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+.known {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--type-tool) 10%, var(--color-sheet));
+}
+.known-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+.known .link-btn {
+  flex: none;
+  min-width: var(--tap);
 }
 .who-mark {
   flex-shrink: 0;
@@ -2931,6 +2969,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .order-copied,
 .review-saved {
   animation: fade var(--dur-enter) var(--ease-out);
+}
+.review-saved .review {
+  padding: 0;
 }
 /* (that it keeps itself up to date, over the words it keeps) */
 .receipt-head .live {
@@ -4885,13 +4926,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  margin: 0;
+  /* (the first star starts where the words over it do, not its tap's edge) */
+  margin: 0 0 0 calc(var(--space-2) * -1);
   padding: 0;
   border: 0;
-}
-.star-picks legend {
-  width: 100%;
-  margin-bottom: var(--space-1);
 }
 .star-pick {
   position: relative;
@@ -4906,6 +4944,15 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .star-pick:active {
   transform: scale(0.9);
 }
+/* picked: lit up, with an edge that shows on white */
+.star-pick[data-lit] svg {
+  fill: var(--gel-amber);
+}
+/* (so many stars, said) */
+.star-said {
+  margin-left: var(--space-2);
+  font-weight: 700;
+}
 .star-pick input {
   position: absolute;
   inset: 0;
@@ -4913,9 +4960,16 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .star-pick input:checked + svg,
+  /* one after another, as far as the one picked */
+  .star-pick[data-lit] svg {
+    animation: beat var(--dur-emphasis) var(--ease-pop) calc((var(--n) - 1) * var(--dur-exit) / 4) backwards;
+  }
   .invite-earned svg {
     animation: beat var(--dur-emphasis) var(--ease-pop);
+  }
+  .star-said,
+  .review-more {
+    animation: rise var(--dur-enter) var(--ease-out);
   }
 }
 .star-pick:has(input:focus-visible) {
@@ -5299,6 +5353,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-shrink: 0;
   margin-left: auto;
   color: var(--color-text-3);
+}
+.me-past .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .me-past .me-order-logo {
   align-self: flex-start;
@@ -10190,7 +10248,11 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .eve-bill dd {
   margin: 0;
 }
-.eve-bill > :last-child {
+.eve-bill > .eve-rate {
+  align-items: center;
+  color: var(--color-text-2);
+}
+.eve-bill > .eve-total {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line-soft);
   font-size: var(--text-lg);

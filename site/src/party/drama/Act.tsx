@@ -63,7 +63,8 @@ export function useTalking(v: DramaView, c: LiveCue | null, now: () => number): 
 /** What the room is watching for, in a few words. */
 function huntOf(v: DramaView): T {
   if (v.options) return { zh: "TA 藏着哪个秘密？", en: "What are they hiding?" };
-  if (v.scene) return { zh: `找出「${v.scene.culprit.zh}」`, en: `Find ${v.scene.culprit.en.replace(/^The /, "the ")}` };
+  // (「The one who took it」 asks its own question, and is short enough for the corner)
+  if (v.scene) return { zh: `找出「${v.scene.culprit.zh}」`, en: /^The one who /.test(v.scene.culprit.en) ? `${v.scene.culprit.en.replace(/^The one who /, "Who ")}?` : `Find ${v.scene.culprit.en.replace(/^The /, "the ")}` };
   if (v.classic) return v.classic.title;
   if (v.read) return readKind(v.read.kind)?.name ?? v.read.title;
   return { zh: "同一句台词，两种演法", en: "Same line, two ways" };
@@ -83,7 +84,7 @@ export function StageBill({ v, credit, nameOf, face }: { v: DramaView; credit?: 
       <button type="button" className="dm-stage-bill" onClick={() => setOpen(true)}>
         <span>
           <ScrollText size={14} strokeWidth={2.4} aria-hidden="true" />
-          {zh ? hunt.zh : hunt.en}
+          <span className="dm-stage-hunt">{zh ? hunt.zh : hunt.en}</span>
         </span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={zh ? "这一幕在演什么" : "What's going on"} gel="var(--gel-honey)">

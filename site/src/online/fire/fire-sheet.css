@@ -63,6 +63,18 @@
   width: 88px;
   height: 88px;
 }
+/* 谁过生日？: the cake stays lit, the rest step back, and the people are what there is to tap */
+.fire-say[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.fire-pick[data-ask] .fire-say:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+.fire-pick[data-ask] .fire-who button {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
 /* one over: the last lies across both columns */
 .fire-say:last-child:nth-child(odd) {
   grid-column: 1 / -1;
@@ -82,9 +94,18 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .fire-say {
-    transition: transform var(--dur-exit) var(--ease-out);
+    transition: transform var(--dur-exit) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+  }
+  .fire-pick[data-ask] .fire-who button {
+    animation: fire-who-me var(--dur-emphasis) var(--ease-pop) backwards;
   }
   .fire-say:active {
     transform: scale(0.96);
+  }
+}
+/* (is it me?) */
+@keyframes fire-who-me {
+  from {
+    transform: translateY(18%) scale(0.86);
   }
 }

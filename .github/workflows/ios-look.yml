@@ -57,8 +57,10 @@ jobs:
 
   look:
     needs: build
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # (not macos-latest: everybody asks for that one, and on 2026-12-22 half of the jobs waited an hour and were
+    # given up. This image has a queue of its own, and the newest iPhone: it came within two minutes)
+    runs-on: xcode-27
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: site

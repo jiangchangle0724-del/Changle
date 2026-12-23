@@ -468,6 +468,25 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
   const next = store ? available.offers.get(store.id)?.slot : null;
 
+  /** It has goods to sell now: what buyers say comes after them. A place that's only booked, or only makes to order, says it right after that. */
+  const sells = !!page.store?.goods.length || page.offers.length > 0;
+  /** what buyers say: the latest, and the way to the rest */
+  const reviews = page.reviews.count > 0 && (
+    <section class="shop-part" id="reviews">
+      <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
+      {shop.demo && <p class="hint">{t("reviewsDemo")}</p>}
+      <ul class={page.reviews.latest.length > 1 ? "reviews reviews-row" : "reviews"} data-scroll-row="reviews">
+        {page.reviews.latest.map((review) => (
+          <ReviewItem key={`${review.at}:${review.name}`} review={review} />
+        ))}
+      </ul>
+      {page.reviews.count > page.reviews.latest.length && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => setReviewing(true)}>
+          {t("reviewsAll", { n: page.reviews.count })}
+        </button>
+      )}
+    </section>
+  );
   return (
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
@@ -576,26 +595,13 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
       {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
-      {page.custom && <CustomCard slug={slug} plan={page.custom} small={!!page.store?.goods.length || page.offers.length > 0} />}
+      {page.custom && <CustomCard slug={slug} plan={page.custom} small={sells} />}
+
+      {!sells && reviews}
 
       {shown.length ? shown : !page.booking && !page.custom && <p class="hint center">{t("shopNoParts")}</p>}
 
-      {/* what buyers say: the latest, and the way to the rest */}
-      {page.reviews.count > 0 && (
-        <section class="shop-part" id="reviews">
-          <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
-          <ul class={page.reviews.latest.length > 1 ? "reviews reviews-row" : "reviews"} data-scroll-row="reviews">
-            {page.reviews.latest.map((review) => (
-              <ReviewItem key={`${review.at}:${review.name}`} review={review} />
-            ))}
-          </ul>
-          {page.reviews.count > page.reviews.latest.length && (
-            <button type="button" class="btn btn-quiet btn-block" onClick={() => setReviewing(true)}>
-              {t("reviewsAll", { n: page.reviews.count })}
-            </button>
-          )}
-        </section>
-      )}
+      {sells && reviews}
 
       {past.length > 0 && (
         <section class="shop-part">
