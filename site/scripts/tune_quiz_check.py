@@ -678,9 +678,10 @@ def start_tune(host, everyone):
     if (view(host) or {}).get("id") != "tune":
         host.locator(".lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune")).first.click()
         host.locator(".dish-do .btn-primary").click()
-        # (the table turns to it, and only then can it be started)
-        until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text=re.compile("猜歌名|Name That Tune")).count(), 8000)
-        host.locator(".lobby-actions .btn-primary:not([disabled])").click()
+        # (up already, the button on its card starts it; if not, that button turns the table to it first)
+        if not until(lambda: host.locator(".shf").count(), 3000):
+            until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text=re.compile("猜歌名|Name That Tune")).count(), 8000)
+            host.locator(".lobby-actions .btn-primary:not([disabled])").click()
     ok(all(until(lambda g=g: (view(g) or {}).get("id") == "tune") for g in everyone), "[table] every phone is in Name That Tune")
     ok(until(lambda: all(g.locator(".shf").count() for g in everyone), 8000) is not None, "[table] and sees the host's crate")
     host.wait_for_timeout(500)
