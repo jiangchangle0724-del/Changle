@@ -20,8 +20,10 @@ const YEAR = "(?:\\s*(?:,|/|\\||-)?\\s*'?(20\\d\\d)(?!\\d|:))?";
 const DAY = "(\\d{1,2})(?!\\d|:|\\.\\d)(?:st|nd|rd|th)?";
 /** Month first ("December 23, 2026", "Jan 16 / 2027"), or the day first ("23 December 2026"). */
 const DATE = new RegExp(`\\b${MONTH}\\s*${DAY}(?!\\s*[ap]\\.?m)${YEAR}|\\b${DAY}\\s+(?:of\\s+)?${MONTH}(?![a-z])${YEAR}`, "gi");
-/** "December 4 - 31, 2026", "Jan 15–17": the second day of the same month, after the first. */
-const DAY_AFTER = new RegExp(`^\\s*(?:-|–|—|to|&|and)\\s*${DAY}(?!\\s*[ap]\\.?m)${YEAR}`, "i");
+/** "December 4 - 31, 2026", "Jan 15–17", "January 2 & 3": the second day of the same month, after the first. */
+const DAY_AFTER = new RegExp(`^\\s*(-|–|—|to|&|and)\\s*${DAY}(?!\\s*[ap]\\.?m)${YEAR}`, "i");
+/** "at 7:00 pm, 9:00 pm and 11:00 pm", "1 & 3 pm": shows one after another, not from one hour to another. */
+const EACH = /(?:[ap]\.?\s?m\.?|\d)\s*(?:,|&|\/|\band\b)\s*(?:and\s+)?\d{1,2}(?::\d\d)?\s*[ap]\.?\s?m\b/i;
 const ISO = /\b(20\d\d)-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/g;
 /** "7pm", "7:30 p.m.", "7", when an hour after it says which half of the day; "19:30"; noon, midnight. */
 const TIME = /\b(\d{1,2})(?:[:.](\d\d))?\s*(a\.?\s?m\b\.?|p\.?\s?m\b\.?)|\b([01]?\d|2[0-3]):([0-5]\d)\b|\b(noon|midnight)\b/gi;
@@ -121,11 +123,19 @@ export function readWhen(words: string, today: string): When | null {
 
   const first = found[0];
   const more = DAY_AFTER.exec(text.slice(first.to));
-  if (more && !first.year && Number(more[1]) > first.day) {
-    const year = more[2] ? Number(more[2]) : null;
-    const last = { month: first.month, day: Number(more[1]), year };
+  if (more && !first.year && Number(more[2]) > first.day) {
+    const last = { month: first.month, day: Number(more[2]), year: more[3] ? Number(more[3]) : null };
     const y = yearOf(last, today);
-    if (real(y, last.month, last.day)) return { start: dayOf(y, first.month, first.day), end: dayOf(y, last.month, last.day), allDay: true };
+    if (real(y, last.month, last.day)) {
+      const [start, end] = [dayOf(y, first.month, first.day), dayOf(y, last.month, last.day)];
+      const after = text.slice(first.to + more[0].length);
+      // "February 18 & 25": two evenings, not eight days; the first of them
+      if (/^(&|and)$/i.test(more[1]) && last.day > first.day + 1) return hours(start, after);
+      // "December 24 - 25, 8:00PM - 12:00AM": one night, past midnight
+      const [from, until] = times(after);
+      if (from && until && until <= "08:00" && end === addDays(start, 1)) return { start: `${start}T${from}`, end: `${end}T${until}`, allDay: false };
+      return { start, end, allDay: true };
+    }
   }
   // "Dec 3 – Jan 4", "December 19, 2026 - December 24, 2026", "Thu Dec 3, 7pm – Sun Dec 6": two dates
   // with nothing but a dash, a weekday and an hour between them
@@ -159,6 +169,6 @@ function hours(day: string, text: string): When {
   const t = times(text);
   if (!t.length) return { start: day, end: null, allDay: true };
   const start = `${day}T${t[0]}`;
-  if (!t[1] || t[1] === t[0]) return { start, end: null, allDay: false };
+  if (!t[1] || t[1] === t[0] || EACH.test(text)) return { start, end: null, allDay: false };
   return { start, end: t[1] > t[0] ? `${day}T${t[1]}` : `${addDays(day, 1)}T${t[1]}`, allDay: false };
 }

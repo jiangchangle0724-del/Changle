@@ -92,7 +92,7 @@ export function readList(html: string, r: Recipe, at: ListAt): NormalizedEvent[]
   let named = 0;
   for (const whole of pieces) {
     const piece = whole.length > PIECE ? whole.slice(0, PIECE) : whole;
-    const title = calm(text(first(r.title, piece)));
+    const title = calm(text(first(r.title, piece)).replace(/[\s:–—-]+$/, ""));
     const found = first(r.link, piece);
     const url = address(found && r.page ? r.page(found) : found, at.url);
     if (!title || !url) continue;

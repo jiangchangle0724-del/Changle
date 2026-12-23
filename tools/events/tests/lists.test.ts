@@ -168,14 +168,28 @@ const READ: Record<string, string[]> = {
     "2027-01-23T18:00 → 2027-01-23T21:00 | UBC Concerto Competition | UBC School of Music · Roy Barnett Recital Hall, 6361 Memorial Road, Vancouver | shows",
     "2027-02-01T12:00 → 2027-02-01T13:00 | UBC Jazz Ensemble | UBC School of Music · Roy Barnett Recital Hall, 6361 Memorial Road, Vancouver | shows",
   ],
-  "cypress-mountain": [
-    "2026-12-31T17:00 → 2026-12-31T20:00 | New Year's Eve | Cypress Mountain · Three Peaks Patio, 6000 Cypress Bowl Road, West Vancouver | outdoors",
-    "2026-12-31T19:00 → 2026-12-31T21:00 | New Year's Eve at Hollyburn Lodge | Cypress Mountain · Hollyburn Lodge, 6000 Cypress Bowl Road, West Vancouver | outdoors",
-    "2027-01-09T17:30 → 2027-01-09T20:30 | Après Afterglow Series | Cypress Mountain · Crazy Raven Bar & Grill, 6000 Cypress Bowl Road, West Vancouver | outdoors",
-  ],
   "grouse-mountain": [
     "2026-11-20 → 2026-12-24 | The Peak of Christmas 2026 | Grouse Mountain, 6400 Nancy Greene Way, North Vancouver | festivals",
     "2026-12-31 | New Year’s Eve at Grouse Mountain | Grouse Mountain, 6400 Nancy Greene Way, North Vancouver | festivals",
+  ],
+  "ubc-theatre": [
+    "2027-03-17 → 2027-04-03 | Twelfth Night | UBC Theatre & Film · Frederic Wood Theatre, 6354 Crescent Road, Vancouver | shows",
+    "2027-04-06 → 2027-04-14 | Orlando | UBC Theatre & Film · Dorothy Somerset Studio, 6354 Crescent Road, Vancouver | shows",
+  ],
+  "ubc-asia": [
+    "2027-04-22 → 2027-04-24 | 6th International Conference on Teaching Persian Language & Literature | UBC Asian Centre · Theatre Room (C300), UBC Robson Square, 1871 West Mall, Vancouver | arts",
+  ],
+  "improv-centre": [
+    "2027-02-18T19:00 | Blockbuster: Musical Edition | The Improv Centre, 1502 Duranleau Street, Vancouver | shows",
+    "2026-12-26T13:00 | Guest Production: Sparks! LIVE! | The Improv Centre, 1502 Duranleau Street, Vancouver | shows",
+    "2026-12-31T19:00 | NYE at TIC | The Improv Centre, 1502 Duranleau Street, Vancouver | shows",
+    "2027-01-26 → 2027-01-31 | THE HEAT International Improv Comedy Festival | The Improv Centre, 1502 Duranleau Street, Vancouver | shows",
+  ],
+  "cathedral": [
+    "2026-12-24T13:00 → 2026-12-24T15:00 | Gospel for the City | Christ Church Cathedral, 690 Burrard Street, Vancouver | shows",
+    "2026-12-24T16:00 → 2026-12-24T17:00 | Carols for the City | Christ Church Cathedral, 690 Burrard Street, Vancouver | shows",
+    "2026-12-24T20:00 → 2026-12-25T00:00 | Christmas for the City | Christ Church Cathedral, 690 Burrard Street, Vancouver | shows",
+    "2027-01-09 | Sanctuary Dungeons & Dragons (D&D) | Christ Church Cathedral, 690 Burrard Street, Vancouver | shows",
   ],
   "vancouver-art-gallery": [
     "2027-01-03 | Gallery Tours | Vancouver Art Gallery · 2nd Floor, 750 Hornby Street, Vancouver | arts",
@@ -197,18 +211,6 @@ const READ: Record<string, string[]> = {
     "2027-01-08T16:00 → 2027-01-08T19:00 | AI Happy Hour at FriendsQuarters #9: Come Out of Hibernation | FriendsQuarters, 116 W Hastings St Unit 200, Vancouver",
     "2027-02-12T16:00 → 2027-02-12T19:00 | AI Happy Hour at FriendsQuarters #10: Leave the Small Talk to the Bots | FriendsQuarters, 116 W Hastings St Unit 200, Vancouver",
     "2027-03-12T16:00 → 2027-03-12T19:00 | AI Happy Hour at FriendsQuarters #11: Mind the Puddles | FriendsQuarters, 116 W Hastings St Unit 200, Vancouver",
-  ],
-  humanitix: [
-    "2027-01-30T19:30 → 2027-01-30T22:00 | Songs, Stories & Smart Remarks with Ryan McMahon | Gallery @ Artech, 336 E 1st Ave, Vancouver",
-    "2027-03-11T19:30 → 2027-03-11T20:45 | Calum Graham – Live at Mel Lehan Hall @ St. James | Vancouver | Mel Lehan Hall @ St. James, 3214 W 10th Ave, Vancouver",
-    "2027-02-06T20:00 → 2027-02-07T00:00 | YVR Yenta: Present A Pal | Brewing August, 1614 W 3rd Ave, Vancouver",
-  ],
-  "dine-out": [
-    "2027-01-19 → 2027-02-04 | A Superflux VIP Experience | 505 Clark Dr, Vancouver BC, Vancouver | food",
-    "2027-01-19 → 2027-02-12 | Bite's & Brew's at Locality | Locality Brewing, Vancouver | food",
-    "2027-01-19 → 2027-02-12 | Buns & Brews | Vancouver Brewery Tours, Vancouver | food",
-    "2027-01-19 → 2027-02-12 | Chinatown Walk, Historic Talk and Dim Sum | Historical Chinatown Tours, Vancouver | food",
-    "2027-01-19 → 2027-02-12 | Chinatown: Dim Sum and then Some | Canadian Craft Tours, Vancouver | food",
   ],
 };
 

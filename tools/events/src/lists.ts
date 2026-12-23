@@ -2,14 +2,14 @@
 // a few lines that say where in the page an event's name, day and place are. Added 23 December 2026
 // (Steve: "你去看看还有没有什么渠道的活动没有被捕捉进来。我需要更多的活动"), from a look at about 320
 // sites round Vancouver: the suburbs' libraries and cities, stages, galleries, a mall. Each one's
-// robots.txt lets a program read the page; which sites were left out, and why, is in
-// docs/briefs/events.md. Added the same way: one entry here, one saved page in tests/fixtures/lists/.
+// robots.txt lets a program read the page, and its terms of use, where it has any, don't say no (they
+// do at Cypress Mountain's, Humanitix's and Destination Vancouver's, Dine Out's too: left out); all
+// that were left out, and why, are in docs/briefs/events.md. Added the same way: one entry here, one saved page in tests/fixtures/lists/.
 import { here } from "./area";
 import { parseAleTrail } from "./parsers/aletrail";
 import { parseBarker } from "./parsers/barker";
 import { parseCinematheque } from "./parsers/cinematheque";
 import { parseCommunico } from "./parsers/communico";
-import { placeFromText } from "./parsers/ical";
 import { parseJsonLd } from "./parsers/jsonld";
 import { dayOf, readList, type ListAt, type Recipe } from "./parsers/list";
 import { fromVan } from "./time";
@@ -361,6 +361,28 @@ const CINEMAS: SourceDef[] = [
   barker("park-theatre", "The Park Theatre", "https://www.theparktheatre.ca", { name: "The Park Theatre", address: "3440 Cambie Street", city: "Vancouver", postalCode: "V5Z 2W8" }),
 ];
 
+/** A department's own list of events at UBC, all on one design of the university's: the coming ones marked so, among years of past ones. */
+function ubc(id: string, name: string, url: string, home: Place, category: Category): SourceDef {
+  return site({
+    id,
+    name,
+    url,
+    home,
+    category,
+    recipe: {
+      each: "data-date='upcoming-event'",
+      link: /<a class="event-a-tag" href=["']?([^"'\s>]+)/,
+      title: /<h2 class="event-title">([\s\S]*?)<\/h2>/,
+      when: /<div class='event-date'>([\s\S]*?)<\/div>/,
+      where: /<div class='event-location'>(?:<i[^>]*>[^<]*<\/i>)?([\s\S]*?)<\/div>/,
+      label: /<div class="event-type">([^<]*)</,
+      image: /event-item-image"[^>]*src=["']([^"']+)/,
+      not: /\b(online|zoom|webinar|graduate|info(rmation)? session|deadline)\b/i,
+      nothing: /data-date='past-event'/,
+    },
+  });
+}
+
 /** A stage's evening by its name and hour: comedy and drag are shows, music from 9 pm a club night. */
 const nightOf = (title: string, start: string): Category =>
   /\b(comedy|comedians?|improv|stand.?up|drag|burlesque|cabaret|sketch|theatre|podcast)\b/i.test(title) ? "shows" : start.slice(11, 13) >= "21" ? "nightlife" : "concerts";
@@ -574,46 +596,50 @@ const STAGES: SourceDef[] = [
       not: /\b(closed|rehearsals?|private|maintenance|load.?in|set.?up)\b/i,
     },
   }),
+  // UBC's: concerts at the School of Music, its students' and its guests', most of them free; plays at
+  // the Frederic Wood; the Department of Asian Studies' talks, concerts and film nights
+  ubc("ubc-music", "UBC School of Music", "https://music.ubc.ca/events/", { name: "UBC School of Music", address: "6361 Memorial Road", city: "Vancouver", postalCode: "V6T 1Z2" }, "shows"),
+  ubc("ubc-theatre", "UBC Theatre & Film", "https://theatrefilm.ubc.ca/events/event/", { name: "UBC Theatre & Film", address: "6354 Crescent Road", city: "Vancouver", postalCode: "V6T 1Z2" }, "shows"),
+  ubc("ubc-asia", "UBC Asian Studies", "https://asia.ubc.ca/events/event/", { name: "UBC Asian Centre", address: "1871 West Mall", city: "Vancouver", postalCode: "V6T 1Z2" }, "arts"),
   site({
-    // concerts at UBC's School of Music, its students' and its guests', most of them free
-    id: "ubc-music",
-    name: "UBC School of Music",
-    url: "https://music.ubc.ca/events/",
-    home: { name: "UBC School of Music", address: "6361 Memorial Road", city: "Vancouver", postalCode: "V6T 1Z2" },
+    // the Improv Centre on Granville Island: its nights with a date (New Year's Eve, a festival, a guest);
+    // which nights its weekly shows are on is only in a PDF
+    id: "improv-centre",
+    name: "The Improv Centre",
+    url: "https://theimprovcentre.ca/shows/",
+    home: { name: "The Improv Centre", address: "1502 Duranleau Street", city: "Vancouver", postalCode: "V6H 3S4" },
     category: "shows",
     recipe: {
-      each: "data-date='upcoming-event'",
-      link: /<a class="event-a-tag" href=["']?([^"'\s>]+)/,
-      title: /<h2 class="event-title">([\s\S]*?)<\/h2>/,
-      when: /<div class='event-date'>([\s\S]*?)<\/div>/,
-      where: /<div class='event-location'>(?:<i[^>]*>[^<]*<\/i>)?([\s\S]*?)<\/div>/,
-      label: /<div class="event-type">([^<]*)</,
-      image: /event-item-image"[^>]*src=["']([^"']+)/,
-      // (the list keeps the season's past ones too, marked otherwise)
-      nothing: /data-date='past-event'/,
+      each: "<h3>",
+      link: /<a class="elementor-button[^>]*href="([^"]+)"/,
+      title: /^([\s\S]*?)<\/h3>/,
+      when: [/<(?:strong|b)>([\s\S]*?)<\/(?:strong|b)>/],
+      about: /<\/(?:strong|b)>([\s\S]*?)<\/div>/,
+      not: /\b(pass(es)?|prices?|gift)\b/i,
+    },
+  }),
+  site({
+    // Christ Church Cathedral downtown: carols, choirs, concerts (not its Sunday services)
+    id: "cathedral",
+    name: "Christ Church Cathedral",
+    url: "https://www.thecathedral.ca/events",
+    home: { name: "Christ Church Cathedral", address: "690 Burrard Street", city: "Vancouver", postalCode: "V6C 2L1" },
+    category: "shows",
+    recipe: {
+      each: '<div class="relative mb-3 border-bottom pb-3">',
+      link: /<a class="row d-sm-flex" href="([^"]+)"/,
+      title: /<h2[^>]*>([\s\S]*?)<\/h2>/,
+      when: /<\/h2>([\s\S]*?)<div class="mt-auto/,
+      image: /<img [^>]*src="([^"]+)"/,
+      not: /\b(eucharist(ie)?|bible|prayers?|meditation|parish|vestry|compline|confirmation|baptism)\b/i,
+      nothing: /id="events_anchor"/,
     },
   }),
 ];
 
 const MOUNTAINS: SourceDef[] = [
   site({
-    // Cypress: New Year's Eve fireworks, night skiing with a band, snowshoe walks
-    id: "cypress-mountain",
-    name: "Cypress Mountain",
-    url: "https://www.cypressmountain.com/events",
-    home: { name: "Cypress Mountain", address: "6000 Cypress Bowl Road", city: "West Vancouver" },
-    category: "outdoors",
-    recipe: {
-      each: '<div id="event-',
-      link: /href="(\/events\/[^"]+)"/,
-      title: /<h3 class="h4[^"]*">([\s\S]*?)<\/h3>/,
-      when: [/^[0-9a-f-]{36}-(\d{4}-\d\d-\d\d)"/, /fa-clock"[^>]*><\/span><span>([^<]*)</],
-      where: /fa-location-dot"[^>]*><\/span><span>([^<]*)</,
-      about: /<p class="text-base[^"]*">([\s\S]*?)<\/p>/,
-      image: /<img src="([^"]+)"/,
-    },
-  }),
-  site({
+    // (Cypress's terms keep programs off its site)
     id: "grouse-mountain",
     name: "Grouse Mountain",
     url: "https://www.grousemountain.com/events",
@@ -683,36 +709,24 @@ const GALLERIES_AND_STREETS: SourceDef[] = [
   }),
 ];
 
-/** Pages that carry their events' facts for search engines (schema.org), read as they are. */
-function facts(id: string, name: string, url: string, keep: (e: NormalizedEvent) => NormalizedEvent | null = (e) => e): SourceDef {
-  return {
-    id,
-    name,
+const COMMUNITIES: SourceDef[] = [
+  {
+    // BC + AI, Vancouver's AI community: happy hours, talks, hack nights; its page carries their facts
+    // for search engines (schema.org)
+    id: "bc-ai",
+    name: "BC + AI",
     kind: "html",
     tier: 1,
     lang: "en",
-    url,
+    url: "https://bc-ai.ca/events",
     maxParts: 1,
     request() {
       return this.url;
     },
     async parse(raw) {
-      const all = await parseJsonLd(raw, { source: this.id, pageUrl: this.url });
-      return { events: here(all.flatMap((e) => keep(e) ?? [])), more: false };
+      return { events: here(await parseJsonLd(raw, { source: this.id, pageUrl: this.url })), more: false };
     },
-  };
-}
-
-const WITH_FACTS: SourceDef[] = [
-  // Vancouver's AI community's calendar: happy hours, talks, hack nights
-  facts("bc-ai", "BC + AI", "https://bc-ai.ca/events"),
-  // Humanitix's own page of what it sells in Vancouver (its places are one line: "336 E 1st Ave, Vancouver, BC V5T, Canada")
-  facts("humanitix", "Humanitix", "https://humanitix.com/ca/events/ca--bc--vancouver", (e) =>
-    e.place?.address && !e.place.city ? { ...e, place: { ...placeFromText(e.place.address), name: e.place.name, address: e.place.address.split(",")[0] } } : e,
-  ),
-  // Dine Out Vancouver's events (19 January to 12 February 2027): tours, tastings, dinners. The
-  // restaurants' own menus aren't events and aren't on this page.
-  facts("dine-out", "Dine Out Vancouver", "https://www.dineoutvancouver.com/events/", (e) => ({ ...e, category: "food", place: e.place && !e.place.city ? { ...e.place, city: "Vancouver" } : e.place })),
+  },
 ];
 
 /**
@@ -724,4 +738,4 @@ export const DAYS_ONLY_LISTS = [
   ...["hollywood-theatre", "pomo-arts", "amazing-brentwood", "grouse-mountain"],
 ];
 
-export const SITE_LISTS: SourceDef[] = [...LIBRARIES, ...CITIES, ...CINEMAS, ...STAGES, ...MOUNTAINS, ...GALLERIES_AND_STREETS, ...WITH_FACTS];
+export const SITE_LISTS: SourceDef[] = [...LIBRARIES, ...CITIES, ...CINEMAS, ...STAGES, ...MOUNTAINS, ...GALLERIES_AND_STREETS, ...COMMUNITIES];
