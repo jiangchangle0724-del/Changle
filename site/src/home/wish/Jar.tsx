@@ -123,7 +123,9 @@ export const Jar = forwardRef<
     const img = new Image();
     img.decoding = "async";
     img.onload = () => s.glass(img);
-    img.src = `${PICTURES}/front.webp`;
+    // (after the table: clear glass on a table still out of focus looks wrong, and a slow line is the table's first)
+    const front = () => (img.src = `${PICTURES}/front.webp`);
+    scene.current?.decode().then(front, front);
     if (!reduced()) s.listen(typeof DeviceMotionEvent !== "undefined" && !("requestPermission" in DeviceMotionEvent));
     return () => {
       watch.disconnect();
