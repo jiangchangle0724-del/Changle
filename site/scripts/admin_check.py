@@ -148,7 +148,7 @@ def main():
         owner.click(".lobby-actions .btn-primary")
         owner.wait_for_selector(".net-screen:not(.lobby-screen)", timeout=8000)
         owner.wait_for_timeout(500)
-        owner.click(".topbar .topbar-side .icon-btn")
+        owner.click(".topbar .ui-hall")
         owner.wait_for_selector(".sheet :text('回到桌上')", timeout=5000)
         shot(owner, "host-back-sheet")
         owner.click(".sheet button:has-text('回到桌上')")

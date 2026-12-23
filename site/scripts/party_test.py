@@ -684,9 +684,9 @@ def t_superlatives_online(browser):
     nxt = sup_btn(host, "下一个奖")
     ok(until(lambda: nxt.count() == 1 and nxt.is_enabled(), 4000), "the stamp landed: the host can move on")
     # the winner leaves the table during the reveal: still the winner, by name, on the others' phones
-    guests[1].locator(".topbar .icon-btn").first.click()
+    guests[1].locator(".topbar .ui-hall").click()
     guests[1].wait_for_timeout(400)
-    guests[1].get_by_role("button", name="离开这桌").last.click()
+    guests[1].locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: len(room(host)["seats"]) == 3, 6000), "Jay left the table")
     host.wait_for_timeout(500)
     ok(host.locator(".aw-win-name").inner_text() == "Jay" and "?" not in host.locator(".aw-winner").inner_text(), "the stage still names Jay, no question marks")

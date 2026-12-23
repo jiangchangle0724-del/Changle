@@ -5,7 +5,7 @@
  * everything `position: fixed` that far off: WebKit bugs 297779 and 300523, mostly in web apps on the home screen.
  * No style undoes it; the page scrolled by a pixel and back does, as it's measured again.
  * So: whenever typing ends, the page has been scrolled, or the app comes back, look whether it's stuck, and nudge it.
- * Loaded the first time somebody types on an iPhone (main.tsx).
+ * Loaded the first time somebody types on an iPhone (oopsSend.ts, which every page loads once it's painted).
  */
 
 /** what the keyboard comes up for */

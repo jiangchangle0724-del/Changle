@@ -123,9 +123,9 @@ with sync_playwright() as p:
 
     # everyone leaves; the last one out closes the table
     for g in reversed(everyone):
-        g.locator(".topbar .icon-btn").first.click()
+        g.locator(".topbar .ui-hall").click()
         g.wait_for_timeout(400)
-        g.get_by_role("button", name="离开这桌").last.click()
+        g.locator(".sheet").get_by_role("button", name="回大厅").click()
         g.wait_for_timeout(600)
     ok(all("/t/" not in g.url for g in everyone), "every phone left the table")
 

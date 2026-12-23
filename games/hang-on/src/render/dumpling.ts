@@ -10,6 +10,7 @@ import type { Pt } from '../physics/level';
 import type { PlayerView } from './view';
 import { ARM_COLORS, DEFAULT_LOOK, type Look } from '../look';
 import { CREAM, GLOVES, INK, OUTLINE, hex } from './art';
+import { ArmEase } from './arm-ease';
 import { cheerArm, HOP, hopAt, LINE_S, RAISE_S, type WinPose } from './cheer';
 import { pickExpression, type Expr, type Mood } from './mood';
 import { drawGachaFace, drawGachaGlasses, drawGachaHat, gachaHatHeight } from '../look-art';
@@ -108,6 +109,7 @@ function bodyGradients(): { lit: FillGradient; shade: FillGradient } {
 export class Dumpling {
   readonly view = new Container();
   private readonly arms = new Graphics();
+  private readonly eases = [new ArmEase(), new ArmEase()] as const;
   private readonly shadow = new Graphics();
   private readonly bodyC = new Container();
   private readonly stretchC = new Container();
@@ -386,7 +388,7 @@ export class Dumpling {
     }
 
     this.bodyC.rotation = this.lean;
-    this.drawArms(p, slips, win?.full);
+    this.drawArms(p, dt, slips, win?.full);
     this.drawFace(p, time, mood);
     this.drawMood(p, time);
     this.drawItem(p, time);
@@ -513,14 +515,16 @@ export class Dumpling {
     g.circle(14, 4, 4.2).fill({ color: 0xf05a6e, alpha: 0.35 });
   }
 
-  private drawArms(p: PlayerView, slips: boolean, full: readonly boolean[] = []): void {
+  private drawArms(p: PlayerView, dt: number, slips: boolean, full: readonly boolean[] = []): void {
     const g = this.arms;
     g.clear();
     // 手酸（A11）：力气剩不到 staminaWarn 时，抓着的手开始抖、圈变红，越少越厉害
     const stamina = p.stamina ?? 1;
     const tired = stamina < CFG.staminaWarn ? Math.min(1, (CFG.staminaWarn - stamina) / CFG.staminaWarn) : 0;
     if (tired > 0 && p.arms.some((a) => a.grip)) this.sweat = Math.max(this.sweat, 0.4);
-    p.arms.forEach((held, i) => {
+    p.arms.forEach((real, i) => {
+      const eased = this.eases[i as 0 | 1].at(real.pts, real.put ?? 0, p.body, dt, this.reduced);
+      const held = eased === real.pts ? real : { ...real, pts: eased, hand: eased[eased.length - 1] ?? real.hand };
       // 赢了：手举过头顶挥（拿着东西的那只照旧）
       const up = this.raise > 0 && !full[i];
       const wave = up ? cheerArm(held.pts, i === 0 ? -1 : 1, { x: this.bodyC.x, y: this.bodyC.y }, this.reduced ? 0 : this.hop + p.id * 0.9, this.raise) : null;

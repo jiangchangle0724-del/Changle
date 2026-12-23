@@ -251,10 +251,18 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
 /* ---------- a phone or tablet held upright: the stage is small, a word below it to turn the device ---------- */
 /* On the screen itself, outside the stage, so in the page's own tokens. Only an upright touch
    screen sees it (a TV or a computer never does); turning the device makes it go. */
-.tv-turn {
+.tv-turn,
+.tv-hall {
   display: none;
 }
 @media (orientation: portrait) and (max-width: 1024px) and (any-pointer: coarse) {
+  .tv-hall {
+    position: absolute;
+    top: calc(var(--safe-top) + var(--space-2));
+    left: var(--space-2);
+    z-index: 1;
+    display: block;
+  }
   .tv-turn {
     position: absolute;
     left: var(--space-4);

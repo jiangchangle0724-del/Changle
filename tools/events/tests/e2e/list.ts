@@ -71,8 +71,8 @@ const events: PublicEvent[] = [
 ];
 
 export const pub: Published = { runId: TODAY, generatedAt: `${TODAY}T13:21:00Z`, from: TODAY, to: "2027-01-04", count: events.length, events };
-/** Open-Meteo's words for it: cloudy today, rain tomorrow, snow on Christmas Eve. */
+/** The weather kept for it: cloudy today, rain tomorrow, snow on Christmas Eve; and none for the last days, which the forecast doesn't reach. */
 export const weather = {
   fetchedAt: `${TODAY}T15:05:00Z`,
-  days: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [new Date(Date.parse(`${TODAY}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10), { code: [3, 61, 73, 0, 3, 1][i % 6], hi: 4 + (i % 3), lo: i % 3, rain: [10, 80, 60, 0, 20, 0][i % 6] }])),
+  days: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [new Date(Date.parse(`${TODAY}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10), { kind: (["cloudy", "rain", "snow", "clear", "cloudy", "partly"] as const)[i % 6], hi: 4 + (i % 3), lo: i % 3 }])),
 };

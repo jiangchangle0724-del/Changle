@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { CITIES, CITY_BY_ID } from "../src/shared/cities";
 import { fallOf, isSky, skyAt, slim, type Sky } from "../src/shared/sky";
+import { COORDS } from "../../games/been-there/src/client/art/coords";
 import { cityList, skies, type Ways } from "../worker/sky";
 
 let failed = 0;
@@ -114,6 +115,13 @@ await (async () => {
   now += 11 * 60_000;
   answer = good;
   ok(isSky((await get("vancouver")).cities.vancouver), "and once it answers again, there it is");
+  // 到此一游 asks for its 22 cities here, six of which the clock doesn't have
+  const trip = Object.keys(COORDS);
+  eq(trip.filter((id) => !cityList(id).length).join(), "", "every city of 到此一游 has weather");
+  const own = trip.filter((id) => !CITY_BY_ID[id]);
+  const before = asked.length;
+  await get(own.join());
+  eq(asked.slice(before).map((a) => a.url.replace(/^.*lat=(.*)&lon=(.*)$/, "$1,$2")).join(" "), own.map((id) => COORDS[id].join()).join(" "), `asked where the game has them (${own.join(", ")})`);
   eq(cityList(CITIES.map((c) => c.id).join()).length, 12, "twelve at a time at most");
   eq(cityList(null).length + cityList("").length + cityList(",,").length, 0, "nothing asked, nothing answered");
 })();

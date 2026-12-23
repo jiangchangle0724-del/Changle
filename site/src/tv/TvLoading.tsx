@@ -34,7 +34,7 @@ export function TvLoadingStage() {
         </p>
         {slow && (
           <a className="tv-link" href="/">
-            {zh ? "返回" : "Back"}
+            {zh ? "回大厅" : "Home"}
           </a>
         )}
       </aside>

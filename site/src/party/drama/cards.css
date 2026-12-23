@@ -371,6 +371,117 @@
   font-size: var(--text-lg);
   font-weight: 800;
 }
+/* on one phone the paper has two sides, each with half as much to say, so it's said bigger */
+.dm-card-front:is(.is-side0, .is-side1) {
+  --c-lead: calc(var(--text-lg) * 1.12);
+  --c-text: calc(var(--text-md) * 1.07);
+  --c-note: var(--text-sm);
+}
+.dm-card-front.is-side0 .dm-card-figure {
+  --fig-h: 132px;
+  width: 112px;
+  height: 146px;
+}
+.dm-card-front.is-side1 .dm-card-figure {
+  --fig-h: 72px;
+  width: 62px;
+  height: 80px;
+}
+.dm-card-front.is-side1 .dm-card-role {
+  font-size: var(--text-xl);
+}
+.is-side0 .dm-card-secret,
+.is-side0 .dm-card-secret .dm-card-label,
+.is-side1 .dm-card-play {
+  font-size: var(--c-lead);
+}
+/* (the secret has the rest of the paper, and stands in the middle of it) */
+.is-side0 .dm-card-secret {
+  flex: 1;
+  align-content: center;
+  gap: var(--space-2);
+}
+.is-side0 .dm-card-aim,
+.is-side1 .dm-card-label {
+  font-size: var(--c-note);
+}
+.is-side1 .dm-card-task {
+  gap: var(--space-2);
+  font-size: var(--c-text);
+}
+.is-side1 .dm-card-extras b {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--gel-honey);
+  font-size: var(--c-note);
+}
+/* back to the first side: the words are on the paper, in ink */
+.dm-card-over {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  margin: auto 0 calc(var(--space-2) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--night);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--night) 35%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+/* a short phone, or a long secret: a size smaller, then another (oneLook.ts, useWhole) */
+.dm-card-front[data-tight] {
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.dm-card-front[data-tight] .dm-card-secret {
+  padding: var(--space-2) var(--space-3);
+}
+.dm-card-front[data-tight] .dm-card-task {
+  padding-top: var(--space-2);
+}
+.dm-card-front[data-tight]:not(.is-side1) .dm-card-figure {
+  --fig-h: 84px;
+  width: 74px;
+  height: 92px;
+}
+.dm-card-front.is-side1[data-tight] .dm-card-figure {
+  --fig-h: 52px;
+  width: 46px;
+  height: 56px;
+}
+.dm-card-front:is(.is-side0, .is-side1)[data-tight="1"] {
+  --c-lead: var(--text-lg);
+  --c-text: var(--text-md);
+}
+.dm-card-front:is(.is-side0, .is-side1)[data-tight="2"] {
+  --c-lead: var(--text-md);
+  --c-text: calc(var(--text-md) * 0.94);
+}
+.dm-card-front:is(.is-side0, .is-side1)[data-tight="3"] {
+  --c-lead: var(--text-sm);
+  --c-text: var(--text-sm);
+  --c-note: var(--text-xs);
+}
+/* (the smallest phones, in English: the rule can go, the secret and how to play it can't) */
+.dm-card-front[data-tight="3"] .dm-card-aim {
+  display: none;
+}
+.dm-card-front:not(.is-side0, .is-side1)[data-tight="2"] :is(.dm-card-secret, .dm-card-secret .dm-card-label, .dm-card-play, .dm-card-task) {
+  font-size: calc(var(--text-md) * 0.94);
+}
+.dm-card-front:not(.is-side0, .is-side1)[data-tight="3"] :is(.dm-card-secret, .dm-card-secret .dm-card-label, .dm-card-play, .dm-card-task, .dm-card-brief) {
+  font-size: var(--text-sm);
+}
 /* on one phone, whom to hand it to */
 .dm-card-back.is-handed .dm-card-tap {
   top: auto;
