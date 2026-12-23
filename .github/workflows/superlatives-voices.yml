@@ -59,7 +59,7 @@ jobs:
           MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
           WHAT: ${{ inputs.what || 'missing' }}
           ONLY: ${{ inputs.only }}
-          NAMES: ${{ inputs.names }}
+          NAMES: ${{ inputs.names || '0fexkgw,09d2j0l,14qet1a,0f34w6v,0amx0bu' }}
           ZH_VOICE: ${{ inputs.zh_voice }}
           EN_VOICE: ${{ inputs.en_voice }}
         run: |
