@@ -239,7 +239,7 @@ final class Finger: XCTestCase {
 
     // a sentence, on the phone's keyboard
     button("一句话").tap()
-    let sentence = page.textViews.firstMatch.exists ? page.textViews.firstMatch : page.textFields.firstMatch
+    let sentence = page.textViews.firstMatch
     XCTAssert(sentence.waitForExistence(timeout: 15))
     sleep(3)
     look("4 a sentence, as it opens", [("the field", sentence)])
@@ -261,13 +261,13 @@ final class Finger: XCTestCase {
     XCTAssert(hint.waitForExistence(timeout: 15))
     sleep(3)
     picture("8 settling up")
-    let line = button("小李")
+    let line = button("点开看怎么付")
     if line.exists { line.tap() }
-    let paid = page.buttons["标成已转"].firstMatch
+    let paid = page.buttons["转好了"].firstMatch
     if paid.waitForExistence(timeout: 10) {
       sleep(2)
       look("9 a transfer", [("mark it paid", paid)])
-      let title = saying("给 小李")
+      let title = called("你 给 小李")
       if title.exists { drag(middle(title), 0, 420) }
       sleep(3)
       say("10 the transfer pulled down", "gone", paid.exists ? "no" : "yes", !paid.exists)
