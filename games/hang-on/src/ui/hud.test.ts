@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Level } from '../physics/level';
+import { levelById } from '../levels';
 import { alongOf, knotsOf } from './hud';
 
 const level = {
@@ -22,5 +23,15 @@ describe('how far along the level', () => {
   it('never slides back before the last checkpoint', () => {
     const k = knotsOf(level)[0] as number;
     expect(alongOf(level, { x: 120, y: 500 }, 0)).toBeGreaterThanOrEqual(k - 1e-6);
+  });
+  it('someone who fell several rows down without dying is at their last checkpoint, not at the top (汤圆填渠, 12-22)', () => {
+    const zigzag = levelById('kitchen-26')!;
+    const k = knotsOf(zigzag);
+    // 右边升降井里：离最后一段的头（终点）最近，可是还差两层
+    for (const cp of [3, 4]) expect(alongOf(zigzag, { x: 3404, y: 1800 }, cp)).toBeCloseTo(k[cp] as number, 3);
+    // 坐着升降台上去、还没到第二个检查点：在第一段和第二段中间，不往后跳
+    expect(alongOf(zigzag, { x: 3404, y: 1700 }, 0)).toBeLessThanOrEqual((k[1] as number) + 1e-6);
+    // 抄近路没踩到检查点、人已经在后面一段旁边：照旧往前走
+    expect(alongOf(zigzag, { x: 1700, y: 340 }, 4)).toBeGreaterThan(k[5] as number);
   });
 });
