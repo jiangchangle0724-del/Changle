@@ -90,6 +90,13 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   // whose book is in the middle of the stage, and whose was there before it
   const [front, setFront] = useState<{ id: string | null; was: string | null }>({ id: settled ? honest.id : null, was: null });
   const forward = (id: string) => setFront((f) => (f.id === id ? f : { id, was: f.id }));
+  // (home again, it is a small one like the others: kept at the size it had on the stage it would weigh on the
+  // graphics chip through the best part of the show. show.css: `show-back` takes 460)
+  useEffect(() => {
+    if (!front.was) return;
+    const id = window.setTimeout(() => setFront((f) => ({ ...f, was: null })), 520);
+    return () => window.clearTimeout(id);
+  }, [front.was]);
   const over = useRef(settled);
   const timers = useRef<number[]>([]);
 
