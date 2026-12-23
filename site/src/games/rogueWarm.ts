@@ -1,4 +1,4 @@
-/** Fetching what 流氓十三张 needs later a little ahead: the pictures this table can turn up, one after another, never all at once, then the 战报's code. */
+/** Fetching what 流氓十三张 needs later a little ahead: the pictures this table can turn up, one after another, never all at once, then the code that draws the 战报 and the sheet its pictures go out by. */
 import { CUP_ALL, hasCup, RANKS, ruleFor, type House } from "../data/rogue13";
 import { sceneOf, warm } from "./rogueArt";
 
@@ -29,6 +29,7 @@ export function warmCards(house: House) {
     queue.splice(0, 2).forEach(warm);
     if (queue.length) return;
     window.clearInterval(on);
-    void loadReport().catch(() => {});
+    // (the sheet is lib/handOut's, which asks for it only when a picture is kept: the camera's photo is nowhere but on this page)
+    void Promise.all([loadReport(), import("../components/PictureOut")]).catch(() => {});
   }, 160);
 }

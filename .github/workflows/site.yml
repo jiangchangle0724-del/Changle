@@ -81,6 +81,7 @@ jobs:
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
+      - run: npx tsx tests/calls.test.ts
       - run: npx tsx tests/nights.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
