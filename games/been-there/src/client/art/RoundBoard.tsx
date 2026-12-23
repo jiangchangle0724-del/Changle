@@ -7,6 +7,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { BOARD, CITY_AT, GROUPS, type WorldId } from "../../engine";
+import { perSpace } from "../../room/beats";
 import { CharacterArt, type Mood } from "./characters";
 import { CityGlyph, SpaceGlyph } from "./icons";
 import { RouteMap, type Flight } from "./RouteMap";
@@ -1168,7 +1169,7 @@ export function RoundBoard({
       // (a beat we know of: the walk starts when the thrower's does, a space at its pace; otherwise now)
       // (a flight the board couldn't show as it set off, under a move's camera, sets off now)
       const start = straight ? Math.max(fly!, now) : w && w.start > now - 4000 ? w.start : now;
-      const per = straight ? STRAIGHT_MS / Math.abs(delta) : w ? w.per : Math.min(1800, 220 + Math.abs(delta) * 120) / Math.max(1, Math.abs(delta));
+      const per = straight ? STRAIGHT_MS / Math.abs(delta) : w ? w.per : perSpace(Math.abs(delta), 1);
       moves.push({ seat: tk.seat, from, delta, el, fan: Number(el.dataset.fan ?? 0), ring: Number(el.dataset.ring ?? RT), start, per, pressed: 0, straight });
     }
     if (!moves.length) return;
