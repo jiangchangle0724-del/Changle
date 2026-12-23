@@ -35,14 +35,19 @@ export type SkirtData = {
 export type Ball = { x: number; y: number; z: number; r: number };
 
 const G = -9.81;
-/** a step of the solver, and the most of them for one picture */
-const H = 1 / 240;
-const MOST = 14;
+/** the solver's steps: how many a second, on a machine that's slow half as many; and the longest a picture's worth of them is (s) */
+const STEPS = 240;
+const LONGEST = 0.16;
 /** cloth lies this far off her skin */
 const SKIN = 0.004;
 
 export class Cloth {
   readonly n: number;
+  private h = 1 / STEPS;
+  /** half the work (a little stretchier) */
+  easy() {
+    this.h = 2 / STEPS;
+  }
   /** where each point is, and was a step ago (x y z) */
   readonly x: Float64Array;
   private readonly p: Float64Array;
@@ -156,10 +161,11 @@ export class Cloth {
       this.left = 0;
       return;
     }
+    const H = this.h;
     this.left += dt;
     let k = Math.floor(this.left / H);
     this.left -= k * H;
-    if (k > MOST) k = MOST;
+    if (k * H > LONGEST) k = Math.floor(LONGEST / H);
     if (k < 1) return;
     const { x, p, v, n, ca, cb, len, give, d } = this;
     const nu = d.nu;

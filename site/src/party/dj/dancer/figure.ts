@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Cloth, Drape, type SkirtData } from "./cloth";
-import { DANCER_DIR } from "./dances";
+import { COLOURS, FIG_DIR, figFile } from "./dances";
 import { danceMoves, fetchZipped, type Her } from "./her";
 import { easeShoulders, makeRolls } from "./limbs";
 import { Solid, type Shape } from "./solid";
@@ -34,6 +34,8 @@ export type FigFile = {
   skirt?: SkirtData;
   sew?: { i: number[]; w: number[] };
   shapes?: Shape[];
+  /** what of her every outfit covers (a place, and how far round it): none of it is in the file (wear.py check) */
+  cover?: [number, number, number, number][];
   /** which way each finger joint bends towards her palm (an axis, as she stands) */
   curls?: Record<string, V3>;
   /** the skirt's own stuff, and how many sheets of it (each: its stuff, how far out from the net, how far down it goes) */
@@ -130,26 +132,26 @@ function eyeball(r: number) {
 }
 
 /** Herself: what every outfit shares, fetched once and kept while the page lives. */
-type Self = { fig: Fig; maps: Maps; tone: THREE.Color; eye: THREE.BufferGeometry | null };
+export type Self = { fig: Fig; maps: Maps; tone: THREE.Color; eye: THREE.BufferGeometry | null };
+export const asSelf = (fig: Fig, maps: Maps): Self => ({
+  fig,
+  maps,
+  tone: new THREE.Color().setRGB(...(fig.file.tone ?? [0.62, 0.43, 0.34]), THREE.LinearSRGBColorSpace),
+  eye: fig.file.eye ? eyeball(1.361) : null,
+});
 let self: Promise<Self> | null = null;
-const DIR = `${DANCER_DIR}/fig`;
 const PICTURES: Record<keyof Maps, boolean> = { face: true, back: true, mask: false, bump: false, smile: false, eye: true, lash: true, hair: false };
 function herself(): Promise<Self> {
   self ??= (async () => {
     const load = new THREE.TextureLoader();
     const names = Object.keys(PICTURES) as (keyof Maps)[];
-    const [raw, ...pics] = await Promise.all([fetchZipped(`${DIR}/person.fig.gz`), ...names.map((n) => load.loadAsync(`${DIR}/${n}.webp`))]);
+    const [raw, ...pics] = await Promise.all([fetchZipped(`${FIG_DIR}/person.fig.gz`), ...names.map((n) => load.loadAsync(`${FIG_DIR}/${n}.webp`))]);
     names.forEach((n, i) => {
       pics[i].colorSpace = PICTURES[n] ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       pics[i].anisotropy = 8;
     });
     const fig = await readFig(raw);
-    return {
-      fig,
-      maps: Object.fromEntries(names.map((n, i) => [n, pics[i]])) as Maps,
-      tone: new THREE.Color().setRGB(...(fig.file.tone ?? [0.62, 0.43, 0.34]), THREE.LinearSRGBColorSpace),
-      eye: fig.file.eye ? eyeball(1.361) : null,
-    };
+    return asSelf(fig, Object.fromEntries(names.map((n, i) => [n, pics[i]])) as Maps);
   })().catch((e: unknown) => {
     self = null;
     throw e;
@@ -163,8 +165,14 @@ const _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, "YXZ");
 
+/** Her in an outfit, its file fetched (herself once for all of them). */
 export async function loadFigure(outfit: string): Promise<Her> {
-  const [me, wear] = await Promise.all([herself(), fetchZipped(`${DIR}/${outfit}.fig.gz`).then(readFig)]);
+  const [me, wear] = await Promise.all([herself(), fetchZipped(figFile(outfit)).then(readFig)]);
+  return dressed(me, wear, outfit);
+}
+
+/** Her in an outfit, from the files read (the tests make her without her pictures). */
+export function dressed(me: Self, wear: Fig, outfit: string): Her {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -203,10 +211,11 @@ export async function loadFigure(outfit: string): Promise<Her> {
   const own: (THREE.Material | THREE.BufferGeometry)[] = [];
   const faces: { mesh: THREE.SkinnedMesh; morphs: string[] }[] = [];
   const mats = new Map<string, THREE.Material>();
+  const colours = COLOURS[outfit];
   const matOf = (name: string) => {
     let m = mats.get(name);
     if (!m) {
-      m = stuff(name, me.maps, me.tone, dials);
+      m = stuff(colours?.[name] ?? name, me.maps, me.tone, dials);
       mats.set(name, m);
       own.push(m);
     }
@@ -265,7 +274,7 @@ export async function loadFigure(outfit: string): Promise<Her> {
     cloth.bone("Hips", new THREE.Matrix4().makeTranslation(...file.rest.Hips).elements);
     cloth.balls.push(...["LeftHand", "RightHand"].map(() => ({ x: 0, y: 9, z: 0, r: 0.045 })));
     for (const l of file.layers ?? [{ mat: "sequin", off: 0, to: 1 }]) {
-      const drape = new Drape(file.skirt, 2, 3, l.to);
+      const drape = new Drape(file.skirt, 2, 2, l.to);
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(drape.pos, 3).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute("normal", new THREE.BufferAttribute(drape.nor, 3).setUsage(THREE.DynamicDrawUsage));
@@ -371,6 +380,7 @@ export async function loadFigure(outfit: string): Promise<Her> {
     outfit,
     eyes: eyeFile ? eyeFile.L[1] : 1.6,
     shapes: file.shapes,
+    skirt: cloth?.x,
     ...moves,
     swing: (dt) => {
       rolls();
@@ -411,6 +421,7 @@ export async function loadFigure(outfit: string): Promise<Her> {
         say("blinkR", glance);
       }
     },
+    easy: () => cloth?.easy(),
     still: () => {
       springs?.reset();
       cloth?.step(9);

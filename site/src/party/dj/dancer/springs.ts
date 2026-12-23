@@ -191,7 +191,7 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
         fresh = true;
         left = 0;
       }
-      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 4);
+      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 10);
       if (fresh) {
         step(STEP);
         return;

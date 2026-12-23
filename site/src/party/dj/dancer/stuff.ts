@@ -193,7 +193,7 @@ const sequins = (color: number, size = 0.0036) =>
     new THREE.MeshPhysicalMaterial({ color, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide }),
     `sequin${size}`,
     `
-  float pxs = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float up = exp2( ceil( max( 0., log2( pxs * 1.7 / ${size.toFixed(4)} ) ) ) );
+  float pxs = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float up = exp2( ceil( max( 0., log2( pxs * 1.15 / ${size.toFixed(4)} ) ) ) );
   vec2 g = vCu / ( ${size.toFixed(4)} * up ); float row = floor( g.y ); g.x += mod( row, 2. ) * .5; vec2 id = vec2( floor( g.x ), row ); vec2 f = fract( g ) - .5; vec3 h = hash3( id );
   normal = normalize( normal + ( cT * ( h.x - .5 ) + cB * ( h.y - .62 ) ) * .85 );
   float disc = smoothstep( .56, .40, length( f ) ); float far = smoothstep( 1., 4., up );

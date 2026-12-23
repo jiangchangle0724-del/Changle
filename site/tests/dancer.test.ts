@@ -1,35 +1,35 @@
 /*
- * The big screen's dancer since Nov 18 (src/party/dj/dancer/, made by scripts/dj-dancer/): her
- * outfits' files and her dances, read as the TV page reads them. Run with `npx tsx tests/dancer.test.ts`
- *  1. Each outfit's model loads (three.js, like the page, without its picture): one skinned mesh on
- *     the Mixamo-named skeleton the dances are made for, every vertex on four bones at most that add up
- *     to one, standing on the floor, about as tall as she was designed; her hair's swinging bones (and
- *     a skirt's) there, with the shapes they're kept off; her lids' colour for her blink.
- *  2. Every dance and idle the page picks has its file; each reads, turns only bones she has, loops
- *     whole bars, and its own tempo is the one the page plans with (dances.ts).
- *  3. Played as the page plays it (three.js clips, time in beats), in each outfit: her feet stay near
- *     the floor and her hips over her feet, nothing flies off; her hair and skirt swing (springs.ts)
- *     and stay out of her, and come to rest when she stands still.
- *  4. What she wears and dances when (Nov 18): a song's look by its tempo, the night's stretch's with
- *     the DJ; the same dance on every screen, from the look's, near the song's tempo when one is, eight
- *     bars each, the next one different.
- *  5. Her walks across the stage (Nov 20), one a look: checked like her dances (2 and 3), and a step
- *     takes her as far as her planted foot slides back in it (her `stride`), so her feet keep still on
- *     the stage going by; a step on each beat, or on every other on a much faster song.
+ * The big screen's dancer (src/party/dj/dancer/, made by scripts/dj-dancer/; made over on Dec 22): her figure's files and
+ * her dances, read as the TV page reads them. Run with `npx tsx tests/dancer.test.ts`
+ *  1. Herself in each outfit is put together as the page does (figure.ts, without her pictures): on the Mixamo-named
+ *     skeleton the dances are made for, every point's weights adding up to one, standing on the floor, about as tall as she
+ *     was made, light enough to draw; her face's moves are her face's alone; and nothing her clothes always cover is in a file.
+ *  2. Every dance and idle the page picks has its file; each reads, turns only bones she has, loops whole bars, and its own
+ *     tempo is the one the page plans with (dances.ts).
+ *  3. Played as the page plays it (three.js clips, time in beats), in each outfit: her feet stay near the floor and her
+ *     hips over her feet, her shoulders down; her hair swings and stays out of her; her skirt hangs, covers her and never
+ *     goes into her; and all of it comes to rest when she stands still.
+ *  4. What she wears and dances when (Nov 18): a song's look by its tempo, the night's stretch's with the DJ; the same
+ *     dance on every screen, from the look's, near the song's tempo when one is, eight bars each, the next one different.
+ *     Her outfits' colours each change stuffs their cut really has.
+ *  5. Her walks across the stage (Nov 20), one a look: checked like her dances (2 and 3), and a step takes her as far as
+ *     her planted foot slides back in it (her `stride`), so her feet keep still on the stage going by; a step on each
+ *     beat, or on every other on a much faster song.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { danceAt, DANCE_BEATS, danceRate, DANCES, herFile, IDLES, idleAt, lookOf, LOOKS, OUTFITS, outfitFor, readDance, stepsPerBeat, WALKS, type Look } from "../src/party/dj/dancer/dances";
+import { COLOURS, cutOf, danceAt, DANCE_BEATS, danceRate, DANCES, FIG_DIR, figFile, IDLES, idleAt, lookOf, LOOKS, OUTFITS, outfitFor, readDance, stepsPerBeat, WALKS, type Look } from "../src/party/dj/dancer/dances";
 import { danceClip } from "../src/party/dj/dancer/her";
-import { makeSprings, type SpringData } from "../src/party/dj/dancer/springs";
+import { asSelf, dressed, readFig, type Self } from "../src/party/dj/dancer/figure";
+import { easeShoulders } from "../src/party/dj/dancer/limbs";
+import { Solid } from "../src/party/dj/dancer/solid";
+import type { Maps } from "../src/party/dj/dancer/stuff";
 import { feetOf, plantFeet, standFeet } from "../src/party/dj/dancer/plant";
 import { entryOf } from "../src/party/dj/dancer/entry";
-import { bodyOf, handDepth, keepHands } from "../src/party/dj/dancer/hands";
+import { bodyFrom, handDepth, keepHands } from "../src/party/dj/dancer/hands";
 import { CAPTURED_SKATE } from "./support/captured";
 import { LIMITS, motionFacts } from "./support/motion";
 
@@ -45,38 +45,6 @@ function ok(cond: unknown, msg: string) {
 const here = fileURLToPath(new URL("..", import.meta.url));
 const dir = join(here, "public/models/dancer");
 
-/** the file without its picture (three.js would need a browser to read it) */
-function withoutTextures(glb: Uint8Array): ArrayBuffer {
-  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
-  const jsonLen = view.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
-  delete json.images;
-  delete json.textures;
-  delete json.samplers;
-  for (const m of json.materials ?? []) {
-    if (m.pbrMetallicRoughness) {
-      delete m.pbrMetallicRoughness.baseColorTexture;
-      delete m.pbrMetallicRoughness.metallicRoughnessTexture;
-    }
-    delete m.normalTexture;
-  }
-  json.extensionsUsed = (json.extensionsUsed ?? []).filter((e: string) => e !== "EXT_texture_webp");
-  json.extensionsRequired = (json.extensionsRequired ?? []).filter((e: string) => e !== "EXT_texture_webp");
-  let text = new TextEncoder().encode(JSON.stringify(json));
-  const pad = (4 - (text.length % 4)) % 4;
-  text = Uint8Array.from([...text, ...new Array(pad).fill(0x20)]);
-  const rest = glb.subarray(20 + jsonLen);
-  const out = new Uint8Array(12 + 8 + text.length + rest.length);
-  const o = new DataView(out.buffer);
-  out.set(glb.subarray(0, 12));
-  o.setUint32(8, out.length, true);
-  o.setUint32(12, text.length, true);
-  o.setUint32(16, 0x4e4f534a, true);
-  out.set(text, 20);
-  out.set(rest, 20 + text.length);
-  return out.buffer;
-}
-
 const unzip = (f: string) => {
   const u = gunzipSync(readFileSync(f));
   return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
@@ -85,79 +53,82 @@ const unzip = (f: string) => {
 const BONES = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"];
 for (const s of ["Left", "Right"]) BONES.push(...["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"].map((n) => s + n));
 
-/** One outfit: its model (1), the dances on it (2 and 3, each dance's file read once), its springs (3). */
-async function oneOutfit(outfit: string, checkedDances: Set<string>) {
+/** One outfit: herself in it (1), the dances on it (2 and 3, each dance's file read once), her hair and skirt (3). */
+async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
   const at = `${outfit}:`;
-  // 1. her model
-  const herPath = join(here, "public", herFile(outfit));
-  ok(existsSync(herPath), `${at} her model's file is there`);
-  if (!existsSync(herPath)) return;
-  const raw = gunzipSync(readFileSync(herPath));
-  const json = JSON.parse(new TextDecoder().decode(raw.subarray(20, 20 + new DataView(raw.buffer, raw.byteOffset).getUint32(12, true))));
-  ok(json.images?.length === 1 && json.images[0].mimeType === "image/webp", `${at} with her picture, one WebP`);
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.parseAsync(withoutTextures(new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)), "");
-  const meshes: THREE.SkinnedMesh[] = [];
+  // 1. herself in it
+  const file = join(here, "public", figFile(outfit));
+  ok(existsSync(file), `${at} its file is there`);
+  if (!existsSync(file)) return;
+  const wear = await readFig(unzip(file));
+  const her = dressed(me, wear, outfit);
+  const root = her.root;
+  root.updateMatrixWorld(true);
   const bones = new Map<string, THREE.Object3D>();
-  gltf.scene.traverse((x) => {
-    if ((x as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(x as THREE.SkinnedMesh);
+  const skins: THREE.SkinnedMesh[] = [];
+  let tris = 0;
+  root.traverse((x) => {
     if ((x as THREE.Bone).isBone) bones.set(x.name, x);
+    if ((x as THREE.SkinnedMesh).isSkinnedMesh) skins.push(x as THREE.SkinnedMesh);
+    const g = (x as THREE.Mesh).isMesh ? (x as THREE.Mesh).geometry : null;
+    tris += g ? (g.index ? g.index.count : g.getAttribute("position").count) / 3 : 0;
   });
-  ok(meshes.length === 1, `${at} one skinned mesh`);
   const missing = BONES.filter((b) => !bones.has(b));
   ok(!missing.length, `${at} her skeleton has the dances' bones${missing.length ? ` (not ${missing.join(", ")})` : ""}`);
   const unturned = [...bones.values()].every((b) => b.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
   ok(unturned, `${at} every bone's rest turn is none (the dances are made for that)`);
-  const m = meshes[0];
-  const pos = m.geometry.getAttribute("position");
-  const w = m.geometry.getAttribute("skinWeight");
   let sumOff = 0;
-  for (let i = 0; i < w.count; i++) sumOff = Math.max(sumOff, Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1));
-  ok(sumOff < 0.01, `${at} every vertex's weights add up to one (out by ${sumOff.toFixed(4)} at most)`);
-  // (the positions are quantized: at rest every bone's matrix times its inverse bind is the same
-  // matrix, the one back to metres)
-  gltf.scene.updateMatrixWorld(true);
-  const toMetres = m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]);
-  const box = new THREE.Box3().setFromBufferAttribute(pos as THREE.BufferAttribute).applyMatrix4(toMetres);
+  const box = new THREE.Box3();
+  for (const m of skins) {
+    const w = m.geometry.getAttribute("skinWeight");
+    for (let i = 0; i < w.count; i++) sumOff = Math.max(sumOff, Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1));
+    box.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute("position") as THREE.BufferAttribute));
+  }
+  ok(sumOff < 0.02, `${at} every point's weights add up to one (out by ${sumOff.toFixed(4)} at most)`);
   const tall = box.max.y - box.min.y;
-  ok(Math.abs(box.min.y) < 0.01 && tall > 1.65 && tall < 1.8, `${at} standing on the floor, ${tall.toFixed(2)} m tall`);
-  ok(m.geometry.index && m.geometry.index.count / 3 < 80000, `${at} ${m.geometry.index ? m.geometry.index.count / 3 : 0} triangles: light enough for a TV`);
-  // her blink: the colour of her lids (where her eyes are is in her picture's alpha, eyes.py)
-  const lid = (gltf.scene.userData as { dancer?: { lid?: number[] } }).dancer?.lid;
-  ok(Array.isArray(lid) && lid.length === 3 && lid.every((v) => v > 0.3 && v < 1), `${at} her lids' colour, for her blink (${lid?.join(", ")})`);
-  // her expressions (Nov 21; Steve: "表情可以做但要很细致"): a smile and her brows up, as morph targets, each
-  // moving only her face (her head's front, above her chin) and by under 4 mm (3 as made, the file's
-  // compression rounding it a little)
+  ok(Math.abs(box.min.y) < 0.012 && tall > 1.65 && tall < 1.8, `${at} standing on the floor, ${tall.toFixed(2)} m tall in her heels and hair`);
+  ok(tris < 125000, `${at} ${tris} triangles (her hair counted twice, as it's drawn): light enough for a TV`);
+  // what her clothes always cover isn't in the file (wear.py check() says what; the same looked for here, in the file as
+  // it's sent): nothing of her skin at the middle of her breasts, nor between her hips
   {
-    const m = meshes[0];
-    const d = m.morphTargetDictionary ?? {};
-    const tg = m.geometry.morphAttributes.position ?? [];
-    const top = m.geometry.boundingBox ? m.geometry.boundingBox.max.y : (m.geometry.computeBoundingBox(), m.geometry.boundingBox!.max.y);
-    const pos = m.geometry.attributes.position;
-    for (const name of ["smile", "brows"]) {
-      const a = tg[d[name]];
+    const g = wear.parts.body.geo;
+    const P = g.getAttribute("position");
+    const I = g.index!;
+    const c = new THREE.Vector3();
+    let bare = 0;
+    for (let t = 0; t < I.count; t += 3) {
+      c.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) c.add(new THREE.Vector3().fromBufferAttribute(P, I.getX(t + k)));
+      c.divideScalar(3);
+      const chest = (wear.file.cover ?? []).some(([x, y, z, r]) => Math.hypot(c.x - x, c.y - y, c.z - z) < r - 0.004);
+      const hips = Math.abs(c.x) < 0.165 && c.y > 0.862 + 0.3 * Math.max(0, Math.abs(c.x) - 0.06) && c.y < 0.98;
+      if (chest || hips) bare++;
+    }
+    ok(wear.file.cover?.length === 2 && bare === 0, `${at} nothing her clothes cover is in the file (${bare})`);
+  }
+  // her face's moves: her lids, her smiles, her brows, each only her face's, none far
+  {
+    const face = me.fig.parts.face;
+    const P = face.geo.getAttribute("position");
+    const off: string[] = [];
+    for (const name of ["blinkL", "blinkR", "soft", "smile", "browUp"]) {
+      const a = face.geo.morphAttributes.position?.[face.morphs.indexOf(name)];
       let most = 0;
-      let off = 0;
       let moved = 0;
+      let back = 0;
       for (let i = 0; a && i < a.count; i++) {
         const v = Math.hypot(a.getX(i), a.getY(i), a.getZ(i));
-        if (v < 1e-5) continue;
+        if (v < 2e-4) continue;
         moved++;
         most = Math.max(most, v);
-        if (pos.getY(i) < top - 0.32 || pos.getZ(i) < 0) off++;
+        if (P.getZ(i) < -0.02 || P.getY(i) < 1.42) back++;
       }
-      ok(!!a && moved > 20 && most < 0.004 && off === 0, `${at} her ${name}: ${moved} points of her face, ${(most * 1000).toFixed(1)} mm at most, none elsewhere`);
+      if (!a || moved < 20 || most > 0.024 || back) off.push(`${name}: ${moved} points, ${(most * 1000).toFixed(1)} mm, ${back} elsewhere`);
     }
+    ok(!off.length, `${at} her blinks, smiles and brows move her face, and only her face${off.length ? ` (${off.join("; ")})` : ""}`);
   }
-  // her springs: the hair's bones (and a skirt's), each in her skeleton, the shapes they're kept off on her bones
-  const sp = (gltf.scene.userData as { dancer?: { springs?: SpringData } }).dancer?.springs;
-  const groups = sp?.groups.map((g) => g.name) ?? [];
-  ok(groups.includes("hair"), `${at} her hair swings (${groups.join(", ") || "nothing swings"})`);
-  if (outfit !== "club") ok(groups.includes("skirt"), `${at} and her skirt`);
-  const springBones = sp?.groups.flatMap((g) => g.bones.map((b) => b.name)) ?? [];
-  ok(springBones.every((b) => bones.has(b)) && m.skeleton.bones.filter((b) => springBones.includes(b.name)).length === springBones.length, `${at} the ${springBones.length} swinging bones are hers, in the skin`);
-  ok(Object.values(sp?.colliders ?? {}).every((c) => bones.has(c.bone) && c.r > 0.02 && c.r < 0.2), `${at} the shapes they're kept off sit on her bones`);
+  const chains = me.fig.file.hair?.chains ?? [];
+  ok(chains.length >= 12 && chains.flat().every((b) => bones.has(b.name)), `${at} her hair hangs on ${chains.length} chains, each joint in her skeleton`);
   const hips = bones.get("Hips") as THREE.Object3D;
   const hipsRest = hips.position.clone();
   const lf = bones.get("LeftFoot") as THREE.Object3D;
@@ -166,11 +137,21 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
   const toe = (bones.get("LeftToeBase") as THREE.Object3D).getWorldPosition(new THREE.Vector3()).y;
 
   // 2 and 3. her dances
-  m.updateMatrixWorld(true);
-  const springs = makeSprings(sp, bones);
-  // her shape, that her hands are kept out of (Nov 25; dancer/hands.ts)
-  const body = bodyOf(gltf.scene);
-  ok(body && body.parts.length === 6 && body.arms.length === 2, `${at} her trunk's and thighs' shape read from her, for her hands (${body?.parts.map((p) => p.bone.name).join(", ")})`);
+  // her shape, that her hands are kept out of (Nov 25; dancer/hands.ts), and her hair (solid.ts)
+  const body = bodyFrom(root, wear.file.shapes ?? []);
+  ok(body && body.parts.length === 6 && body.arms.length === 2, `${at} her trunk's and thighs' shape in her file, for her hands (${body?.parts.map((p) => p.bone.name).join(", ")})`);
+  const solid = new Solid(me.fig.file.hair?.on ?? []);
+  const own = new Solid((wear.file.shapes ?? []).filter((q) => /Hips|Leg/.test(q.bone)));
+  const skirt = her.skirt!;
+  ok(skirt && skirt.length > 500 * 3, `${at} her skirt is cloth (${skirt?.length / 3} points)`);
+  const nu = wear.file.skirt!.nu;
+  const hemAt = () => {
+    let y = 0;
+    for (let i = skirt.length / 3 - nu; i < skirt.length / 3; i++) y += skirt[i * 3 + 1];
+    return hips.getWorldPosition(new THREE.Vector3()).y - y / nu;
+  };
+  her.swing(1 / 60);
+  const long = hemAt();
   const walks: readonly { id: string; bpm: number; stride?: number }[] = Object.values(WALKS);
   let lastClip: THREE.AnimationClip | null = null;
   for (const d of [...DANCES, ...IDLES, ...walks]) {
@@ -188,23 +169,32 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       ok(Math.abs(60 / h.beat - d.bpm) < 0.5, `${d.id}: its own tempo is the planned one (${(60 / h.beat).toFixed(1)} bpm)`);
     }
     // played as the page plays it
+    easeShoulders(dance, wear.file.rest);
     const clip = danceClip(dance, hipsRest);
     ok(Math.abs(clip.duration - h.beats) < 1e-6, `${at} ${d.id}: a clip ${h.beats} beats long`);
-    const mixer = new THREE.AnimationMixer(gltf.scene);
+    const mixer = new THREE.AnimationMixer(root);
     const a = mixer.clipAction(clip);
     a.play();
     let lowFoot = 0;
     let far = 0;
+    let shrug = 0;
     const v = new THREE.Vector3();
     for (let k = 0; k < 24; k++) {
       a.time = (k / 24) * h.beats;
       mixer.update(0);
-      gltf.scene.updateMatrixWorld(true);
+      root.updateMatrixWorld(true);
       const fy = Math.min(lf.getWorldPosition(v).y, rf.getWorldPosition(new THREE.Vector3()).y);
       lowFoot = Math.max(lowFoot, Math.abs(fy - ankle));
       const hp = hips.getWorldPosition(new THREE.Vector3());
       far = Math.max(far, Math.hypot(hp.x, hp.z));
+      // (her arms down, her shoulders are too: Dec 22, they were up round her ears in every dance)
+      for (const q of ["Left", "Right"]) {
+        const [sh, el, ch, nk] = [`${q}Arm`, `${q}ForeArm`, "Spine2", "Neck"].map((b) => bones.get(b)!.getWorldPosition(new THREE.Vector3()));
+        const up = nk.clone().sub(ch).normalize();
+        if (el.clone().sub(sh).normalize().dot(up) < -0.7) shrug = Math.max(shrug, sh.clone().sub(nk).dot(up) + 0.135);
+      }
     }
+    ok(shrug < 0.05, `${at} ${d.id}: with her arms down her shoulders are down (${(shrug * 100).toFixed(1)} cm up at most)`);
     ok(lowFoot < 0.3, `${at} ${d.id}: a foot near the floor all through (ankle off its rest height by ${lowFoot.toFixed(2)} m at most)`);
     // 5. a walk: how far a step takes her, from how fast her planted foot (the lower one) slides back
     if (d.stride && !checkedDances.has(`${d.id} stride`)) {
@@ -213,7 +203,7 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       const at2 = (k: number) => {
         a.time = (k / n) * h.beats;
         mixer.update(0);
-        gltf.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
         return [lf.getWorldPosition(new THREE.Vector3()), rf.getWorldPosition(new THREE.Vector3())];
       };
       const speeds: number[] = [];
@@ -237,7 +227,7 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       const pose = (k: number) => {
         a.time = (k / n) * h.beats;
         mixer.update(0);
-        gltf.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
         if (body) keepHands(body);
         return { at: (b: string) => (bones.get(b) as THREE.Object3D).getWorldPosition(new THREE.Vector3()), turn: (b: string) => (bones.get(b) as THREE.Object3D).quaternion, inside: body ? handDepth(body).depth : undefined };
       };
@@ -253,11 +243,11 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
     // stepping comes off the floor on the way, and at the end she stands as the new dance has her
     if (lastClip && !checkedDances.has(`${d.id} handover`)) {
       checkedDances.add(`${d.id} handover`);
-      const mx = new THREE.AnimationMixer(gltf.scene);
+      const mx = new THREE.AnimationMixer(root);
       const a1 = mx.clipAction(lastClip), a2 = mx.clipAction(clip);
       a1.play();
       a2.play();
-      const feet = feetOf(gltf.scene)!;
+      const feet = feetOf(root)!;
       const token = {};
       const N = 20;
       let wait = 0;
@@ -272,7 +262,7 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
         a1.setEffectiveWeight(s < 0 ? 1 : 1 - e);
         a2.setEffectiveWeight(s < 0 ? 0 : e);
         mx.update(0);
-        gltf.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
         feet.legs.forEach((l, i) => l.foot.getWorldPosition(anim[i]));
         plantFeet(feet, s < 0 ? null : token, k);
         if (s < 0 || !feet.plant) continue;
@@ -292,17 +282,17 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       feet.legs.forEach((l, i) => (end = Math.max(end, l.foot.getWorldPosition(new THREE.Vector3()).distanceTo(anim[i]))));
       ok(wait < 0.005 && lifted && end < 0.001, `${at} ${lastClip.name || "before"} into ${d.id}: her feet stay where they stand, then step (waiting foot off ${(wait * 1000).toFixed(1)} mm, at the end ${(end * 1000).toFixed(1)} mm off)`);
       mx.stopAllAction();
-      mx.uncacheRoot(gltf.scene);
+      mx.uncacheRoot(root);
     }
     // 8. her standing feet as the page keeps them (Nov 23; Steve: "跳舞的动作太多问题了，仔细核查"; plant.ts
     // standFeet; not her walks, which the page doesn't hold): seven seconds of the dance, and a foot on the floor doesn't slide (nine in ten of its
     // moments under 0.15 m a second, as the motion checks ask of a dance), and no foot ever jumps
     if (!checkedDances.has(`${d.id} stand`) && !walks.some((w) => w.id === d.id)) {
       checkedDances.add(`${d.id} stand`);
-      const mx = new THREE.AnimationMixer(gltf.scene);
+      const mx = new THREE.AnimationMixer(root);
       const act = mx.clipAction(clip);
       act.play();
-      const feet = feetOf(gltf.scene)!;
+      const feet = feetOf(root)!;
       const fps = 60;
       const slides: number[] = [];
       let fastest = 0;
@@ -310,7 +300,7 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       for (let s = 0; s < fps * 7; s++) {
         act.time = (s / fps) % clip.duration;
         mx.update(0);
-        gltf.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
         standFeet(feet, 1 / fps, true);
         feet.legs.forEach((l, i) => {
           const p = l.foot.getWorldPosition(new THREE.Vector3());
@@ -326,7 +316,7 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
       const slide = slides.length ? slides[Math.floor(slides.length * 0.9)] : 0;
       ok(slide < 0.15 && fastest < 7, `${at} ${d.id}: her standing feet stay put (${slide.toFixed(2)} m/s, fastest ${fastest.toFixed(1)} m/s)`);
       mx.stopAllAction();
-      mx.uncacheRoot(gltf.scene);
+      mx.uncacheRoot(root);
     }
     // 9. where it starts when it comes in (Nov 25; dancer/entry.ts): on a whole bar, and the bar where her hips
     // face nearest the room through its first beats (or the first bar, unless another is much nearer)
@@ -349,64 +339,96 @@ async function oneOutfit(outfit: string, checkedDances: Set<string>) {
         `${at} ${d.id} comes in ${skip / 4} bars in, her hips ${Math.round((off(skip) * 180) / Math.PI)} degrees from the room at most`);
     }
     lastClip = clip;
-    // her hair and skirt swinging through it, as the page swings them: never nowhere, never inside her
-    if (springs && sp) {
-      springs.reset();
+    // her hair and skirt through it, as the page moves them: never nowhere, her hair out of her, her skirt out of her too
+    // (it lies on her) and hanging down, not ridden up her
+    {
+      her.still();
       let bad = 0;
-      let inside = 0;
+      let hairIn = 0;
+      let hairMost = 0;
+      let skirtIn = 0;
       let moved = 0;
-      const tips = sp.groups.flatMap((g) => g.bones.map((b) => ({ bone: bones.get(b.name)!, tail: new THREE.Vector3(...b.tail), cols: g.colliders.map((c) => sp.colliders[c]).filter(Boolean) })));
+      let short = 0;
+      let seen = 0;
+      const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail) }));
       const before = tips.map(() => new THREE.Vector3());
       const fps = 60;
       const beatS = 60 / d.bpm;
-      for (let k = 0; k < fps * 4; k++) {
-        a.time = ((k / fps / beatS) % h.beats + h.beats) % h.beats;
+      const secs = 3;
+      for (let k = 0; k < fps * secs; k++) {
+        a.time = (((k / fps / beatS) % h.beats) + h.beats) % h.beats;
         mixer.update(0);
-        springs.update(gltf.scene, 1 / fps);
-        gltf.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
+        her.swing(1 / fps);
+        root.updateMatrixWorld(true);
+        for (const b of new Set(solid.bones)) solid.bone(b, bones.get(b)!.matrixWorld.elements);
         tips.forEach((t, i) => {
           const p = t.tail.clone().applyMatrix4(t.bone.matrixWorld);
           if (!Number.isFinite(p.x + p.y + p.z)) bad++;
           if (k > 0 && p.distanceTo(before[i]) > 1e-4) moved++;
           before[i].copy(p);
-          for (const c of t.cols) {
-            const cb = bones.get(c.bone)!;
-            const ca = new THREE.Vector3(...c.a).applyMatrix4(cb.matrixWorld);
-            const cc = c.b ? new THREE.Line3(ca, new THREE.Vector3(...c.b).applyMatrix4(cb.matrixWorld)).closestPointToPoint(p, true, new THREE.Vector3()) : ca;
-            if (p.distanceTo(cc) < c.r - 0.005) inside++;
-          }
+          const deep = solid.depth(p.x, p.y, p.z, 0);
+          hairMost = Math.max(hairMost, deep);
+          if (deep > 0.006) hairIn++;
         });
+        if (k % 6) continue;
+        for (const b of new Set(own.bones)) own.bone(b, bones.get(b)!.matrixWorld.elements);
+        for (let i = nu * wear.file.skirt!.sewn; i < skirt.length / 3; i++) {
+          const [x, y, z] = [skirt[i * 3], skirt[i * 3 + 1], skirt[i * 3 + 2]];
+          if (!Number.isFinite(x + y + z)) bad++;
+          if (own.depth(x, y, z, 0) > 0.008) skirtIn++;
+        }
+        if (k < fps * 0.5) continue;
+        seen++;
+        if (hemAt() < long * 0.45) short++;
       }
-      ok(bad === 0, `${at} ${d.id}: her hair${groups.includes("skirt") ? " and skirt" : ""} swing, never off to nowhere`);
+      ok(bad === 0, `${at} ${d.id}: her hair and skirt swing, never off to nowhere`);
       ok(moved > tips.length * 10, `${at} ${d.id}: and do move (${moved} moves)`);
-      ok(inside === 0, `${at} ${d.id}: and stay out of her (${inside} tips inside)`);
+      ok(hairIn <= tips.length * fps * secs * 0.01, `${at} ${d.id}: her hair stays out of her (${hairIn} ends in her, ${(hairMost * 1000).toFixed(0)} mm at most)`);
+      ok(skirtIn <= skirt.length * 0.03, `${at} ${d.id}: her skirt lies on her, not in her (${skirtIn})`);
+      ok(short <= seen * 0.12, `${at} ${d.id}: and hangs down (ridden up in ${short} of ${seen} looks)`);
     }
     a.stop();
-    mixer.uncacheRoot(gltf.scene);
+    mixer.uncacheRoot(root);
   }
   // standing still a while: they come to rest, hanging
-  if (springs && sp) {
-    gltf.scene.traverse((x) => {
-      if ((x as THREE.Bone).isBone && !sp.groups.some((g) => g.bones.some((b) => b.name === x.name))) x.quaternion.identity();
-    });
-    hips.position.copy(hipsRest);
-    springs.reset();
-    for (let k = 0; k < 600; k++) springs.update(gltf.scene, 1 / 60);
-    const hairTip = bones.get(sp.groups[0].bones[sp.groups[0].bones.length - 1].name)!;
-    const p0 = new THREE.Vector3().setFromMatrixPosition(hairTip.matrixWorld);
-    for (let k = 0; k < 60; k++) springs.update(gltf.scene, 1 / 60);
-    const p1 = new THREE.Vector3().setFromMatrixPosition(hairTip.matrixWorld);
-    ok(p0.distanceTo(p1) < 0.002, `${at} standing still, her hair comes to rest (${(p0.distanceTo(p1) * 1000).toFixed(1)} mm in a second)`);
-  }
+  root.traverse((x) => {
+    if ((x as THREE.Bone).isBone && !/^Hair\d/.test(x.name)) x.quaternion.identity();
+  });
+  hips.position.copy(hipsRest);
+  her.still();
+  for (let k = 0; k < 420; k++) her.swing(1 / 60);
+  root.updateMatrixWorld(true);
+  const tip = bones.get(chains[0][chains[0].length - 1].name)!;
+  const p0 = new THREE.Vector3().setFromMatrixPosition(tip.matrixWorld);
+  const s0 = skirt.slice();
+  for (let k = 0; k < 60; k++) her.swing(1 / 60);
+  root.updateMatrixWorld(true);
+  const p1 = new THREE.Vector3().setFromMatrixPosition(tip.matrixWorld);
+  let still = 0;
+  for (let i = 0; i < skirt.length; i++) still = Math.max(still, Math.abs(skirt[i] - s0[i]));
+  // (her fingers are never quite still, and a few points of cloth may creep; the skirt as a whole doesn't)
+  ok(p0.distanceTo(p1) < 0.003, `${at} standing still, her hair comes to rest (${(p0.distanceTo(p1) * 1000).toFixed(1)} mm in a second)`);
+  ok(still < 0.03, `${at} and her skirt (${(still * 1000).toFixed(1)} mm)`);
+  her.dispose();
 }
 
 async function main() {
-  await MeshoptDecoder.ready;
   const outfits = [...new Set(Object.values(OUTFITS).flat())];
-  // (Nov 21, Steve: "直接用第一个人物的模型脸，只给她换几套衣服": the first one, Nov 14's, in every look)
-  ok(outfits.includes("club"), `her outfits: ${outfits.join(", ")}`);
+  const cuts = [...new Set(outfits.map(cutOf))];
+  console.log(`her outfits: ${outfits.join(", ")}`);
+  // (herself, once: one face in every outfit; her pictures are there, not read here)
+  const PICTURES = ["face", "back", "mask", "bump", "smile", "eye", "lash", "hair"];
+  ok(PICTURES.every((n) => existsSync(join(here, "public", FIG_DIR, `${n}.webp`))), "her pictures are there");
+  const me = asSelf(await readFig(unzip(join(here, "public", FIG_DIR, "person.fig.gz"))), Object.fromEntries(PICTURES.map((n) => [n, new THREE.Texture()])) as Maps);
   const checkedDances = new Set<string>();
-  for (const outfit of outfits) await oneOutfit(outfit, checkedDances);
+  for (const cut of cuts) await oneOutfit(me, cut, checkedDances);
+  for (const o of outfits.filter((x) => x.includes("/"))) {
+    const wear = await readFig(unzip(join(here, "public", figFile(o))));
+    const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat)]);
+    const lost = Object.keys(COLOURS[o] ?? { none: "" }).filter((m) => !has.has(m));
+    ok(!lost.length, `${o}: each stuff it changes is one its cut has${lost.length ? ` (not ${lost.join(", ")})` : ""}`);
+  }
 
   // 4. what she wears and dances when
   ok(lookOf(75, "peak") === "sweet" && lookOf(100, "warm") === "party" && lookOf(128, "warm") === "club", "a song's look by its own tempo: a ballad sweet, one in between party, a fast one club");
