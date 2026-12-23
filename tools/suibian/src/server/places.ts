@@ -4,8 +4,8 @@
 // the room ends; we only keep place ids next to our own numbers. Field masks keep each request to
 // the fields we use (Google bills by the fields asked for).
 import {
-  CUISINES, WEEK_MINUTES, cuisineGuess, cuisinesNamed, cuisinesOf, datedUntil, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, mentionsQueue, reachOf, searchPlan, vancouverDay, vancouverMs,
-  type Center, type CuisineGuess, type CuisineId, type Lang, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits,
+  CUISINES, ON_TOPIC, PAGE, SEARCHES_PER_PICK, WEEK_MINUTES, boxOf, cuisineGuess, cuisineHeard, cuisinesNamed, cuisinesOf, datedUntil, digPlan, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, leadOf, mentionsQueue, nextOf, reachOf, searchPlan, speaksOf, splits, vancouverDay, vancouverMs,
+  type Center, type CuisineGuess, type CuisineId, type Lang, type Lead, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits,
 } from "../engine";
 import { curatedFor } from "./curated";
 
@@ -47,6 +47,9 @@ const SEARCH_FIELDS = [
   "places.allowsDogs",
   "places.goodForWatchingSports",
   "places.accessibilityOptions",
+  // What people say they ate there, for the places whose name doesn't tell what they are (cuisineHeard).
+  "places.reviews.text",
+  "places.reviews.originalText",
   // Which meals it serves, and whether you can sit down (a business dinner at a takeout counter…).
   "places.servesBreakfast",
   "places.servesBrunch",
@@ -113,6 +116,7 @@ interface GPlace {
   servesLunch?: boolean;
   servesDinner?: boolean;
   dineIn?: boolean;
+  reviews?: { text?: { text?: string }; originalText?: { text?: string } }[];
 }
 
 /** The kind of place from Google's main type, when it isn't a plain restaurant (see PlaceKind). */
@@ -285,6 +289,9 @@ export function fromGoogle(g: GPlace, now = Date.now()): Place | null {
   return placeFrom(g, now)?.p ?? null;
 }
 
+/** Its reviews, each as it was written and as Google translated it. */
+const said = (g: GPlace) => (g.reviews ?? []).map((r) => `${r.originalText?.text ?? ""} ${r.text?.text ?? ""}`);
+
 /** A place's Google types: its main one when Google gives no list. */
 const typesOf = (g: GPlace) => g.types ?? (g.primaryType ? [g.primaryType] : []);
 
@@ -297,8 +304,8 @@ function placeFrom(g: GPlace, now = Date.now()): { p: Place; guess: CuisineGuess
   const level = g.priceLevel ? LEVEL_PRICE[g.priceLevel] : undefined;
   const start = g.priceRange?.startPrice?.units ? Number(g.priceRange.startPrice.units) : undefined;
   const end = g.priceRange?.endPrice?.units ? Number(g.priceRange.endPrice.units) : undefined;
-  // Its name, its types, and Google's descriptions of it ("Chinese BBQ skewers and hot pot").
-  const guess = cuisineGuess(name, g.primaryType, g.types, `${g.editorialSummary?.text ?? ""} ${g.generativeSummary?.overview?.text ?? ""}`);
+  // Its name, its types, and Google's descriptions of it ("Chinese BBQ skewers and hot pot"); then what people say.
+  const guess = cuisineHeard(cuisineGuess(name, g.primaryType, g.types, `${g.editorialSummary?.text ?? ""} ${g.generativeSummary?.overview?.text ?? ""}`), said(g));
   const cuisine = guess.cuisine;
   const close = g.currentOpeningHours?.nextCloseTime ? Date.parse(g.currentOpeningHours.nextCloseTime) : NaN;
   const opens = g.currentOpeningHours?.nextOpenTime ? Date.parse(g.currentOpeningHours.nextOpenTime) : NaN;
@@ -375,36 +382,35 @@ export interface SearchOptions {
   now?: boolean;
 }
 
-/** A Text Search can't take a circle: the city's own edges, or the square around the circle (what lands outside is dropped). */
-function square(c: SearchCall) {
-  if (c.box) return { low: { latitude: c.box[0], longitude: c.box[1] }, high: { latitude: c.box[2], longitude: c.box[3] } };
-  const dLat = c.radius / 111_320;
-  const dLng = c.radius / (111_320 * Math.cos((c.center.lat * Math.PI) / 180));
-  return { low: { latitude: c.center.lat - dLat, longitude: c.center.lng - dLng }, high: { latitude: c.center.lat + dLat, longitude: c.center.lng + dLng } };
+/** What Google answers a search: at most PAGE places, and by words a token when there are more. */
+interface GAnswer {
+  places?: GPlace[];
+  nextPageToken?: string;
 }
 
-/** One search: Nearby (by types) or Text (by words). */
-function call(key: string, c: SearchCall, lang: Lang): Promise<{ places?: GPlace[] }> {
+/** One search: Nearby (by types) or Text (by words; the next page is the same search with its token). */
+function call(key: string, c: SearchCall, lang: Lang): Promise<GAnswer> {
   const common = { languageCode: languageCode(lang), regionCode: "CA" };
   if (c.text) {
+    const [s, w, n, e] = boxOf(c);
     return google(key, "https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
-      body: JSON.stringify({ textQuery: c.text, pageSize: 20, rankPreference: "RELEVANCE", ...(c.openNow ? { openNow: true } : {}), locationRestriction: { rectangle: square(c) }, ...common }),
-      fields: SEARCH_FIELDS,
-    }) as Promise<{ places?: GPlace[] }>;
+      body: JSON.stringify({ textQuery: c.text, pageSize: PAGE, rankPreference: "RELEVANCE", ...(c.openNow ? { openNow: true } : {}), locationRestriction: { rectangle: { low: { latitude: s, longitude: w }, high: { latitude: n, longitude: e } } }, ...common, ...(c.page ? { pageToken: c.page } : {}) }),
+      fields: `${SEARCH_FIELDS},nextPageToken`,
+    }) as Promise<GAnswer>;
   }
   return google(key, "https://places.googleapis.com/v1/places:searchNearby", {
     method: "POST",
     body: JSON.stringify({
       includedTypes: c.types,
-      maxResultCount: 20,
+      maxResultCount: PAGE,
       ...(c.exclude?.length ? { excludedPrimaryTypes: c.exclude } : {}),
       rankPreference: c.rank,
       locationRestriction: { circle: { center: { latitude: c.center.lat, longitude: c.center.lng }, radius: Math.round(c.radius) } },
       ...common,
     }),
     fields: SEARCH_FIELDS,
-  }) as Promise<{ places?: GPlace[] }>;
+  }) as Promise<GAnswer>;
 }
 
 /** A name or some words with only their letters left, to look for one in the other. */
@@ -413,56 +419,125 @@ const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u3400
 const NAMED_MOST = 4;
 /** This far down its answer, Google's search for a cuisine is still about that cuisine. */
 const FOUND_SURE = 10;
+/** A search that was cut short with fewer than this many of what they want on its last page had come to the end of them. */
+const FEW_MORE = 3;
 /** How many places to show from further away, when nothing wanted is inside. */
 const FAR_MOST = 8;
 
+/** One search and what Google said to it. */
+interface Heard {
+  c: SearchCall;
+  places: GPlace[];
+  /** It has more. */
+  token?: string;
+}
+
+/** Several searches at once. One that fails (a daily cap running out, a hiccup) doesn't lose the others; all of them failing is thrown. */
+async function ask(key: string, calls: SearchCall[], lang: Lang): Promise<Heard[]> {
+  const got = await Promise.allSettled(calls.map((c) => call(key, c, lang)));
+  const failed = got.flatMap((g) => (g.status === "rejected" ? [g.reason] : []));
+  if (failed.length && failed.length === got.length) throw failed[0];
+  if (failed.length) console.error("places", `${failed.length} of ${got.length} searches failed`, String(failed[0]));
+  return calls.flatMap((c, i) => {
+    const g = got[i];
+    return g.status === "fulfilled" ? [{ c, places: g.value.places ?? [], ...(g.value.nextPageToken ? { token: g.value.nextPageToken } : {}) }] : [];
+  });
+}
+
+/** What a search came back with. */
+export interface Found {
+  places: Place[];
+  /** What had more to give, for 接着找. */
+  leads: Lead[];
+  /** Nothing had: this is all of what they want that Google knows there. */
+  all: boolean;
+}
+
+/** Is a place what the table asked for? With a cuisine to go by, Google's answer to the words isn't enough: asked for 东北菜 where there is none, it lists whatever Chinese food there is. */
+const wanted = (o: SearchOptions) => (p: Place) => (o.liked?.length ? !!p.named || cuisinesOf(p).some((c) => o.liked!.includes(c)) : o.words ? !!p.asked : true);
+
 /**
- * Restaurants for one pick: the searches searchPlan() lays out (at most four, Google returns 20 per
- * search), merged, and only the ones inside what the table asked for: in Richmond means in Richmond.
- * When nothing it wants is inside, the nearest ones outside, marked `far`, with one more search if
- * none came up already. A search that fails (a daily cap running out, a hiccup) doesn't lose the
- * others; all of them failing is thrown, for the room or the page to report.
+ * Restaurants for one pick: the searches searchPlan() lays out, merged, and only the ones inside what the
+ * table asked for: in Richmond means in Richmond. A search that came back full of what they want is asked
+ * for its next page, with the searches that are left (at most SEARCHES_PER_PICK in all), before anything
+ * else around is. When nothing they want is inside, the nearest ones outside, marked `far`, with one more
+ * search if none came up already.
  */
-export async function searchGoogle(key: string, center: Center, range: RangeId, lang: Lang, opts: SearchOptions = {}): Promise<Place[]> {
+export async function searchGoogle(key: string, center: Center, range: RangeId, lang: Lang, opts: SearchOptions = {}): Promise<Found> {
   const o = { liked: opts.liked, words: opts.words, now: opts.now, occasion: opts.occasion, at: opts.at, halal: opts.halal };
   const plan = searchPlan(center, range, o, opts.random ?? (() => 0));
-  const got = await Promise.allSettled(plan.map((c) => call(key, c, lang)));
-  const failed = got.flatMap((g) => (g.status === "rejected" ? [g.reason] : []));
-  if (failed.length === got.length) throw failed[0];
-  if (failed.length) console.error("places", `${failed.length} of ${got.length} searches failed`, String(failed[0]));
-  const all = merge(plan.flatMap((c, i) => (got[i].status === "fulfilled" ? [{ c, places: (got[i] as PromiseFulfilledResult<{ places?: GPlace[] }>).value.places ?? [] }] : [])));
+  const something = !!(opts.liked?.length || opts.words);
+  const wants = wanted(opts);
+  const spare = plan.length === SEARCHES_PER_PICK ? plan.find((c) => c.spare) : undefined;
+  const heard = await ask(key, plan.filter((c) => c !== spare), lang);
+
+  /** The searches for what they want that Google cut short, the fullest of it first: how much of it each had, and what to ask next. */
+  const unfinished = () => {
+    const good = new Set(merge(heard).filter((p) => inReach(p, center, range) && wants(p)).map((p) => p.id));
+    /** Asked for by words as well: that search goes on, page by page. */
+    const said = new Set(heard.flatMap((h) => (h.c.text && h.c.foods) || []));
+    return heard
+      .filter((h) => (something ? h.c.foods || h.c.words : h.c.text && !h.c.openNow))
+      .map((h) => ({ c: h.c, n: h.places.filter((x) => good.has(x.id)).length, next: nextOf(h.c, { places: h.places.length, token: h.token }) }))
+      .filter(({ c, next }) => next && (c.text ? !heard.some((h) => h.c.page === next.page) : !c.foods!.every((f) => said.has(f))))
+      .sort((a, b) => b.n - a.n);
+  };
+  // (After its first dozen, the answer to words of their own is whatever else is around: nothing to go on with.)
+  const onTopic = ({ c, n }: { c: SearchCall; n: number }) => n >= ON_TOPIC && !c.words;
+  const more = unfinished().filter(onTopic).slice(0, SEARCHES_PER_PICK - plan.length + (spare ? 1 : 0)).map((x) => x.next!);
+  if (spare && !more.length) more.push(spare);
+  // These add to a list that is there already: without them it's a shorter one.
+  if (more.length) heard.push(...(await ask(key, more, lang).catch((e): Heard[] => (console.error("places", "more", String(e)), []))));
+
+  const all = merge(heard);
   const inside = all.filter((p) => inReach(p, center, range));
-  // With a cuisine to go by, Google's answer to the words isn't enough: asked for 东北菜 where there is
-  // none, it lists whatever Chinese food there is.
-  const wants = (p: Place) => (opts.liked?.length ? !!p.named || cuisinesOf(p).some((c) => opts.liked!.includes(c)) : !!p.asked);
-  if (!(opts.liked?.length || opts.words) || inside.some(wants)) return inside;
+  const cut = unfinished();
+  const leads = cut.filter(onTopic).map((x) => leadOf(x.c)).filter((l, i, ls) => ls.findIndex((m) => m.text === l.text) === i);
+  // With nothing in particular wanted, what filled up is the whole area.
+  if (!something && !leads.length && heard.some((h) => h.places.length >= PAGE)) leads.push({ text: "restaurant", box: boxOf(plan.find((c) => c.box) ?? plan[0]) });
+  if (!something || inside.some(wants)) return { places: inside, leads, all: !leads.length && cut.every((x) => x.n < FEW_MORE && !x.c.words) };
   let outside = all.filter((p) => wants(p) && !inside.includes(p));
   if (!outside.length) {
-    const more = furtherSearch(center, range, o);
-    const places = more && (await call(key, more, lang).catch((e) => void console.error("places", "further", String(e))))?.places;
-    outside = places ? merge([{ c: more, places }]).filter((p) => wants(p) && !inside.some((x) => x.id === p.id)) : [];
+    const further = furtherSearch(center, range, o);
+    const got = further ? await ask(key, [further], lang).catch((e): Heard[] => (console.error("places", "further", String(e)), [])) : [];
+    outside = merge(got).filter((p) => wants(p) && !inside.some((x) => x.id === p.id));
   }
   const from = reachOf(center, range).area ?? center;
   outside.sort((a, b) => distanceMeters(from, a) - distanceMeters(from, b));
-  return [...inside, ...outside.slice(0, FAR_MOST).map((p) => ({ ...p, far: true }))];
+  return { places: [...inside, ...outside.slice(0, FAR_MOST).map((p) => ({ ...p, far: true }))], leads: [], all: false };
+}
+
+/** 接着找: one more go at what the last search left, in smaller parts of the area. Only what they want, and only what isn't `known`. */
+export async function digGoogle(key: string, center: Center, range: RangeId, lang: Lang, leads: Lead[], known: Pick<Place, "id" | "lat" | "lng">[], opts: SearchOptions = {}): Promise<Found> {
+  const { calls, later } = digPlan(leads, known);
+  const heard = await ask(key, calls, lang);
+  const wants = wanted(opts);
+  const good = merge(heard).filter((p) => inReach(p, center, range) && wants(p));
+  const ids = new Set(good.map((p) => p.id));
+  const left = heard.filter((h) => h.token && splits(h.c.box!) && h.places.filter((x) => ids.has(x.id)).length >= ON_TOPIC).map((h) => leadOf(h.c));
+  const next = [...left, ...later];
+  return { places: good.filter((p) => !known.some((k) => k.id === p.id)), leads: next, all: !next.length };
 }
 
 /** What several searches found, each place once, with everything those searches say about it. */
-function merge(results: { c: SearchCall; places: GPlace[] }[]): Place[] {
+function merge(results: Heard[]): Place[] {
   const seen = new Map<string, { p: Place; guess: CuisineGuess; g: GPlace }>();
-  /** Places a Text Search for a cuisine found ("Sichuan restaurant"), whichever search found them first. */
-  const found: [string, CuisineId][] = [];
+  /** Places a Text Search for a cuisine found ("Sichuan restaurant"), whichever search found them first, and whether to take its word for it. */
+  const found: [string, CuisineId, boolean][] = [];
   /** Places the search for halal places found: likely halal, even where the name doesn't say. */
   const halal = new Set<string>();
   /** Places the search for the table's own words found, in Google's order. */
   const asked = new Map<string, number>();
   let named = new Set<string>();
-  for (const { c, places } of results) {
+  for (const { c, places, token } of results) {
+    // A search for one cuisine; or for any Chinese restaurant, which says that much of a name that says nothing.
+    const about = !c.text || c.page || !c.foods ? undefined : c.foods.length === 1 ? c.foods[0] : c.foods.includes("chinese") ? "chinese" : undefined;
     places.forEach((x, i) => {
       const it = seen.get(x.id) ?? placeFrom(x);
       if (!it) return;
       if (!seen.has(x.id)) seen.set(x.id, { ...it, g: x });
-      if (c.text && c.cuisine && i < FOUND_SURE) found.push([x.id, c.cuisine]);
+      // (With more of them than fit, the top of the answer is about that cuisine. Otherwise someone has to have said so too.)
+      if (about && i < FOUND_SURE) found.push([x.id, about, !!token || about === "chinese" || speaksOf(said(x), about)]);
       if (c.halal) halal.add(x.id);
       if (c.words) asked.set(x.id, i + 1);
     });
@@ -473,9 +548,9 @@ function merge(results: { c: SearchCall; places: GPlace[] }[]): Place[] {
     }
   }
   // What those searches say about places nothing else said much about (foundBy).
-  for (const [id, c] of found) {
+  for (const [id, c, sure] of found) {
     const it = seen.get(id)!;
-    it.guess = foundBy(it.guess, c);
+    it.guess = foundBy(it.guess, c, sure);
   }
   return [...seen.values()].map(({ p, guess, g }) => {
     const extra: Partial<Place> = {
@@ -664,6 +739,18 @@ export function demoPlaces(center: Center, range: RangeId, now: number, lang: La
     }, now)!;
     return { ...p, name: `${lang === "zh" ? "示例" : "Demo"} · ${name}`, demo: true, phone: "604-555-0" + String(100 + i), mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, ...DEMO_EXTRA[i] };
   });
+}
+
+/**
+ * The demo's answer to a search. In a whole city there is more than one search brings, as there is with
+ * Google: the other branches of the first dozen, one 接着找 later.
+ */
+export function demoFound(center: Center, range: RangeId, now: number, lang: Lang, dig: boolean): Found {
+  const places = demoPlaces(center, range, now, lang);
+  const area = reachOf(center, range).area;
+  if (dig) return { places: places.slice(0, 12).map((p, i) => ({ ...p, id: `${p.id}b`, name: `${p.name}${lang === "zh" ? " 分店" : " (2nd branch)"}`, ratings: Math.round((p.ratings ?? 0) / 3), lat: p.lat + 0.004 * ((i % 3) - 1), lng: p.lng + 0.005 * ((i % 5) - 2) })), leads: [], all: true };
+  const leads = area?.cities && area.box ? [{ text: "demo", box: area.box }] : [];
+  return { places, leads, all: !leads.length };
 }
 
 /** Made-up descriptions in both languages: a search gives them in the table's language. */

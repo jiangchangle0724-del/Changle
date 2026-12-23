@@ -6,7 +6,7 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Search, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CANT, HAS, RANGES, TOP_COUNT, reachOf, type HasId, type RangeId } from "../../engine";
@@ -183,7 +183,7 @@ export function Cards({ v }: { v: RoomView }) {
           label={t("cardsView")}
           value={view}
           onChange={setView}
-          options={VIEWS.map(([id, text]) => ({ id, label: t(text), data: { "data-view": id } }))}
+          options={VIEWS.map(([id, text]) => ({ id, label: id === "list" && list.length ? <>{t(text)} <small class="num">{list.length}</small></> : t(text), data: { "data-view": id } }))}
         />
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
@@ -216,14 +216,15 @@ export function Cards({ v }: { v: RoomView }) {
             cards={list}
             top={TOP_COUNT}
             afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
-            foot={list.length > 0 && <Count list={main} overBudget={rest.length ? 0 : v.overBudget} />}
+            foot={list.length > 0 && <Count v={v} list={main} overBudget={wanted.length ? v.wantedOver : v.overBudget} left={v.left} />}
+            end={list.length > 0 && <End v={v} />}
           />
           {more.length > 0 && (
             <section class="others">
               {unfolded ? <h2>{t("othersTitle")}</h2> : (
                 <button type="button" class="btn wide press others-show" onClick={unfold}>{t("othersShow", { n: more.length })}<ChevronDown aria-hidden="true" /></button>
               )}
-              {unfolded && <RankedList {...listed} cards={more} top={0} foot={<Count list={rest} overBudget={v.overBudget} />} />}
+              {unfolded && <RankedList {...listed} cards={more} top={0} foot={<Count v={v} list={rest} overBudget={v.overBudget - v.wantedOver} />} />}
             </section>
           )}
         </>
@@ -251,16 +252,38 @@ export function Cards({ v }: { v: RoomView }) {
   );
 }
 
-/** "共 7 家，2 家开着". */
-function Count({ list, overBudget }: { list: CardView[]; overBudget: number }) {
+/**
+ * "共 7 家，2 家开着，能找到的都在这了". `left`: for the list of what they asked for, whether Google has more. The
+ * ones over a budget aren't on it: it says how many, and whoever set one can change it here.
+ */
+function Count({ v, list, overBudget, left }: { v: RoomView; list: CardView[]; overBudget: number; left?: RoomView["left"] }) {
+  const [diet, setDiet] = useState(false);
+  const answer = useDiet();
   const open = list.filter(isOpen).length;
+  const soFar = left === "more" || left === "looking";
   return (
-    <p class="muted small center list-count">
-      {t(list.length === 1 ? "listCount1" : "listCount", { n: list.length })}
-      {open < list.length ? t("listOpen", { n: open }) : ""}
-      {overBudget ? t("listOver", { n: overBudget }) : ""}
-    </p>
+    <>
+      <p class="muted small center list-count" role="status">
+        {t(list.length === 1 ? (soFar ? "listSoFar1" : "listCount1") : soFar ? "listSoFar" : "listCount", { n: list.length })}
+        {open < list.length ? t("listOpen", { n: open }) : ""}
+        {left === "none" ? t("listAll") : ""}
+        {overBudget ? t("listOver", { n: overBudget }) : ""}
+        {overBudget > 0 && !!v.you.limits?.budget && <>{" "}<button type="button" class="btn link-btn change-budget press" onClick={() => setDiet(true)}>{t("budgetChange")}</button></>}
+      </p>
+      {diet && <DietSheet initial={v.you.limits} onDone={answer} close={() => setDiet(false)} />}
+    </>
   );
+}
+
+/**
+ * After the last place on the list (Steve, 2026-12-22: 「我需要你把所有的都列出来」): when Google had more of
+ * what they want than one search brings, whoever leads has it asked again. What it finds goes on the end.
+ */
+function End({ v }: { v: RoomView }) {
+  if (v.left === "looking") return <Btn wide class="dig" disabled><Search aria-hidden="true" />{t("digging")}</Btn>;
+  if (v.left !== "more" || !leads(v)) return null;
+  if (!v.searchesLeft) return <p class="muted small center">{t("digOut")}</p>;
+  return <Btn wide class="dig" onClick={() => { buzz(8); send({ t: "dig" }); }}><Search aria-hidden="true" />{t("digMore")}</Btn>;
 }
 
 /** What the line asked of the place (能停车): how many say they have it, and that they come first. */

@@ -59,7 +59,7 @@ export type FitWhy = "listed" | "upscale" | "romantic" | "private" | "reservable
 export type Off = { k: "kind"; kind: PlaceKind } | { k: "meal"; meal: "dinner" | "lunch"; kind?: PlaceKind } | { k: "early" };
 
 export interface Fit {
-  /** Added to the place's score (a Google star is about 0.67). */
+  /** Added to the place's score (a Google star is 0.33, twice as many ratings 0.14: WEIGHTS in pick.ts). */
   points: number;
   /** It suits the occasion: its card says so, with `why`. */
   suits: boolean;

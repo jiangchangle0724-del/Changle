@@ -1151,16 +1151,58 @@ test("while it looks, the screen says what was understood, before the table has 
 
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {
   const page = await signedIn(browser, "line-late", HERE);
-  await say(page, "凌晨一点还能吃的烧烤");
-  await expect(page.locator(".change-when")).toContainText("凌晨1:00");
+  // (run between midnight and two, one o'clock is about now, or tomorrow night: then it asks for three)
+  const h = new Date(Date.now() - 7 * 3600_000).getUTCHours() < 2 ? 3 : 1;
+  await say(page, `凌晨${h === 3 ? "三" : "一"}点还能吃的烧烤`);
+  await expect(page.locator(".change-when")).toContainText(`凌晨${h}:00`);
   await page.locator(".change-when").click();
   await expect(page.locator(".whenother select").first()).toHaveValue("0");
-  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(/^(次日 |凌晨)1:00$/);
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(new RegExp(`^(次日 |凌晨)${h}:00$`));
   // Another day keeps the time of day; from now, it starts at dinner.
   await page.locator(".whenother select").first().selectOption("3");
-  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText("次日 1:00");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(`次日 ${h}:00`);
   await page.locator(".sheet-close").click();
   await expect(page.locator(".sheet")).toHaveCount(0);
+});
+
+test("all of it (Steve, 2026-12-22): the list says how many there are; at its end 接着找 brings what Google had more of, and then it says that's all", async ({ browser }) => {
+  const page = await signedIn(browser, "dig");
+  await say(page, "周六晚上列治文吃饭");
+  await listed(page);
+  // (demo mode: a whole city has a dozen more to find)
+  const tab = page.locator("[data-view=list] small");
+  const n = Number(await tab.innerText());
+  const next = page.getByRole("button", { name: /^再看 \d+ 家$/ });
+  const all = async () => {
+    for (let i = 0; i < 12 && (await next.count()); i++) await (await next.click(), listed(page));
+  };
+  await all();
+  await expect(page.locator(".place")).toHaveCount(n);
+  await expect(page.locator(".list-count")).toHaveText(new RegExp(`^已找到 ${n} 家`));
+  await page.locator(".place").last().locator(".approve").click();
+  await page.getByRole("button", { name: "还有更多，接着找" }).click();
+  // Ten of them are there without another tap, after the ones that were; the vote stays.
+  await expect(tab).toHaveText(String(n + 12));
+  await expect(page.locator(".place")).toHaveCount(n + 10);
+  await expect(page.locator(".vote.approve[aria-pressed=true]")).toHaveCount(1);
+  await all();
+  await expect(page.locator(".place")).toHaveCount(n + 12);
+  await expect(page.locator(".list-count")).toHaveText(new RegExp(`^共 ${n + 12} 家.*能找到的都在这了`));
+  await expect(page.locator(".dig")).toHaveCount(0);
+  // How many rated each is on the small cards too: that's what puts one before another.
+  await expect(page.locator(".place.compact .stars small").first()).toHaveText(/^\([\d,]+\)$/);
+
+  // Over a budget they're off the list, which says how many and lets you change it right there.
+  await page.getByRole("button", { name: /^改我的忌口/ }).click();
+  await page.locator("[data-budget='20']").click();
+  await page.locator(".diet-done").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(page.locator(".list-count")).toContainText(/另有 \d+ 家超出预算/);
+  await page.locator(".list-count .change-budget").click();
+  await page.locator("[data-budget='0']").click();
+  await page.locator(".diet-done").click();
+  await expect(tab).toHaveText(String(n + 12));
+  await expect(page.locator(".list-count")).not.toContainText("预算");
 });
 
 test("one line goes straight to the places: 附近的川菜 is Sichuan, the closed one too, saying so, with a switch for the open ones (Steve, 2026-12-21)", async ({ browser, request }) => {
@@ -1183,7 +1225,7 @@ test("one line goes straight to the places: 附近的川菜 is Sichuan, the clos
   await expect(shut.locator(".door")).toHaveText("已关门");
   await expect(shut.locator(".facts")).toContainText(/\d{1,2}:\d\d 开/);
   await expect(shut.locator(".facts")).not.toContainText("不用等");
-  await expect(page.locator(".list-count")).toHaveText("共 2 家，1 家开着");
+  await expect(page.locator(".list-count")).toHaveText("共 2 家，1 家开着，能找到的都在这了");
   // The switch takes the closed ones away, and brings them back.
   const only = page.getByRole("button", { name: "只看开着的" });
   await only.click();

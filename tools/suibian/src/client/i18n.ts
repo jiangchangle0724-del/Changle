@@ -188,6 +188,13 @@ const S = {
   // the ranked list
   listCount: ["共 {n} 家", "{n} places"],
   listCount1: ["共 1 家", "1 place"],
+  listSoFar: ["已找到 {n} 家", "{n} places so far"],
+  listSoFar1: ["已找到 1 家", "1 place so far"],
+  listAll: ["，能找到的都在这了", "; that's every one we can find"],
+  digMore: ["还有更多，接着找", "There are more: keep looking"],
+  digging: ["正在接着找…", "Looking for more…"],
+  digFailed: ["没找成，再点一次", "That didn't work. Tap it again"],
+  digOut: ["还有更多，这桌的搜索次数用完了", "There are more, but this table is out of searches"],
   rank: ["第 {n} 名", "Number {n}"],
   showMore: ["再看 {n} 家", "Show {n} more"],
   moreInfo: ["更多", "More"],
@@ -336,6 +343,7 @@ const S = {
   why_pick: ["站长推荐", "Steve's pick"],
   why_fans: ["随便用户好评", "Loved by our users"],
   why_topRated: ["Google 高分", "Top rated on Google"],
+  why_crowd: ["去的人多", "A crowd favourite"],
   // what makes a place suit the occasion (after "适合商务宴请：")
   fitWhy_listed: ["榜单推荐", "on a list for it"],
   fitWhy_upscale: ["高档", "upscale"],

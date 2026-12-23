@@ -31,6 +31,8 @@ export function RankedList(p: {
   occasion?: OccasionId;
   /** Under it, before "show more": how many there are. */
   foot?: ComponentChildren;
+  /** After the last of them, where "show more" was: whether there are any to find. */
+  end?: ComponentChildren;
   /** Places everyone at the table ticked and nobody vetoed (RoomView.match). */
   matched?: string[];
   /** Under the full cards at the top, in best-match order ("换一批"). */
@@ -76,6 +78,12 @@ export function RankedList(p: {
   };
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
+  // Whoever has seen them all and asked for more (接着找) sees the first of those without another tap.
+  const had = useRef(cards.length);
+  useLayoutEffect(() => {
+    if (cards.length > had.current && shown >= had.current) setShown(Math.max(shown, had.current + STEP));
+    had.current = cards.length;
+  }, [cards.length]);
   // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
   // jumping there. Where they were is read here, while the page is still as it was.
   const list = useRef<HTMLDivElement>(null);
@@ -100,7 +108,7 @@ export function RankedList(p: {
         ))}
       </div>
       {p.foot}
-      {more > 0 && <Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn>}
+      {more > 0 ? <Btn wide onClick={() => setShown(shown + STEP)}>{t("showMore", { n: more })}</Btn> : p.end}
     </>
   );
 }

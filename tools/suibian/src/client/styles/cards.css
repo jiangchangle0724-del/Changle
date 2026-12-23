@@ -216,7 +216,10 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .place.compact .door + .heat, .place.compact:has(.door) .heat { bottom: calc(var(--space-6) + var(--space-2)); }
 .place.compact .body { gap: var(--space-1); padding: var(--space-3); }
 .place.compact .head h3 { display: -webkit-box; overflow: hidden; font-size: var(--text-md); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.place.compact .stars small { display: none; }
+/* How many rated it goes under the stars: the name keeps its width. */
+.place.compact .head { align-items: flex-start; }
+.place.compact .stars { display: grid; grid-template-columns: auto auto; justify-content: end; }
+.place.compact .stars small { grid-column: 1 / -1; text-align: end; }
 .place.compact .intro { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .place.compact .facts { font-size: var(--text-xs); }
 .place.compact .foot { grid-column: 1 / -1; padding: var(--space-2); }
