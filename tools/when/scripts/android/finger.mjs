@@ -76,9 +76,14 @@ async function drag(what, dx, dy, ms = 350) {
 async function atRest(what) {
   let [was, since] = ["", Date.now()];
   for (const end = Date.now() + 15000; Date.now() < end && Date.now() - since < 1200; await wait(150)) {
-    const { top, seen, above } = (await what.count()) ? await at(what) : {};
-    if (`${top} ${seen} ${above}` !== was) [was, since] = [`${top} ${seen} ${above}`, Date.now()];
+    const { x, top, seen, above } = (await what.count()) ? await at(what) : {};
+    if (`${x} ${top} ${seen} ${above}` !== was) [was, since] = [`${x} ${top} ${seen} ${above}`, Date.now()];
   }
+}
+/** The keyboard comes by itself where a sheet opens with a field to type in. */
+async function keysUp(when) {
+  const up = await page.waitForFunction(() => window.visualViewport.height < innerHeight - 80, null, { timeout: 15000 }).then(() => true, () => false);
+  say(when, "the keyboard comes by itself", up, up);
 }
 /** What reached the page since the last time this was asked. */
 const heard = () => page.evaluate(() => `${Math.round(performance.now())}: ${window.heard.splice(0).join(", ")}`).catch(() => "");
@@ -107,7 +112,7 @@ async function friend() {
   await findGlass();
   await touch(page.getByRole("button", { name: "说一句" }));
   await field.waitFor();
-  await wait(2500);
+  await keysUp("2 a sentence, as it opens");
   await look("2 a sentence, as it opens", { field, button: go });
   await touch(field);
   await wait(2000);
@@ -121,7 +126,7 @@ async function friend() {
   say("5 filled in", "times marked", await marked(), (await marked()) > 0);
   await touch(page.locator(".foot .btn").last());
   await field.waitFor();
-  await wait(2500);
+  await keysUp("6 who are you, as it opens");
   await look("6 who are you, as it opens", { field, button: go });
   await touch(field);
   await wait(1500);
@@ -147,8 +152,12 @@ async function host() {
   const name = page.locator(".home-name input").or(page.locator('input[name="title"]')).first();
   const send = page.locator(".home-go .btn");
   const first = await name.inputValue();
-  await drag(page.locator('.wheel-dish[aria-pressed="true"]'), -110, 0);
-  await wait(1500);
+  const front = page.locator('.wheel-dish[aria-pressed="true"]');
+  // (it comes in turning)
+  await atRest(front);
+  await drag(front, -110, 0);
+  await wait(500);
+  await atRest(front);
   const second = await name.inputValue();
   say("11 the turntable dragged", "what's in front", `${first} → ${second}`, first !== second);
   console.log(`  11: ${await heard()}`);
