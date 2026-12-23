@@ -30,13 +30,13 @@ const MODEL = process.env.MINIMAX_MODEL || "speech-2.8-hd";
 const VOICE: Record<Tongue, string> = { zh: "Chinese (Mandarin)_Male_Announcer", en: "English_magnetic_voiced_man" };
 /** who tried out for it */
 const SHORTLIST: Record<Tongue, string[]> = {
-  zh: ["Chinese (Mandarin)_Male_Announcer", "Chinese (Mandarin)_Gentleman", "Chinese (Mandarin)_News_Anchor", "Chinese (Mandarin)_Unrestrained_Young_Man", "Chinese (Mandarin)_Humorous_Elder"],
-  en: ["English_magnetic_voiced_man", "English_compelling_lady1", "English_Jovialman", "English_Comedian"],
+  zh: ["Chinese (Mandarin)_Gentleman", "Chinese (Mandarin)_News_Anchor", "Chinese (Mandarin)_Unrestrained_Young_Man", "Chinese (Mandarin)_Humorous_Elder"],
+  en: ["English_compelling_lady1", "English_Jovialman", "English_Comedian"],
 };
-const NUMBERS: Record<Tongue, string[]> = { zh: ["一号", "二号", "三号", "四号", "五号", "六号"], en: ["One", "Two", "Three", "Four", "Five", "Six"] };
+const NUMBERS: Record<Tongue, string[]> = { zh: ["二号", "三号", "四号", "五号"], en: ["Two", "Three", "Four"] };
 const AUDITION: Record<Tongue, string> = {
-  zh: "下一个奖！最可能把手机掉进马桶！得奖的是……",
-  en: "Next award! Most Likely to Drop Their Phone in the Toilet! And the award goes to...",
+  zh: "聚餐上的公司卡。烤肉吃到一半，桌上的公司卡不见了，大家都说没看见。……剧情反转！真相是……",
+  en: "The Company Card. Halfway through the barbecue, the card is gone from the table, and nobody saw a thing. Plot twist! The truth is...",
 };
 /** the loudness every line is brought to (mean, dBFS), as limbo's voices */
 const LEVEL = -15;
@@ -144,7 +144,7 @@ async function main() {
   if (has("--try")) {
     for (const lang of langs)
       for (const [i, voice] of SHORTLIST[lang].entries()) {
-        finish(await speak(`${NUMBERS[lang][i]}。${AUDITION[lang]}`, voice, lang), join(TRY, `${lang}-${i + 1}.mp3`));
+        finish(await speak(`${NUMBERS[lang][i]}。${AUDITION[lang]}`, voice, lang), join(TRY, `${lang}-${i + 2}.mp3`));
         console.log(`${lang} ${i + 1} ${voice}`);
       }
     console.log(`billed ${billed} characters`);
