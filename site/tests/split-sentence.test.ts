@@ -125,6 +125,9 @@ reads("小王请客 烧烤 300", { amount: "300", payer: "w", note: "烧烤" });
 reads("我刷的卡 80", { amount: "80", payer: "s" });
 reads("阿美出的 60 水果", { amount: "60", payer: "m", note: "水果" });
 reads("小王出差 酒店 300", { amount: "300", note: "小王出差 酒店" });
+reads("晚饭 186 小王请", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请，晚饭 186", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请假 40", { amount: "40", note: "小王请假" });
 reads("paid by Jason 45 cab", { amount: "45", payer: "j", note: "cab" });
 reads("Jason got it 30 drinks", { amount: "30", payer: "j", note: "drinks" });
 reads("drinks 30, on Jason", { amount: "30", payer: "j", note: "drinks" });
@@ -362,6 +365,18 @@ for (const text of ["我和小李每人50", "lunch $20 each for me and Alice", "
   lines("晚饭（小王）186\n打车（我）24", [dinner, taxi]);
   lines("晚饭\t186\t小王\n打车\t24\t我", [dinner, taxi]);
   lines("小王生日蛋糕 58\n晚饭 186 小王 阿美", [{ amount: "58", note: "小王生日蛋糕" }, { amount: "186", note: "晚饭 小王 阿美" }]);
+  // in a line by itself too: 我 anywhere, anyone else right beside the sum
+  for (const t of ["晚饭 186 小王", "晚饭186小王", "晚饭 186，小王。", "晚饭 186块 小王", "晚饭 $186 小王", "小王 186 晚饭", "小王 $186 晚饭", "晚饭 小王 186", "晚饭（小王）186", "晚饭 一百八十六 小王"]) lines(t, [dinner]);
+  for (const t of ["打车 24 我", "打车 我 24", "我 打车 24", "打车 24 我的", "打车24我"]) lines(t, [taxi]);
+  lines("dinner 60 Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 by Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 me", [{ amount: "60", payer: "s", note: "dinner" }]);
+  lines("昨天 晚饭 186 小王", [{ ...dinner, daysAgo: 1 }]);
+  // …but not somebody's cake, a present for him, two people, or a name in a word
+  for (const t of ["小王 生日蛋糕 58", "生日蛋糕 给 小王 58", "小王生日蛋糕 58", "call me a cab 58", "gift to Jason 58", "drinks with Jason 58", "晚饭 58 小王 阿美"]) {
+    const got = readLines(t, people, "s", 2, today).each[0].said;
+    ok(got.payer === undefined && got.amount === "58", `${t}: nobody is said to have paid, ${JSON.stringify(got)}`);
+  }
   // someone and a colon: theirs, in a list or alone
   lines("小王：晚饭 186", [dinner]);
   lines("小王: 晚饭 186\nJason：门票 90 我和阿美", [dinner, { amount: "90", payer: "j", among: ["s", "m"], note: "门票" }]);

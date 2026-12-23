@@ -113,6 +113,7 @@ const COUNT = startsWith(S.counts);
 const COUNT_RIGHT_AFTER = startsWith(S.countsRightAfter);
 const PLUS = startsWith(S.plus);
 const PAID_AFTER = new RegExp(`(?:(?:${any(S.paidBetween)})\\s*)?(?:${any(S.paidAfter)})`, "iy");
+const PAID_AT_END = startsWith(S.paidAtEnd);
 const PAID_BEFORE = endsWith(S.paidBefore);
 const PAID_ON = endsWith(S.paidOn);
 const SELF_TREAT = startsWith(S.selfTreat);
@@ -224,6 +225,20 @@ export const LINES_MAX = 40;
 const BULLET = /^\s*(?:[-–—*•·▪◦]+\s*|[(（]?\d{1,2}[.、)）]\s*(?=[^\d\s]))/;
 const TOTAL = new RegExp(`^(?:${any(S.totalLine)})`, "i");
 
+/** Before a name by itself: it isn't who paid. */
+const NOT_THEIRS = new RegExp(`^(?:${any([...S.notTheirs, ...S.nameLinks, ...S.shareAmong, ...S.exceptBefore])})$`, "i");
+/** A sum, as far as standing beside it goes: its last digit and what it is in; its sign and first digit. */
+const SUM_ENDS = `[\\d${DIGITS}${PLACES}](?:\\s*(?:${any([...S.wholeUnits, ...S.tenthUnits, ...S.plainUnits])}|${CURRENCY_WORDS.map((c) => pat(c.w)).join("|")}))?`;
+const SUM_BEGINS = `(?:${CURRENCY_WORDS.map((c) => pat(c.w)).join("|")}|[${esc(S.plainSigns.join(""))}])?\\s*[\\d${DIGITS}${TEN}]`;
+
+/** Does a name in a line by itself stand for who paid: 我 on its own, or anyone right beside the sum (晚饭 186 小王, 小王 186 晚饭, dinner 60 by Amy). */
+function beside(text: string, who: string, words: string[]): boolean {
+  if (S.meAlone.includes(who)) return true;
+  if (S.meAtAnEnd.includes(who.toLowerCase()) && [words[0], words.at(-1)].includes(who)) return true;
+  const t = dictation(text.normalize("NFKC"));
+  return new RegExp(`${SUM_ENDS}[\\s,]*(?:by\\s+)?${pat(who)}[\\s,.。!！]*$|(?:^|[\\s,(])${pat(who)}[\\s,)]+${SUM_BEGINS}`, "i").test(t);
+}
+
 /**
  * A list of expenses, a line each (or apart by ；): typed, said, or pasted from a chat. A line that names only a day,
  * who paid or who it is for (周六, 小李付的) is a heading, and holds for the lines under it that don't say otherwise.
@@ -231,16 +246,21 @@ const TOTAL = new RegExp(`^(?:${any(S.totalLine)})`, "i");
  * each too (a phone's microphone puts the full stops in). One line alone is one expense, whatever it says so far.
  */
 export function readLines(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Lines {
-  const names = new Map<string, string>([...S.me.map((w) => [w.toLowerCase(), me ?? ""] as const), ...people.map((p) => [p.name.trim().normalize("NFKC").toLowerCase(), p.id] as const)]);
+  const called = people.map((p) => p.name.trim().normalize("NFKC"));
+  const names = new Map<string, string>([...S.me.map((w) => [w.toLowerCase(), me ?? ""] as const), ...people.map((p, i) => [called[i].toLowerCase(), p.id] as const)]);
   const whose = (w: string) => names.get(w.toLowerCase());
+  // (a name with a space in it is one word of a note all the same)
+  const WORD = new RegExp([...called.filter((n) => /\s/.test(n)).map((n) => `${pat(n)}(?![^\\s()])`), "[^\\s()]+"].join("|"), "gi");
   const read = (t: string, list = false): Said => {
     const said = readSentence(t, people, me, weekday, today);
     if (said.payer || !said.note) return said;
-    // (小王：晚饭 186 is his; and so is a line of a list with his name alone in it: 晚饭 186 小王, 晚饭（小王）186)
-    const words = said.note.split(/[\s()]+/).filter(Boolean);
+    // (小王：晚饭 186 is his; and so is a line with his name alone in it: 晚饭 186 小王, 晚饭（小王）186. In a list,
+    // wherever it stands; in one by itself, right beside the sum: 小王 生日蛋糕 58 may well be his cake)
+    const words: string[] = said.note.match(WORD) ?? [];
     const theirs = words.filter(whose);
     const first = whose(/^\s*([^:：]+?)\s*[:：]\s*\S/.exec(t)?.[1].normalize("NFKC") ?? "") && whose(words[0]);
-    const payer = first || (list && !said.among && theirs.length === 1 ? whose(theirs[0]) : "");
+    const alone = !said.among && theirs.length === 1 && !NOT_THEIRS.test(words[words.indexOf(theirs[0]) - 1] ?? "");
+    const payer = first || (alone && (list || beside(t, theirs[0], words)) ? whose(theirs[0]) : "");
     if (!payer) return said;
     const { note: _, ...rest } = said;
     const note = words.filter((w, i) => (first ? i > 0 : w !== theirs[0])).join(" ");
@@ -370,6 +390,12 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
     if (!free(m)) continue;
     const head = t.slice(0, m.from);
     let paid = next(t, m.to, PAID_AFTER);
+    // (晚饭 186 小王请: with nothing after it, a treat; 小王请假 is a day off)
+    if (paid < 0) {
+      const treat = next(t, m.to, PAID_AT_END);
+      const after = treat < 0 ? "" : t[skip(t, treat)];
+      if (treat >= 0 && (after === undefined || MARKS.test(after))) paid = treat;
+    }
     // The "for" in "paid for Jason" introduces the participant.
     if (paid >= 0 && mentions.some((p) => p.from === skip(t, paid))) {
       const forWhom = SHARE_AMONG.exec(t.slice(0, paid));

@@ -58,7 +58,11 @@ function pageHead(): Plugin {
       order: 'pre',
       handler: (html) => ({
         html: html.replace('<!--boot-->', () => `<script>\n${readFileSync(new URL('./src/boot.js', import.meta.url), 'utf8')}</script>`),
-        tags: [{ tag: 'meta', attrs: { name: 'build', content: BUILD }, injectTo: 'head' }],
+        tags: [
+          { tag: 'meta', attrs: { name: 'build', content: BUILD }, injectTo: 'head' as const },
+          // 自己走一遍的页面（scripts/ios-look.mjs）：只有 LOOK=1 才带，上线的不带
+          ...(process.env.LOOK ? [{ tag: 'script', children: readFileSync(new URL('./scripts/ios-look-page.js', import.meta.url), 'utf8'), injectTo: 'body' as const }] : []),
+        ],
       }),
     },
   };

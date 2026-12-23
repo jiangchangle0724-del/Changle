@@ -36,6 +36,8 @@ export function useTableSounds() {
         }
         return;
       case "drank":
+        // (七八九: everybody has heard it go down already)
+        if (room?.game?.id === "dice") return;
         sfx.gulps(e.pid === me ? 3 : 2, e.pid === me ? 0.9 : 0.5);
         return;
       case "fx":

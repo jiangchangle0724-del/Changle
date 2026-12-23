@@ -2,6 +2,7 @@
 // device is better at comes first. Someone with a code from a TV has their own way in.
 import { render as paint } from "preact";
 import { getLang, setLang, tr } from "./common";
+import { Hall } from "./hall";
 import { cover } from "./phone/pictures";
 import { festiveSeason } from "../shared/songs";
 import { themeOf } from "../shared/themes";
@@ -34,7 +35,7 @@ function Start() {
   return (
     <div class="start" style={{ "--a": t.a, "--b": t.b, "--n": t.neon } as Record<string, string>}>
       <header class="top">
-        <a class="chip" href="/">changle.ca</a>
+        <Hall />
         <span class="start-gap" />
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>

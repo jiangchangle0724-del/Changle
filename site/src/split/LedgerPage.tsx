@@ -17,6 +17,7 @@ import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { track } from "../lib/track";
 import { back, go, mark, useBackCloses } from "../router";
 import { useStore } from "../store";
 import { sizeClass } from "../tools/money";
@@ -94,8 +95,14 @@ export function LedgerPage({ id }: { id: string }) {
     const key = keyFrom(window.location.hash);
     if (!key) return;
     const done = () => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-    if (!heldOf(id)) setArrival("joining");
-    void joinLedger(id, key).then((how) => (how === "in" ? done() : setArrival(how)));
+    const had = !!heldOf(id);
+    if (!had) setArrival("joining");
+    void joinLedger(id, key).then((how) => {
+      if (how !== "in") return setArrival(how);
+      // (this phone's first time in it: counted, as a friend who opened a link. No name, no ledger: lib/track.ts)
+      if (!had) track("open", "split", "net");
+      done();
+    });
   }, [id]);
   useEffect(() => {
     arrive();

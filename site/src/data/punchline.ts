@@ -2,7 +2,7 @@ import type { T } from "../i18n";
 import type { TitleId } from "../shared/punchline";
 
 /** What a prompt is about: a table can choose (混着来 is all of them). */
-export type Pack = "odd" | "work" | "home" | "love" | "net" | "van" | "cny";
+export type Pack = "odd" | "work" | "home" | "love" | "net" | "van" | "cny" | "xmas";
 export type Prompt = T & { in: Pack };
 export const PACKS: { id: Pack; name: T }[] = [
   { id: "odd", name: { zh: "脑洞", en: "Wild ideas" } },
@@ -11,7 +11,8 @@ export const PACKS: { id: Pack; name: T }[] = [
   { id: "love", name: { zh: "谈恋爱", en: "Love" } },
   { id: "home", name: { zh: "家里人", en: "Family" } },
   { id: "van", name: { zh: "温哥华", en: "Vancouver" } },
-  { id: "cny", name: { zh: "过年", en: "New Year's" } },
+  { id: "cny", name: { zh: "过年", en: "Lunar New Year" } },
+  { id: "xmas", name: { zh: "圣诞跨年", en: "Holidays" } },
 ];
 
 const s = (zh: string, en: string, pack: Pack = "odd"): Prompt => ({ zh, en, in: pack });
@@ -225,7 +226,40 @@ export const PUNCH_PROMPTS: Prompt[] = [
   s("造你的时候手抖了一下，多加了什么", "Someone's hand slipped while making you. What went in?"),
   s("闹钟辞职了，辞职信上写着", "Your alarm clock quit. Its resignation letter says"),
   s("一句话让全场鸦雀无声的祝酒词", "A toast that makes the whole room go quiet"),
+  // Christmas to New Year's Day (added 2026-12)
+  s("圣诞老人回信了，只有一句话", "Santa wrote back. Just one line", "xmas"),
+  s("拆礼物时脸上在笑，心里在说", "Smiling as you unwrap it. What you're really thinking", "xmas"),
+  s("交换礼物时，谁都不想抽到的那一份", "The present nobody wants to end up with in the gift exchange", "xmas"),
+  s("驯鹿的请假理由", "A reindeer's excuse for calling in sick", "xmas"),
+  s("姜饼人的遗言", "A gingerbread man's last words", "xmas"),
+  s("圣诞袜里最不该掏出来的东西", "The last thing you want to pull out of a stocking", "xmas"),
+  s("公司圣诞派对上最不该做的一件事", "The one thing never to do at the office holiday party", "xmas"),
+  s("抽签抽到给老板送礼，你送什么", "You drew your boss in the gift exchange. What do you give?", "xmas"),
+  s("Boxing Day 排了三小时队，抢到了什么", "Three hours in line on Boxing Day, and you came home with", "xmas"),
+  s("火鸡烤糊了，怎么跟客人解释", "The turkey is charcoal. What do you tell the guests?", "xmas"),
+  s("邻居家的圣诞灯闪了一整夜，写张纸条", "The neighbor's lights blinked all night. The note you leave", "xmas"),
+  s("圣诞树被搬进你家以后，第一个念头", "A Christmas tree's first thought in your living room", "xmas"),
+  s("雪人最怕听到的一句话", "The last thing a snowman wants to hear", "xmas"),
+  s("圣诞老人从烟囱下来时，你正在", "Santa came down the chimney just as you were", "xmas"),
+  s("跨年倒数到三，你突然大喊", "The countdown hits three, and you suddenly shout", "xmas"),
+  s("零点的烟花没放出来，主持人说", "Midnight, and the fireworks don't go off. The host says", "xmas"),
+  s("一月二号就放弃的新年计划", "A New Year's resolution that didn't make it past January 2", "xmas"),
+  s("去年的新年愿望来投诉你，它说", "Last year's resolution is filing a complaint about you. It says", "xmas"),
+  s("给今年写一句差评", "A one-star review of this year", "xmas"),
+  s("新年第一天醒来，手机里多了一条消息", "You wake up on New Year's Day to this message", "xmas"),
+  s("新的一年，你对自己撒的第一个谎", "The first lie you'll tell yourself next year", "xmas"),
+  s("元旦早上，你的胃想对你说", "New Year's morning. Your stomach has something to say", "xmas"),
+  s("明年的你穿越回来，只来得及说一句", "Next year's you travels back, with time for one sentence", "xmas"),
+  s("许一个特别不要脸的新年愿望", "A New Year's wish with no shame at all", "xmas"),
 ];
+
+/** The pack a night belongs to, by the calendar in Vancouver (UTC-7 all year): a table that picked nothing gets one of these a round. */
+export function seasonPack(now: number): Pack | null {
+  const d = new Date(now - 7 * 3_600_000);
+  const day = (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  // (the Lunar New Year moves between January 21 and February 20, and its last day is two weeks on)
+  return day >= 1212 || day <= 102 ? "xmas" : day >= 118 && day <= 228 ? "cny" : null;
+}
 
 /** About someone at the table: {A} is whoever comes up (never one of the two writing). The funniest prompts are about us. */
 export const PUNCH_NAMED: Prompt[] = [
@@ -265,6 +299,8 @@ export const PUNCH_NAMED: Prompt[] = [
   s("如果 {A} 是一个手机 App", "If {A} were an app"),
   s("一句话模仿 {A}", "Your best {A} impression, in one line"),
   s("{A} 最想删掉的一段记忆", "The memory {A} would pay to delete"),
+  s("{A} 的年终奖，但不是钱", "{A}'s year-end bonus. It isn't money"),
+  s("{A} 的新年计划，第一条就是", "The very first line of {A}'s resolutions"),
 ];
 
 const HAN = /[\u3400-\u9fff]/;
@@ -297,6 +333,9 @@ export const PUNCH_FINAL: T[] = [
   s("今晚过后，我们是什么「搭子」", "After tonight, what kind of \"buddies\" are we?"),
   s("今晚的精神状态，用一道菜形容", "Tonight's vibe, described as a dish"),
   s("这群人一起上一档综艺，节目叫什么", "This group gets its own reality show. Its name:"),
+  // added 2026-12
+  s("给今年起一个片名", "If this year were a movie, its title:"),
+  s("明年今天，这桌人在做什么", "This time next year, everyone here will be"),
 ];
 
 /** Stock answers for when nothing comes, dealt three at a time. They score half, so each has to fit (or gloriously not fit) anything. */
