@@ -15,6 +15,8 @@ import { PlaceCard, type Vote } from "./PlaceCard";
 const STEP = 10;
 /** Drawn at once, about a screenful. The rest come one a frame, once the screen has arrived or a finger touches it. */
 const FIRST = 3;
+/** A frame that took longer than this (ms) was late: the next one brings twice as many, so a slow phone isn't at it for long. */
+const LATE = 34;
 
 export function RankedList(p: {
   cards: CardView[];
@@ -53,9 +55,15 @@ export function RankedList(p: {
       for (const what of ["pointerdown", "scroll"]) removeEventListener(what, here);
     };
   }, [arriving]);
-  useEffect(() => {
-    if (arriving || drawn >= wanted) return;
-    const next = requestAnimationFrame(() => setDrawn(drawn + 1));
+  const pace = useRef({ n: 1, at: 0 });
+  useLayoutEffect(() => {
+    if (arriving) return;
+    if (drawn >= wanted) return void (pace.current = { n: 1, at: 0 });
+    const next = requestAnimationFrame((now) => {
+      const { n, at } = pace.current;
+      pace.current = { n: at && now - at > LATE ? n * 2 : 1, at: now };
+      setDrawn(drawn + pace.current.n);
+    });
     return () => cancelAnimationFrame(next);
   }, [arriving, drawn, wanted]);
   // The first cards rise into place, and a new one at the top fades in. One that comes further down is simply

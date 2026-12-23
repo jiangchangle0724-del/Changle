@@ -47,7 +47,8 @@ component of its own); a long list puts three cards on the screen at once and th
 has arrived or a finger touches it, and only the first three make an entrance, and none while the whole screen makes
 one (whatever moves by itself is a picture of its own to the phone, as big as itself); the deck draws the card it will
 need next while nothing moves, not as one flies off; none of the cards is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
-measured, 2026-12-22); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+measured, 2026-12-22); no gradient on anything that grows with the page (Safari paints all of it again for every new
+card: `body::before` is plain, `body::after` holds the light and keeps its size); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
