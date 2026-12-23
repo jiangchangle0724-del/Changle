@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { seatColor } from "../../account/Avatar";
 import { Sheet } from "../../components/Sheet";
 import { haptic, sfx } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
@@ -7,7 +6,7 @@ import { FIRE_AGAIN_MS, type FireSay } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { useRoom } from "../RoomContext";
-import { Guest } from "../table/Guest";
+import { Sitter } from "../table/Sitter";
 import { lastFire, warmFire } from "./Fireworks";
 import { SAYS, tonight } from "./says";
 import "./fire-sheet.css";
@@ -51,7 +50,7 @@ export function FireSheet({ to, onClose }: { to: string | null | undefined; onCl
           </button>
           {seats.map((s) => (
             <button key={s.id} type="button" role="radio" aria-checked={who === s.id} onClick={() => setWho(s.id)}>
-              <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={who === s.id ? "cheer" : "idle"} later />
+              <Sitter seat={s} crown={s.id === room.host} mood={who === s.id ? "cheer" : "idle"} later />
               <b>{s.id === me ? (zh ? "我" : "Me") : s.name}</b>
             </button>
           ))}

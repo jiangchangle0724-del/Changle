@@ -4,6 +4,7 @@ import { TopBar } from "../components/TopBar";
 import { api } from "../lib/api";
 import { sfx } from "../lib/sfx";
 import { ago } from "../lib/time";
+import { tableIn } from "../shared/calls";
 import { back } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
@@ -162,8 +163,10 @@ export function FriendsPage({ me }: { me: SelfUser }) {
   );
 }
 
-/** a message as one line of the list: a sticker by its name */
+/** a message as one line of the list: a sticker by its name, a call over to a table in words */
 function lineOf(body: string, lang: Lang) {
   const s = readSticker(body);
+  const code = tableIn(body);
+  if (code) return lang === "zh" ? `来 ${code} 桌坐` : `Come to table ${code}`;
   return s ? `[${moveName(s.move, lang)}]` : body;
 }

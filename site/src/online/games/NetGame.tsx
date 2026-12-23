@@ -40,7 +40,8 @@ function Screen({ view, onLeave }: { view: GameView; onLeave: () => void }) {
   const [, arrived] = useState(0);
   const Game = screenOf(view.id);
   useEffect(() => {
-    if (screenOf(view.id)) return;
+    // (it may have come in since it was looked for: the frame that is up doesn't know, and would wait for ever)
+    if (Game) return;
     let live = true;
     let id = 0;
     const fetch = () =>
@@ -55,6 +56,8 @@ function Screen({ view, onLeave }: { view: GameView; onLeave: () => void }) {
       live = false;
       window.clearTimeout(id);
     };
+    // (only whether it was there when this game began)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.id]);
   if (Game) return <Game v={view} onLeave={onLeave} />;
   return (

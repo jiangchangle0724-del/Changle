@@ -632,6 +632,10 @@ def t_next(host, everyone):
     play("wheel", 1500)
     host.wait_for_timeout(2500)
     ok(front() == "wheel", "[next] a game opened by mistake: the table stays where it is")
+    if not wishes():
+        # (run by itself, without the lobby's part before it)
+        everyone[1].locator(f'.board-cell[data-tile="{GAME_INDEX["king"]}"] button').first.click()
+        until(wishes)
     asked = wishes()
     play("dice", 20500)
     ok(until(lambda: front() in asked, 5000), f"[next] back from a game, the table turns to what somebody asked for ({front()} of {asked})")

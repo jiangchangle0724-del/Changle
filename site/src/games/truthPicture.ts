@@ -10,7 +10,8 @@ import QRCode from "qrcode";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { fitName, recapDate, recapLink } from "./recapPoster";
-import { bodyOf, capOf, FACE, hatArt, wornBy, type Wear } from "./TruthDumpling";
+import { CROWN, drawMood, type Moods } from "../online/table/moods";
+import { bodyOf, capOf, FACE, hatArt, ROUND, toyRise, wornBy, type Wear } from "./TruthDumpling";
 import { breakLines, fitLines, marked, phrasesOf } from "./truthRules";
 
 export type Photo = CanvasImageSource & { width: number; height: number };
@@ -23,6 +24,8 @@ export type Shot = {
   color: string;
   /** ...what they have on (online) */
   wear?: Wear;
+  /** ...or their own 公仔, if that's the face they show (online). Only next to their name: strangers get a dumpling */
+  toy?: Moods;
   name?: string;
   /** how it went, once it's over */
   how?: "done" | "paid";
@@ -269,6 +272,18 @@ function words(c: Pen, s: Shot, b: { x: number; y: number; w: number; h: number 
  */
 async function person(c: Pen, s: Shot, left: number, edge: number, across: number, p: Palette, low = false) {
   const pays = s.how === "paid";
+  if (s.toy && s.name) {
+    const crown = s.wear?.crown ? await load(hatArt("crown")) : null;
+    const over = 0.84;
+    const rise = toyRise(s.toy.top, !!crown);
+    const size = Math.min(across, low && rise ? (edge - 16) / (over + rise) : Infinity);
+    const box = size * ROUND.size;
+    const [x, y] = [left + (across - size) / 2 - size * ROUND.left, edge - size * (over + ROUND.up)];
+    drawMood(c, s.toy, s.how === "done" ? "cheer" : pays ? "squeeze" : "wow", x, y, box);
+    const k = box * CROWN.size;
+    if (crown) c.drawImage(crown, x + (box - k) / 2, y + box * (s.toy.top + CROWN.sink) - k * CROWN.head, k, k);
+    return;
+  }
   const sips = pays && !s.dry;
   const body = bodyOf(s.color, s.how === "done" ? "up" : "wow");
   const [pic, ...hats] = await Promise.all([load(sips ? body?.replace("-wow", "-sip") : body), ...wornBy(s.wear).map((name) => load(hatArt(name)))]);
@@ -282,7 +297,7 @@ async function person(c: Pen, s: Shot, left: number, edge: number, across: numbe
   c.drawImage(pic, x - size * 0.2143, y - size * 0.255, size * 1.4286, size * 1.4286);
   const cool = wornBy(s.wear).includes("shades");
   /** (their hat goes on last, over the face: TruthDare.css .dp-hat; a mug and shades don't go together) */
-  const dress = () => hats.forEach((hat) => hat && c.drawImage(hat, x - size * 0.212, y - size * 0.389, size * 1.4286, size * 1.4286));
+  const dress = () => hats.forEach((hat) => hat && c.drawImage(hat, x - size * ROUND.left, y - size * ROUND.up, size * ROUND.size, size * ROUND.size));
   if (sips) return cool ? undefined : dress();
   c.save();
   c.translate(x, y);

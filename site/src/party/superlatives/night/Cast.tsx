@@ -2,14 +2,19 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
 import { afterTap, Tick } from "../../../lib/tick";
+import { Sitter } from "../../../online/table/Sitter";
 import type { Hat } from "../../../shared/looks";
+import type { SeatView } from "../../../shared/protocol";
+import { isSeated } from "../../../shared/seat";
 import { seatArt, warm, type Mood } from "../art";
 import { HatOn } from "./Hat";
 import { useRoom } from "./room";
 import "./night.css";
 
-/** Someone in tonight's show: `color` is their place in the gel palette, theirs all night; `hat`, what they came in. */
-export type Star = { id: string; name: string; color: number; hat?: Hat | null };
+/** Someone in tonight's show: `color` is their place in the gel palette, theirs all night; `hat`, what they came in; `seat`, theirs at the online table. */
+export type Star = { id: string; name: string; color: number; hat?: Hat | null; seat?: SeatView };
+/** whoever sits at the table as their own 公仔 is on the stage as it */
+export const ownOf = ({ seat }: Star) => (seat?.uid && isSeated(seat.fg) ? seat : undefined);
 
 /** How many side by side, so the rows come out even, as everywhere people are picked (components/PlayerPicker.tsx). */
 export const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
@@ -26,10 +31,19 @@ const beatOf = (id: string) => {
   return (h % 97) / 97;
 };
 
-/** A 团子 in someone's colour, breathing, and blinking now and then. */
+/** Someone: their own 公仔, or a 团子 in their colour; breathing, and blinking now and then. */
 export function Doll({ star, mood = "idle", className = "" }: { star: Star; mood?: Mood; className?: string }) {
   const at = beatOf(star.id);
-  useEffect(() => warm(seatArt(star.color, "blink")), [star.color]);
+  const own = ownOf(star);
+  useEffect(() => {
+    if (!own) warm(seatArt(star.color, "blink"));
+  }, [star.color, own]);
+  if (own)
+    return (
+      <span className={`aw-doll ${className}`} aria-hidden="true">
+        <Sitter seat={own} mood={mood === "wow" || mood === "cheer" ? mood : "idle"} />
+      </span>
+    );
   return (
     <span className={`aw-doll ${className}`} style={{ "--beat": at } as CSSProperties} aria-hidden="true">
       <img src={seatArt(star.color, mood)} alt="" width={280} height={280} draggable={false} decoding="async" />

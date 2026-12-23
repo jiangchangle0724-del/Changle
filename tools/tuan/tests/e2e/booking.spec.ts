@@ -75,7 +75,7 @@ test("a hall sets up its bookings: what kind of place it is, then the numbers; i
   await page.locator('input[name="address"]').fill("1234 Example Rd, Richmond");
   await page.getByRole("button", { name: "开始接预约" }).click();
   await expect(page.locator(".toast")).toContainText("开好了，客人现在就能约");
-  await expect(page.locator(".dock button")).toHaveText("没有改动");
+  await expect(page.locator(".dock")).toHaveCount(0);
 
   // kept: opened again, it's as it was left, and the hours as they were said
   await page.reload();
@@ -168,8 +168,8 @@ test("a hall whose tables have numbers of their own: typed once, and the board a
   await page.locator(".board-row").nth(1).click();
   await page.getByRole("dialog", { name: "斯诺克" }).locator('input[name="kind-labels"]').fill("VIP1");
   await page.getByRole("dialog").getByRole("button", { name: "好了" }).click();
-  await page.locator(".dock button").click();
-  await expect(page.locator(".dock button")).toHaveText("没有改动");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.locator(".dock")).toHaveCount(0);
   await page.reload();
   await expect(pool).toContainText("7–11 号");
 

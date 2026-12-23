@@ -15,7 +15,7 @@
 - `site/src/tv/TvApp.tsx`：大屏页面（开桌、暂停、换过去的游戏；右上角的语言、声音、全屏按钮 `TvControls`；第一下点击 `FirstClick`）。`Frame.tsx`、`stageOf.ts`：舞台按屏幕缩放，一局里长成屏幕的形状（`grow`），`outside` 放舞台外面的东西，`behind` 放舞台后面的（包厢）；里面的组件用 `useBigScreen()`（`components/bigScreen.ts`）知道自己在大屏上
 - 包厢：`Room.tsx`、`room.css`（墙和沙发、灯带、灯笼、虚焦的那一层），`roomArt.ts`（图片名、灯笼的位置）。窗外：`Outside.tsx`（天空、星星、云、城市、山和楼之间的云、雾、玻璃上的水珠、水上飞机，一层一层叠），`daylight.ts`（太阳多高、夜到黄昏到白天走到哪了、天空的颜色，全从 UTC 算），`weather.ts`（天气：约时间的 `/when/api/weather`，加拿大环境部逐小时预报，20 分钟问一次；跨年夜、元旦晚上、春节、元宵、国庆日放烟花，平安夜和圣诞节一定下雪），`sky.ts`（会动的：楼里的灯、车、飞机、雨、雪、烟花）。想看别的天色：地址后面加 `?sky=dusk-rain`（night dusk dawn sunset day，clear fair cloudy drizzle rain storm snow fog fireworks）。图是 Blender 画的：`site/scripts/art/tv.py`（说明在 `docs/ART.md` 的 tv），成品在 `site/public/art/v1/tv/`，缓存一年，改图要换名字
 - 大厅：`TvLobby.tsx`、`tv-lobby.css`、`NeonSign.tsx`；桌子、人、喊话、上菜都是房间对话的 `site/src/online/table/`。等桌子回话的时候是 `TvLoading.tsx`；程序没到之前的第一张画面写在页面里（`site/scripts/openings.ts` 的 tv 那段），三处的布局要一致，`tests/visual/openings.spec.ts` 看着
-- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`、`corner.css`、`coming.ts`（右下角的网址和桌号；有人在手机上打开「叫人」，大二维码自己亮出来，人坐下了说一声）、`moments.tsx`（大屏上的游戏音效；里面旧的 `TvPenalties` 和 `TvCorner` 已经没人用，等最佳称号的 PR（#1960）合并后删掉，它在那里改的一行要搬到 `penalty.tsx`；七八九的已经搬了）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
+- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`、`corner.css`、`coming.ts`（右下角的网址和桌号；有人在手机上打开「叫人」，大二维码自己亮出来，人坐下了说一声）、`moments.tsx`（大屏上的游戏音效）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
 - 投屏的手机：`Watch.tsx`，大厅里从 `online/OnlineRoom.tsx`（`mirrored`）进，游戏里从 `online/games/NetGame.tsx` 进；怎么投屏那几句话在 `online/mirror.ts`（大厅的投屏面板也用它）
 - 人：`components/Figure.tsx`（站着的，`mood`、`crown`）和 `online/People.tsx` 的 `SeatFace`（脸），在大屏上自己变成 3D 团子；开了 AI 人像的人照旧是他的人像
 - 每个游戏的大屏画面放在游戏旁边：`Tv<游戏>.tsx`，样式 `styles/tv-<游戏>.css`。别的对话在 `TvApp.tsx` 和 `views.tsx` 里各有一行，那一行归他们
@@ -95,14 +95,15 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22 晚，知会）：大厅桌子下面那行字，电视自己要「点一下屏幕，进入全屏」时，原来有几句永远轮不到（两个钟正好对上），现在两句话、一次「点一下」轮着来（`TvLobby.tsx` 的 `beat`）。跨年、除夕晚上八点起多一句还有多久。
 - 给 平台 · 房间与联机（2026-12-22，已接上，知会）：`Invite.tsx` 打开和关上的时候各告诉桌子一声（`{ a: "call", on }`），桌子转告大屏；只在有大屏或有投屏的手机时才发。面板里多一行 `.call-tv`（样式在 `table/call-card.css`）。`engine/room.ts` 里是 `case "call"`，`tests/engine.test.ts` 有一段。
-- 给 平台 · 房间与联机（2026-12-22 晚，看着办）：「放烟花」那个按钮和「投到电视」用了同一个 class（`.ts-tv`），检查脚本里点它的地方会找到两个。`watch_test.py` 改成点最后一个；`king_check.py`、`lastcard_check.py`、`party_test.py`、`straightface_net_check.py`、`watch_players_check.py` 用到时要改。
+- 给 平台 · 房间与联机（2026-12-22 晚，改好了）：「放烟花」和「投到电视」用过同一个 class（`.ts-tv`），检查脚本点它会找到两个。「放烟花」现在叫 `.ts-fire`，`.ts-tv` 又只有一个，那几个脚本不用动。
 - 来自 平台 · 房间与联机（2026-12-22 晚，已接上，知会）：大厅里有人放烟花时，大屏上盖一层 `online/fire/FireShow.tsx`（`TvApp.tsx`、`Watch.tsx` 里的 `<Fireworks screen />`），城市用的是你的 `tv/city.webp`。换那张图的名字时 `fire.css`、`FireShow.tsx`、`firePoster.ts` 一起改；图里水面从 73.5% 高的地方开始，烟花的倒影按这个对齐。
 - 来自 平台 · 房间与联机（2026-12-22，已接上，知会）：大屏收到 `{ t: "show", code }` 就换成那张桌子（`TvApp.tsx` 的 `onShow`）：手机上已经开着的桌，扫一下电视的码就整桌搬过来。`TvLobby.tsx` 没人的时候，二维码下面那行小字和「已经开了桌？也扫它，整桌搬过来」轮流出现。投到电视那一页里的小电视是你们大厅的照片（`scripts/tv_set_shots.py`），大厅改样子以后跑一次。
 - 来自 平台 · 房间与联机（2026-12-22，#1994，已接上）：慢一点的机器上，点「开始」以后要等舞台装完幕布才动。现在电视和手机一样，幕布先走两帧再装游戏（`useCurtainFirst`），画面的文件到了才升（`<Serve ready={loadTvView}>`，最多等 2.2 秒）。改动在 `TvApp.tsx` 三行。
 - 给 平台 · 房间与联机（2026-12-22）：投屏手机的大厅换成了大屏的大厅（`OnlineRoom.tsx` 的 `mirrored`，主人的手机不换）；`Serve.tsx` 多了两样：`selector` 是空的就什么都不留在后面（投屏手机用），电视上布盖住之前游戏不露出来，盖子揭开时有一圈光；怎么投屏那几句话挪到 `online/mirror.ts`；`openings.ts` 的 tv 那段换成包厢。没做、要服务器配合的：主人点「邀请」时大屏亮大二维码、手机把整桌搬到大屏。
 - 给 平台 · 首页与上线（2026-12-22）：`home/GameModes.tsx` 在电脑上给每个能联机的游戏加了一行「这块屏幕当大屏」（以前只有神回复和戏精大赏有）。
-- 给 最佳称号、神回复（2026-12-22）：大屏的舞台现在跟着屏幕长大（16:10 是 1600×1000，iPad 是 1600×1200，横着的手机约 1948×900），不再总是 1600×900：你们新版的大屏画面合并前后，各在 1440×900 和 1024×768 看一眼。最佳称号旧版的台阶高度、背后不动的金粉、藏起来的绶带和奖牌写在 `styles/tv-show.css` 最后一段，神回复的舞台大小写在 `styles/tv.css` 最后一段，没动你们自己的文件；新版上线后那几行用不到就删。
+- 给 最佳称号、神回复（2026-12-22）：大屏的舞台现在跟着屏幕长大（16:10 是 1600×1000，iPad 是 1600×1200，横着的手机约 1948×900），不再总是 1600×900：你们新版的大屏画面合并前后，各在 1440×900 和 1024×768 看一眼。最佳称号和国王游戏的惩罚章现在也是各自的人在喝（`tv/penalty.tsx`；你们改的是已经没人用的那份，搬过来了）。
 - 给 一本正经（2026-12-22，知会）：9.0 的大屏在 16:10 和 4:3 上都看过，排得好好的。裁判的名字会从中间断行（「裁判是 阿 / May」），可以给名字加 `white-space: nowrap`。
 - 给 平台 · 房间与联机（2026-12-22，看着办）：点了菜，桌子还在转的时候，大按钮会显示路过那道菜的「还差 1 人，叫人来」，而且能按：手快的人想点「开始」，打开的是邀请。「开始」有 `disabled={!still}`，这个按钮也加上就好（`Lobby.tsx`）。检查脚本的 `start_game` 已经改成只点「开始」。
 - 给 谁是卧底（2026-12-22，看着办）：大屏上六个人的时候，后排两三个人的名字被前排的人挡住一半（`undercover-setup`、`undercover-talk`），可以把后排的名字放到头顶。
