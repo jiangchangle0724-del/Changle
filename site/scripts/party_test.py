@@ -121,7 +121,20 @@ def seat_table(browser, names, lang="zh", loud=False):
     return host, guests, code
 
 
+def settled(host, still=1.6):
+    """Back from a finished game the table turns itself to the next one after a moment (下一道, Lobby.tsx), and a tap on
+    its button while it turns is no tap: wait until it has shown the same game for this many seconds."""
+    seen, since = None, time.time()
+    while time.time() - since < still:
+        now = (room(host)["front"], host.locator(".lobby-pick.is-turning").count())
+        if now != seen:
+            seen, since = now, time.time()
+        time.sleep(0.1)
+
+
 def start_game(host, everyone, gid):
+    if room(host).get("night"):
+        settled(host)
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
@@ -2288,6 +2301,17 @@ def t_limbo_upright(browser):
     shot(pg, "lb-upright")
     ok(lie(390, 844, "portraitPrimary", 90)["turned"] == "", "a screen that says 90 while it stands upright isn't turned")
     ok(lie(844, 390, "landscapePrimary", 90)["turned"] == "ccw" and lie(390, 844, "portraitPrimary", 0)["turned"] == "", "and stood up again, it's as it was")
+    # a sheet over a game under way lies the same way as the page, laid out for a phone held upright
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=9000)
+    lie(844, 390, "landscapePrimary", 90)
+    pg.locator(".ui-hall").first.click()
+    pg.wait_for_selector("dialog[open] .game-tally-actions", timeout=5000)
+    pg.wait_for_timeout(600)
+    r = pg.evaluate("() => { const b = [...document.querySelectorAll('dialog[open] .game-tally-actions > button')].map((x) => x.getBoundingClientRect()); const on = b.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); return { n: b.length, on, main: Math.round(b.at(-1).height) }; }")
+    ok(r["n"] == 3 and r["on"] and r["main"] > 320, f"the tally lies with it, its three ways on all on the screen and the main one right across ({r})")
+    shot(pg, "lb-upright-tally")
     ok(not pg._errs, f"no page errors {pg._errs[:2]}")
     pg.context.close()
 

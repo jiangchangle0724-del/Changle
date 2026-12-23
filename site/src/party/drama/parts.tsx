@@ -778,7 +778,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                     ? zh ? "你藏着的秘密" : "What you're hiding"
                     : card.culprit
                       ? zh ? `你就是「${culprit ? culprit.zh : ""}」` : `You are ${culprit ? culprit.en.replace(/^The /, "the ") : ""}`
-                      : zh ? "你是好人，但有个小秘密" : "You're innocent, with a secret"}
+                      : zh ? "你是好人，但有个小秘密" : "Innocent, with a secret"}
                 </p>
                 <p>
                   <Words text={tx(card.secret)} />

@@ -17,6 +17,8 @@ import { IconNext, Sheet } from "./common";
 const SHOP_HOW: Record<Exclude<ShopBadgeId, "health">, Key> = {
   sales: "shopHowSales",
   orders: "shopHowOrders",
+  visits: "shopHowVisits",
+  made: "shopHowMade",
   goods: "shopHowGoods",
   photos: "shopHowPhotos",
   stars: "shopHowStars",
