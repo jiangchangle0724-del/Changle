@@ -52,7 +52,7 @@ const BREATH_MS = 250;
  * the twist, in whichever language takes longer (measured: scripts/drama_voice.py). The same on every screen.
  */
 export const twistMs = (t: T, told: boolean) =>
-  told ? Math.min(13_000, Math.max(6000, 3150 + Math.max(Array.from(t.zh).length * 205, t.en.length * 64))) : Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
+  told ? Math.min(15_000, Math.max(6000, 3300 + Math.max(Array.from(t.zh).length * 206, t.en.length * 65))) : Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
 
 /** The lines haven't reached this phone yet (`book.ts`). */
 const LATE: T = { zh: "（台词还在路上，先用自己的话说）", en: "(Your line is on its way: use your own words for now)" };

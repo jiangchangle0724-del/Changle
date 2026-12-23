@@ -45,6 +45,43 @@ SAY = {
 }
 
 
+# What the English voice would get wrong, in its own letters: Chinese names by their syllables, other words by ear.
+SYLLABLES = dict(
+    ai="aɪ", bai="baɪ", bo="bwɔː", chen="tʃʌn", cheng="tʃʌŋ", chou="tʃəʊ", chu="tʃuː", cui="tsweɪ", dong="dʊŋ", fu="fuː", gu="ɡuː", hong="hʊŋ", hu="huː",
+    huan="hwɑːn", huang="hwɑːŋ", jia="dʒiɑː", jun="dʒʊn", li="liː", lin="lɪn", ling="lɪŋ", liu="ljəʊ", long="lʊŋ", lu="luː", luo="lwɔː", ma="mɑː", mei="meɪ",
+    pei="peɪ", piao="pjaʊ", pin="pɪn", ping="pɪŋ", qi="tʃiː", qing="tʃɪŋ", qiong="tʃʊŋ", qiu="tʃəʊ", ran="ɹɑːn", ru="ɹuː", seng="sʌŋ", shan="ʃɑːn", sheng="ʃʌŋ",
+    shi="ʃɜː", shu="ʃuː", su="suː", tang="tɑːŋ", tian="tjɛn", tong="tʊŋ", wen="wʌn", xia="ʃjɑː", xian="ʃjɛn", xiao="ʃaʊ", xu="ʃuː", xue="ʃwɛ", ya="jɑː", yao="jaʊ",
+    yi="jiː", yin="jɪn", you="jəʊ", yu="juː", yun="jʊn", ze="zʌ", zhang="dʒɑːŋ", zhen="dʒʌn", zi="zɜː",
+)
+NAMES = (
+    "Zhang|Zi-xia|Liu Piao-piao|Yin Tian-chou|Tong|Tang Seng|Bai Su-zhen|Xiao-qing|Xu Xian|Li Yun-long|Tang Bo-hu|Zhen Huan|Xue|Fu Wen-pei|Wen-pei|Yi-ping|Shu-huan|Qiong Yao|Liu Qi|"
+    "Wen Shi-chu|Ai Li|Lin Pin-ru|Pin-ru|Hong Shi-xian|Huang Xiao-xian|Lu Ran|Xia Luo|Qiu-ya|Ma Dong-mei|Luo Zi-jun|Zi-jun|Chen Jun-sheng|Jun-sheng|Ling Ling|Gu Jia|Lin You-you|"
+    "Xu Huan-shan|Yu Ze-cheng|Cui-ping"
+).split("|")
+SOUNDS = {
+    "sangeet": "səŋɡˈiːt", "mithai": "mɪtˈaɪ", "Noche Buena": "nˌɒtʃeɪ bwˈɛnə", "leche flan": "lˌɛtʃeɪ flˈan", "balikbayan": "bˌalɪkbˈaɪən", "omiyage": "ˌəʊmɪjˈɑːɡeɪ",
+    "Nowruz": "nəʊɹˈuːz", "Chuseok": "tʃˈuːsʌk", "jeon": "dʒˈʌn", "hoesik": "hwˈeɪʃɪk", "Nonna": "nˈɒnə", "Mo-wan": "mˌəʊwˈɑːn", "Su Li-zhen": "sˈuː lˌiːdʒˈɛn",
+}
+for name in NAMES:
+    said = [[SYLLABLES[x.lower()] for x in w.split("-")] for w in name.split(" ")]
+    # (a word's last syllable is the strong one; the mark goes before the vowel)
+    SOUNDS[name.replace("-", "")] = " ".join("".join(re.sub(r"[aɑɒɔəɜɛeɪiʊuʌ]", lambda m: ("ˈ" if i == len(w) - 1 else "ˌ") + m.group(0), x, count=1) for i, x in enumerate(w)) for w in said)
+SOUNDS.update({f(k): v for k, v in list(SOUNDS.items()) for f in (str.capitalize, str.title) if k.islower()})
+ODD = re.compile(r"\b(?:%s)\b" % "|".join(sorted(map(re.escape, SOUNDS), key=len, reverse=True)))
+
+
+def by_ear(words, phonemize):
+    """A sentence in the voice's letters, when there's a word in it that it doesn't know; else None."""
+    odd = ODD.findall(words)
+    if not odd:
+        return None
+    # each gets a stand-in the voice spells one way only, and then its own sounds
+    x = phonemize(ODD.sub("Zibzab", words))
+    parts = x.split("zˈɪbzab")
+    assert len(parts) == len(odd) + 1, (words, x)
+    return "".join(a + b for a, b in zip(parts, [SOUNDS[w] for w in odd] + [""]))
+
+
 def spoken(lang, words):
     for a, b in SAY[lang]:
         words = re.sub(a, b, words)
@@ -93,26 +130,32 @@ def main():
         return Kokoro.from_session(rt.InferenceSession(f"{models}/{file}", o, providers=["CPUExecutionProvider"]), f"{models}/{voices}", vocab_config=vocab)
 
     @once
-    def g2p():
+    def english():
         from kokoro_onnx.tokenizer import Tokenizer
+
+        return Tokenizer()
+
+    @once
+    def g2p():
         from misaki import zh
 
-        english = Tokenizer()
-        return zh.ZHG2P(version="1.1", en_callable=lambda w: english.phonemize(w, "en-us"))
+        return zh.ZHG2P(version="1.1", en_callable=lambda w: english().phonemize(w, "en-us"))
 
     cache = os.path.join(models, "drama-cache")
     os.makedirs(cache, exist_ok=True)
 
     def breath(lang, words, voice, speed):
         """One sentence, said."""
-        key = hashlib.sha1(json.dumps([lang, words, voice, speed]).encode()).hexdigest()[:20]
+        accent = "en-gb" if voice.startswith("b") else "en-us"
+        ear = by_ear(words, lambda w: english().phonemize(w, accent)) if lang == "en" else None
+        key = hashlib.sha1(json.dumps([lang, words, voice, speed] + ([ear] if ear else [])).encode()).hexdigest()[:20]
         path = os.path.join(cache, f"{key}.npy")
         if os.path.exists(path):
             return np.load(path)
         if lang == "zh":
             x, _ = model("zh").create(g2p()(words)[0], voice=voice, speed=speed, is_phonemes=True)
         else:
-            x, _ = model("en").create(words, voice=voice, speed=speed, lang="en-gb" if voice.startswith("b") else "en-us")
+            x, _ = model("en").create(ear or words, voice=voice, speed=speed, lang=accent, is_phonemes=bool(ear))
         x = trim(np.asarray(x, dtype=np.float32))
         np.save(path, x)
         return x
