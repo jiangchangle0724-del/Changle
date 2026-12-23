@@ -13,7 +13,7 @@ export function cnyClock(now: Date) {
 
 // Resolve the menu only on the seasonal routes, never when checking the home date.
 export function dinnerGames(games = GAME_BY_ID) {
-  const ids: GameId[] = ["draw", "undercover", "postit", "straightface", "tune", "freeze"];
+  const ids: GameId[] = ["draw", "undercover", "prompts", "postit", "tune", "freeze"];
   return ids.map((id) => games[id]).filter((game) => game.family && game.ready && !game.hidden);
 }
 

@@ -31,6 +31,8 @@ export type Said = {
   among?: string[];
   /** Which day: 0 today, 1 yesterday, 2 the day before, and so on back. */
   daysAgo?: number;
+  /** Which day, when it says a date (12月20日, 12/20, Dec 20): that day, "2026-12-20", the latest that isn't to come. */
+  date?: string;
   /** What is left once the parts above are taken out: what it was ("晚饭", "Dinner at Miku"). */
   note?: string;
 };
@@ -72,6 +74,18 @@ const DAYS = S.days.map((d) => ({ back: d.back, re: new RegExp(any(d.says), "gi"
 const TIME_OF_DAY = startsWith(S.timeOfDay);
 const TIME_IN_NOTE = startsWith(S.timeInNote);
 const PAUSES = new RegExp(any(S.pauses), "gi");
+const MONTH = `(?<m>${S.months.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join("|")}|Sept)\\.?`;
+const ORDINAL = "(?:st|nd|rd|th)?";
+/** The ways a date is written: 2026年12月20日 and 12月20号; 2026-12-20; 12/20 where the line begins (anywhere else it may be a share of something); Dec 20th; 20 Dec. */
+const DATES = [
+  `(?<!\\d)(?:(?<y>\\d{4})\\s*[${S.yearMark}]\\s*)?(?<m>\\d{1,2})\\s*[${S.monthMark}]\\s*(?<d>\\d{1,2})(?:\\s*[${S.dayMarks}])?(?!\\d)`,
+  "(?<!\\d)(?<y>\\d{4})[-/.](?<m>\\d{1,2})[-/.](?<d>\\d{1,2})(?!\\d)",
+  "(?<=^\\s*)(?<y>)(?<m>\\d{1,2})/(?<d>\\d{1,2})(?![\\d/])",
+  `(?<![A-Za-z])(?<y>)${MONTH}\\s+(?<d>\\d{1,2})${ORDINAL}(?![\\d.:]|[A-Za-z])`,
+  `(?<!\\d)(?<y>)(?<d>\\d{1,2})${ORDINAL}\\s+${MONTH}(?![A-Za-z])`,
+].map((re) => new RegExp(`(?<all>${re})`, "i"));
+/** The time right after a date (12/20 19:30): no part of what it was. */
+const CLOCK = /\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m(?![a-z]))?/iy;
 const PUNCTUATION = new RegExp(any(S.punctuation), "gi");
 const REPEATED = new RegExp(`(${any([...S.me, ...S.days.flatMap((d) => d.says), ...S.paidAfter, ...S.shareAlone])})(?:[\\s,]*\\1)+`, "gi");
 const LAST_CJK = S.lastWeek.filter((w) => !/[A-Za-z]/.test(w)).map(esc).join("|");
@@ -182,17 +196,89 @@ function rateTotal(price: string, heads: number, currency?: string, stated?: Amo
 /**
  * Read one sentence. `people` is the ledger's roster, in its order; `me` the id of whoever is
  * typing (undefined when this phone doesn't know which of them it is); `weekday` today's day of the
- * week, 0 for Sunday to 6 for Saturday (Date.getDay()). Never throws.
+ * week, 0 for Sunday to 6 for Saturday (Date.getDay()), and `today` its date ("2026-12-22"), without
+ * which no date is read. Never throws.
  */
-export function readSentence(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number): Said {
+export function readSentence(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Said {
   try {
-    return read(dictation(String(text ?? "").normalize("NFKC").slice(0, LONGEST)), people, me, weekday);
+    return read(dictation(String(text ?? "").normalize("NFKC").slice(0, LONGEST)), people, me, weekday, today);
   } catch {
     return {};
   }
 }
 
-function read(t: string, people: { id: string; name: string }[], me: string | undefined, weekday: number): Said {
+/** Several expenses said at once. */
+export type Lines = {
+  /** An expense each, in their order: the line's own words, and what they say (with what a heading over it says). */
+  each: { text: string; said: Said }[];
+  /** What the list itself says they come to (合计 436), written as an amount is. */
+  total?: string;
+  /** Lines with no amount to be read, as they were written: nothing comes of them, and the person is told which. */
+  unread: string[];
+};
+
+/** As many expenses as one go takes. */
+export const LINES_MAX = 40;
+
+/** What stands before each line of a list, a dash, a dot or its number: never an amount ("12.5 咖啡"). */
+const BULLET = /^\s*(?:[-–—*•·▪◦]+\s*|[(（]?\d{1,2}[.、)）]\s*(?=[^\d\s]))/;
+const TOTAL = new RegExp(`^(?:${any(S.totalLine)})`, "i");
+
+/**
+ * A list of expenses, a line each (or apart by ；): typed, said, or pasted from a chat. A line that names only a day,
+ * who paid or who it is for (周六, 小李付的) is a heading, and holds for the lines under it that don't say otherwise.
+ * What the list says it comes to is not an expense. Two or more sentences on one line, an amount in each, are a line
+ * each too (a phone's microphone puts the full stops in). One line alone is one expense, whatever it says so far.
+ */
+export function readLines(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Lines {
+  const names = new Map<string, string>([...S.me.map((w) => [w.toLowerCase(), me ?? ""] as const), ...people.map((p) => [p.name.trim().normalize("NFKC").toLowerCase(), p.id] as const)]);
+  const whose = (w: string) => names.get(w.toLowerCase());
+  const read = (t: string, list = false): Said => {
+    const said = readSentence(t, people, me, weekday, today);
+    if (said.payer || !said.note) return said;
+    // (小王：晚饭 186 is his; and so is a line of a list with his name alone in it: 晚饭 186 小王, 晚饭（小王）186)
+    const words = said.note.split(/[\s()]+/).filter(Boolean);
+    const theirs = words.filter(whose);
+    const first = whose(/^\s*([^:：]+?)\s*[:：]\s*\S/.exec(t)?.[1].normalize("NFKC") ?? "") && whose(words[0]);
+    const payer = first || (list && !said.among && theirs.length === 1 ? whose(theirs[0]) : "");
+    if (!payer) return said;
+    const { note: _, ...rest } = said;
+    const note = words.filter((w, i) => (first ? i > 0 : w !== theirs[0])).join(" ");
+    return { ...rest, payer, ...(note ? { note } : {}) };
+  };
+  const apart = (line: string) => {
+    const parts = line.split(/(?<=[。！？!?])|(?<=\.)\s+/).filter((p) => p.trim());
+    const sums = parts.map((p) => !!read(p).amount);
+    if (sums.filter(Boolean).length < 2) return [line];
+    // (one with no amount goes on with the one before it: 晚饭 186。小李付的。)
+    return parts.reduce<string[]>((all, p, i) => (sums[i] || !all.length ? [...all, p] : [...all.slice(0, -1), all.at(-1) + p]), []);
+  };
+  const lines = text
+    .split(/[\n\r；;]+/)
+    .flatMap((l) => apart(l.replace(BULLET, "")))
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return { each: lines.map((l) => ({ text: l, said: read(l) })), unread: [] };
+  const found: Lines = { each: [], unread: [] };
+  let over: Said = {};
+  for (const line of lines) {
+    const said = read(line, true);
+    if (!said.amount) {
+      if (!said.note && Object.keys(said).length) over = { ...over, ...said };
+      else found.unread.push(line);
+    } else if (!said.note && !said.payer && TOTAL.test(line)) found.total = said.amount;
+    else if (found.each.length < LINES_MAX) {
+      // (a day of its own, said either way, is the one that counts)
+      const { daysAgo, date, ...rest } = over;
+      const day = said.daysAgo ?? said.date;
+      found.each.push({ text: line, said: { ...(day === undefined ? over : rest), ...said } });
+    }
+    else found.unread.push(line);
+  }
+  return found;
+}
+
+function read(t: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Said {
   const said: Said = {};
   const used: Span[] = [];
   const free = (s: Span) => !used.some((u) => overlaps(u, s));
@@ -229,6 +315,11 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
     const target = m.slice(3).findIndex((g) => g !== undefined);
     const back = (weekday - target + 7) % 7;
     day = { from: m.index, to: m.index + m[0].length, back: (m[1] || m[2]) && !back ? 7 : back };
+  }
+  const date = today && !day ? dateIn(t, today) : null;
+  if (date && !named(date)) {
+    said.date = date.day;
+    use(date.from, date.to);
   }
   if (day && !named(day)) {
     said.daysAgo = day.back;
@@ -578,6 +669,24 @@ function chinese(s: string): number | null {
   if (digits === 1 && lastPlace >= 10 && !zero) num *= lastPlace / 10;
   const value = total + section + num;
   return Number.isSafeInteger(value) ? value : null;
+}
+
+/** A date in the sentence and where it stands, or null: with no year the latest that isn't after `today` ("2026-12-22"), and never one that is. */
+function dateIn(t: string, today: string): (Span & { day: string }) | null {
+  for (const re of DATES) {
+    const g = re.exec(t)?.groups;
+    if (!g) continue;
+    const month = Number(g.m) || S.months.findIndex((m) => m.slice(0, 3).toLowerCase() === g.m.slice(0, 3).toLowerCase()) + 1;
+    const on = (year: number) => `${year}-${String(month).padStart(2, "0")}-${g.d.padStart(2, "0")}`;
+    const year = Number(g.y || today.slice(0, 4));
+    const day = !g.y && on(year) > today ? on(year - 1) : on(year);
+    // (a day there is: the 31st of November isn't)
+    if (day > today || new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) !== day) continue;
+    const from = t.indexOf(g.all);
+    CLOCK.lastIndex = from + g.all.length;
+    return { day, from, to: CLOCK.test(t) ? CLOCK.lastIndex : from + g.all.length };
+  }
+  return null;
 }
 
 /** What nobody used, a stretch at a time (a stretch ends at a part or a mark), each without the little joining words at its ends, one space between. */

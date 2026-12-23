@@ -1,5 +1,7 @@
 import { useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 import { art } from "../../lib/art";
+import { canTick } from "../../lib/switch";
+import { Tick } from "../../lib/tick";
 import { fetchFaces, Guest, type Mood } from "../../online/table/Guest";
 import { useStore } from "../../store";
 import "../../ui/base.css";
@@ -68,7 +70,8 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
           onPointerDown={(e) => {
             // on the touch, not the release: it's a race
             if (!live || p.mood === "out") return;
-            e.preventDefault();
+            // (an iPhone's tick comes with the click that follows)
+            if (!canTick()) e.preventDefault();
             onBuzz?.(p.id, i);
           }}
           onClick={(e) => {
@@ -85,6 +88,7 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
             <span className="ui-visually-hidden">{zh ? "分" : p.score === 1 ? " point" : " points"}</span>
           </span>
           {p.plus ? <span className="bz-plus tabular">+{p.plus}</span> : null}
+          <Tick />
         </button>
       ))}
       {children}

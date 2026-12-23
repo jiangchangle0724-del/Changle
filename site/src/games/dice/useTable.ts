@@ -41,6 +41,7 @@ export function useTable({
   feel = false,
   sip,
   onBrim,
+  onSip,
 }: {
   v: DiceView;
   /** a moment on the game's clock, on this page's */
@@ -53,10 +54,15 @@ export function useTable({
   sip: Sip | null;
   /** this phone pours, and it has run over: the bottle comes up by itself */
   onBrim?: () => void;
+  /** this phone's own person drinks: how far they have got, for everyone else's screens */
+  onSip?: (k: number, tip: number) => void;
 }) {
   const brim = useRef(onBrim);
   brim.current = onBrim;
+  const tell = useRef(onSip);
+  tell.current = onSip;
   const [table] = useState(() => new Table());
+  table.tells = !!onSip;
   const loud = useRef({ sound, vol, feel });
   loud.current = { sound, vol, feel };
 
@@ -173,7 +179,13 @@ export function useTable({
     diceSfx.pourStop();
     setPouring(false);
   };
-  useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () => () => {
+      stop();
+      diceSfx.run(false);
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const settle = (level: number, over: boolean) => {
     const now = performance.now();
     if (!custom) {
@@ -252,10 +264,12 @@ export function useTable({
     // (one too many, and every one of them goes: the one that rolled off as well)
     if (custom) return table.take(v.over ? POT_MAX + 1 : (sip.take ?? 1), performance.now());
     table.dry();
-    table.startSip(sip.from, sip.to);
+    table.startSip(sip.from, sip.to, sip.mine, performance.now());
     if (sip.mine) return;
-    // somebody else's: it goes down by itself
-    const id = window.setTimeout(() => table.gulp(true, true), 700);
+    // somebody else's: it goes down as they drink it (`follow`); by itself, when their phone doesn't say
+    const id = window.setTimeout(() => {
+      if (!table.followed) table.gulp(true, true);
+    }, 1100);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, sipId]);
@@ -268,10 +282,13 @@ export function useTable({
     } else if (h.kind === "gulp") {
       if (on) diceSfx.gulp(h.last, k);
       if (sip?.mine) haptic(12);
+    } else if (h.kind === "run") {
+      if (on || !h.on) diceSfx.run(h.on, k);
     } else if (h.kind === "sweet") {
       if (on) diceSfx.sweet(h.n, k);
       if (sip?.mine) haptic(10);
-    } else if (h.kind === "drunk") setGone(sipId);
+    } else if (h.kind === "sip") tell.current?.(h.k, h.tip);
+    else if (h.kind === "drunk") setGone(sipId);
     else if (mine.current) brim.current?.();
   };
 

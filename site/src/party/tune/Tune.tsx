@@ -13,6 +13,7 @@ import { cutOff, forgetPreviews } from "../../lib/preview";
 import { setLight } from "../../lib/motion";
 import { seatNumber } from "../../lib/people";
 import { track as count } from "../../lib/track";
+import { useStaysLit } from "../../lib/wakeLock";
 import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
@@ -129,6 +130,8 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
 
   // the game has its own sound (the songs, the tunes, the players' own app): the lounge music waits
   useEffect(() => holdBackground(), []);
+  // the phone lies in the middle of the table, and nobody may touch it for a whole song
+  useStaysLit(phase === "play" || phase === "end", phase === "end" ? 2 : 10);
   useEffect(() => () => forgetPreviews(), []);
 
   /* ---------- a record goes on ---------- */

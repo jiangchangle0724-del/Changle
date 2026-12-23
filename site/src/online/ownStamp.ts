@@ -3,7 +3,8 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 /**
  * A game that shows the drinking itself, on the whole screen behind the stamp's words, says so here
  * (七八九: the phone is the glass): for which penalty, and the button that stands in for 我喝了 on the
- * phone of whoever drinks. The stamp itself stays the one every game has (Overlays.tsx).
+ * phone of whoever drinks. The stamp itself stays the one every game has (Overlays.tsx, and tv/penalty.tsx
+ * on the big screen), and stays up for as long as the game says so here.
  */
 export type OwnStamp = { pen: string; button?: ReactNode };
 

@@ -40,7 +40,7 @@
 
 - `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
 - `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
-- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
 - 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=tune`（GitHub 的 Mac 常常排不到，深夜最容易）
@@ -58,6 +58,9 @@
   - 颜色跟着唱片走：房间的灯、「第几轮」、按钮和按钮下面的光，都是眼前这张唱片的颜色（一部手机是 `GameShell` 的 `gel`，联机写在 `.shf`、`.tb`、`.nt-acts` 上）。
   - 团子就是首页上的那几个人：颜色和帽子用全站「谁来了」给的（`lib/crowd.ts` 的 `c` 和 `h`），从首页、唱片架、抢答器到颁奖台都一样。少几个人再加回来，还是原来的团子、原来的名字。
   - 手机横着放：左边唱片机，右边别的。按钮那一条不能盖到唱片机上（12-22 上线后发现下面三分之一和歌名被盖住过），高度按 Safari 的地址栏还在时算（844×340、667×331）。联机时主人的「下一首」站在「看答案」的位置。颁奖台留在左边不动，歌单和「下一道」在右边往下翻。`tune_quiz_check.py` 的 `race` 和 `online` 守着。
+  - 放着唱片的时候手机不熄屏（`lib/wakeLock.ts` 的 `useStaysLit`）：手机躺在桌子中间，一首歌 30 秒没人碰，iPhone 默认 30 秒就黑屏，歌也跟着停。十分钟没人碰才让它睡；颁奖台亮两分钟。
+  - iPhone 上拍团子、点歌名、点几个人、下一首，手里都轻轻一震（全站的 `lib/tick.tsx`，手指抬起来那一下）。团子一拍就该让位给歌名，可是抬手之前它得还在，所以在 iPhone 上它多留 0.45 秒，看不见，盖在歌名上面（`Table.tsx` 的 `lifting`；这段时间本来就不收歌名）。`tune_quiz_check.py` 的 `iphone` 守着。
+  - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
   - 老的舞台和两个会跳舞的小人（`stage.tsx` `old-stage.css` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
@@ -81,6 +84,8 @@
 - 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
 - 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
+- 联机桌（rooms）：从某个游戏的卡片开的桌，那个游戏在服务器上已经是选中的，可主人自己的桌子可能还在转。这时打开它的卡，按钮写着「开始」，按下去开的却是桌上转到的那个。改了一行：两边都是它才写「开始」（`Lobby.tsx` 的 `choice`）。
+- 平台（首页）：别的一部手机玩的游戏也可能半路黑屏（联机桌早就不会）。`lib/wakeLock.ts` 新加了 `useStaysLit(开着吗, 几分钟没人碰就让它睡)`，一行就行；要不要放进 `GameShell` 给所有游戏，你们定。
 - 共用的：两种弹层叠着开会出事。`ui/Sheet` 是系统的弹窗（最上层），`components/Sheet` 不是，从前者里直接打开后者（比如「谁来了」），它会藏在后面，看不见也点不到。先关自己，等 `--dur-exit` 过了再开下一个（见 `Who.tsx`）。
 - 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
 
@@ -88,6 +93,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (#2202)
 - 2026-12-22 猜歌名: a phone on its side shows the whole record and everyone's points, and another game at the end (#2070)
 - 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3 (#2142)
 - 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV (#1984)
@@ -120,4 +126,4 @@
 - 2026-11-11 Steve 同意，#281、#286、#312、#314 按顺序合并上线，参考 Soundle 的四条都上线了。
 - 2026-11-20 Steve 说没做完的接着做（他不在家）。用 WebKit 查了 iPhone 闪退，联机也能发起挑战了；按新的项目规则，CI 过了自己合并（#714）。建了 `docs/status/tune.md`。在 changle.ca 上两部手机实玩了一局联机再发出挑战，发现没赢的人发出时话里写成「我拿了 3 分」，改成写赢的人的名字（#719）。
 - 2026-12-21 Steve 要全面扫描加大升级。扫出 15 个问题（设置太多、歌太冷门、抢答要裁判、第四个歌名在屏幕外、揭晓被罚酒盖住、一首歌加载不出来就没声音……），整个重做，12-22 上线。 12-22 下午 #1984 合并上线，上线后在 changle.ca 上三部手机加电视走了一遍。合并前又找出三处看不见的错：「写上名字」打开的弹层藏在后面、微信里「发挑战」没有任何反应、唱片换了颜色按钮还是紫的，一起修了。
-- 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。
+- 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。接着又补了三处：放歌时手机会自己黑屏；iPhone 上拍下去手里没有感觉；「放你自己的歌」一拍，音乐 App 就停了。

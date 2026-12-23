@@ -8,6 +8,8 @@ import { setLight } from "../../lib/motion";
 import type { TuneHandle } from "../../lib/music";
 import { loadPreview, rememberSong } from "../../lib/preview";
 import { haptic, sfx } from "../../lib/sfx";
+import { canTick } from "../../lib/switch";
+import { afterTap, Tick } from "../../lib/tick";
 import { SNAP_SECONDS } from "../../shared/songs";
 import { useStore } from "../../store";
 import { Bloom } from "./Bloom";
@@ -274,7 +276,18 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
     setStep("answer");
     sfx.buzz(i);
     haptic(30);
+    if (canTick()) setLifting(true);
   };
+  /**
+   * An iPhone ticks in the hand as the finger lifts, if the pad is there still (lib/tick.tsx). So there the pads
+   * stay a moment longer, unseen, over the titles coming in: nobody's hand counts that soon anyway (HANDS_OFF).
+   */
+  const [lifting, setLifting] = useState(false);
+  useEffect(() => {
+    if (!lifting) return;
+    const id = window.setTimeout(() => setLifting(false), HANDS_OFF);
+    return () => window.clearTimeout(id);
+  }, [lifting]);
   const due = useRef(0);
   useEffect(() => {
     if (step !== "answer") return;
@@ -608,11 +621,10 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
         </Deck>
       </div>
       <div className={`tb-below ${titles ? "has-titles" : ""}`}>
-        {titles ? (
+        {titles && (
           <Four key={`${round}`} choices={choices} tried={tried} right={step === "right" || step === "reveal" ? (track?.id ?? null) : null} disabled={!(solo ? step === "play" : step === "answer")} blank={solo && step === "cue"} onPick={pick} />
-        ) : (
-          <Buzzers pads={pads} live={step === "play"} onBuzz={buzz} beat={beat} />
         )}
+        {(!titles || lifting) && <Buzzers key="pads" pads={pads} live={step === "play"} onBuzz={buzz} beat={beat} />}
       </div>
 
       {step === "reveal" ? (
@@ -633,9 +645,10 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
             </TuneAction>
           ) : null}
           <TuneAction>
-            <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && !last ? "is-running" : ""}`} style={{ ["--next" as string]: `${NEXT_MS}ms` } as CSSProperties} onClick={onward}>
+            <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && !last ? "is-running" : ""}`} style={{ ["--next" as string]: `${NEXT_MS}ms` } as CSSProperties} onClick={() => afterTap(onward)}>
               {last ? (zh ? "看结果" : "See the scores") : zh ? "下一首" : "Next song"}
               <ChevronRight size={20} aria-hidden="true" />
+              <Tick />
             </button>
           </TuneAction>
         </>

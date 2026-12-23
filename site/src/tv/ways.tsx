@@ -41,6 +41,27 @@ export function playHere(code: string) {
   navigate(`/t/${code}`, true);
 }
 
+/** Whether anyone has moved the mouse (or pressed a key of a remote) in the last few seconds. */
+export function useAwake(ms: number) {
+  const [awake, setAwake] = useState(true);
+  useEffect(() => {
+    let id = 0;
+    const wake = () => {
+      setAwake(true);
+      window.clearTimeout(id);
+      id = window.setTimeout(() => setAwake(false), ms);
+    };
+    wake();
+    const events = ["pointermove", "pointerdown", "keydown"] as const;
+    events.forEach((e) => window.addEventListener(e, wake));
+    return () => {
+      window.clearTimeout(id);
+      events.forEach((e) => window.removeEventListener(e, wake));
+    };
+  }, [ms]);
+  return awake;
+}
+
 /**
  * The screen's buttons fade while nobody touches it, and would still be there under a finger. The tap that brings
  * them back does only that: it goes through to the picture (`is-unseen`, ways.css), and doesn't press the one it

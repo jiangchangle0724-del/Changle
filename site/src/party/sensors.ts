@@ -128,6 +128,16 @@ export function upOf(beta: number, gamma: number): [number, number, number] {
 }
 
 /**
+ * How far the screen's picture is turned from the way the phone is held upright, in degrees, as the
+ * phone turned: 90 when its top points left, −90 when it points right. (`screen.orientation.angle`
+ * says the opposite on iOS 16.4: bugs.webkit.org/show_bug.cgi?id=254863. The old name is the same everywhere.)
+ */
+export function screenTurn(): number {
+  const old = (window as unknown as { orientation?: number }).orientation;
+  return typeof old === "number" ? old : (window.screen.orientation?.angle ?? 0);
+}
+
+/**
  * How far back someone is leaning and how far they tilt to one side (right is positive), holding
  * the phone upright against their chest, from where "up" points in it. Gamma alone can't say: near
  * upright it jumps (a phone standing straight up reports a sideways tilt as gamma ±90). With no
