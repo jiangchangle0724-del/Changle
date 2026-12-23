@@ -3,9 +3,9 @@
  * begun: everyone who was there goes into a ledger without anybody typing a name, and the gathering's
  * ticket then says what was spent and who owes what, with a way in for each of them.
  *
- * The two are at one address, so what goes across stays on the phone, in the tab's own storage, and is
- * taken once, by the page that opens next. Names in a link would stay in the browser's history, and go
- * along wherever the link was sent.
+ * The two are at one address, so what goes across stays on the phone, in the tab's own storage, until the
+ * page that opens next is up. Names in a link would stay in the browser's history, and go along wherever
+ * the link was sent.
  *
  *   Table   a ledger to start: these people in it, and 记一笔 open (FromTable.tsx)
  *   Seat    a ledger that is there already, to open as this one of its people (LedgerPage.tsx)
@@ -62,16 +62,25 @@ function hand(as: string, what: object, now: number): boolean {
     return false;
   }
 }
-/** What the page before left, taken: it isn't there a second time. */
-function take(as: string, now: number): Record<string, unknown> | null {
+/** What the page before left. It is only read: React may draw a page more than once before it is up. */
+function read(as: string, now: number): Record<string, unknown> | null {
   try {
     const left: unknown = JSON.parse(sessionStorage.getItem(as) ?? "null");
-    sessionStorage.removeItem(as);
     return isRecord(left) && typeof left.at === "number" && Math.abs(now - left.at) < FRESH_MS ? left : null;
   } catch {
     return null;
   }
 }
+/** The page is up: what was left for it is taken, and isn't there a second time. */
+function taken(as: string): void {
+  try {
+    sessionStorage.removeItem(as);
+  } catch {
+    // nothing is kept, so nothing is left either
+  }
+}
+export const tableTaken = () => taken(TABLE);
+export const seatTaken = () => taken(SEAT);
 
 /** The page to open next, once a table has been handed over. */
 export const SPLIT = "/split";
@@ -96,8 +105,8 @@ export function apart(people: readonly { id: string; name: string }[]): { id: st
 }
 
 /** The table handed over, for the page that opens; null when there is none, or it isn't one. You come first, and no more come than a ledger takes. */
-export function takeTable(now = Date.now()): Table | null {
-  const t = take(TABLE, now);
+export function tableHere(now = Date.now()): Table | null {
+  const t = read(TABLE, now);
   if (!t || !isText(t.code) || !CODE.test(t.code) || !isText(t.key) || !KEY.test(t.key) || !isText(t.name) || !t.name.trim() || !isText(t.day) || !DAY.test(t.day) || !isText(t.me) || !Array.isArray(t.people)) return null;
   const people = (t.people as unknown[]).flatMap((p) => (isRecord(p) && isText(p.id) && ID.test(p.id) && isText(p.name) ? [{ id: p.id, name: p.name }] : []));
   const me = people.find((p) => p.id === t.me);
@@ -106,9 +115,9 @@ export function takeTable(now = Date.now()): Table | null {
 }
 
 export const handSeat = (seat: Seat, now = Date.now()): boolean => hand(SEAT, seat, now);
-/** Whose seat to open this ledger at, and which of its views first; null when nobody said. One left for another ledger is gone too. */
-export function takeSeat(ledger: string, now = Date.now()): Seat | null {
-  const s = take(SEAT, now);
+/** Whose seat to open this ledger at, and which of its views first; null when nobody said. */
+export function seatHere(ledger: string, now = Date.now()): Seat | null {
+  const s = read(SEAT, now);
   return s && s.ledger === ledger && isText(s.me) && ID.test(s.me) ? { ledger, me: s.me, ...(s.view === "settle" ? { view: "settle" as const } : {}) } : null;
 }
 

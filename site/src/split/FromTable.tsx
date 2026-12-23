@@ -53,8 +53,8 @@ export function FromTable({ table }: { table: Table }) {
   /** Back to the ticket: the page before this one. */
   const leave = () => {
     window.history.back();
-    // (opened some other way, so that there is nothing to go back to)
-    window.setTimeout(() => window.location.replace(`/when/${table.code}`), 1200);
+    // (nothing to go back to, for whatever reason; a page that is only slow to come is given its time)
+    window.setTimeout(() => window.location.replace(`/when/${table.code}`), 4000);
   };
   useEffect(() => {
     // the phone's own back, or the tab closed, with nothing recorded

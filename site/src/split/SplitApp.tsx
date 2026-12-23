@@ -28,7 +28,7 @@ import "./split.css";
 import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
 import { setAccount, startSyncing, syncMine } from "./syncing";
-import { takeTable } from "./table";
+import { tableHere, tableTaken } from "./table";
 import { tellTables } from "./tables";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
@@ -55,7 +55,8 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
     };
   }, []);
   // a table handed over by 约时间's ticket: 记一笔 for everyone who was there, in place of the list
-  const [table, setTable] = useState(() => (id ? null : takeTable()));
+  const [table, setTable] = useState(() => (id ? null : tableHere()));
+  useEffect(() => tableTaken(), []);
   useEffect(() => {
     if (id) setTable(null);
   }, [id]);

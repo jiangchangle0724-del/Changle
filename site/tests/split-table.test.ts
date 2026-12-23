@@ -98,7 +98,20 @@ Object.assign(globalThis, {
   fetch: server,
 });
 
-const { apart, handSeat, handTable, HELD, heldHere, takeSeat, takeTable } = await import("../src/split/table");
+const { apart, handSeat, handTable, HELD, heldHere, seatHere, seatTaken, tableHere, tableTaken } = await import("../src/split/table");
+/** A page opens: it is drawn (twice, as React may before it is up), and then it is up. */
+const takeTable = (now: number) => {
+  tableHere(now);
+  const table = tableHere(now);
+  tableTaken();
+  return table;
+};
+const takeSeat = (ledger: string, now: number) => {
+  seatHere(ledger, now);
+  const seat = seatHere(ledger, now);
+  seatTaken();
+  return seat;
+};
 const { heldOf, meOf, newId, everyHeld } = await import("../src/split/store");
 const { joinLedger, readyLedger, record, sentAll, undoLedger } = await import("../src/split/syncing");
 const { oweTable, tellTable, tellTables } = await import("../src/split/tables");

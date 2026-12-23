@@ -59,7 +59,7 @@ import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
-import { takeSeat } from "./table";
+import { seatHere, seatTaken } from "./table";
 import { takeBeside } from "./tables";
 import { matches, SEARCH_FROM } from "./search";
 import { ViewLinkSheet } from "./ViewLink";
@@ -93,7 +93,8 @@ export function LedgerPage({ id }: { id: string }) {
   // key). Either way the key then comes off the address, so it isn't in what the phone's browser
   // shares or remembers of this page.
   // (come from 约时间's ticket, which knows who this is and whether they came to pay: table.ts)
-  const [seat] = useState(() => takeSeat(id));
+  const [seat] = useState(() => seatHere(id));
+  useEffect(() => seatTaken(), []);
   const [arrival, setArrival] = useState<"joining" | Exclude<Joined, "in"> | null>(() => (keyFrom(window.location.hash) && !heldOf(id) ? "joining" : null));
   const arrive = useCallback(() => {
     const key = keyFrom(window.location.hash);
