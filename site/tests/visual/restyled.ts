@@ -34,7 +34,7 @@ export async function restyled(page: Page): Promise<string[]> {
         }
       }
     };
-    // (less than half a pixel is words measured again, not a rule: the EN on a game's card, 16px and then 16.375px, failed two runs in five)
+    // (less than half a pixel is words measured again, not a rule: the EN on a game's card, 16px and then 16.375px, turned two runs of seven red one evening)
     const px = /^-?[\d.]+px$/;
     const same = (a: string, b: string) => {
       const [x, y] = [a.split(' '), b.split(' ')];
