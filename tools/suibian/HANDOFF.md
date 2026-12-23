@@ -145,6 +145,8 @@ All merged into `main`:
   the same either way: 1,000 a month free for each kind at this field tier, then US$40 per 1,000 (pricing page,
   2026-11-03). Nearby Search has a daily cap (`SearchNearbyRequestPerDayPerProject` 200); **Text Search has none yet**:
   set one (about 300 a day) in the Cloud console next to it. If people start seeing 搜索出错了 in the evening, raise them.
+* Place Details is asked only for a card whose picture the search didn't bring (2026-12-23; README, "Cards"): reviews and
+  the pictures' names come with the searches at the same price.
 * The order (2026-12-22, README, "Which comes first"): how many people go, by the number of Google's ratings, weighs
   most. Other sites' ratings aren't in it: Yelp's API is US$229 a month at least; TripAdvisor's terms forbid
   mixing its ratings with others' or sorting by them; OpenTable, 大众点评 and 小红书 have no public API that gives them.

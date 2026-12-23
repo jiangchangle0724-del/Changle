@@ -21,6 +21,7 @@
 import { NEIGHBOURHOODS, reachOf, type Box } from "./areas";
 import { CUISINES } from "./cuisines";
 import { distanceMeters, vancouverClock } from "./clock";
+import { isCuisineName } from "./intent-local";
 import { mealOf, type OccasionId } from "./occasion";
 import type { Center, CuisineId, RangeId } from "./types";
 
@@ -198,7 +199,8 @@ function wants(circle: Pick<SearchCall, "center" | "radius" | "rank" | "box">, o
   const foods = together ? others : liked;
 
   const list: SearchCall[] = [];
-  if (o.words) list.push(byWords(o.words, { words: true }));
+  // (Only a cuisine's name, 中餐: that is what the searches for the cuisine ask already.)
+  if (o.words && !(liked.length && isCuisineName(o.words))) list.push(byWords(o.words, { words: true }));
   if (together) for (const c of foods) list.push(byWords(allYouCanEat(c), { foods: [c] }));
   const each = bundles(foods, room - list.length);
   /** A second way to ask, when there's a search to spare for it: the ones the first didn't have. */

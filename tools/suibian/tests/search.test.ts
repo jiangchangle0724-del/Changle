@@ -132,8 +132,9 @@ test("plan: what's wanted is searched for over the whole circle, most liked firs
     { ...circle, types: ["restaurant"], spare: true },
   ]);
   assert.deepEqual(searchPlan(metrotown, "walk10", { liked: ["hotpot", "sichuan"] }).map((c) => c.text ?? c.types?.join()), ["hot_pot_restaurant", "Sichuan restaurant", "火锅", "restaurant"]);
-  // The words someone typed come first, and aren't asked for twice.
-  assert.deepEqual(searchPlan(metrotown, "walk10", { liked: ["sichuan"], words: "川菜" }).map((c) => [c.text ?? c.types?.join(), !!c.words]), [["川菜", true], ["Sichuan restaurant", false], ["restaurant", false]]);
+  // The words someone typed come first; only a cuisine's name, they are what its own searches ask (2026-12-23).
+  assert.deepEqual(searchPlan(metrotown, "walk10", { liked: ["sichuan"], words: "酸菜鱼" }).map((c) => [c.text ?? c.types?.join(), !!c.words]), [["酸菜鱼", true], ["Sichuan restaurant", false], ["川菜", false], ["restaurant", false]]);
+  assert.deepEqual(searchPlan(metrotown, "walk10", { liked: ["sichuan"], words: "川菜" }).map((c) => [c.text ?? c.types?.join(), !!c.words]), [["Sichuan restaurant", false], ["川菜", false], ["restaurant", false]]);
   assert.deepEqual(searchPlan(metrotown, "walk10", { words: "小龙虾" }).map((c) => c.text ?? c.types?.join()), ["小龙虾", "restaurant"]);
 });
 

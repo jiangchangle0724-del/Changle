@@ -566,6 +566,8 @@ test("where people go comes first: thousands of ratings before a few more stars,
   // Between places about as well known the stars decide, and a crowd doesn't save a poor one.
   assert.deepEqual(order(p("more", 4.4, 650), p("better", 4.8, 500)), ["better", "more"]);
   assert.deepEqual(order(p("foodcourt", 3.4, 4000), p("good", 4.5, 400)), ["good", "foodcourt"]);
+  // Asked for 酸菜鱼 in a line: the first in Google's answer to that before a better known one further down it.
+  assert.deepEqual(order(p("known", 4.4, 1500, { asked: 15 }), p("first", 4.4, 300, { asked: 1 })), ["first", "known"]);
   // On a list, it's known however few rated it on Google.
   const listed = p("listed", 4.5, 90, { badges: [{ source: "cra", label: { zh: "金奖", en: "Gold" } }] });
   assert.deepEqual(order(p("plain", 4.5, 400), listed), ["listed", "plain"]);

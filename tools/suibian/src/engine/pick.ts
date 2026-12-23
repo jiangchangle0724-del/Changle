@@ -208,8 +208,8 @@ export const WEIGHTS = {
   badgesMore: 0.1,
   /** Hardly any Google ratings (fewer than FEW_RATINGS): an unknown, not an average place. */
   fewRatings: 0.4,
-  /** High in Google's answer to the table's own words. */
-  asked: 0.6,
+  /** High in Google's answer to the table's own words (酸菜鱼; a cuisine's bare name isn't searched for that way: search.ts). */
+  asked: 0.8,
   /** It has what the line asked of the place (好停车: has.ts): a good deal, but not more than the food. */
   has: 0.7,
 };

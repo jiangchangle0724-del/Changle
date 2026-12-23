@@ -5,7 +5,7 @@
 // the fields we use (Google bills by the fields asked for).
 import {
   CUISINES, ON_TOPIC, PAGE, SEARCHES_PER_PICK, WEEK_MINUTES, boxOf, cuisineGuess, cuisineHeard, cuisinesNamed, cuisinesOf, datedUntil, digPlan, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, leadOf, mentionsQueue, nextOf, reachOf, searchPlan, speaksOf, splits, vancouverDay, vancouverMs,
-  type Center, type CuisineGuess, type CuisineId, type Lang, type Lead, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits,
+  type Center, type CuisineGuess, type CuisineId, type Lang, type Lead, type OccasionId, type Place, type PlaceKind, type RangeId, type Said, type SearchCall, type Text, type Traits,
 } from "../engine";
 import { curatedFor } from "./curated";
 
@@ -47,8 +47,10 @@ const SEARCH_FIELDS = [
   "places.allowsDogs",
   "places.goodForWatchingSports",
   "places.accessibilityOptions",
-  // What people say they ate there, for the places whose name doesn't tell what they are (cuisineHeard).
+  // What people say of it: on its card, and for the places whose name doesn't tell what they are (cuisineHeard).
   "places.reviews",
+  // Its pictures' names: a picture is fetched when its card is at the top or opened.
+  "places.photos",
   // Which meals it serves, and whether you can sit down (a business dinner at a takeout counter…).
   "places.servesBreakfast",
   "places.servesBrunch",
@@ -59,10 +61,8 @@ const SEARCH_FIELDS = [
   "places.shortFormattedAddress",
 ].join(",");
 
-// Only for the top of the list: photos and reviews (billed per place). Details are asked in English:
-// Google has its descriptions and AI summaries mostly or only in English, the review we quote keeps
-// its original language, and nothing else here depends on the language. The summaries ride along
-// at no extra cost (reviews already bill this request at the Atmosphere tier).
+// Only for a card at the top or opened whose picture the search didn't bring, or whose name for it has run
+// out (billed per place).
 const DETAIL_FIELDS = ["photos", "reviews", "editorialSummary", "generativeSummary"].join(",");
 
 /** Names and reviews in the host's language where Google has them. */
@@ -115,7 +115,23 @@ interface GPlace {
   servesLunch?: boolean;
   servesDinner?: boolean;
   dineIn?: boolean;
-  reviews?: { text?: { text?: string }; originalText?: { text?: string } }[];
+  reviews?: GReview[];
+  photos?: GPhoto[];
+}
+
+interface GReview {
+  rating?: number;
+  /** In the language asked for (Google translates it), and as it was written. */
+  text?: { text?: string; languageCode?: string };
+  originalText?: { text?: string; languageCode?: string };
+  publishTime?: string;
+  authorAttribution?: { displayName?: string; uri?: string; photoUri?: string };
+  googleMapsUri?: string;
+}
+
+interface GPhoto {
+  name: string;
+  authorAttributions?: { displayName?: string; uri?: string }[];
 }
 
 /** The kind of place from Google's main type, when it isn't a plain restaurant (see PlaceKind). */
@@ -291,6 +307,62 @@ export function fromGoogle(g: GPlace, now = Date.now()): Place | null {
 /** Its reviews, each as it was written and as Google translated it. */
 const said = (g: GPlace) => (g.reviews ?? []).map((r) => `${r.originalText?.text ?? ""} ${r.text?.text ?? ""}`);
 
+/** The first of them that says something about the queue, in its own language. */
+function queueQuote(reviews: GReview[] | undefined): Place["waitQuote"] {
+  for (const r of reviews ?? []) {
+    const text = r.originalText?.text ?? r.text?.text ?? "";
+    if (mentionsQueue(text)) return { text: excerpt(text), author: r.authorAttribution?.displayName ?? "Google" };
+  }
+  return undefined;
+}
+
+/** A card shows this many of them, and this much of each: the rest is on Google Maps. */
+const SAID_MOST = 3;
+const SAID_LONG = 400;
+const tongue = (code: string | undefined) => code?.split("-")[0];
+
+/**
+ * What people say, as a card shows it: Google's own first few, in its order, and the one about the queue
+ * among them wherever it was. None without its author (Google's terms).
+ */
+export function saidFrom(reviews: GReview[] | undefined): Said[] {
+  const all = (reviews ?? []).flatMap((r): Said[] => {
+    const text = (r.text?.text ?? r.originalText?.text ?? "").trim();
+    const { displayName: by, uri, photoUri: face } = r.authorAttribution ?? {};
+    if (!text || !by) return [];
+    const at = r.publishTime ? Date.parse(r.publishTime) : NaN;
+    const translated = !!r.text?.languageCode && !!r.originalText?.languageCode && tongue(r.text.languageCode) !== tongue(r.originalText.languageCode);
+    return [{
+      by,
+      ...(uri ? { uri } : {}),
+      ...(face ? { face } : {}),
+      ...(r.rating ? { stars: r.rating } : {}),
+      ...(Number.isFinite(at) ? { at } : {}),
+      text: text.length > SAID_LONG ? `${text.slice(0, SAID_LONG - 1).trimEnd()}…` : text,
+      ...(translated ? { translated } : {}),
+      ...(r.googleMapsUri ? { url: r.googleMapsUri } : {}),
+      ...(mentionsQueue(`${r.originalText?.text ?? ""} ${text}`) ? { queue: true as const } : {}),
+    }];
+  });
+  const shown = all.slice(0, SAID_MOST);
+  const queue = all.find((x) => x.queue);
+  if (queue && !shown.includes(queue)) shown[SAID_MOST - 1] = queue;
+  return shown;
+}
+
+/** What only a card at the top or opened shows. The search brings it for every place, at no extra cost; the table keeps it on the side (worker.ts). */
+export interface Kept {
+  said?: Said[];
+  /** Its first picture: Google's name for it, and who took it. */
+  photo?: { name: string; by: string; uri?: string };
+}
+
+/** Its first picture, if Google says who took it: its terms want that beside it. */
+function photoFrom(photos: GPhoto[] | undefined): Kept["photo"] {
+  const by = photos?.[0]?.authorAttributions?.[0];
+  return photos?.[0]?.name && by?.displayName ? { name: photos[0].name, by: by.displayName, ...(by.uri ? { uri: by.uri } : {}) } : undefined;
+}
+
 /** A place's Google types: its main one when Google gives no list. */
 const typesOf = (g: GPlace) => g.types ?? (g.primaryType ? [g.primaryType] : []);
 
@@ -338,6 +410,7 @@ function placeFrom(g: GPlace, now = Date.now()): { p: Place; guess: CuisineGuess
     halal: /halal|清真|حلال/i.test(halalText) || g.types?.includes("halal_restaurant") ? "yes" : undefined,
     about: g.editorialSummary?.text?.trim().slice(0, 160) || undefined,
     summary: summaryFrom(g.generativeSummary),
+    waitQuote: queueQuote(g.reviews),
     phone: g.nationalPhoneNumber,
     mapsUrl: g.googleMapsUri,
     address: g.shortFormattedAddress,
@@ -450,6 +523,21 @@ export interface Found {
   leads: Lead[];
   /** Nothing had: this is all of what they want that Google knows there. */
   all: boolean;
+  /** What their cards show once they're at the top or opened, by place. */
+  kept: Record<string, Kept>;
+}
+
+/** What to keep on the side for these places, of what the searches brought. */
+function keptFor(places: Place[], heard: Heard[]): Record<string, Kept> {
+  const missing = new Set(places.map((p) => p.id));
+  const out: Record<string, Kept> = {};
+  for (const g of heard.flatMap((h) => h.places)) {
+    if (!missing.delete(g.id)) continue;
+    const people = saidFrom(g.reviews);
+    const photo = photoFrom(g.photos);
+    if (people.length || photo) out[g.id] = { ...(people.length ? { said: people } : {}), ...(photo ? { photo } : {}) };
+  }
+  return out;
 }
 
 /** Is a place what the table asked for? With a cuisine to go by, Google's answer to the words isn't enough: asked for 东北菜 where there is none, it lists whatever Chinese food there is. */
@@ -494,16 +582,18 @@ export async function searchGoogle(key: string, center: Center, range: RangeId, 
   const leads = cut.filter(onTopic).map((x) => leadOf(x.c)).filter((l, i, ls) => ls.findIndex((m) => m.text === l.text) === i);
   // With nothing in particular wanted, what filled up is the whole area.
   if (!something && !leads.length && heard.some((h) => h.places.length >= PAGE)) leads.push({ text: "restaurant", box: boxOf(plan.find((c) => c.box) ?? plan[0]) });
-  if (!something || inside.some(wants)) return { places: inside, leads, all: !leads.length && cut.every((x) => x.n < FEW_MORE && !x.c.words) };
+  if (!something || inside.some(wants)) return { places: inside, leads, all: !leads.length && cut.every((x) => x.n < FEW_MORE && !x.c.words), kept: keptFor(inside, heard) };
   let outside = all.filter((p) => wants(p) && !inside.includes(p));
   if (!outside.length) {
     const further = furtherSearch(center, range, o);
     const got = further ? await ask(key, [further], lang).catch((e): Heard[] => (console.error("places", "further", String(e)), [])) : [];
     outside = merge(got).filter((p) => wants(p) && !inside.some((x) => x.id === p.id));
+    heard.push(...got);
   }
   const from = reachOf(center, range).area ?? center;
   outside.sort((a, b) => distanceMeters(from, a) - distanceMeters(from, b));
-  return { places: [...inside, ...outside.slice(0, FAR_MOST).map((p) => ({ ...p, far: true }))], leads: [], all: false };
+  const places = [...inside, ...outside.slice(0, FAR_MOST).map((p) => ({ ...p, far: true }))];
+  return { places, leads: [], all: false, kept: keptFor(places, heard) };
 }
 
 /** 接着找: one more go at what the last search left, in smaller parts of the area. Only what they want, and only what isn't `known`. */
@@ -515,7 +605,8 @@ export async function digGoogle(key: string, center: Center, range: RangeId, lan
   const ids = new Set(good.map((p) => p.id));
   const left = heard.filter((h) => h.token && splits(h.c.box!) && h.places.filter((x) => ids.has(x.id)).length >= ON_TOPIC).map((h) => leadOf(h.c));
   const next = [...left, ...later];
-  return { places: good.filter((p) => !known.some((k) => k.id === p.id)), leads: next, all: !next.length };
+  const places = good.filter((p) => !known.some((k) => k.id === p.id));
+  return { places, leads: next, all: !next.length, kept: keptFor(places, heard) };
 }
 
 /** What several searches found, each place once, with everything those searches say about it. */
@@ -531,12 +622,14 @@ function merge(results: Heard[]): Place[] {
   for (const { c, places, token } of results) {
     // A search for one cuisine; or for any Chinese restaurant, which says that much of a name that says nothing.
     const about = !c.text || c.page || !c.foods ? undefined : c.foods.length === 1 ? c.foods[0] : c.foods.includes("chinese") ? "chinese" : undefined;
+    // With more of them than fit, the top of the answer is about that cuisine: where Google has no type for it.
+    // Where it has one (hot pot), a place without it is a neighbour, unless someone who ate there says so.
+    const full = !!about && !!token && !CUISINES[about].search?.types;
     places.forEach((x, i) => {
       const it = seen.get(x.id) ?? placeFrom(x);
       if (!it) return;
       if (!seen.has(x.id)) seen.set(x.id, { ...it, g: x });
-      // (With more of them than fit, the top of the answer is about that cuisine. Otherwise someone has to have said so too.)
-      if (about && i < FOUND_SURE) found.push([x.id, about, !!token || about === "chinese" || speaksOf(said(x), about)]);
+      if (about && i < FOUND_SURE) found.push([x.id, about, full || about === "chinese" || speaksOf(said(x), about)]);
       if (c.halal) halal.add(x.id);
       if (c.words) asked.set(x.id, i + 1);
     });
@@ -564,41 +657,40 @@ function merge(results: Heard[]): Place[] {
 }
 
 interface GDetails {
-  photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
-  reviews?: { text?: { text?: string }; originalText?: { text?: string }; authorAttribution?: { displayName?: string } }[];
+  photos?: GPhoto[];
+  reviews?: GReview[];
   editorialSummary?: { text?: string };
   generativeSummary?: GSummary;
 }
 
-/** One photo, any review that mentions queueing, and Google's descriptions in English, for one card. */
-export async function detailsGoogle(key: string, id: string): Promise<Partial<Place>> {
-  const d = (await google(key, `https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=en`, { fields: DETAIL_FIELDS })) as GDetails;
-  const out: Partial<Place> = {};
-  // Only used when the search (in the table's language) had none: see keepAbout().
+/** Its picture, as an address phones can open: skipHttpRedirect gives one without our key in it. */
+async function picture(key: string, photo: NonNullable<Kept["photo"]>): Promise<Pick<Place, "photo" | "photoBy"> | undefined> {
+  const res = await fetch(`https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=480&skipHttpRedirect=true&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(GOOGLE_TIMEOUT) });
+  const uri = res.ok ? ((await res.json()) as { photoUri?: string }).photoUri : undefined;
+  return uri ? { photo: uri, photoBy: { name: photo.by, uri: photo.uri } } : undefined;
+}
+
+/**
+ * The rest of one card: its picture and what people say, from what the search brought (`kept`). Only when that
+ * has no picture, or Google's name for it has run out (they don't last), is Google asked about the place itself:
+ * that costs as much as everything else about a card together.
+ */
+export async function detailsGoogle(key: string, id: string, lang: Lang, kept: Kept = {}): Promise<Partial<Place>> {
+  const out: Partial<Place> = kept.said ? { said: kept.said } : {};
+  const known = kept.photo && (await picture(key, kept.photo).catch(() => undefined));
+  if (known) return { ...out, ...known };
+  const d = (await google(key, `https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=${languageCode(lang)}`, { fields: DETAIL_FIELDS })) as GDetails;
+  // (what the search gave comes first: Room.enrich)
   const about = d.editorialSummary?.text?.trim().slice(0, 160);
   if (about) out.about = about;
   const summary = summaryFrom(d.generativeSummary);
   if (summary) out.summary = summary;
-  for (const r of d.reviews ?? []) {
-    const text = r.originalText?.text ?? r.text?.text ?? "";
-    if (mentionsQueue(text)) {
-      out.waitQuote = { text: excerpt(text), author: r.authorAttribution?.displayName ?? "Google" };
-      break;
-    }
-  }
-  const photo = d.photos?.[0];
-  if (photo?.name) {
-    // skipHttpRedirect gives a photo URL without our key in it, safe to hand to phones.
-    const res = await fetch(`https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=480&skipHttpRedirect=true&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(GOOGLE_TIMEOUT) });
-    const uri = res.ok ? ((await res.json()) as { photoUri?: string }).photoUri : undefined;
-    const by = photo.authorAttributions?.[0];
-    // No photo without its author: Google's terms require showing who took it.
-    if (uri && by?.displayName) {
-      out.photo = uri;
-      out.photoBy = { name: by.displayName, uri: by.uri };
-    }
-  }
-  return out;
+  const queue = queueQuote(d.reviews);
+  if (queue) out.waitQuote = queue;
+  const people = saidFrom(d.reviews);
+  if (!out.said && people.length) out.said = people;
+  const photo = photoFrom(d.photos);
+  return { ...out, ...(photo && (await picture(key, photo))) };
 }
 
 /** The sentence around the queue mention, at most ~90 characters. */
@@ -736,7 +828,8 @@ export function demoPlaces(center: Center, range: RangeId, now: number, lang: La
       servesVegetarianFood: type === "vegan_restaurant" || type === "indian_restaurant" || type === "italian_restaurant" ? true : undefined,
       ...DEMO_TRAITS[i],
     }, now)!;
-    return { ...p, name: `${lang === "zh" ? "示例" : "Demo"} · ${name}`, demo: true, phone: "604-555-0" + String(100 + i), mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, ...DEMO_EXTRA[i] };
+    const said = DEMO_SAID[i]?.map(([by, stars, months, text, more]): Said => ({ by: by[lang], stars, at: now - months * 30.5 * DAY, text: text[lang], ...more }));
+    return { ...p, ...(said ? { said } : {}), name: `${lang === "zh" ? "示例" : "Demo"} · ${name}`, demo: true, phone: "604-555-0" + String(100 + i), mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, ...DEMO_EXTRA[i] };
   });
 }
 
@@ -747,9 +840,9 @@ export function demoPlaces(center: Center, range: RangeId, now: number, lang: La
 export function demoFound(center: Center, range: RangeId, now: number, lang: Lang, dig: boolean): Found {
   const places = demoPlaces(center, range, now, lang);
   const area = reachOf(center, range).area;
-  if (dig) return { places: places.slice(0, 12).map((p, i) => ({ ...p, id: `${p.id}b`, name: `${p.name}${lang === "zh" ? " 分店" : " (2nd branch)"}`, ratings: Math.round((p.ratings ?? 0) / 3), lat: p.lat + 0.004 * ((i % 3) - 1), lng: p.lng + 0.005 * ((i % 5) - 2) })), leads: [], all: true };
+  if (dig) return { kept: {}, places: places.slice(0, 12).map((p, i) => ({ ...p, id: `${p.id}b`, name: `${p.name}${lang === "zh" ? " 分店" : " (2nd branch)"}`, ratings: Math.round((p.ratings ?? 0) / 3), lat: p.lat + 0.004 * ((i % 3) - 1), lng: p.lng + 0.005 * ((i % 5) - 2) })), leads: [], all: true };
   const leads = area?.cities && area.box ? [{ text: "demo", box: area.box }] : [];
-  return { places, leads, all: !leads.length };
+  return { places, leads, all: !leads.length, kept: {} };
 }
 
 /** Made-up descriptions in both languages: a search gives them in the table's language. */
@@ -762,6 +855,20 @@ const DEMO_ABOUT: Record<number, Text> = {
   23: { zh: "示例：韩国烤肉放题，两小时任点", en: "Demo: all-you-can-eat Korean BBQ, two hours to order" },
   26: { zh: "示例：浪漫的法式小酒馆，酒单很长", en: "Demo: an intimate French bistro with a long wine list" },
   28: { zh: "示例：休闲的早午餐店，班尼迪克蛋和松饼", en: "Demo: a casual spot for eggs benedict and pancakes" },
+};
+
+/** Made-up reviews, so a card shows what people say in demo mode too. */
+const DEMO_SAID: Record<number, [by: Text, stars: number, monthsAgo: number, text: Text, more?: Partial<Said>][]> = {
+  0: [
+    [{ zh: "小林（示例）", en: "Lin (demo)" }, 5, 2, { zh: "示例点评：虾饺皮薄馅大，凤爪也很入味。推车转到我们这桌的时候还是烫的，老人家特别喜欢。", en: "Demo review: thin-skinned har gow, tender chicken feet. The carts were still steaming when they got to us, and my grandparents loved it." }],
+    [{ zh: "Maya（示例）", en: "Maya (demo)" }, 4, 7, { zh: "示例点评：周末十一点到，排队等了 40 分钟。点心是真的好吃，就是有点吵。", en: "Demo review: got there at eleven on a Sunday and waited 40 minutes. The dim sum is really good, just loud." }, { translated: true, queue: true }],
+    [{ zh: "老陈（示例）", en: "Chan (demo)" }, 5, 98, { zh: "示例点评：从小吃到大的一家，味道没变过。", en: "Demo review: I grew up eating here, and it still tastes the same." }],
+  ],
+  2: [
+    [{ zh: "阿辣（示例）", en: "Al (demo)" }, 5, 1, { zh: "示例点评：水煮鱼又麻又辣，鱼片很嫩，两个人吃一份刚好。", en: "Demo review: the boiled fish is numbing and hot, the slices tender. One is right for two." }],
+    [{ zh: "Jon（示例）", en: "Jon (demo)" }, 3, 5, { zh: "示例点评：菜不错，上得有点慢。", en: "Demo review: good food, a bit slow to come." }, { translated: true }],
+  ],
+  5: [[{ zh: "Kenji（示例）", en: "Kenji (demo)" }, 5, 3, { zh: "示例点评：汤底很浓，面偏硬，正合我意。吧台坐下十分钟就吃上了。", en: "Demo review: a rich broth and firm noodles, just how I like them. Ten minutes from sitting down at the counter to eating." }, { translated: true }]],
 };
 
 /** A made-up list badge, pick and AI summary, so the cards show every part in demo mode too. */
@@ -781,11 +888,3 @@ const DEMO_EXTRA: Record<number, Partial<Place>> = {
     summary: { text: "Demo: a made-up summary in the place of Google's AI one, which comes in English.", disclosure: "Demo, not from Google" },
   },
 };
-
-/** Details never replace a description or summary the search already gave in the table's own language. */
-export function keepAbout(p: Place, details: Partial<Place>): Partial<Place> {
-  const out = { ...details };
-  if (p.about) out.about = p.about;
-  if (p.summary) out.summary = p.summary;
-  return out;
-}

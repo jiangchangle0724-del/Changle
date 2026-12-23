@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { finishLogin, sign, startLogin, verify } from "../src/server/auth";
 import { PAGE, SEARCHES_PER_PICK, closingTime, doorOf, openingTime, vancouverClock, vancouverMs } from "../src/engine";
-import { detailsGoogle, fromGoogle, hoursFrom, keepAbout, searchGoogle, weekFrom } from "../src/server/places";
+import { detailsGoogle, fromGoogle, hoursFrom, saidFrom, searchGoogle, weekFrom } from "../src/server/places";
 
 type Call = { url: string; init?: RequestInit };
 const realFetch = globalThis.fetch;
@@ -103,7 +103,7 @@ test("search: a short walk is two Nearby Search calls, the right headers and bod
 
 test("search: Chinese names when the host uses Chinese", async () => {
   mockFetch([[/searchNearby/, () => json({})]]);
-  assert.deepEqual(await searchGoogle("KEY", center, "walk10", "zh"), { places: [], leads: [], all: true });
+  assert.deepEqual(await searchGoogle("KEY", center, "walk10", "zh"), { places: [], leads: [], all: true, kept: {} });
   assert.equal(JSON.parse(String(calls[0].init?.body)).languageCode, "zh-CN");
 });
 
@@ -167,6 +167,20 @@ test("search: round 1's liked cuisines get their own searches: by Google's type,
   assert.equal(by("ChIJwok").cuisine, "chinese", "found by it too, among the neighbours Google fills up with (2026-12-23)");
   assert.equal(by("ChIJgolden").cuisine, "cantonese", "its name says Cantonese");
   assert.equal(by("ChIJpot").cuisine, "hotpot", "Google's other types say hot pot");
+});
+
+test("search: a neighbour on a page of hot pots isn't one, unless someone who ate there says so (2026-12-23)", async () => {
+  const plain = { ...golden, primaryType: "chinese_restaurant", types: ["chinese_restaurant", "restaurant"], generativeSummary: undefined };
+  const wok = { ...plain, id: "ChIJwok", displayName: { text: "Corner Wok" } };
+  const pot = { ...plain, id: "ChIJpot", displayName: { text: "Happy Table" }, reviews: [{ text: { text: "这家的火锅汤底很香" } }] };
+  const box = { lat: 49.17, lng: -123.13, label: "Richmond" };
+  const at = { ...wok, location: { latitude: 49.17, longitude: -123.13 }, shortFormattedAddress: "4000 No. 3 Rd, Richmond" };
+  mockFetch([
+    [/places:searchText$/, (c) => json(/hot pot/.test(JSON.parse(String(c.init?.body)).textQuery) ? { places: [at, { ...pot, location: at.location, shortFormattedAddress: "4100 No. 3 Rd, Richmond" }], nextPageToken: "more" } : {})],
+    [/places:searchNearby$/, () => json({})],
+  ]);
+  const { places } = await searchGoogle("KEY", box, "area", "zh", { liked: ["hotpot"] });
+  assert.deepEqual(places.map((p) => [p.name, p.cuisine]), [["Corner Wok", "chinese"], ["Happy Table", "hotpot"]]);
 });
 
 test("search: a page full of what they want is followed by its next one, the same search with its token, before anything else is asked", async () => {
@@ -302,38 +316,91 @@ test("place from Google: its one-line description and short address come along",
   assert.equal(fromGoogle({ id: "e", displayName: { text: "X" }, location: { latitude: 49.2, longitude: -123.1 } })!.about, undefined);
 });
 
-test("details: a queue review with its author, a photo with its author, Google's summaries in English", async () => {
+const reviews = [
+  { rating: 5, text: { text: "虾饺很好吃。", languageCode: "zh-CN" }, originalText: { text: "Great har gow.", languageCode: "en" }, publishTime: "2026-10-01T18:00:00Z", authorAttribution: { displayName: "Ana", uri: "https://www.google.com/maps/contrib/1/reviews", photoUri: "https://lh3.googleusercontent.com/a/ana" }, googleMapsUri: "https://www.google.com/maps/reviews/1" },
+  { rating: 4, text: { text: "还不错", languageCode: "zh" }, originalText: { text: "還不錯", languageCode: "zh-Hant" }, authorAttribution: { displayName: "阿明" } },
+  { rating: 1, text: { text: "没有署名的" } },
+  { rating: 3, text: { text: "服务慢", languageCode: "zh" }, originalText: { text: "Slow service", languageCode: "en" }, authorAttribution: { displayName: "Bo" } },
+  { rating: 4, text: { text: "点心很好吃。周末排了40分钟才进去！服务一般。", languageCode: "zh" }, originalText: { text: "点心很好吃。周末排了40分钟才进去！服务一般。", languageCode: "zh" }, authorAttribution: { displayName: "Lily W" } },
+];
+
+test("what people say: Google's first ones in its order, the one about the queue among them, each with who, when and the way to it", () => {
+  const said = saidFrom(reviews);
+  assert.deepEqual(said.map((x) => x.by), ["Ana", "阿明", "Lily W"], "none without its author; the last place for the one about the queue");
+  assert.deepEqual(said[0], { by: "Ana", uri: "https://www.google.com/maps/contrib/1/reviews", face: "https://lh3.googleusercontent.com/a/ana", stars: 5, at: Date.parse("2026-10-01T18:00:00Z"), text: "虾饺很好吃。", translated: true, url: "https://www.google.com/maps/reviews/1" });
+  assert.equal(said[1].translated, undefined, "traditional characters to simplified is no translation");
+  assert.equal(said[2].queue, true);
+  assert.equal(saidFrom([{ ...reviews[1], text: { text: "好".repeat(900) } }])[0].text.length, 400, "a long one is cut: all of it is on Google Maps");
+  assert.deepEqual(saidFrom(undefined), []);
+});
+
+test("search: reviews and the picture's name come with it, on the side; a queue in a review is known before any card is opened", async () => {
+  const photos = [{ name: "places/ChIJgolden/photos/AbC", authorAttributions: [{ displayName: "Ming L", uri: "https://maps.google.com/maps/contrib/1" }] }];
+  mockFetch([[/places:search(Text|Nearby)$/, () => json({ places: [{ ...golden, reviews, photos }, { ...golden, id: "ChIJquiet", photos: [{ name: "places/ChIJquiet/photos/x" }] }] })]]);
+  const { places, kept } = await searchGoogle("KEY", center, "walk10", "zh", { liked: ["cantonese"] });
+  assert.match(new Headers(calls[0].init?.headers).get("X-Goog-FieldMask")!, /places\.reviews,.*places\.photos|places\.photos,.*places\.reviews/);
+  const by = (id: string) => places.find((p) => p.id === id)!;
+  assert.deepEqual(by("ChIJgolden").waitQuote, { text: "周末排了40分钟才进去！", author: "Lily W" });
+  assert.equal(by("ChIJgolden").said, undefined, "not on the place itself: the table is written down on every tap");
+  assert.deepEqual(Object.keys(kept), ["ChIJgolden"], "a picture nobody is credited for isn't kept");
+  assert.equal(kept.ChIJgolden.said!.length, 3);
+  assert.deepEqual(kept.ChIJgolden.photo, { name: "places/ChIJgolden/photos/AbC", by: "Ming L", uri: "https://maps.google.com/maps/contrib/1" });
+});
+
+test("search: a dish is asked for in the table's own words, and how high a place is in that answer is known; a cuisine's bare name is the cuisine's search", async () => {
+  const shu = { ...golden, id: "ChIJshu", displayName: { text: "蜀九香川菜" }, generativeSummary: undefined };
+  const look = async (words: string) => {
+    mockFetch([[/places:search(Text|Nearby)$/, () => json({ places: [shu] })]]);
+    const { places } = await searchGoogle("KEY", center, "walk10", "zh", { liked: ["sichuan"], words });
+    return places[0].asked;
+  };
+  assert.equal(await look("酸菜鱼"), 1);
+  assert.equal(await look("川菜"), undefined);
+});
+
+test("a card's picture and reviews come from what the search kept: only the picture is asked for", async () => {
+  mockFetch([[/\/media\?/, () => json({ photoUri: "https://lh3.googleusercontent.com/places/AbC=s480" })]]);
+  const said = saidFrom(reviews);
+  const d = await detailsGoogle("KEY", "ChIJgolden", "zh", { said, photo: { name: "places/ChIJgolden/photos/AbC", by: "Ming L", uri: "https://maps.google.com/maps/contrib/1" } });
+  assert.equal(calls.length, 1, "no Place Details, which cost more than the rest of the card");
+  assert.deepEqual(d, { said, photo: "https://lh3.googleusercontent.com/places/AbC=s480", photoBy: { name: "Ming L", uri: "https://maps.google.com/maps/contrib/1" } });
+  const media = calls[0];
+  assert.match(media.url, /skipHttpRedirect=true/);
+  // The key is in our server's request, never in what phones get.
+  assert.ok(!JSON.stringify(d).includes("KEY"));
+});
+
+test("details: when the search kept no picture, or its name has run out, the place itself is asked about", async () => {
   mockFetch([
-    [/\/media\?/, () => json({ name: "places/ChIJgolden/photos/AbC/media", photoUri: "https://lh3.googleusercontent.com/places/AbC=s480" })],
+    [/photos\/old\/media\?/, () => json({ error: "gone" }, 404)],
+    [/photos\/AbC\/media\?/, () => json({ photoUri: "https://lh3.googleusercontent.com/places/AbC=s480" })],
     [
       /\/v1\/places\/ChIJgolden\?/,
       () =>
         json({
           photos: [{ name: "places/ChIJgolden/photos/AbC", widthPx: 4032, heightPx: 3024, authorAttributions: [{ displayName: "Ming L", uri: "https://maps.google.com/maps/contrib/1" }] }],
-          reviews: [
-            { text: { text: "Great har gow." }, authorAttribution: { displayName: "A" } },
-            { originalText: { text: "点心很好吃。周末排了40分钟才进去！服务一般。" }, text: { text: "Dim sum was good." }, authorAttribution: { displayName: "Lily W" } },
-          ],
-          editorialSummary: { text: "Longtime Cantonese banquet hall known for its dim sum." },
+          reviews,
+          editorialSummary: { text: "粤式老字号，点心出名。" },
           // Google's own docs also spell it "disclaimerText".
           generativeSummary: { overview: { text: "Dim sum hall." }, disclaimerText: { text: "Summarized with Gemini" } },
         }),
     ],
   ]);
-  const d = await detailsGoogle("KEY", "ChIJgolden");
+  const d = await detailsGoogle("KEY", "ChIJgolden", "zh");
   assert.deepEqual(d.summary, { text: "Dim sum hall.", disclosure: "Summarized with Gemini", flag: undefined });
-  // The review keeps its own language even though details are asked in English.
   assert.deepEqual(d.waitQuote, { text: "周末排了40分钟才进去！", author: "Lily W" });
-  assert.equal(d.about, "Longtime Cantonese banquet hall known for its dim sum.");
+  assert.equal(d.about, "粤式老字号，点心出名。");
+  assert.equal(d.said?.length, 3);
   assert.equal(d.photo, "https://lh3.googleusercontent.com/places/AbC=s480");
   assert.deepEqual(d.photoBy, { name: "Ming L", uri: "https://maps.google.com/maps/contrib/1" });
   const details = calls.find((c) => c.url.includes("/v1/places/ChIJgolden?"))!;
-  assert.match(details.url, /languageCode=en/);
+  assert.match(details.url, /languageCode=zh-CN/);
   assert.equal(new Headers(details.init?.headers).get("X-Goog-FieldMask"), "photos,reviews,editorialSummary,generativeSummary");
-  const media = calls.find((c) => c.url.includes("/media?"))!;
-  assert.match(media.url, /skipHttpRedirect=true/);
-  // The key is in our server's request, never in what phones get.
-  assert.ok(!d.photo!.includes("KEY"));
+  // A name that has run out: asked again, what the search kept of the rest stays.
+  const mine = [{ by: "Search", text: "From the search." }];
+  const again = await detailsGoogle("KEY", "ChIJgolden", "en", { said: mine, photo: { name: "places/ChIJgolden/photos/old", by: "Ming L" } });
+  assert.equal(again.photo, "https://lh3.googleusercontent.com/places/AbC=s480");
+  assert.deepEqual(again.said, mine);
 });
 
 test("details: no photo when Google gives no author to credit", async () => {
@@ -341,20 +408,9 @@ test("details: no photo when Google gives no author to credit", async () => {
     [/\/media\?/, () => json({ photoUri: "https://lh3.googleusercontent.com/x" })],
     [/\/v1\/places\//, () => json({ photos: [{ name: "places/p/photos/x" }] })],
   ]);
-  const d = await detailsGoogle("KEY", "p");
+  const d = await detailsGoogle("KEY", "p", "en");
   assert.equal(d.photo, undefined);
   assert.equal(d.about, undefined);
-});
-
-test("details: the English description and summary only fill in when the search had none", () => {
-  const found = fromGoogle({ id: "a", displayName: { text: "金閣" }, location: { latitude: 49.17, longitude: -123.14 }, editorialSummary: { text: "粤式点心" } })!;
-  const bare = fromGoogle({ id: "b", displayName: { text: "金閣" }, location: { latitude: 49.17, longitude: -123.14 } })!;
-  const summary = { text: "Dim sum hall.", disclosure: "Summarized with Gemini" };
-  const details = { photo: "https://lh3.googleusercontent.com/x", about: "Cantonese dim sum", summary };
-  assert.deepEqual(keepAbout(found, details), { ...details, about: "粤式点心" });
-  assert.deepEqual(keepAbout(bare, details), details);
-  const summed = { ...bare, summary: { text: "From the search.", disclosure: "Summarized with Gemini" } };
-  assert.equal(keepAbout(summed, details).summary?.text, "From the search.");
 });
 
 test("place from Google: a summary never without its disclosure; a price range with both ends", () => {

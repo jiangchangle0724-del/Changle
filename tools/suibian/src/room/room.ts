@@ -545,7 +545,7 @@ export class Room {
   enrich(details: Record<string, Partial<E.Place>>) {
     for (const p of this.st.places) {
       const d = details[p.id];
-      // A description from the search (in the table's language) beats the English one from details.
+      // What the search said (in the table's language) beats what came later.
       if (d) Object.assign(p, d, { id: p.id, cuisine: p.cuisine, about: p.about ?? d.about, summary: p.summary ?? d.summary });
     }
     this.bump();

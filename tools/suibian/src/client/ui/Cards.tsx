@@ -6,7 +6,7 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Search, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, Hourglass, PartyPopper, Salad, Search, Sparkles, Star, Swords, TrendingUp, UserPlus, Users } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CANT, HAS, RANGES, TOP_COUNT, reachOf, type HasId, type RangeId } from "../../engine";
@@ -56,6 +56,8 @@ export function Cards({ v }: { v: RoomView }) {
   /** The rest of what's around, unfolded. */
   const [others, setOthers] = useState(false);
   const [inviting, setInviting] = useState(false);
+  /** Asked how the list is sorted. */
+  const [how, setHow] = useState(false);
   /** A place opened on its own: from the radar, the leading line, or while waiting. */
   const [open, setOpen] = useState<string | null>(null);
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
@@ -229,7 +231,10 @@ export function Cards({ v }: { v: RoomView }) {
           )}
         </>
       )}
-      {!v.demo && <p class="google muted small center">{t("google")}</p>}
+      <p class="google muted small center">
+        {!v.demo && <>{t("google")}{" · "}</>}
+        <button type="button" class="btn link-btn how press" onClick={() => setHow(true)}>{t("how")}</button>
+      </p>
       <Dock
         side={alone ? (
           <button type="button" class="round big press invite-open" aria-label={t("inviteGo")} onClick={() => setInviting(true)}><UserPlus aria-hidden="true" /></button>
@@ -247,8 +252,23 @@ export function Cards({ v }: { v: RoomView }) {
         )}
       </Dock>
       {inviting && <InviteSheet code={v.code} close={() => setInviting(false)} />}
+      {how && <HowSheet close={() => setHow(false)} />}
       {sheet}
     </>
+  );
+}
+
+/** What puts one place before another (WEIGHTS in engine/pick.ts), most of all first. */
+const HOW = [[Heart, "howWant"], [Users, "howCrowd"], [Star, "howStars"], [Hourglass, "howNear"], [Salad, "howDown"]] as const;
+
+/** 怎么排的？ Google's terms want whoever reads a list to know what sorts it, and so does whoever wonders why 4.3 is before 4.9. */
+function HowSheet({ close }: { close: () => void }) {
+  return (
+    <Sheet title={t("howTitle")} close={close}>
+      <ol class="how-list">
+        {HOW.map(([Sign, text]) => <li key={text}><Sign aria-hidden="true" /><span>{t(text)}</span></li>)}
+      </ol>
+    </Sheet>
   );
 }
 

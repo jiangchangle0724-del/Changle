@@ -1205,6 +1205,30 @@ test("all of it (Steve, 2026-12-22): the list says how many there are; at its en
   await expect(page.locator(".list-count")).not.toContainText("预算");
 });
 
+test("a card says what people say (Steve, 2026-12-22): a line of it folded; open, who and when, and where else to look; and the list says how it's sorted", async ({ browser }) => {
+  const page = await signedIn(browser, "voices");
+  await say(page, "周六晚上列治文吃饭");
+  await listed(page);
+  const card = page.locator(".place", { hasText: "金满楼点心" }).first();
+  await expect(card.locator(".voice")).toContainText("虾饺皮薄馅大");
+  await card.getByRole("button", { name: "更多" }).click();
+  await expect(card.locator(".voice")).toHaveCount(0);
+  await expect(card.locator(".voices h4").first()).toHaveText("Google 点评 按相关度排");
+  await expect(card.locator(".said")).toHaveCount(3);
+  await expect(card.locator(".said").nth(1).locator("figcaption")).toHaveText(/Maya.*4.*7\s?个月前 · Google 翻译/);
+  await expect(card.locator(".said").nth(2).locator("figcaption")).toContainText(/8\s?年前/);
+  const site = (id: string) => card.locator(`[data-site=${id}]`);
+  await expect(site("yelp")).toHaveAttribute("href", /^https:\/\/www\.yelp\.ca\/search\?find_desc=.+&find_loc=Richmond%2C%20BC$/);
+  await expect(site("xhs")).toHaveAttribute("href", /^https:\/\/www\.xiaohongshu\.com\/search_result\?keyword=/);
+  for (const id of ["xhs", "yelp", "tripadvisor"]) await expect(site(id)).toHaveAttribute("rel", "noopener noreferrer");
+  // What puts one before another.
+  await page.getByRole("button", { name: "怎么排的？" }).click();
+  await expect(page.locator(".sheet .how-list li")).toHaveCount(5);
+  await expect(page.locator(".sheet .how-list")).toContainText("去的人多不多");
+  await page.locator(".sheet-close").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+});
+
 test("one line goes straight to the places: 附近的川菜 is Sichuan, the closed one too, saying so, with a switch for the open ones (Steve, 2026-12-21)", async ({ browser, request }) => {
   // Without a Claude key the server says it's off, but the line is read on the phone.
   const off = await request.post("/eat/api/intent", { data: { text: "周六晚上火锅" } });

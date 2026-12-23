@@ -198,7 +198,8 @@ So one go (at most four searches, `SEARCHES_PER_PICK`) works like this. In a cit
 city's own edges ("Chinese restaurant", "hot pot", "Sichuan restaurant"), and one search by types for the most popular; in a circle the
 types come first. With more cuisines liked than searches, the ones that are kin go together (`KIN`: all of 中餐 is
 "Chinese restaurant" and "hot pot", which to Google is often nothing else). A search that comes back full of what they
-want is asked for its next page before anything else is; only when none is does the last search go to whatever else is around (`spare`). With
+want is asked for its next page before anything else is; only when none is does the last search go to whatever else is
+around (`spare`). A dish someone typed (酸菜鱼) is asked for in their words; a cuisine's bare name (中餐) isn't asked twice. With
 something wanted and still more to have, the list ends in **接着找** (`dig`, the host): the same words again in smaller
 and smaller parts of the area, split where the places found so far are, four searches a go, each go one of the table's
 four (`MAX_SEARCHES`). What it finds goes on the end of the list, so nothing moves under a finger, and the votes stay.
@@ -211,8 +212,9 @@ places over someone's budget: the list says how many those are, with 改预算 n
 
 A search by words fills up its page with whatever is near: ask for Sichuan in West Vancouver and it lists every Chinese
 place there is. So a place that said nothing else ("Chinese restaurant") counts as the cuisine it was found by
-(`foundBy()`) only when the search had more of them than fit on a page, or when someone's review says so (the searches
-bring five reviews a place at no extra cost, `speaksOf()`); and a Chinese place whose name says nothing is what two of
+(`foundBy()`) only when someone's review says so (the searches bring five reviews a place at no extra cost,
+`speaksOf()`), or when the search had more of them than fit on a page and Google has no type for that cuisine (it has one for hot pot: a
+place without it is a neighbour); and a Chinese place whose name says nothing is what two of
 its reviews say it is (`cuisineHeard()`: noodles, hot pot, Cantonese…). One exception, **all you can eat**
 (Steve, 2026-11-25: picked near Metrotown, and the first places weren't): a place counts only when it says so itself: a
 buffet type, or 自助 / 放题 / AYCE / all-you-can-eat in its name or in Google's description of it.
@@ -224,7 +226,8 @@ the number of Google's ratings tells. Twice as many ratings are worth 0.14 point
 before 4.9 from 300, while between two places about as well known the stars decide. Below 4 stars a place loses ground
 fast, however many go. A place on a list (Michelin, the Chinese Restaurant Awards…) counts as known with few ratings of its own, and each list adds a
 little; then our own ratings, the distance, the queue, the occasion, and what someone at the table doesn't eat. The same places give the same order. A card says 去的人多
-from 1,000 ratings, and every card shows how many there are.
+from 1,000 ratings, and every card shows how many there are. 怎么排的？ under the list says all this in five lines
+(Google's terms want whoever reads a list to know what sorts it).
 
 **What a place is** (`cuisineGuess()` in `src/engine/cuisines.ts`). Steve, 2026-11-13: a table that
 wanted 中式烧烤 · 串串 got Earls and Cactus Club before The Meat Up BBQ, an all-you-can-eat skewer
@@ -275,15 +278,23 @@ the budget left out.
 
 Each card can carry more than Google's numbers, all from free sources:
 
-* **A one-line description**: Google's own editorial summary of the place, when it has one: from
-  the search, in the table's language; when Google has none in that language (some places only
-  have an English one), the English one from the details request the top cards already make.
-  Neither costs anything extra.
+* **What people say** (2026-12-23; Steve: 「把所有能用到的网络上的餐厅评论点评分数都加进来……列在餐厅卡片上供玩家参考」).
+  Google gives up to five reviews a place, translated to the table's language, in the search itself, at no extra
+  cost. A card at the top shows a line of the first one; opened, it shows three, in Google's order and saying so
+  (the one about the queue among them), each with who said it, how many stars, when, and a link to it, as Google's
+  terms want. They and the picture's name stay beside the table on the server (`kept`, worker.ts), not in it: the table is
+  written down on every tap. A card gets them once it's at the top or opened, and only its picture is then asked for.
+  Asking Google about the place itself (Place Details, what every one of those cards did until then) is left for a
+  place whose picture the search didn't bring: a table costs about US$0.20 instead of 0.35.
+* **Where else to look** (`src/client/elsewhere.ts`): links that look the place up on 小红书, Yelp and Tripadvisor, by
+  the name people know it by there. Their ratings can't be shown here: Yelp's API is US$229 a month at least,
+  Tripadvisor's terms forbid showing its ratings beside others' or sorting by them, and 小红书, 大众点评 and OpenTable have no
+  public API for them (looked up 2026-12-22). The links send no referrer.
+* **A one-line description**: Google's own editorial summary of the place, when it has one in the table's language,
+  from the search.
 * **Google's AI summary** (`generativeSummary`): English only, in Canada, for food places that have
-  one; always shown with its "Summarized with Gemini" line and a link to report it, as Google
-  requires. From the search for every place (so mostly when the table uses English), and from the
-  English details for the top cards. It costs nothing more: the search and details already bill at
-  the tier it's in.
+  one, so when the table uses English; always shown with its "Summarized with Gemini" line and a link to report it,
+  as Google requires. From the search. (Its summary of the reviews isn't out in Canada.)
 * **List badges** (🏅 Michelin, Vancouver Magazine Restaurant Awards, Canada's 100 Best, the
   Chinese Restaurant Awards incl. their Elite 30 Canada, OpenTable's Top 100 in Canada, enRoute's
   Best New Restaurants, Yelp's Top 100 Places to Eat in Canada): from `src/data/lists.json`, kept
@@ -446,8 +457,8 @@ wrong API, or Places API (New) isn't enabled; `google 429` means today's quota i
 
 Real Google data is used only when both sign-in and the Places key are set, so that what strangers can
 spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches (and up to 4 more each time
-someone looks further, asks another line or taps 接着找, four goes in all), plus details and one photo for each of
-the six full cards at the top of the list; the rest of the list comes from the searches alone.
+someone looks further, asks another line or taps 接着找, four goes in all), plus one photo for each of
+the six full cards at the top of the list and each card someone opens; everything else comes from the searches.
 What the meal is for uses fields the searches already return at the same price (good for groups,
 wine, cocktails, kids' menu…). Google gives every kind of request a monthly free allowance; a group of friends eating
 out a few times a week should stay well inside it, but look at Billing after the first week to
