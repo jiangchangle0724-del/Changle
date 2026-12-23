@@ -377,6 +377,9 @@ class Traveler {
   now = false;
   gone = 0;
   lift = 0;
+  /** How big it is beside one alone on its space, easing to what its place there asks for (`TokenIn.k`). */
+  size = 0;
+  sized = true;
   ring: Mesh;
   glow: Mesh;
   disc: Mesh;
@@ -883,6 +886,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
             t.speed > 1 ||
             t.acting ||
             t.lift > 0.5 ||
+            !t.sized ||
             t.gone > 0,
         );
       // (a probe waits for the camera to rest, the travelers then only stopping a moment; not for long)
@@ -1158,7 +1162,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const glowGoal = t.now ? 0.55 + 0.2 * Math.sin(now / 380) : 0;
       gm.opacity += (glowGoal - gm.opacity) * (1 - Math.exp(-dt / 0.2));
       tr.glow.visible = gm.opacity > 0.01;
-      const s = scale * t.k;
+      // (smaller as others come to stand with it, bigger as they go: in step with its stepping over)
+      tr.size = tr.size ? tr.size + (t.k - tr.size) * (1 - Math.exp(-dt / 0.1)) : t.k;
+      tr.sized = Math.abs(t.k - tr.size) < 0.004;
+      const s = scale * tr.size;
       tr.root.position.copy(tr.pos);
       // (sent straight over the middle, it flies up as its 2D token does; a step's little hop it runs instead)
       const lift = t.hop > 30 ? t.hop : 0;

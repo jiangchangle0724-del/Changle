@@ -95,3 +95,33 @@ test("teams on spaces next to one another stand aside for each other: each still
     for (const s of far.values()) assert.deepEqual([+s.fan.toFixed(6), s.ring], [0, TOKEN_R]);
   }
 });
+
+test("as one of them leaves or another comes, nobody changes sides: the places are the same whatever went before, each team has the one nearest where it stood, and a newcomer comes in on the side it walks from", () => {
+  const near = (m: Map<number, { x: number; y: number; k: number }>) => [...m.values()].map((s) => `${s.x.toFixed(3)} ${s.y.toFixed(3)} ${s.k.toFixed(4)}`).sort();
+  const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const scale of [TOKEN_SCALE.phone, TOKEN_SCALE.tv, TOY_SCALE.phone, TOY_SCALE.tv])
+    for (let n = 2; n <= 6; n++) {
+      const all = Array.from({ length: n }, (_, seat) => ({ seat, at: 0 }));
+      const before = standing(all, scale);
+      const wide = 92 * scale * before.get(0)!.k;
+      for (const gone of all) {
+        const rest = all.filter((t) => t !== gone);
+        const next = standing(rest, scale, before);
+        assert.deepEqual(near(next), near(standing(rest, scale)));
+        for (const { seat } of rest) assert.ok(far(before.get(seat)!, next.get(seat)!) < 1.6 * wide, `${n} at ${scale}, ${gone.seat} leaves: ${seat} steps ${(far(before.get(seat)!, next.get(seat)!) / wide).toFixed(2)} of its width`);
+        // (two of them trading places would never have had less to walk)
+        const walk = (a: number, b: number) => far(before.get(a)!, next.get(b)!) ** 2;
+        for (const { seat: a } of rest) for (const { seat: b } of rest) assert.ok(walk(a, a) + walk(b, b) <= walk(a, b) + walk(b, a) + 1e-6);
+        assert.deepEqual([...standing(rest, scale, next)], [...next], "worked out again, the same");
+      }
+      for (const from of [35, 5]) {
+        const list = [...all.slice(0, -1), { seat: n - 1, at: from }];
+        const was = standing(list, scale);
+        const now = standing(all, scale, was);
+        assert.deepEqual(near(now), near(before));
+        for (const { seat } of all.slice(0, -1)) assert.ok(far(was.get(seat)!, now.get(seat)!) < 0.6 * 92 * scale * now.get(seat)!.k, `${n} at ${scale}: ${seat} makes room`);
+        const { fan } = now.get(n - 1)!;
+        assert.ok(from === 35 ? fan < 0.1 : fan > -0.1, `${n} at ${scale}: from ${from} it comes in at ${fan.toFixed(1)} degrees`);
+      }
+    }
+});

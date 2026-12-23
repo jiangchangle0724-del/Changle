@@ -126,6 +126,57 @@ test("没有 3D 的棋盘：换表情时新图没到就先留着原来的脸，�
   expect(p.errors).toEqual([]);
 });
 
+test("没有 3D 的棋盘：几队站在一起，一队走开，留下的从原来站的地方一步挪到新位置，不会一闪就换了地方", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const p = await newPhone(browser, "挪", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(() => {
+    (window as unknown as { __demoTest: unknown }).__demoTest = { dice: [5, 6], speed: 0.6 };
+  });
+  await p.page.goto("/trip/demo");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".stage .roundboard.map-on")).toHaveCount(1, { timeout: 15_000 });
+  expect(await p.page.locator(".stage .roundboard [data-seat]").count(), "a few teams, all on Departure").toBeGreaterThan(2);
+  // Every frame, where each toy is drawn on the board; and, when its place there changes, where it was drawn
+  // last and where it is drawn first after that. (Not the one that's moving: the ride draws that.)
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __steps: { seat: string; jump: number; far: number }[]; __drawn: () => Record<string, number> };
+    w.__steps = [];
+    const last = new Map<string, { x: number; y: number; place: string }>();
+    const read = () =>
+      Array.from(document.querySelectorAll<SVGGElement>(".stage .roundboard [data-seat]")).flatMap((el) => {
+        const toy = el.querySelector<SVGGElement>(".token");
+        if (!toy || toy.classList.contains("ridden") || el.dataset.walking !== undefined) return [];
+        // (it steps over on its own upright drawing: turned back by the table's angle, on the board's own scale)
+        const turn = (Number(/rotate\((-?[\d.]+)/.exec(el.parentElement!.getAttribute("transform") ?? "")?.[1] ?? 0) * Math.PI) / 180;
+        const tall = Number(/scale\(1 ([\d.]+)\)/.exec(el.getAttribute("transform") ?? "")?.[1] ?? 1);
+        const t = /translate\((-?[\d.]+) (-?[\d.]+)\) scale\([\d.]+\)/.exec(toy.getAttribute("transform") ?? "");
+        const [dx, dy] = t ? [Number(t[1]), (Number(t[2]) - Number(toy.querySelector("ellipse")!.getAttribute("cy"))) * tall] : [0, 0];
+        const [hx, hy] = [Number(el.dataset.hx), Number(el.dataset.hy)];
+        return [{ seat: el.dataset.seat!, x: hx + dx * Math.cos(turn) + dy * Math.sin(turn), y: hy - dx * Math.sin(turn) + dy * Math.cos(turn), hx, hy }];
+      });
+    w.__drawn = () => Object.fromEntries(read().map((o) => [o.seat, Math.hypot(o.x - o.hx, o.y - o.hy)]));
+    const frame = () => {
+      for (const o of read()) {
+        const was = last.get(o.seat);
+        const place = `${o.hx} ${o.hy}`;
+        if (was && was.place !== place) w.__steps.push({ seat: o.seat, jump: Math.hypot(o.x - was.x, o.y - was.y), far: Math.hypot(o.hx - was.x, o.hy - was.y) });
+        last.set(o.seat, { x: o.x, y: o.y, place });
+      }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  await p.page.locator('.decide[data-kind="roll"]:not(.waiting) .btn.primary').first().click();
+  const steps = () => p.page.evaluate(() => (window as unknown as { __steps: { seat: string; jump: number; far: number }[] }).__steps);
+  await expect.poll(async () => (await steps()).length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const went = await steps();
+  expect(Math.max(...went.map((s) => s.far)), "one that stays has another place, further off than its feet are wide").toBeGreaterThan(15);
+  expect(Math.max(...went.map((s) => s.jump)), `drawn first where it stood: ${JSON.stringify(went)}`).toBeLessThan(3);
+  // (and then in its place, squarely)
+  await expect.poll(() => p.page.evaluate(() => Math.max(...Object.values((window as unknown as { __drawn: () => Record<string, number> }).__drawn()))), { timeout: 10_000 }).toBeLessThan(0.1);
+  expect(p.errors).toEqual([]);
+});
+
 test("没有 3D 的棋盘：从上一座城市飞到这一座，这一队自己的公仔从小岛飞到小岛；棋子落地盖章以后才起飞", async ({ browser, request, contextOptions }) => {
   test.setTimeout(240_000);
   const code = await createRoom(request, {});

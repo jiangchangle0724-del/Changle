@@ -102,8 +102,9 @@ export const stage: {
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;
-  /** Where each team's token stood on its space before it was last sent on, by seat (board units). */
-  stood: Map<number, { x: number; y: number }>;
+  /** Where each team's token stood on its space before it was last sent on, and how big (`k`: of one alone on its
+   * space), by seat (board units). */
+  stood: Map<number, { x: number; y: number; k: number }>;
   /** Walks the board is playing, by seat. A ride takes precedence, a flight follows the token. */
   walks: Map<number, Walk>;
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
