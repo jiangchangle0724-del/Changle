@@ -605,7 +605,8 @@ export class Sim {
   private acc = 0;
   /** 手不许卡住（loosen）：真人玩的局面打开。每只手停在哪儿（世界里、离身子）、停了多少秒。 */
   private loose = false;
-  private readonly caughtT = new WeakMap<Arm, { still: number; all: number; at: Pt; rel: Pt }>();
+  private looseStep = 0;
+  private readonly caughtT = new WeakMap<Arm, { still: number; all: number; cut: number; at: Pt; rel: Pt }>();
   /** 胳膊绕住（hooked，C24）以后：按着这只手的键多少秒、摇杆推到头手停在 at 附近多少秒。 */
   private readonly hookT = new WeakMap<Arm, { grab: number; firm: number; at: Pt }>();
 
@@ -2837,6 +2838,8 @@ export class Sim {
   }
 
   private loosenHands(dt: number): void {
+    // 穿没穿进去一秒看 30 次就够（每条胳膊三条射线）
+    const look = this.looseStep++ % 4 === 0;
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
       // 拉得比胳膊还长：拉得最长的那只手滑脱
@@ -2857,10 +2860,19 @@ export class Sim {
       }
       p.arms.forEach((arm, k) => {
         const rel = { x: arm.hand.x - p.body.x, y: arm.hand.y - p.body.y };
-        const was = this.caughtT.get(arm) ?? { still: 0, all: 0, at: { ...arm.hand }, rel };
+        const was = this.caughtT.get(arm) ?? { still: 0, all: 0, cut: 0, at: { ...arm.hand }, rel };
         this.caughtT.set(arm, was);
         // 被队友抓着的胳膊不管：关节拉着它，硬摆回来两个人都会被弹飞
-        const to = arm.grip || this.armHeld(arm) ? null : this.astray(p, arm);
+        const free = !arm.grip && !this.armHeld(arm);
+        if (!free) was.cut = 0;
+        else if (look) was.cut = this.pierced(arm) ? was.cut + dt * 4 : 0;
+        if (was.cut >= CFG.looseCutT) {
+          was.cut = was.still = was.all = 0;
+          const { shoulder, want } = this.wanted(p, arm);
+          this.freeArm(p, k, this.straightTo(shoulder, want));
+          return;
+        }
+        const to = free ? this.astray(p, arm) : null;
         was.all = to ? was.all + dt : 0;
         was.still = to ? was.still + dt : 0;
         // 在世界里没挪窝，或者跟着身子一起走（身子挂在卡住的手上晃）都算没动
@@ -2877,22 +2889,39 @@ export class Sim {
     }
   }
 
-  /** 这只空手是不是被什么挡着去不了该去的地方；是的话返回直着伸过去能到的地方。 */
-  private astray(p: Player, arm: Arm): Pt | null {
-    // 手心陷在硬东西里头：摇杆推不推都算
-    const deep = this.embedDepth(arm.hand) >= CFG.handStuckDepth;
+  /** 这只空手该去哪：自己找的地方、摇杆指的地方，都没有就是垂着的地方。 */
+  private wanted(p: Player, arm: Arm): { shoulder: Pt; want: Pt } {
     const lead = this.leadFor(p, arm);
     const aimed = p.aim.x !== 0 || p.aim.y !== 0;
-    if (!lead && !aimed && !deep) return null;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
     const dx = lead ? lead.dx : aimed ? p.aim.x : arm.side * CFG.restX;
     const dy = lead ? lead.dy : aimed ? p.aim.y : CFG.restY * this.down(p);
-    const want = { x: shoulder.x + dx * CFG.reach, y: shoulder.y + dy * CFG.reach };
+    return { shoulder, want: { x: shoulder.x + dx * CFG.reach, y: shoulder.y + dy * CFG.reach } };
+  }
+
+  /** 这只空手是不是被什么挡着去不了该去的地方（摇杆推不推都算）；是的话返回直着伸过去能到的地方。 */
+  private astray(p: Player, arm: Arm): Pt | null {
+    const { shoulder, want } = this.wanted(p, arm);
+    const deep = this.embedDepth(arm.hand) >= CFG.handStuckDepth;
     const far = dist(arm.hand, want);
     if (!deep && far < CFG.looseFar) return null;
     const clear = this.straightTo(shoulder, want);
-    if (deep) return clear;
-    return far > dist(clear, want) + CFG.looseFar && this.armTouches(arm) ? clear : null;
+    return deep || (far > dist(clear, want) + CFG.looseFar && this.armTouches(arm)) ? clear : null;
+  }
+
+  /**
+   * 胳膊穿在硬东西里头。抓着的时候前臂和地形不碰（关节的 setContactsEnabled(false)，整张地形是一个刚体），所以抓着薄台子的底翻上来，
+   * 前臂就从台子里穿过去；一松手穿在里头，两头都被挤住，怎么推都出不来（12-22 Steve 第二张截图，后厨那关）。
+   * 胳膊有 5.5 px 粗，中线平时碰不到任何东西，碰到了就是穿进去了。
+   */
+  private pierced(arm: Arm): boolean {
+    for (let i = 1; i < arm.pts.length; i++) {
+      const a = arm.pts[i - 1] as Pt;
+      const b = arm.pts[i] as Pt;
+      const ray = new RAPIER.Ray(a, { x: b.x - a.x, y: b.y - a.y });
+      if (this.world.castRay(ray, 1, true, undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col))) return true;
+    }
+    return false;
   }
 
   /** 手和 to 之间隔着硬东西（直着过不去），或者手跟肩膀之间隔着：自己绕不回来了。 */
