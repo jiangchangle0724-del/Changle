@@ -72,7 +72,8 @@ export function arrive() {
  */
 export function turn(way: Way, change: () => void, later = false) {
   const doc = document as WithTransitions;
-  if (!doc.startViewTransition || reduced() || document.visibilityState !== "visible") {
+  // (`popstate`: the phone's own back is what asked, through whatever it closed)
+  if (!doc.startViewTransition || reduced() || document.visibilityState !== "visible" || window.event?.type === "popstate") {
     change();
     return;
   }
