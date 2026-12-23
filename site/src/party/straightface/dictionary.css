@@ -4,8 +4,10 @@
  * width (--dw), so the same book is in a hand, in a row of eight, and on the TV.
  */
 :root {
-  /* what the dictionaries are printed in: the phone's own serif for Latin letters, ours for Chinese ones (song.ts) */
-  --sf-serif: "Iowan Old Style", "Palatino Linotype", "Georgia", "Changle Song", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  /* what the dictionaries are printed in: the phone's own serif for Latin letters, ours for Chinese ones (song.ts).
+     (Ours comes right after an iPhone's: for a Chinese character it would look through every name on the way, and one
+     it doesn't have, or could download, stood in the way of the page for seconds in the simulator) */
+  --sf-serif: "Iowan Old Style", "Changle Song", "Palatino Linotype", "Georgia", serif;
 }
 .dict {
   /* the book's own stuff: paper, ink, gold leaf (not the site's colours) */

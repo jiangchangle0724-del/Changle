@@ -105,6 +105,10 @@
   color: var(--entry-red);
   font-size: var(--text-xs);
 }
+/* (the longest there is, fourteen characters, still goes on a line of the smallest phone) */
+.sf-slip-name {
+  white-space: nowrap;
+}
 .sf-slip-did {
   align-self: end;
   margin-top: auto;
