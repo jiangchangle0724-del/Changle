@@ -76,6 +76,8 @@ export const CFG = {
   leadAir: (Math.PI * 54) / 180,
   leadHang: (Math.PI * 48) / 180,
   leadMate: (Math.PI * 24) / 180,
+  /** 站着、摇杆往上推过这么多（正弦，20 度）：是要往上够，脚底下这块地不算。 */
+  leadUp: 0.34,
   /** 贴得很近的地方也至少伸这么长（reach 的几成），不然手缩在肩膀边上够不着表面。 */
   leadMin: 0.3,
 
@@ -351,6 +353,16 @@ export const CFG = {
   handHookFirm: 0.95,
   handHookSlide: 40,
   handHookT: 2,
+  /**
+   * 手不许卡住（12-22，world.ts 的 loosen）：真人玩的局面用这一套，上面三样是给录好的回放留的。
+   * 空手碰着硬东西、离它该去的地方比「直着伸能伸到的地方」还远 looseFar px 以上，就是卡住，胳膊摆到摇杆指的那边去：
+   * 当中隔着东西过不去的，停在 looseSlide px 以内 looseT 秒，或者（挂在会动的东西上、被身子拖着）不管动没动 looseMoveT 秒；
+   * 当中没隔东西、只是在地上蹭着的，停住 looseMoveT 秒。
+   */
+  looseFar: 34,
+  looseSlide: 14,
+  looseT: 0.2,
+  looseMoveT: 0.45,
 
   // ---- 新机关（A12，Steve 11-18「机关太温和」）----
   /** 会塌的台子塌了多少秒长回来（关里没写 regrow 时）。 */

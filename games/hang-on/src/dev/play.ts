@@ -56,6 +56,7 @@ for (const key of ['helpAfter', 'helpLate'] as const) {
 const live = query.get('live') === '1' && query.get('record') !== '1';
 let sim: Sim = await createSim(level, nPlayers, rules());
 sim.live = live;
+if (live) sim.loosen();
 const devItem = query.get('item') ? cleanItem(query.get('item')) : null;
 const giveItems = (): void => sim.players.forEach((_, i) => sim.setItem(i, devItem));
 giveItems();
@@ -276,6 +277,7 @@ async function restart(): Promise<void> {
   sim.destroy();
   sim = await createSim(level, nPlayers, rules());
   sim.live = live;
+  if (live) sim.loosen();
   giveItems();
   stage.setLevel(sim.level);
   winEl.hidden = true;

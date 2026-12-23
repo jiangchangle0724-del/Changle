@@ -139,6 +139,8 @@ export interface Arm {
   slipCd: number;
   /** 没抓东西的手，手心嵌在台子、动台这些硬东西里头多少秒了（unstickHands）。 */
   stuckT: number;
+  /** 卡住被摆回来过几次（freeNear）：变了画面就让它缩过去，不一闪。 */
+  put?: number;
   /** 长辈小孩模式（11-26）：这只手抓着的是掉的时候自己抓住的（没按键）。按一下键、站稳了就松开。 */
   auto: boolean;
 }
@@ -601,6 +603,9 @@ export class Sim {
   private readonly offSolid: number[] = [];
   private readonly airCut: boolean[] = [];
   private acc = 0;
+  /** 手不许卡住（loosen）：真人玩的局面打开。每只手停在哪儿（世界里、离身子）、停了多少秒。 */
+  private loose = false;
+  private readonly caughtT = new WeakMap<Arm, { still: number; all: number; at: Pt; rel: Pt }>();
   /** 胳膊绕住（hooked，C24）以后：按着这只手的键多少秒、摇杆推到头手停在 at 附近多少秒。 */
   private readonly hookT = new WeakMap<Arm, { grab: number; firm: number; at: Pt }>();
 
@@ -2347,6 +2352,7 @@ export class Sim {
     };
     this.players.push(p);
     this.refreshPlayer(p);
+    if (this.loose) this.tuckArms(p);
   }
 
   private makeArm(playerId: number, body: RB, bodyPos: Pt, side: -1 | 1): Arm {
@@ -2601,6 +2607,8 @@ export class Sim {
     // 回到检查点（或被摆到哪儿）力气是满的
     p.stamina = 1;
     this.refreshPlayer(p);
+    // 要等 refreshPlayer 之后：胳膊照 p.body 摆，早一步就摆回刚才摔死的地方，关节一拉人飞出去几千 px
+    if (this.loose && !opts.hands) this.tuckArms(p);
   }
 
   // ---------------------------------------------------------------- 推进
@@ -2736,6 +2744,7 @@ export class Sim {
    * 光挂着、摇杆轻轻推着等队友的不管（录好的回放里这样挂着的有好几秒，玩家没在意，回放靠它）。
    */
   private unstickHands(dt: number): void {
+    if (this.loose) return this.loosenHands(dt);
     for (const p of this.players) {
       if (p.dead) continue;
       p.arms.forEach((arm, k) => {
@@ -2780,10 +2789,121 @@ export class Sim {
     return hit && hit.timeOfImpact * len > 0.5 && hit.timeOfImpact * len < len - CFG.handR ? want : null;
   }
 
+  /**
+   * 手不许卡住（12-22，Steve 第五次说「手还是会卡住」）。真人玩的局面打开（主机、编辑器试玩）；录好的回放、验收不开，照旧一字不差。
+   *
+   * 查出来的两个根子：
+   * - 出生、回检查点时胳膊一律往外摆 55 px。墙离得近（涨潮集装箱速攀的出生点离左墙 30 px），手一上来就在墙里头，物理把它往最近的
+   *   外面挤，挤到了墙底下、台子外头的夹缝里，后面每一条命都这样。现在摆不下就换个方向摆（tuckArms）。
+   * - 救手的那段（hooked）认不出「刚好卡在角上」，手自己会找地方抓以后（3.0）要去的地方常在墙面上，又被它当成「顶着墙」不管，
+   *   而且要推两秒。现在换一个问法：手离它该去的地方，比直着伸过去能到的地方还远得多，又不动了，那就是卡住，不管是怎么卡的。
+   */
+  loosen(): void {
+    if (this.loose) return;
+    this.loose = true;
+    // 引擎走过一步，才问得到哪儿有东西：刚建好的局面先走一步（1/120 秒），人放回原地
+    if (this.time === 0) {
+      this.world.step();
+      for (const p of this.players) {
+        p.rb.setTranslation({ x: p.body.x, y: p.body.y }, true);
+        p.rb.setLinvel({ x: 0, y: 0 }, true);
+      }
+    }
+    for (const p of this.players) if (!p.dead) this.tuckArms(p);
+  }
+
+  /** 刚摆好的胳膊有哪一节在硬东西里头，就换个方向摆。 */
+  private tuckArms(p: Player): void {
+    p.arms.forEach((arm, k) => {
+      if (arm.grip) return;
+      const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+      if (!this.poseClear(chainPose(shoulder, { x: shoulder.x + arm.side * 55, y: shoulder.y - 20 }))) this.freeArm(p, k);
+    });
+  }
+
+  private loosenHands(dt: number): void {
+    for (const p of this.players) {
+      if (p.dead || p.done || p.itemOn === 'freeze') continue;
+      p.arms.forEach((arm, k) => {
+        const rel = { x: arm.hand.x - p.body.x, y: arm.hand.y - p.body.y };
+        const was = this.caughtT.get(arm) ?? { still: 0, all: 0, at: { ...arm.hand }, rel };
+        this.caughtT.set(arm, was);
+        // 被队友抓着的胳膊不管：关节拉着它，硬摆回来两个人都会被弹飞
+        const to = arm.grip || this.armHeld(arm) ? null : this.astray(p, arm);
+        was.all = to ? was.all + dt : 0;
+        was.still = to ? was.still + dt : 0;
+        // 在世界里没挪窝，或者跟着身子一起走（身子挂在卡住的手上晃）都算没动
+        if (!to || (dist(was.at, arm.hand) > CFG.looseSlide && dist(was.rel, rel) > CFG.looseSlide)) {
+          was.still = 0;
+          was.at = { ...arm.hand };
+          was.rel = rel;
+        }
+        if (!to || (was.still < CFG.looseT && was.all < CFG.looseMoveT)) return;
+        if (was.still < CFG.looseMoveT && !this.shutOff(p, arm, to)) return;
+        was.still = was.all = 0;
+        this.freeArm(p, k, to);
+      });
+    }
+  }
+
+  /** 这只空手是不是被什么挡着去不了该去的地方；是的话返回直着伸过去能到的地方。 */
+  private astray(p: Player, arm: Arm): Pt | null {
+    // 手心陷在硬东西里头：摇杆推不推都算
+    const deep = this.embedDepth(arm.hand) >= CFG.handStuckDepth;
+    const lead = this.leadFor(p, arm);
+    const aimed = p.aim.x !== 0 || p.aim.y !== 0;
+    if (!lead && !aimed && !deep) return null;
+    const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+    const dx = lead ? lead.dx : aimed ? p.aim.x : arm.side * CFG.restX;
+    const dy = lead ? lead.dy : aimed ? p.aim.y : CFG.restY * this.down(p);
+    const want = { x: shoulder.x + dx * CFG.reach, y: shoulder.y + dy * CFG.reach };
+    const far = dist(arm.hand, want);
+    if (!deep && far < CFG.looseFar) return null;
+    const clear = this.straightTo(shoulder, want);
+    if (deep) return clear;
+    return far > dist(clear, want) + CFG.looseFar && this.armTouches(arm) ? clear : null;
+  }
+
+  /** 手和 to 之间隔着硬东西（直着过不去），或者手跟肩膀之间隔着：自己绕不回来了。 */
+  private shutOff(p: Player, arm: Arm, to: Pt): boolean {
+    const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+    return dist(this.straightTo(arm.hand, to), to) > CFG.handR || dist(this.straightTo(shoulder, arm.hand), arm.hand) > CFG.handR;
+  }
+
+  /** 手从 from 直着往 want 伸，能到哪（碰到硬东西就停在它前面）。 */
+  private straightTo(from: Pt, want: Pt): Pt {
+    const v = { x: want.x - from.x, y: want.y - from.y };
+    const hit = this.world.castShape(from, 0, v, this.handTest, 0, 1, true, undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col));
+    const k = hit ? Math.max(0, hit.time_of_impact) : 1;
+    return { x: from.x + v.x * k, y: from.y + v.y * k };
+  }
+
+  /** 队友正抓着这条胳膊。 */
+  private armHeld(arm: Arm): boolean {
+    for (const [, e] of this.grips) if (arm.segs.includes(e.g.target)) return true;
+    return false;
+  }
+
+  /** 这条胳膊有没有哪一节碰着硬东西。 */
+  private armTouches(arm: Arm): boolean {
+    for (const col of arm.cols) {
+      let touching = false;
+      this.world.contactPairsWith(col, (other) => {
+        if (touching || !this.solid(other)) return;
+        this.world.contactPair(col, other, (manifold) => {
+          for (let i = 0; i < manifold.numContacts(); i++) if (manifold.contactDist(i) < 1.5) touching = true;
+        });
+      });
+      if (touching) return true;
+    }
+    return false;
+  }
+
   /** 卡住的胳膊摆回肩膀旁边：先试 prefer（摇杆指的地方），再试平时的样子、朝上、朝外、朝里、朝下，挑第一个整条胳膊碰不着硬东西的。 */
   private freeArm(p: Player, k: number, prefer?: Pt): void {
     const arm = p.arms[k] as Arm;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+    if (this.loose) return this.freeNear(p, arm, shoulder, prefer);
     const tries: Pt[] = [
       ...(prefer ? [{ x: prefer.x - shoulder.x, y: prefer.y - shoulder.y }] : []),
       { x: arm.side * 55, y: -20 },
@@ -2795,17 +2915,43 @@ export class Sim {
     for (const d of tries) {
       const pose = chainPose(shoulder, { x: shoulder.x + d.x, y: shoulder.y + d.y });
       if (!this.poseClear(pose)) continue;
-      arm.segs.forEach((rb, s) => {
-        const c = pose.centers[s] as Pt;
-        rb.setTranslation({ x: c.x, y: c.y }, true);
-        rb.setRotation(pose.angles[s] as number, true);
-        rb.setLinvel({ x: 0, y: 0 }, true);
-        rb.setAngvel(0, true);
-      });
-      this.world.propagateModifiedBodyPositionsToColliders();
-      arm.hand = { ...pose.end };
+      this.setArm(arm, pose, { x: 0, y: 0 });
       return;
     }
+  }
+
+  /**
+   * 真人玩的局面（loosen）里摆胳膊：手放在离 to（没给就是平时垂着的地方）最近的空地方，四种弯法都试，胳膊肘朝哪边不碰东西就朝哪边。
+   * 手贴着地、贴着墙的时候只有一种弯法摆得下，少试几种就会摆到天上去，再落回来又卡住，看着一闪一闪的。
+   */
+  private freeNear(p: Player, arm: Arm, shoulder: Pt, to?: Pt): void {
+    const goal = to ?? { x: shoulder.x + arm.side * 55, y: shoulder.y - 20 };
+    const spots: Pt[] = [];
+    for (const r of [84, 62, 40]) for (let a = 0; a < 12; a++) spots.push({ x: shoulder.x + Math.cos((a * Math.PI) / 6) * r, y: shoulder.y + Math.sin((a * Math.PI) / 6) * r });
+    spots.sort((a, b) => dist(a, goal) - dist(b, goal));
+    for (const spot of [goal, ...spots])
+      for (const bend of [1, -1, 2, -2] as const) {
+        const pose = chainPose(shoulder, spot, bend);
+        if (!this.poseClear(pose)) continue;
+        // 跟着身子一起动，不然正往下掉的人被自己的胳膊拽一下
+        this.setArm(arm, pose, { x: p.body.vx, y: p.body.vy });
+        // 画面照这几个点画：别画成上一步的样子；put 加一，画面就知道这是摆的，慢慢缩过去（render/arm-ease.ts）
+        arm.pts = [shoulder, ...arm.segs.map((rb) => toWorld(rb, { x: CFG.segLen / 2, y: 0 }))];
+        arm.put = (arm.put ?? 0) + 1;
+        return;
+      }
+  }
+
+  private setArm(arm: Arm, pose: { centers: Pt[]; angles: number[]; end: Pt }, v: Pt): void {
+    arm.segs.forEach((rb, s) => {
+      const c = pose.centers[s] as Pt;
+      rb.setTranslation({ x: c.x, y: c.y }, true);
+      rb.setRotation(pose.angles[s] as number, true);
+      rb.setLinvel(v, true);
+      rb.setAngvel(0, true);
+    });
+    this.world.propagateModifiedBodyPositionsToColliders();
+    arm.hand = { ...pose.end };
   }
 
   /** 胳膊碰的那些硬东西（地形、会动的东西、物件；关掉的、别人的身体胳膊、绳子不算）。 */
@@ -3126,6 +3272,7 @@ export class Sim {
    * 在摇杆方向两边一点点张开角度，从肩膀往外看，第一个看得见、够得着、能抓的就是它。
    * 张开多少：站着 78 度（往右推，手要能够到脚前面的地），悬空 54 度，另一只手抓着的时候 48 度（挂着时伸手要准，偏太多会抓到别处去）。
    * 一样偏的时候，站着先看下面，悬空先看上面。队友只在 24 度以内才算（要抓地的时候别抓到旁边的人）。
+   * 站着往上推的时候脚底下这块地不算（12-22 的截图：摇杆推右上，右手的记号落在台子右头的地面上，一按就往下抓）。
    */
   private seek(p: Player, k: 0 | 1): Lead | null {
     const arm = p.arms[k];
@@ -3155,12 +3302,14 @@ export class Sim {
         if (off <= limit && (!rope || off < rope.off)) rope = { off, angle, d };
       }
     }
+    const climbing = p.ground && Math.sin(base) * down < -CFG.leadUp;
     for (let off = 0; off <= limit + 1e-6; off += CFG.leadStep) {
       if (rope && rope.off <= off) return lead(rope.angle, rope.d);
       for (const s of off === 0 ? [1] : [first, -first]) {
         const angle = base + s * off;
         const dir = { x: Math.cos(angle), y: Math.sin(angle) };
         const hit = this.world.castRay(new RAPIER.Ray(shoulder, dir), CFG.leadFar, true, undefined, undefined, undefined, undefined, (col) => this.touchable(col, p.id));
+        if (hit && climbing && (shoulder.y + dir.y * hit.timeOfImpact - p.body.y) * down > CFG.bodyR - 4) continue;
         // 摇杆没指着的地方，路上有要命的东西就不带过去（碰到手也算）
         if (hit && this.grabbable(hit.collider, off) && (off === 0 || !this.risky(shoulder, dir, hit.timeOfImpact))) return lead(angle, hit.timeOfImpact);
       }
@@ -3931,17 +4080,19 @@ export class Sim {
 
 /**
  * 把一条 3 节胳膊从肩摆到手心目标：够得着就折成 Z 形正好够到，够不着就伸直指过去。
+ * bend 是弯法：1、-1 折成 Z 形和它的镜像（肘在线的两边），2、-2 折成 C 形（两个肘都在同一边，另一边贴着墙、贴着地也摆得下）。
  * 返回每节的中心、角度和实际手心位置。
  */
-export function chainPose(shoulder: Pt, hand: Pt): { centers: Pt[]; angles: number[]; end: Pt } {
+export function chainPose(shoulder: Pt, hand: Pt, bend: 1 | -1 | 2 | -2 = 1): { centers: Pt[]; angles: number[]; end: Pt } {
   const L = CFG.segLen;
   const n = CFG.armSegs;
   let r = dist(hand, shoulder);
   const theta = r < 1e-6 ? -Math.PI / 2 : Math.atan2(hand.y - shoulder.y, hand.x - shoulder.x);
   r = clamp(r, 1, n * L);
   // 3 节：e(θ+φ) + e(θ−φ) + e(θ) = (1 + 2cosφ)·e(θ)
-  const phi = Math.acos(clamp((r / L - 1) / 2, -1, 1));
-  const angles = n === 3 ? [theta + phi, theta - phi, theta] : Array.from({ length: n }, () => theta);
+  const phi = Math.acos(clamp((r / L - 1) / 2, -1, 1)) * Math.sign(bend);
+  // C 形：e(θ+φ) + e(θ) + e(θ−φ)，一样长
+  const angles = n !== 3 ? Array.from({ length: n }, () => theta) : Math.abs(bend) === 2 ? [theta + phi, theta, theta - phi] : [theta + phi, theta - phi, theta];
   const centers: Pt[] = [];
   let x = shoulder.x;
   let y = shoulder.y;

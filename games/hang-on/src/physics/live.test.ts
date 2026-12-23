@@ -69,6 +69,29 @@ describe('live rules for real players', () => {
     sim.destroy();
   });
 
+  it('pushing up while standing reaches up: the floor underfoot does not count, a wall beside does', async () => {
+    const sim = await createSim(flat({ rects: [{ x: 0, y: 600, w: 3000, h: 300 }, { x: 80, y: 300, w: 80, h: 300 }], spawn: { x: 192, y: 576 } }), 1, { mode: 'climb' });
+    sim.live = true;
+    const aim = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      // 站稳了再看：悬空时张开的角度小
+      for (let i = 0; i < 40; i++) {
+        sim.setInput(0, { ax: Math.cos(a), ay: -Math.sin(a), gl: false, gr: false });
+        sim.step(CFG.step);
+      }
+      return sim.leads[0]!;
+    };
+    // 往右、稍微往上：右手还是够脚前面的地
+    expect(aim(0)[1]!.y).toBeCloseTo(600, 0);
+    expect(aim(12)[1]!.y).toBeCloseTo(600, 0);
+    // 推右上：右手不往地上带；左手够得着左边的墙，照旧
+    const [left, right] = aim(50);
+    expect(right).toBeNull();
+    expect(left!.x).toBeCloseTo(160, 0);
+    expect(left!.y).toBeLessThan(sim.players[0]!.body.y);
+    sim.destroy();
+  });
+
   it('will not steer a hand into spikes the stick does not point at', async () => {
     const sim = await createSim(flat({ hazards: [{ kind: 'spike', x: 225, y: 586, w: 200, h: 14 }], spawn: { x: 150, y: 560 } }), 1, { mode: 'climb' });
     sim.live = true;
