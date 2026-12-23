@@ -268,44 +268,6 @@
 }
 
 /* ---------- table sheet ---------- */
-.seat-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.seat-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.seat-row.is-away .seat-row-name {
-  color: var(--color-text-2);
-}
-.seat-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--fog);
-}
-.seat-dot.on {
-  background: var(--go);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--go) 25%, transparent);
-}
-.seat-row-name {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-weight: 700;
-  font-size: var(--text-md);
-}
 .seat-tag {
   display: inline-flex;
   align-items: center;
@@ -316,11 +278,6 @@
   font-weight: 700;
   color: var(--haze);
   box-shadow: var(--shadow-flat);
-}
-.seat-tag-host {
-  background: var(--gel-amber);
-  color: var(--night);
-  box-shadow: none;
 }
 .seat-tag-away {
   color: var(--color-text-2);
@@ -334,22 +291,6 @@
   min-height: var(--tap);
   padding: 0 11px;
   font-size: var(--text-sm);
-}
-.table-penalty-text {
-  font-weight: 700;
-  color: var(--gel-amber);
-  text-align: right;
-}
-
-/* the table number, set like a door sign */
-.code-plaque {
-  display: inline-block;
-  padding: 0.14em 0.32em 0.1em 0.46em;
-  border-radius: var(--r-field);
-  background: var(--moon);
-  color: var(--night) !important;
-  margin-right: 0 !important;
-  box-shadow: 0 12px 30px -12px color-mix(in oklab, var(--light) 80%, transparent);
 }
 
 /* ---------- join and notices ---------- */
@@ -445,13 +386,6 @@ button.bowl:disabled {
 }
 
 /* ---------- shared game pieces ---------- */
-.answer-head {
-  justify-content: center;
-  gap: 14px;
-}
-.score-list li.is-me {
-  color: var(--gel);
-}
 
 .reveal-line {
   font-size: var(--text-lg);
@@ -489,29 +423,7 @@ button.bowl:disabled {
 .vote-list li.is-top .vote-bar {
   background: var(--gel);
 }
-
-/* king */
-.token-pill-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.token-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 15px;
-  border-radius: var(--r-pill);
-  background: var(--moon);
-  color: var(--night);
-  font-weight: 800;
-}
-.token-pill.is-king {
-  background: var(--gel-amber);
-}
-.called-row,
-.grab-claims {
+.called-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -540,23 +452,6 @@ button.bowl:disabled {
   font-size: var(--text-sm);
   font-weight: 700;
   opacity: 0.75;
-}
-
-/* undercover */
-.my-word {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  background: var(--moon);
-  color: var(--night);
-  font-weight: 800;
-}
-.my-word svg {
-  color: var(--gel-periwinkle);
 }
 .talk-list {
   list-style: none;
@@ -587,144 +482,9 @@ button.bowl:disabled {
   opacity: 0.55;
 }
 
-/* rogue */
-.rule-online {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
-}
-.game-panel {
-  padding: 14px;
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
-  box-shadow: var(--shadow-flat);
-}
-.num-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-}
-.num-btn {
-  min-height: 50px;
-  border-radius: var(--r-field);
-  background: var(--moon);
-  color: var(--night);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.num-btn:active {
-  transform: scale(0.93);
-}
-/* 逢七过 can't start on a seven: those read as out */
-.num-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.grab-btn {
-  align-self: center;
-  width: min(52vw, 200px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 30%, var(--color-paper) 0%, var(--gel) 70%);
-  color: var(--night);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(64px, 22vw, 96px);
-  line-height: 1;
-  box-shadow: var(--glow);
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.grab-mine {
-  text-align: center;
-  font-size: var(--text-lg);
-  font-weight: 800;
-  color: var(--gel);
-}
-.grab-mine .en-display {
-  font-size: var(--text-3xl);
-  margin-left: 6px;
-}
-.sevens-log {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sevens-entry {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 54px;
-  padding: 6px 8px;
-  border-radius: var(--r-small);
-  background: var(--dusk-2);
-}
-.sevens-entry .en-display {
-  font-size: var(--text-lg);
-}
-.sevens-entry .called-who {
-  font-size: var(--text-xs);
-}
-.sevens-num {
-  font-size: var(--text-2xl) !important;
-}
-
 /* Three Gardens: "Vegetables", "Fruits" and "Animals" side by side on a 320px phone */
 .garden-pick > .btn {
   padding: 0 12px;
-}
-
-.power-dock {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-.power-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  background: var(--moon);
-  color: var(--night);
-  font-weight: 800;
-  transition:
-    transform var(--dur-exit) var(--ease-out),
-    opacity var(--dur-enter);
-}
-.power-btn svg {
-  color: var(--gel);
-}
-.power-btn:active {
-  transform: scale(0.95);
-}
-.power-btn:disabled {
-  opacity: 0.45;
-}
-.power-quiet {
-  background: var(--dusk-2);
-  color: var(--haze);
-  box-shadow: var(--shadow-flat);
-}
-.power-quiet svg {
-  color: var(--haze);
-}
-.wc-ask {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--r-field);
-  background: var(--dusk-2);
-  text-align: center;
-  font-size: var(--text-md);
 }
 
 .camera-flash {
@@ -763,12 +523,6 @@ button.bowl:disabled {
   line-height: 1;
   color: var(--moon);
 }
-.interrupt-sub {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  color: var(--moon);
-  text-wrap: balance;
-}
 .interrupt-stage .picker {
   justify-content: center;
 }
@@ -789,16 +543,6 @@ button.bowl:disabled {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.card-stage .pcard-scene {
-  transition:
-    width var(--dur-emphasis) var(--ease-out),
-    height var(--dur-emphasis) var(--ease-out);
-}
-.card-stage-small .pcard-scene {
-  width: 92px;
-  height: 129px;
 }
 
 /* just watching: at the table, out of the game (the phone shows the game as the big screen does) */
