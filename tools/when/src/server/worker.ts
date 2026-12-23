@@ -210,7 +210,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const hashed = await adminHash(salt, adminCode);
     for (let tries = 0; tries < 5; tries++) {
       const code = makeCode(rand);
-      const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
+      const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, places: input.places, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
       if (made.ok) return withKey(json({ code, adminCode, state: made.state } satisfies Created, 201), key, code, made.state.expiresAt, req);
       if (made.error !== "exists") return failed(made);
     }
@@ -247,7 +247,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const state = (await stub.snapshot(null))?.state;
     if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
     const { day, part, at, from, to } = state.settled;
-    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to }), {
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part] }), {
       headers: {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="when-${state.code}.ics"`,

@@ -23,6 +23,13 @@ export function clockLink(ms: number | null, ids: string[], from: string, origin
   return `${origin}/tools/clock?${q.join("&")}`;
 }
 
+/**
+ * The same cities and the day of a time, for 约时间 (changle.ca/when) to ask everyone which day suits:
+ * it asks about the hours when they are all awake, and shows each of them their own time
+ * (tools/when/src/client/ui/Home.tsx reads it).
+ */
+export const voteLink = (ms: number, ids: string[]) => `/when/?c=${ids.slice(0, MAX_CITIES).join(",")}&t=${stamp(ms)}`;
+
 /** What a link asks for: a time (or none), and its cities (none when it names nothing we know). */
 export function readLink(search: string): { at: number | null; ids: string[] } {
   const q = new URLSearchParams(search);

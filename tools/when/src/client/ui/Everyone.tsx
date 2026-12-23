@@ -3,8 +3,8 @@
 // counts. The host's own tools stay behind one button.
 import { Armchair, Pencil, Repeat2, Send, SlidersHorizontal } from "lucide-preact";
 import { BASE } from "../../base";
-import { useState } from "preact/hooks";
-import { deadlineSoon, parseSlot, reason, sameName, slotLabel, tally } from "../../engine";
+import { useMemo, useState } from "preact/hooks";
+import { layOf, parseSlot, reason, sameName, tally } from "../../engine";
 import type { Day, Person, SlotKey, Tally } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -16,7 +16,7 @@ import { HeatGrid } from "./Grid";
 import { HereLine, type Done } from "./Here";
 import { Hero, type HeroTime } from "./Hero";
 import type { Ping } from "./pings";
-import { dateAndHours, shortWhen, type View } from "./view";
+import type { View } from "./view";
 import { WeatherCredit, WeatherLine } from "./Weather";
 
 const NTH = ["heroFirst", "heroSecond", "heroThird"] as const;
@@ -62,7 +62,7 @@ export function Everyone({
   onPick: (x: Tally) => void;
 } & AllProps) {
   const lang = useLang();
-  const { state, top } = view;
+  const { state, top, say } = view;
   const now = top[Math.min(at, top.length - 1)];
   const weather = top.map((x) => view.weatherOf(x.day, x.part, x.meet?.from, x.meet?.to));
   // 人齐了 is for a table that is full: where the host never said how many there will be, nobody knows that
@@ -71,18 +71,19 @@ export function Everyone({
   const alone = !!now && view.answered < 2;
   const times: HeroTime[] = (alone ? [] : top).map((x, i) => ({
     key: x.slot,
-    label: `${slotLabel(x.day, x.part, lang)}: ${reason(x, view.people, lang)}`,
+    label: `${say.full(x.day, x.part)}: ${reason(x, view.people, lang)}`,
     head: (
       <>
         <p class="hero-kick" data-full={full(x) ? "" : undefined}>
           {t(full(x) ? "heroFull" : NTH[i])}
         </p>
-        <h2 class="hero-when">{shortWhen(x.day, x.part, lang)}</h2>
+        <When text={say.short(x.day, x.part, x.meet?.from, x.meet?.to)} />
         <p class="hero-date">
-          <Keep text={dateAndHours(view, x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
+          <Keep text={say.under(x.day, x.part, x.meet?.from, x.meet?.to)} />
         </p>
         <p class="hero-who">{glued(reason(x, view.people, lang))}</p>
         <WeatherLine as="p" weather={weather[i]} soon={view.weatherSoon(x.day)} />
+        {say.call && <Elsewhere at={say.elsewhere(x.day, x.part, x.meet?.from, x.meet?.to)} />}
       </>
     ),
   }));
@@ -124,7 +125,7 @@ export function Everyone({
   const mineLeft = !names && view.left === 1 && !g.me;
   const late = state.deadline !== null && Date.now() >= state.deadline;
   /** the deadline still ahead, in a word or two */
-  const by = state.deadline !== null && !late ? deadlineSoon(state.deadline, Date.now(), lang) : null;
+  const by = state.deadline !== null && !late ? say.soon(state.deadline, Date.now()) : null;
   // before two people have answered there is nothing to decide: the thing to do is to ask more of them
   const deciding = g.host && !!now && view.answered >= 2;
   const waits = !g.host && !!g.me && !wide && !view.done;
@@ -234,7 +235,7 @@ export function Everyone({
               <Send size={22} strokeWidth={2.3} aria-hidden="true" focusable="false" />
             </button>
             <button type="button" class="btn btn-ink btn-lg" disabled={busy} aria-busy={busy} onClick={() => onPick(now)}>
-              {t("settleOn", { when: shortWhen(now.day, now.part, lang) })}
+              {t("settleOn", { when: say.short(now.day, now.part, now.meet?.from, now.meet?.to) })}
             </button>
           </>
         ) : !g.me && !wide && !view.done ? (
@@ -257,6 +258,33 @@ export function Everyone({
   );
 }
 
+/** The best time in large; one with long hours ("周日 10:00–11:30", "Sun 9 am–12 pm") a size down, so it stays on one line. */
+function When({ text }: { text: string }) {
+  // about how many times its own size it is wide, in the display font
+  const wide = [...text].reduce((sum, ch) => sum + (ch >= "\u2e80" ? 1 : ch === " " || ch === ":" ? 0.33 : 0.7), 0);
+  return (
+    <h2 class="hero-when" data-long={wide > 7.6 ? "" : undefined}>
+      {text}
+    </h2>
+  );
+}
+
+/** When a time is where the others are, two of them at most: "中国 周日 9–14 点". The ticket has them all. */
+function Elsewhere({ at }: { at: readonly { name: string; when: string }[] }) {
+  const some = at.slice(0, 2);
+  return (
+    <p class="hero-there">
+      {some.map(({ name, when }, i) => (
+        <span key={name}>
+          <b>{name}</b> {when}
+          {/* (never on a line of its own) */}
+          {i === some.length - 1 && at.length > some.length && " …"}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 type AllProps = {
   pings: ReadonlyMap<SlotKey, Ping>;
   only: ReadonlySet<string>;
@@ -273,14 +301,15 @@ export function AllTimes({ g, view, pings, only, onOnly, onOpen, onPerson, cover
   const lang = useLang();
   const mouse = useMedia("(hover: hover) and (pointer: fine)");
   const [hovered, setHovered] = useState<{ slot: SlotKey; x: number; top: number; bottom: number } | null>(null);
-  const { state, people } = view;
+  const { state, people, say } = view;
   const picked = people.filter((p) => only.has(p.id));
   const some = picked.length > 0 ? picked : null;
-  const tallies = some ? tally({ days: state.days, grain: state.grain, people: some.map((p) => ({ ...p, must: false })), minPeople: 0 }) : view.tallies;
+  const tallies = some ? tally({ days: state.days, grain: state.grain, hours: state.hours, people: some.map((p) => ({ ...p, must: false })), minPeople: 0 }) : view.tallies;
   const best = some ? null : (view.top[0]?.slot ?? null);
   // 凌晨 has a row only where someone is free then
   const night = people.some((p) => Object.keys(p.answers).some((slot) => slot.endsWith(":dawn")));
-  const parts = view.parts.filter((part) => part !== "dawn" || night || view.settledSlot?.endsWith(":dawn"));
+  const parts = view.parts.filter((part) => part !== "dawn" || night || view.settledSlot?.endsWith(":dawn") || say.call);
+  const lay = useMemo(() => layOf(state, parts, say.tz), [state.days.join(), state.grain, parts.join(), say.tz]);
   const toggle = (id: string) => {
     const next = new Set(only);
     if (next.has(id)) next.delete(id);
@@ -292,7 +321,7 @@ export function AllTimes({ g, view, pings, only, onOnly, onOpen, onPerson, cover
   if (people.length === 0) return null;
   // 一眼看全部日子: with more than two weeks to look through, a small calendar of them comes first
   const total = (some ?? people).length;
-  const glance = state.days.length < GLANCE_FROM ? null : state.days.map((day) => ({ day, yes: Math.max(0, ...tallies.filter((x) => x.day === day).map((x) => x.yes.length)) })).map((x) => ({ ...x, share: total ? x.yes / total : 0 }));
+  const glance = lay.days.length < GLANCE_FROM ? null : lay.days.map((day) => ({ day, yes: Math.max(0, ...tallies.filter((x) => say.dayOf(x.day, x.part) === day).map((x) => x.yes.length)) })).map((x) => ({ ...x, share: total ? x.yes / total : 0 }));
   const goDay = (day: Day) => {
     const head = document.querySelector<HTMLElement>(`.grid-all [data-head="${day}"]`);
     head?.closest(".grid-band")?.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
@@ -326,11 +355,10 @@ export function AllTimes({ g, view, pings, only, onOnly, onOpen, onPerson, cover
           {t("proxyTwice", { name: p.name })}
         </p>
       ))}
-      {glance && <Glance days={glance} best={best ? parseSlot(best)!.day : null} today={view.today} lang={lang} onGo={goDay} />}
+      {glance && <Glance days={glance} best={best ? say.dayOf(parseSlot(best)!.day, parseSlot(best)!.part) : null} today={view.today} lang={lang} onGo={goDay} />}
       <HeatGrid
-        days={state.days}
-        grain={state.grain}
-        parts={parts}
+        lay={lay}
+        say={say}
         today={view.today}
         tallies={tallies}
         people={some ?? people}
@@ -342,7 +370,7 @@ export function AllTimes({ g, view, pings, only, onOnly, onOpen, onPerson, cover
         onHover={(at) => mouse && setHovered(at)}
       />
       <p class="hint">{some ? t("onlySome", { names: some.map((p) => p.name || t("youShort")).join(lang === "zh" ? "、" : ", ") }) : t("allHint")}</p>
-      {hovered && !covered && <HoverCard at={hovered} tally={tallies.find((x) => x.slot === hovered.slot)} people={some ?? people} lang={lang} />}
+      {hovered && !covered && <HoverCard at={hovered} tally={tallies.find((x) => x.slot === hovered.slot)} people={some ?? people} say={say} />}
     </section>
   );
 }
