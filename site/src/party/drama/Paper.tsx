@@ -9,7 +9,7 @@ import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { bigPage, toldOf } from "./bigPage";
 import { frontPage, storyOf } from "./frontPage";
-import { speak } from "./narrator";
+import { narrate } from "./narrator";
 import { Backdrop, dressOf, stageOf, type Actor } from "./parts";
 import { madeOf, type Picture } from "./PictureSheet";
 import { ActorFigure } from "./Puppet";
@@ -36,7 +36,7 @@ const FLICK = 0.45;
 
 /**
  * `sound`: this screen plays the show;
- * `voice`: and reads it out, like a newsboy; `big`: on the big screen; `onOpen`: shows the whole page.
+ * `voice`: and a newsboy shouts it; `big`: on the big screen; `onOpen`: shows the whole page.
  */
 export default function Paper({ v, actors, nameOf, sound, voice, big = false, onOpen }: { v: DramaView; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; onOpen?: (id: string, p: Picture) => void }) {
   const { lang } = useStore();
@@ -55,7 +55,7 @@ export default function Paper({ v, actors, nameOf, sound, voice, big = false, on
     if (sound && !reduced()) dramaSfx.paper();
     const slap = big ? 0 : window.setTimeout(() => haptic(18), reduced() ? 0 : 560);
     // (after whatever the narrator is still saying)
-    const id = voice ? window.setTimeout(() => speak(`${tx(EXTRA)} ${tx(page.head)}`, lang, true), reduced() ? 0 : 700) : 0;
+    const id = voice ? window.setTimeout(() => narrate(lang, [{ show: "extra" }], `${tx(EXTRA)} ${tx(page.head)}`, true), reduced() ? 0 : 700) : 0;
     return () => {
       window.clearTimeout(id);
       window.clearTimeout(slap);

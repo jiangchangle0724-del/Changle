@@ -3,8 +3,12 @@
 // page; stars from one to five, a few words if they like. Shown with the name kept short (王*美) and
 // what the order held; the merchant may answer. Pure rules; the server keeps them (src/server/store.ts).
 // Up to three pictures may come with it (Steve's "继续", 2026-12-04: 评价带照片), sent before it goes in.
+// A visit may be reviewed the same way (T100): a time booked, once they've left (在线预约; whoever walked in, from
+// their table's page as its bill is closed), and something made to order, once they have it (定制).
 import { PHOTO_RE } from "./ids";
 import { cleanLines } from "./text";
+import type { BookingStatus } from "./booking";
+import type { CustomStatus } from "./custom";
 import type { Order } from "./types";
 
 export const REVIEW_WORDS_MAX = 300;
@@ -53,6 +57,19 @@ export function reviewPhotosIn(kept: unknown): string[] {
 export function reviewShut(order: Pick<Order, "status" | "pickedAt">): "cancelled" | "notyet" | null {
   if (order.status === "cancelled") return "cancelled";
   return order.pickedAt === null ? "notyet" : null;
+}
+
+/** What a review may be of besides an order. */
+export type VisitKind = "booking" | "custom";
+/** …told from the name it goes by, its pushes' too (booking.ts bookingRef, custom.ts customRef). */
+export const visitKind = (visit: string): VisitKind | null => (visit.startsWith("b:") ? "booking" : visit.startsWith("c:") ? "custom" : null);
+/** Whoever only sat down and got up again has nothing to say yet. */
+export const VISIT_LEAST_MS = 10 * 60_000;
+
+/** Why a visit may not be reviewed now, or null when it may: called off (or nobody came), or not over yet. */
+export function visitShut(status: BookingStatus | CustomStatus): "cancelled" | "notyet" | null {
+  if (status === "cancelled" || status === "noshow" || status === "declined") return "cancelled";
+  return status === "done" ? null : "notyet";
 }
 
 /** A buyer's name as their review shows it: the first and last characters around a star (王*美, 王*, A*y), never more of it. */

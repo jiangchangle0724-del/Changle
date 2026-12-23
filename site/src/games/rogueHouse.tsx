@@ -19,7 +19,7 @@ import { GAME_BY_ID } from "./registry";
 import { ROGUE_ART, sceneOf } from "./rogueArt";
 import { CardFace } from "./rogueCards";
 import { setHost, useHost } from "./rogueHost";
-import { More, Toggle } from "./Setup";
+import { Choice, More, Toggle } from "./Setup";
 import "../styles/rogue-sheets.css";
 
 const EMPTY: House = {};
@@ -188,19 +188,23 @@ export function RogueRules({
 /** How many ranks this table plays another way. */
 const changedOf = (house: House) => RANKS.filter((r) => ruleFor(r, house).id !== VARIANTS[r][0].id).length;
 
-/** What the line says: how the kings play, how many other cards the table has changed (else whether somebody calls them: it is one line). */
-export function setupSays(house: House, zh: boolean, voice: boolean) {
+/** What the line says: how many cards, how the kings play, how many other cards the table has changed. */
+export function setupSays(house: House, zh: boolean, quick: boolean) {
   const cup = hasCup(house);
   const others = changedOf(house) - (cup ? 1 : 0);
-  return [cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : "Classic rules"), others > 0 && (zh ? `改了 ${others} 张牌` : `${others} changed`), !others && voice && (zh ? "主持人报牌" : "Host on")];
+  return [
+    quick ? (zh ? "快局 26 张" : "26 cards") : zh ? "52 张" : "52 cards",
+    cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : "Classic rules"),
+    others > 0 && (zh ? `改了 ${others} 张牌` : `${others} changed`),
+  ];
 }
 
 /**
- * What its sheet has: the king's cup, the host, and the way to all thirteen cards (`rules`, the rules
+ * What its sheet has: how many cards (快局), the king's cup, the host, and the way to all thirteen cards (`rules`, the rules
  * sheet's own page). `voice` false: online the host's voice is each phone's own business (it is on the
  * rules sheet), not the table's.
  */
-export function RogueSetup({ house, onPick, rules, voice = true }: { house: House; onPick: (rank: Rank, id: string) => void; rules: ReactNode; voice?: boolean }) {
+export function RogueSetup({ house, onPick, quick, onQuick, rules, voice = true }: { house: House; onPick: (rank: Rank, id: string) => void; quick: boolean; onQuick: (on: boolean) => void; rules: ReactNode; voice?: boolean }) {
   const zh = useStore().lang === "zh";
   const custom = usePenaltyText().isCustom;
   const host = useHost();
@@ -209,6 +213,28 @@ export function RogueSetup({ house, onPick, rules, voice = true }: { house: Hous
   if (all) return rules;
   return (
     <>
+      <Choice
+        label={zh ? "一副多少张" : "How many cards"}
+        note={
+          quick
+            ? zh
+              ? "十分钟上下，每个点数两张。"
+              : "About ten minutes, two of every rank."
+            : zh
+              ? "二十分钟上下，每个点数四张。"
+              : "About twenty minutes, four of every rank."
+        }
+        value={quick}
+        options={[
+          { value: false, label: zh ? "52 张" : "52" },
+          { value: true, label: zh ? "快局 26 张" : "26, quick" },
+        ]}
+        onPick={(on) => {
+          if (on === quick) return;
+          haptic(10);
+          onQuick(on);
+        }}
+      />
       <Toggle
         icon={<img className="rgs-goblet" src={`${ROGUE_ART}/goblet-${cup ? 3 : 0}.webp`} alt="" draggable={false} />}
         label={zh ? "国王杯" : "King's Cup"}

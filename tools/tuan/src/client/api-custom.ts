@@ -22,10 +22,13 @@ export const changeCustom = (code: string, tail: string, move: CustomMove): Prom
 export const writeCustom = (code: string, tail: string, note: { words: string; photos: string[] }): Promise<CustomPage> => ask(`/customs/${code}/notes`, { method: "POST", body: note, tail });
 /** A picture only the two of them see: of what it should look like (`forIt`), or for the note it goes with. */
 export const sendCustomPhoto = (code: string, tail: string, large: Blob, small: Blob, forIt = false): Promise<Made> => sendCopies(`${BASE}/api/customs/${code}/photos${forIt ? "?for=it" : ""}`, { [TAIL_HEADER]: tail }, large, small);
+/** (T100) How it turned out, once they have it: its stars, words and pictures; these anyone may see. */
+export const reviewCustom = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<CustomPage> => ask(`/customs/${code}/review`, { method: "POST", body: review, tail });
+export const sendCustomShot = (code: string, tail: string, large: Blob, small: Blob, medium: Blob): Promise<Made> => sendCopies(`${BASE}/api/customs/${code}/shots`, { [TAIL_HEADER]: tail }, large, small, medium);
 /** Asked for or opened on this phone: kept with its others, the newest first. */
-export function rememberCustom({ custom, shop }: CustomPage): void {
+export function rememberCustom({ custom, shop, mayReview }: CustomPage): void {
   const { code, what, day, status, quote, tail } = custom;
-  const mine: HeldCustom = { code, tail, card: { code, what, day, status, price: quote?.price ?? null, fresh: false, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
+  const mine: HeldCustom = { code, tail, card: { code, what, day, status, price: quote?.price ?? null, fresh: false, mayReview, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
   write("tuan.customs", JSON.stringify([mine, ...myCustoms().filter((one) => one.code !== code)].slice(0, CUSTOMS_KEPT)));
 }
 

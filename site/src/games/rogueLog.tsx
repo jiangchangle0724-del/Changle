@@ -45,6 +45,7 @@ export function RogueLog({
   open,
   onClose,
   stock,
+  per,
   log,
   people,
   recap = false,
@@ -56,6 +57,8 @@ export function RogueLog({
   onClose: () => void;
   /** in RANKS order; empty when the table doesn't say (an older room) */
   stock: number[];
+  /** how many of each rank this deck began with */
+  per: number;
   /** oldest first, as the table keeps it */
   log: LogLine[];
   /** everyone at the table, in the order they sit */
@@ -174,7 +177,7 @@ export function RogueLog({
                 <li key={rank} className={n === 0 ? "is-out" : ""} style={{ "--rc": RANK_COLOR[rank] } as CSSProperties} aria-label={zh ? `${rank} 还剩 ${n} 张` : `${rank}: ${n} left`}>
                   <CardFace rank={rank} lang={lang} custom={custom} small />
                   <span className="rgo-lamps" aria-hidden="true">
-                    {[0, 1, 2, 3].map((k) => (
+                    {Array.from({ length: per }, (_, k) => (
                       <i key={k} className={k < n ? "is-on" : ""} />
                     ))}
                   </span>
