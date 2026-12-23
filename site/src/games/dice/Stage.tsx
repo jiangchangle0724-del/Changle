@@ -3,9 +3,12 @@ import { useReducedMotion } from "motion/react";
 import { Die } from "../../components/Dice";
 import { Glass } from "../../components/Glass";
 import { wants3d } from "../../party/limbo/scene3d/gl";
+import { screenTurn } from "../../party/sensors";
 import type { DiceFling } from "../../shared/protocol";
+import { useStore } from "../../store";
 import { prop } from "../../ui/props";
 import { HAND, type Happening, type Shot, type Table } from "./table";
+import { leftOf } from "./words";
 import type { World } from "./world";
 import "./stage.css";
 
@@ -48,6 +51,9 @@ if (failed) note("never");
 const MOST = 2_600_000;
 const sharp = (w: number, h: number) => Math.min(Math.max(1, Math.min(2, window.devicePixelRatio || 1)), Math.max(0.5, Math.sqrt(MOST / Math.max(1, w * h))));
 
+/** Nothing has happened for this long: the picture rests, in ms. */
+const DOZE = 20_000;
+
 /** The still picture: this many sides of a die across, and where the eye's middle is in it (scripts/dice_still.py makes it). */
 const STILL = { wide: 28, tall: 24 };
 /** the eye's own framing of the whole table (table.ts) */
@@ -69,6 +75,8 @@ export type StageProps = {
   sweets: number | null;
   /** the tag that goes with the glass */
   tag?: RefObject<HTMLElement | null>;
+  /** whoever drinks, when it isn't the one who holds this phone: their name stands by what is left */
+  drinker?: string;
   /** on the big screen, which is a 1600 × 900 page shown larger or smaller (and on its side on an upright phone) */
   tv?: boolean;
   className?: string;
@@ -90,12 +98,17 @@ const newSeed = () => Math.floor(Math.random() * 0xffffff);
 /** Thrown without a hand on it (the button, a shake): up the screen, a little to one side. */
 export const tossed = (): DiceFling => ({ x: Math.round(Math.random() * 90 - 45), z: -55 - Math.round(Math.random() * 40), seed: newSeed() });
 
-export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label, dice, sweets, tag, tv = false, className = "", children }: StageProps) {
+export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label, dice, sweets, tag, drinker, tv = false, className = "", children }: StageProps) {
+  const { tr } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  /** the flat beer (a phone that shows the photograph), and what is written in the glass while somebody drinks */
+  const beer = useRef<HTMLElement>(null);
+  const count = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
   const still = useReducedMotion() ?? false;
-  const live = useRef({ onNews, tag });
-  live.current = { onNews, tag };
+  const live = useRef({ onNews, tag, hand });
+  live.current = { onNews, tag, hand };
   const world = useRef<World | null>(null);
   table.still = still;
 
@@ -141,6 +154,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       const say = el.querySelector<HTMLElement>(".dc-say");
       const foot = say && say.offsetLeft < el.offsetWidth ? say.offsetHeight : 0;
       shown = tv ? Math.sqrt((c.width * c.height) / (canvas.offsetWidth * canvas.offsetHeight)) : 1;
+      table.screen.wide = canvas.offsetWidth / Math.max(1, canvas.offsetHeight);
+      table.screen.turn = tv ? 0 : screenTurn();
       want = tv ? { x: el.offsetLeft * shown, y: el.offsetTop * shown, w: el.offsetWidth * shown, h: el.offsetHeight * shown, foot: foot * shown } : { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height, foot };
       if (gl) {
         const [w, h] = tv ? [canvas.offsetWidth * shown, canvas.offsetHeight * shown] : [c.width, c.height];
@@ -175,6 +190,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     const ro = new ResizeObserver(place);
     ro.observe(el);
     ro.observe(canvas);
+    // (turned from one side straight to the other, nothing changes its size)
+    window.addEventListener("orientationchange", place);
     window.addEventListener("scroll", place, { capture: true, passive: true });
 
     /* (see NOTE) */
@@ -188,7 +205,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     const fail = () => {
       failed = true;
       note(null);
-      up = false;
+      up = table.whole = false;
       setDeep(false);
       setLive3d(false);
       gl?.dispose();
@@ -219,9 +236,39 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     let flatAt = 0;
     let shot = "";
     let seen = -1;
+    let drinking: string | null = null;
+    let goneAt = 0;
+    let aside = false;
+    let going: number | null = null;
+    /** while somebody drinks: the words make way for the beer (table.css), and how much is left stands in it, level */
+    const drinks = (L: ReturnType<Table["frame"]>) => {
+      const root = document.documentElement;
+      if (L.drinking !== drinking) {
+        // (it is over: the words that made way for it don't come back for the moment their stamp takes to leave)
+        const over = !L.drinking && drinking && drinking !== "wait";
+        drinking = L.drinking;
+        goneAt = over ? performance.now() : 0;
+        if (over) root.dataset.sipping = "gone";
+        else if (drinking && drinking !== "wait") root.dataset.sipping = drinking;
+        else delete root.dataset.sipping;
+      } else if (goneAt && performance.now() - goneAt > 700) {
+        goneAt = 0;
+        delete root.dataset.sipping;
+      }
+      const n = drinking && drinking !== "wait" ? L.left : null;
+      if (n !== going) setLeft((going = n));
+      if (count.current) count.current.style.rotate = `${L.face.toFixed(1)}deg`;
+      if (L.seen > 0 !== aside) count.current?.toggleAttribute("data-aside", (aside = !aside));
+      const flat = beer.current;
+      if (flat && !up) {
+        flat.style.setProperty("--roll", `${((Math.atan2(L.up.x, L.up.y) * 180) / Math.PI).toFixed(1)}deg`);
+        flat.style.setProperty("--line", `${((-L.line * canvas.offsetHeight) / 2).toFixed(1)}px`);
+      }
+    };
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const now = performance.now();
+      table.dozes = now - quietFrom > DOZE;
       const L = table.frame(now);
       for (const h of table.happenings()) live.current.onNews(h);
       if (seen !== table.done) {
@@ -231,6 +278,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       if (L.busy || dirty) quietFrom = now;
       // (what is dimmed for the words depends on where the eye is: stage.css)
       if (shot !== table.at) el.dataset.shot = shot = table.at;
+      drinks(L);
       if (!up) {
         dirty = false;
         if (now - flatAt < 50) return;
@@ -239,12 +287,13 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
         setFlat((f) => (f.shot === next.shot && f.rolling === next.rolling && f.held === next.held && f.level === next.level ? f : { ...f, ...next }));
         return;
       }
-      // at rest only the lights run: thirty pictures a second are plenty, and ten once nobody has touched it
-      // for a while (a phone left on the table keeps its battery), however fast the screen is; with reduced
-      // motion none
+      // at rest only the lights run, and the eye goes round a little with the hand: thirty pictures a second
+      // are plenty (all of them only for whoever's turn it is), and ten once nothing has happened for a while
+      // (a phone left on the table keeps its battery), however fast the screen is; with reduced motion none
       // (the checks let time pass without drawing every frame of it)
       if (import.meta.env.DEV && (window as unknown as { __diceSkip?: boolean }).__diceSkip) return;
-      if (!L.busy && !dirty && (still || now - last < (now - quietFrom > 20_000 ? 95 : 30))) return;
+      const quick = L.busy || (L.sways && live.current.hand);
+      if (!quick && !dirty && (still || now - last < (table.dozes ? 95 : 30))) return;
       const gap = now - last;
       last = now;
       dirty = settle(Math.min(0.05, gap / 1000));
@@ -264,7 +313,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       e.preventDefault();
       if (gone) return;
       if (canvasNo >= 3) return fail();
-      up = false;
+      up = table.whole = false;
       setDeep(false);
       setCanvasNo(canvasNo + 1);
     };
@@ -285,7 +334,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
           if (gone || gl !== w) return;
           settle(1);
           w.render(table.frame(performance.now()), performance.now());
-          up = true;
+          up = table.whole = true;
           dirty = true;
           setDeep(true);
         } catch {
@@ -296,8 +345,10 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
+      delete document.documentElement.dataset.sipping;
       ro.disconnect();
       window.removeEventListener("scroll", place, { capture: true });
+      window.removeEventListener("orientationchange", place);
       canvas.removeEventListener("webglcontextlost", lost);
       if (live3d) {
         document.removeEventListener("visibilitychange", noting);
@@ -373,6 +424,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
   };
 
   const u = flat.u;
+  const to = left === null ? null : leftOf(left);
   return (
     <div ref={box} className={`dc-box ${tv ? "" : "side-picture"} ${className}`} data-deep={deep || undefined}>
       <div className="dc-sky" aria-hidden="true">
@@ -406,8 +458,24 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
             </div>
           </div>
         )}
-        {!settled && <i className="dc-still-beer" style={{ ["--full" as string]: flat.level }} />}
+        {!settled && <i ref={beer} className="dc-still-beer" />}
         <canvas key={canvasNo} ref={cv} />
+        <div ref={count} className="dc-left" data-on={to ? "" : undefined} aria-hidden="true">
+          {to && drinker && <em>{drinker}</em>}
+          {to?.done ? (
+            <strong>{tr(to.done)}</strong>
+          ) : (
+            to && (
+              <span>
+                <small>{tr(to.lead!)}</small>
+                <b className="tabular" key={to.n}>
+                  {to.n}
+                </b>
+                <small>{tr(to.unit!)}</small>
+              </span>
+            )
+          )}
+        </div>
       </div>
       <div
         className={`dc-grip ${hand ? `is-${hand}` : ""}`}

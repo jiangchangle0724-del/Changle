@@ -4,9 +4,10 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Lang } from "../../room/protocol";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
+import { gradeLine, gradePictures, type Grade } from "../line";
 import { musicOn, setMusic, setSound, soundOn } from "../sound";
-import { Sheet, Switch } from "./chrome";
+import { Icon, Sheet, Switch, type IconName } from "./chrome";
 import { CreditsText } from "./Credits";
 import { HomeGuideBody } from "./HomeScreen";
 import { Rules } from "./Rules";
@@ -27,10 +28,34 @@ export interface MenuProps {
   /** the way out: back to the table (or the game's card); `ask` first when it ends the game for everyone (the host) */
   leave?: { label: string; ask: boolean; go: () => void };
   custom: string;
+  /** in a room online: how late this phone sees it, ms; in a round: how many pictures a second it draws (line.ts; 0: not known) */
+  line?: number;
+  pictures?: number;
   /** once there's one to put on: 闯关's hats (ui/Hats.tsx), inside this sheet */
   hats?: ComponentChildren;
   /** a round by yourself waits while this is open: what it's about, on with it, from the start again, or out of it */
   pause?: { about?: ComponentChildren; again?: () => void; out: { label: string; go: () => void } };
+}
+
+const LINE: Record<Grade, Key> = { good: "lineGood", fair: "lineFair", bad: "lineBad" };
+const PICTURE: Record<Grade, Key> = { good: "pictureGood", fair: "pictureFair", bad: "pictureBad" };
+
+/** What this phone makes of its line, or of its picture: a number, a word, and, when it's bad, what to try. */
+function Measure(props: { icon: IconName; label: Key; is: string; grade: Grade; words: Record<Grade, Key>; hint: Key }) {
+  return (
+    <div class={`menu-measure is-${props.grade}`}>
+      <span class="switch-text">
+        <span class="switch-label">{t(props.label)}</span>
+        {props.grade === "bad" && <span class="switch-hint">{t(props.hint)}</span>}
+      </span>
+      <span class="menu-measured tabular">
+        <Icon name={props.icon} size={18} />
+        <span>
+          {props.is} · {t(props.words[props.grade])}
+        </span>
+      </span>
+    </div>
+  );
 }
 
 export function Menu(props: MenuProps) {
@@ -136,6 +161,8 @@ export function Menu(props: MenuProps) {
               }}
             />
             <Switch label={t("reduceMotion")} on={props.reduced} onChange={props.onReduced} />
+            {!!props.line && <Measure icon="signal" label="line" is={t("lineMs", { ms: props.line })} grade={gradeLine(props.line)} words={LINE} hint="lineHint" />}
+            {!!props.pictures && <Measure icon="phone" label="picture" is={t("pictureFps", { n: props.pictures })} grade={gradePictures(props.pictures)} words={PICTURE} hint="pictureHint" />}
             {props.homeScreen ? (
               <button type="button" class="btn btn-quiet btn-block" onClick={() => setHome(true)}>
                 {t("homeTitle")}

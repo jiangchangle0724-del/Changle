@@ -831,7 +831,9 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   const back = applyChange(sea, { do: "world", world: null })!;
   eq(["world" in back, worldOf(back), holds(back, { do: "world", world: null })], [false, "snow", true], "back to what the name asks for: nothing left behind");
   const over = (world: unknown) => parseSent({ id: "h", at: 1, change: { do: "world", world } })?.change ?? null;
-  eq([over("city"), over(null), over("mars"), over(7), over(undefined)], [{ do: "world", world: "city" }, { do: "world", world: null }, null, null, null], "over the network: a world there is, or none; anything else is no change");
+  eq([over("city"), over(null), over(7), over(undefined), over(""), over("Mars"), over("<b>"), over("a".repeat(17))], [{ do: "world", world: "city" }, { do: "world", world: null }, null, null, null, null, null, null], "over the network: a world, or none; anything else is no change");
+  const mars = over("mars")!;
+  eq([mars, worldOf(applyChange(l, mars)!), holds(applyChange(l, mars)!, mars)], [{ do: "world", world: "mars" }, "snow", true], "one added since this side was built: kept, and the one its name asks for is shown");
   const served = serve(l, [sent({ do: "world", world: "party" })]).ledger;
   eq([served.world, asLedger(JSON.parse(JSON.stringify(served)))?.world, asLedger({ ...served, world: "mars" })?.world], ["party", "party", undefined], "the server keeps it, a phone reads it back, one with no picture here is left out");
   eq(applyChange(l, { do: "member", member: { id: "b", name: "B" } })?.members.length, 2, "started alone, then someone comes in");

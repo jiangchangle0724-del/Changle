@@ -12,6 +12,7 @@ import { Dango, seatStyle } from "./Dango";
 import { FlatLean, FlatMark, FlatStatues, useFlatMarks } from "./ModeFlat";
 import type { ModeShow } from "./modeFx";
 import { Flame } from "./modes";
+import { ownBlend, OwnPunch } from "../moves";
 import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
@@ -35,6 +36,11 @@ export function ArenaFallback(props: {
   receivedAt: number;
   /** this phone's round trip to the room: its own body is drawn that much further on (predict.ts) */
   lead?: number;
+  /** a frame between two of the room's steps (GameView.off) */
+  off?: number;
+  /** this phone's latest punch, and when it last blended in: seen at once (moves.ts) */
+  punchAt?: number;
+  blendAt?: number;
   /** the big screen's replay, while it plays: its frames are shown as they come */
   replay?: { pace: number } | null;
   impactId: number;
@@ -56,6 +62,7 @@ export function ArenaFallback(props: {
   const turnNodes = useRef<Array<HTMLSpanElement | null>>([]);
   const avatarTargets = useRef(props.avatars);
   const leadRef = useRef(props.lead ?? 0);
+  const offRef = useRef(props.off ?? 0);
   const replayRef = useRef(props.replay ?? null);
   const speedRef = useRef(props.maxSpeed);
   const driftRef = useRef(props.drift);
@@ -64,12 +71,21 @@ export function ArenaFallback(props: {
   const [shaking, setShaking] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
   const show = props.show ?? null;
+  const ownPunch = useRef(new OwnPunch());
+  /** (this phone's own body: by its own clock, as in 3D) */
+  const poseOf = (avatar: AvatarView) => {
+    if (!avatar.me || avatar.n !== undefined || props.replay) return avatar.p;
+    const now = wallNow();
+    const lead = props.lead ?? 0;
+    return ownPunch.current.pose(ownBlend(avatar.p, props.blendAt ?? 0, now, props.receivedAt, lead), props.punchAt ?? 0, now, props.receivedAt, lead);
+  };
   const modeRef = useRef(show?.mode);
   modeRef.current = show?.mode;
   const marks = useFlatMarks(show);
   const flashId = useRef(props.flash?.id ?? 0);
   avatarTargets.current = props.avatars;
   leadRef.current = props.lead ?? 0;
+  offRef.current = props.off ?? 0;
   replayRef.current = props.replay ?? null;
   speedRef.current = props.maxSpeed;
   driftRef.current = props.drift;
@@ -106,7 +122,7 @@ export function ArenaFallback(props: {
         const node = avatarNodes.current[index];
         if (!node) continue;
         // (a passer-by walking off at a round's end goes on past the floor's sides, out of the picture)
-        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current));
+        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current), offRef.current, avatar.me ? { bodies: snapshot, me: index } : undefined);
         const visual = visuals.current[index] ?? (visuals.current[index] = { x: on.x, y: on.y });
         if (snap) {
           visual.x = on.x;
@@ -211,7 +227,7 @@ export function ArenaFallback(props: {
       {props.avatars.map((avatar, index) => (
         <div
           key={index}
-          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
+          class={`flat-avatar pose-${poseOf(avatar)}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
           style={{ "--look": `var(--look-${(props.alike ?? index) % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;

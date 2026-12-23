@@ -46,6 +46,12 @@ export type ClientMsg =
   | { t: "stage"; on: boolean }
   /** a big screen: in the warm-up, whoever has the colour `by` just knocked out whoever has `who` */
   | { t: "bonk"; by: number; who: number }
+  /**
+   * a phone in a round, now and then: how its line to the room is, in ms (how late it sees what happens
+   * there; its round trip; how late frames come), and how many pictures a second it draws. Its punches get
+   * that much of their wind-up back (engine WINDUP_LEAST_MS)
+   */
+  | { t: "line"; behind: number; trip: number; late: number; fps: number }
   | { t: "ping" };
 
 export type ServerMsg =
@@ -257,6 +263,8 @@ export interface BeatView {
 export interface GameView {
   phase: "playing" | "over";
   arena: ArenaId;
+  /** a frame between two of the round's steps (a punch that begins or lands): how long after the last one, ms */
+  off?: number;
   /** how it's played */
   mode: Mode;
   hot?: HotView;

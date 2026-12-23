@@ -13,8 +13,10 @@
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
  * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px], ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
- * report). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * ["scroll", px], ["gaps", ms] (when the page stood still from here on), ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
+ * report), ["tilt", [from, to], ms, face] (the phone rolled over to its right by so many degrees, its screen
+ * `face` degrees from lying on its back, 75 if not said: made-up sensors, allowed at once). `drive`: a script of
+ * the game's own instead (ios_look/), for one that takes more than that.
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
@@ -172,6 +174,15 @@ const scenes = [
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
   { name: "dice-own", ...dice, penalty: "做 5 个深蹲", store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", pot: 5 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
   {
+    // the phone is the glass: allowed to feel how it is held, tipped over, and drunk to the last drop
+    name: "dice-tilt-film",
+    ...dice,
+    store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.88 }),
+    steps: [goOn, live, ["wait", 900], ["click", ".who:not([disabled])", 1], ["until", ".dc-tilt"], ["wait", 1500], ["click", ".dc-tilt"], ["tilt", [0, 0], 1300], ["tilt", [0, 66], 1300], ["tilt", [66, 97], 1500], ["tilt", [97, 97], 2200], ["tilt", [97, 0], 700], ["tilt", [0, -24], 700], ["tilt", [-24, 24], 1200], ["tilt", [24, 0], 700], ["report"]],
+    seconds: 24,
+    film: true,
+  },
+  {
     // poured too much, drunk to the bottom, and thrown again by hand
     name: "dice-film",
     ...dice,
@@ -328,8 +339,8 @@ const scenes = [
     path: "/wish",
     players: 0,
     wishes: true,
-    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
-    seconds: 29,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["gaps", 4600], ["click", ".write-send button"], ["wait", 4800], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
+    seconds: 30,
     film: true,
   },
   // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
@@ -397,6 +408,7 @@ const driver = async () => {
     else Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia } });
   }
   const notes = [];
+  if (steps.some((s) => s[0] === "tilt")) for (const C of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) if (C) C.requestPermission = async () => "granted";
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
   const find = async (sel, i = 0) => {
@@ -432,6 +444,32 @@ const driver = async () => {
       if (!(await find(a))) return;
       continue;
     }
+    // from here on, for so long and while the rest goes on: when no frame came for a tenth of a second or more, when no
+    // timer did (then the page itself was busy, not only its drawing), and when it stepped back in the history
+    if (what === "gaps") {
+      const t0 = performance.now();
+      const at = () => Math.round(performance.now() - t0);
+      const said = [];
+      for (const how of ["back", "go"]) {
+        const real = history[how].bind(history);
+        history[how] = (...n) => (said.push(`${how}() ${at()}`), real(...n));
+      }
+      addEventListener("popstate", () => said.push(`popstate ${at()}`));
+      const watch = (name, again) => {
+        let last = at();
+        const look = () => {
+          const now = at();
+          if (now - last > 100) said.push(`${name} ${last}-${now}`);
+          last = now;
+          if (now < a) again(look);
+        };
+        again(look);
+      };
+      watch("no frame", requestAnimationFrame);
+      watch("no timer", (f) => setTimeout(f, 10));
+      setTimeout(() => notes.push(`gaps (ms): ${said.join(", ") || "none"}`), a + 50);
+      continue;
+    }
     if (what === "camera") {
       sees = a;
       continue;
@@ -440,6 +478,21 @@ const driver = async () => {
       const t = performance.now();
       while (performance.now() - t < 45000 && ![...document.querySelectorAll(a)].some((el) => el.textContent.includes(b))) await sleep(100);
       notes.push(`${a} ${((performance.now() - t) / 1000).toFixed(1)}s`);
+      continue;
+    }
+    if (what === "tilt") {
+      const f = ((more ?? 75) * Math.PI) / 180;
+      const t = performance.now();
+      let frames = 0;
+      for (let k = 0; k < 1; frames++) {
+        await new Promise(requestAnimationFrame);
+        k = Math.min(1, (performance.now() - t) / b);
+        const r = ((a[0] + (a[1] - a[0]) * k * k * (3 - 2 * k)) * Math.PI) / 180;
+        const [x, y, z] = [-Math.sin(r) * Math.sin(f), Math.cos(r) * Math.sin(f), Math.cos(f)];
+        const way = z < 0 ? -1 : 1;
+        dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: 0, beta: (Math.atan2(y, way * Math.hypot(x, z)) * 180) / Math.PI, gamma: (Math.atan2(-x * way, Math.abs(z)) * 180) / Math.PI }));
+      }
+      notes.push(`tilt ${a.join(" to ")}: ${Math.round((frames * 1000) / (performance.now() - t))} fps`);
       continue;
     }
     if (what === "fps") {

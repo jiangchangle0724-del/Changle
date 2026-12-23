@@ -223,7 +223,7 @@ export function Home() {
   const long = [...title].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1.1), 0);
   return (
     <form class="page home" data-been={recent.length > 0 ? "" : undefined} onSubmit={make} noValidate>
-      <TopBar title={t("brand")} back="/tools" backLabel={t("backToTools")} />
+      <TopBar title={t("brand")} back="/tools" backLabel={t("toHall")} hall />
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
           <ul>

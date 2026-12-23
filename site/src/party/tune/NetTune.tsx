@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { labelArt, REC, recOf, shelf, sleeveArt, type Rec, type RecordId } from "../../data/records";
 import { TUNES } from "../../data/tunes";
 import { GAME_BY_ID } from "../../games/registry";
+import { soundAs } from "../../lib/audio/core";
 import { beatsFor } from "../../lib/beats";
 import { setLight } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
@@ -231,6 +232,12 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const look = looks.get(me);
   const inGame = !watching && playing.some((s) => s.id === me);
   const judging = dj && isHost;
+  // (the host's songs may come from this very phone: our sounds don't stop them)
+  useEffect(() => {
+    if (!judging) return;
+    soundAs("ambient");
+    return () => soundAs("playback");
+  }, [judging]);
   const choices = song.melody ? (v.options ?? []).map((o) => tuneChoice(o, zh)) : (v.choices ?? []);
   const right = !reveal ? null : song.melody ? v.tune : (v.song?.id ?? null);
   const mine = v.quiz ? v.mine : null;

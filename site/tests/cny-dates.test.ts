@@ -53,7 +53,7 @@ assert.deepEqual([wears(2027, 7, 1), wears(2028, 2, 6)], [null, null]);
 console.log("ok   the host's hat: Christmas, New Year, the Year of the Goat, and none in between");
 
 const games = dinnerGames();
-assert.deepEqual(games.map((g) => g.id), ["draw", "undercover", "postit", "straightface", "tune", "freeze"]);
+assert.deepEqual(games.map((g) => g.id), ["draw", "undercover", "prompts", "postit", "tune", "freeze"]);
 assert(games.every((g) => g.family && g.ready && !g.hidden));
 // Check each exclusion even while all six games in the registry are eligible.
 const game = GAME_BY_ID.draw;

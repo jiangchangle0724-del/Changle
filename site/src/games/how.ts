@@ -9,8 +9,8 @@ const t = (zh: string, en: string): T => ({ zh, en });
 const lcHow = (zh: string, en: string) =>
   t(`每人 7 张，跟颜色、数字或符号出牌，出不了就摸。剩一张要喊「${LC_CALL.zh}」，没喊被抓到摸 2 张。先出完的赢，剩牌最多的${zh}。`, `Seven cards each: match the colour, number or symbol, or draw. Call it at one card, or draw 2 if caught. First out wins; most cards left ${en}.`);
 
-/** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink) */
-export const HOW: Record<GameId, { how: T; custom?: T }> = {
+/** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink); `family`: in 全家模式, for a game with an edition of its own for it */
+export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   truth: {
     how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
   },
@@ -61,6 +61,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   prompts: {
     how: t("念一句“我曾经……”，做过的人喝。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has, drinks. Switch to Most Likely To and everyone points at once."),
     custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
+    family: t("每人五根手指。念一句“我曾经……”，做过的人弯一根，谁先弯完谁上台演个小节目。也可以换成“谁最有可能”，大家一起指人。", "Five fingers each. Read “Never have I ever…”: anyone who has folds one, and the first to run out goes on stage with a little act. Switch to Most Likely To and everyone points at once."),
   },
   euchre: {
     how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),

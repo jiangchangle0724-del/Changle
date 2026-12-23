@@ -42,7 +42,7 @@
 import { isCategory } from "./categories";
 import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
 import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
-import { isWorld, type World } from "./worlds";
+import { isWorldName, type World } from "./worlds";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
 export const MAX_ENTRIES = 2000;
@@ -437,7 +437,7 @@ function asChange(x: Record<string, unknown>): Change | null {
     case "hub":
       return x.member === null || isId(x.member) ? { do: "hub", member: x.member } : null;
     case "world":
-      return x.world === null || isWorld(x.world) ? { do: "world", world: x.world } : null;
+      return x.world === null || isWorldName(x.world) ? { do: "world", world: x.world } : null;
     default:
       return null;
   }

@@ -35,6 +35,7 @@ const sources: Record<string, T> = {
 const tools: Record<string, T> = {
   when: { zh: "约时间", en: "When Works" },
   eat: { zh: "随便", en: "Whatever's Fine" },
+  split: { zh: "两清", en: "All Square" },
 };
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {

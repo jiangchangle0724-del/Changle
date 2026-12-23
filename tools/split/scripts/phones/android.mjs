@@ -266,7 +266,8 @@ async function start() {
   if (!HERE) {
     await touch(inSheet("发给朋友"));
     // (the share sheet takes its time to come up on a slow machine, and the phone's back does nothing to it until it is)
-    const front = () => /(\S+)\/\S+/.exec(shell("dumpsys activity activities | grep -m1 -i topResumedActivity"))?.[1] ?? "nothing";
+    // (read here, not by a grep on the phone: one that stops at its first line, or finds none for a moment, is an error to adb)
+    const front = () => /topResumedActivity[^\n]*?(\S+)\/\S+/i.exec(shell("dumpsys activity activities"))?.[1] ?? "nothing";
     for (let i = 0; i < 20 && front().includes("chrome"); i++) await wait(1000);
     await wait(4000);
     await picture("27 handed to the phone's share sheet");

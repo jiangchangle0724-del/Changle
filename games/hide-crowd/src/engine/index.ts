@@ -51,6 +51,15 @@ export const TURN_RATE = 10;
 export const PUNCH_RANGE = 8.5;
 export const PUNCH_ARC = Math.PI / 2.8;
 export const PUNCH_WINDUP_MS = 160;
+/** how long the fist stays out once it has landed (or hit nothing) */
+export const PUNCH_OUT_MS = 220;
+/**
+ * A phone sees everything late by its line: the trip there and back, and the frames' wait (Room `net`). Its
+ * punch gets that much of the wind-up back, so that it lands on that phone's screen 160 ms after the thumb,
+ * near or far (Steve, 2026-12-22: "多人联机玩起来还是会有延迟": from a line of 40 ms it took 230). At least
+ * this much of a wind-up is left for everyone to see.
+ */
+export const WINDUP_LEAST_MS = 40;
 export const PUNCH_COOLDOWN_MS = 820;
 // Roughly 15 swings in three minutes, spaced so the crowd never punches in bunches
 // and one conspicuous passer-by can't keep picking on the same neighbour.
@@ -220,7 +229,7 @@ export const DISTRACTS = 2;
 /** The passer-by who throws it is at least this far from the player. */
 export const DECOY_DISTANCE = 22;
 /** The passer-by's swing: the wind-up, the punch, and a beat standing after it, as a player's would look. */
-export const DECOY_MS = PUNCH_WINDUP_MS + 220 + 420;
+export const DECOY_MS = PUNCH_WINDUP_MS + PUNCH_OUT_MS + 420;
 /** A distraction turns every other screen's camera towards the passer-by for this long (as the Steam game pans away). */
 export const GLANCE_MS = 1_500;
 /**
@@ -381,6 +390,10 @@ export interface Character {
   npcOffset: number;
   lastCrowdPunchAt?: number;
   attackResolveAt: number | null;
+  /** when the punch on its way begins to wind up (missing: it has): a passer-by's and a computer's begin between two steps, as a phone's do */
+  attackFrom?: number;
+  /** a thumb's punch: how much of its wind-up its phone got back, ms, so how far ahead of the room that phone draws it (asItsPhoneHasIt) */
+  attackBack?: number;
   attackResolved: boolean;
   cooldownUntil: number;
   stunnedUntil: number;
@@ -508,6 +521,8 @@ export interface MatchState {
   keep?: number;
   /** a test's: whoever the dumpling, or the crown, lands on first */
   first?: string;
+  /** how late each player's phone sees things (ms, WINDUP_LEAST_MS): theirs come off their own wind-ups, and anyone's of these off a passer-by's */
+  behind?: Record<string, number>;
   /** a level's: how many punches someone has left (missing: as many as they like) */
   fists?: Record<string, number>;
   /** a level's, in the transit hall: the lights go out by themselves, this often (ms) */
@@ -546,6 +561,8 @@ const IDENTITY = [
   "npcStyle",
   "npcOffset",
   "attackResolveAt",
+  "attackFrom",
+  "attackBack",
   "attackResolved",
   "cooldownUntil",
   "blendUntil",
@@ -582,6 +599,17 @@ export function normalizeVector(value: Vector): Vector {
   return length > 1 ? { x: x / length, y: y / length } : { x, y };
 }
 
+/** bodies this close lean away from each other, this hard at the most (a phone works its own body's out too: client predict.ts) */
+export const ELBOW_ROOM = 4.5;
+export const LEAN_MOST = 3.4;
+export function leanAway(distance: number): number {
+  const proximity = (ELBOW_ROOM - distance) / ELBOW_ROOM;
+  const overlap = Math.max(0, (CHARACTER_COLLISION_DIAMETER - distance) / CHARACTER_COLLISION_DIAMETER);
+  return proximity * proximity * 1.9 + overlap * 4.8;
+}
+/** what's left of the speed two bodies walk into each other with, once they've bumped */
+export const BUMP = 0.48;
+
 export function crowdSeparationVelocity(
   character: Pick<Character, "id" | "x" | "y">,
   others: readonly Pick<Character, "id" | "x" | "y">[]
@@ -593,7 +621,7 @@ export function crowdSeparationVelocity(
     let dx = character.x - other.x;
     let dy = character.y - other.y;
     const distance = Math.hypot(dx, dy);
-    if (distance >= 4.5) continue;
+    if (distance >= ELBOW_ROOM) continue;
     if (distance < 0.0001) {
       const pair = character.id < other.id ? character.id + ":" + other.id : other.id + ":" + character.id;
       let hash = 2166136261;
@@ -606,14 +634,12 @@ export function crowdSeparationVelocity(
       dx /= distance;
       dy /= distance;
     }
-    const proximity = (4.5 - distance) / 4.5;
-    const overlap = Math.max(0, (CHARACTER_COLLISION_DIAMETER - distance) / CHARACTER_COLLISION_DIAMETER);
-    const force = proximity * proximity * 1.9 + overlap * 4.8;
+    const force = leanAway(distance);
     x += dx * force;
     y += dy * force;
   }
   const length = Math.hypot(x, y);
-  if (length > 3.4) return { x: x / length * 3.4, y: y / length * 3.4 };
+  if (length > LEAN_MOST) return { x: x / length * LEAN_MOST, y: y / length * LEAN_MOST };
   return { x, y };
 }
 
@@ -852,7 +878,21 @@ export function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | 
 /** Still getting ready: everyone walks about, nothing else counts yet. */
 export const gettingReady = (state: Pick<MatchState, "startedAt">, now: number) => now < state.startedAt;
 
-export function startPunch(state: MatchState, ownerId: string, now: number): MatchState {
+/** How much of a wind-up a phone this late gets back (WINDUP_LEAST_MS). */
+export const givenBack = (behind: number | undefined): number => bounded(behind ?? 0, 0, PUNCH_WINDUP_MS - WINDUP_LEAST_MS);
+
+/**
+ * When a punch nobody's thumb threw begins, and how much shorter its wind-up is: somewhere between two
+ * steps, and as if from one of the phones here. (Every punch looks the same on every screen, whoever threw
+ * it: a passer-by's used to begin right on a step and wind up all the way.)
+ */
+export function asFromAPhone(state: Pick<MatchState, "behind">, now: number, random: () => number): { from: number; behind: number } {
+  const lines = Object.values(state.behind ?? {});
+  return { from: now + 1 + Math.floor(random() * (SIMULATION_STEP_MS - 1)), behind: lines.length ? lines[Math.floor(random() * lines.length)] : 0 };
+}
+
+/** A punch: a thumb's, from now; or a computer's, made to look like one (`as`: asFromAPhone). */
+export function startPunch(state: MatchState, ownerId: string, now: number, as?: { from: number; behind: number }): MatchState {
   if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.cooldownUntil || now < actor.stunnedUntil || actor.attackResolveAt !== null || actor.hideAt !== null) return state;
@@ -860,10 +900,15 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
   if (fists === 0) return state;
   const next = { ...state, ...(fists ? { fists: { ...state.fists, [ownerId]: fists - 1 } } : {}), characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
   const copy = characterForOwner(next, ownerId)!;
-  copy.attackResolveAt = now + PUNCH_WINDUP_MS;
+  const from = as?.from ?? now;
+  const back = givenBack(as ? as.behind : state.behind?.[ownerId]);
+  copy.attackFrom = from;
+  copy.attackBack = as ? undefined : back;
+  copy.attackResolveAt = from + PUNCH_WINDUP_MS - back;
   copy.attackResolved = false;
-  copy.cooldownUntil = now + PUNCH_COOLDOWN_MS;
-  copy.pose = "windup";
+  // (and the next one comes as soon after the thumb as anywhere)
+  copy.cooldownUntil = from + PUNCH_COOLDOWN_MS - back;
+  if (from <= now) copy.pose = "windup";
   copy.punches = (copy.punches ?? 0) + 1;
   return next;
 }
@@ -872,7 +917,7 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
  * A distraction: a passer-by well away from the player (DECOY_DISTANCE or more) throws a punch at
  * nothing, so every eye in the room goes there. Twice a round; only the player hears of it.
  */
-export function startDistract(state: MatchState, ownerId: string, now: number): MatchState {
+export function startDistract(state: MatchState, ownerId: string, now: number, { from = now }: { from?: number } = {}): MatchState {
   if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || (actor.distracts ?? 0) <= 0 || now < actor.stunnedUntil || actor.hideAt !== null) return state;
@@ -881,13 +926,16 @@ export function startDistract(state: MatchState, ownerId: string, now: number): 
     (body) => body.kind === "npc" && !body.gone && now >= body.stunnedUntil && body.attackResolveAt === null && free(body) && Math.hypot(body.x - actor.x, body.y - actor.y) >= DECOY_DISTANCE
   );
   if (!candidates.length) return state;
-  const pick = candidates[Math.floor(seeded(Math.imul(state.seed, 31) + now)() * candidates.length)];
+  const random = seeded(Math.imul(state.seed, 31) + now);
+  const pick = candidates[Math.floor(random() * candidates.length)];
   const next = { ...state, events: [...state.events], characters: state.characters.map((character) => (character.id === actor.id || character.id === pick.id ? { ...character } : character)) };
   const copy = characterForOwner(next, ownerId)!;
   copy.distracts = (copy.distracts ?? 0) - 1;
   const decoy = next.characters.find((character) => character.id === pick.id)!;
-  decoy.decoyAt = now;
-  decoy.pose = "windup";
+  // (a swing like anyone's here: its wind-up as short as one of the phones' own)
+  decoy.decoyAt = from - givenBack(asFromAPhone(state, now, random).behind);
+  decoy.attackFrom = from;
+  if (from <= now) decoy.pose = "windup";
   next.glance = { x: decoy.x, y: decoy.y, at: now, by: ownerId };
   addEvent(next, "decoy", ownerId, null);
   return next;
@@ -1424,15 +1472,34 @@ function angleDifference(a: number, b: number): number {
   return difference;
 }
 
-function punchTarget(state: MatchState, attacker: Character, now: number, drill = false) {
+/**
+ * Where a thumb's punch is thrown from. Its phone draws its own body a trip ahead of the room (client
+ * predict.ts), and the blow lands there as it lands here: so the body is taken as much further on, the way
+ * its stick goes. (Or a quick turn and a punch that hit on the phone hit nobody here: the shorter the
+ * wind-up, the less of the turn the room had come round.)
+ */
+function asItsPhoneHasIt(body: Character, stick: Vector, speed: number, drift: number, top: number): { x: number; y: number; facing: number } {
+  let { x, y, facing, velocity } = body;
+  for (let left = body.attackBack ?? 0; left > 0; left -= SIMULATION_STEP_MS) {
+    const dt = Math.min(left, SIMULATION_STEP_MS) / 1_000;
+    velocity = steerVelocity(velocity, { x: stick.x * speed + drift, y: stick.y * speed }, dt, PLAYER_ACCELERATION, PLAYER_BRAKING);
+    x = edgeX(body, x + velocity.x * dt);
+    y = bounded(y + velocity.y * dt, top, ARENA.height - ARENA.marginY);
+    if (Math.hypot(velocity.x, velocity.y) > 0.65) facing = turnToward(facing, Math.atan2(velocity.y, velocity.x), TURN_RATE * dt);
+  }
+  return { x, y, facing };
+}
+
+/** Whom a punch thrown from there would hit: the nearest on their feet in front of it. */
+function punchTarget(state: MatchState, attacker: Character, now: number, drill = false, thrown: { x: number; y: number; facing: number } = attacker) {
   let nearest: Character | undefined;
   let range = PUNCH_RANGE;
   for (const body of state.characters) {
     if (body === attacker || body.gone || now < body.stunnedUntil || body.hideAt !== null || (drill && body.kind !== "player") || proof(body, now)) continue;
-    const dx = body.x - attacker.x;
-    const dy = body.y - attacker.y;
+    const dx = body.x - thrown.x;
+    const dy = body.y - thrown.y;
     if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
-    const distance = reachTo(attacker, body);
+    const distance = reachTo(thrown, body);
     if (distance === null || distance > range || (nearest && distance === range)) continue;
     nearest = body;
     range = distance;
@@ -1449,7 +1516,7 @@ export function reachTo(attacker: { x: number; y: number; facing: number }, body
   return distance;
 }
 
-function startCrowdPunch(state: MatchState, now: number) {
+function startCrowdPunch(state: MatchState, now: number, elapsed: number) {
   if (state.warmUp || state.mode === "statues") return;
   if (state.phase !== "playing" || state.overtimeAt !== undefined || now - state.startedAt < 8_000 || state.endsAt - now <= 10_000) return;
   if (momentAt(state, now) || momentAt(state, now + PUNCH_WINDUP_MS)) return;
@@ -1463,22 +1530,25 @@ function startCrowdPunch(state: MatchState, now: number) {
   if (!ready.length) return;
   // Split the chance across just those in reach. About a third of the round is
   // unavailable (opening, finish, moments and empty arcs). The gap counts toward the wait.
-  const chance = SIMULATION_STEP_MS / (CROWD_PUNCH_EVERY_MS * 2 / 3 - CROWD_PUNCH_GAP_MS) / ready.length;
+  // (by how long this step was: a punch's own steps come between two of the room's)
+  const chance = elapsed / (CROWD_PUNCH_EVERY_MS * 2 / 3 - CROWD_PUNCH_GAP_MS) / ready.length;
   for (const body of ready) {
-    if (seeded(state.seed ^ Math.imul(idHash(body.id), 7919) ^ (now - state.startedAt))() >= chance) continue;
+    const random = seeded(state.seed ^ Math.imul(idHash(body.id), 7919) ^ (now - state.startedAt));
+    if (random() >= chance) continue;
+    const { from, behind } = asFromAPhone(state, now, random);
     body.lastCrowdPunchAt = now;
-    body.attackResolveAt = now + PUNCH_WINDUP_MS;
+    body.attackFrom = from;
+    body.attackResolveAt = from + PUNCH_WINDUP_MS - givenBack(behind);
     body.attackResolved = false;
-    body.pose = "windup";
     return;
   }
 }
 
-function resolvePunch(state: MatchState, attacker: Character, now: number): void {
+function resolvePunch(state: MatchState, attacker: Character, now: number, thrown: { x: number; y: number; facing: number }): void {
   // in the theatre's drill everyone is punching: a player's punch then goes through the passers-by
   const moment = momentAt(state, now);
   const drill = moment?.kind === "drill" && now >= moment.startsAt + DRILL_WINDOW[0] && now <= moment.startsAt + DRILL_WINDOW[1];
-  const target = punchTarget(state, attacker, now, drill);
+  const target = punchTarget(state, attacker, now, drill, thrown);
   // a trickster's punch is a feint: it lands on nobody (they can't score, or knock a player down to
   // give them away), and on every screen it looks like any punch that hit nothing
   if (attacker.kind === "trickster") {
@@ -1503,7 +1573,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     target.attackResolveAt = null;
     target.attackResolved = false;
     target.velocity = { x: 0, y: 0 };
-    target.recoil = { x: Math.cos(attacker.facing) * 12, y: Math.sin(attacker.facing) * 12 };
+    target.recoil = { x: Math.cos(thrown.facing) * 12, y: Math.sin(thrown.facing) * 12 };
     target.pose = "stunned";
     attacker.fouls++;
     attacker.stunnedUntil = now + NPC_FOUL_STUN_MS;
@@ -1520,7 +1590,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     target.decoyAt = null;
     target.stunnedUntil = now + STUN_MS;
     target.velocity = { x: 0, y: 0 };
-    target.recoil = { x: Math.cos(attacker.facing) * 12, y: Math.sin(attacker.facing) * 12 };
+    target.recoil = { x: Math.cos(thrown.facing) * 12, y: Math.sin(thrown.facing) * 12 };
     target.pose = "stunned";
     if (target.kind === "npc") target.plan = restingPlan(target.x, target.y);
     if (attacker.kind === "player") attacker.fouls++;
@@ -1531,7 +1601,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     addEvent(state, "foul", attacker.ownerId, target.ownerId);
     return;
   }
-  if (state.mode && state.mode !== "classic") return modePunch(state, attacker, target, now);
+  if (state.mode && state.mode !== "classic") return modePunch(state, attacker, target, now, thrown.facing);
   attacker.score++;
   attacker.scoredAt = now;
   target.tagged++;
@@ -1547,7 +1617,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   target.attackResolveAt = null;
   target.attackResolved = false;
   target.velocity = { x: 0, y: 0 };
-  target.recoil = { x: Math.cos(attacker.facing) * 17, y: Math.sin(attacker.facing) * 17 };
+  target.recoil = { x: Math.cos(thrown.facing) * 17, y: Math.sin(thrown.facing) * 17 };
   target.pose = "stunned";
   addEvent(state, "tag", attacker.ownerId, target.ownerId);
   // the announcer: the tagger's run grows, the tagged player's ends (a shutdown, if it was one)
@@ -1720,7 +1790,7 @@ function resolveCrowdCollisions(characters: Character[], top: number = ARENA.mar
         b.y = bounded(b.y - dy * correction, top, ARENA.height - ARENA.marginY);
         const closing = (a.velocity.x - b.velocity.x) * dx + (a.velocity.y - b.velocity.y) * dy;
         if (closing < 0) {
-          const impulse = -closing * 0.48;
+          const impulse = -closing * BUMP;
           a.velocity.x += dx * impulse;
           a.velocity.y += dy * impulse;
           b.velocity.x -= dx * impulse;
@@ -1775,6 +1845,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
   const dancing = moment?.kind === "dance";
   // the drill's call: every passer-by throws its punch (nearly together)
   const drillGo = moment?.kind === "drill" ? moment.startsAt + DRILL_GO_MS : null;
+  const lines = drillGo === null ? [] : Object.values(state.behind ?? {});
   // the night market's firecrackers: thrown at the crowd as the moment begins; one banging since the
   // last tick knocks down everyone still inside its blast
   if (moment?.kind === "crackers") {
@@ -1864,28 +1935,30 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
     if (character.kind === "player" && mode === "classic" && next.phase === "playing" && !next.warmUp && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
-    if (character.attackResolveAt !== null && now < character.attackResolveAt) character.pose = "windup";
+    if (character.attackResolveAt !== null && now < character.attackResolveAt && now >= (character.attackFrom ?? 0)) character.pose = "windup";
     else if (character.attackResolveAt !== null && !character.attackResolved && now >= character.attackResolveAt) {
       character.attackResolved = true;
       character.pose = "punch";
-      resolvePunch(next, character, now);
-    } else if (character.attackResolved && character.attackResolveAt !== null && now <= character.attackResolveAt + 220) character.pose = "punch";
-    else if (decoying) character.pose = now < character.decoyAt! + PUNCH_WINDUP_MS ? "windup" : now <= character.decoyAt! + PUNCH_WINDUP_MS + 220 ? "punch" : "idle";
-    else if (character.kind === "npc" && drillGo !== null && now >= drillGo + drillLag(character.id) && now <= drillGo + drillLag(character.id) + PUNCH_WINDUP_MS + 220) {
-      character.pose = now < drillGo + drillLag(character.id) + PUNCH_WINDUP_MS ? "windup" : "punch";
+      resolvePunch(next, character, now, character.attackBack ? asItsPhoneHasIt(character, vector, speed, laneDrift, top) : character);
+    } else if (character.attackResolved && character.attackResolveAt !== null && now <= character.attackResolveAt + PUNCH_OUT_MS) character.pose = "punch";
+    else if (decoying) character.pose = now < (character.attackFrom ?? 0) ? "idle" : now < character.decoyAt! + PUNCH_WINDUP_MS ? "windup" : now <= character.decoyAt! + PUNCH_WINDUP_MS + PUNCH_OUT_MS ? "punch" : "idle";
+    else if (character.kind === "npc" && drillGo !== null && now >= drillGo + drillLag(character.id) && now <= drillGo + drillLag(character.id) + PUNCH_WINDUP_MS + PUNCH_OUT_MS) {
+      // (each as if from one of the phones here, like any punch)
+      const back = lines.length ? givenBack(lines[idHash(character.id) % lines.length]) : 0;
+      character.pose = now < drillGo + drillLag(character.id) + PUNCH_WINDUP_MS - back ? "windup" : "punch";
     }
     else if (dancing && !walking) character.pose = "dance";
     else if (blended) character.pose = "glance";
     else if (moving) character.pose = "walk";
     else if (step?.glance) character.pose = "glance";
     else character.pose = "idle";
-    if (character.attackResolved && character.attackResolveAt !== null && now > character.attackResolveAt + 220) {
+    if (character.attackResolved && character.attackResolveAt !== null && now > character.attackResolveAt + PUNCH_OUT_MS) {
       character.attackResolveAt = null;
       character.attackResolved = false;
     }
   }
   resolveCrowdCollisions(next.characters, top);
-  startCrowdPunch(next, now);
+  startCrowdPunch(next, now, dt * 1_000);
   if (mode !== "classic") {
     modeAfter(next, inputs, now - Math.max(state.lastTickAt, state.startedAt), now);
     if (next.phase === "playing" && now >= next.endsAt) modeTimeUp(next, now);
@@ -1951,14 +2024,35 @@ export function callRound(state: MatchState, winner: string | null): MatchState 
   return next;
 }
 
+/**
+ * The next moment a punch begins or lands, whoever's it is (a distraction's too), or null: the room takes a
+ * step and shows it right then, where it used to wait for its next step, up to 50 ms. (Not in the theatre's
+ * drill, where the whole crowd punches together: a frame of its own would point at the one who isn't in it.)
+ */
+export function nextPunch(state: MatchState): number | null {
+  if (state.phase !== "playing" || momentAt(state, state.lastTickAt)?.kind === "drill") return null;
+  const { lastTickAt } = state;
+  let next: number | null = null;
+  const soonest = (at: number) => {
+    if (at > lastTickAt && (next === null || at < next)) next = at;
+  };
+  for (const body of state.characters) {
+    if (body.attackResolveAt !== null && !body.attackResolved) {
+      soonest(body.attackFrom ?? 0);
+      soonest(body.attackResolveAt);
+    } else if (typeof body.decoyAt === "number") {
+      soonest(body.attackFrom ?? 0);
+      soonest(body.decoyAt + PUNCH_WINDUP_MS);
+    }
+  }
+  return next;
+}
+
 export function nextMatchWake(state: MatchState): number | null {
   if (state.phase !== "playing") return null;
-  const attacks = state.characters
-    .filter((character) => character.attackResolveAt !== null && !character.attackResolved)
-    .map((character) => character.attackResolveAt as number);
   // (in overtime the clock's end is behind it: its cap is the next deadline)
   const end = state.overtimeAt !== undefined ? state.overtimeAt + (state.overtimeMs ?? OVERTIME_MS) : state.endsAt;
-  return Math.min(end, state.lastTickAt + SIMULATION_STEP_MS, ...attacks);
+  return Math.min(end, state.lastTickAt + SIMULATION_STEP_MS, nextPunch(state) ?? Infinity);
 }
 
 /**
