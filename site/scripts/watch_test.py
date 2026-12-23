@@ -690,7 +690,7 @@ def t_punchline(t):
     host.wait_for_timeout(600)
     ok(host.locator(".watch").count() == 0 and host.locator(".watch-strip").count() == 1, "punchline: a watching host keeps the phone screen, with the host's buttons")
     shot([host], "pl-02-host-watching")
-    host.locator(".watch-strip .link-btn").click()
+    host.locator(".watch-strip .btn").click()
     ok(until(lambda: not any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: and plays again")
     t.end()
 
@@ -1851,7 +1851,7 @@ def t_limbo(t):
     start = host.get_by_role("button", name=L("开始", "Start"), exact=True)
     ok(sensing() == 0 and start.count() == 1 and start.is_disabled(), "limbo: ...with no motion sensing to turn on, and no start before two phones can measure")
     shot([host], "lb-01b-host-watching")
-    host.locator(".watch-strip .link-btn").click()
+    host.locator(".watch-strip .btn").click()
     ok(until(lambda: not any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: and plays again")
     ok(until(lambda: sensing() == 1 and len(view(t.tv)["alive"]) == 3), "limbo: three players again, the host's button back")
     steve, mia, lin = t.players
