@@ -496,6 +496,8 @@ export class Table {
   get sipping() {
     return !!this.sip;
   }
+  /** The glass in this very hand is still tipped: the phone hasn't come back from their lips. */
+  tipped = false;
   endSip() {
     this.done++;
     this.sip = null;
@@ -540,7 +542,8 @@ export class Table {
       else this.slosh(front ? -1.5 : 1.2, 0.4);
     }
     this.dive.to = shot === "drink" ? 1 : 0;
-    this.dive.response = shot === "drink" ? 0.62 : 0.4;
+    // (the phone still on its side: the picture has to come round as well, and takes its time)
+    this.dive.response = shot === "drink" ? 0.62 : this.tipped ? 0.9 : 0.4;
     this.room.to = shot === "bowl" || shot === "glass" ? 1 : 0;
     if (this.still) {
       this.dive.set(this.dive.to);
@@ -754,12 +757,15 @@ export class Table {
     const mouth = (L.mouth = mouthAt(turn - this.handed));
     const own = !!g?.mine && !!s && !!flat;
     const here = own ? heldAs(flat.x, flat.y, s[2], mouth) : { up: mouth, over: 0 };
-    // (empty, it stands again; what is written in it goes on facing whoever holds it. With reduced motion
-    // somebody else's hand turns nothing here)
-    const how = !g || g.done >= 1 ? { up: mouth, over: 0 } : g.told ? { up: upAt(this.still ? 0 : g.told.tip, mouth), over: 0 } : here;
+    // Empty, somebody else's is put down again, gently; one's own is down when the phone is. The table itself
+    // stands straight on the screen: the picture comes back to that while the eye goes up. (With reduced
+    // motion somebody else's hand turns nothing here)
+    const down = !g || (!!g.told && g.done >= 1);
+    const how = !g ? { up: { x: 0, y: 1 }, over: 0 } : g.told ? { up: upAt(this.still || down ? 0 : g.told.tip, mouth), over: 0 } : here;
+    for (const q of this.up) [q.response, q.damping] = down ? [0.95, 1] : [0.44, 0.3];
     const to = (pair: Spring[], up: Vec) => {
       [pair[0].to, pair[1].to] = [up.x, up.y];
-      if (this.still || !g) for (const q of pair) q.set(q.to);
+      if (this.still || (!g && L.dive < 0.45)) for (const q of pair) q.set(q.to);
       else for (const q of pair) q.step(dt);
       const n = Math.hypot(pair[0].x, pair[1].x);
       return n < 0.05 ? up : { x: pair[0].x / n, y: pair[1].x / n };
@@ -776,8 +782,9 @@ export class Table {
     /* what runs out of it */
     let out = 0;
     const tip = tipOf(how.up, mouth);
+    const far = Math.max(Math.abs(tip), how.over * 35);
+    this.tipped = own && far > TIPPED;
     if (g && g.done < 1) {
-      const far = Math.max(Math.abs(tip), how.over * 35);
       if (g.told) {
         out = clamp((g.told.k - g.done) * 7);
         if (far > TIPPED || out > 0.05) g.tipped = now;

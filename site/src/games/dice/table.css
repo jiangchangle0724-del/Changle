@@ -502,7 +502,7 @@
 [data-sipping] .stamp-layer.is-scene .stamp-seal,
 [data-sipping] .stamp-layer.is-scene .stamp-note,
 [data-sipping] .stamp-layer.is-scene .dc-tilt,
-:is([data-sipping="tip"], [data-sipping="done"]) .stamp-layer.is-scene .stamp-foot {
+:is([data-sipping="tip"], [data-sipping="done"], [data-sipping="gone"]) .stamp-layer.is-scene .stamp-foot {
   /* (over what brought them in, which wrote its last step on them) */
   opacity: 0 !important;
   transition: opacity var(--dur-enter);

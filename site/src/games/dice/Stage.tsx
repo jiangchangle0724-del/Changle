@@ -237,14 +237,22 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     let shot = "";
     let seen = -1;
     let drinking: string | null = null;
+    let goneAt = 0;
     let going: number | null = null;
     /** while somebody drinks: the words make way for the beer (table.css), and how much is left stands in it, level */
     const drinks = (L: ReturnType<Table["frame"]>) => {
+      const root = document.documentElement;
       if (L.drinking !== drinking) {
+        // (it is over: the words that made way for it don't come back for the moment their stamp takes to leave)
+        const over = !L.drinking && drinking && drinking !== "wait";
         drinking = L.drinking;
-        const root = document.documentElement;
-        if (drinking && drinking !== "wait") root.dataset.sipping = drinking;
+        goneAt = over ? performance.now() : 0;
+        if (over) root.dataset.sipping = "gone";
+        else if (drinking && drinking !== "wait") root.dataset.sipping = drinking;
         else delete root.dataset.sipping;
+      } else if (goneAt && performance.now() - goneAt > 700) {
+        goneAt = 0;
+        delete root.dataset.sipping;
       }
       const n = drinking && drinking !== "wait" ? L.left : null;
       if (n !== going) setLeft((going = n));

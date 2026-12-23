@@ -347,6 +347,9 @@ function HoldButton({ on, onHold, full, table, custom, children }: { on: boolean
   );
 }
 
+/** Empty, and the phone still at their lips: this long at most. (The rooms server waits a little longer: GONE_MS.) */
+const BACK_MS = 2400;
+
 /** Phones only: a tablet on a stand or a computer isn't lifted to anyone's mouth. */
 const handy = () => typeof window !== "undefined" && "DeviceOrientationEvent" in window && window.matchMedia("(pointer: coarse)").matches;
 
@@ -366,9 +369,16 @@ export function DrinkButton({ table, drunk, onDone }: { table: Table; drunk: boo
   useEffect(() => {
     if (!drunk) return;
     haptic([14, 30, 14]);
-    const id = window.setTimeout(() => done.current(), 900);
-    return () => window.clearTimeout(id);
-  }, [drunk]);
+    // (still at their lips: the table comes back when the phone does)
+    const from = performance.now();
+    const id = window.setInterval(() => {
+      const ms = performance.now() - from;
+      if (ms < 900 || (table.tipped && ms < BACK_MS)) return;
+      window.clearInterval(id);
+      done.current();
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [drunk, table]);
   const down = () => {
     since.current = performance.now();
     table.gulp(true);

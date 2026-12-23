@@ -57,8 +57,9 @@ jobs:
 
   look:
     needs: build
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # (the newer arm Macs are few, and on 2026-12-22 none came at all; an Intel one comes at once, with the same simulators)
+    runs-on: macos-26-intel
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: site

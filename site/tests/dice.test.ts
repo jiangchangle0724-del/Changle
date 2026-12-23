@@ -303,8 +303,10 @@ test("whoever drinks says how far they have got, and the table waits for them", 
   t.wait(5500);
   ok(t.v().phase === "result", "and nobody hurries them");
   sip("p0", 100);
-  t.wait(1600);
-  ok(t.v().phase === "roll" && t.v().turn === "p0", "empty: their throw, even if their phone says nothing more");
+  t.wait(2500);
+  ok(t.v().phase === "result", "empty: their phone may still be at their lips");
+  t.wait(600);
+  ok(t.v().phase === "roll" && t.v().turn === "p0", "then it is their throw, even if their phone says nothing more");
   ok(!sip("p0", 30).events.length, "nobody drinks between throws");
   t.roll(4, 5);
   t.wait(ROLL_MS + LOOK_MS + 5);
@@ -457,6 +459,65 @@ test("tipped, the glass is drunk; standing, not a drop is lost", () => {
   t.endSip();
   t.startSip(0.6, 0, false, now);
   ok(!t.followed, "the next glass is a new one");
+});
+
+test("empty, the glass is put down the way a hand does it", () => {
+  const roll = (L: ReturnType<Table["frame"]>) => Math.atan2(-L.up.x, L.up.y) * (180 / Math.PI);
+  /* in this hand: the room in it stays level for as long as the phone is tipped, and comes back with it */
+  const mine = new Table();
+  let now = 1000;
+  let L = mine.frame(now);
+  mine.go("drink");
+  mine.startSip(0.6, 0, true, now);
+  const hold = (ms: number, how: (k: number) => number) => {
+    for (let k = 16; k <= ms; k += 16) {
+      mine.sense(held(how(k)));
+      L = mine.frame((now += 16));
+    }
+  };
+  hold(1200, (k) => Math.min(95, k / 8));
+  hold(5000, () => 95);
+  ok(L.drinking === "done" && Math.abs(Math.abs(roll(L)) - 95) < 3 && mine.tipped, `empty and still at their lips, up is still up (${roll(L).toFixed(0)}°)`);
+  hold(700, (k) => Math.max(0, 95 - k / 5));
+  ok(!mine.tipped, "the phone comes down, and the glass is down");
+  hold(600, () => 0);
+  ok(Math.abs(roll(L)) < 4, "and stands");
+  hold(300, (k) => k / 4);
+  hold(900, () => 75);
+  mine.go("bowl");
+  mine.endSip();
+  let fastest = 0;
+  // (as far as it shows: world.ts, `deep`)
+  const shows = () => {
+    const k = Math.max(0, Math.min(1, (L.dive - 0.45) / 0.5));
+    return roll(L) * k * k * (3 - 2 * k);
+  };
+  for (let k = 0, was = shows(); k < 900; k += 16) {
+    mine.sense(held(75));
+    L = mine.frame((now += 16));
+    fastest = Math.max(fastest, Math.abs(shows() - was));
+    was = shows();
+  }
+  ok(roll(L) === 0 && !mine.tipped && fastest < 12, `let go of tipped, the picture is let down with the eye (${fastest.toFixed(1)}° in a frame at most)`);
+
+  /* in somebody else's: down it goes, no faster than a hand would, and not past it */
+  const theirs = new Table();
+  now = 1000;
+  theirs.frame(now);
+  theirs.go("drink");
+  theirs.startSip(0.6, 0, false, now);
+  for (let k = 0; k < 3000; k += 16) {
+    if (k % 160 === 0) theirs.follow(Math.min(100, k / 24), Math.min(95, k / 6), now);
+    L = theirs.frame((now += 16));
+    if (L.drinking === "done") break;
+  }
+  const from = Math.abs(roll(L));
+  const way: number[] = [];
+  for (let k = 0; k < 1500; k += 16) way.push(roll((L = theirs.frame((now += 16)))));
+  const steps = way.map((a, i) => Math.abs(a - (way[i - 1] ?? a)));
+  const took = way.findIndex((a) => Math.abs(a) < from * 0.1) * 16;
+  ok(L.drinking === "done" && from > 80 && took > 300 && took < 900, `from ${from.toFixed(0)}° it is down in ${took} ms`);
+  ok(Math.max(...steps) < 8 && Math.max(...way.map((a) => -a * Math.sign(way[0]))) < 1.5, `without a jump or a swing back (${Math.max(...steps).toFixed(1)}° in a frame at most)`);
 });
 
 test("held in a hand it draws no more than it has to, and wakes when it is picked up", () => {

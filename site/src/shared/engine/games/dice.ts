@@ -22,10 +22,10 @@ const POURED_MS = 1500;
 export const SPILL_MS = 1650;
 /** A stamp is up about this long on the phones that only watch (online/Overlays.tsx). */
 const PAID_MS = 4300;
-/** Whoever drinks tells how far they have got (`sip`): the table waits this long for the first of it, this long for more, and hardly at all once it's gone. */
+/** Whoever drinks tells how far they have got (`sip`): the table waits this long for the first of it, this long for more, and once it's gone only until their phone is back from their lips. */
 const WAIT_MS = 20_000;
 const SIP_MS = 6000;
-const GONE_MS = 1500;
+const GONE_MS = 3000;
 /** Nobody touches the bottle: it pours a little by itself (a phone gone dark, or an older page). */
 const POUR_IDLE_MS = 20_000;
 
