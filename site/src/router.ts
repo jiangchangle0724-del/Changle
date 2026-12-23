@@ -9,6 +9,7 @@
  *   /wish/<number>    the wish jar with that wish's star out
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
+ *   /tools/jian       见山 · Worth the Climb, at jian.changle.ca: the way in for a member who wants Claude to write there (tools/Jian.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
  *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
  *                                                             /me/figure: the lifelike figure before it, unlinked;
@@ -56,6 +57,8 @@ export type Route =
   | { kind: "collection"; id: CollectionId }
   /** 心里有数 · MoneyLens's page here (tools/Finance.tsx). `handoff`: the nonce money.changle.ca sent the browser with, to get a code for. */
   | { kind: "finance"; handoff?: string }
+  /** the same for 见山 · Worth the Climb (tools/Jian.tsx), sent by jian.changle.ca */
+  | { kind: "jian"; handoff?: string }
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
@@ -142,10 +145,11 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
   // (a full stop a chat took for part of the link does no harm; one that has no number is the jar)
   if ((m = /^\/wish\/([1-9]\d{0,8})?/.exec(p))) return { kind: "home", tab: "wish", ...(m[1] ? { wish: Number(m[1]) } : {}) };
-  if (p === "/tools/finance") {
+  if (p === "/tools/finance" || p === "/tools/jian") {
+    const kind = p === "/tools/jian" ? "jian" : "finance";
     const h = new URLSearchParams(search).get("handoff");
     // (kept in the address while the page is up, so that it is still there after a sheet closes; only what could be a nonce is kept)
-    return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind: "finance", handoff: h } : { kind: "finance" };
+    return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind, handoff: h } : { kind };
   }
   if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) {
     const q = toolQuery(search);
@@ -218,7 +222,8 @@ export function pathOf(r: Route): string {
     case "tool":
       return `/tools/${r.id}${r.q ? `?${r.q}` : ""}`;
     case "finance":
-      return `/tools/finance${r.handoff ? `?handoff=${r.handoff}` : ""}`;
+    case "jian":
+      return `/tools/${r.kind}${r.handoff ? `?handoff=${r.handoff}` : ""}`;
     case "collection":
       return `/games/${r.id}`;
     case "room":

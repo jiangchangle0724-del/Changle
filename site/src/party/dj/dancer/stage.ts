@@ -261,3 +261,121 @@ export function makeStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cam
     },
   };
 }
+
+export type Lamps = {
+  /** the floor her shadow falls on (nothing to see but the shadow) */
+  floor: THREE.Object3D;
+  /** the room's colour: on her edges from behind, one side a little cooler than the other, and in what shines on her */
+  gel: (color: string) => void;
+  /** how much the lights lift on this beat (0 to 1) */
+  lift: (k: number) => void;
+  /** no cast shadows (a TV too slow for them) */
+  plain: () => void;
+  dispose: () => void;
+};
+
+/**
+ * The light on her (Dec 22, with the figure made over: her skin, hair and clothes are lit as they'd be). A warm key from the
+ * front and above, which casts her shadows on herself and on the floor; a soft fill from the other side; the room's colour
+ * from behind her on both edges; and a small room of lit panels round her, seen only in what shines (sequins, satin, leather,
+ * her eyes). `light`: an iPhone or iPad as the speaker (a smaller shadow map).
+ */
+export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, light: boolean): Lamps {
+  const hemi = new THREE.HemisphereLight(0xfff0f4, 0x3a2440, 0.62);
+  const key = new THREE.DirectionalLight(0xfff0e2, 1.95);
+  key.position.set(1, 3.7, 4);
+  key.target.position.set(0, 0.95, 0);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(light ? 1024 : 2048);
+  Object.assign(key.shadow.camera, { left: -1.1, right: 1.1, top: 1.2, bottom: -1.05, near: 0.5, far: 9 });
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.006;
+  key.shadow.radius = 4;
+  key.shadow.intensity = 0.85;
+  const fill = new THREE.DirectionalLight(0xffe4ee, 0.85);
+  fill.position.set(-2.4, 1.2, 3.6);
+  const left = new THREE.DirectionalLight(0xffffff, RIM);
+  left.position.set(-3, 2.3, -2.2);
+  const right = new THREE.DirectionalLight(0xffffff, RIM);
+  right.position.set(3, 2.3, -2.4);
+  const all = [hemi, key, key.target, fill, left, right];
+  scene.add(...all);
+
+  // her shadow on the floor, gone before her canvas's sides
+  const wide = { value: renderer.getDrawingBufferSize(new THREE.Vector2()).x };
+  const mat = new THREE.ShadowMaterial({ opacity: 0.34 });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.wide = wide;
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", "uniform float wide;\nvoid main() {")
+      .replace("#include <tonemapping_fragment>", "gl_FragColor.a *= smoothstep( 0., wide * .22, gl_FragCoord.x ) * smoothstep( wide, wide * .78, gl_FragCoord.x );\n#include <tonemapping_fragment>");
+  };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), mat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.001;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // the lit panels, looked at from where she stands
+  const room = new THREE.Scene();
+  const panel = (color: THREE.ColorRepresentation, bright: number, w: number, h: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(bright), side: THREE.DoubleSide }));
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    room.add(m);
+    return m.material;
+  };
+  room.background = new THREE.Color(0x0a0610);
+  panel(0xffe9d6, 9, 7, 7, 3, 9, 9);
+  const sideL = panel(0xffffff, 7, 5, 12, -14, 3, -5);
+  const sideR = panel(0xffffff, 7, 5, 12, 14, 3, -6);
+  panel(0xffd9c0, 1.2, 16, 4, 0, -8, 9);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let seen: THREE.WebGLRenderTarget | null = null;
+  scene.environmentIntensity = 0.55;
+  const c = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
+  return {
+    floor,
+    gel(color) {
+      c.set(color).getHSL(hsl);
+      // (a pale gel still colours her edges; and never so dark there's none)
+      const s = Math.min(1, hsl.s * 1.1 + 0.1);
+      const l = Math.min(0.62, Math.max(0.5, hsl.l));
+      left.color.setHSL(hsl.h, s, l);
+      right.color.setHSL((hsl.h + 0.86) % 1, s, l);
+      sideL.color.copy(left.color).multiplyScalar(7);
+      sideR.color.copy(right.color).multiplyScalar(7);
+      const was = seen;
+      seen = pmrem.fromScene(room, 0.02);
+      scene.environment = seen.texture;
+      was?.dispose();
+    },
+    lift(k) {
+      left.intensity = right.intensity = RIM * (1 + 0.35 * k);
+    },
+    plain() {
+      renderer.shadowMap.enabled = false;
+      key.castShadow = false;
+      floor.visible = false;
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && !Array.isArray(m)) m.needsUpdate = true;
+      });
+    },
+    dispose() {
+      scene.remove(...all, floor);
+      key.shadow.dispose();
+      floor.geometry.dispose();
+      mat.dispose();
+      room.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        (m.material as THREE.Material | undefined)?.dispose();
+      });
+      seen?.dispose();
+      pmrem.dispose();
+    },
+  };
+}
+const RIM = 3.0;

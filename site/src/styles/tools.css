@@ -121,8 +121,10 @@
   font-weight: 600;
 }
 
-/* 心里有数 · MoneyLens's page here (tools/Finance.tsx): the moment before the browser leaves for money.changle.ca */
-.finance-going {
+/* 心里有数 · MoneyLens's page here (tools/Finance.tsx): the moment before the browser leaves for money.changle.ca,
+   and 见山's (tools/Jian.tsx) before it leaves for jian.changle.ca */
+.finance-going,
+.jian-going {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -131,4 +133,8 @@
   color: var(--color-text-2);
   font-size: var(--text-lg);
   text-align: center;
+}
+/* 见山's: a way back that looks like a button */
+.tool-page > a.ui-button {
+  text-decoration: none;
 }

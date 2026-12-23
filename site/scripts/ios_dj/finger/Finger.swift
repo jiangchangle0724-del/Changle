@@ -96,15 +96,33 @@ final class Finger: XCTestCase {
     button("气球").exists ? () : (); picture("23 the end")
   }
 
-  func testSafari() {
+  /// Safari, started: a Mac that's only just up can need more than one go.
+  func start() {
+    for _ in 1...3 {
+      safari.launch()
+      if safari.wait(for: .runningForeground, timeout: 90) { sleep(5); return }
+    }
+  }
+  /// From the home page, where an app on the home screen opens: 入座, then the table's four letters.
+  func sit() {
+    let door = button("入座")
+    guard door.waitForExistence(timeout: 60) else { return }
+    sleep(4); door.tap(); sleep(3); picture("0 入座")
+    let box = page.textFields.matching(NSPredicate(format: "label CONTAINS %@", "桌号")).firstMatch
+    (box.exists ? box : page.textFields.firstMatch).tap(); sleep(2)
+    app.typeText(table.absoluteString.components(separatedBy: "/").last ?? ""); sleep(5); picture("0 the code typed")
+  }
+
+  // (Safari first: after the app from the home screen, on a slow Mac it wouldn't start again)
+  func test1Safari() {
     part = "A"
-    safari.launch(); safari.open(table); night()
+    start(); safari.open(table); night()
   }
 
   /// The same from the home screen: Safari's own 添加到主屏幕, then its icon.
-  func testHomeScreen() {
+  func test2HomeScreen() {
     part = "B"
-    safari.launch(); safari.open(table); sleep(12)
+    start(); safari.open(table); sleep(12)
     func press(_ names: [String], in app: XCUIApplication, _ what: String) -> Bool {
       for n in names {
         for q in [app.buttons, app.cells, app.menuItems, app.staticTexts] {
@@ -130,6 +148,6 @@ final class Finger: XCTestCase {
     icon.tap(); sleep(8); picture("0 opened from the home screen")
     app = webapp
     say("0", "opened from the home screen", webapp.state == .runningForeground ? "running" : "state \(webapp.state.rawValue)", webapp.webViews.firstMatch.exists)
-    night()
+    sit(); night()
   }
 }

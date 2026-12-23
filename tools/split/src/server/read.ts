@@ -15,6 +15,7 @@
 // answers instead of Google (`fakeRead`): there is no key there, and no way out to Google.
 
 import { CATEGORIES, isCategory, type Category } from "../../../../site/src/split/categories";
+import { isKnown, written } from "../../../../site/src/split/currencies";
 
 /**
  * What was read: the total as written (digits, a dot before the cents), its currency if it can be
@@ -50,8 +51,6 @@ export const READS_PER_DAY = 30;
 export const READ_GUESS = 2_000;
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const TIMEOUT = 30_000;
-/** The currencies a ledger can be in (site/src/tools/money.ts). */
-const KNOWN = ["CAD", "CNY", "USD", "HKD", "EUR", "GBP", "JPY", "KRW", "TWD", "SGD", "AUD"];
 /** As much of a shop's name, a place or a way of paying as an expense keeps (site/src/split/ops.ts, DETAIL_MAX). */
 const MERCHANT_MOST = 40;
 // eslint-disable-next-line no-control-regex
@@ -112,7 +111,7 @@ export function readRequest(b64: string, type: string, currency: string, thinkin
 export function itemsRequest(b64: string, type: string, currency: string, thinking: boolean): unknown {
   const words = [
     "This is a photo of a receipt or a bill (or a PDF of one).",
-    `List what was bought, a line each as the receipt prints them: its name, short, as printed (translate nothing), and what that line came to in all (its quantity times its price), written as digits with a dot before the cents, no currency sign and no thousands separators${currency === "JPY" || currency === "KRW" ? " (whole numbers, when the currency has no cents)" : ""}.`,
+    `List what was bought, a line each as the receipt prints them: its name, short, as printed (translate nothing), and what that line came to in all (its quantity times its price), written as digits with a dot before the cents, no currency sign and no thousands separators${written(currency)?.decimals === 0 ? " (whole numbers, when the currency has no cents)" : ""}.`,
     "A discount printed under an item comes off that item. Leave out subtotals, taxes, tips, service charges, totals, payments and change.",
     "Read the total paid too, written the same way.",
     "If it isn't a receipt or a bill, or nothing bought can be read, say receipt false, and nothing else.",
@@ -165,7 +164,7 @@ function asTotal(x: unknown, currency: string): string | null {
   // (money back, written with a minus or in brackets, is no total to pay)
   if (typeof x !== "string" || /[-(]/.test(x)) return null;
   const t = x.replace(/[\s,]/g, "").replace(/^[^\d.]+/, "").replace(/[^\d.]+$/, "");
-  const whole = currency === "JPY" || currency === "KRW";
+  const whole = written(currency)?.decimals === 0;
   if (!(whole ? /^\d{1,10}$/ : /^\d{1,8}(\.\d{1,2})?$/).test(t)) return null;
   const n = Number(t);
   if (!(n > 0)) return null;
@@ -196,7 +195,7 @@ export function readAnswer(answer: unknown, currency: string, now = Date.now()):
   const said = saidIn(answer);
   if (!said || said.receipt !== true) return null;
   const code = typeof said.currency === "string" ? said.currency.trim().toUpperCase() : "";
-  const known = KNOWN.includes(code) ? code : null;
+  const known = isKnown(code) ? code : null;
   const total = asTotal(said.total, known ?? currency);
   if (!total) return null;
   const shop = lineOf(said.merchant);
