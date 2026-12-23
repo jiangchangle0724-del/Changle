@@ -38,7 +38,7 @@ import { keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
 import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, syncLine } from "./lines";
 import { nextPayer } from "./next";
-import { Bar, Face, useRolling } from "./parts";
+import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
@@ -290,10 +290,11 @@ export function LedgerPage({ id }: { id: string }) {
       setSaying(false);
       setEntry({ edit, payer, like, told });
     });
-  // (the sheet up and the cursor in its field within the tap, as 搜索账目 does: an iPhone's keyboard comes for nothing less)
+  // (the sheet up and the cursor in its field within the tap, as 搜索账目 does: an iPhone's keyboard comes for nothing less.
+  // The list behind stays where it was: the sheet comes to the keyboard, nothing has to scroll to the field)
   const openSaying = () => {
     flushSync(() => setSaying(true));
-    sayField.current?.focus();
+    sayField.current?.focus({ preventScroll: true });
   };
   // deleted (from 记一笔, or from its row slid aside): said, with 撤销 to bring it back
   function deleted(goneId: string) {
@@ -828,6 +829,7 @@ export function ExpenseSearch({ field, value, onChange, onDone, lang }: { field:
   done.current = onDone;
   const top = useRef<number | null>(null);
   const searching = !!value.trim();
+  const typing = useKeyboardUp(true);
   const change = (text: string) => {
     if (!!text.trim() !== searching) top.current = field.current?.getBoundingClientRect().top ?? null;
     onChange(text);
@@ -839,7 +841,7 @@ export function ExpenseSearch({ field, value, onChange, onDone, lang }: { field:
     top.current = null;
   }, [searching]);
   return (
-    <label className={searching ? "split-search is-searching" : "split-search"}>
+    <label className={`split-search${searching ? " is-searching" : ""}${typing ? " is-typing" : ""}`}>
       <Search aria-hidden="true" />
       <input
         ref={field}
@@ -919,21 +921,20 @@ export function ExpenseList({
     if (firstExpense) break;
   }
   const today = localDay(Date.now());
-  const landedRow = useRef<HTMLLIElement>(null);
   // (of several, the last: it is on top)
   const last = landed.at(-1);
   useEffect(() => {
     if (!last) return;
-    landedRow.current?.scrollIntoView({ block: "nearest" });
+    const rows = landed.map((id) => document.getElementById(`split-e-${id}`));
+    bringIntoSight(rows);
     const were = from?.current;
     if (from) from.current = null;
     if (were) {
       const { emphasis, out } = timings();
-      const rows = landed.map((id) => document.getElementById(`split-e-${id}`));
       const at = rows.map((row) => row?.getBoundingClientRect());
       rows.forEach((row, i) => row && at[i] && were[i] && change(row, [{ opacity: 1, transform: `translate(${were[i].left - at[i].left}px, ${were[i].top - at[i].top}px)` }, { opacity: 1, transform: "none" }], emphasis, out));
     }
-    if (reduced() || !landedRow.current) onLanded?.();
+    if (reduced() || !rows.at(-1)) onLanded?.();
   }, [last, onLanded]);
   // Editable ledgers have the checklist. Locked ledgers and view links have no actions.
   if (!kept.size) return onOpen ? null : <EmptyState icon={ReceiptText} title={say(lang, "noExpenses")} />;
@@ -954,7 +955,7 @@ export function ExpenseList({
           <ul className="split-rows">
             {spent.map((e) => (
               // the landing is over when the wash of light on the row has faded (split.css): the mark comes off, so the row never lands twice
-              <li key={e.id} id={landed.includes(e.id) ? `split-e-${e.id}` : undefined} ref={e.id === last ? landedRow : undefined} className={landed.includes(e.id) ? "is-landing" : undefined} onAnimationEnd={e.id === last ? (ev) => ev.animationName === "split-lit" && onLanded?.() : undefined}>
+              <li key={e.id} id={landed.includes(e.id) ? `split-e-${e.id}` : undefined} className={landed.includes(e.id) ? "is-landing" : undefined} onAnimationEnd={e.id === last ? (ev) => ev.animationName === "split-lit" && onLanded?.() : undefined}>
                 {e.kind === "transfer" ? (
                   <div className="split-row is-still">
                     <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>

@@ -57,7 +57,7 @@ export function Sheet({
   if (open) keptArt.current = art;
 
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
-  // on it doesn't scroll the page away underneath (ui/screenAnchor)
+  // on it doesn't scroll the page away underneath; on Android it does over the keyboard (ui/screenAnchor)
   useScreenAnchor(back, mounted, false, ".sheet-body");
 
   // a finger drags it down from its top, or from anywhere on it that isn't scrolled down

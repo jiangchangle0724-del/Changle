@@ -87,8 +87,8 @@ async function findGlass() {
 }
 async function touch(what) {
   await what.first().waitFor({ timeout: 30_000 });
-  await what.first().scrollIntoViewIfNeeded();
-  await wait(200);
+  // (what is in sight already is left where it is: the script's own scrolling would be taken for the page's)
+  if (!(await what.first().evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) await what.first().scrollIntoViewIfNeeded(), await wait(200);
   await hand.tap(...onGlass(await at(what)));
 }
 async function drag(what, dx, dy, ms = 350) {
@@ -146,18 +146,22 @@ async function friend() {
   await key("ENTER");
   await wait(1500);
   await touch(button("清空"));
-  await wait(500);
+  await wait(1500);
+  say("3 search, cleared", "the dock", (await record.isVisible()) ? "in the way" : "aside", !(await keyboard()) || !(await record.isVisible()));
   // (the keyboard is up again for it: the phone's back puts it away)
   if (await keyboard()) await key("BACK");
   await wait(1500);
 
   // 一句话: the keyboard comes with the tap, the row it will be stands over the button, and it is recorded from there
   const words = sheet.locator("textarea");
+  const behind = () => page.evaluate(() => Math.round(scrollY));
+  const was = await behind();
   await touch(page.locator(".split-dock-way").nth(1));
   await words.waitFor();
   await wait(2500);
   say("4 a sentence, as it opens", "the keyboard comes with the tap", await keyboard(), await keyboard());
   await look("4 a sentence, as it opens", { "the field": words, "record it": foot });
+  say("4 a sentence, as it opens", "the list behind", `${was} → ${await behind()}`, Math.abs((await behind()) - was) <= 1);
   await type("dinner 186 Mia paid");
   await wait(1500);
   await look("5 a sentence, typed", { "the field": words, "its row": sheet.locator(".split-say-rows"), "record it": foot, "edit it": inSheet("改一改") });
@@ -168,6 +172,12 @@ async function friend() {
   await touch(foot);
   await wait(3500);
   say("7 both recorded", "their rows", await rows.count(), (await rows.count()) === 9);
+  const landed = await page.evaluate(() => {
+    const at = (el) => el.getBoundingClientRect();
+    const [first, second] = document.querySelectorAll("#split-list .split-rows > li");
+    return { from: Math.round(at(first).top), to: Math.round(at(second).bottom), toast: Math.round(at(document.querySelector(".ui-toast")).bottom), dock: Math.round(at(document.querySelector(".split-dock-row")).top) };
+  });
+  say("7 both recorded", "between the toast and the dock", `${landed.from}–${landed.to} in ${landed.toast}–${landed.dock}`, landed.from >= landed.toast && landed.to <= landed.dock);
   say("7 both recorded", "the keyboard", (await keyboard()) ? "still up" : "away", !(await keyboard()));
   await look("7 both recorded", { record, "take it back": button("撤销") });
 
@@ -248,12 +258,14 @@ async function start() {
   say("26 the link copied", "it says so", await inSheet("复制好了").count(), (await inSheet("复制好了").count()) === 1);
   if (!HERE) {
     await touch(inSheet("发给朋友"));
-    await wait(3500);
+    // (the share sheet takes its time to come up on a slow machine, and the phone's back does nothing to it until it is)
+    const front = () => /(\S+)\/\S+/.exec(shell("dumpsys activity activities | grep -m1 -i topResumedActivity"))?.[1] ?? "nothing";
+    for (let i = 0; i < 20 && front().includes("chrome"); i++) await wait(1000);
+    await wait(4000);
     await picture("27 handed to the phone's share sheet");
-    const front = shell("dumpsys activity activities | grep -m1 -i topResumedActivity");
-    say("27 handed to the phone's share sheet", "in front", /(\S+)\/\S+/.exec(front)?.[1] ?? front.slice(0, 80), !front.includes("com.android.chrome"));
-    await key("BACK");
-    await wait(2000);
+    say("27 handed to the phone's share sheet", "in front", front(), !front().includes("chrome"));
+    for (let i = 0; i < 5 && !front().includes("chrome"); i++) await key("BACK"), await wait(3000);
+    say("27 handed to the phone's share sheet", "back to the page", front(), front().includes("chrome"));
   }
   await drag(sheet.locator("h2"), 0, 380);
   await wait(1800);

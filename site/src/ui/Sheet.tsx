@@ -53,7 +53,7 @@ export function Sheet(props: SheetProps) {
     // when it was a finger that opened it: the sheet itself takes it. A field that asked for it keeps it)
     if (document.activeElement?.classList.contains("ui-sheet-handle")) node.focus({ preventScroll: true });
   }, [props.open]);
-  // on an iPhone, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
+  // on an iPhone, and on Android over its keyboard, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
   useScreenAnchor(dialog, props.open, true);
   // it follows the finger: dragged down, thrown away, sprung back (ui/sheetdrag)
   useSheetDrag(true, () => {

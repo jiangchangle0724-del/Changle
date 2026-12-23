@@ -343,12 +343,8 @@ export function KindMark({ kind }: { kind: Category }) {
 }
 
 /**
- * A link that looks like a small quiet Button (ui/Button.tsx): sms: or mailto:, so the phone's own
- * Messages or Mail opens with what it says. A link, not a button, since that is how a phone takes it.
- */
-/**
- * A field in an open sheet, kept in sight as the phone's keyboard comes up. On an iPhone the sheet
- * then stands on the keyboard and grows shorter (ui/screenAnchor), which can leave the field just
+ * A field in an open sheet, kept in sight as the phone's keyboard comes up. The sheet then stands
+ * on the keyboard and grows shorter (ui/screenAnchor), which can leave the field just
  * tapped out of sight in the sheet's own scroll (Steve, 2026-11-27: the phone number on a transfer).
  * Once the screen has settled (its last resize, or a moment without one), the sheet's list scrolls
  * just far enough to show the field with what it is called (its label, or its form); nothing else
@@ -366,7 +362,8 @@ export function keepInSight(field: HTMLElement) {
     // (the screen ends at the keyboard: a sheet that doesn't stand on it goes on behind it)
     const bottom = Math.min(box.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
     const above = r.top - gap - box.top;
-    const by = above < 0 ? above : r.bottom + gap > bottom ? Math.min(r.bottom + gap - bottom, above) : 0;
+    // (where the two don't fit, the field itself: under a table's worth of names, its label can go)
+    const by = Math.max(above < 0 ? above : Math.max(0, Math.min(r.bottom + gap - bottom, above)), field.getBoundingClientRect().bottom + gap - bottom);
     if (by) list.scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
   };
   let timer = window.setTimeout(show, 450);
@@ -382,6 +379,22 @@ export function keepInSight(field: HTMLElement) {
   vv?.addEventListener("resize", soon);
   field.addEventListener("blur", stop);
   window.setTimeout(stop, 1500);
+}
+
+/**
+ * Rows just recorded, brought into sight: between the toast and the dock (the room round a row is its `scroll-margin`,
+ * split.css), and with more of them than fit there, from the top one on. Not `scrollIntoView`: a phone's keyboard is
+ * on its way out just then, and that looks for room in the little it still leaves.
+ */
+export function bringIntoSight(rows: (HTMLElement | null)[]) {
+  const there = rows.filter((row) => row !== null);
+  if (!there.length) return;
+  const spots = there.map((row) => row.getBoundingClientRect());
+  const room = getComputedStyle(there[0]);
+  const over = Math.min(...spots.map((r) => r.top)) - parseFloat(room.scrollMarginTop);
+  const under = Math.max(...spots.map((r) => r.bottom)) + parseFloat(room.scrollMarginBottom) - document.documentElement.clientHeight;
+  const by = over < 0 ? over : Math.max(0, Math.min(under, over));
+  if (by) window.scrollBy(0, by);
 }
 
 /** A keyboard takes at least this much of the screen (a phone's is about half of it). */
@@ -478,6 +491,10 @@ export function FromTo({ ledger, from, to }: { ledger: Ledger; from: string; to:
   );
 }
 
+/**
+ * A link that looks like a small quiet Button (ui/Button.tsx): sms: or mailto:, so the phone's own
+ * Messages or Mail opens with what it says. A link, not a button, since that is how a phone takes it.
+ */
 export function SendLink({ href, icon: Icon, children, onSend }: { href: string; icon: LucideIcon; children: ReactNode; onSend?: () => void }) {
   return (
     <a className="ui-button ui-button-quiet ui-button-sm split-send-link" href={href} onClick={onSend}>

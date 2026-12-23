@@ -255,8 +255,28 @@ const rooms = async (ctx: BrowserContext) => {
     (ws) => ws.onMessage((m) => m === "ping" && ws.send("pong")),
   );
 };
-const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string) => {
-  // (`video`: a folder the phone's screen is recorded into, as a film, until it is closed)
+/**
+ * Anything that reaches past a phone's right edge, for as little as a frame, and isn't cut off there makes an Android
+ * phone draw the whole page smaller to fit it in, and big again once it is gone: 两清's stamp as it came down shook the
+ * page so, and so did an amount pushed right across (a finger on Android, 2026-12-22). Said as an error of the page's,
+ * with what it was, so every part of this check is held to it.
+ */
+const tooWide = `(() => {
+  const said = new Set();
+  const look = () => {
+    requestAnimationFrame(look);
+    const root = document.documentElement;
+    if (!root || root.scrollWidth <= root.clientWidth + 1) return;
+    const cut = (el) => { for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible" && up.getBoundingClientRect().right <= root.clientWidth + 1) return true; return false; };
+    const who = [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > root.clientWidth + 1 && !cut(el)).slice(0, 3).map((el) => el.tagName.toLowerCase() + "." + (el.getAttribute("class") || "").split(" ").join(".")).join(", ");
+    if (said.has(who)) return;
+    said.add(who);
+    console.error("wider than the phone: " + root.scrollWidth + " of " + root.clientWidth + " px, by " + (who || "?"));
+  };
+  requestAnimationFrame(look);
+})()`;
+const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string, says?: string) => {
+  // (`video`: a folder the phone's screen is recorded into, as a film, until it is closed; `says`: the user agent it goes by)
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -266,13 +286,14 @@ const phone = async (width: number, height: number, lang: Lang, motion: "reduce"
     reducedMotion: motion,
     serviceWorkers: "block",
     // (in Safari's engine it says it is an iPhone: what the site does for those alone is walked too)
-    ...(WEBKIT ? { userAgent: devices["iPhone 15 Pro"].userAgent } : {}),
+    ...(WEBKIT || says ? { userAgent: says ?? devices["iPhone 15 Pro"].userAgent } : {}),
     // (TZ_ID=Asia/Tokyo walks it as a phone in Tokyo would: 记一笔 then offers yen)
     ...(process.env.TZ_ID ? { timezoneId: process.env.TZ_ID } : {}),
     // (filmed at the screen's own size: a film is made of the page as CSS draws it, not of the phone's pixels)
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
   });
   await rooms(ctx);
+  await ctx.addInitScript(tooWide);
   if (!local) {
     await ctx.route(API, (route) => route.abort("internetdisconnected"));
     await ctx.routeWebSocket(/\/split\/api\//, (ws) => void ws.close());
@@ -4955,7 +4976,8 @@ async function sentencing() {
  * 一句话 at the ledger's foot (SayIt.tsx, 2026-12-22): over the ledger, ready to type into; the row it will be under the
  * words as they come; recorded from there and taken back; several at once, a line each, held against what the list says
  * they come to; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
- * phone and on a computer; and over a small phone's keyboard the row still in sight.
+ * phone and on a computer; over a small phone's keyboard the row still in sight; and what is recorded lands where it can
+ * be seen, wherever the list was.
  */
 async function sayingIt() {
   if (!local) {
@@ -5101,6 +5123,44 @@ async function sayingIt() {
     await pa.screenshot({ path: join(out, "say-keyboard-zh-375x553.png"), clip: { x: 0, y: 0, width: 375, height: 273 } });
   }
   await a.close();
+
+  // recorded from wherever the list is, the new rows come to rest where they can be seen: under the toast, over the dock.
+  // (a phone's keyboard is still on its way out then: they landed behind the toast on an Android phone, 2026-12-22)
+  const l = await phone(412, 783, "zh", "no-preference");
+  const pl = await open(l, true);
+  await start(pl, "长一点", ["阿甲"]);
+  const said3 = pl.getByRole("dialog").locator("textarea");
+  const record = pl.locator("dialog[open] .ui-sheet-footer .ui-button-primary");
+  await pl.locator(".split-dock-way").nth(1).click();
+  await said3.fill(["早饭 12", "咖啡 9", "缆车票 258", "午饭 64", "租雪板 90", "超市 138", "加油 72", "停车 30", "晚饭 168", "酒店 420", "药 14", "热巧克力 18"].map((x) => `${x} 我 昨天`).join("\n"));
+  await record.click();
+  await closed(pl);
+  await pl.waitForTimeout(1200);
+  const far = (await pl.evaluate("document.documentElement.scrollHeight - innerHeight")) as number;
+  for (const from of [0, Math.round(far / 2), far]) {
+    await pl.evaluate((y) => window.scrollTo(0, y), from);
+    await pl.locator(".split-dock-way").nth(1).click();
+    await said3.fill("奶茶 13 阿甲\n打车 24 我");
+    await pl.waitForTimeout(400);
+    // (what is seen as it is pressed: the part over the keyboard, the page moved down to the field)
+    await pl.evaluate(() => {
+      for (const [k, v] of [["height", 471], ["offsetTop", 312]] as const) Object.defineProperty(window.visualViewport!, k, { configurable: true, value: v });
+    });
+    await record.click();
+    await pl.locator(".ui-toast").waitFor();
+    await closed(pl);
+    await pl.waitForTimeout(900);
+    const at = await pl.evaluate(() => {
+      const on = [...document.querySelectorAll("#split-list .split-rows > li")].filter((li) => /打车|奶茶/.test(li.textContent ?? "")).slice(0, 2).map((li) => li.getBoundingClientRect());
+      return { from: Math.round(on[0].top), to: Math.round(on[1].bottom), toast: Math.round(document.querySelector(".ui-toast")!.getBoundingClientRect().bottom), dock: Math.round(document.querySelector(".split-dock-row")!.getBoundingClientRect().top) };
+    });
+    ok(at.from >= at.toast && at.to <= at.dock, `two recorded with the list ${from} px down: both rows between the toast and the dock (${at.from}–${at.to} in ${at.toast}–${at.dock})`);
+    if (from === far) await pl.screenshot({ path: join(out, "say-landed-zh-412x783.png") });
+    await pl.getByRole("button", { name: t("undo"), exact: true }).click();
+    await pl.locator("#split-list .split-row", { hasText: "打车" }).waitFor({ state: "detached" });
+    await pl.locator(".ui-toast").waitFor({ state: "detached" }).catch(() => undefined);
+  }
+  await l.close();
 
   // on a computer Enter records it, and Shift with it starts the next line
   const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "zh-CN", reducedMotion: "reduce", serviceWorkers: "block" });
@@ -6176,7 +6236,9 @@ async function reminding() {
  * The keyboard over a transfer's fields, as an iPhone has it (Steve, 2026-11-27: the phone number
  * typed out of sight, under 标成已转). The page is told it is an iPhone, so the sheet stands on what
  * the keyboard leaves of the screen (ui/screenAnchor). The keyboard is played as Safari's is: the
- * screen the page is shown in (the visual viewport) made shorter, the page itself not.
+ * screen the page is shown in (the visual viewport) made shorter, the page itself not. And on an
+ * Android phone, whose Chrome plays it the same way: 开账本's sheet on it, its button in sight. And
+ * the dock under a search.
  */
 async function keyboarding() {
   if (!local) {
@@ -6228,9 +6290,9 @@ async function keyboarding() {
   ok(await mark.isVisible(), "a field tapped with no keyboard (a computer): 标成已转 stays");
   await keyboard(336);
   await pa.waitForTimeout(700);
-  const phone = await inSight();
+  const tel = await inSight();
   ok((await mark.count()) === 0 && (await sheet.locator(".ui-sheet-footer").count()) === 0, "the keyboard up for the phone: 标成已转 steps aside, so nothing sits over the field");
-  ok(phone.ok, `and the phone field and its name are in sight above the keyboard (${phone.at})`);
+  ok(tel.ok, `and the phone field and its name are in sight above the keyboard (${tel.at})`);
   await pa.screenshot({ path: join(out, "remind-keyboard-zh-390x664.png"), clip: { x: 0, y: 0, width: 390, height: 664 - 336 } });
   // on to the email with the keyboard still up: still aside, and the email field brought into sight in turn
   await sheet.getByPlaceholder(t("remindEmailHint")).focus();
@@ -6253,6 +6315,96 @@ async function keyboarding() {
   await mark.waitFor();
   ok(await mark.isVisible(), "the keyboard put away: 标成已转 is back");
   await ctx.close();
+
+  // Android: Chrome lays its keyboard over the page and moves the part that is seen to the field, so what a sheet has at
+  // its foot, 开账本, was behind the keyboard (a finger on an Android phone, 2026-12-22). It stands on it now, wherever
+  // that part is; with none up it is at the foot of the page, held there by nothing of ours
+  for (const lang of ["zh", "en"] as const) {
+    const g = await phone(412, 783, "zh", "reduce", undefined, devices["Pixel 7"].userAgent);
+    const pg = await open(g, true);
+    if (lang === "en") {
+      await pg.evaluate(() => {
+        const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+        localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+      });
+      await pg.reload();
+    }
+    await pg.getByRole("button", { name: W.start[lang], exact: true }).click();
+    await pg.locator("dialog[open] .ui-sheet-footer").waitFor();
+    await pg.waitForTimeout(400);
+    /** so much of the page seen, from so far down (Chrome's own numbers, from the emulator); `all`: no keyboard */
+    const seen = (height: number, from: number) =>
+      pg.evaluate(
+        ([height, from]) => {
+          const vv = window.visualViewport!;
+          for (const [k, v] of [["height", height], ["offsetTop", from]] as const) Object.defineProperty(vv, k, { configurable: true, value: v });
+          vv.dispatchEvent(new Event("resize"));
+          vv.dispatchEvent(new Event("scroll"));
+          const d = document.querySelector<HTMLElement>("dialog[open]")!;
+          const [sheet, foot] = [d.getBoundingClientRect(), d.querySelector(".ui-sheet-footer .ui-button-primary")!.getBoundingClientRect()];
+          return { top: Math.round(sheet.top), bottom: Math.round(sheet.bottom), foot: Math.round(foot.bottom), own: d.getAttribute("style") ?? "" };
+        },
+        [height, from] as const,
+      );
+    const before = await seen(783, 0);
+    ok(before.bottom === 783 && !before.own, `Android, ${lang}, no keyboard: 开账本's sheet at the foot of the page (${before.top}–${before.bottom})`);
+    for (const [height, from] of [[735, 0], [423, 0], [423, 176], [423, 360]] as const) {
+      const at = await seen(height, from);
+      ok(at.bottom === from + height && at.foot < from + height && at.top >= from, `a keyboard up, ${height} px seen from ${from}: the sheet on it, whole, its button too (${at.top}–${at.bottom})`);
+    }
+    await seen(423, 0);
+    const box = pg.locator("dialog[open] input");
+    await box.first().focus();
+    await pg.waitForTimeout(500);
+    /** which of these are whole between the ✕ and the button */
+    const whole = (what: string) =>
+      pg.evaluate((what) => {
+        const room = document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(what)].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0 && r.top >= room.top - 0.5 && r.bottom <= room.bottom + 0.5).length;
+      }, what);
+    ok((await whole("dialog[open] .split-start input")) >= 2 && !(await pg.locator(".split-start-world").isVisible()), "over it the picture steps aside, and the name's field and the next one are both in sight");
+    await pg.screenshot({ path: join(out, `keyboard-android-start-${lang}.png`), clip: { x: 0, y: 0, width: 412, height: 423 } });
+    // (a table's worth of names: the box is taller than what is left on a small phone, and what is being typed stays in sight)
+    await nameMe(pg.locator("dialog[open]"), "Steve");
+    await pg.locator("#split-who-else").focus();
+    for (const names of ["阿美，小王，Jason，小李，", "Mia，Dave，Wilhelmina，"]) await pg.locator("#split-who-else").fill(names), await pg.waitForTimeout(700);
+    await seen(330, 0);
+    await pg.locator("#split-who-else").fill("大伟，");
+    await pg.waitForTimeout(700);
+    ok((await whole("#split-who-else")) === 1 && (await whole(".split-party button[type=submit]")) === 1, `and with ${await pg.locator(".split-party li").count()} people in the box, the one being typed is whole over the button`);
+    await pg.screenshot({ path: join(out, `keyboard-android-who-${lang}.png`), clip: { x: 0, y: 0, width: 412, height: 330 } });
+    const after = await seen(783, 0);
+    ok(after.bottom === 783 && !after.own && (await pg.locator(".split-start-world").isVisible()), `and put away: at the foot of the page again, its picture back, nothing left on it (${after.top}–${after.bottom})`);
+    await g.close();
+  }
+
+  // the search on a ledger's page: with the keyboard up the dock steps aside. An iPhone lifts it onto the keyboard, over
+  // what is found and half under Safari's small address bar, which took the first tap on it (a finger there, 2026-12-22)
+  const s = await phone(390, 664, "zh", "reduce", undefined, devices["iPhone 15 Pro"].userAgent);
+  const ps = await open(s, true);
+  await start(ps, "搜一搜", ["阿甲"]);
+  await ps.locator(".split-dock-way").nth(1).click();
+  await ps.locator("dialog[open] textarea").fill(["早饭 12", "咖啡 9", "午饭 64", "超市 138", "加油 72", "停车 30"].join("\n"));
+  await ps.locator("dialog[open] .ui-sheet-footer .ui-button-primary").click();
+  await closed(ps);
+  await openSearch(ps);
+  const dock = ps.locator(".split-dock");
+  const upTo = (up: number) =>
+    ps.evaluate((up) => {
+      const vv = window.visualViewport!;
+      if (up) Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - up });
+      else delete (vv as unknown as Record<string, unknown>).height;
+      vv.dispatchEvent(new Event("resize"));
+    }, up);
+  ok(await dock.isVisible(), "searching with no keyboard on the screen (a computer): the dock stays");
+  await upTo(336);
+  await dock.waitFor({ state: "hidden" });
+  await ps.locator(".split-search input").fill("超市");
+  ok((await dock.isHidden()) && (await ps.locator("#split-list .split-row").count()) === 1, "with a phone's keyboard up it steps aside, while it finds");
+  await upTo(0);
+  await dock.waitFor();
+  ok(await dock.isVisible(), "and is back when the keyboard goes, whether or not the field is still in use");
+  await s.close();
 }
 
 // ---------- sheet: the sheets under a finger ----------

@@ -4,7 +4,7 @@
   margin: 0 auto;
   width: 100%;
   max-width: var(--page-max);
-  /* (--screen-h: the screen's own height, set on an iPhone by ui/screenAnchor: the keyboard takes its share) */
+  /* (--screen-h: the screen's own height, set on a phone by ui/screenAnchor: the keyboard takes its share) */
   max-height: min(calc(100dvh - var(--safe-top) - var(--space-4)), calc(var(--screen-h, 100dvh) - var(--space-4)));
   /* (it takes the focus while its way in still has its foot this far below the screen, and an iPhone scrolled
      the page behind to show that foot: every sheet opened left the page a little further up. In sight enough) */

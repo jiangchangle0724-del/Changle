@@ -73,6 +73,16 @@ final class Finger: XCTestCase {
     sleep(2)
     return up
   }
+  /// Tapped until what it opens is there. (A Mac without a graphics chip can lose a whole page's picture for a quarter of
+  /// a minute, and what is tapped meanwhile: a second tap is then the Mac's doing. A third isn't let pass.)
+  func tap(_ what: XCUIElement, for next: XCUIElement, _ when: String) {
+    var taps = 0
+    repeat {
+      what.tap()
+      taps += 1
+    } while !next.waitForExistence(timeout: 40) && taps < 3
+    say(when, "it opens", next.exists ? "at tap \(taps)" : "not at all", next.exists && taps < 3)
+  }
   /// Tapped, and the phone's keyboard up for it.
   func type(in field: XCUIElement, _ words: String) {
     field.tap()
@@ -88,9 +98,9 @@ final class Finger: XCTestCase {
     try open(URL(string: site)!, until: start)
     look("1 the first page", [("start a ledger", start), ("the example", button("先看看示例")), ("sign in", button("登录找回账本"))])
 
-    start.tap()
     let name = field("账本叫什么"), me = field("你的名字"), others = field("有谁")
-    XCTAssert(name.waitForExistence(timeout: 15))
+    tap(start, for: name, "2 the sheet to start one")
+    XCTAssert(name.exists)
     sleep(2)
     let begin = page.buttons["开账本"].firstMatch
     look("2 the sheet to start one", [("its name", name), ("begin", begin)])
@@ -240,12 +250,17 @@ final class Finger: XCTestCase {
     sleep(2)
     let clear = button("清空")
     if clear.exists { clear.tap(); sleep(2) }
+    // (the field is ready for something else, its keyboard up: the dock isn't in between)
+    say("3 search, cleared", "the dock", record.exists ? "in the way" : "aside", !record.exists || !keys.exists)
+    picture("3 search, cleared")
+    if keys.exists { safari.typeText("\n") }
+    sleep(3)
     look("3 search put away", [("record", record), ("settle", settle)])
 
     // 一句话: the keyboard comes with the tap, the row it will be stands over the button, and it is recorded from there
-    button("一句话").tap()
     let sentence = page.textViews.firstMatch
-    XCTAssert(sentence.waitForExistence(timeout: 15))
+    tap(button("一句话"), for: sentence, "4 a sentence, as it opens")
+    XCTAssert(sentence.exists)
     let spoken = keysUp(60)
     say("4 a sentence, as it opens", "the keyboard comes with the tap", spoken ? "up" : "not up", spoken)
     look("4 a sentence, as it opens", [("the field", sentence)])
