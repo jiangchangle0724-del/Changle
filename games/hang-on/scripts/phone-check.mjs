@@ -387,6 +387,32 @@ try {
   await solo.page.locator('#backBtn').tap();
   check('按了就回到检查点，算摔一次', (await until(() => solo.page.evaluate(() => { const p = hangOn.sim.players[0]; const c = hangOn.sim.level.checkpoints[0]; return !p.dead && p.deaths === 1 && Math.abs(p.body.x - c.x) < 160; }), 5000)) >= 0, JSON.stringify(await solo.page.evaluate(() => { const p = hangOn.sim.players[0]; return [p.dead, p.deaths, Math.round(p.body.x), hangOn.sim.level.checkpoints[0].x]; })));
   check('接着玩：时间又走了', !(await still()));
+  // 一根手指抓着不放，另一根点别的键：手机不给后来那根手指 click，自己补的（ui/second-finger.ts）
+  const two = await solo.ctx.newCDPSession(solo.page);
+  const spot = (sel, id) => solo.page.evaluate(({ sel, id }) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id }; }, { sel, id });
+  const other = async (sel) => {
+    const glove = await spot('#touch .grab.r', 1);
+    const key = await spot(sel, 2);
+    await two.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [glove] });
+    await sleep(200);
+    await two.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [glove, key] });
+    await sleep(60);
+    await two.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [key] });
+    await sleep(300);
+    const held = await solo.page.evaluate(() => hangOn.touch.grab.r);
+    await two.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(200);
+    return held;
+  };
+  const heldA = await other('#emoteBtn');
+  check('一只手抓着，另一根手指点得开表情', heldA && (await solo.page.evaluate(() => !!document.querySelector('.emotes:not([hidden])'))));
+  const heldB = await other('.emotes .emote');
+  check('抓着的时候也发得出表情，点完自己收起来', heldB && (await solo.page.evaluate(() => !!document.querySelector('.emotes[hidden]'))));
+  // 暂停一打开，手柄收起来，手就松了：只看打开没有
+  await other('#pauseBtn');
+  check('抓着的时候也按得了暂停', await solo.page.evaluate(() => !!document.querySelector('#resumeBtn')));
+  if (await solo.page.locator('#resumeBtn').isVisible()) await solo.page.locator('#resumeBtn').tap();
+  await sleep(300);
   await solo.page.evaluate(() => Object.assign(hangOn.touch.aim, { x: 1, y: 0 }));
   check('手边有能抓的：两只手套亮起来', (await until(() => solo.page.evaluate(() => document.querySelectorAll('#touch .grab.can').length === 2), 3000)) >= 0);
   await solo.page.evaluate(() => Object.assign(hangOn.touch.grab, { r: true }));

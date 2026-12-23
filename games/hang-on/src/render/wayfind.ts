@@ -24,7 +24,8 @@ export function nextStop(level: Level, checkpoint: number): (Pt & { goal: boolea
 export class Wayfind {
   private key = '';
   private best = Infinity;
-  private idle = 0;
+  /** 几秒没有更近了。 */
+  idle = 0;
   /** 牌子露出来多少，0 到 1。 */
   alpha = 0;
 

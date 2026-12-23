@@ -30,6 +30,7 @@ import { mountJoin } from '../ui/join';
 import { withShareCard } from '../ui/parts';
 import { openPause } from '../ui/pause';
 import { mountResults, type ResultsModel } from '../ui/results';
+import { secondFinger } from '../ui/second-finger';
 import { mountRotation } from '../ui/rotate';
 import { actionRow, enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/sheet';
@@ -40,6 +41,7 @@ import type { PhoneView } from './view';
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
 // 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
 addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
@@ -586,6 +588,7 @@ function openMenu(): void {
   });
 }
 hud.pause.addEventListener('click', openMenu);
+hud.back.addEventListener('click', () => (backFrames = 12));
 onBack(() => {
   if (!playing()) return false;
   openMenu();
@@ -600,7 +603,7 @@ function showPlay(): void {
     hud.set({ show: false });
     return;
   }
-  if (v) hud.set(v.hud);
+  if (v) hud.set(v.fell && canBack() ? { ...v.hud, back: v.fell } : v.hud);
   else {
     const text = tagText(s);
     hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out } } : {}) });
