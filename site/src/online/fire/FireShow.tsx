@@ -13,7 +13,7 @@ import { useStore } from "../../store";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import { CITY, type Fire } from "./Fireworks";
-import { SAYS } from "./says";
+import { crowdDoes, SAYS } from "./says";
 import { openSky, type Shape, type Sky } from "./sky";
 import { beat, birthday, boom, chord, whistle } from "./sound";
 import "./fire.css";
@@ -256,7 +256,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     setKeeping("busy");
     try {
       const { shareFire } = await import("./firePoster");
-      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, middle, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, year: !!year, words, toy, lang });
+      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, middle, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, year: !!year, words, toy, crowd: crowdDoes(fire.say), lang });
       setKeeping("");
     } catch {
       setKeeping("failed");
@@ -269,7 +269,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const gift = <img className="fire-toy" src={art("hero", toy)} alt="" width={640} height={640} draggable={false} />;
   const stand = (s: SeatView) => (
     <span key={s.id} className={s.id === one?.id ? "is-one" : s.id === middle?.id ? "is-mid" : undefined} data-fire={s.id}>
-      <Sitter seat={s} crown={s.id === room?.host} mood={step === "count" ? "wow" : "cheer"} />
+      <Sitter seat={s} crown={s.id === room?.host} mood={step === "count" ? "wow" : crowdDoes(fire.say)} />
       {s.id === middle?.id && gift}
     </span>
   );
