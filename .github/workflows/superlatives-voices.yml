@@ -1,34 +1,31 @@
 name: superlatives voices
 
-# 最佳称号's host (every title, and what is said between them), recorded with MiniMax voices by
-# site/scripts/superlatives_voices.ts. Run by hand: Actions → superlatives voices → Run workflow, or
-# `gh api -X POST repos/…/actions/workflows/superlatives-voices.yml/dispatches -f ref=<branch> -f 'inputs[what]=missing'`.
-# It spends Steve's MiniMax balance (about US$1 for everything, a cent or two for a few new titles), so ask him
-# first, and it needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The recordings come back
-# as the run's artifact: unpack it over site/public/sounds/superlatives, look at what
-# `npx tsx scripts/superlatives_voices.ts --list` still misses, and commit them.
+# 戏精大赏's narrator, recorded with MiniMax voices by site/scripts/drama_voices.ts. Run by hand: Actions →
+# drama voices → Run workflow, or
+# `gh api -X POST repos/…/actions/workflows/drama-voices.yml/dispatches -f ref=<branch> -f 'inputs[what]=missing'`.
+# It spends Steve's MiniMax balance (about US$11 for everything, a cent or so for a new scene), so ask him
+# first, and it needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The recordings come back as
+# they were made, in the run's artifact: unpack it into site/voices-raw and run scripts/drama_voice.py, which
+# makes the game's files of them.
 
 on:
   workflow_dispatch:
     inputs:
       what:
-        description: missing records the lines without a recording, all every line again, try a few lines in each voice on the short list
+        description: missing records the files that don't say today's words, all everything again
         type: choice
         default: missing
-        options: [missing, all, try]
+        options: [missing, all]
       only:
         description: which language
         type: choice
         default: both
         options: [both, zh, en]
-      names:
-        description: only these recordings, again (names from --list, with commas)
+      files:
+        description: only these files (show, gala, a scene's id, classic-<id>; with commas)
         default: ""
-      zh_voice:
-        description: the Mandarin voice id (empty is the one in the script)
-        default: ""
-      en_voice:
-        description: the English voice id (empty is the one in the script)
+      clips:
+        description: only these lines (<file>--<line>; with commas)
         default: ""
 
 permissions:
@@ -37,7 +34,7 @@ permissions:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: site
@@ -49,30 +46,25 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Record
         env:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
           WHAT: ${{ inputs.what }}
           ONLY: ${{ inputs.only }}
-          NAMES: ${{ inputs.names }}
-          ZH_VOICE: ${{ inputs.zh_voice }}
-          EN_VOICE: ${{ inputs.en_voice }}
+          FILES: ${{ inputs.files }}
+          CLIPS: ${{ inputs.clips }}
         run: |
           args=()
-          case "$WHAT" in try) args+=(--try) ;; all) args+=(--all) ;; esac
+          [ "$WHAT" = all ] && args+=(--all)
           case "$ONLY" in zh | en) args+=(--only "$ONLY") ;; esac
-          [ -n "$NAMES" ] && args+=(--names "$NAMES")
-          [ -n "$ZH_VOICE" ] && args+=(--zh-voice "$ZH_VOICE")
-          [ -n "$EN_VOICE" ] && args+=(--en-voice "$EN_VOICE")
-          npx tsx scripts/superlatives_voices.ts "${args[@]}"
+          [ -n "$FILES" ] && args+=(--files "$FILES")
+          [ -n "$CLIPS" ] && args+=(--clips "$CLIPS")
+          npx tsx scripts/drama_voices.ts "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: superlatives-voices
-          path: |
-            site/public/sounds/superlatives
-            site/voices-try
+          name: drama-voices
+          path: site/voices-raw
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
