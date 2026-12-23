@@ -35,7 +35,7 @@ function Scene() {
   /** the wish somebody drew, as a card from everyone here */
   const card = useCallback(async (n: number) => handOut(await (await import("./cnyPoster")).makePoster(lang, players, n), { lang }), [lang, players]);
   return (
-    <CnyStreet crew={crew} grand={year.happy && year.left > -180} hold={!year.happy && year.left <= 10} onCard={card}>
+    <CnyStreet crew={crew} grand={year.happy && year.left > -180} soon={!year.happy && year.left === 1} hold={!year.happy && year.left <= 10} onCard={card}>
       <GameHeader title={cny.title} lang={lang} onBack={back} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
       <CnyClock {...year} />
     </CnyStreet>
