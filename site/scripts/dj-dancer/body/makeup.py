@@ -25,21 +25,21 @@ for q,sg in enumerate((1,-1)):
 row=np.arange(N_,dtype=np.float32)[:,None]+np.where((ax>.8)&(ax<6.4)&(y>4.6)&(y<7.2)&(z>4),(src_y-y)/gy,0).astype(np.float32); col=np.broadcast_to(np.arange(N_,dtype=np.float32)[None],row.shape).copy(); im=cv2.remap(im,col,np.clip(row,0,N_-1).astype(np.float32),cv2.INTER_CUBIC)
 # (both alike: the one the map is cleaner at, mirrored)
 fk=np.where((x<0)&(ax<6.35)&(ax>.75)&(y>4.95)&(y<6.75)&(z>4),1.,0) if BEST>0 else np.where((x>0)&(ax<6.35)&(ax>.75)&(y>4.95)&(y<6.75)&(z>4),1.,0); fk=g(cv2.erode(fk.astype(np.float32),np.ones((25,25),np.uint8)),9.)[...,None]; im=im*(1-fk)+im[:,::-1]*fk
-L_=cv2.cvtColor(np.clip(im,0,1),cv2.COLOR_RGB2LAB)[...,0]; dark=np.where(zone,np.clip(base-L_-5,0,60),0); im=im+g(dark/60.,1.0)[...,None]*np.array([.135,.085,.060],np.float32)*.8
+L_=cv2.cvtColor(np.clip(im,0,1),cv2.COLOR_RGB2LAB)[...,0]; dark=np.where(zone,np.clip(base-L_-5,0,60),0); im=im+g(dark/60.,1.0)[...,None]*np.array([.175,.118,.088],np.float32)     # (a softer, lighter brown)
 # colour on the lid and up into the socket, warm, more to the outside
-lid=g(up*sm(lv,1.,3.)*(1-sm(lv,8.5,15.))*(.55+.45*out_),7.); im=lay(im,lid*.34,[.93,.70,.64],'mul')
-crease=g(up*np.exp(-((lv-10.5)/2.6)**2)*(.35+.65*out_),7.); im=lay(im,crease*.34,[.72,.50,.44],'mul')
+lid=g(up*sm(lv,1.,3.)*(1-sm(lv,8.5,15.))*(.55+.45*out_),7.); im=lay(im,lid*.12,[.95,.76,.70],'mul')
+crease=g(up*np.exp(-((lv-10.5)/2.6)**2)*(.35+.65*out_),7.); im=lay(im,crease*.20,[.74,.54,.48],'mul')
 # a little light at the middle of the lid and the inner corner
 shine=g(up*np.exp(-((lv-5.5)/2.)**2)*np.exp(-((ax-3.15)/.75)**2),6.); im=im+shine[...,None]*np.array([.10,.075,.065],np.float32)
 inn=g(near*np.exp(-((ax-1.75)/.30)**2-((y-3.25)/.32)**2),5.); im=im+inn[...,None]*np.array([.10,.08,.07],np.float32)
 # the line: thicker outwards, and the wing beyond the corner
-line=g(up*(1-sm(lv,1.0+1.1*out_,1.9+1.7*out_)),1.4); im=lay(im,line*.90,[.075,.045,.040])
-cx,cy=4.83,3.72; t=((ax-cx)*.90+(y-cy)*.44); s_=-(ax-cx)*.44+(y-cy)*.90; wing=g(((t>-.45)&(t<.26)&(np.abs(s_-.0)<.060*(1-np.clip(t/.26,0,1)))&(z>3)),2.0); im=lay(im,wing*.75,[.10,.06,.055])
-low=g(lo*(1-sm(lv,.8,2.2))*sm(out_,.25,.9),2.0); im=lay(im,low*.34,[.34,.21,.19])
+line=g(up*(1-sm(lv,1.0+1.1*out_,1.9+1.7*out_)),1.4); im=lay(im,line*.72,[.085,.052,.046])
+cx,cy=4.83,3.72; t=((ax-cx)*.90+(y-cy)*.44); s_=-(ax-cx)*.44+(y-cy)*.90; wing=g(((t>-.45)&(t<.26)&(np.abs(s_-.0)<.060*(1-np.clip(t/.26,0,1)))&(z>3)),2.0); im=lay(im,wing*.30,[.12,.075,.068])
+low=g(lo*(1-sm(lv,.8,2.2))*sm(out_,.25,.9),2.0); im=lay(im,low*.22,[.40,.26,.23])
 # the small roll under each eye: a line of light, a faint shade below it
 roll=g(lo*np.exp(-((lv-3.4)/1.7)**2)*np.exp(-((ax-3.05)/1.05)**2),4.); im=im+roll[...,None]*np.array([.075,.066,.060],np.float32); und=g(lo*np.exp(-((lv-7.6)/1.5)**2)*np.exp(-((ax-3.05)/.95)**2),4.); im=lay(im,und*.12,[.80,.62,.58],'mul')
 # her cheeks
-bl=np.exp(-(((ax-5.35)*.80+(y-1.2)*-.42)/1.75)**2-(((ax-5.35)*.42+(y-1.2)*.80)/1.05)**2)*(z>1.5); im=lay(im,g(bl,22.)*.13,[1.0,.74,.74],'mul')
+bl=np.exp(-(((ax-5.35)*.80+(y-1.2)*-.42)/1.75)**2-(((ax-5.35)*.42+(y-1.2)*.80)/1.05)**2)*(z>1.5); im=lay(im,g(bl,22.)*.05,[1.0,.76,.76],'mul')
 # her lips: rose, deeper inside
 inside=np.exp(-((y+3.55)/.42)**2); lp=g(lipm,2.2); lab=cv2.cvtColor(np.clip(im,0,1),cv2.COLOR_RGB2LAB); lab[...,1]+=lp*(5.+5*inside); lab[...,2]+=lp*1.0; lab[...,0]+=lp*(3.0-4.5*inside); im=cv2.cvtColor(lab,cv2.COLOR_LAB2RGB)
 gap=sm(y,10.55,11.0)*(1-sm(np.abs(x-1.2),1.2,2.4))*(im.mean(2)>.30); im=lay(im,g(gap,9.)*.35,[.42,.29,.23]); print('hairline at',y[(np.abs(x-1.6)<.15)&(im.mean(2)<.25)&(z>4)&(y>7)].min() if ((np.abs(x-1.6)<.15)&(im.mean(2)<.25)&(z>4)&(y>7)).any() else None)

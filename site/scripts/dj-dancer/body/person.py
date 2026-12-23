@@ -50,7 +50,7 @@ def off_her(h,ch):
         r2=min(r,float(d.min())-.007); print(k,r,'→',round(r2,3))
         if r2>.018: out[k]=dict(bone=bone,a=[round(float(x),4) for x in a],r=round(r2,4),**({} if b is None else dict(b=[round(float(x),4) for x in b])))
     return out
-TONE=np.array([.62,.43,.34])
+TONE=np.array([.70,.465,.38])
 def chains(h,p,info,I,K=16,J=6):
     """locks gathered into chains by where they hang round her: each chain a line down the middle of its locks"""
     # which verts belong to one card: joined by triangles

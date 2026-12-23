@@ -6,7 +6,7 @@ def photo_outline(img,step=3):
     H,W=img.shape[:2]
     # the backdrop's own colour, from the picture's edge pixels, smooth over the picture
     g=np.abs(lab[...,1]-128)+np.abs(lab[...,2]-128)
-    bg=(g<7)&(lab[...,0]>95)&(lab[...,0]<160)
+    L0=np.median(np.concatenate([lab[10:90,10:90,0].ravel(),lab[10:90,-90:-10,0].ravel()])); bg=(g<7)&(np.abs(lab[...,0]-L0)<36)
     bg=cv2.morphologyEx(bg.astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,5),np.uint8))
     n,lb,st,_=cv2.connectedComponentsWithStats(bg); keep=[i for i in range(1,n) if st[i,4]>4000]
     bg=np.isin(lb,keep); m=(~bg).astype(np.uint8); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8))

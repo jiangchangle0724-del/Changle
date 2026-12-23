@@ -235,7 +235,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   };
   for (const [name, p] of Object.entries(me.fig.parts)) {
     if (name === "hair") {
-      const tone = new THREE.Vector3(0.0112, 0.0072, 0.006);
+      const tone = new THREE.Vector3(0.05, 0.0255, 0.016);
       for (const pass of [0, 1] as const) {
         const mat = hairStuff(me.maps, pass, tone);
         own.push(mat);

@@ -71,12 +71,16 @@ class Wear:
         n=normals(q,t); nn=(n[t[ti]]*bc[...,None]).sum(1); ins=((c-h.v[i])*nn).sum(1)>-deep; ok=(far<.07)&(ed>edge)&ins&((h.n[i]*nn).sum(1)>-.2); s.hide[i[ok]]=True
     # ---- her skin where it shows
     def skin(s,keep_above=None):
-        h=s.h; lv=(h.v[:,1]-HO[1])/HS; t=h.t; neck=(np.abs(h.v[t][:,:,0])<.10).all(1); ok=h.on[t].all(1)&~((lv[t]>-11.4).all(1)&neck)&~(h.w('Head')[t]>.5).any(1)&~s.hide[t].all(1); T=t[ok]; s.check(T); u,i=np.unique(T,return_inverse=True); w=s.split(h.v[u],h.A[u][:,s.B])
+        h=s.h; lv=(h.v[:,1]-HO[1])/HS; t=h.t; neck=s.necked(lv); ok=h.on[t].all(1)&~neck[t].any(1)&~(h.w('Head')[t]>.5).any(1)&~s.hide[t].all(1); T=t[ok]; s.check(T); u,i=np.unique(T,return_inverse=True); w=s.split(h.v[u],h.A[u][:,s.B])
         # at a garment's edge her skin goes as the cloth does, so neither comes through the other
         low=np.zeros(len(u))
         for name,(p,t,cw) in s.solid.items():
             if name in ('dress','top','jacket','collar','shorts','bootL','bootR'): c,_,ti,b=closest(h.v[u],p,t,k=10); d=np.linalg.norm(h.v[u]-c,axis=1); k=(1-ss(d,.006,.040))[:,None]; w=w*(1-k)+(cw[t[ti]]*b[...,None]).sum(1)*k; low=np.maximum(low,1-ss(d,.010,.030))
         ao=np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)); si,sw=s.top4(w); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u],low=low); s.body=(u,i.reshape(-1,3)); return u
+    def necked(s,lv):
+        """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
+        from head import head
+        h=s.h; H=head(h.v,h.t,h.n); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(Y[T[ti]]*b).sum(1)<11.1; return out
     def check(s,T):
         """nothing of her that clothes always cover may be in a file: the outfit isn't written"""
         h=s.h; c=h.v[T].mean(1); br=h.on&(h.w('Spine2','Spine1')>.5); bad=np.zeros(len(T),bool); s.meta['cover']=[]
