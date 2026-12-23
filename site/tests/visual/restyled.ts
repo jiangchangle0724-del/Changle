@@ -34,9 +34,15 @@ export async function restyled(page: Page): Promise<string[]> {
         }
       }
     };
+    // (less than half a pixel is words measured again, not a rule: the EN on a game's card, 16px and then 16.375px, failed two runs in five)
+    const px = /^-?[\d.]+px$/;
+    const same = (a: string, b: string) => {
+      const [x, y] = [a.split(' '), b.split(' ')];
+      return a === b || (x.length === y.length && x.every((v, n) => v === y[n] || (px.test(v) && px.test(y[n]) && Math.abs(parseFloat(v) - parseFloat(y[n])) < 0.5)));
+    };
     const said = new Set<string>();
     all.forEach((e, i) => {
-      const keys = KEYS.filter((_, k) => before[i][k] !== after[i][k]);
+      const keys = KEYS.filter((_, k) => !same(before[i][k], after[i][k]));
       if (!keys.length) return;
       for (const sheet of more) {
         const by = matches(e, sheet.cssRules);
