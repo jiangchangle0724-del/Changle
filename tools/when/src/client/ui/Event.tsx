@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, callDeadline, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, slotOver, slotsOf, startWindow, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
+import { activityOf, callDeadline, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
@@ -196,9 +196,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   }, [state === undefined]);
   // what this phone has seen of it: the first page says what's new since
   useEffect(() => {
-    // (a call's day as it is here)
-    const set = state?.settled;
-    if (state) looked(code, state.people.length, set ? readerOf(state, zone, lang).dayOf(set.day, set.part, set.from) : undefined);
+    if (state) looked(code, state.people.length, setDay(state));
   }, [state?.people.length, state?.settled?.day]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);

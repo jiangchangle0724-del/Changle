@@ -2,8 +2,8 @@
 // days and hours they have there, and set for everyone. The phones are in different time zones; what
 // the server keeps is the same for all of them.
 import { expect, test, type Page } from "@playwright/test";
-import { addDays, awakeHours, instant, wallAt, weekday, weekdayLabel, type Day } from "../../src/engine";
-import { act, catchCopies, closePhones, copied, day, done, fits, hero, KEY, newKey, on, open, phone, said, savedAs, sheet, sit, slot, stateOf, thumbs, type Plan } from "./helpers";
+import { addDays, awakeHours, dateLabel, instant, wallAt, weekday, weekdayLabel, type Day } from "../../src/engine";
+import { act, catchCopies, closePhones, copied, day, done, fits, hero, on, open, phone, plan, said, savedAs, sheet, sit, slot, stateOf, thumbs } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -19,17 +19,8 @@ const days: Day[] = (() => {
 })();
 const SAT = days[3];
 
-/** A call with its cities, made the way the home page makes one. */
-async function call(request: Parameters<typeof act>[0], places: string[], people: Record<string, ReturnType<typeof on>> = {}): Promise<Plan> {
-  const host = newKey();
-  const made = await (await request.post("/when/api/events", { headers: { [KEY]: host }, data: { title: "视频聊天", days, grain: "periods", places } })).json();
-  const keys: Record<string, string> = {};
-  for (const [name, answers] of Object.entries(people)) {
-    keys[name] = name === "Steve" ? host : newKey();
-    expect((await request.post(`/when/api/e/${made.code}/me`, { headers: { [KEY]: keys[name] }, data: { name, answers } })).ok()).toBe(true);
-  }
-  return { code: made.code, url: `/when/${made.code}`, adminCode: made.adminCode, days, host, keys };
-}
+/** A call with its cities, made the way the home page makes one; Steve is its host. */
+const call = (request: Parameters<typeof act>[0], places: string[], people: Record<string, ReturnType<typeof on>> = {}) => plan(request, "视频聊天", { days, places, people, host: "Steve" });
 const rows = (page: Page) => page.locator(".grid-fill .grid-part b").allInnerTexts();
 /** The days across the top, by their dates. */
 const across = (page: Page) => page.locator(".grid-fill .grid-day").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.head));
@@ -138,6 +129,23 @@ test("set, everyone has a ticket in their own time, with the others' under it; t
   await sheet(steve).getByRole("button", { name: "复制，发到群里" }).click();
   await expect.poll(() => copied(steve)).toMatch(new RegExp(`${weekdayLabel(SAT, "zh")} 19:00（温哥华时间）[^]*\\n中国：.*周日 10:00\\n多伦多：.*\\nhttp`));
   await thumbs(mum);
+  await fits(mum);
+  // and each phone's list of gatherings has it under its own day, however often the page looks again
+  await mum.reload();
+  await expect(mum.locator(".ticket-num")).toHaveText(String(Number(addDays(SAT, 1).slice(8))));
+  await mum.goto("/when/");
+  await expect(mum.locator(".mine a").first()).toHaveText(`视频聊天定了 ${dateLabel(addDays(SAT, 1), "zh")}`);
+  await steve.goto("/when/");
+  await expect(steve.locator(".mine a").first()).toHaveText(`视频聊天定了 ${dateLabel(SAT, "zh")}`);
+});
+
+test("on a small phone it still says how many have answered, and until when", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china"], { Steve: on(days, "eve:3") });
+  await act(request, p, { do: "edit", deadline: instant(days[0], 12) });
+  const mum = await open(browser, p, undefined, { ...CHINA, viewport: { width: 375, height: 553 } });
+  await expect(mum.locator(".whose")).toHaveText("都是中国时间");
+  await expect(mum.locator(".ask .meta")).toContainText("1 个人填好了");
+  await expect(mum.locator(".ask .meta")).toContainText("前填好");
   await fits(mum);
 });
 

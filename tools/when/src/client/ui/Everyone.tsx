@@ -274,12 +274,13 @@ function Elsewhere({ at }: { at: readonly { name: string; when: string }[] }) {
   const some = at.slice(0, 2);
   return (
     <p class="hero-there">
-      {some.map(({ name, when }) => (
+      {some.map(({ name, when }, i) => (
         <span key={name}>
           <b>{name}</b> {when}
+          {/* (never on a line of its own) */}
+          {i === some.length - 1 && at.length > some.length && " …"}
         </span>
       ))}
-      {at.length > some.length && <span>…</span>}
     </p>
   );
 }

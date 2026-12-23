@@ -121,6 +121,7 @@
   min-height: 28px;
   font-size: var(--text-sm);
   font-weight: 700;
+  text-align: start;
 }
 .whose::before {
   content: "";

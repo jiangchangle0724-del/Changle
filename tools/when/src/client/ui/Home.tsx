@@ -5,7 +5,7 @@
 import { ChevronDown, Globe, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, CALL_ACTIVITIES, callDays, CITY_BY_ID, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, readerOf, readerZone, vancouverDay } from "../../engine";
+import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, CALL_ACTIVITIES, callDays, CITY_BY_ID, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, setDay, vancouverDay } from "../../engine";
 import type { Activity, Day, DayPick, EventState, Grain, Lang } from "../../engine";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
 import { tap } from "../carry";
@@ -73,9 +73,7 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
 }
 /** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
 function standing(r: Recent, state: EventState | undefined, lang: Lang): { text: string; news: boolean } {
-  const set = state?.settled;
-  // (a call's day as it is here: what was kept already is)
-  const settled = !state ? r.settled : set && state.places ? readerOf(state, readerZone(state.places, state.days), lang).dayOf(set.day, set.part, set.from) : set?.day;
+  const settled = state ? setDay(state) : r.settled;
   if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
   const n = state?.people.length ?? 0;
   if (!state || n < 2) return { text: t(r.mine ? "recentMine" : "recentAsked"), news: false };

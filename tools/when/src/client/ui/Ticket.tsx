@@ -171,7 +171,8 @@ export function Ticket({
                   {hours}
                 </Hours>
               )}
-              {say.call && <small>{say.whose}</small>}
+              {/* (where it takes two lines, the second is 时间) */}
+              {say.call && <small>{say.whose.replace(/(?=时间$)/, "\u200b")}</small>}
             </span>
           </p>
           {long && (

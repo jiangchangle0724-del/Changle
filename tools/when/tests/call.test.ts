@@ -28,6 +28,7 @@ import {
   resultText,
   resultWords,
   rollText,
+  setDay,
   slotsOf,
   tally,
   toIcs,
@@ -175,6 +176,15 @@ test("a time as each of them reads it", () => {
   assert.deepEqual(steve.row("eve", [1080, 1260]), { name: "6–\u200b9", under: "Eve" });
   // Montreal keeps Toronto's time: one line for both
   assert.deepEqual(readerOf({ ...call, places: ["vancouver", "toronto", "montreal"] }, "America/Vancouver", "zh").elsewhere(SAT, "eve", 1140), [{ name: "多伦多、蒙特利尔", when: "周六 21:00" }]);
+});
+
+test("the day it is set for, in the list of gatherings on each phone", () => {
+  const call = { ...callOf(["vancouver", "china"]), settled: { day: SAT, part: "eve" as const, at: 0 } };
+  assert.equal(setDay(call, "Asia/Shanghai"), "2026-12-27");
+  assert.equal(setDay(call, "America/Vancouver"), SAT);
+  assert.equal(setDay({ ...call, settled: { ...call.settled, part: "morning" } }, "Asia/Shanghai"), SAT, "their evening is still Saturday");
+  assert.equal(setDay({ ...call, places: undefined, hours: undefined }, "Asia/Shanghai"), SAT, "people who meet go by the day here");
+  assert.equal(setDay({ ...call, settled: null }, "Asia/Shanghai"), undefined);
 });
 
 test("a gathering where people meet is in Vancouver's time, wherever it is read", () => {

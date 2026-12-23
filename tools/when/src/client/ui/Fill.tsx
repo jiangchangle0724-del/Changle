@@ -222,18 +222,15 @@ export function Fill({
                 .map((words, i) => (i ? [<b key="name">{g.proxy!.name}</b>, words] : words))
             : t("askWhen")}
         </h2>
-        {say.call ? (
+        {say.call && (
           // whose days and hours these are; a tap reads them by another place's clock
           <button type="button" class="whose" onClick={onClock}>
             <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
             {t("whoseTime", { time: say.whose })}
             <ChevronDown size={16} strokeWidth={2.6} aria-hidden="true" focusable="false" />
           </button>
-        ) : tight ? (
-          meta
-        ) : (
-          <p>{t("askHow")}</p>
         )}
+        {tight ? meta : !say.call && <p>{t("askHow")}</p>}
         {g.me && !g.proxy ? <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} /> : tight && see}
       </div>
 

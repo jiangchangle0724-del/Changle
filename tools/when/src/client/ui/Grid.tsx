@@ -58,8 +58,9 @@ function Frame({ lay, say, today, class: name, dayAs, partAs, cell, children, bo
     if (g > 0) tracks.push("var(--grid-week)");
     for (const _ of group) columns.push(tracks.push("minmax(0, 1fr)"));
   });
+  const minutes = bands.some(({ rows }) => rows.some(({ hours }) => hours?.some((m) => m % 60 > 0)));
   return (
-    <div ref={box} class={`grid ${name}`} data-cols={columns.length} data-bands={bands.length > 1 ? "" : undefined} data-call={say.call ? "" : undefined} {...rest}>
+    <div ref={box} class={`grid ${name}`} data-cols={columns.length} data-bands={bands.length > 1 ? "" : undefined} data-call={say.call ? (minutes ? "minutes" : "") : undefined} {...rest}>
       {bands.map(({ block, rows }, b) => {
         const cols = columnsOf(block);
         const asked = cols.filter((day): day is Day => day !== null);

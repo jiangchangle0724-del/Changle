@@ -104,6 +104,12 @@ export function slotThere(tz: string, { grain, hours }: Pick<EventState, "grain"
   return from !== undefined && to === undefined ? thereAt(tz, day, from) : thereAt(tz, day, from ?? range[0], to ?? range[1]);
 }
 
+/** The day it is set for, as it is here: what this phone's list of gatherings says. */
+export const setDay = (state: Pick<EventState, "days" | "grain" | "hours" | "places" | "settled">, own: string = phoneZone()): Day | undefined => {
+  const { settled: set, places } = state;
+  return set && places ? slotThere(readerZone(places, state.days, own), state, set.day, set.part, set.from).day : set?.day;
+};
+
 /** "9–14 点", "9:30–14:00"; "9 am–2 pm". A time that only starts: "10:00", "10 am". */
 export function hoursSaid({ from, to }: Pick<There, "from" | "to">, lang: Lang): string {
   if (to === undefined) return clock(from, lang);

@@ -25,7 +25,7 @@ async function uncrowded(page: Page) {
       if (is.width > room.width + 1.5) out.push(`${words.className || words.tagName} "${words.textContent}": ${Math.round(is.width)} > ${Math.round(room.width)}`);
     }
     // what's written on the ticket stays on it, the huge date too
-    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-who > span, .starts-q")) {
+    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-card .places li > *, .ticket-who > span, .starts-q")) {
       const range = document.createRange();
       range.selectNodeContents(words);
       const [is, card] = [range.getBoundingClientRect(), words.closest(".ticket-card")!.getBoundingClientRect()];
@@ -118,6 +118,47 @@ for (const viewport of [
         await expect(sheet(late).locator(".slot-mine")).toBeVisible();
         await look(late);
       });
+
+// A call between places has the most to say: hours to the quarter and a new day halfway down beside
+// the grid, whose clock it is over it, and every place's own time on the ticket.
+const PLACES = ["vancouver", "sanfrancisco", "mexicocity", "saopaulo", "toronto", "halifax", "winnipeg"];
+for (const locale of ["zh-CN", "en-CA"])
+  for (const text of ["100%", "150%"])
+    test(`a call between seven places, on a small phone in Nepal, ${locale.slice(0, 2)}, text at ${text}: every screen fits`, async ({ browser, request }) => {
+      test.slow();
+      const zh = locale === "zh-CN";
+      const options = { viewport: { width: 320, height: 568 }, locale, timezoneId: "Asia/Kathmandu" };
+      const p = await plan(request, TITLE, { days: ahead(6), places: PLACES, people: everyone, host: NAMES[0] });
+      const guest = await phoneOf(browser, p, undefined, options, text);
+      await look(guest);
+      await guest.locator(".grid-fill .cell").nth(8).click();
+      await guest.locator(".foot-link").click();
+      await look(guest);
+      await closeSheet(guest);
+      await guest.locator(".whose").click();
+      await look(guest);
+      await guest.context().close();
+      const host = await phoneOf(browser, p, "host", options, text);
+      await look(host);
+      for (const open of [
+        () => host.getByRole("button", { name: zh ? "管理" : "Manage", exact: true }).click(),
+        () => host.locator(".person").nth(2).click(),
+        () => host.locator(".grid-all .cell[data-best]").click(),
+      ]) {
+        await open();
+        await expect(sheet(host)).toBeVisible();
+        await look(host);
+        await closeSheet(host);
+      }
+      await act(request, p, { do: "settle", slot: `${days[1]}:afternoon`, from: 870, to: 1050 });
+      await expect(host.locator(".ticket")).toBeVisible();
+      // (Toronto and Winnipeg's winters read the same, so they share a line)
+      await expect(host.locator(".places li")).toHaveCount(PLACES.length - 1);
+      await look(host);
+      await act(request, p, { do: "starts", times: [870, 885, 900, 930] });
+      await expect(host.locator(".starts-times button")).toHaveCount(4);
+      await look(host);
+    });
 
 for (const locale of ["zh-CN", "en-CA"])
   test(`the home page fits every size, ${locale.slice(0, 2)}`, async ({ browser }) => {
