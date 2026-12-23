@@ -43,5 +43,8 @@ export function dishAtFront(id: string) {
   kept = "";
 }
 
+/** A card opened by its address: the table under it is turned to that game, so closing the card leaves it in front. */
+export const turnTo = (id: string) => void (kept = id);
+
 /** The game that was at the front when the bar took us elsewhere: the table comes back as it was. (After a game it serves the next one instead.) */
 export const dishLeft = () => kept;

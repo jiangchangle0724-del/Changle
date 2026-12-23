@@ -1,5 +1,4 @@
 import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
-import { lazy, Suspense } from "react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
@@ -10,6 +9,7 @@ import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
+import { RuleStrip } from "../games/rules/RuleStrip";
 import { usePenaltyText, useStore } from "../store";
 import { quickSeats, type ModeProps } from "./GameSheet";
 
@@ -26,11 +26,6 @@ const words = {
   soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去许愿罐说一声。", en: "This one is being built and lands soon. Want it sooner? Say so in the wish jar." },
 } as const;
 
-// the pictures and their icons load on their own, so the home page's first download doesn't list them
-const RuleStrip = lazy(() => import("../games/rules/RuleStrip").then((m) => ({ default: m.RuleStrip })));
-/** the strip's height while it downloads: stage, caption and step buttons */
-const waiting = { minHeight: "calc(3 * var(--space-12) + 2 * var(--space-6) + var(--tap-crowded) + var(--space-6))" };
-
 type Props = ModeProps & { game: GameMeta; primeAudio: () => void; tvHelp: boolean; toggleHelp: () => void };
 
 /** The rules (three pictures where the game has them, its lines otherwise), then the ways to play. */
@@ -43,9 +38,7 @@ export default function GameModes(props: Props) {
   return (
     <>
       {frames ? (
-        <Suspense fallback={<div style={waiting} />}>
-          <RuleStrip id={g.id} frames={frames} gel={g.gel} />
-        </Suspense>
+        <RuleStrip id={g.id} frames={frames} gel={g.gel} />
       ) : (
         <p className="game-card-how">{tr((custom && HOW[g.id].custom) || HOW[g.id].how)}</p>
       )}
@@ -54,7 +47,8 @@ export default function GameModes(props: Props) {
   );
 }
 
-function Modes({
+/** (also drawn while the site is built, into the page a shared link opens: scripts/cards.ts) */
+export function Modes({
   game: g,
   primeAudio,
   tvHelp,
