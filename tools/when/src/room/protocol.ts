@@ -48,6 +48,15 @@ export type Hosted = { state: EventState; id?: string };
 export type VoteBody = { starts: number[] };
 export type Voted = { state: EventState };
 
+/**
+ * 算账. GET /when/api/e/<code>/ledger: where the ledger on the ticket is, and what opens it, for the people
+ * in it. POST puts one there (site/src/split/tables.ts does, from 两清's page, once something is recorded
+ * in it): who is in it, by their row here; `instead` of one that can't be opened any more.
+ */
+export type LedgerWay = { id: string; key: string };
+export type LedgerBody = LedgerWay & { people: string[]; instead?: boolean };
+export type LedgerPut = { state: EventState };
+
 /** POST /when/api/e/<code>/claim */
 export type ClaimBody = { adminCode: string };
 export type Claimed = { host: true };

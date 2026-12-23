@@ -56,6 +56,7 @@ import { LedgerMenu } from "./Sheets";
 import { monthlyDue, renewed, settleTime, soloExpenses, type Bill } from "./smart";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
+import { useSpoken } from "./spoken";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
@@ -95,6 +96,7 @@ export function LedgerPage({ id }: { id: string }) {
   // (come from 约时间's ticket, which knows who this is and whether they came to pay: table.ts)
   const [seat] = useState(() => seatHere(id));
   useEffect(() => seatTaken(), []);
+  useSpoken(seat?.lang);
   const [arrival, setArrival] = useState<"joining" | Exclude<Joined, "in"> | null>(() => (keyFrom(window.location.hash) && !heldOf(id) ? "joining" : null));
   const arrive = useCallback(() => {
     const key = keyFrom(window.location.hash);
