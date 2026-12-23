@@ -133,7 +133,7 @@ def small(pg, name):
 
 def whole(tv):
     """are the names on the TV whole: the song's under the screen, those that come next (party/dj/tv/fit.tsx)"""
-    return tv.evaluate("() => [...document.querySelectorAll('.tvx-now-text > *, .tvx-line li b')].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 2)")
+    return tv.evaluate("() => [...document.querySelectorAll('.tvx-now-text > *, .djx-line li b')].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 2)")
 
 
 def flick(pg, dx=0):
@@ -283,7 +283,7 @@ with sync_playwright() as p:
     ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 1, 5000), "撤回: gone again")
     box.fill("")
     ben.keyboard.press("Enter")
-    ok(until(lambda: tv.locator(".tvx-line li").count() == len(line(tv)), 5000), f"the TV lists whose songs come next ({tv.locator('.tvx-line li').count()})")
+    ok(until(lambda: tv.locator(".djx-line li").count() == len(line(tv)), 5000), f"the TV lists whose songs come next ({tv.locator('.djx-line li').count()})")
     ok(whole(tv), "their names whole")
 
     print("== 歌单: swiped off, put back, 下一首就放它, 点给谁, 我来唱")
