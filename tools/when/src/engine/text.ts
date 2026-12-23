@@ -8,3 +8,15 @@ export function cleanText(input: unknown, max: number): string | null {
   const cut = Array.from(one).slice(0, max).join("").trim();
   return cut || null;
 }
+
+const HAN = /\p{Script=Han}/u;
+const LATIN = /[\p{Script=Latin}\d]/u;
+/**
+ * A name where it stands in a Chinese sentence: one that starts or ends in Latin letters has a space
+ * between it and the Chinese beside it ("你该给 Kevin", "Kevin 付的"). `before` and `after`: what stands there.
+ */
+export function spaced(name: string, before = "", after = ""): string {
+  const letters = [...name];
+  const gap = (mine = "", theirs: string) => (LATIN.test(mine) && HAN.test(theirs) ? " " : "");
+  return `${gap(letters[0], before)}${name}${gap(letters[letters.length - 1], after)}`;
+}

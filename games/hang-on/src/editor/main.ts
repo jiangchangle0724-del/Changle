@@ -18,6 +18,7 @@ import { Stage } from '../render/stage';
 import { h, reducedMotion } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { mountRotation } from '../ui/rotate';
+import { secondFinger } from '../ui/second-finger';
 import { sheetHost, sheetOpen } from '../ui/sheet';
 import { shot } from '../ui/shots';
 import { boxOf, DRAG_TOOLS, duplicate, GRID, History, hit, move, place, remove, resizable, resize, restyle, room, ropeEnd, snap, spawnHasFloor, tidy, type Material, type Ref } from './model';
@@ -30,6 +31,7 @@ import { GROUPS, LIST_TEXT, MAT_TEXT, PICKS, WORLD_TEXT, type Pick } from './wor
 
 // 在哪儿连按两下都不放大；iPhone 只在有人听点击的地方附近看 touch-action
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
 
 // 老一点的 Safari 画布没有圆角框：画方的
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, w: number, t: number) { this.rect(x, y, w, t); };
