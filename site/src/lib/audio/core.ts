@@ -11,6 +11,11 @@
  * iPhone that keeps one playing in the background can hand it back silent for good, still saying
  * "running" (WebKit bugs 276687, 263627, 281955). Coming back, it starts again and its clock is
  * checked; one that a tap still can't bring back is replaced by a new context at the next tap.
+ *
+ * And an iPhone can lose the sound with the page in front all along, after a notification or another
+ * tab made one of its own (WebKit bugs 283419, 276687): still "running", and nothing tells the page.
+ * Stopped and started it is back, so that is done whenever nobody would hear it: as a game opens, when
+ * the window has the focus again, and before the first sound after a while of silence (`refreshAudio`).
  */
 
 export type Bus = { c: AudioContext; out: GainNode; verb: GainNode; music: GainNode; dry: GainNode };
@@ -186,6 +191,25 @@ function park() {
   if (A && A.c.state === "running") void settle(A.c.suspend());
 }
 
+/**
+ * Stop the sound and start it again (an iPhone only: see the top of this file). Settles when it runs, or after
+ * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
+ */
+export function refreshAudio(ms = 400): Promise<void> {
+  if (!A || A.c.state !== "running" || !isIOS() || recording || document.visibilityState === "hidden") return Promise.resolve();
+  const { c } = A;
+  return settle(c.suspend().then(() => c.resume()), ms);
+}
+
+/** when a sound was last asked for, and an ear at the speaker: whether anything is to be heard right now */
+let askedAt = 0;
+let ear: AnalyserNode | null = null;
+function silent() {
+  const now = new Float32Array(256);
+  ear?.getFloatTimeDomainData(now);
+  return now.every((x) => Math.abs(x) < 1e-4);
+}
+
 let installed = false;
 let wakeAt = 0;
 
@@ -233,6 +257,8 @@ export function initAudio() {
   window.addEventListener("pageshow", (e) => {
     if ((e as PageTransitionEvent).persisted) wake();
   });
+  // (back from the Control Center or a banner pulled down: the page was never hidden)
+  window.addEventListener("focus", () => isIOS() && document.visibilityState === "visible" && wake());
 }
 
 /**
@@ -341,6 +367,10 @@ export function bus(): Bus | null {
       const out = c.createGain();
       out.gain.value = 1;
       out.connect(glue).connect(makeup).connect(limit).connect(c.destination);
+      askedAt = Date.now();
+      ear = c.createAnalyser();
+      ear.fftSize = 256;
+      limit.connect(ear);
       const dry = c.createGain();
       dry.gain.value = 1;
       dry.connect(out);
@@ -363,6 +393,9 @@ export function bus(): Bus | null {
       void settle(A.c.resume());
       tell();
     }
+    const now = Date.now();
+    if (now - askedAt > 20_000 && silent()) void refreshAudio();
+    askedAt = now;
     return A;
   } catch {
     return null;

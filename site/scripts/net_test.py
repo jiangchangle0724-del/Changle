@@ -578,9 +578,9 @@ def t_lifecycle(host, everyone, browser, code):
     # a guest leaves
     leaver = everyone[2]
     lpid = me(leaver)
-    leaver.locator(".topbar .icon-btn").first.click()
+    leaver.locator(".topbar .ui-hall").click()
     time.sleep(0.4)
-    leaver.locator(".sheet").get_by_role("button", name="离开这桌").click()
+    leaver.locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: lpid not in [s["id"] for s in room(host)["seats"]]), "[life] leaving frees the seat")
     ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".dock").count()), "[life] the one who left is back on the home page")
     ok(leaver.locator(".back-pill").count() == 0, "[life] ...and isn't asked back to a table they left on purpose")

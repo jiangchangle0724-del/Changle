@@ -82,6 +82,11 @@ html[data-turned] .ui-sheet {
   /* (its slide in is a transform too: it would undo the turn) */
   animation: none;
 }
+/* (over the beach, 3D and moving, a blur of the whole screen is a lot to ask of a phone: darker instead) */
+html[data-portrait] .ui-sheet::backdrop {
+  background: color-mix(in oklab, var(--night) 78%, transparent);
+  backdrop-filter: none;
+}
 html[data-turned="ccw"] .ui-sheet {
   transform: rotate(-90deg) translateX(-100dvh) translateY(calc(100vw - 100%));
 }
