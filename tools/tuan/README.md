@@ -1616,6 +1616,31 @@ what 在线预约, 排队等位, 店里的大屏, 台面 and 桌码 do for such 
 - **For search and links sent on**, as 开店: `HALL_TITLE` and `HALL_LINE` in `worker.ts`,
   `/tuan/share/hall.jpg`. A card on 开店 leads here, and a line at the end leads back.
 
+## 热门 15
+
+The first row on home (Steve, 2026-12-21; free since 2026-12-22, "等以后盈利了再做收钱的"): three best sellers and twelve
+places merchants put their goods in, a day at a time. The rules and their numbers: `src/engine/top.ts`; what's kept and
+counted: `src/server/top.ts` (tables in `migrations/0080_top.sql`); home's row: `ui/Top.tsx`; the merchant's page:
+`ui/MyTop.tsx` at `/tuan/my/s/<shop>/top`, from 推上热门 on 商品.
+
+- **卖得最好**: what the most different people bought in the last 30 days, by phone number, counted once an hour by the
+  cron (`countBest`). One person buying ten times is one; three people at the least; orders called off, example shops'
+  and those placed by the shop's own people don't count (`orders.own`, set as an order goes in). One that's sold out,
+  not taking orders or without a picture stands aside for the next. Three of them stand on a podium; one or two lead
+  the row below.
+- **今天推荐**: twelve places a day, each marked 推广. Any shop shown on home takes them up to 14 days ahead (today the
+  first), two goods a shop a day, only goods with a picture that can be had. Nine are anybody's; three are kept for
+  members, who may use three a month when a day is full; what's left on the day itself is anybody's. A place is taken
+  in the statement that counts them, so two merchants can't both have the last.
+- **Everybody in turn**: each phone has an order of its own, a new one each day (`shuffled`), so nobody is always last.
+- **What came of it**: seen (on the screen for a second), opened, and orders within a day of opening it
+  (`promo_sales`: the order says what in it was opened from there, `OrderInput.top`), for the last 30 days, on the
+  merchant's page.
+- **While there's nothing real there**: the example shops' goods, marked 示例, counted for nobody, with the way in for a
+  merchant.
+- Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
+  prices are with Steve, not here).
+
 ## 每周好物合集
 
 The week's group buys and new shops as one Xiaohongshu post, for the site's owner (Steve's "继续",

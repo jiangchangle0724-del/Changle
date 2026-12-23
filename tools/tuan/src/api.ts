@@ -26,6 +26,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Spot } from "./engine/top";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
@@ -289,8 +290,49 @@ export interface PermitCheck {
   checked: boolean;
 }
 
+/** One of the goods at the top of home (热门 15, src/engine/top.ts), an option of it at a time as a shop's goods are. */
+export interface TopGood extends ShopGood {
+  offerId: string;
+  /** the shop's own, or a group buy's */
+  store: boolean;
+  shop: { slug: string; name: string; kind: ShopKind };
+  /** a best seller: how many different people bought it in the last thirty days */
+  buyers?: number;
+}
+export interface HomeTop {
+  /** the best sellers, the best first */
+  best: TopGood[];
+  /** today's promoted ones, in no order that means anything */
+  picks: TopGood[];
+}
+/** 推上热门 (GET /tuan/api/my/shops/<slug>/top): a merchant's side of it. */
+export interface TopPage {
+  name: string;
+  /** why this shop can't: an example; closed; or not shown on home */
+  why: "demo" | "closed" | "unlisted" | null;
+  today: string;
+  /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already */
+  days: { day: string; spot: Spot | null; left: number; mine: number }[];
+  /** what it may put there: with a picture, and to be had now (`title`: its group buy's, "" for the shop's own) */
+  goods: (ShopGood & { offerId: string; title: string })[];
+  /** what it has put there since thirty days ago: its days, how often it was seen and opened there, and the orders that came of it */
+  up: { offerId: string; itemId: string; name: string; photo: string | null; days: { day: string; kind: Spot }[]; seen: number; opened: number; sold: number }[];
+  /** a changle.ca member, and the kept places they may still take this month */
+  member: boolean;
+  memberLeft: number;
+  now: number;
+}
+/** What putting a good there answers: the page as it is now, the days it got, and those that were full. */
+export interface TopPut {
+  page: TopPage;
+  got: string[];
+  full: string[];
+}
+
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
+  /** 热门 15, where the whole of home is asked for */
+  top?: HomeTop;
   windows?: Record<string, PickupWindow>;
   offers: HomeOffer[];
   shops: HomeShop[];
@@ -1099,6 +1141,8 @@ export interface OrderInput {
   from?: string;
   /** 订单从哪来 (src/engine/types.ts SOURCES): where this phone came in from on the visit that led to it; kept with a new order only */
   source?: Source;
+  /** 热门 15: the goods in it that this phone opened from the top of home within the day (their ids), for its merchant's numbers */
+  top?: string[];
 }
 
 /** An order as its buyer sees it. */

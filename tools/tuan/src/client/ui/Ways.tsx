@@ -217,8 +217,9 @@ export function DayStrip({ filter, change, open, setOpen, free }: PickupProps & 
         {days.map((day) => {
           const { top, date } = slotDayWords(day, vancouverDay(now));
           return (
-            <button key={day} type="button" class={free.has(day) ? "when-day when-free" : "when-day"} aria-pressed={filter.day === day} aria-label={`${top} ${date}`} onClick={() => pick(filter.day === day ? undefined : day)}>
-              <span class="when-week">{top}</span>
+            <button key={day} type="button" class={free.has(day) ? "when-day when-free" : "when-day"} aria-pressed={filter.day === day} aria-label={`${top} ${Number(day.slice(8))} · ${date}`} onClick={() => pick(filter.day === day ? undefined : day)}>
+              {/* (what's read begins with what's seen: so a voice can ask for it too) */}
+              <span class="when-week">{top}</span>{" "}
               <strong class="when-n">{Number(day.slice(8))}</strong>
             </button>
           );

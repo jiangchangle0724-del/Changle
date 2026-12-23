@@ -3,7 +3,8 @@ import { go, replaceAddress } from "../nav";
 import { came } from "../came";
 import { track } from "../track";
 // Home: what's open now, to browse and search (T77, 2026-12-21: shorter, and each thing once). What
-// it is and the search; the kinds of shop, and the days something can be picked up, a tap each; the
+// it is and the search; the kinds of shop, and the days something can be picked up, a tap each; 热门 15
+// (Top.tsx: the best sellers, and what merchants put there); the
 // group buys open at the shops that are shown here (a merchant can keep theirs off: ShopEdit.tsx),
 // soonest to close first, as tickets to swipe (their first picture, and on the stub when they close,
 // when they can be picked up and how many are in); what's on sale; then the shops, each a card in its
@@ -15,7 +16,7 @@ import { track } from "../track";
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
 // back from a good finds the same, and this phone keeps its last few searches to tap again.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
+import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood, TopGood } from "../../api";
 import { BASE } from "../../base";
 import { areas } from "../../engine/areas";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
@@ -32,6 +33,7 @@ import { MyBookings, MyNumbers, unitCount } from "./BookCard";
 import { IconMade, MyCustoms } from "./CustomCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
+import { Top, useTop } from "./Top";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
@@ -290,8 +292,15 @@ export function Home({ search }: { search: URLSearchParams }) {
     return areas.filter((area) => ids.has(area.id) && area.id !== "other").map((area) => area[lang]);
   };
   const matches = shops.length + offers.length + finds.length;
+  // 热门 15 (Top.tsx), over the whole of home and not a part of it; the example shops' goods while no shop has put anything there
+  const examples = useMemo((): TopGood[] => {
+    const shopOf = new Map((page?.shops ?? []).filter((shop) => shop.demo).map((shop) => [shop.slug, shop]));
+    return page?.top ? page.goods.flatMap((good) => { const shop = shopOf.get(good.shop.slug); return shop ? [{ ...good, store: true, shop: { ...good.shop, kind: shop.kind } }] : []; }) : [];
+  }, [page]);
+  const hot = useTop(page?.top, examples, page?.now ?? 0);
+  const topOn = !q && !kind && !pickup.active && hot.best.length + hot.picks.length > 0;
   // (T61: the first row of pictures home shows is asked for at once and first; the rest as the browser gets near them)
-  const lead = q ? "goods" : offers.some((offer) => offer.opensAt === null && offer.photo) ? "tickets" : deals.length ? "sales" : "picks";
+  const lead = q ? "goods" : topOn ? "top" : offers.some((offer) => offer.opensAt === null && offer.photo) ? "tickets" : deals.length ? "sales" : "picks";
   const first = (row: typeof lead, at: number) => row === lead && at < 3;
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
@@ -456,6 +465,8 @@ export function Home({ search }: { search: URLSearchParams }) {
       {!q && <MyCustoms />}
       {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
+
+      {topOn && <Top {...hot} timeOf={tileTime} eager={lead === "top"} />}
 
       {/* the group buys open now, as tickets to swipe: they close, so they come first */}
       {!q && openNow.length > 0 && page && tickets}

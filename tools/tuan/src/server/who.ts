@@ -17,6 +17,8 @@ export interface Who {
   locked?: true;
   /** 示例店的商家后台 (T72): a visitor looking at this example shop's back office, which they may only read */
   look?: string;
+  /** a changle.ca member (会员) */
+  member?: true;
 }
 
 /** 示例店的商家后台 (T72): a page's word that it looks at an example shop's back office, in place of a sign-in. Not a secret: any visitor may. */
@@ -96,7 +98,7 @@ export async function whoIs(token: string, env: Env, ctx: ExecutionContext | und
   }
   if (!user || typeof user.id !== "string" || typeof user.email !== "string" || !user.email) return { ok: false, error: "signin" };
 
-  const who: Who = { id: user.id, email: user.email.toLowerCase(), name: typeof user.name === "string" ? user.name : "", owner: user.master === true };
+  const who: Who = { id: user.id, email: user.email.toLowerCase(), name: typeof user.name === "string" ? user.name : "", owner: user.master === true, ...(user.member ? { member: true } : {}) };
   // the owner is asked about every time: his phones open and lock from one moment to the next
   if (user.owner === true || who.owner) return { ok: true, who: who.owner ? who : { ...who, locked: true } };
   const keep = cache.put(key, new Response(JSON.stringify(who), { headers: { "content-type": "application/json", "cache-control": `max-age=${KEEP_SECONDS}` } })).catch(() => {});
