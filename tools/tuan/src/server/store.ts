@@ -733,7 +733,7 @@ export async function addIssue(db: D1Database, order: Order, shopId: string, iss
     .prepare("INSERT INTO issues (order_code, shop_id, offer_id, kind, items, words, photos, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
     .bind(order.code, shopId, order.offerId, issue.kind, JSON.stringify(issue.items), issue.words, JSON.stringify(issue.photos), now)
     .run();
-  return done.meta.changes === 1;
+  return done.meta.changes > 0;
 }
 
 export async function noteIssuePhoto(db: D1Database, code: string, id: string, now: number): Promise<void> {
@@ -769,7 +769,7 @@ export async function answerIssue(db: D1Database, order: Order, answer: IssueAns
     db.prepare("UPDATE orders SET refunded = ?3, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND changes() = 1")
       .bind(order.code, order.rev, answer.refund ?? 0, now),
   ]);
-  return done[1].meta.changes === 1;
+  return done[1].meta.changes > 0;
 }
 
 // ---------- 订单动态 (src/engine/timeline.ts) ----------
@@ -863,7 +863,7 @@ export async function rewardInvite(db: D1Database, code: string, terms: InviteTe
       )
       .bind(code, inviteBatch(code), terms.off, terms.min, giftUntil(now, terms.days), now, now - INVITE_WINDOW_DAYS * 86_400_000, INVITE_GIFTS_MAX)
       .run();
-    return (done.meta.changes ?? 0) === 1;
+    return (done.meta.changes ?? 0) > 0;
   } catch (e) {
     // (the same order's, given a moment ago)
     return refusedByTable(e);
@@ -1103,7 +1103,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
     ]);
-    return { inserted: done[0].meta.changes === 1, first: done[1].meta.changes === 1 };
+    return { inserted: done[0].meta.changes > 0, first: done[1].meta.changes > 0 };
   } catch (e) {
     return { inserted: refusedByTable(e), first: false };
   }
@@ -1142,7 +1142,7 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, l
         )
         .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args, taken.kept ? null : agreementOf(taken), taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
     ]);
-    return done[4].meta.changes === 1;
+    return done[4].meta.changes > 0;
   } catch (e) {
     return refusedByTable(e);
   }
@@ -1154,7 +1154,7 @@ export async function cancelOrder(db: D1Database, order: Order, now: number): Pr
     db.prepare(`${moveStock("-")} AND ${AS_READ}`).bind(order.code, order.rev),
     db.prepare("UPDATE orders SET status = 'cancelled', rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now),
   ]);
-  return done[1].meta.changes === 1;
+  return done[1].meta.changes > 0;
 }
 
 /** An ungrouped mark stands alone. A transfer can span offers, never shops.
@@ -1195,7 +1195,7 @@ export async function markOrder(db: D1Database, order: Order, mark: { status?: "
     .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, received_at = ?8, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
     .bind(order.code, order.rev, mark.status ?? order.status, order.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track, mark.receivedAt ?? order.receivedAt ?? null)
     .run();
-  return done.meta.changes === 1;
+  return done.meta.changes > 0;
 }
 
 /** An old notification must not acknowledge a later arrival. */
@@ -1206,7 +1206,7 @@ export async function seeHere(db: D1Database, code: string, here: number, now: n
 /** 我到了: its buyer is at the pickup point, with the line they added. Not a change to the order itself (its rev stays): false when it was cancelled or handed over meanwhile. */
 export async function markHere(db: D1Database, code: string, note: string, now: number): Promise<boolean> {
   const done = await db.prepare("UPDATE orders SET here_at = ?, here_note = ?, here_seen_at = NULL WHERE code = ? AND status != 'cancelled' AND picked_at IS NULL AND how = 'pickup'").bind(now, note, code).run();
-  return done.meta.changes === 1;
+  return done.meta.changes > 0;
 }
 
 /** What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). False when the order changed in the meantime. */
@@ -1226,7 +1226,7 @@ export async function weighOrder(db: D1Database, order: Order, weights: { itemId
       .bind(order.code, order.rev, JSON.stringify(weights)),
     db.prepare("UPDATE orders SET final = ?3, gst = ?6, pst = ?7, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, next.final, now, changed ? 1 : 0, taxes.gst, taxes.pst),
   ]);
-  return done[2].meta.changes === 1;
+  return done[2].meta.changes > 0;
 }
 
 // ---------- telling the merchant (src/server/notify.ts) ----------
@@ -1259,7 +1259,7 @@ export async function markNoticed(db: D1Database, offerId: string, upTo: number 
 
 /** Take the group buy's turn to send a notice: true for one caller only, when two get here together. */
 export async function claimNotice(db: D1Database, offerId: string, seen: number, now: number): Promise<boolean> {
-  return (await db.prepare("UPDATE offers SET mailed_at = ?3 WHERE id = ?1 AND mailed_at = ?2").bind(offerId, seen, now).run()).meta.changes === 1;
+  return (await db.prepare("UPDATE offers SET mailed_at = ?3 WHERE id = ?1 AND mailed_at = ?2").bind(offerId, seen, now).run()).meta.changes > 0;
 }
 
 /** Give the turn back: nothing went out. */
@@ -2052,7 +2052,7 @@ export async function takeAiUse(db: D1Database, day: string, shopId: string): Pr
     SELECT ?1, ?2, 1 WHERE (SELECT COALESCE(SUM(n), 0) FROM ai_uses WHERE day = ?1) < 400
     ON CONFLICT(day, shop_id) DO UPDATE SET n = n + 1 WHERE n < 40
   `).bind(day, shopId).run();
-  return result.meta.changes === 1;
+  return result.meta.changes > 0;
 }
 
 export async function monthlyAiUses(db: D1Database, day: string): Promise<number> {
@@ -2074,7 +2074,7 @@ export async function recordAiBulk(db: D1Database, shopId: string, input: AiBulk
         WHERE id = ?1 AND ai_last_item IS NOT ?2`).bind(shopId, input.item),
       count,
     ]);
-    return before.results[0]?.ai_drafts === 1 && updated.meta.changes === 1;
+    return before.results[0]?.ai_drafts === 1 && updated.meta.changes > 0;
   }
   if (event === "saved") {
     await count.run();
@@ -2491,7 +2491,7 @@ export async function addReview(db: D1Database, of: Reviewed & { name: string; g
     .prepare(`INSERT INTO reviews (${reviewed(of).column}, shop_id, stars, words, name, goods, photos, created_at, ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(6)))) ON CONFLICT DO NOTHING`)
     .bind(reviewed(of).value, shopId, review.stars, review.words, of.name, of.goods, JSON.stringify(review.photos), now)
     .run();
-  return done.meta.changes === 1;
+  return done.meta.changes > 0;
 }
 
 /** Of these visits, the ones somebody has reviewed. */
@@ -2612,7 +2612,7 @@ export async function answerAsBuyer(db: D1Database, questionId: string, code: st
       )
       .bind(questionId, code, name, words, now)
       .run();
-    return (done.meta.changes ?? 0) === 1;
+    return (done.meta.changes ?? 0) > 0;
   } catch (e) {
     // (answered already)
     return refusedByTable(e);
@@ -2655,7 +2655,7 @@ export async function hideAsked(db: D1Database, kind: "question" | "answer", id:
     kind === "question"
       ? await db.prepare("UPDATE questions SET hidden = ? WHERE id = ? AND shop_id = ?").bind(hidden ? 1 : 0, id, shopId).run()
       : await db.prepare("UPDATE answers SET hidden = ? WHERE id = ? AND question_id IN (SELECT id FROM questions WHERE shop_id = ?)").bind(hidden ? 1 : 0, id, shopId).run();
-  return (done.meta.changes ?? 0) === 1;
+  return (done.meta.changes ?? 0) > 0;
 }
 
 /** 商品问答 on the merchant's home: for each shop, its questions (not hidden), and those it hasn't answered. */
@@ -2758,7 +2758,7 @@ export async function checkPermits(db: D1Database, slug: string, at: number | nu
     .prepare(`UPDATE shops SET permit_checked_at = ?1 WHERE slug = ?2 AND (?1 IS NULL OR COALESCE(json_extract(CASE WHEN json_valid(permits) THEN permits END, '$.at'), 0) = ?1)`)
     .bind(at, slug)
     .run();
-  return done.meta.changes === 1 ? "ok" : "busy";
+  return done.meta.changes > 0 ? "ok" : "busy";
 }
 
 /** The shops with health permits to check, the unchecked first (the newest of those first), for the owner. */
