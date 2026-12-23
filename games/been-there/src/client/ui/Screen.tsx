@@ -1,14 +1,15 @@
-// The big screen (TV or laptop): the board, everyone's standing, and how to join. No controls.
+// The big screen (TV or laptop): the board, everyone's standing, and how to join. No controls but the two
+// ways off it (TvWays.tsx).
 // Every team's move plays here too, in step with the thrower's phone (ridePlan.ts): the dice, a
 // small push in after the token, the departures board flipping up the cities it passes, the stamp.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
-import { money, spaceName, t } from "../i18n";
+import { getLang, money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWakeLock } from "../wake";
-import { Board, latestFlight, moodOf, reducedMotion } from "./Board";
+import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
 import { PlacePic } from "./AskParts";
 import { Departures } from "./Departures";
@@ -20,7 +21,7 @@ import { Arrival, Clock, Feed, arrivedAt, lastId } from "./Game";
 import { useHeld, useRerenderAt } from "./held";
 import { FaceRing, wayTo } from "./Hud";
 import { CrownIcon, RobotIcon } from "./icons";
-import { file, joinUrl, tableFrom } from "../base";
+import { file, joinUrl, playHere, tableFrom } from "../base";
 import { Qr } from "./Lobby";
 import { CardFace, MoneyFx, TvDice, useFreshCard, useTableCard } from "./Moments";
 import { doublesKind } from "./Doubles";
@@ -38,6 +39,7 @@ import { TriviaCard } from "./Trivia";
 import { IdleNote, useIdleWarn } from "./TurnClock";
 import { reactionWord, useSays } from "./Reactions";
 import { WorldBanner, WorldCard } from "./World";
+import { TvWays } from "./TvWays";
 
 /** What's on it is read from a sofa: every size on the page goes by the screen's own (tv.css .on-tv). */
 function useTvPage() {
@@ -51,7 +53,12 @@ export function Screen({ v }: { v: RoomView }) {
   // (a TV left on the board shouldn't go dark between turns)
   useWakeLock(true);
   useTvPage();
-  return v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />;
+  return (
+    <>
+      {v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />}
+      <TvWays lang={getLang()} people={v.members.some((m) => m.online && m.role !== "screen")} started={v.phase !== "lobby"} onPlay={() => playHere(v.code, tableFrom(v))} />
+    </>
+  );
 }
 
 /** The code to type in, as large as its column takes: four W's are half again as wide as four of most. */
@@ -212,7 +219,7 @@ function TvGame({ v }: { v: RoomView }) {
     return (
       <main class="screen over big finale">
         <div class="tv-board" key="board">
-          <Board v={v} big globe finale={g.s.winner ?? 0} />
+          <Board v={v} big finale={g.s.winner ?? 0} />
         </div>
         {/* (the teams' place along the top, kept: the table stays the size it was) */}
         <div class="tv-top" data-hud="top" aria-hidden="true" />
@@ -226,7 +233,6 @@ function TvGame({ v }: { v: RoomView }) {
         <Board
           v={v}
           big
-          globe
           center={TvCenter({ v, card: onTable ? null : card, idle })}
           over={
             <>
@@ -372,8 +378,9 @@ function useScreenSounds(v: RoomView, move: RidePlan | null) {
       if (wait > 30) timers.current.push(window.setTimeout(play, wait));
       else play();
     };
-    const flight = latestFlight(v);
-    if (flight && fresh.some((f) => f.id === flight.key)) at(rideEnd(move), sfx.flight);
+    // (the plane, as it takes off for its island: a moment after the stamp)
+    const flight = flightToFly(v);
+    if (flight && fresh.some((f) => f.id === flight.key)) at(serverNow() + (flight.at ?? 0) - performance.now(), sfx.flight);
     if (fresh.some((f) => f.t === "game" && f.e.t === "news" && f.e.on)) sfx.news();
     if (fresh.some((f) => f.t === "game" && f.e.t === "turn")) sfx.turn();
     if (fresh.some((f) => f.t === "party" || f.t === "timeup")) sfx.alert();

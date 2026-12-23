@@ -104,7 +104,8 @@ screen that broke, one that stood still, lost its 3D picture or was closed by th
 was. Steve sees it in the back office (数据 · 出错) and pastes it to the chat it belongs to; `node scripts/where.mjs
 "<a line of the stack>"` in `site/` gives the line of the source. An error you catch yourself but a player still
 notices: `oops("error", e)`. A standalone app can send the same to `POST https://rooms.changle.ca/api/oops`
-(`site/worker/oops.ts` has the fields). Never put a name or anything a person typed into an error's message.
+(`site/worker/oops.ts` has the fields), or hand it on from its own server through the tool door
+(`env.SITE.oops`, `site/worker/tool.ts`; 见山 does). Never put a name or anything a person typed into an error's message.
 
 ## Design
 

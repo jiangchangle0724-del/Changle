@@ -43,6 +43,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       [
         "打碟这些放歌的地方，用的是 YouTube 的服务（YouTube API Services）。搜歌时，你打的字会送到 YouTube；歌的封面从 YouTube 拿；视频在电视上的 YouTube 播放器里放，它可能在那台电视上存东西。这些按 Google 的隐私政策：https://policies.google.com/privacy",
         "搜到的结果最多留 28 天，不记是谁搜的。",
+        "从手机传给电视的歌、视频和照片不存在我们这里，只经过一下就到那台电视。歌和视频在那台电视的浏览器里最多留 7 天，照片关掉页面就没了。",
       ],
     ],
     ["留多久，怎么删", ["账号在，资料就在。在「我的」点「删除账号」，马上删掉；用过 MoneyLens 的等 7 天，怕是别人替你点的。", "领过生日会员的，那个邮箱留一个记号到年底，免得一年领两次。从记号看不出邮箱是什么。", "备份最多再留 30 天。"]],
@@ -79,6 +80,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       [
         "DJ Booth and the other places that play songs use YouTube API Services. A search sends your words to YouTube; the songs' pictures come from YouTube; the videos play in YouTube's own player on the TV, which may store things there. That's under Google's Privacy Policy: https://policies.google.com/privacy",
         "What a search finds is kept 28 days at most, without who asked.",
+        "Songs, videos and photos you send from your phone to the TV aren't kept by us; they only pass through to that TV. It keeps the songs and videos in its own browser for up to 7 days, and the photos until its page closes.",
       ],
     ],
     ["How long, and deleting it", ["As long as you have an account. Delete it on your page and it's gone at once; if you've used MoneyLens, after 7 days, in case someone else pressed it.", "If you took the birthday month, a mark of your mailbox stays till the year is out, so it's once a year. Nobody can read the address from it.", "Backups last up to 30 days more."]],

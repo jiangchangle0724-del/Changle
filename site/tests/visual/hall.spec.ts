@@ -19,7 +19,7 @@ async function play(page: Page) {
 
 for (const path of [
   '/g/truth-or-dare/play', '/g/limbo/play', '/g/undercover/play', '/g/name-that-tune/play', '/g/last-card/play', '/g/euchre/play',
-  '/tools/currency', '/tools/clock', '/tools/price', '/tools/finance', '/split', '/nye', '/cny', '/games/family',
+  '/tools/currency', '/tools/clock', '/tools/price', '/tools/finance', `/tools/jian?handoff=${'n'.repeat(43)}`, '/split', '/nye', '/cny', '/games/family',
 ])
   test(`${path}: 大厅 is at the top left, big enough for a finger, and goes there`, async ({ page }) => {
     await page.addInitScript(roster => {
