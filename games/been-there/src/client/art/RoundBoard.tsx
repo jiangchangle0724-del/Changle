@@ -1735,7 +1735,7 @@ export function RoundBoard({
             const now = (turn === undefined ? tk.at === active : tk.seat === turn) && tk.mood !== "sad";
             const shared = tokens.some((o) => o.at === tk.at && o.seat !== tk.seat);
             return (
-              <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
+              <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
                 <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
                   <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
                   <g class="hop">
