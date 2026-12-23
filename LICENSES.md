@@ -79,6 +79,13 @@ License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them
 README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
 rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
 
+# 戏精大赏 · Drama Queens: the narrator
+
+The narrator's lines, every scene's story and twist, and the newsboy's shout (`site/public/sounds/drama/`,
+since 2026-12-22) were made by `site/scripts/drama_voice.py` the same way as 木头人蹦迪's above: the same two
+Kokoro models (Apache License 2.0), their own stock voices, the site's own words. The music and every other
+sound in the game are the site's own code.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in

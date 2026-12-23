@@ -1,6 +1,7 @@
 import { ImageDown } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { GALA } from "../../data/dramaVoiceWords";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { useRoomIfAny } from "../../online/RoomContext";
@@ -15,8 +16,9 @@ import type { Poster } from "./poster";
 import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, TOMATO } from "./props";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
-import { speak } from "./narrator";
+import { narrate, speak } from "./narrator";
 import { TossArt } from "./toss";
+import { recorded } from "./voice";
 
 /*
  * 谢幕颁奖典礼 (Steve on Dec 2: "我要这是你见过最惊艳的"). At the curtain call the night's awards are
@@ -82,11 +84,11 @@ export function useCeremonySounds(step: CerStep, index: number, on: boolean, voi
       const lang = zh ? "zh" : "en";
       const a = step.k === "award" ? voice.awards[step.i] : null;
       const names = (pids: string[]) => pids.map(voice.name).join(zh ? "、" : " and ");
-      if (step.k === "pre") speak(zh ? "今晚的演出到此结束。" : "That's the show.", lang);
-      else if (step.k === "intro") speak(zh ? "欢迎来到，戏精大赏颁奖典礼！" : "Welcome to the Drama Queens Awards!", lang);
-      else if (step.k === "award" && a && !step.open) speak(zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`, lang);
-      else if (step.k === "award" && a && step.open) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
-      else if (step.k === "credits") speak(zh ? "谢谢今晚的每一位戏精！" : "Thank you, every actor tonight!", lang);
+      // (recorded, the narrator stops where the name goes: the drum rolls, the light finds them, and the room says it)
+      const words = { pre: GALA.pre, intro: GALA.intro, credits: GALA.credits } as const;
+      if (step.k === "pre" || step.k === "intro" || step.k === "credits") narrate(lang, [{ gala: step.k }], words[step.k][lang]);
+      else if (a && step.k === "award" && !step.open) narrate(lang, [{ gala: `award-${a.key}` }], zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`);
+      else if (a && step.k === "award" && !recorded(lang)) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
     }
     // the curtain call's own fanfare is the room's (useTableSounds); the opening's is the voice
     if (step.k === "award" && !step.open) sfx.drumroll(2, 0.8);
