@@ -280,7 +280,7 @@ const scenes = [
     name: "serious-film",
     path: SERIOUS,
     players: 4,
-    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
+    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".sf-night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
     seconds: 95,
     film: true,
   },
