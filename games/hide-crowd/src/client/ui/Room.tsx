@@ -28,7 +28,7 @@ import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
 import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
-import { countPictures, LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
+import { LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
 import { Rules } from "./Rules";
 
 export interface Session {
@@ -145,7 +145,6 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
 /** In a round, the room is told how this phone's line is: at its start, and when it changes (line.ts). */
 function useLineTold({ view, status, word, send }: Session): void {
   const playing = status === "online" && view?.phase === "playing" && !!view.game?.me;
-  useEffect(() => (playing ? countPictures() : undefined), [playing]);
   useEffect(() => {
     if (!playing || !view) return;
     const said = word(wallNow(), view.round, picturesASecond());
@@ -483,6 +482,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         homeScreen={home.wanted}
         screenHref={view && !solo ? screenUrl(view.code, table) : null}
         line={solo || session.status !== "online" ? 0 : session.net.ms}
+        pictures={playing ? picturesASecond() : 0}
         leave={
           view
             ? {

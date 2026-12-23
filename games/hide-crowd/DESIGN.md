@@ -1187,7 +1187,8 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   wind-up is through catches up in a picture or two (`people.ts`).
 * **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
   the clock with its milliseconds, and in the menu, always, how the line is and what to try. A phone
-  that draws fewer than 30 pictures a second isn't blamed on its line.
+  that draws fewer than 30 pictures a second isn't blamed on its line (its pongs wait their turn
+  behind the pictures too); in a round the menu also says how it keeps up with them (画面: 每秒 58 张).
 * **A new room is the nearest of a handful** (`src/server/nearest.ts`). A Durable Object stays for
   good where its code was first asked for, and where that is can only be hinted at: from Vancouver,
   ten codes asked for "in western North America" were 10 to 83 ms away, ten asked for from there 28
