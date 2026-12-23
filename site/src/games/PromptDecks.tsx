@@ -862,7 +862,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           }
         />
       );
-    if (g.d.kind === "titles") return <TitlesCard lang={lang} toyStyle={toy} people={people} tally={g.tally} head={g.out.length ? (zh ? `${inZh(g.out)}输了`.trim() : `${names(g.out)} lost`) : zh ? `玩了 ${g.n} 张` : `${g.n} cards in`} />;
+    if (g.d.kind === "titles") return <TitlesCard lang={lang} toyStyle={toy} people={people} tally={g.tally} head={g.out.length ? (family ? (zh ? `掌声送给${inZh(g.out)}`.trim() : `A hand for ${names(g.out)}`) : zh ? `${inZh(g.out)}输了`.trim() : `${names(g.out)} lost`) : zh ? `玩了 ${g.n} 张` : `${g.n} cards in`} />;
     if (!g.d.card) return null;
     if (g.d.kind === "show") return <ShowCard lang={lang} toyStyle={toy} who={names(g.out)} act={g.d.card} />;
     return (

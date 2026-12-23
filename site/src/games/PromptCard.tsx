@@ -30,8 +30,8 @@ export function sayOf(mode: Mode, card: T, lang: Lang, name = "") {
 
 /** Chinese words that hang on the one before: no line starts with one (nor with a comma). */
 const HANGS = /^(了|的|过|着|地|得|们|吗|呢|吧|[，。！？、；：”’）…]+)$/;
-/** And the ones that lead into the next: no line ends with one (nor with an opening quote). */
-const LEADS = /^(第|不|没|很|太|最|更|再|又|也|都|就|还|才|被|把|跟|和|在|对|为|给|从|让|替|用|连|只|[“‘（])$/;
+/** And the ones that lead into the next: no line ends with one (nor with an opening quote, nor a number without what it counts: 一逛, 两小时). */
+const LEADS = /^(第|不|没|很|太|最|更|再|又|也|都|就|还|才|被|把|跟|和|在|对|为|给|从|让|替|用|连|只|[一两三四五六七八九十几半]|[“‘（])$/;
 /** (opening the word list takes longer than looking anything up in it) */
 let cutter: Intl.Segmenter | undefined;
 /**

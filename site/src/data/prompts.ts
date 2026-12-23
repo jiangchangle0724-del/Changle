@@ -780,7 +780,7 @@ export const LIKELY: Prompt[] = [
   c("在最严肃的场合笑出声", "burst out laughing at the most serious moment", "life", "out"),
   c("跟骗子打电话聊成朋友", "become friends with a phone scammer", "life"),
   c("活到一百岁", "live to be a hundred", "life", "home"),
-  c("丧尸来了第一个被吃掉", "get eaten first in a zombie apocalypse", "life", "home"),
+  c("丧尸来了第一个被吃掉", "get eaten first in a zombie apocalypse", "life"),
   c("丧尸来了活到最后", "be the last one standing in a zombie apocalypse", "life", "home"),
   c("出门五分钟，回家拿三次东西", "go back for something three times before leaving", "life", "out"),
   c("手机里存着一万张截图", "have ten thousand screenshots on their phone", "life", "home"),
@@ -823,7 +823,7 @@ export const LIKELY: Prompt[] = [
   c("把{who}的糗事讲给所有人听", "tell everyone {who}'s most embarrassing story", "awk", "home"),
   c("跟{who}困在荒岛上还要吵架", "argue with {who} even on a desert island", "life", "home"),
   c("半夜被{who}一个电话叫出去", "get out of bed at midnight because {who} called", "party"),
-  c("借了{who}的钱一直没提", "borrow money from {who} and never bring it up", "life", "home"),
+  c("借了{who}的钱一直没提", "borrow money from {who} and never bring it up", "life"),
   c("跟{who}合租一个月就搬走", "move out after a month of living with {who}", "life"),
   // 12-22: 全家版's own (grandparents and kids at one table; dealt only there), naming someone at the end
   c("把遥控器带进厕所", "take the remote to the bathroom with them", "home"),
