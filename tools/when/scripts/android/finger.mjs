@@ -30,6 +30,11 @@ const page = browser.pages()[0] ?? (await browser.newPage());
 page.on("pageerror", (e) => say("a mistake in the page", e.message, "–", false));
 await browser.addInitScript(() => {
   localStorage.setItem("when.lang", "zh");
+  // what reaches the page, for when something doesn't do what it should
+  window.heard = [];
+  const called = (el) => (el instanceof Element ? `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ""}` : "page");
+  for (const what of ["pointerdown", "pointerup", "pointercancel", "click", "focusin", "focusout", "keydown", "input"]) addEventListener(what, (e) => window.heard.push(`${Math.round(performance.now())} ${what} ${called(e.target)}`), true);
+  window.visualViewport?.addEventListener("resize", () => window.heard.push(`${Math.round(performance.now())} seen ${Math.round(window.visualViewport.height)}`));
   // where the page begins on the glass: told by the first touch
   addEventListener("pointerdown", (e) => (window.glass = { x: e.screenX - e.clientX + (window.visualViewport?.offsetLeft ?? 0), y: e.screenY - e.clientY + (window.visualViewport?.offsetTop ?? 0) }), true);
 });
@@ -67,7 +72,10 @@ async function drag(what, dx, dy, ms = 350) {
   const [[x, y], [x2, y2]] = [onGlass(p), onGlass({ ...p, x: p.x + dx, y: p.y + dy })];
   shell(`input swipe ${x} ${y} ${x2} ${y2} ${ms}`);
 }
+/** What reached the page since the last time this was asked. */
+const heard = () => page.evaluate(() => `${Math.round(performance.now())}: ${window.heard.splice(0).join(", ")}`).catch(() => "");
 async function look(when, things) {
+  console.log(`  ${when}: ${await heard()}`);
   for (const [name, what] of Object.entries(things)) {
     if (!(await what.count())) say(when, name, "not there", false);
     else {
@@ -111,10 +119,10 @@ async function friend() {
   shell("input text Bei");
   await wait(800);
   await look("7 who are you, typed", { field, button: go });
-  shell("settings put system user_rotation 1");
+  shell("cmd window user-rotation lock 1");
   await wait(3500);
   await look("8 the phone on its side", { field, button: go });
-  shell("settings put system user_rotation 0");
+  shell("cmd window user-rotation lock 0");
   await wait(3500);
   await look("9 upright again", { field, button: go });
   await touch(go);
@@ -134,9 +142,11 @@ async function host() {
   await wait(1500);
   const second = await name.inputValue();
   say("11 the turntable dragged", "what's in front", `${first} → ${second}`, first !== second);
+  console.log(`  11: ${await heard()}`);
   await touch(name);
   await wait(2500);
   await look("12 its name, tapped", { field: name });
+  say("12 its name, tapped", "being typed in", await name.evaluate((el) => document.activeElement === el), await name.evaluate((el) => document.activeElement === el));
   shell("input text X");
   await wait(500);
   shell("input keyevent ENTER");
