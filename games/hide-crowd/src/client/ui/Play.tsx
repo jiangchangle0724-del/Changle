@@ -5,7 +5,7 @@
 // sits above the controls. A phone that joined during the round watches until the next one.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ARENA, ARENAS, MATCH_MS, READY_MS, STALL_REACH, STALLS, reachTo, type ArenaId } from "../../engine";
+import { ARENA, ARENAS, BLEND_COOLDOWN_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
 import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t, type Key } from "../i18n";
@@ -14,7 +14,6 @@ import { ArenaFallback } from "./ArenaFallback";
 import { Icon, IconButton } from "./chrome";
 import { Controls } from "./Controls";
 import { Dango } from "./Dango";
-import type { NetStats } from "./Room";
 import { BarsHint } from "./HomeScreen";
 import { Coach, intoRound, useCoach } from "./Coach";
 import { Heads, useFaces } from "./Heads";
@@ -42,7 +41,11 @@ import {
   useRoundSounds
 } from "./roundFx";
 import { freshEvents } from "../fresh";
+import type { NetStats } from "../line";
+import { readyAgain, type Press } from "../moves";
 import { wallNow } from "../now";
+import { coast, COAST_MS, drawn } from "../predict";
+import { sfx } from "../sound";
 
 /** (a tag has no word of its own: the call says it on every screen, with both faces, and the point flies up into your chip) */
 const NOTICE: Partial<Record<EventView["t"], Key>> = { foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
@@ -231,6 +234,16 @@ const FOOT_HALF = 21;
 
 const classicMode = (game: GameView) => game.mode === "classic";
 
+/** Whether someone stands where a punch thrown now would land: your own body on by its stick, the others as they walk (predict.ts). */
+function anyoneInReach(game: GameView, mine: AvatarView, maxSpeed: number, receivedAt: number, trip: number): boolean {
+  const now = wallNow();
+  const me = game.avatars.indexOf(mine);
+  const on = drawn(mine, true, false, receivedAt, now, trip, maxSpeed, game.drift, topOf(game.mode), game.off, { bodies: game.avatars, me });
+  const from = { x: on.x, y: on.y, facing: Math.hypot(on.vx, on.vy) > 0.65 ? Math.atan2(on.vy, on.vx) : mine.f };
+  const since = Math.min(COAST_MS, now - receivedAt);
+  return game.avatars.some((other, index) => index !== me && !other.o && other.p !== "stunned" && reachTo(from, coast(other, since)) !== null);
+}
+
 export function Play(props: {
   reconnecting: boolean;
   generation: number;
@@ -255,27 +268,44 @@ export function Play(props: {
   children?: ComponentChildren;
 }) {
   const { view, game } = props;
-  // a punch shows its wind-up here at once, before the room's frame of it comes (Arena3D): only a
-  // punch the room will take (ready, and this player not knocked down) that went out (the line is up).
-  // The keyboard's Space and a gamepad's A send a punch whenever they're pressed: one the room turned
-  // down used to wind up here all the same, and unwind (a second opinion from GPT, 2026-12-12).
-  const [punchAt, setPunchAt] = useState(0);
-  const punchReady = useRef<() => boolean>(() => false);
-  punchReady.current = () => {
-    const me = game.me;
-    if (!me || game.phase !== "playing") return false;
-    if (wallNow() + props.serverOffset < me.punchReadyAt) return false;
-    return game.avatars.find((avatar) => avatar.me)?.p !== "stunned";
+  // a punch, or blending in, is seen here at once, before the room's frame of it comes (moves.ts): only
+  // one the room will take (it's ready, the round is on, and this player isn't knocked down) that went
+  // out (the line is up). The keyboard's Space and a gamepad's A used to wind a punch up here that the
+  // room had turned down (a second opinion from GPT, 2026-12-12).
+  const [pressed, setPressed] = useState<{ punch: Press | null; blend: Press | null }>({ punch: null, blend: null });
+  const trip = props.net?.trip ?? 0;
+  const punchReadyAt = readyAgain(pressed.punch, game.me?.punchReadyAt ?? 0, props.receivedAt, trip);
+  const blendReadyAt = readyAgain(pressed.blend, game.me?.blendReadyAt ?? 0, props.receivedAt, trip);
+  const takes = useRef<(move: "punch" | "blend") => Press | null>(() => null);
+  takes.current = (move) => {
+    const { me } = game;
+    const at = wallNow();
+    if (!me || game.phase !== "playing" || game.readyMs > at - props.receivedAt) return null;
+    if (at + props.serverOffset < (move === "punch" ? punchReadyAt : blendReadyAt)) return null;
+    if (game.avatars.find((avatar) => avatar.me)?.p === "stunned") return null;
+    // (a level with only so many punches, and they're all thrown)
+    if (move === "punch" && view.level?.fists === 0) return null;
+    return move === "punch"
+      ? { at, told: me.punchReadyAt, readyAt: at + props.serverOffset + PUNCH_COOLDOWN_MS }
+      : { at, told: me.blendReadyAt, readyAt: at + props.serverOffset + BLEND_COOLDOWN_MS };
   };
   const send = useCallback(
     (message: ClientMsg) => {
-      const winds = message.t === "punch" && punchReady.current();
+      const move = message.t === "punch" || message.t === "blend" ? message.t : null;
+      const press = move && takes.current(move);
       const sent = props.send(message) !== false;
-      if (winds && sent) setPunchAt(wallNow());
+      if (move && press && sent) {
+        // (heard as it's thrown, not as the room's frame of it comes)
+        if (move === "punch") sfx.whoosh();
+        setPressed((before) => ({ ...before, [move]: press }));
+      }
       return sent;
     },
     [props.send]
   );
+  const punchAt = pressed.punch?.at ?? 0;
+  /** (your 团子's own face over your body goes with the fist, not with the room's frame of it) */
+  const punching = !!punchAt && wallNow() - punchAt < PUNCH_WINDUP_MS + PUNCH_OUT_MS;
   // Safari's pinch zoom, off during a round (two thumbs on the glass look like a pinch to it)
   useEffect(() => {
     const stop = (event: Event) => event.preventDefault();
@@ -290,7 +320,7 @@ export function Play(props: {
   const seconds = Math.ceil(remaining / 1_000);
   useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   useModeSounds(view, game, props.receivedAt, { screen: false, alone: (view.speakers ?? view.screens) === 0 });
-  const me = game.me;
+  const me = game.me && { ...game.me, punchReadyAt, blendReadyAt };
   const classic = classicMode(game);
   const card = cardUp(game, props.receivedAt);
   const shown = arenaEvents(game);
@@ -316,10 +346,9 @@ export function Play(props: {
   const trickster = !!me?.trickster;
   const faces = useFaces(game.events);
   const mine = game.avatars.find((avatar) => avatar.me);
-  // whom a punch would reach now: anyone on their feet in front of you (the arena rings them)
-  const reach =
-    !!me && !!mine && game.phase === "playing" && game.readyMs <= 0 && mine.p !== "stunned" &&
-    game.avatars.some((other) => other !== mine && !other.o && other.p !== "stunned" && reachTo({ x: mine.x, y: mine.y, facing: mine.f }, other) !== null);
+  // whether a punch would reach anyone now: someone on their feet in front of you, as this phone has you both
+  // (the arena rings them)
+  const reach = !!me && !!mine && game.phase === "playing" && game.readyMs <= 0 && mine.p !== "stunned" && anyoneInReach(game, mine, me.maxSpeed, props.receivedAt, trip);
   // a first round's tips, by what this phone has done so far this round
   const [did, setDid] = useState({ round: 0, moved: false, punched: false });
   const done = did.round === view.round ? did : { round: view.round, moved: false, punched: false };
@@ -347,9 +376,11 @@ export function Play(props: {
     drift: game.drift,
     maxSpeed: me?.maxSpeed ?? 0,
     receivedAt: props.receivedAt,
-    lead: me ? props.net?.trip ?? 0 : 0,
+    lead: me ? trip : 0,
+    off: game.off ?? 0,
     net: props.net,
     punchAt: me ? punchAt : 0,
+    blendAt: me ? pressed.blend?.at ?? 0 : 0,
     impactId: shown.impactId,
     impactType: shown.impactType,
     flash: shown.flash,
@@ -361,7 +392,7 @@ export function Play(props: {
     ready: game.readyMs > 0,
     // (beside the card, or held upright, above it)
     aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
-    you: me ? { seat, mood: game.hot?.you ? "shock" : moodOf(mine, faces.get(seat)) } : null,
+    you: me ? { seat, mood: game.hot?.you ? "shock" : moodOf(mine && punching && mine.p !== "stunned" ? { ...mine, p: "punch" } : mine, faces.get(seat)) } : null,
     show: modeShow(game),
     hold: card,
     aiming: reach && !!me && wallNow() + props.serverOffset >= me.punchReadyAt,
@@ -392,6 +423,13 @@ export function Play(props: {
             {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
           </div>}
           {(!view.level || view.knockout) && <span class="hud-goal">{trickster && !game.overtime ? t("trickLine") : roundLine(view, game, true)}</span>}
+          {props.net?.slow && (
+            <p class="hud-line" role="status">
+              <Icon name="signal" size={14} />
+              {/* (to the nearest ten: it's read, not watched) */}
+              <span>{t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
+            </p>
+          )}
           {view.level && !view.knockout && <LevelGoals key={view.round} level={view.level} playing={game.phase === "playing"} ready={game.readyMs <= 0} />}
         </div>
         {props.fullscreen && (
@@ -422,7 +460,7 @@ export function Play(props: {
       )}
       {game.phase === "playing" && !props.reconnecting && !card &&
         (me ? (
-          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={wallNow() + props.serverOffset} send={send} drill={drill} reach={reach} onMove={onMove} plain={game.mode === "statues"} />
+          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} offset={props.serverOffset} send={send} drill={drill} reach={reach} onMove={onMove} plain={game.mode === "statues"} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />

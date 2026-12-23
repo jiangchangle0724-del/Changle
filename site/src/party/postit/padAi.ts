@@ -10,7 +10,8 @@ import { api } from "../../lib/api";
  * people wrote themselves. What an AI does is the members' (docs/membership.md): `left` is 0 for anybody
  * else, who is shown the way in, with writing by hand beside it.
  */
-type Off = "key" | "cap" | "limit" | "timeout" | "error";
+/** (`same`: it wrote nothing that isn't on the pad already) */
+type Off = "key" | "cap" | "limit" | "timeout" | "error" | "same";
 type Status = { on: boolean; left: number | null };
 type Reply = { words: string[]; left: number | null } | { off: Off };
 
@@ -25,6 +26,7 @@ export const WHY: Record<Exclude<Off, "limit">, T> = {
   cap: { zh: "这个月的 AI 额度用完了，先自己写", en: "No AI left this month. Write your own" },
   timeout: { zh: "等得有点久，再试一次？", en: "Too slow this time. Once more?" },
   error: { zh: "这次没写成，换个说法再试一次？", en: "That didn't work. Other words, maybe?" },
+  same: { zh: "写来写去都是这本里有的，换个主题？", en: "Nothing new came. Another theme?" },
 };
 
 /** One tap says it (none of these is a pad of the game's own). */
@@ -39,6 +41,23 @@ export const THEMES: T[] = [
   { zh: "带娃", en: "New parents" },
 ];
 
+/**
+ * What it has written on this phone, the latest last, so that it writes something else the next time, tomorrow
+ * too. They are its own words: only these go back to it.
+ */
+const GIVEN = "changle.postit.given";
+const HAD = 120;
+function given(more: readonly string[] = []): string[] {
+  try {
+    const old = JSON.parse(localStorage.getItem(GIVEN) ?? "[]") as unknown;
+    const all = [...(Array.isArray(old) ? old.filter((w): w is string => typeof w === "string" && w.length <= 60) : []), ...more].slice(-HAD);
+    if (more.length) localStorage.setItem(GIVEN, JSON.stringify(all));
+    return all;
+  } catch {
+    return [...more]; // no storage: it may say something twice
+  }
+}
+
 /** `wanted`: a pad of one's own is in the middle of the shelf, or being written. */
 export function usePadAi(wanted: boolean) {
   const { me } = useAccount();
@@ -47,8 +66,6 @@ export function usePadAi(wanted: boolean) {
   const [off, setOff] = useState<Off | null>(null);
   const [busy, setBusy] = useState(false);
   const call = useRef<AbortController | null>(null);
-  /** what it has written since the page was opened: not to be written again */
-  const given = useRef<string[]>([]);
 
   // (asked again when somebody signs in: they may be a member)
   useEffect(() => {
@@ -73,14 +90,14 @@ export function usePadAi(wanted: boolean) {
     setOff(null);
     const late = window.setTimeout(() => ctl.abort("late"), WAIT_MS);
     try {
-      const r = await api<Reply>("/ai/words", { body: { theme: theme.trim(), family, had: given.current.slice(-120) }, signal: ctl.signal });
+      const r = await api<Reply>("/ai/words", { body: { theme: theme.trim(), family, had: given() }, signal: ctl.signal });
       if ("off" in r) {
         setOff(r.off);
         if (r.off === "limit") setStatus({ on: true, left: 0 });
         return null;
       }
       setStatus({ on: true, left: r.left });
-      given.current = [...given.current, ...r.words];
+      given(r.words);
       return r.words;
     } catch {
       if (ctl.signal.reason !== "gone") setOff(ctl.signal.aborted ? "timeout" : "error");
@@ -101,6 +118,7 @@ export function usePadAi(wanted: boolean) {
     /** nobody is waiting for it any more */
     drop: () => call.current?.abort("gone"),
     clear: () => setOff(null),
+    nothingNew: () => setOff("same"),
   };
 }
 export type PadAi = ReturnType<typeof usePadAi>;

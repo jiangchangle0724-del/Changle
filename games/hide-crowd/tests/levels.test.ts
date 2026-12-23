@@ -8,6 +8,7 @@ import { CHAPTER, isLimit, judge, judgeGauntlet, LEVELS, levelAt, settled, stars
 import type { RoomView, ServerMsg } from "../src/room/protocol";
 import { Room } from "../src/room/room";
 import { STRINGS } from "../src/client/i18n";
+import { pageClock } from "./page";
 
 const kept = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
@@ -285,12 +286,11 @@ test("a 团子 with a hat on: every hat over its head, inside what a marker, a n
 });
 
 test("practice: a level from the address, the next from its results, and out to the map in the middle of one", async () => {
-  let now = clock + 5_000_000;
-  let tick: (() => void) | null = null;
+  const page = pageClock(clock + 5_000_000);
   const real = Date.now;
-  (globalThis as { window?: unknown }).window = { setInterval: (fn: () => void) => ((tick = fn), 1), clearInterval: () => {} };
+  (globalThis as { window?: unknown }).window = page.window;
   (globalThis as { location?: unknown }).location = { search: "?level=5" };
-  Date.now = () => now;
+  Date.now = () => page.now;
   try {
     const { openPractice } = await import("../src/client/practice");
     let view: RoomView | null = null;
@@ -309,8 +309,8 @@ test("practice: a level from the address, the next from its results, and out to 
     connection.send({ t: "play", play: "hot" });
     connection.send({ t: "vote", arena: "market" });
     connection.send({ t: "start" });
-    now += step;
-    (tick as (() => void) | null)?.();
+    page.pass(step);
+    page.beat();
     assert.equal(seen()?.level, undefined);
     assert.equal(seen()?.game?.mode, "hot");
     assert.equal(seen()?.players.length, 5);

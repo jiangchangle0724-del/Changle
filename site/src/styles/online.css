@@ -574,9 +574,8 @@ button.bowl:disabled {
   flex: 1;
   min-width: 0;
 }
-.watch-strip .link-btn {
+.watch-strip .btn {
   flex: none;
-  font-weight: 800;
 }
 /* ---------- mirroring: a phone that is the TV ---------- */
 .lobby-cast {
