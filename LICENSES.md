@@ -81,9 +81,12 @@ rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing
 
 # 戏精大赏 · Drama Queens: the narrator
 
-The narrator's lines, every scene's story and twist, and the newsboy's shout (`site/public/sounds/drama/`,
-since 2026-12-22) were made by `site/scripts/drama_voice.py` the same way as 木头人蹦迪's above: the same two
-Kokoro models (Apache License 2.0), their own stock voices, the site's own words. The music and every other
+The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
+(`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
+Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
+`English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
+scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
+木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
 sound in the game are the site's own code.
 
 # 约时间 · When Works: the pictures
