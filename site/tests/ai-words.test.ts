@@ -6,11 +6,14 @@ import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 const usage = { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 450 };
-const pad = (words: unknown) => Response.json({ content: [{ type: "tool_use", name: "write_pad", input: { idea: "a night at the pictures", words } }], usage });
-const zh = "一二三四五六七八九十".split("");
-const thirty = Array.from({ length: 30 }, (_, i) => `道具${zh[Math.floor(i / 10)]}${zh[i % 10]}=Prop number ${i + 1}`);
+/** as it is asked for: five kinds of seven */
+const pad = (kinds: unknown) => Response.json({ content: [{ type: "tool_use", name: "write_pad", input: { idea: "a night at the pictures", kinds } }], usage });
+const zh = "一二三四五六七".split("");
+const five = ["人", "事", "物", "地", "景"].map((kind, k) => ({ kind, words: zh.map((n, i) => `${kind}${n}号=${["Person", "Deed", "Thing", "Place", "Scene"][k]} ${i + 1}`) }));
+/** one of each kind in turn, thirty of them */
+const thirty = zh.flatMap((_, i) => five.map((k) => k.words[i])).slice(0, 30);
 const requests: Request[] = [];
-let respond: () => Promise<Response> = async () => pad(thirty);
+let respond: () => Promise<Response> = async () => pad(five);
 globalThis.fetch = async (input, init) => {
   requests.push(new Request(input, init));
   return respond();
@@ -72,7 +75,8 @@ assert.equal(sent.tool_choice.name, "write_pad");
 assert.ok(!sent.system[0].text.includes("港片"), "the theme stays out of the instructions");
 console.log("ok   Thirty words, and one use taken; the theme goes only in the message.");
 
-const of = (list: unknown, theme = "港片", family = false, had: string[] = []) => checkedWords({ content: [{ type: "tool_use", name: "write_pad", input: { words: list } }] } as never, theme, family, had);
+const read = (kinds: unknown, theme = "港片", family = false, had: string[] = []) => checkedWords({ content: [{ type: "tool_use", name: "write_pad", input: { kinds } }] } as never, theme, family, had);
+const of = (list: unknown, ...more: [theme?: string, family?: boolean, had?: string[]]) => read([{ kind: "all", words: list }], ...more);
 const rest = thirty.slice(0, 20);
 const one = (w: unknown, ...more: Parameters<typeof of> extends [unknown, ...infer R] ? R : never) => {
   const got = of([w, ...rest], ...more)!;
@@ -83,6 +87,11 @@ assert.equal(one("墨镜（道具）= Sunglasses (prop) "), "墨镜=Sunglasses",
 assert.equal(one("KTV"), "KTV", "the same in both languages");
 assert.equal(one("KTV=KTV"), "KTV");
 assert.equal(one("猫=Cat"), "猫=Cat");
+assert.equal(one("卧推=bench press"), "卧推=Bench press", "a capital, as in the decks");
+assert.equal(one("苹果手机=iPhone"), "苹果手机=iPhone");
+assert.equal(one("赫敏=Hermione Granger, the clever one"), "赫敏=Hermione Granger", "an explanation is left off");
+assert.equal(one("赫敏=Hermione - the clever one"), "赫敏=Hermione");
+assert.equal(one("小丑=Clown"), null, "an example from the instructions isn't a word");
 assert.equal(one("小马哥"), null, "no English");
 assert.equal(one("Mark Gor=小马哥"), null, "the wrong way round");
 assert.equal(one("小马哥=Mark Gor=hero"), null);
@@ -92,26 +101,30 @@ assert.equal(one("小马哥=The man with the matchstick and the sunglasses"), nu
 assert.equal(one(7), null);
 assert.equal(one("港片=Hong Kong films"), null, "the theme's own name");
 assert.equal(one("奶茶=Milk tea", "港片", false, ["奶茶=Bubble tea"]), null, "one they've had");
-assert.equal(one("道具一一=Again"), null, "one twice");
+assert.equal(one("人二号=Again"), null, "one twice");
+assert.deepEqual(of(["方便面=Instant noodles", "泡面=instant noodles", ...rest])!.slice(0, 2), ["方便面=Instant noodles", rest[0]], "two names for one thing");
 assert.equal(one("手枪=Pistol"), null, "blocked");
 assert.equal(one("干杯=Cheers"), "干杯=Cheers");
 assert.equal(one("干杯=Cheers", "港片", true), null, "nothing about alcohol with children there");
-assert.equal(of([...thirty, "多一个=One more"])!.length, PAD.many);
+assert.deepEqual(read(five), thirty, "one of each kind in turn, and no more than a pad takes");
+assert.deepEqual(read(JSON.stringify(five)), thirty, "a list written out as text is still a list");
+assert.deepEqual(read(five.map((k) => ({ ...k, words: JSON.stringify(k.words) }))), thirty);
+assert.equal(read([five[0], { kind: "broken" }, null, five[1]])!.length, 14, "a kind that came to nothing");
 assert.equal(of(thirty.slice(0, PAD.least - 1)), null);
-assert.equal(of("no words"), null);
+assert.equal(read("no words"), null);
 assert.equal(checkedWords({} as never, "港片", false), null);
 console.log("ok   A word is tidied into 中文=English; what won't do is left out; too few is no pad.");
 
 const uses = () => db.prepare("SELECT n FROM uses").all().reduce((n, r) => n + Number((r as { n: number }).n), 0);
 const before = uses();
-respond = async () => pad(thirty.slice(0, 5));
+respond = async () => pad(five.slice(0, 1));
 assert.deepEqual(await words(), { off: "error" });
 respond = async () => new Response("no", { status: 500 });
 assert.deepEqual(await words(), { off: "error" });
 assert.equal(uses(), before);
 console.log("ok   A pad that didn't work out costs nobody a use.");
 
-respond = async () => pad(thirty);
+respond = async () => pad(five);
 let r = await words();
 while (!r.off) r = await words();
 assert.deepEqual(r, { off: "limit" });
@@ -119,3 +132,12 @@ const n = requests.length;
 await words();
 assert.equal(requests.length, n);
 console.log("ok   Once the uses are gone nothing more is asked for.");
+
+// the owner is told what it wrote when that was no pad (nobody else is: see above)
+const sql = { exec: ctx.storage.sql.exec } as never;
+respond = async () => pad(five.slice(0, 1));
+const { aiWords } = await import("../worker/aiWords");
+const told = (await aiWords(sql, { ANTHROPIC_API_KEY: "test-only-placeholder" }, "owner", true, "", wish, Date.now())).json as { off: string; said: { kinds: unknown[] } };
+assert.equal(told.off, "error");
+assert.equal(told.said.kinds.length, 1);
+console.log("ok   The site's owner is told what it wrote when it was no pad, to put the instructions right.");
