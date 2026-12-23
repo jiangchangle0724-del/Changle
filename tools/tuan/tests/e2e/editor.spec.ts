@@ -8,7 +8,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, WECHAT } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -90,10 +90,10 @@ test("the next good keeps the section and selling unit, editing offers no save-a
   await page.getByRole("button", { name: "加商品" }).click();
   await field(page, "item-name").fill("大米");
   await page.getByRole("button", { name: "其他", exact: true }).click();
+  await unfold(page, "份量、分类、更多照片");
   await field(page, "item-section").fill("米面");
   await field(page, "item-unit").selectOption("bag");
   await field(page, "item-price").fill("8");
-  await page.getByText("更多卖法").click();
   await field(page, "item-stock").fill("40");
   const another = page.getByRole("button", { name: "保存，再加一个" });
   await another.click();
@@ -157,6 +157,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("先写团名。");
   await field(page, "title").fill("本周大米团 · 周五到货");
+  await unfold(page, "说明");
   await field(page, "note").fill("周三晚上截单，周五送货或自提。");
   await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("至少要有一样商品。");
@@ -173,10 +174,13 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await field(page, "item-price").fill("三十八");
   await expect(page.locator(".sheet .problem")).toHaveText("写成 12 或 12.50 这样。");
   await field(page, "item-price").fill("38");
-  await page.getByText("更多卖法").click();
-  await field(page, "item-section").fill("米面");
   await field(page, "item-detail").fill("当季新米");
   await field(page, "item-stock").fill("40");
+  // (what few goods need is a row each, saying what it's for until something is set in it)
+  await expect(page.locator(".sheet .fold > summary .hint")).toHaveText(["不写也能卖", "同一样有几种的，比如大小、口味", "原价、限时特价、买几送几", "几样东西一起卖", "每人最多买多少，整箱进的货"]);
+  await unfold(page, "份量、分类、更多照片");
+  await field(page, "item-section").fill("米面");
+  await unfold(page, "限购、整箱、税");
   await field(page, "item-perbuyer").fill("2.5");
   await expect(page.locator(".sheet .problem")).toHaveText("要写整数。");
   await field(page, "item-perbuyer").fill("3");
@@ -192,7 +196,8 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(field(page, "item-least")).toHaveCount(0);
   await page.getByRole("button", { name: "重量", exact: true }).click();
   await field(page, "item-price").fill("16.99");
-  await page.getByText("更多卖法").click();
+  await unfold(page, "份量、分类、更多照片");
+  await unfold(page, "限购、整箱、税");
   await expect(page.getByText("买家选重量，看到的是预估金额；称重以后在订单里填实际重量。")).toBeVisible();
   await expect(field(page, "item-step")).toHaveValue("500");
   await field(page, "item-least").fill("1");
@@ -342,6 +347,7 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   await row(page, "手切羊肉片").click();
   await expect(page.getByRole("button", { name: "重量", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(field(page, "item-least"), "no less than a pound, as it was").toHaveValue("1");
+  await expect(page.locator(".sheet .fold > summary", { hasText: "限购、整箱、税" })).toContainText("最少 1 lb");
   await expect(page.locator(".sheet").getByRole("button", { name: "下移" })).toBeDisabled();
   for (let n = 0; n < 3; n++) await page.locator(".sheet").getByRole("button", { name: "上移" }).click();
   await expect(page.locator(".sheet").getByRole("button", { name: "上移" })).toBeDisabled();
@@ -370,6 +376,7 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${next}/edit$`));
   await expect(page.locator(".hero h1")).toHaveText("改这个团");
   await expect(field(page, "title")).toHaveValue("下周大米团 · 周五到货");
+  await unfold(page, "说明");
   await field(page, "note").fill("下周三晚上截单。");
   await page.getByRole("button", { name: "开始接单" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${next}$`));
@@ -397,19 +404,22 @@ test("changing one that has orders: what an order names can change but not go, a
   await expect(page.getByRole("button", { name: "开始接单" })).toHaveCount(0);
   // the rice is in an order: it stays, sold the way it was; its limit can't go below what's ordered
   await row(page, "五常大米 10kg").click();
-  await expect(page.getByText("已经有人下单了：不能删，「怎么卖」也不能改。不想再卖，就把「一共有多少」改成 2。")).toBeVisible();
-  await expect(field(page, "item-unit")).toBeDisabled();
+  await expect(page.getByText("已经有人下单了：不能删，「怎么卖」也不能改。不想再卖，就勾上「先不卖」。")).toBeVisible();
+  await expect(field(page, "item-unit"), "nothing to choose there").toHaveCount(0);
   await expect(page.locator(".sheet").getByRole("button", { name: "删掉" })).toHaveCount(0);
   await field(page, "item-stock").fill("1");
   await expect(page.locator(".sheet .problem")).toHaveText("已经卖出 2，不能比这个少。");
   await done(page).click();
   await expect(page.locator(".sheet"), "it isn't kept while something is wrong").toHaveCount(1);
-  await field(page, "item-stock").fill("2");
+  // 先不卖: as much of it as is ordered already, so buyers see it sold out
+  await page.locator(".sheet label.choice", { hasText: "先不卖" }).click();
+  await expect(field(page, "item-stock")).toHaveValue("2");
   await field(page, "item-price").fill("39.99");
   await done(page).click();
   // what nobody ordered can go; so can a pickup point no order names, but not the one that order goes to
   await row(page, "东北珍珠米").click();
   await page.locator(".sheet").getByRole("button", { name: "删掉" }).click();
+  await unfold(page, "取货和送货");
   await row(page, "温哥华西区").click();
   await expect(page.getByText("已经有订单用到这里：不能删，字可以改。")).toBeVisible();
   await expect(page.locator(".sheet").getByRole("button", { name: "删掉" })).toHaveCount(0);
@@ -420,6 +430,7 @@ test("changing one that has orders: what an order names can change but not go, a
   await page.getByRole("button", { name: "加商品" }).click();
   await field(page, "item-name").fill("走地鸡 一只");
   await field(page, "item-price").fill("26");
+  await unfold(page, "份量、分类、更多照片");
   await field(page, "item-section").fill("蛋肉");
   await done(page).click();
   await field(page, "title").fill("本周大米团 · 改到周六到货");
@@ -438,6 +449,7 @@ test("changing one that has orders: what an order names can change but not go, a
   await expect(page.locator(".item", { hasText: "五常大米 10kg" })).toContainText("卖完了");
 
   // the page opened before all that is behind: it says so, and nothing of it is kept
+  await unfold(behind, "说明");
   await field(behind, "note").fill("我这边还是老样子");
   await behind.getByRole("button", { name: "保存" }).click();
   await expect(behind.locator(".problem")).toContainText(/其他设备已修改.*团名.*价格.*库存/);
@@ -453,6 +465,83 @@ test("changing one that has orders: what an order names can change but not go, a
   const out = await phone(browser);
   await out.goto(`/tuan/my/t/${id}/edit`);
   await expect(out.locator(".panel-title")).toHaveText("商家请先登录");
+});
+
+test("changes to one that's up: saved from under the thumb, kept on the phone until they are, and going away with some asks first", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  const edit = `/tuan/my/t/${id}/edit`;
+  const [was, now] = ["本周大米团 · 周五到货", "本周大米团 · 周六到货"];
+  const bar = page.locator(".dock");
+  const back = page.locator(".bar a");
+  const leave = page.getByRole("dialog", { name: "改的还没保存" });
+  await page.goto(edit);
+  await expect(field(page, "title")).toHaveValue(was);
+  await expect(bar).toHaveCount(0);
+  await field(page, "title").fill(now);
+  await expect(bar.getByRole("button")).toHaveText(["不要了", "保存"]);
+  await fits(page, "a group buy with a change to save");
+  await bar.getByRole("button", { name: "不要了" }).click();
+  await expect(field(page, "title")).toHaveValue(was);
+  await expect(bar).toHaveCount(0);
+  // closed with a change not saved: it's here when the page is opened again
+  await field(page, "title").fill(now);
+  await page.reload();
+  await expect(page.getByText("上次改的还没保存，接着改就行。")).toBeVisible();
+  await expect(field(page, "title")).toHaveValue(now);
+  // the way back asks; staying changes nothing
+  await back.click();
+  await expect(leave).toBeVisible();
+  await fits(page, "going away with a change not saved");
+  await page.keyboard.press("Escape");
+  await expect(leave).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${edit}$`));
+  await back.click();
+  await leave.getByRole("button", { name: "不保存，离开" }).click();
+  await expect(page).toHaveURL(ID);
+  expect((await offerOf(request, id)).offer.title).toBe(was);
+  await page.goto(edit);
+  await expect(field(page, "title")).toHaveValue(was);
+  await expect(bar).toHaveCount(0);
+  // or it's saved on the way
+  await field(page, "title").fill(now);
+  await back.click();
+  await leave.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page).toHaveURL(ID);
+  await expect(page.locator(".hero h1")).toHaveText(now);
+  expect((await offerOf(request, id)).offer.title).toBe(now);
+});
+
+test("先不卖: a good taken off sale with one tap, sold out to its buyers, and put back with another", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader });
+  const edit = `/tuan/my/t/${id}/edit`;
+  const off = page.locator(".sheet label.choice", { hasText: "先不卖" });
+  const stock = field(page, "item-stock");
+  await page.goto(edit);
+  await row(page, "土鸡蛋 30 枚").click();
+  await expect(stock).toHaveValue("10");
+  await off.click();
+  await expect(stock).toHaveValue("0");
+  await off.click();
+  await expect(stock, "as it was").toHaveValue("10");
+  await off.click();
+  await done(page).click();
+  await page.locator(".dock").getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(ID);
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".item", { hasText: "土鸡蛋 30 枚" })).toContainText("卖完了");
+  await page.goto(edit);
+  await row(page, "土鸡蛋 30 枚").click();
+  await expect(off.locator("input")).toBeChecked();
+  await off.click();
+  await expect(stock, "no limit, until one is written").toHaveValue("");
+  await done(page).click();
+  await page.locator(".dock").getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(ID);
+  expect((await offerOf(request, id)).items.find((item) => item.name === "土鸡蛋 30 枚")?.left).toBeNull();
 });
 
 test("an item's photo: picked on the phone, made small there, sent, and buyers see it, large when tapped", async ({ browser, request }) => {
@@ -512,7 +601,11 @@ test("on a small phone, and in English: the editor fits, and everything to tap i
   await fits(page, "an empty group buy, with the last one to start from");
   await page.goto(`/tuan/my/t/${id}/edit`);
   await expect(page.locator(".row-btn")).toHaveCount(11);
+  // (nothing to save until something changes)
+  await expect(page.getByRole("button", { name: "保存" })).toHaveCount(0);
   await fits(page, "a group buy being changed");
+  await unfold(page, "取货和送货");
+  await fits(page, "a group buy being changed, where it's picked up open");
   await row(page, "手切羊肉片").click();
   await expect(page.locator(".sheet")).toBeVisible();
   await fits(page, "an item sold by weight");
@@ -536,13 +629,15 @@ test("on a small phone, and in English: the editor fits, and everything to tap i
   await page.evaluate(() => localStorage.setItem("tuan.lang", "en"));
   await page.reload();
   await expect(page.locator(".hero h1")).toHaveText("Change this group buy");
-  await expect(page.getByText("Goods: 5 · Pickup points: 3 · Delivery areas: 3")).toBeVisible();
+  await expect(page.locator(".fold > summary", { hasText: "Pickup and delivery" })).toContainText("Pickup 温哥华西区, 大学区, 本拿比 · Delivery ");
+  await unfold(page, "Pickup and delivery");
   await expect(row(page, "列治文")).toContainText("$5.00 delivery · free from $68.00 · 每天 6–9pm");
   await expect(row(page, "温哥华（Downtown 除外）")).toContainText("from $98.00 · free delivery · 周五 6–9pm");
   await fits(page, "a group buy being changed, in English");
   await row(page, "手切羊肉片").click();
   await expect(page.locator(".sheet h2")).toHaveText("Change the item");
   await expect(page.getByRole("button", { name: "Weight", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await unfold(page, "Limits, cases, taxes");
   await expect(page.getByText("Least per order (lb)")).toBeVisible();
   await fits(page, "an item sold by weight, in English");
 });
@@ -753,6 +848,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/t/${id}/edit`);
   await row(page, "五常大米 10kg").click();
+  await unfold(page, "优惠");
   await field(page, "item-compare").fill("30");
   await expect(page.locator(".sheet .problem")).toHaveText("原价要比现价高");
   await done(page).click();
@@ -797,6 +893,7 @@ test("限时特价: the merchant gives a good a sale price for a while; buyers s
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/t/${id}/edit`);
   await row(page, "五常大米 10kg").click();
+  await unfold(page, "优惠");
   await expect(field(page, "item-sale-from"), "its times wait for a sale price").toHaveCount(0);
   await field(page, "item-sale").fill("40");
   // (typed, its start and end are filled in: from now, for a day)
@@ -883,6 +980,7 @@ test("多件优惠: the merchant makes every second box of eggs half price; buye
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/t/${id}/edit`);
   await row(page, "土鸡蛋 30 枚").click();
+  await unfold(page, "优惠");
   await field(page, "item-multi").selectOption({ label: "第二件半价" });
   await done(page).click();
   await expect(row(page, "土鸡蛋 30 枚")).toContainText("第二件半价");
@@ -1150,6 +1248,7 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}/edit`);
   // a 满减: what comes off has to be less than what it needs
+  await unfold(merchant, "满减和优惠码");
   await merchant.getByRole("button", { name: "加一档满减" }).click();
   await field(merchant, "spend-min").fill("50");
   await field(merchant, "spend-off").fill("50");
@@ -1228,6 +1327,7 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   const id = await storeOf(request, slug);
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}/edit`);
+  await unfold(merchant, "满减和优惠码");
   await merchant.getByRole("button", { name: "加一个优惠码" }).click();
   await field(merchant, "code").fill("shop5");
   await field(merchant, "code-off").fill("5");
@@ -1433,7 +1533,7 @@ test("a good in a few kinds: the merchant writes one option, then the next from 
   await page.getByRole("button", { name: "加商品" }).click();
   await field(page, "item-name").fill("淡水珍珠项链");
   await field(page, "item-price").fill("58");
-  await page.getByText("更多卖法").click();
+  await unfold(page, "款式");
   // the next kind needs this one to have an option first
   await page.getByRole("button", { name: "再加一种规格" }).click();
   await expect(page.locator(".sheet .problem")).toHaveText("先给这一种写个规格，比如 40cm。");
@@ -1744,7 +1844,7 @@ test("grams priced per 100 g keep their step and minimum after saving", async ({
   await page.getByRole("button", { name: "加商品" }).click();
   await field(page, "item-name").fill("茉莉花茶");
   await page.getByRole("button", { name: "重量", exact: true }).click();
-  await page.getByText("更多卖法").click();
+  await unfold(page, "限购、整箱、税");
   await expect(page.getByRole("radio", { name: "磅 lb" })).toBeChecked();
   await field(page, "item-least").fill("1");
   const grams = page.getByRole("radio", { name: /克 g/ });
@@ -1844,6 +1944,7 @@ test("看图写介绍 fills blanks, offers a replacement and keeps edits when bu
   const name = field(page, "item-name");
   const detail = field(page, "item-detail");
   const section = field(page, "item-section");
+  await unfold(page, "份量、分类、更多照片");
   await expect(write).toHaveCount(0);
   const photo = await addItemPhoto(page);
   await write.click();
@@ -1893,6 +1994,7 @@ test.describe("T42 · pickup areas", () => {
     const page = await phone(browser, { session: SESSION.leader });
     const edit = `/tuan/my/t/${id}/edit`;
     await page.goto(edit);
+    await unfold(page, "取货和送货");
     await row(page, "大学区").click();
     const area = page.getByRole("combobox", { name: "自提区域" });
     await expect(area).toHaveValue("");
@@ -1901,6 +2003,7 @@ test.describe("T42 · pickup areas", () => {
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page).toHaveURL(ID);
     await page.goto(edit);
+    await unfold(page, "取货和送货");
     await row(page, "大学区").click();
     await expect(area).toHaveValue("burnaby");
   });

@@ -72,7 +72,7 @@ export function Customers({ slug }: { slug: string }) {
   const allShown = shown.length > 0 && shown.every((one) => picked.has(one.key));
 
   return (
-    <div class={picked.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={picked.size ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         <BackLink or={`${BASE}/my/shop`} />
       </header>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { MyOfferDoc, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
-import { as, fits, offerOf, phone, putAway, shopOnly, start, storeOf } from "./help.ts";
+import { as, fits, offerOf, phone, putAway, shopOnly, start, storeOf, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -21,7 +21,7 @@ test.describe("套餐", () => {
     await field(merchant, "item-name").fill("早餐套餐");
     await merchant.locator(".sheet").getByRole("button", { name: "盒", exact: true }).click();
     await field(merchant, "item-price").fill("30");
-    await merchant.locator(".sell-options summary").click();
+    await unfold(merchant, "套餐");
     await field(merchant, "item-meal").check();
     // picked from the shop's goods: the words are copied in, the first line first
     await field(merchant, "meal-pick").selectOption("土鸡蛋 30 枚");
