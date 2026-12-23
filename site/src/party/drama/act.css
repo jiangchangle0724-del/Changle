@@ -581,9 +581,11 @@
 .dm-tele {
   position: relative;
   display: grid;
+  /* (as wide as the card, whatever the line: a column of its own accord was as wide as the longest, and slid sideways) */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-3);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   max-height: 30svh;
