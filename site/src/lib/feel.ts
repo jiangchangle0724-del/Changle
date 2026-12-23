@@ -1,4 +1,4 @@
-import { asSwitch, canTick } from "./tick";
+import { asSwitch, canTick } from "./switch";
 
 /*
  * A surface an iPhone can feel under a finger that moves (lib/tick.tsx says how, and has the tick of a single tap).
