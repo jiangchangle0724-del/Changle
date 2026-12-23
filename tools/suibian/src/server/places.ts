@@ -48,8 +48,7 @@ const SEARCH_FIELDS = [
   "places.goodForWatchingSports",
   "places.accessibilityOptions",
   // What people say they ate there, for the places whose name doesn't tell what they are (cuisineHeard).
-  "places.reviews.text",
-  "places.reviews.originalText",
+  "places.reviews",
   // Which meals it serves, and whether you can sit down (a business dinner at a takeout counter…).
   "places.servesBreakfast",
   "places.servesBrunch",
