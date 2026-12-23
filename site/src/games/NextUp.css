@@ -48,15 +48,16 @@
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
-/* a phone on its side has no height to give: lower stages, and their name for the section goes */
+/* a phone on its side has no height to give: lower stages, and their name for the section goes (not on a page 林波舞 has
+   turned back upright: that is as tall as the phone is long) */
 @media (orientation: landscape) and (max-height: 520px) {
-  .next-up > h3 {
+  :where(html:not([data-turned])) .next-up > h3 {
     display: none;
   }
-  .next-up-dish .ui-tile-stage {
+  :where(html:not([data-turned])) .next-up-dish .ui-tile-stage {
     aspect-ratio: 2.4;
   }
-  .next-up-dish .ui-art {
+  :where(html:not([data-turned])) .next-up-dish .ui-art {
     width: 52%;
   }
 }

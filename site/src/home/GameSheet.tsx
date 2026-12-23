@@ -80,8 +80,8 @@ export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: Ga
   );
 }
 
-/** The game's picture, arriving from the dish or the tile that was tapped. */
-function Landing({ id }: { id: GameId }) {
+/** The game's picture, arriving from the dish or the tile that was tapped (a table's card has the same: online/table/DishSheet). */
+export function Landing({ id }: { id: GameId }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;

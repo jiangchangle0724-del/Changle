@@ -1,7 +1,7 @@
 // 排队等位 (T85): the rules (src/engine/line.ts), then the Worker with a local D1: a hall with every table
 // taken, people taking numbers on their phones, and the desk calling them in.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type LineMoved, type LinePage, type Made, type MyHome, type PushState, type ShopPage } from "../src/api";
 import { dayNow, freeNow, momentOf, openAt, sampleBookings, type BookingPlan, type Held } from "../src/engine/booking";
 import { makeCode } from "../src/engine/ids";
@@ -10,6 +10,7 @@ import { lineMessage, shopLineMessage } from "../src/engine/push";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 
 const MIN = 60_000;
 /** Two pool tables and a snooker table, open 11:00 to 02:00. */
@@ -183,6 +184,9 @@ describe("a line", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.102.${++nth}`;
@@ -197,7 +201,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, sen
   if (sent.tail) headers.set(TAIL_HEADER, sent.tail);
   if (body !== undefined) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);

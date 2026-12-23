@@ -13,6 +13,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SCENES } from "../src/data/drama";
+import { pageOf } from "../src/data/dramaPages";
+import { pagePath } from "../src/data/dramaScriptIds";
 import { COLLECTIONS } from "../src/games/collections";
 import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
@@ -221,6 +224,9 @@ const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
 write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
 const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
 if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
+
+// 戏精大赏's book, a page a scene: a phone at the table fetches the one that's on (src/party/drama/book.ts)
+for (const s of SCENES) write(pagePath(s.id), JSON.stringify(pageOf(s.id)));
 
 // Missing files. A file under /assets/ or /art/ that isn't there used to answer with the home page, and with
 // public/_headers' year of caching: whoever asked for a new file a moment before an update had reached their

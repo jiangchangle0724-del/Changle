@@ -1,6 +1,6 @@
 /* A new version of the site brings the last ones' files along (scripts/keep.ts). Run with `npx tsx tests/keep.test.ts`. */
 import assert from "node:assert/strict";
-import { entryOf, follow, HOURS, type Kept, read, VERSIONS } from "../scripts/keep";
+import { entryOf, follow, HOURS, type Kept, latest, read, VERSIONS } from "../scripts/keep";
 
 const hour = 3_600_000;
 const none = follow(null, "a.js", ["a.js", "x-1.js"], 0);
@@ -25,5 +25,8 @@ assert.deepEqual(read(JSON.stringify(third)), third);
 for (const bad of ["<!doctype html>", "{}", "[]", '{"entry":"a.js","files":"a.js","past":[]}']) assert.equal(read(bad), null, bad);
 const odd = { entry: "a.js", files: ["a.js", "../../x.js", "b/c.js", ".env", "404.html", "eye-C1ZwJWvg.bin", "index--2LlTIDz.js", 7], past: [{ gone: 1, files: ["b..js", "three.core-Nm-YzkbI.js"] }, { files: ["c.js"] }] };
 assert.deepEqual(read(JSON.stringify(odd)), { entry: "a.js", files: ["a.js", "eye-C1ZwJWvg.bin", "index--2LlTIDz.js"], past: [{ gone: 1, files: ["three.core-Nm-YzkbI.js"] }] });
+for (const heard of [[second, third, second], [third, null, second], [null, none, third], [none, second, third]]) assert.equal(latest(heard), third, "the last version and the new one answer in turns: the newest list");
+assert.equal(latest([null, none, null]), none);
+assert.equal(latest([null, null]), null);
 assert.equal(entryOf('<script type="module" crossorigin src="/assets/index-Ab_-1.js"></script>'), "index-Ab_-1.js");
 console.log("ok  Its list: only names a build makes, or nothing");

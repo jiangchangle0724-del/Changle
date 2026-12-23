@@ -136,7 +136,7 @@ export const GROUP_SCENES: DramaScene[] = [
         "The office has a playoff hockey pool: twenty bucks each, best picks take the pot. This morning someone's picks on the sheet have been changed, and now they're a perfect score.",
       ),
       roles: [
-        role(t("经理", "The manager"), t("竞猜是他组织的，钱放在他的抽屉里", "Runs the pool; the cash is in his desk drawer"), t("你从奖金里「借」了二十块买咖啡，还没放回去。", "You “borrowed” twenty from the pot for coffee and haven't put it back.")),
+        role(t("经理", "The manager"), t("竞猜是他组织的，钱放在他的抽屉里", "Runs the pool, and keeps the cash in a desk drawer"), t("你从奖金里「借」了二十块买咖啡，还没放回去。", "You “borrowed” twenty from the pot for coffee and haven't put it back.")),
         role(t("实习生", "The intern"), t("根本不看冰球", "Doesn't follow hockey at all"), t("你选球队全看队服好不好看。", "You picked your teams by which jerseys looked nicest.")),
         role(t("IT 小哥", "The IT guy"), t("竞猜表是他做的电子表格", "Built the pool's spreadsheet"), t("你在表格里藏了一页，偷偷记录谁上班时间在看比赛直播。", "You hid a tab in the spreadsheet logging who streams games during work hours.")),
       ],
@@ -375,7 +375,7 @@ export const GROUP_SCENES: DramaScene[] = [
         "Halfway through a hoesik, the after-work team dinner that's part of office life in Korea, the team leader realizes the company card he left on the table is gone. Nobody saw a thing.",
       ),
       roles: [
-        role(t("组长", "The team leader"), t("公司卡归他保管", "The card's his responsibility"), t("你上个月用公司卡请自己家里人吃了一顿，还没想好怎么报账。", "Last month you used the card to treat your own family to dinner and haven't figured out how to expense it.")),
+        role(t("组长", "The team leader"), t("公司卡归他保管", "In charge of the company card"), t("你上个月用公司卡请自己家里人吃了一顿，还没想好怎么报账。", "Last month you used the card to treat your own family to dinner and haven't figured out how to expense it.")),
         role(t("新来的职员", "The new hire"), t("第一次参加聚餐，一直在给大家倒水", "First team dinner; has been refilling everyone's water all night"), t("你其实已经找好了新工作，下个月就辞职。", "You've already landed another job, and you're quitting next month.")),
         role(t("科长", "The section chief"), t("在公司待了二十年", "Twenty years at the company"), t("你偷偷把今晚的聚餐订在了你小舅子开的店。", "You quietly booked tonight's dinner at your brother-in-law's restaurant.")),
         role(t("隔壁部门的人", "Someone from another team"), t("说是路过，就坐下了", "Was “just passing by,” and sat down"), t("你其实是来打听组长会不会升职的。", "You're really here to find out whether the team leader is getting promoted.")),
