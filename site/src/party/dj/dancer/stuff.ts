@@ -1,0 +1,264 @@
+/**
+ * What she's made of, as light meets it (Dec 22; three.js materials with their light worked out our own way): skin the
+ * light goes into and comes out of redder; eyes with the iris behind the cornea; hair that shines in rings; and the
+ * clothes' cloth: sequins that each face their own way, satin, leather, chiffon, gold. The scripts that made her
+ * (scripts/dj-dancer) name each part's stuff; `stuff()` makes it.
+ */
+import * as THREE from "three";
+
+export type Maps = Record<"face" | "back" | "mask" | "bump" | "smile" | "eye" | "lash" | "hair", THREE.Texture>;
+type Shader = Parameters<NonNullable<THREE.Material["onBeforeCompile"]>>[0];
+type Lit = THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
+
+/** numbers every one of her skins follows: how much of the big smile's folds show */
+export type SkinDials = { smile: { value: number } };
+
+/**
+ * Skin. `map`: her face or her scalp (their pictures run into the one tone of her body at her neck: `seam`), or none, her
+ * body. mask: r how shiny, g how thin (ears, nose: light comes through), b how deep in a crease; `ho`: how open to the
+ * sky under her hair.
+ */
+function skin(map: THREE.Texture | null, maps: Maps, tone: THREE.Color, dials: SkinDials): THREE.Material {
+  const isFace = map !== null && map === maps.face;
+  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, metalness: 0, specularIntensity: 0.62, ior: 1.4, vertexColors: !map });
+  if (isFace) {
+    m.normalMap = maps.bump;
+    m.normalScale.set(0.8, 0.8);
+  }
+  m.onBeforeCompile = (s: Shader) => {
+    s.uniforms.uTone = { value: tone };
+    if (isFace) {
+      s.uniforms.uMask = { value: maps.mask };
+      s.uniforms.uSmileMap = { value: maps.smile };
+      s.uniforms.uSmile = dials.smile;
+    }
+    s.vertexShader = s.vertexShader
+      .replace("void main() {", `${map ? "attribute float ho; attribute float seam;" : ""} varying float vHo; varying float vSeam;\nvoid main() {`)
+      .replace("#include <fog_vertex>", `#include <fog_vertex>\n ${map ? "vHo = ho; vSeam = seam;" : "vHo = 1.; vSeam = 1.;"}`);
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        "void main() {",
+        `${isFace ? "uniform sampler2D uMask; uniform sampler2D uSmileMap; uniform float uSmile;" : ""} uniform vec3 uTone; vec4 skM; varying float vHo; varying float vSeam;
+#undef RE_Direct
+void RE_Direct_Skin( const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight o ) {
+  float nl = dot( N, L.direction );
+  // each colour wraps round the edge of the light by its own width: red furthest
+  vec3 w = vec3( .34, .16, .10 ); vec3 d = clamp( ( nl + w ) / ( 1. + w ), 0., 1. ); d = mix( d, d * d * ( 3. - 2. * d ), .35 );
+  float th = skM.g * pow( clamp( dot( V, -L.direction ) * .5 + .5, 0., 1. ), 3. ) * clamp( .35 - nl, 0., 1. );
+  // a light from behind her comes through her hair first
+  float blk = mix( 1., pow( clamp( vHo * 1.05, 0., 1. ), 3. ), smoothstep( -.15, .45, - dot( V, L.direction ) ) );
+  o.directDiffuse += L.color * blk * ( d * BRDF_Lambert( m.diffuseContribution ) + th * vec3( .62, .13, .07 ) );
+  vec3 irr = saturate( nl ) * L.color * blk;
+  PhysicalMaterial q = m; q.roughness = clamp( m.roughness * .62, .12, 1. );
+  o.directSpecular += irr * ( BRDF_GGX( L.direction, V, N, m ) * .72 + BRDF_GGX( L.direction, V, N, q ) * .28 );
+}
+#define RE_Direct RE_Direct_Skin
+void main() {`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+  ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .22, 0., 1., 1. );"}`,
+      )
+      .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .22, 0., 1., 1. ), vSeam );" : "diffuseColor.rgb *= uTone;"}`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * mix( 1.18, .62, skM.r ); float matte_ = smoothstep( .0, .15, skM.r );")
+      .replace(
+        "#include <aomap_fragment>",
+        `
+  float ao_ = skM.b * pow( clamp( vHo * 1.08, 0., 1. ), .85 );
+  reflectedLight.indirectDiffuse *= pow( vec3( ao_ ), vec3( .75, 1.05, 1.15 ) );
+  reflectedLight.directDiffuse *= mix( vec3( 1. ), pow( vec3( ao_ ), vec3( .6, .9, 1. ) ), .45 );
+  reflectedLight.indirectSpecular *= ao_ * ao_ * mix( .08, 1., matte_ );
+  reflectedLight.directSpecular *= ao_ * mix( .08, 1., matte_ );`,
+      );
+  };
+  m.customProgramCacheKey = () => `her-skin ${isFace ? "face" : map ? "back" : "body"}`;
+  return m;
+}
+
+/** An eye: the iris lies behind the cornea, so it shifts as she turns, and the room shines on the wet of it. */
+function eye(maps: Maps): THREE.Material {
+  const m = new THREE.MeshPhysicalMaterial({ map: maps.eye, roughness: 0.42, specularIntensity: 0.3, clearcoat: 1, clearcoatRoughness: 0.025, ior: 1.376 });
+  m.onBeforeCompile = (s: Shader) => {
+    s.vertexShader = s.vertexShader
+      .replace("void main() {", "varying vec3 vE; varying vec3 vEN; varying vec3 vEV;\nvoid main() {")
+      .replace("#include <project_vertex>", "#include <project_vertex>\n vE = position; vEN = normal; vEV = ( inverse( modelViewMatrix ) * vec4( 0., 0., 0., 1. ) ).xyz - position;");
+    s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec3 vE; varying vec3 vEN; varying vec3 vEV;\nvoid main() {").replace(
+      "#include <map_fragment>",
+      `
+  vec2 euv = vMapUv; vec3 eN = normalize( vEN ), eV = normalize( vEV ); float rr = length( euv - .5 ) * 160.; float inI = 1. - smoothstep( 24., 31., rr );
+  vec3 rd = refract( -eV, eN, 1. / 1.336 ); float zI = 1.361 * .915; float tt = ( vE.z - zI ) / max( -rd.z, .25 ); vec3 hit = vE + rd * max( tt, 0. ); vec2 iu = .5 + hit.xy / 1.361 * ( 57.2958 / 160. ) * 1.03;
+  euv = mix( euv, iu, inI ); vec4 sampledDiffuseColor = texture2D( map, euv ); diffuseColor *= sampledDiffuseColor;
+  diffuseColor.rgb *= 1. + inI * .35 * smoothstep( .15, -.5, hit.y / .62 );`,
+    );
+  };
+  m.customProgramCacheKey = () => "her-eye";
+  return m;
+}
+
+/** The shade her lids throw on her eyes, and the wet line of her lower lid's edge. */
+function eyeShade(): THREE.Material {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader:
+      "#include <common>\n#include <morphtarget_pars_vertex>\n#include <skinning_pars_vertex>\nvarying vec2 u;\nvoid main(){ u = uv;\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <morphinstance_vertex>\n#include <morphtarget_vertex>\n#include <skinning_vertex>\n#include <project_vertex>\n}",
+    fragmentShader:
+      "varying vec2 u; void main(){ float t = u.y; float a = pow( smoothstep( .30, 1., t ), 1.35 ) * .92 + smoothstep( .22, 0., t ) * .34; float s = min( u.x, 1. - u.x ); a = max( a, smoothstep( .24, .0, s ) * .62 ); gl_FragColor = vec4( vec3( .10, .045, .04 ), a * .85 ); }",
+  });
+}
+
+/**
+ * Hair: cards of some sixty hairs each. Light glances off a hair in a ring round it, twice (off its skin, white; and through
+ * it and back, brown), and from behind it glows at the edges. pass 0 is what's solid, pass 1 the soft ends over it.
+ */
+export function hair(maps: Maps, pass: 0 | 1, tone: THREE.Vector3): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1 });
+  if (pass === 0) {
+    m.alphaTest = 0.4;
+    m.alphaToCoverage = true;
+  } else {
+    m.transparent = true;
+    m.depthWrite = false;
+    m.depthFunc = THREE.LessDepth;
+  }
+  m.onBeforeCompile = (s: Shader) => {
+    s.uniforms.uHair = { value: maps.hair };
+    s.uniforms.uHTone = { value: tone };
+    s.vertexShader = s.vertexShader
+      .replace("void main() {", "attribute vec3 htan; attribute vec4 info; varying vec3 vHT; varying vec4 vInfo; varying vec2 vHU;\nvoid main() {")
+      .replace("#include <fog_vertex>", "#include <fog_vertex>\n vec4 hT4 = vec4( htan, 0. );\n #ifdef USE_SKINNING\n  hT4 = vec4( ( bindMatrixInverse * skinMatrix * bindMatrix * hT4 ).xyz, 0. );\n #endif\n vHT = ( modelViewMatrix * hT4 ).xyz; vInfo = info; vHU = uv;");
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        "void main() {",
+        `uniform sampler2D uHair; uniform vec3 uHTone; varying vec3 vHT; varying vec4 vInfo; varying vec2 vHU; vec3 hT; vec3 hC; float hShift; float hAo; float hSp;
+#undef RE_Direct
+void RE_Direct_Hair( const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight o ) {
+  float tl = dot( hT, L.direction ), nl = dot( N, L.direction ); float sl = sqrt( max( 1. - tl * tl, 0. ) );
+  float w = clamp( ( nl + .5 ) / 1.5, 0., 1. ); vec3 H = normalize( L.direction + V );
+  float a = dot( normalize( hT + N * ( - .09 + hShift * .20 ) ), H ), b = dot( normalize( hT + N * ( .15 + hShift * .24 ) ), H );
+  float s1 = pow( sqrt( max( 1. - a * a, 0. ) ), 110. ), s2 = pow( sqrt( max( 1. - b * b, 0. ) ), 24. ); float f = smoothstep( -.2, .5, nl );
+  float k = mix( .30, 1., hAo );
+  o.directDiffuse += L.color * hC * ( w * mix( 1., sl, .6 ) * .55 * k );
+  o.directSpecular += L.color * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.6 + .0028 ) * s2 );
+  float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += L.color * bk * ( hC * 3.2 + .010 ) * hAo * hAo * sl;
+}
+#define RE_Direct RE_Direct_Hair
+void main() {`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        `
+  vec4 hx = texture2D( uHair, vHU );
+  // smaller on the screen, thinner hairs: what the small pictures lose is given back
+  vec2 tz = vec2( textureSize( uHair, 0 ) ); vec2 dx = dFdx( vHU * tz ), dy = dFdy( vHU * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
+  diffuseColor.a = clamp( hx.a * ( 1. + lod * .30 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
+  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .62 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
+  hC = uHTone * mix( .72, 1.34, hx.r ) * mix( .55, 1.08, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
+      )
+      .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;")
+      .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryViewDir,\s*geometryNormal/g, "getIBLRadiance( geometryViewDir, hN_"))
+      .replace("#include <lights_fragment_begin>", "vec3 hN_; { vec3 vv = normalize( vViewPosition ); vec3 p = normalize( vv - hT * dot( vv, hT ) ); hN_ = normalize( mix( p, normal, .55 ) + hT * hShift * .22 ); }\n#include <lights_fragment_begin>")
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= hAo; reflectedLight.indirectSpecular *= hAo * hAo * hSp * vec3( .15, .128, .118 );");
+  };
+  m.customProgramCacheKey = () => `her-hair${pass}`;
+  return m;
+}
+export const hairShadow = (maps: Maps) => new THREE.MeshDepthMaterial({ map: maps.hair, alphaTest: 0.45, side: THREE.DoubleSide });
+
+/* ------------------------------------------------------------------ her clothes */
+
+/** the way round and the way down a cloth's own pattern (metres), on the screen: for whatever is woven or sewn on it */
+const WEAVE = `
+vec3 cT, cB;
+void weave( vec3 N ) {
+  vec3 px = dFdx( - vViewPosition ), py = dFdy( - vViewPosition ); vec2 ux = dFdx( vCu ), uy = dFdy( vCu );
+  vec3 q1 = cross( py, N ), q0 = cross( N, px ); cT = normalize( q1 * ux.x + q0 * uy.x + 1e-9 ); cB = normalize( q1 * ux.y + q0 * uy.y + 1e-9 );
+}
+vec3 hash3( vec2 p ) { vec3 q = vec3( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ), dot( p, vec2( 419.2, 371.9 ) ) ); return fract( sin( q ) * 43758.5453 ); }
+float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hash3( i ).x, hash3( i + vec2( 1., 0. ) ).x, f.x ), mix( hash3( i + vec2( 0., 1. ) ).x, hash3( i + vec2( 1., 1. ) ).x, f.x ), f.y ); }
+`;
+function woven(m: Lit, key: string, body: string, more = ""): Lit {
+  m.onBeforeCompile = (s: Shader) => {
+    s.vertexShader = s.vertexShader.replace("void main() {", "varying vec2 vCu;\nvoid main() {").replace("#include <fog_vertex>", "#include <fog_vertex>\n vCu = uv;");
+    s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec2 vCu;\n${WEAVE}\n${more}\nvoid main() {`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n weave( normal );\n${body}`);
+  };
+  m.customProgramCacheKey = () => `her-${key}`;
+  return m;
+}
+
+/** Sequins: each a little mirror that hangs its own way. (Further off, bigger ones: never smaller than the screen can show.) */
+const sequins = (color: number, size = 0.0036) =>
+  woven(
+    new THREE.MeshPhysicalMaterial({ color, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide }),
+    `sequin${size}`,
+    `
+  float pxs = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float up = exp2( ceil( max( 0., log2( pxs * 1.7 / ${size.toFixed(4)} ) ) ) );
+  vec2 g = vCu / ( ${size.toFixed(4)} * up ); float row = floor( g.y ); g.x += mod( row, 2. ) * .5; vec2 id = vec2( floor( g.x ), row ); vec2 f = fract( g ) - .5; vec3 h = hash3( id );
+  normal = normalize( normal + ( cT * ( h.x - .5 ) + cB * ( h.y - .62 ) ) * .85 );
+  float disc = smoothstep( .56, .40, length( f ) ); float far = smoothstep( 1., 4., up );
+  diffuseColor.rgb *= mix( mix( .22, 1., disc ), .82, far ) * mix( .8, 1.18, h.z ); roughnessFactor = mix( .22, .40, h.z );`,
+  );
+/** Satin: smooth and heavy, its shine a long soft streak across the thread. */
+const satin = (color: number, sheen = 0.5) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0.08, roughness: 0.36, specularIntensity: 1, sheen, sheenRoughness: 0.35, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), side: THREE.DoubleSide });
+  return woven(m, "satin", `
+  vec2 w = vCu * vec2( 26., 9. ); float e = .35; float n0 = n2( w ), nx = n2( w + vec2( e, 0. ) ), ny = n2( w + vec2( 0., e ) ); normal = normalize( normal - ( cT * ( nx - n0 ) + cB * ( ny - n0 ) ) * .20 );
+  float th = n2( vCu * vec2( 5200., 60. ) ); roughnessFactor *= mix( .9, 1.12, th );`);
+};
+/** Leather: a tight grain, fine creases, a polish on top. */
+const leather = (color: number, polish = 0.55) =>
+  woven(
+    new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.46, specularIntensity: 1, clearcoat: polish, clearcoatRoughness: 0.28, side: THREE.DoubleSide }),
+    "leather",
+    `
+  float pxs = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float near = 1. - smoothstep( .0004, .0018, pxs ); vec2 w = vCu * 900.; float e = .4;
+  float n0 = n2( w ), nx = n2( w + vec2( e, 0. ) ), ny = n2( w + vec2( 0., e ) ); vec2 c = vCu * vec2( 60., 150. ); float c0 = n2( c ), cx = n2( c + vec2( e, 0. ) ), cy = n2( c + vec2( 0., e ) );
+  normal = normalize( normal - ( cT * ( nx - n0 ) + cB * ( ny - n0 ) ) * .30 * near - ( cT * ( cx - c0 ) + cB * ( cy - c0 ) ) * .22 );`,
+  );
+/** Chiffon: you see through it where you look straight on, less at its edges and folds. */
+const chiffon = (color: number, thin = 0.5) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffffff), transparent: true, side: THREE.DoubleSide });
+  return woven(m, `chiffon${thin}`, `diffuseColor.a = mix( ${thin.toFixed(2)}, .97, pow( 1. - abs( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );`);
+};
+const metal = (color: number, roughness = 0.24) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness, envMapIntensity: 1.6 });
+const plain = (color: number, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide });
+
+/** the clothes' stuffs, by the names the scripts give them (after a colon, a colour of the outfit's own) */
+const CLOTHES: Record<string, (color?: number) => THREE.Material> = {
+  sequin: (c = 0xf0a890) => sequins(c),
+  satin: (c = 0x7a0f22) => satin(c),
+  leather: (c = 0x0b0b0d) => leather(c),
+  patent: (c = 0x0a0a0c) => leather(c, 1),
+  chiffon: (c = 0xfff6f2) => chiffon(c),
+  gold: (c = 0xe9b574) => metal(c),
+  silver: (c = 0xd8dce2) => metal(c),
+  under: (c = 0x5a3a34) => plain(c),
+  cotton: (c = 0xf4efe9) => plain(c, 0.85),
+};
+
+/** The stuff a part is made of. */
+export function stuff(name: string, maps: Maps, tone: THREE.Color, dials: SkinDials): THREE.Material {
+  const [kind, hex] = name.split(":");
+  const color = hex ? parseInt(hex, 16) : undefined;
+  switch (kind) {
+    case "face":
+      return skin(maps.face, maps, tone, dials);
+    case "back":
+      return skin(maps.back, maps, tone, dials);
+    case "skin":
+      return skin(null, maps, tone, dials);
+    case "eye":
+      return eye(maps);
+    case "occ":
+      return eyeShade();
+    case "tear":
+      return new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: 0, roughness: 0.04, specularIntensity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+    case "lash":
+      return new THREE.MeshBasicMaterial({ map: maps.lash, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    case "teeth":
+      return new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, specularIntensity: 0.8, side: THREE.DoubleSide });
+    default:
+      return (CLOTHES[kind] ?? CLOTHES.cotton)(color);
+  }
+}
