@@ -33,7 +33,7 @@ export const HOT_GUIDES: Record<string, SceneGuide> = {
     ],
     roles: [
       r(t("抱着宝宝不撒手，说话越来越快，笑得很用力。", "Won't put the baby down, talks faster and faster, laughs too hard."), t("「哈哈，奶奶真会开玩笑，这有什么好鉴定的！」", "“Ha! Grandma's such a joker. What's there to test?”")),
-      r(t("一直摸口袋里的红包，眼睛总往宝宝妈妈那边看。", "Keeps touching the red envelope in your pocket; your eyes drift to the baby's mum."), t("「兄弟，信封给我，我帮你收着。」", "“Here, mate, give me that. I'll hold on to it for you.”")),
+      r(t("一直摸口袋里的红包，眼睛总往宝宝妈妈那边看。", "Keeps touching the red envelope in your pocket; your eyes drift to the baby's mom."), t("「兄弟，信封给我，我帮你收着。」", "“Here, mate, give me that. I'll hold on to it for you.”")),
     ],
   },
   "office-shared-screen-babe": {

@@ -1,6 +1,6 @@
 /**
- * GET /api/sky?c=vancouver,chengdu: the weather of the world clock's cities for the next nine days
- * (src/shared/sky.ts), from MET Norway. Its rules (api.met.no/doc/TermsOfService), which this keeps:
+ * GET /api/sky?c=vancouver,chengdu: the weather of the world clock's cities, and of 到此一游's, for the
+ * next nine days (src/shared/sky.ts), from MET Norway. Its rules (api.met.no/doc/TermsOfService), which this keeps:
  * the asker says who it is; the same place isn't asked for again before the answer runs out
  * (Expires), and then only "has it changed?" (If-Modified-Since); four decimals at most; phones
  * don't ask it themselves. Where the answers are used, "MET Norway" is named (CC BY 4.0).
@@ -13,6 +13,11 @@ import { slim, type Skies, type Sky } from "../src/shared/sky";
 
 /** as many as the clock shows */
 const MOST = 12;
+/** the cities only 到此一游 goes to: its server asks here for all of its own (games/been-there/src/room/weather.ts) */
+const ELSEWHERE: Record<string, readonly [lat: number, lon: number]> = { capetown: [-33.92, 18.42], buenosaires: [-34.6, -58.38], rio: [-22.91, -43.17], mumbai: [19.08, 72.88], lasvegas: [36.17, -115.14], venice: [45.44, 12.32] };
+const has = (o: object, id: string) => Object.prototype.hasOwnProperty.call(o, id);
+/** where a city is; null for one nobody knows, and for a whole country */
+const placeOf = (id: string) => (has(ELSEWHERE, id) ? ELSEWHERE[id] : has(CITY_BY_ID, id) && !CITY_BY_ID[id].whole ? CITY_BY_ID[id].at : null);
 /** after an answer that wasn't one, this long before that city is asked for again */
 const REST = 10 * 60_000;
 /** an answer with no end to it is good for this long */
@@ -35,7 +40,7 @@ async function one(id: string, { cache, ask, now, later }: Ways): Promise<Sky | 
     later(cache.put(key, new Response(JSON.stringify(k), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } })));
     return fresh(k);
   };
-  const [lat, lon] = CITY_BY_ID[id].at;
+  const [lat, lon] = placeOf(id)!;
   try {
     const res = await ask(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`, had?.modified ? { "If-Modified-Since": had.modified } : {});
     const ends = Date.parse(res.headers.get("Expires") ?? "");
@@ -50,7 +55,7 @@ async function one(id: string, { cache, ask, now, later }: Ways): Promise<Sky | 
 }
 
 /** The cities asked for that have weather, each once. */
-export const cityList = (c: string | null) => [...new Set((c ?? "").split(","))].filter((id) => Object.prototype.hasOwnProperty.call(CITY_BY_ID, id) && !CITY_BY_ID[id].whole).slice(0, MOST);
+export const cityList = (c: string | null) => [...new Set((c ?? "").split(","))].filter((id) => placeOf(id)).slice(0, MOST);
 
 export async function skies(c: string | null, ways: Ways): Promise<Skies> {
   const ids = cityList(c);

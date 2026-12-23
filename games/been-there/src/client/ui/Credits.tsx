@@ -58,7 +58,7 @@ const PARTS: [Key, Item[]][] = [
       ["qrcode-generator · Kazuhiko Arase", "MIT", "https://github.com/kazuhikoarase/qrcode-generator"],
     ],
   ],
-  ["creditsWeather", [["Open-Meteo.com", "CC BY 4.0", "https://open-meteo.com/"]]],
+  ["creditsWeather", [["MET Norway", "CC BY 4.0", "https://www.met.no/en"]]],
 ];
 
 export function Credits() {

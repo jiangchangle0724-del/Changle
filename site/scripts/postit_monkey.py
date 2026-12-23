@@ -208,7 +208,7 @@ def one(browser, seed, seconds):
 
 # what gets a game online on: tapped more often than the rest
 ON = re.compile("随机|Pick|就是它|That's it|不对|Wrong|是|Yes|No|我要猜|I know|再来|again|撕|好|Nice|不等|换人|Pass")
-OUT_OF_IT = ("回到", "返回", "Back", "EN", "中", "English", "离开", "Leave")
+OUT_OF_IT = ("回到", "返回", "大厅", "Back", "Home", "EN", "中", "English", "离开", "Leave")
 
 
 def table(browser, seed, seconds):

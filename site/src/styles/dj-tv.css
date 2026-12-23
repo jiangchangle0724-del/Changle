@@ -537,7 +537,7 @@
 
 /* ------------------------------------------------------------------ what's next, on the right */
 
-.tvx-line {
+.djx-line {
   position: absolute;
   top: 30px;
   right: 32px;
@@ -547,7 +547,7 @@
   width: 250px;
 }
 /* (off the screen's light, so the names read) */
-.tvx-line::before {
+.djx-line::before {
   content: "";
   position: absolute;
   inset: -30px -32px -80px -22px;
@@ -583,12 +583,12 @@
   color: var(--color-text);
   font: 900 27px / 1 var(--font-display);
 }
-.tvx-line h2 {
+.djx-line h2 {
   margin: 28px 0 12px;
   color: var(--color-text-2);
   font: 800 22px / 1 var(--font-display);
 }
-.tvx-line ol {
+.djx-line ol {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -596,7 +596,7 @@
   padding: 0;
   list-style: none;
 }
-.tvx-line li {
+.djx-line li {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -608,20 +608,20 @@
     transform: translateX(70px);
   }
 }
-.tvx-line .djx-cover {
+.djx-line .djx-cover {
   width: 66px;
   height: 66px;
   border-radius: 16px;
   font-size: 24px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
-.tvx-line li > span:last-child {
+.djx-line li > span:last-child {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
 }
-.tvx-line li b {
+.djx-line li b {
   --px: 25px;
   overflow: hidden;
   color: var(--color-text);
@@ -631,7 +631,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tvx-line li b.is-two {
+.djx-line li b.is-two {
   display: -webkit-box;
   line-height: 1.1;
   text-wrap: balance;
@@ -639,7 +639,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.tvx-line li em {
+.djx-line li em {
   overflow: hidden;
   color: var(--gel);
   font-size: 20px;
@@ -648,25 +648,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tvx-line li em .djx-toy {
+.djx-line li em .djx-toy {
   width: 36px;
   height: 36px;
   margin: -8px 2px -8px -6px;
 }
-.tvx-line li .tvx-by {
+.djx-line li .tvx-by {
   gap: 8px;
   max-width: 170px;
   color: var(--color-text-2);
   font-size: 20px;
   font-weight: 700;
 }
-.tvx-line-rest {
+.djx-line-rest {
   margin: 14px 0 0;
   color: var(--color-text-2);
   font-size: 21px;
   font-weight: 700;
 }
-.tvx-line-empty {
+.djx-line-empty {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -680,11 +680,11 @@
   font-weight: 700;
   line-height: 1.3;
 }
-.tvx-line-empty b {
+.djx-line-empty b {
   margin-bottom: -10px;
   color: var(--color-text);
 }
-.tvx-line-empty svg {
+.djx-line-empty svg {
   color: var(--gel);
 }
 
@@ -1449,7 +1449,7 @@
   .tvx-now .djx-record,
   .tvx-now-text,
   .tvx-now-call,
-  .tvx-line li,
+  .djx-line li,
   .tvx-card {
     animation: none;
   }

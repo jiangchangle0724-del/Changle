@@ -54,7 +54,7 @@ export const same = (w: string) => said(w).zh.toLowerCase().replace(/\s/g, "");
 /** one word, tidied, and no longer than a note takes */
 const word = (p: string) => {
   const t = two(tidy(p));
-  return t ? `${cut(t.zh, OWN.chars)}=${cut(t.en, OWN.chars + 8)}` : cut(tidy(p), OWN.chars);
+  return t ? `${cut(t.zh, OWN.chars)}=${cut(t.en, OWN.chars + 12)}` : cut(tidy(p), OWN.chars);
 };
 
 /**

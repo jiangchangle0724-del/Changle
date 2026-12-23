@@ -1,14 +1,14 @@
-// The weather right now in each city, for the touchdown and the arrival card. The Worker asks
-// Open-Meteo (open-meteo.com, data CC BY 4.0) about all 22 cities at once and keeps the answer for
-// 15 minutes; the pages ask the Worker, so players' phones only ever talk to the game's own server.
+// The weather right now in each city, for the touchdown and the arrival card. The Worker asks the
+// site's own weather (rooms.changle.ca/api/sky: site/worker/sky.ts), which has it from MET Norway
+// (CC BY 4.0, commercial use too) and keeps MET's rules for every part of changle.ca at once. The
+// Worker keeps the answer for 15 minutes; the pages ask the Worker.
 // Nothing in the game's rules depends on it: if the weather can't be had, it just isn't shown.
 
 export interface CityWeather {
   /** °C, rounded. */
   t: number;
-  /** WMO weather code, as Open-Meteo reports it. */
+  /** What the sky is like, as a WMO weather code: what pages have always been sent, those still open too. */
   code: number;
-  day: boolean;
 }
 
 export interface WeatherReport {
@@ -33,22 +33,45 @@ export function weatherKind(code: number): WeatherKind {
   return "cloudy";
 }
 
-/** One request for every city: Open-Meteo takes comma-separated lists and answers in the same order. */
-export function weatherUrl(coords: Record<string, [number, number]>): string {
-  const ids = Object.keys(coords);
-  const lat = ids.map((id) => coords[id][0]).join(",");
-  const lon = ids.map((id) => coords[id][1]).join(",");
-  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`;
+/** As many cities as one request may ask about. */
+const MOST = 12;
+
+/** The requests that ask about these cities. */
+export function weatherUrls(ids: string[]): string[] {
+  const urls: string[] = [];
+  for (let i = 0; i < ids.length; i += MOST) urls.push(`https://rooms.changle.ca/api/sky?c=${ids.slice(i, i + MOST).join(",")}`);
+  return urls;
 }
 
-/** Read Open-Meteo's answer: a list with one entry per place asked (a bare object for one place). */
-export function parseWeather(data: unknown, ids: string[], at: number): WeatherReport {
-  const list = Array.isArray(data) ? data : [data];
+/** The site's letter for what comes down (site/src/shared/sky.ts), as a WMO code; sleet counts as snow. */
+const CODES: Record<string, number> = { f: 45, d: 51, r: 61, p: 65, l: 71, u: 71, s: 73, b: 75, t: 95 };
+
+/** One city's forecast, as the site sends it: steps `h` hours after `from` (hours since 1970), their °C, their cloud in tenths ("a" is ten), their letter. */
+type Forecast = { from: number; h: number[]; t: number[]; c: string; w: string };
+function isForecast(v: unknown): v is Forecast {
+  const f = v as Partial<Forecast> | null | undefined;
+  return !!f && typeof f.from === "number" && Array.isArray(f.h) && Array.isArray(f.t) && typeof f.c === "string" && typeof f.w === "string";
+}
+
+/** What a forecast says for now, or null when it doesn't reach now. */
+function nowOf(f: Forecast, at: number): CityWeather | null {
+  const hour = at / 3_600_000 - f.from;
+  // (steps are an hour apart, six from the third day on)
+  if (!(hour > -2) || hour > f.h[f.h.length - 1] + 6) return null;
+  let i = 0;
+  while (i + 1 < f.h.length && f.h[i + 1] <= hour) i++;
+  const cloud = parseInt(f.c[i], 11);
+  if (typeof f.t[i] !== "number") return null;
+  return { t: Math.round(f.t[i]), code: CODES[f.w[i]] ?? (cloud <= 3 ? 0 : cloud <= 8 ? 2 : 3) };
+}
+
+/** The answers read, as the weather now; a city that's missing or unreadable is left out. */
+export function parseWeather(answers: unknown[], at: number): WeatherReport {
   const cities: Record<string, CityWeather> = {};
-  ids.forEach((id, i) => {
-    const c = (list[i] as { current?: { temperature_2m?: unknown; weather_code?: unknown; is_day?: unknown } } | null | undefined)?.current;
-    if (c && typeof c.temperature_2m === "number" && typeof c.weather_code === "number")
-      cities[id] = { t: Math.round(c.temperature_2m), code: c.weather_code, day: c.is_day === 1 };
-  });
+  for (const answer of answers)
+    for (const [id, f] of Object.entries((answer as { cities?: Record<string, unknown> } | null | undefined)?.cities ?? {})) {
+      const now = isForecast(f) ? nowOf(f, at) : null;
+      if (now) cities[id] = now;
+    }
   return { at, cities };
 }

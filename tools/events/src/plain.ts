@@ -6,7 +6,7 @@ import { documentOf, type Head } from "./hub";
 import { dayOf } from "./query";
 import type { PublicEvent } from "./types";
 import { BACK } from "./view/icons";
-import { kindOf, WEATHER_LABEL, type DayWeather } from "./weather";
+import { WEATHER_LABEL, type DayWeather } from "./weather";
 
 export { isFree, LIBRARY, sharedPictures } from "./evs";
 export { cmp, PASS, weekendOf } from "./view/days";
@@ -19,13 +19,8 @@ export const order = (e: PublicEvent) => (e.timeTBD ? 2 : e.allDay ? 1 : 0);
 /** An event's name to group by: case, punctuation and spacing aside ("Baby Stay & Play" is one name). */
 export const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** A day's weather in words: "有雨 4–8°" (with how likely the rain is, when it may rain). */
-export function weatherWords(w: DayWeather, lang: Lang): string {
-  const zh = lang === "zh";
-  const kind = kindOf(w.code);
-  const wet = w.rain !== null && w.rain >= 30 && kind !== "rain" && kind !== "drizzle" && kind !== "snow" && kind !== "storm" ? (zh ? `，降雨 ${w.rain}%` : `, ${w.rain}% rain`) : "";
-  return `${WEATHER_LABEL[kind][zh ? 0 : 1]} ${degrees(w.lo, w.hi, lang)}${wet}`;
-}
+/** A day's weather in words: "有雨 4–8°". */
+export const weatherWords = (w: DayWeather, lang: Lang): string => `${WEATHER_LABEL[w.kind][lang === "zh" ? 0 : 1]} ${degrees(w.lo, w.hi, lang)}`;
 
 /** What these pages have that the app doesn't. */
 const PLAIN_CSS = `

@@ -55,10 +55,10 @@ export function WheelRecap({ stats, lang }: { stats: WheelStats; lang: Lang }) {
       return { a, top, who: top > 0 ? names.filter((n) => stats.by[n][a.key] === top) : [] };
     })
     .filter((l) => l.top > 0);
-  if (!stats.spins) return <p className="own-lead">{zh ? "还没转几把，玩一会儿再来看。" : "Not much to tell yet. Spin a few more."}</p>;
+  if (!stats.spins) return <p className="wheel-recap-lead">{zh ? "还没转几把，玩一会儿再来看。" : "Not much to tell yet. Spin a few more."}</p>;
   return (
     <div className="wheel-recap">
-      <p className="own-lead">{zh ? `今晚转了 ${stats.spins} 把。` : `${stats.spins} spins tonight.`}</p>
+      <p className="wheel-recap-lead">{zh ? `今晚转了 ${stats.spins} 把。` : `${stats.spins} spins tonight.`}</p>
       {lines.length > 0 && (
         <ul className="wheel-recap-list" aria-label={zh ? "今晚的运气" : "Tonight's luck"}>
           {lines.map(({ a, top, who }) => (

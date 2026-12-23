@@ -15,8 +15,12 @@
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  *  7. The phone going onto the chest (the game counts in by itself): read, turned round, upright and
  *     still, from whole simulated turns of a phone; and not when it's only read, shown or carried.
+ *  8. What the coach and the announcer say: every recording the game would ask the site for is there.
  */
+import { existsSync } from "node:fs";
+import { HYPE_LINES, hypeUrl } from "../src/party/limbo/hype";
 import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch, chestWatch, handover, heldAt } from "../src/party/limbo/measure";
+import { LINES, lineUrl, RECORDED, type Line } from "../src/party/limbo/voice";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -353,6 +357,13 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(solo !== null && solo > 1200 && solo < 2200, `the same player again, standing straight with it on: ready ${solo?.toFixed(0)} ms after they're up`);
   ok(pass([{ ms: 4000, yaw: [184, 186], tip: [46, 40] }], true) === null, "still leaning back: not yet");
   ok(pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ms: 3000, yaw: [2, 6], tip: [44, 40] }], true) === null, "or taken off to read it: not yet");
+}
+
+// ---- 8. the recordings
+{
+  const asked = [...RECORDED.flatMap((lang) => (Object.keys(LINES) as Line[]).map((line) => lineUrl(lang, line))), ...HYPE_LINES.map((l) => hypeUrl(l.id))];
+  const none = asked.filter((url) => !existsSync(new URL(`../public${url}`, import.meta.url)));
+  ok(RECORDED.includes("en") && asked.length > 15 && !none.length, `all ${asked.length} recordings are there${none.length ? `, but not ${none.join(", ")}` : ""}`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

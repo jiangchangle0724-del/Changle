@@ -58,7 +58,7 @@ const events: PublicEvent[] = [
 ];
 const pub: Published = { runId: "2026-12-03", generatedAt: "2026-12-03T13:01:36Z", from: "2026-12-03", to: "2026-12-16", count: events.length, events };
 const WEDNESDAY = Date.parse("2026-12-03T05:00:00Z"); // 22:00 on Wednesday 2 December in Vancouver
-const weather = { fetchedAt: "2026-12-03T04:05:00Z", days: { "2026-12-05": { code: 61, hi: 8, lo: 4, rain: 70 }, "2026-12-06": { code: 3, hi: 9, lo: 3, rain: 20 } } };
+const weather = { fetchedAt: "2026-12-03T04:05:00Z", days: { "2026-12-05": { kind: "rain" as const, hi: 8, lo: 4 }, "2026-12-06": { kind: "cloudy" as const, hi: 9, lo: 3 } } };
 
 describe("the weekend's picks", () => {
   const { days, picks, more, total } = weeklyPicks(pub, WEDNESDAY, "zh");

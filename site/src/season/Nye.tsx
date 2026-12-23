@@ -25,7 +25,7 @@ function Scene() {
   const year = newYear(useClock());
   const crew = useMemo(() => (players.length ? players.slice(0, MOST).map((p, i) => ({ id: p.id, c: p.c ?? i, h: p.h })) : ANYONE.slice(0, 6)), [players]);
   return (
-    <NyeSky crew={crew} grand={year.happy && year.left > -180} still={!year.happy && year.left <= 10}>
+    <NyeSky crew={crew} grand={year.happy && year.left > -180} soon={!year.happy && year.left === 1} still={!year.happy && year.left <= 10}>
       <GameHeader title={nye.title} lang={lang} onBack={back} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
       <Countdown {...year} />
     </NyeSky>
