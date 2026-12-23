@@ -132,3 +132,4 @@
   - 哪个聊天改卡片上的东西（`GameModes.tsx` 的 `Modes`、`RuleStrip`、`GameSheet` 的 `CardNames`、`Landing`）都行，网页里那张跟着变；只要画的时候不直接碰 `window`、`document`（放进 effect 里）。`tests/visual/cards.spec.ts` 会比两张是不是一样。
   - 有自己网页的地址（两清、三个工具、跨年、春节、按场合挑）把自己要用的文件跟首页的一起下，不再等首页起来再要：两清快 14%，工具快 20–26%，其余 11–12%（`scripts/postbuild.ts` 的 `early`）。
   - 英文卡片上「4 to 15 players · 15 min」折行时那个点不再跑到第二行开头。
+- 2026-12-22 首页第一次下载腾出 1.2 KB（111.9 → 110.7，上限 112）：首页自己的文件里抄着大屏幕、联机桌、我的这三处要用的一百来个文件名，现在跟其他页面一样写在 `screens.tsx`（`loadTv`、`loadTable`、`loadMe`）。直接打开 /t/ABCD 和 /tv 不变慢（1.26、1.47 秒，前后一样），它们的网页提前要 `screens`。加新页面、新游戏照旧写进 `screens.tsx`，别在首页的文件里直接 `import()` 大东西。
