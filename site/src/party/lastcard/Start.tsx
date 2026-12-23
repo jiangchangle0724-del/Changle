@@ -7,6 +7,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import { OnlineSheet } from "../../online/OnlineSheet";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
+import { HallButton } from "../../ui/HallButton";
 import { LangSwitch } from "../../ui/LangSwitch";
 import { Fan, LcRules } from "./Rules";
 import "../../ui/base.css";
@@ -29,9 +30,9 @@ export function LastCardStart({ onBack }: { onBack: () => void }) {
     <div className="screen lcs">
       <TopBar
         title={g.name}
-        onBack={onBack}
+        lead={<HallButton lang={lang} onClick={onBack} />}
         onHelp={() => setRules(true)}
-        left={<LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />}
+        right={<LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />}
       />
       <div className="lcs-body">
         <Fan />

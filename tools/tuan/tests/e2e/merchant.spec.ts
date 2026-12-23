@@ -957,7 +957,7 @@ test("店铺 to 装修店铺 and back keeps the document, scroll and shop, and s
     release();
   }
   await refresh;
-  await expect(page.locator(".shop-save")).toHaveCount(0);
+  await expect(page.locator(".dock")).toHaveCount(0);
   await page.locator("label.pick", { hasText: "手作暖调" }).click();
   const save = page.getByRole("button", { name: "保存", exact: true });
   await save.scrollIntoViewIfNeeded();
@@ -1547,8 +1547,8 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
-  await buyer.getByRole("button", { name: "发表评价" }).click();
-  await expect(buyer.getByText("先选几颗星")).toBeVisible();
+  // (stars first: nothing to send, or to write, before some are picked)
+  await expect(buyer.getByRole("button", { name: "发表评价" })).toHaveCount(0);
   await buyer.getByRole("radio", { name: "4 星" }).check();
   await buyer.locator('textarea[name="words"]').fill("米很香，下次还买");
   // a picture or two (评价带照片): each sent as it's picked, one taken back out
@@ -2206,7 +2206,7 @@ test("装修店铺 opens one section at a time and offers the saved shop from it
   const current = page.locator("details.shop-section[open] > summary");
   await expect(sections).toHaveCount(7);
   await expect(current.locator("strong")).toHaveText("门面");
-  const bar = page.locator(".shop-save");
+  const bar = page.locator(".dock");
   await expect(bar).toHaveCount(0);
   for (const title of ["收款和许可", "集点卡和邀请有礼", "公告", "每日小结", "店员", "店铺资料"]) {
     await sections.locator("summary").getByText(title, { exact: true }).click();
@@ -2762,7 +2762,7 @@ test("a saved shop's toast fades away before it leaves the page", async ({ brows
   await page.goto(`/tuan/my/s/${slug}`);
   await page.getByText("店铺资料", { exact: true }).click();
   await page.locator('[name="tagline"]').fill("每周五取货");
-  await page.locator(".shop-save button").click();
+  await page.locator('.dock [type="submit"]').click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("存好了。");
   // Check every frame so even a short exit is observed.

@@ -5,7 +5,7 @@
 import "../i18n-custom";
 import "../i18n-make";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { CustomSetup as Setup } from "../../api";
 import { BASE } from "../../base";
 import { ASK_KINDS, CUSTOM_ASKS_MAX, CUSTOM_CHOICES_MAX, CUSTOM_KINDS_MAX, CUSTOM_MOST_MAX, CUSTOM_NOTE_MAX, CUSTOM_PHOTOS_MAX, CUSTOM_PRESETS, PRESET_NUMBERS, readCustomPlan, type AskKind, type CustomAsk, type CustomKind, type CustomPlan, type CustomPlanError, type CustomPreset } from "../../engine/custom";
@@ -21,6 +21,7 @@ import { fromText } from "./CustomCard";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { sendPhoto } from "./photos";
+import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
 /** What a kind of maker starts from: its name, its tint and drawing (lucide's line set), what it makes, and what it asks. */
 const MAKERS: Record<CustomPreset, { name: Key; /** a shop kind's tint (styles.css) */ tint: string; art: ComponentChildren; kind: Key | null; asks: { name: Key; kind: AskKind; must: boolean; choices?: Key }[] }> = {
@@ -116,12 +117,10 @@ export function CustomSetup({ slug }: { slug: string }) {
   useLang();
   useTitle(t("csTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/custom`, () => getCustomSetup(slug));
-  const [plan, setPlan] = useState<CustomPlan | null>(null);
+  // (what's typed stays while the page is read again; what the shop has already is where it starts)
+  const edits = useEdits<CustomPlan>(`${slug}.custom`, page?.plan);
+  const plan = edits.now;
   const [toast, setToast] = useState<string | null>(null);
-  // (what's typed is kept while the page is read again; what the shop has already is where it starts)
-  useEffect(() => {
-    if (page?.plan && !plan) setPlan(page.plan);
-  }, [page]);
   useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
   useEffect(() => {
     if (!toast) return;
@@ -129,11 +128,11 @@ export function CustomSetup({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
   return (
-    <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
+    <div class={edits.changed ? "page page-grouped page-with-dock" : page && !plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">{page?.plan ? <BackLink key="list" or={`${BASE}/my/s/${slug}/customs`} word="csTitle" /> : <BackLink or={`${BASE}/my/shop`} />}</header>
       {trouble && !plan ? (
         <TroublePanel trouble={trouble} onRetry={load} />
-      ) : !page || (page.plan && !plan) ? (
+      ) : !page ? (
         <Skeleton />
       ) : !plan ? (
         <>
@@ -143,7 +142,7 @@ export function CustomSetup({ slug }: { slug: string }) {
           </section>
           <div class="kind-tiles">
             {CUSTOM_PRESETS.map((preset) => (
-              <button type="button" key={preset} class="kind-tile tint" data-kind={MAKERS[preset].tint} onClick={() => (felt(), scrollTo(0, 0), setPlan(startPlan(preset)))}>
+              <button type="button" key={preset} class="kind-tile tint" data-kind={MAKERS[preset].tint} onClick={() => (felt(), scrollTo(0, 0), edits.set(startPlan(preset)))}>
                 <span class="kind-tile-icon" aria-hidden="true">
                   {svg(26, MAKERS[preset].art, 1.8)}
                 </span>
@@ -153,7 +152,7 @@ export function CustomSetup({ slug }: { slug: string }) {
           </div>
         </>
       ) : (
-        <Form slug={slug} page={page} plan={plan} onPlan={setPlan} say={setToast} onPhoto={(id) => setPage((was) => was && { ...was, photos: [id, ...was.photos.filter((one) => one !== id)] })} onSaved={(saved) => (setPage(saved), setPlan(saved.plan))} />
+        <Form slug={slug} page={page} plan={plan} edits={edits} say={setToast} onPhoto={(id) => setPage((was) => was && { ...was, photos: [id, ...was.photos.filter((one) => one !== id)] })} onSaved={(saved) => (setPage(saved), edits.drop())} />
       )}
       <Toast text={toast} />
     </div>
@@ -193,33 +192,44 @@ function Pick({ name, label, value, options, onChange }: { name: string; label: 
   );
 }
 
-function Form({ slug, page, plan, onPlan, onSaved, onPhoto, say }: { slug: string; page: Setup; plan: CustomPlan; onPlan: (plan: CustomPlan) => void; onSaved: (saved: Setup) => void; onPhoto: (id: string) => void; say: (text: string) => void }) {
+function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string; page: Setup; plan: CustomPlan; edits: ReturnType<typeof useEdits<CustomPlan>>; onSaved: (saved: Setup) => void; onPhoto: (id: string) => void; say: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const fresh = page.plan === null;
-  const changed = useMemo(() => JSON.stringify(page.plan) !== JSON.stringify(plan), [page.plan, plan]);
   const set = (next: Partial<CustomPlan>) => {
     setWrong(null);
-    onPlan({ ...plan, ...next });
+    edits.set({ ...plan, ...next });
   };
-  async function save() {
+  /** Saved, or what's wrong said. */
+  async function save(): Promise<boolean> {
     // (a choice or a question left empty was never one)
     const tidy: CustomPlan = { ...plan, kinds: plan.kinds.map((kind) => ({ ...kind, asks: kind.asks.filter((ask) => ask.name.trim() || ask.choices.some((choice) => choice.name.trim())).map((ask) => ({ ...ask, choices: ask.choices.filter((choice) => choice.name.trim()) })) })) };
     const read = readCustomPlan(tidy);
-    if (typeof read === "string") return setWrong(TROUBLES[read]);
+    if (typeof read === "string") {
+      setWrong(TROUBLES[read]);
+      return false;
+    }
     setBusy(true);
     setWrong(null);
     try {
       onSaved(await saveCustomSetup(slug, read));
       say(t(read.on ? (fresh ? "czOpened" : "czSaved") : "czSavedOff"));
       if (fresh) scrollTo({ top: 0 });
+      setBusy(false);
+      return true;
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setWrong(why === "network" ? "netDown" : why === "demo" ? "czDemo" : why === "photo" ? "czErrPhoto" : why in TROUBLES ? TROUBLES[why as CustomPlanError] : "failed");
     }
     setBusy(false);
+    return false;
   }
+  const discard = () => {
+    setWrong(null);
+    edits.drop();
+  };
+  const leaving = useLeaving(edits.changed && !busy, save, discard);
   const kind = plan.kinds.find((one) => one.id === editing) ?? null;
   const today = vancouverDay(Date.now());
   const later = Array.from({ length: 180 }, (_, n) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10));
@@ -239,6 +249,7 @@ function Form({ slug, page, plan, onPlan, onSaved, onPhoto, say }: { slug: strin
       <section class="hero">
         <h1>{t("csTitle")}</h1>
         <p>{t(fresh ? "czCheck" : "czLead")}</p>
+        {edits.again && <p class="hint">{t("editStillHere")}</p>}
       </section>
       {!fresh && (
         <nav class="plan-ways" aria-label={t("czWays")}>
@@ -369,11 +380,16 @@ function Form({ slug, page, plan, onPlan, onSaved, onPhoto, say }: { slug: strin
           {t(wrong)}
         </p>
       )}
-      <div class="dock">
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy || (!fresh && !changed)} aria-busy={busy}>
-          {t(busy ? "czSaving" : fresh ? "czOpen" : changed ? "czSave" : "czNoChange")}
-        </button>
-      </div>
+      {fresh ? (
+        <div class="dock">
+          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+            {t(busy ? "czSaving" : "czOpen")}
+          </button>
+        </div>
+      ) : (
+        edits.changed && <SaveBar busy={busy} onDrop={discard} />
+      )}
+      {leaving}
       {kind && (
         <KindSheet
           key={kind.id}

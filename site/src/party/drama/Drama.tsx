@@ -237,8 +237,10 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const briefAt = v.endsAt - BRIEF_MS;
   const casting = useCasting(v, ids.length, briefAt, Date.now);
   const landed = useLanded(v, briefAt, Date.now, casting.on);
-  // 旁白: the phone reads the premise, the twist and the culprit to the room
-  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length));
+  // the act whose mask came off under a held thumb: its drum has rolled already
+  const heldFor = useRef(0);
+  // 旁白: the phone tells the room what it's about, what to do and who did it
+  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length), { hands: true, quick: heldFor.current === v.round });
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
@@ -272,8 +274,6 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   );
   useTopOf(`${round}|${step.k}|${"i" in step ? step.i : ""}|${!!v.own?.writing}`);
 
-  // the act whose mask came off under a held thumb: its drum has rolled already
-  const heldFor = useRef(0);
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
   const privateActions = <div className="dm-dock-row" ref={setActionHost} />;
   let body: ReactNode = null;

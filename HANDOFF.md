@@ -203,8 +203,9 @@ sheet does nothing at all (`tests/handout.test.ts` keeps it so).
 from a site table through a small hand-off: `site/src/party/trip/link.ts`, the stand-in rules in
 `site/src/shared/engine/games/trip.ts`, and `NetTrip.tsx` and `TripSolo.tsx`. Use this when a game
 needs its own server, art or big-screen show. A new one gets its own folder under `games/`, routes
-under changle.ca, a Cloudflare Workers Builds connection with that folder as root, and a workflow
-like `.github/workflows/been-there.yml`. Another session has been working on 到此一游: check its
+under changle.ca, a line in `site/public/_redirects` (so `/name?from=wx` finds it too), a Cloudflare
+Workers Builds connection with that folder as root, and a workflow like
+`.github/workflows/been-there.yml`. Another session has been working on 到此一游: check its
 open PRs before changing `games/been-there`.
 
 `games/hide-crowd` (藏在人群里 · Hide in the Crowd, at changle.ca/hide) is made the same way: a
@@ -231,7 +232,8 @@ line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description 
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
 with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
 to the browser, when 走势 is shown. The weather outside 世界时间's windows is the rooms server's `/api/sky?c=<city ids>`
-(`site/worker/sky.ts`): MET Norway's forecast, asked for by its rules and kept at the edge, named wherever it shows. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+(`site/worker/sky.ts`): MET Norway's forecast, asked for by its rules and kept at the edge, named wherever it shows; 到此一游's
+server asks there for its 22 cities too (玩什么 asks MET itself: `tools/events/src/weather.ts`). Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 

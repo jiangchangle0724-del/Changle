@@ -6,6 +6,7 @@ import { bookingWhen } from "./booking";
 import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
+import type { VisitKind } from "./review";
 import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
 import { quantity, weighed, WEIGHTS, type OfferBook, type Order } from "./types";
@@ -106,16 +107,17 @@ export function customNotice(shop: string, one: { what: string; day: string }, e
 /** Reviews written out one by one in their notice; any more are only counted. */
 export const REVIEWS_NOTICE_MAX = 5;
 
-/** A review on one line: its stars, who (kept short), its words cut short, what they bought. */
-function reviewText(review: { stars: number; name: string; words: string; goods: string }, zh: boolean): string {
+/** A review on one line: its stars, who (kept short), its words cut short, what they bought, came for or had made. */
+function reviewText(review: { stars: number; name: string; words: string; goods: string; of?: VisitKind }, zh: boolean): string {
   const stars = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
   const words = review.words ? clip(review.words.replace(/\s+/g, " "), 80) : zh ? "（没写字）" : "(no words)";
-  const goods = review.goods ? (zh ? `（买了：${clip(review.goods, 40)}）` : ` (bought: ${clip(review.goods, 40)})`) : "";
-  return zh ? `${stars} ${review.name}：${words}${goods}` : `${stars} ${review.name}: ${words}${goods}`;
+  const [did, didEn] = review.of === "booking" ? ["来过", "came for"] : review.of === "custom" ? ["定做的", "made to order"] : ["买了", "bought"];
+  const goods = review.goods ? (zh ? `（${did}：${clip(review.goods, 40)}）` : ` (${didEn}: ${clip(review.goods, 40)})`) : "";
+  return zh ? `${stars} ${review.name || "现场的客人"}：${words}${goods}` : `${stars} ${review.name || "A guest"}: ${words}${goods}`;
 }
 
 /** The notice of a shop's new reviews: `fresh`, the first of those it hasn't been told of, oldest first; `n`, how many in all. */
-export function reviewsNotice(shop: string, fresh: readonly { stars: number; name: string; words: string; goods: string }[], n: number): { subject: string; text: string } {
+export function reviewsNotice(shop: string, fresh: readonly Parameters<typeof reviewText>[0][], n: number): { subject: string; text: string } {
   const subject = clip(`温村好物 新评价 ${n} 条 · ${n} new review${n === 1 ? "" : "s"} · ${shop}`, SUBJECT_MAX);
   const listed = Math.min(fresh.length, REVIEWS_NOTICE_MAX);
   const rest = n - listed;

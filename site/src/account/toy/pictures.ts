@@ -5,6 +5,7 @@ import type { SelfUser } from "../AccountContext";
 import { blobToB64 } from "../avatar/pics";
 import { trimmed } from "../me/trim";
 import { MOVE } from "./moves";
+import { seatPicture } from "./seat";
 import type { ToyStage } from "./stage";
 
 const blob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("encode"))), type, q));
@@ -29,7 +30,7 @@ function wall(g: CanvasRenderingContext2D, w: number, h: number, color: string) 
   g.fillRect(0, 0, w, h);
 }
 
-/** The whole of it, its face, and it alone for the games' stages. */
+/** The whole of it, its face, it alone for the games' stages, and it at a table. */
 export async function portraits(stage: ToyStage, toy: Toy, color: string) {
   const m = MOVE[toy.move];
   const full = canvas(600, 800);
@@ -46,13 +47,23 @@ export async function portraits(stage: ToyStage, toy: Toy, color: string) {
     alone = half.c;
     cut = await blob(alone, "image/webp", 0.86);
   }
-  return { full: await blob(full.c, "image/jpeg", 0.88), round: await blob(round.c, "image/jpeg", 0.88), cut };
+  return { full: await blob(full.c, "image/jpeg", 0.88), round: await blob(round.c, "image/jpeg", 0.88), cut, seat: await seat(stage) };
+}
+/** It at a table, in every mood (shared/seat.ts). */
+const seat = async (stage: ToyStage) => {
+  await stage.readyProps();
+  return blob(seatPicture(stage.seated(), "#2b2550"), "image/jpeg", 0.78);
+};
+
+/** For a toy whose picture at a table is missing, or has fewer moods than there are now: drawn and sent up now. */
+export async function seatNow(stage: ToyStage): Promise<SelfUser> {
+  return (await api<{ user: SelfUser }>("/me/toy/seat", { method: "PUT", body: { seat: await blobToB64(await seat(stage)) } })).user;
 }
 
 /** Onto the account: what it wears, and its portraits, as the face everyone sees. */
 export async function saveToy(stage: ToyStage, toy: Toy, color: string): Promise<SelfUser> {
   await stage.dress(toy);
   const p = await portraits(stage, toy, color);
-  const body = { toy, full: await blobToB64(p.full), round: await blobToB64(p.round), mime: "image/jpeg", ...(p.cut.size <= 380_000 ? { cut: await blobToB64(p.cut), cutMime: p.cut.type } : {}) };
+  const body = { toy, full: await blobToB64(p.full), round: await blobToB64(p.round), mime: "image/jpeg", ...(p.cut.size <= 380_000 ? { cut: await blobToB64(p.cut), cutMime: p.cut.type } : {}), seat: await blobToB64(p.seat) };
   return (await api<{ user: SelfUser }>("/me/toy", { method: "PUT", body })).user;
 }

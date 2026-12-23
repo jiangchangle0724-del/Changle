@@ -62,6 +62,13 @@ function fills(b: Bus, level: number, step: number, t: number, dest: AudioNode) 
   if (level >= 5 && bar === 3 && i >= 12) tom(b, { ...o, peak: 0.2, pitch: 1.5 - 0.12 * (i - 12) });
 }
 
+/** One sixteenth of this bar's calypso, at `t` on `b`'s clock: what everything that plays it is made of (the film's band too, film/sound.ts). */
+export function bandStep(b: Bus, s: Style, level: number, step: number, t: number, stepS: number, out: AudioNode) {
+  const swing = step % 2 === 1 ? (s.swing ?? 0) * stepS : 0;
+  playStep(b, s, step, t + swing, stepS, out);
+  fills(b, level, step, t, out);
+}
+
 export type LimboMusic = { stop: (fade?: number) => void; grid: Grid; level: number };
 
 /**
@@ -88,9 +95,7 @@ export function startLimboMusic(level: number, opts: { startPerf?: number; volum
     if (dead) return;
     const horizon = b.c.currentTime + 0.14;
     while (nextTime < horizon) {
-      const swing = step % 2 === 1 ? (s.swing ?? 0) * stepS : 0;
-      playStep(b, s, step, nextTime + swing, stepS, out);
-      fills(b, level, step, nextTime, out);
+      bandStep(b, s, level, step, nextTime, stepS, out);
       step++;
       nextTime = originCtx + step * stepS;
     }
@@ -132,13 +137,20 @@ export function useLimboMusic(playing: boolean, level: number, anchor: () => num
 
 /* ---------------- the band's own noises ---------------- */
 
-/** Under the count-in: a riser that swells for `seconds`, louder at a deeper bar. */
-export function riser(seconds: number, level: number) {
+/** Where a noise is made, and when (seconds from now on that clock): in the room, at once; or somewhere in a film (film/sound.ts). */
+export type On = { b: Bus; at: number };
+const here = (): On | null => {
   const b = bus();
-  if (!b) return;
+  return b && { b, at: 0 };
+};
+
+/** Under the count-in: a riser that swells for `seconds`, louder at a deeper bar. */
+export function riser(seconds: number, level: number, on = here()) {
+  if (!on) return;
+  const { b, at } = on;
   const loud = Math.min(1, 0.45 + 0.11 * level);
-  burst(b, { dur: seconds, attack: seconds * 0.85, type: "bandpass", f: 400, f2: 3600, q: 1.2, peak: 0.07 * loud, wet: 0.3 });
-  tone(b, { f: 110, f2: 440, glide: seconds, type: "sawtooth", peak: 0.035 * loud, attack: seconds * 0.9, decay: 0.12, wet: 0.2 });
+  burst(b, { at, dur: seconds, attack: seconds * 0.85, type: "bandpass", f: 400, f2: 3600, q: 1.2, peak: 0.07 * loud, wet: 0.3 });
+  tone(b, { at, f: 110, f2: 440, glide: seconds, type: "sawtooth", peak: 0.035 * loud, attack: seconds * 0.9, decay: 0.12, wet: 0.2 });
 }
 
 /** The bar coming down: a ratchet, then the thud as it settles, once for every notch. */
@@ -159,41 +171,41 @@ export function crowdFor(level: number) {
 }
 
 /** Somebody going over backwards: down, down, down, until the splash (which the stage makes as they land). */
-export function whoops() {
-  const b = bus();
-  if (!b) return;
-  tone(b, { f: 1250, f2: 260, glide: 0.56, type: "triangle", peak: 0.14, attack: 0.04, decay: 0.56, wet: 0.25 });
+export function whoops(on = here()) {
+  if (!on) return;
+  const { b, at } = on;
+  tone(b, { at, f: 1250, f2: 260, glide: 0.56, type: "triangle", peak: 0.14, attack: 0.04, decay: 0.56, wet: 0.25 });
 }
 /** Into the water: the slap of a back on it, what it throws up, and the drops coming down again. `loud` 0 to 1. */
-export function splash(loud = 1) {
-  const b = bus();
-  if (!b || loud <= 0) return;
-  tone(b, { f: 170, f2: 46, glide: 0.18, peak: 0.55 * loud, attack: 0.002, decay: 0.24, wet: 0.2 });
-  burst(b, { dur: 0.05, attack: 0.002, decay: 0.5, type: "lowpass", f: 6200, f2: 700, q: 0.6, peak: 0.42 * loud, wet: 0.35 });
-  burst(b, { at: 0.05, dur: 0.14, attack: 0.05, decay: 0.75, type: "bandpass", f: 2100, f2: 5200, q: 0.7, peak: 0.16 * loud, wet: 0.45 });
+export function splash(loud = 1, on = here()) {
+  if (!on || loud <= 0) return;
+  const { b, at } = on;
+  tone(b, { at, f: 170, f2: 46, glide: 0.18, peak: 0.55 * loud, attack: 0.002, decay: 0.24, wet: 0.2 });
+  burst(b, { at, dur: 0.05, attack: 0.002, decay: 0.5, type: "lowpass", f: 6200, f2: 700, q: 0.6, peak: 0.42 * loud, wet: 0.35 });
+  burst(b, { at: at + 0.05, dur: 0.14, attack: 0.05, decay: 0.75, type: "bandpass", f: 2100, f2: 5200, q: 0.7, peak: 0.16 * loud, wet: 0.45 });
   for (let i = 0; i < 9; i++) {
     const f = 620 + Math.random() * 1100;
-    tone(b, { at: 0.36 + i * 0.075 + Math.random() * 0.05, f, f2: f * 1.75, glide: 0.05, peak: 0.055 * loud * (1 - i / 12), attack: 0.002, decay: 0.06, wet: 0.45 });
+    tone(b, { at: at + 0.36 + i * 0.075 + Math.random() * 0.05, f, f2: f * 1.75, glide: 0.05, peak: 0.055 * loud * (1 - i / 12), attack: 0.002, decay: 0.06, wet: 0.45 });
   }
 }
 /** The bar into it: a smaller one. */
-export function plop(loud = 1) {
-  const b = bus();
-  if (!b || loud <= 0) return;
-  tone(b, { f: 300, f2: 95, glide: 0.09, peak: 0.26 * loud, attack: 0.002, decay: 0.12, wet: 0.25 });
-  burst(b, { dur: 0.03, attack: 0.002, decay: 0.26, type: "bandpass", f: 2600, f2: 1100, q: 0.7, peak: 0.17 * loud, wet: 0.35 });
+export function plop(loud = 1, on = here()) {
+  if (!on || loud <= 0) return;
+  const { b, at } = on;
+  tone(b, { at, f: 300, f2: 95, glide: 0.09, peak: 0.26 * loud, attack: 0.002, decay: 0.12, wet: 0.25 });
+  burst(b, { at, dur: 0.03, attack: 0.002, decay: 0.26, type: "bandpass", f: 2600, f2: 1100, q: 0.7, peak: 0.17 * loud, wet: 0.35 });
   for (let i = 0; i < 3; i++) {
     const f = 700 + Math.random() * 700;
-    tone(b, { at: 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
+    tone(b, { at: at + 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
   }
 }
 /** A firework opening a long way off: the thump, and then the crackle of it burning out. */
-export function boom(loud = 1) {
-  const b = bus();
-  if (!b || loud <= 0) return;
-  tone(b, { f: 96 + Math.random() * 26, f2: 38, glide: 0.2, peak: 0.34 * loud, attack: 0.003, decay: 0.42, wet: 0.5 });
-  burst(b, { dur: 0.03, attack: 0.002, decay: 0.38, type: "lowpass", f: 1500, f2: 240, q: 0.5, peak: 0.2 * loud, wet: 0.6 });
-  for (let i = 0; i < 11; i++) burst(b, { at: 0.26 + i * 0.058 + Math.random() * 0.05, dur: 0.004, decay: 0.022, type: "bandpass", f: 2700 + Math.random() * 3300, q: 1.4, peak: 0.042 * loud * (1 - i / 13), wet: 0.55 });
+export function boom(loud = 1, on = here()) {
+  if (!on || loud <= 0) return;
+  const { b, at } = on;
+  tone(b, { at, f: 96 + Math.random() * 26, f2: 38, glide: 0.2, peak: 0.34 * loud, attack: 0.003, decay: 0.42, wet: 0.5 });
+  burst(b, { at, dur: 0.03, attack: 0.002, decay: 0.38, type: "lowpass", f: 1500, f2: 240, q: 0.5, peak: 0.2 * loud, wet: 0.6 });
+  for (let i = 0; i < 11; i++) burst(b, { at: at + 0.26 + i * 0.058 + Math.random() * 0.05, dur: 0.004, decay: 0.022, type: "bandpass", f: 2700 + Math.random() * 3300, q: 1.4, peak: 0.042 * loud * (1 - i / 13), wet: 0.55 });
 }
 /** The mascot, poked; or, lower than that (`k` under 1), somebody else. */
 export function squeak(k = 1) {

@@ -26,13 +26,16 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, typ
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
+import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
+import { tableIn } from "../src/shared/calls";
 import { checkToy, type Toy } from "../src/shared/toy";
-import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
+import { hideToy, keepToy, seatToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
 import { GIFT_AFTER, isAge, isBirthday, isBirthMonth, monthNow } from "../src/shared/profile";
 
@@ -268,6 +271,7 @@ export class Hub extends DurableObject<HubEnv> {
     // 一本正经: how each card plays, and the cards players flag (worker/straightface.ts)
     sfSchema(q);
     eventSchema(this.sql);
+    oopsSchema(this.sql);
     aiSchema(q);
     // what signing in counts while the hub sleeps, and the phones an account knows (worker/signGates.ts)
     gateTables(this.sql);
@@ -332,6 +336,7 @@ export class Hub extends DurableObject<HubEnv> {
     const { method: m, path } = c;
     const b = (c.body ?? {}) as Record<string, unknown>;
     if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
+    if (path === "/oops" && m === "POST") return recordOops(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
     // `owner`: it's his account (let in while the site is paused, no limits on the AI). `master`: and
     // his rights are open on this phone (see `unlocked`): nobody else's data or pages without that
@@ -340,7 +345,7 @@ export class Hub extends DurableObject<HubEnv> {
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
     // (so a pause or a banned phone can't keep an owner from it) stay open; the rest is shut to a
     // banned phone, and to everyone but the owner while the site is paused
-    const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/cut)?$/.test(path);
+    const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/(cut|seat))?$/.test(path);
     if (!owner && !open) {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
@@ -352,6 +357,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/words" && m === "POST") return aiWords(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
@@ -414,6 +420,13 @@ export class Hub extends DurableObject<HubEnv> {
       const r = this.one(`SELECT cut, cut_mime FROM figures WHERE user_id = ? AND shown = 1 AND cut IS NOT NULL`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
+    }
+
+    // their 公仔 at a table, in every mood
+    mm = /^\/figure\/(u[a-z0-9]{6,20})\/seat$/.exec(path);
+    if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "seat");
+      return toy ? { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" } : err(404, "none");
     }
 
     // who someone is, for whoever has their link (the friend code's QR): the name and face they'd see at
@@ -548,7 +561,15 @@ export class Hub extends DurableObject<HubEnv> {
       if (!full || !round || full.byteLength < 2000 || round.byteLength < 500) return err(400, "size");
       if (!["image/jpeg", "image/webp", "image/png"].includes(mime) || !isImage(full) || !isImage(round)) return err(400, "type");
       if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
-      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
+      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b), seat: seatOf(b) }, Date.now());
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
+    }
+    // it at a table, for one saved before there was such a picture (the phone draws it when it next can)
+    if (path === "/me/toy/seat" && m === "PUT") {
+      const seat = seatOf(b);
+      if (!seat) return err(400, "size");
+      if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
+      if (!seatToy(this.sql, me.id, seat)) return err(404, "none");
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // the faces you have and aren't showing, small, to pick from (nobody else can ask for these)
@@ -728,11 +749,14 @@ export class Hub extends DurableObject<HubEnv> {
       const body = clean(b.body, 1000);
       if (!body) return err(400, "empty");
       if (!this.allow(`msg:${me.id}`, 120, 60_000)) return err(429, "slow-down");
+      // (a call over to a table pops up in front of whatever they're doing: a few, not a stream of them)
+      const call = !!tableIn(body);
+      if (call && !this.allow(`call:${me.id}:${mm[1]}`, 3, 10 * 60_000)) return err(429, "slow-down");
       const [a, z] = pair(me.id, mm[1]);
       const now = Date.now();
       const r = this.sql.exec(`INSERT INTO messages (a, b, from_id, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`, a, z, me.id, body, now).one();
       const msg = { id: Number(r.id), from: me.id, body, at: now, read: false };
-      this.push(mm[1], { t: "msg", with: me.id, msg });
+      this.push(mm[1], { t: "msg", with: me.id, msg, ...(call ? { who: this.publicView(me) } : {}) });
       this.push(me.id, { t: "msg", with: mm[1], msg });
       return ok({ message: msg });
     }
@@ -996,7 +1020,7 @@ export class Hub extends DurableObject<HubEnv> {
     const owner = this.isMaster(u);
     const t = toyOf(this.sql, u.id);
     const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, fg: this.stageOf(u.id), ...(t ? { toy: t.toy, seated: t.seated } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
@@ -2318,6 +2342,11 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const now = Date.now();
     if (path === "/admin/ai" && m === "GET") return ok(aiReport(this.sql, this.env, now));
     if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
+    if (path === "/admin/oops" && m === "GET") return ok(oopsReport(this.sql, now));
+    if (path === "/admin/oops/fixed" && m === "POST") {
+      oopsFixed(this.sql, b.id);
+      return ok(oopsReport(this.sql, now));
+    }
 
     // ---- members: everyone with a membership, and the owner giving or ending one (docs/membership.md) ----
     if (path === "/admin/members" && m === "GET") return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });
@@ -2440,6 +2469,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
           cards: Number(this.one(`SELECT COUNT(DISTINCT card) AS n FROM sf_reports WHERE status = 'new'`)?.n ?? 0),
           unlocked: !hasKeys(this.sql, me.id),
           pay: modeOf(this.env.STRIPE_SECRET_KEY?.trim()) ?? "none",
+          oops: oopsLately(this.sql, now),
         },
       });
     }
@@ -2706,6 +2736,12 @@ export function clean(s: unknown, max: number) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+}
+
+/** A toy at a table, sent in (base64): one JPEG of all its moods (src/shared/seat.ts). */
+function seatOf(b: Record<string, unknown>): ArrayBuffer | null {
+  const bytes = fromB64(b.seat, 300_000);
+  return bytes && bytes.byteLength > 2000 && new DataView(bytes).getUint16(0) === 0xffd8 ? bytes : null;
 }
 
 /**

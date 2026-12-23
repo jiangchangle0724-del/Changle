@@ -104,7 +104,7 @@ export function teamLabel(team: TeamView | undefined): string {
 
 export const seatName = (v: RoomView, seat: number) => teamLabel(teamOf(v, seat));
 
-/** Where each mood sits in a traveler's strip of portraits (scripts/travelers/portraits-make.cjs). */
+/** Where each mood sits in a traveler's strip of portraits (scripts/toys/portraits.ts). */
 const PORTRAIT_CELL: Record<Mood, number> = { idle: 0, happy: 1, shock: 2, sad: 3, curious: 4, smug: 5 };
 
 /** A team's token character, small, for chips and lists: with the 3D board on, its traveler's portrait

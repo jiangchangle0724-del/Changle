@@ -35,8 +35,8 @@ def main():
         for _ in range(4):
             pages.append(sc.phone(browser)[1])
         a, b, c, d = pages
-        sc.signup_anime(a, f"amy.{tag}@example.com", "Amy", sc.chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        sc.signup_anime(b, f"bob.{tag}@example.com", "Bob", sc.chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
+        sc.signup_toy(a, f"amy.{tag}@example.com", "Amy")
+        sc.signup_toy(b, f"bob.{tag}@example.com", "Bob")
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")
@@ -79,7 +79,7 @@ def main():
         to_lobby(a, (b, c, d))
 
         # Post-it: everyone writes a note for the next person; then the table, a note on each
-        start(a, "Post-it Note")
+        start(a, "Sticky Note")
         for i, pg in enumerate(pages):
             pg.get_by_role("button", name=re.compile("打字|Type it")).click()
             pg.fill(".pi-write-field", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])

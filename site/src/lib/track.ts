@@ -58,7 +58,12 @@ export function visit(landing: string) {
   } catch { /* counting is optional */ }
 }
 
+/** the game this page last started: what is on at a table, for whoever tells of trouble there (oopsSend.ts) */
+let playing = "";
+export const lastGame = () => playing;
+
 export function track(e: Exclude<Event, "visit">, i: string, m: Mode = "-") {
+  if (e === "start") playing = i;
   try {
     if (!navigator.webdriver) send(e, i, m, firstPage());
   } catch { /* never interrupt play, even if fetch or storage is unavailable */ }

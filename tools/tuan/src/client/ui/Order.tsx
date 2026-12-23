@@ -17,14 +17,15 @@ import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, tailOf } from "../api";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
 import { amountOf, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
-import { ReviewPanel } from "./Reviews";
+import { ReviewForm } from "./ReviewForm";
+import { ReviewItem } from "./Reviews";
 import { Ticket } from "./Ticket";
 import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
@@ -310,7 +311,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
   if (!page) {
     return (
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -403,9 +404,11 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </a>
       </div>
     )}
-    <div class="page page-grouped">
+    <div class="page page-grouped page-room page-order">
       <TopBar />
 
+      {/* (on a computer its ticket stays in sight at the left, the rest at the right: T99) */}
+      <div class="room-side">
       {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
       <section class="hero receipt-head">
         {fresh && !gone && (
@@ -450,9 +453,27 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       </Ticket>
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
+      </div>
+
+      <div class="room-main">
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
-      {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
+      {!shop.demo && (
+        <ReviewForm
+          mine={page.review ?? null}
+          may={page.mayReview === true}
+          ask="reviewAsk"
+          asked={asked}
+          send={async (review) => setPage(await reviewOrder(code, tail, review))}
+          photo={(large, small, medium) => uploadReviewPhoto(code, tail, large, small, medium)}
+        >
+          {page.review && (
+            <ul class="reviews">
+              <ReviewItem review={{ ...page.review, name: order.name, goods: "", ref: page.review.ref ?? "", helpful: page.review.helpful ?? 0 }} helpful="count" />
+            </ul>
+          )}
+        </ReviewForm>
+      )}
 
       {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
       {!shop.demo && <IssuePanel
@@ -581,6 +602,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>
+      </div>
 
       {asking && (
         <Sheet

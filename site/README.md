@@ -13,7 +13,7 @@
 | 最佳称号 Superlatives | 颁奖夜：数到三一起指，或者传手机悄悄投票再拆信封，也能偷偷问 | 3+ |
 | 国王游戏 King's Game | 拔签、敲鼓、国王下旨、造反 | 3+ |
 | 戏精大赏 Drama Queens | 几个人按剧本演，观众猜谁是坏人、给演技打星，演得最差的受罚；也可以两人飙同一句台词 | 3+ |
-| 额头便利贴 Post-it Note | 举到额头上，整块屏幕是一本便利贴，低头撕下来算猜对，仰头翻过去算跳过；25 本词：经典（加了电影电视、童年）、派对（有点辣、欢乐时光、爆笑瞬间、打工人，圣诞和过年当季排最前）、世界（温哥华、中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
+| 额头便利贴 Sticky Note | 举到额头上，整块屏幕是一本便利贴，低头撕下来算猜对，仰头翻过去算跳过；25 本词：经典（加了电影电视、童年）、派对（有点辣、欢乐时光、爆笑瞬间、打工人，圣诞和过年当季排最前）、世界（温哥华、中日韩、东南亚、印度、中东、意大利、法国、拉美、加拿大） | 2+ |
 | 林波舞 Limbo | 手机测后仰角度；稳住（仰到位一动不动）、跟着动的杆（横杆上下浮动，跟丢超过 3 秒出局）、歪着过（还要往左或往右歪），派对每杆随机一种；盲仰：看不到角度凭感觉仰到目标，差最远的喝 | 2+ |
 | 我从来没有 Never Have I Ever | 还有“谁最有可能” | 2+ |
 | 尤克牌 Euchre | 你和三个电脑玩家 | 2+（空位电脑补） |
@@ -132,6 +132,7 @@ npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的引擎（WebKit）开一页拍下来，在脚本里还能点、打字、一帧一帧拍：只有 Safari 会画错的地方在这里就看得到，不用等苹果的机器。先用 apt-get 装两个包，命令在文件开头
+python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张，没有声音），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里」就行，画面里不放编的票数、名字和消息
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
@@ -143,6 +144,7 @@ python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
 python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
 python3 scripts/fire_check.py        # 放烟花：三部手机、一块电视、一部当电视的手机
+python3 scripts/eve_check.py         # 跨年零点，大厅里；加 game 是游戏里（房间服务器加 --var DEV_ANY_DAY:1）
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄
 npx tsx scripts/account_check.ts    # 两部手机：捏公仔、注册、名片、好友、聊天、换脸、屏蔽、删号

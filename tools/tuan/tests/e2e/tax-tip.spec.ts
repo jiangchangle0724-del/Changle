@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, ORDER_URL, phone, putAway, sheets, start } from "./help.ts";
+import { as, ORDER_URL, phone, putAway, sheets, start, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -93,7 +93,9 @@ test("in the editor a good's taxes are ticked as the shop's way has it, and one 
   await merchant.goto(`/tuan/my/t/${at.id}/edit`);
   await merchant.locator(".row-btn", { hasText: "五常大米 10kg" }).click();
   const taxes = merchant.getByRole("group", { name: "这件收的税" });
-  // a kitchen's food: GST, no PST
+  // a kitchen's food: GST, no PST; its row says so before it's opened
+  await expect(merchant.locator(".fold > summary", { hasText: "限购、整箱、税" })).toContainText("GST");
+  await unfold(merchant, "限购、整箱、税");
   await expect(taxes.locator('[name="item-gst"]')).toBeChecked();
   await expect(taxes.locator('[name="item-pst"]')).not.toBeChecked();
   await taxes.locator("label.choice", { hasText: "PST" }).click();

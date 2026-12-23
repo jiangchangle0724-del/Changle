@@ -9,6 +9,8 @@
   max-width: calc(var(--n) * 104px);
   margin-inline: calc(-1 * var(--space-2));
   justify-self: center;
+  /* (in a low window they go under the buttons at the bottom, not over them) */
+  isolation: isolate;
 }
 /* (a glove stands higher than a face: clear of the name in the row above) */
 @media (min-height: 600px) {
@@ -36,6 +38,8 @@
   cursor: default;
 }
 .pd-one-face {
+  --above: 0px;
+  --beside: 0px;
   position: relative;
   display: grid;
   border-radius: var(--r-pill);
@@ -47,17 +51,7 @@
     inset 0 2px 1px color-mix(in srgb, var(--color-paper) 55%, transparent),
     inset 0 -3px 4px color-mix(in srgb, var(--night) 22%, transparent);
 }
-/* a 骰子团子 fills less of its box than a round face does */
-.pd-one-face.is-doll {
-  width: calc(var(--face) * 1.18);
-  height: calc(var(--face) * 1.18);
-  margin-block: -4px -3px;
-}
-/* (one with a hat: its box has room for it, so what hangs on it is measured from its body) */
-.pd-one-face {
-  --above: 0px;
-  --beside: 0px;
-}
+/* a 骰子团子, as at home and in the lobby (Guest.tsx): its box has room for a hat, so what hangs on it is measured from its body */
 .pd-one-face.is-guest {
   --above: calc(var(--face) * 0.5);
   --beside: calc(var(--face) * 0.36);
@@ -66,34 +60,28 @@
   margin: calc(var(--face) * -0.42) calc(var(--face) * -0.4) calc(var(--face) * -0.16);
 }
 /* the light it stands in once it's tapped */
-.pd-one-face.is-doll::before {
+.pd-one-face.is-guest::before {
   content: "";
   position: absolute;
-  right: -20%;
-  bottom: -14%;
-  left: -20%;
-  height: 46%;
+  right: 8%;
+  bottom: -2%;
+  left: 8%;
+  height: 26%;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--stop), transparent);
   opacity: 0;
 }
-/* tapped: up out of the row, ringed (a dumpling: lit from below) */
+/* tapped: up out of the row, lit from below (a photo: ringed) */
 .pd-one.is-on .pd-one-face {
   translate: 0 -6px;
 }
-.pd-one.is-on .pd-one-face:not(.is-doll) {
+.pd-one.is-on .pd-one-face:not(.is-guest) {
   box-shadow:
     0 0 0 3px var(--color-bg),
     0 0 0 6px var(--stop),
     0 14px 22px -8px var(--stop);
 }
-.pd-one-face.is-guest::before {
-  right: 8%;
-  bottom: -2%;
-  left: 8%;
-  height: 26%;
-}
-.pd-one.is-on .pd-one-face.is-doll::before {
+.pd-one.is-on .pd-one-face.is-guest::before {
   opacity: 0.85;
   translate: 0 5px;
 }
@@ -112,6 +100,10 @@
 /* not in it: whoever a card names; and a step back, everyone it missed */
 .pd-one.is-sat {
   opacity: 0.45;
+}
+/* (they only pretend) */
+.pd-one.is-sat .guest-zzz {
+  display: none;
 }
 .pd-one.is-back {
   opacity: 0.72;
@@ -134,7 +126,7 @@
   object-fit: contain;
   filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
 }
-.is-doll > .pd-one-cup {
+.is-guest > .pd-one-cup {
   right: calc(var(--beside) + var(--face) * -0.2);
   bottom: calc(var(--beside) * 0.3 - 9px);
 }
@@ -246,6 +238,10 @@
 @media (max-height: 600px) {
   .pd-people {
     --n: var(--across-short);
+    row-gap: 0;
+  }
+  .pd-one {
+    padding-top: 4px;
   }
   .pd-one-face {
     zoom: var(--short);
@@ -342,96 +338,4 @@
   40% {
     transform: translateY(-9px);
   }
-}
-
-/*
- * ---------- 骰子团子 (TruthDumpling.tsx) ----------
- * The house's people, the same here as at 真心话大冒险's table (TruthDare.css has these rules too: they come
- * with that game, and this page doesn't load it). One pose and one face at a time, by `data-face`.
- */
-.pd-one .td-doll {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.pd-one .td-doll > svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-/* (its picture's arms reach past its box) */
-.pd-one .dp-body {
-  position: absolute;
-  top: -25.5%;
-  left: -21.43%;
-  width: 142.86%;
-  max-width: none;
-  height: 142.86%;
-  opacity: 0;
-}
-.pd-one .td-doll[data-body] .dp-flat {
-  display: none;
-}
-.pd-one .td-doll[data-body="rest"] .dp-rest,
-.pd-one .td-doll[data-body="all"]:is([data-face="idle"], [data-face="phew"], [data-face="away"]) .dp-rest,
-.pd-one .td-doll[data-body="all"]:is([data-face="near"], [data-face="hit"], [data-face="picked"]) .dp-wow,
-.pd-one .td-doll[data-body="all"][data-face="laugh"] .dp-up {
-  opacity: 1;
-}
-.pd-one .dp-skin {
-  fill: var(--dp);
-}
-.pd-one .dp-shine {
-  fill: var(--color-paper);
-  opacity: 0.34;
-}
-.pd-one .dp-shade {
-  fill: var(--night);
-  opacity: 0.16;
-}
-.pd-one :is(.dp-pip, .dp-white, .dp-glint) {
-  fill: var(--color-paper);
-}
-.pd-one .dp-cheek {
-  fill: var(--gel-rose);
-}
-.pd-one .dp-ink {
-  fill: var(--night);
-}
-.pd-one .dp-line {
-  fill: none;
-  stroke: var(--night);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pd-one .dp-tongue {
-  fill: var(--gel-coral);
-}
-.pd-one .dp-drop {
-  fill: var(--gel-aqua);
-}
-/* (watching the card) */
-.pd-one .dp-look {
-  translate: 0 -1.5px;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.pd-one :is(.dp-wide, .dp-glad, .dp-ouch, .dp-shut, .dp-oh, .dp-grin, .dp-wobble, .dp-sweat) {
-  display: none;
-}
-.pd-one .td-doll:not([data-face="idle"]) .dp-look,
-.pd-one .td-doll:not([data-face="idle"], [data-face="away"]) .dp-smile {
-  display: none;
-}
-.pd-one [data-face="near"] :is(.dp-wide, .dp-oh, .dp-sweat),
-.pd-one [data-face="picked"] :is(.dp-wide, .dp-wobble),
-.pd-one :is([data-face="phew"], [data-face="laugh"]) :is(.dp-glad, .dp-grin),
-.pd-one [data-face="hit"] :is(.dp-ouch, .dp-wobble),
-.pd-one [data-face="away"] .dp-shut {
-  display: inline;
 }

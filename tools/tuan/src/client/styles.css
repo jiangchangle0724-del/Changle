@@ -254,6 +254,11 @@ h1[tabindex="-1"]:focus {
 .hero {
   padding: var(--space-4) 0 var(--space-2);
 }
+/* (a merchant's page starts right under its way back) */
+.page-grouped > .bar + .hero,
+.page-grouped > .bar + .beside .hero {
+  padding-top: 0;
+}
 .hero h1 {
   display: flex;
   flex-wrap: wrap;
@@ -294,6 +299,7 @@ h1[tabindex="-1"]:focus {
 }
 /* under a group buy's page and a shop's: the way in for other merchants */
 .foot-link {
+  text-align: center;
   align-self: center;
   margin-top: calc(-1 * var(--space-3));
   font-size: var(--text-xs);
@@ -633,6 +639,10 @@ html.has-sheet body {
 }
 .sheet-body:last-child {
   padding-bottom: calc(var(--safe-bottom) + var(--space-6));
+}
+/* (its least height is written, so a long sheet would press it down to that, its words over the next) */
+.sheet-body > .choice {
+  flex-shrink: 0;
 }
 .sheet-foot {
   padding: var(--space-3) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
@@ -2441,7 +2451,44 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding-top: var(--space-1);
+  margin: 0;
+}
+/* somebody at a place people come to (BoardParts.tsx): who it is and their number, whether they've been before,
+   and what the shop knows about them, on a slip of its own (CustomerNote.tsx) */
+.person {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.person > .who-card,
+.known {
+  width: 100%;
+}
+/* a name in a list, the shop's tags for them after it */
+.name-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+.known {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--type-tool) 10%, var(--color-sheet));
+}
+.known-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+.known .link-btn {
+  flex: none;
+  min-width: var(--tap);
 }
 .who-mark {
   flex-shrink: 0;
@@ -2922,6 +2969,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .order-copied,
 .review-saved {
   animation: fade var(--dur-enter) var(--ease-out);
+}
+.review-saved .review {
+  padding: 0;
 }
 /* (that it keeps itself up to date, over the words it keeps) */
 .receipt-head .live {
@@ -4876,13 +4926,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  margin: 0;
+  /* (the first star starts where the words over it do, not its tap's edge) */
+  margin: 0 0 0 calc(var(--space-2) * -1);
   padding: 0;
   border: 0;
-}
-.star-picks legend {
-  width: 100%;
-  margin-bottom: var(--space-1);
 }
 .star-pick {
   position: relative;
@@ -4897,6 +4944,15 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .star-pick:active {
   transform: scale(0.9);
 }
+/* picked: lit up, with an edge that shows on white */
+.star-pick[data-lit] svg {
+  fill: var(--gel-amber);
+}
+/* (so many stars, said) */
+.star-said {
+  margin-left: var(--space-2);
+  font-weight: 700;
+}
 .star-pick input {
   position: absolute;
   inset: 0;
@@ -4904,9 +4960,16 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .star-pick input:checked + svg,
+  /* one after another, as far as the one picked */
+  .star-pick[data-lit] svg {
+    animation: beat var(--dur-emphasis) var(--ease-pop) calc((var(--n) - 1) * var(--dur-exit) / 4) backwards;
+  }
   .invite-earned svg {
     animation: beat var(--dur-emphasis) var(--ease-pop);
+  }
+  .star-said,
+  .review-more {
+    animation: rise var(--dur-enter) var(--ease-out);
   }
 }
 .star-pick:has(input:focus-visible) {
@@ -5290,6 +5353,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-shrink: 0;
   margin-left: auto;
   color: var(--color-text-3);
+}
+.me-past .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .me-past .me-order-logo {
   align-self: flex-start;
@@ -8934,7 +9001,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   padding: var(--space-3);
   overflow-x: auto;
   border-radius: var(--r-field);
-  background: var(--color-sheet);
+  background: var(--color-surface);
   font-size: var(--text-xs);
   line-height: var(--leading-tight);
   white-space: pre-wrap;
@@ -10181,7 +10248,11 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .eve-bill dd {
   margin: 0;
 }
-.eve-bill > :last-child {
+.eve-bill > .eve-rate {
+  align-items: center;
+  color: var(--color-text-2);
+}
+.eve-bill > .eve-total {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line-soft);
   font-size: var(--text-lg);
@@ -10305,11 +10376,20 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 @media (min-width: 900px) {
   /* the hall stands beside the evening instead of over it */
-  .hall.page {
-    max-width: 1040px;
-  }
   .hall .sell-hero {
-    max-width: 40rem;
+    align-items: center;
+    padding: var(--space-12) 0 var(--space-8);
+    text-align: center;
+  }
+  .hall .sell-lead {
+    max-width: 36rem;
+  }
+  .hall-ways > .btn {
+    flex: 0 0 auto;
+    min-width: 13rem;
+  }
+  .hall-evening > h2 {
+    text-align: center;
   }
   .hall-needs {
     flex-direction: row;
@@ -10450,9 +10530,6 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .shop-section .preview-name {
   font-size: var(--text-lg);
 }
-.shop-save .btn {
-  min-height: var(--tap-crowded);
-}
 
 /* Merchant order shortcuts and the fixed confirmation preview. */
 .hero-offer[data-working] {
@@ -10555,10 +10632,62 @@ html[data-step="back"]::view-transition-new(apply-step) {
   background: var(--press);
   color: var(--color-paper);
 }
-.sell-options summary {
+/* parts folded to a row each (T95, Editor.tsx): the name, and what's set in it */
+.folds {
+  display: flex;
+  flex-direction: column;
+}
+.panel.folds {
+  gap: 0;
+  padding-block: var(--space-1);
+}
+.fold + .fold {
+  border-top: 1px solid var(--color-line-soft);
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   min-height: var(--tap-crowded);
   padding: var(--space-3) 0;
   cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fold > summary .hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fold[open] > summary .hint {
+  display: none;
+}
+.fold > summary svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fold > .stack {
+  padding: var(--space-1) 0 var(--space-4);
+}
+.fold[open] > .stack {
+  animation: fold-in var(--dur-enter) var(--ease-out);
+}
+@keyframes fold-in {
+  from {
+    opacity: 0;
+  }
 }
 .ai-review {
   display: grid;
@@ -11188,10 +11317,16 @@ article[data-decided] {
 /* its tables, seen from above: a lit one is free */
 .spots {
   display: grid;
-  grid-template-columns: repeat(auto-fit, 20px);
-  flex: 0 1 calc((20px + var(--space-1)) * 8);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(12px, 20px);
+  flex: 0 1 auto;
   justify-content: end;
   gap: var(--space-1);
+}
+/* (more than eight: eight to a row) */
+.spots:has(> :nth-child(9)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(8, minmax(12px, 20px));
 }
 .spot {
   height: 12px;
@@ -14957,7 +15092,8 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     gap: var(--space-4);
     min-width: 0;
   }
-  .page-desk > .tabbar {
+  .page-desk > .tabbar,
+  .my-rail > .tabbar {
     position: sticky;
     top: var(--space-6);
     bottom: auto;
@@ -14974,7 +15110,8 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     backdrop-filter: none;
     transform: none;
   }
-  .page-desk .tabbar-tab {
+  .page-desk .tabbar-tab,
+  .my-rail .tabbar-tab {
     position: relative;
     flex-direction: row;
     justify-content: flex-start;
@@ -14983,16 +15120,19 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     border-radius: var(--r-pill);
     font-size: var(--text-md);
   }
-  .page-desk .tabbar-tab[aria-current="page"] {
+  .page-desk .tabbar-tab[aria-current="page"],
+  .my-rail .tabbar-tab[aria-current="page"] {
     background: var(--color-sheet);
     box-shadow: var(--shadow-flat);
   }
   /* (the count stands at the row's end, not over the icon: nothing may hold it there) */
-  .page-desk .tabbar-tab .tabbar-icon {
+  .page-desk .tabbar-tab .tabbar-icon,
+  .my-rail .tabbar-tab .tabbar-icon {
     position: static;
     animation: none;
   }
-  .page-desk .tabbar-badge {
+  .page-desk .tabbar-badge,
+  .my-rail .tabbar-badge {
     top: calc(50% - var(--space-3));
     right: var(--space-4);
     left: auto;
@@ -15060,5 +15200,837 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     --rail: 13.5rem;
     --rail-gap: var(--space-8);
     --aside: 21rem;
+  }
+}
+
+/* ---------- …and its other pages (T96: Rail.tsx, my.tsx): the places stay at the side, a page's parts stand beside
+   each other. On a phone the frame and the pairs are nothing: what's in them is the page's own. ---------- */
+.my-frame,
+.beside,
+.beside > div {
+  display: contents;
+}
+@media (min-width: 900px) {
+  .my-frame[data-rail] {
+    --rail: 11rem;
+    --rail-gap: var(--space-6);
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--rail-gap);
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+  }
+  .my-frame[data-rail] > :last-child {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .my-rail {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-top: var(--space-6);
+  }
+  .my-rail > .wb-shop {
+    min-height: var(--bar-h);
+  }
+  .my-frame[data-rail] .page {
+    --side: 0px;
+    max-width: 44rem;
+    margin: 0;
+    padding: var(--space-6) 0 var(--space-12);
+  }
+  .my-frame[data-rail] .page-wide {
+    max-width: none;
+  }
+  /* (what waits to be saved stays in sight at the page's foot, as wide as the page) */
+  .my-frame[data-rail] .dock {
+    position: sticky;
+    left: auto;
+    bottom: var(--space-4);
+    max-width: none;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-tile);
+    transform: none;
+    animation: fade var(--dur-enter) var(--ease-out);
+  }
+  .my-frame[data-rail] .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+  .my-frame[data-rail] .beside > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .my-frame[data-rail] .beside > div:empty {
+    display: none;
+  }
+  /* 顾客手机上的样子 (T97, Mirror.tsx; from 1200 px): the shop's page in a phone, in sight while its settings go by */
+  .my-frame[data-rail] .beside[data-mirror] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8);
+  }
+  /* (the page itself, in place of its top drawn small) */
+  .beside[data-mirror] .preview {
+    display: none;
+  }
+  .mirror {
+    position: sticky;
+    top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: min-content;
+  }
+  .mirror-phone {
+    --small: 0.76;
+    width: calc(390px * var(--small) + var(--space-4));
+    height: min(calc(100vh - 9rem), 42rem);
+    overflow: hidden;
+    border: var(--space-2) solid var(--night);
+    border-radius: var(--r-sheet);
+    background: var(--night);
+    box-shadow: var(--shadow-float);
+  }
+  .mirror-phone iframe {
+    display: block;
+    width: 390px;
+    height: calc(100% / var(--small));
+    border: 0;
+    border-radius: var(--r-panel);
+    background: var(--color-bg);
+    transform: scale(var(--small));
+    transform-origin: 0 0;
+  }
+  .my-frame[data-rail] .customers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    column-gap: var(--space-6);
+  }
+  .my-frame[data-rail] .customer {
+    border-top: 1px solid var(--line-soft);
+  }
+  .my-frame[data-rail] .orders {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    align-items: start;
+  }
+  .my-frame[data-rail] .slot-head {
+    grid-column: 1 / -1;
+  }
+  /* (whose shop it is stands over the places) */
+  .my-frame[data-rail] .hero .shop-name {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .my-frame[data-rail] {
+    --rail: 13.5rem;
+    --rail-gap: var(--space-8);
+  }
+}
+
+/* ---------- a buyer's pages on a computer (T99) ----------
+   A page takes the width that what's on it can use (.page-room), under one header that stays: its name, the app's
+   places, the other language. Home has its search under the sun, its rows three and five across, its shops two or
+   three. At a shop, a group buy and a good, what it is and how it's had stay in sight at the left, and what there is
+   to choose, or to do, goes down the right (.room-main: on a phone nothing of its own, one part under another). */
+.room-main,
+.room-side {
+  display: contents;
+}
+.bar-places {
+  display: none;
+}
+/* (ui/arrows.ts: an arrow at each end of the row under the mouse that has more) */
+.row-arrows {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  height: 0;
+  pointer-events: none;
+}
+.row-arrow {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+.row-arrow:last-child {
+  margin-left: auto;
+}
+.row-arrow[hidden] {
+  display: none;
+}
+@media (min-width: 900px) {
+  /* (what reaches the window's edges is as wide as the window and its scrollbar) */
+  body:has(.page-room) {
+    overflow-x: clip;
+  }
+  .page-room {
+    --side: var(--space-8);
+    --head: 4.5rem;
+    max-width: 76rem;
+    padding-top: 0;
+  }
+  .demo-banner:has(+ .page-room) {
+    justify-content: center;
+    max-width: none;
+  }
+  .demo-banner:has(+ .page-room) > p {
+    flex: 0 1 auto;
+    margin-right: var(--space-4);
+  }
+
+  /* the header */
+  .page-room > .bar {
+    position: sticky;
+    top: 0;
+    right: auto;
+    left: auto;
+    z-index: 7;
+    min-height: var(--head);
+  }
+  .page-room > .bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    z-index: -1;
+    width: 100vw;
+    background: color-mix(in oklab, var(--color-bg) 90%, transparent);
+    -webkit-backdrop-filter: var(--blur-glass);
+    backdrop-filter: var(--blur-glass);
+    transform: translateX(-50%);
+  }
+  .page-room.page-grouped > .bar::before {
+    background: color-mix(in oklab, var(--color-surface) 90%, transparent);
+  }
+  .page-room > .bar .bar-brand {
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--color-text);
+    font-size: var(--text-lg);
+  }
+  .page-room > .bar .bar-lang {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--color-text-2);
+  }
+  .page-room.page-grouped > .bar .bar-lang,
+  .page-room.page-grouped > .bar .tabbar-tab[aria-current="page"] {
+    background: var(--color-paper);
+  }
+  .page-room > .bar .bar-places {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0 auto 0 var(--space-4);
+  }
+  .bar-places .tabbar-tab {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    padding: 0 var(--space-4);
+    border-radius: var(--r-pill);
+    font-size: var(--text-sm);
+  }
+  .bar-places .tabbar-tab[aria-current="page"] {
+    background: var(--color-surface);
+  }
+  .bar-places .tab-cut {
+    fill: var(--color-surface);
+  }
+  .page-room.page-tabs {
+    padding-bottom: var(--space-12);
+  }
+  .page-room > .tabbar,
+  .page-room > .mini {
+    display: none;
+  }
+  .page-room .tabs-line {
+    top: var(--head);
+    margin: 0;
+    padding: 0;
+  }
+
+  /* home */
+  .page-room.page-home {
+    gap: var(--space-8);
+  }
+  .page-room.page-home:has(.home-hero)::before {
+    left: 50%;
+    right: auto;
+    width: 100vw;
+    height: 26rem;
+    background: radial-gradient(60% 100% at 74% 0%, color-mix(in oklab, var(--type-tool) 30%, transparent), transparent 70%);
+    transform: translateX(-50%);
+  }
+  /* (the words at the left, the sun over the search at the right; the search stays in the header as the page goes by) */
+  .page-room > .home-hero {
+    justify-content: center;
+    min-height: 13rem;
+    padding: 0 50% 0 0;
+  }
+  .page-room > .home-hero h1,
+  :lang(en) .page-room > .home-hero h1 {
+    max-width: none;
+    font-size: var(--text-3xl);
+  }
+  .page-room > .home-hero p {
+    font-size: var(--text-lg);
+  }
+  .page-room .home-sun {
+    top: auto;
+    right: 8%;
+    bottom: 3.75rem;
+    width: 21rem;
+  }
+  .page-room > .finder {
+    top: calc((var(--head) - var(--tap-crowded)) / 2);
+    z-index: 8;
+    margin: calc((var(--space-8) + var(--space-12) + var(--space-8)) * -1) 8rem 0 max(30rem, 50%);
+    padding: 0;
+    background: none;
+  }
+  /* (nothing behind the header till the page goes under it; the search, as wide as what's under it, makes room for the
+     other language on its way into the header) */
+  @supports (animation-timeline: scroll()) {
+    .page-room > .bar::before {
+      opacity: 0;
+      animation: under-bar linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 5rem;
+    }
+    .page-room > .home-hero:not(.home-hero-away) + .finder {
+      animation: into-bar linear both;
+      animation-timeline: scroll(root);
+      animation-range: 4rem 11rem;
+    }
+  }
+  .page-room > .home-hero-away {
+    min-height: 0;
+    padding: 0;
+  }
+  .page-room > .home-hero-away + .finder {
+    margin-top: calc((var(--head) + var(--space-8) * 2) * -1 + (var(--head) - var(--tap-crowded)) / 2);
+  }
+  .page-room > .finder .search {
+    background: var(--color-paper);
+    box-shadow: var(--shadow-float);
+  }
+  .page-room > .finder .recent {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    left: 0;
+    padding: var(--space-4);
+    border-radius: var(--r-panel);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-float);
+  }
+  .page-room > .home-pick {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: var(--space-6) var(--space-12);
+    margin: 0;
+    padding: 0;
+  }
+  .page-room > .home-pick .home-kinds {
+    flex: 0 1 auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .page-room > .home-pick .when {
+    flex: 1 1 26rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .page-room > .home-pick .when-days {
+    margin: 0;
+    padding: 0 0 var(--space-1);
+  }
+  .page-room .home-block {
+    gap: var(--space-4);
+  }
+  /* rows: two group buys and four goods across (three and five from 1200 px, below) */
+  .page-room .deck-row,
+  .page-room .goods-row,
+  .page-room .stores-row {
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    scroll-padding-inline: 0;
+  }
+  .page-room .deck {
+    gap: var(--space-4);
+  }
+  .page-room .deck:not(.deck-row) {
+    max-width: 34rem;
+  }
+  .page-room .deck-row > li,
+  .page-room .stores-row > li {
+    flex: 0 0 calc((100% - var(--space-4)) / 2);
+  }
+  .page-room .goods-row {
+    grid-auto-columns: calc((100% - var(--space-4) * 3) / 4);
+    gap: var(--space-4);
+  }
+  .page-room .goods:not(.goods-row, .goods-menu) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--space-8) var(--space-4);
+  }
+  .page-room .stores:not(.stores-row) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  /* (a shop with no picture to show: its sign, in the middle of its card) */
+  .page-room .stores:not(.stores-row) .store-cell:not(:has(.store-goods, .store-wide)) .store {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+    text-align: center;
+  }
+  .page-room .stores:not(.stores-row) .store-cell:not(:has(.store-goods, .store-wide)) .store-body {
+    flex: 0 0 auto;
+    align-items: center;
+    max-width: 100%;
+  }
+  .page-room .soon {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: var(--space-4);
+  }
+  .page-room .soon > li + li {
+    border-top: 0;
+  }
+  .page-room .soon-link {
+    padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+    border-radius: var(--r-panel);
+    background: var(--color-surface);
+  }
+  .page-room .mine-tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    gap: var(--space-4);
+  }
+  .page-room > .home-cta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-8);
+    padding: var(--space-8);
+  }
+  .page-room > .home-cta .row {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  /* a shop, a group buy, a good: two columns under the header (and a shop's cover) */
+  .page-room:is(.shop-page, .page-offer, .page-good) {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0 var(--space-8);
+  }
+  .page-room:is(.shop-page, .page-offer, .page-good) > * {
+    grid-column: 1 / -1;
+  }
+  .page-room > .room-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+  .page-room:is(.shop-page, .page-offer, .page-good) > .room-main {
+    grid-column: 2;
+    padding-top: var(--space-6);
+  }
+  .page-room > .cover {
+    height: 17rem;
+    margin: 0;
+    border-radius: var(--r-tile);
+  }
+  .page-room > .cover:has(> .store-blank) {
+    height: 9rem;
+  }
+  /* what it is: a card over the cover's lower edge, in sight as the rest goes by */
+  .page-room > .shop-head,
+  .page-room > .hero-offer {
+    --side: var(--space-6);
+    grid-column: 1;
+    position: sticky;
+    top: calc(var(--head) + var(--space-2));
+    margin: var(--space-6) 0 0;
+    padding: var(--space-6);
+    overflow: hidden;
+    border-radius: var(--r-tile);
+    box-shadow: var(--shadow-float);
+  }
+  .page-room:not(.theme-bold) > .shop-head,
+  .page-room > .hero-offer {
+    background: var(--color-paper);
+  }
+  /* (on paper its pills and its slip are as on a white page) */
+  .page-room.theme-warm > .shop-head .shop-chip:not(.shop-chip-good)::before {
+    background: var(--color-surface);
+  }
+  .page-room.theme-warm > .shop-head .slip {
+    --slip-paper: color-mix(in oklab, var(--slip-ink) 11%, var(--color-paper));
+  }
+  .page-room > .cover ~ .shop-head,
+  .page-room > .cover ~ .hero-offer {
+    margin-top: -5rem;
+    margin-left: var(--space-6);
+    margin-right: calc(var(--space-6) * -1);
+  }
+  .page-room > .cover ~ .room-main {
+    padding-left: var(--space-6);
+  }
+  /* (in a column of its own nothing slides away: its pills wrap, what it takes off stands one under another) */
+  .page-room > .shop-head .shop-chips {
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .page-room > .shop-head .coupons,
+  .page-room > .hero-offer .coupons {
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .page-room > .shop-head .perk,
+  .page-room > .hero-offer .perk {
+    max-width: none;
+  }
+  .page-room > .hero-offer h1 {
+    font-size: var(--text-xl);
+  }
+  .page-room > .hero-offer .coupons {
+    margin-top: var(--space-3);
+  }
+  /* (a tinted shop's page is tinted from edge to edge) */
+  .page-room.theme-warm::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background: var(--color-bg);
+  }
+  .page-room .goods-large {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .page-room .shop-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+  .page-room .reviews-row {
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    scroll-padding-inline: 0;
+  }
+  .page-room .reviews-row > .review {
+    flex-basis: calc((100% - var(--space-3)) / 2);
+  }
+
+  /* a good: its pictures at the left, what it is and the way to have it at the right */
+  .page-room.page-good {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 0 var(--space-12);
+    padding-bottom: var(--space-12);
+  }
+  .page-room.page-good > .detail-media {
+    grid-column: 1;
+    position: sticky;
+    top: calc(var(--head) + var(--space-2));
+    margin: var(--space-2) 0 0;
+    overflow: hidden;
+    border-radius: var(--r-tile);
+  }
+  .page-room.page-good > .room-main {
+    padding-top: var(--space-4);
+  }
+  .page-room.page-good .detail-info {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .page-room.page-good .gallery-count {
+    bottom: var(--space-4);
+  }
+  .page-room.page-good .dock {
+    position: static;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    transform: none;
+  }
+  .page-room.page-good > .detail-more {
+    margin: var(--space-12) 0 0;
+    padding: 0;
+  }
+
+  /* 开店: what it is and the way in beside the film of it at work; then three steps side by side, what comes with a
+     shop two to a row */
+  .page-room.sell:not(.hall) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-12);
+  }
+  .page-room.sell:not(.hall) > * {
+    grid-column: 1 / -1;
+  }
+  .page-room.sell:not(.hall) > .bar {
+    margin-bottom: calc(var(--space-8) * -1);
+  }
+  .page-room.sell:not(.hall) > .sell-hero {
+    grid-column: 1;
+    align-self: center;
+  }
+  .page-room.sell:not(.hall) > .sell-hero > .btn {
+    align-self: flex-start;
+    width: auto;
+    min-width: 16rem;
+  }
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block {
+    grid-column: 2;
+  }
+  .page-room .sell-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+  .page-room .sell-step {
+    padding: 0;
+  }
+  .page-room .sell-step::before {
+    display: none;
+  }
+  .page-room .sell-gets,
+  .page-room .sell-faq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0 var(--space-12);
+  }
+  .page-room.sell > .sell-hall {
+    grid-column: 1;
+    align-self: stretch;
+  }
+  .page-room.sell > .sell-money {
+    grid-column: 2;
+    padding: var(--space-8);
+  }
+  .page-room.sell .sell-end .btn {
+    width: auto;
+    min-width: 16rem;
+  }
+
+  /* one column, in the middle: what's this phone's own, a ticket, a table's page */
+  .page-room.page-mid > :not(.bar, .dock) {
+    width: 100%;
+    max-width: 38rem;
+    margin-right: auto;
+    margin-left: auto;
+  }
+  .page-room > .ghosts > .cover {
+    height: 17rem;
+    margin: 0;
+    border-radius: var(--r-tile);
+  }
+
+  /* an order: where it is and its ticket in sight at the left, the rest of it at the right */
+  .page-room.page-order {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 var(--space-8);
+  }
+  .page-room.page-order > * {
+    grid-column: 1 / -1;
+  }
+  .page-room > .room-side {
+    grid-column: 1;
+    position: sticky;
+    top: var(--head);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+  .page-room.page-order > .room-main {
+    grid-column: 2;
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+  }
+
+  /* checkout, 在线预约, 定制 and 排队: what's asked at the left, what it comes to and the button at the right */
+  .page-room.page-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+    gap: 0 var(--space-8);
+    padding-bottom: var(--space-12);
+    counter-reset: step;
+  }
+  .page-room.page-form > * {
+    grid-column: 1 / -1;
+  }
+  .page-room.page-form > .foot-link {
+    grid-column: 1;
+    justify-self: center;
+    margin-top: var(--space-4);
+  }
+  .page-room.page-form > .checkout-ticket {
+    display: contents;
+  }
+  .page-room.page-form > .checkout-ticket::after {
+    display: none;
+  }
+  .page-form > .checkout-ticket > * {
+    grid-column: 1;
+    margin: 0;
+    background: var(--color-paper);
+  }
+  .page-form > .checkout-ticket > .checkout-part {
+    padding: var(--space-6) var(--space-8);
+  }
+  .page-form > .checkout-ticket > .ticket-head {
+    margin-top: var(--space-2);
+  }
+  .page-form > .checkout-ticket > :nth-last-child(2) {
+    padding-bottom: var(--space-8);
+    border-bottom-right-radius: var(--r-tile);
+    border-bottom-left-radius: var(--r-tile);
+  }
+  .page-form > .checkout-ticket > .checkout-part:last-child {
+    grid-row: 2 / span 12;
+    grid-column: 2;
+    position: sticky;
+    top: calc(var(--head) + var(--space-2));
+    max-height: calc(100vh - var(--head) - var(--space-6));
+    margin-top: var(--space-2);
+    padding: var(--space-6);
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--r-tile);
+    box-shadow: var(--shadow-float);
+  }
+  .page-form .checkout-part > .dock {
+    position: sticky;
+    bottom: calc(var(--space-6) * -1);
+    left: auto;
+    width: auto;
+    max-width: none;
+    margin: auto calc(var(--space-6) * -1) calc(var(--space-6) * -1);
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    border: 0;
+    transform: none;
+  }
+}
+/* a page as wide as this doesn't slide: the one that comes fades in over the one that goes, and a good's picture still
+   grows out of its tile */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  html:is([data-flip="push"], [data-flip="pop"])::view-transition-old(root) {
+    z-index: auto;
+    animation: none;
+  }
+  html:is([data-flip="push"], [data-flip="pop"])::view-transition-new(root) {
+    animation: fade var(--dur-enter) var(--ease-out) both;
+  }
+}
+@keyframes under-bar {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes into-bar {
+  from {
+    margin-right: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .page-room .stores:not(.stores-row) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .page-room .deck-row:has(> :nth-child(3)) > li,
+  .page-room .stores-row > li {
+    flex-basis: calc((100% - var(--space-4) * 2) / 3);
+  }
+  .page-room .goods-row:has(> :nth-child(5)) {
+    grid-auto-columns: calc((100% - var(--space-4) * 4) / 5);
+  }
+  /* (three or fewer: the words beside the picture) */
+  .page-room .goods-row:not(:has(> :nth-child(4))) {
+    grid-auto-columns: calc((100% - var(--space-4) * 2) / 3);
+  }
+  .page-room .goods-row:not(:has(> :nth-child(4))) .good {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    align-content: center;
+    column-gap: var(--space-4);
+  }
+  .page-room .goods-row:not(:has(> :nth-child(4))) .good-pic {
+    grid-row: 1 / span 6;
+    margin: 0;
+  }
+  .page-room:is(.shop-page, .page-offer) {
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+  /* a shop's menu, its group buys and a group buy's goods, two to a row; parts of a menu with one good each, too */
+  .page-room .goods-menu,
+  .page-room .items,
+  .page-room .shop-buys {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-8);
+  }
+  .page-room .shop-buys {
+    gap: var(--space-3);
+  }
+  .page-room .goods-menu > .good-row,
+  .page-room .items > li,
+  .page-room .items > li + li {
+    border-top: 1px solid var(--color-line-soft);
+  }
+  .page-room .shop-part:has(> .shelf) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
+  .page-room .shop-part:has(> .shelf) > :not(.shelf),
+  .page-room .shelf:has(> .goods-large, > .goods > :nth-child(2), > .goods:only-child) {
+    grid-column: 1 / -1;
+  }
+  .page-room .shelf:not(:has(> .goods > :nth-child(2))) > .goods-menu {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

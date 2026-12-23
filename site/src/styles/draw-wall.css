@@ -23,6 +23,38 @@
   position: absolute;
   height: 100%;
 }
+/* the wall goes dark toward the phone's own bars, which are the page's night color: no edge between them */
+.dg-edges {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.dg-edges::before,
+.dg-edges::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 76px;
+  background: linear-gradient(var(--night), color-mix(in oklab, var(--night) 74%, transparent) 24%, color-mix(in oklab, var(--night) 32%, transparent) 58%, transparent);
+}
+.dg-edges::after {
+  top: auto;
+  bottom: 0;
+  height: 44px;
+  transform: scaleY(-1);
+}
+/* (a phone held sideways has no bar at its bottom, and the board's own light reaches down there) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .dg-edges::before {
+    height: 36px;
+  }
+  .dg-edges::after {
+    display: none;
+  }
+}
 
 .dg {
   /* a panel over the bricks */

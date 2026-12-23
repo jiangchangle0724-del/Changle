@@ -36,6 +36,7 @@ import { CustomCard } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, SmallPicture } from "./ShopParts";
+import type { Worn } from "./Mirror";
 
 /** The cover shown by the shop and warmed on the way in. */
 export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
@@ -115,7 +116,7 @@ function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
 const IconShopfront = () => svg(18, <path d="M4.500 10v9h15v-9M3.500 9.500L5 5h14l1.500 4.500M3.500 9.500a2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0M10 19v-4.500h4V19" />, 2);
 const IconTalk = () => svg(18, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
-export function ShopView({ slug, previewing }: { slug: string; previewing: boolean }) {
+export function ShopView({ slug, previewing, mirrored }: { slug: string; previewing: boolean; mirrored: boolean }) {
   useLang();
   const pickup = usePickup();
   const [preview, setPreview] = useState<(() => string) | null>(null);
@@ -135,6 +136,23 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     return sent ? getShop.seed(sent, slug) : getShop.kept(slug);
   });
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
+  // 装修店铺 on a computer has this page beside its settings (T97, ui/Mirror.tsx): it wears what's picked there before
+  // it's saved, goes where the change shows, and is only looked at
+  const [mirror, setMirror] = useState<Worn | null>(null);
+  useEffect(() => {
+    if (!mirrored) return;
+    const hear = (event: MessageEvent) => event.origin === location.origin && event.source === parent && event.data?.worn && setMirror(event.data);
+    document.body.inert = true;
+    addEventListener("message", hear);
+    parent.postMessage({ mirror: slug }, location.origin);
+    return () => removeEventListener("message", hear);
+  }, []);
+  useEffect(() => {
+    if (!mirror?.at) return;
+    const box = mirror.at === "top" ? null : document.querySelector(`[data-part="${mirror.at}"]`)?.getBoundingClientRect();
+    // (this page's own scroll: scrollIntoView would move the settings it stands beside too)
+    if (box !== undefined) scrollTo({ top: box ? scrollY + box.top + box.height / 2 - innerHeight / 2 : 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [mirror]);
   // a photo of its album, large
   const [seeing, setSeeing] = useState<number | null>(null);
   // the cart of its own goods: the one their page keeps on this phone
@@ -255,7 +273,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
   if (problem === "gone") {
     return (
-      <div class="page">
+      <div class="page page-room page-mid">
         <TopBar />
         <div class="empty">
           <h1>{t("shopGoneTitle")}</h1>
@@ -269,7 +287,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   }
   if (!page) {
     return (
-      <div class={problem ? "page" : "page page-cover"}>
+      <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
         <TopBar />
         {problem ? (
           <div class="empty">
@@ -285,7 +303,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     );
   }
 
-  const { shop } = page;
+  const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
   // 卫生许可 (T75): 1 registered, 2 checked by Van Finds
   const health = page.badges?.find((badge) => badge.id === "health")?.level ?? 0;
   const available = matchesFor(page.windows, pickup.filter, page.now);
@@ -338,7 +356,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     // its own goods, while they're taking orders: by shelf, each to its own page, and into the cart from its picture's corner
     goods: store?.goods.length
       ? () => (
-          <section class="shop-part" key="goods">
+          <section class="shop-part" key="goods" data-part="goods">
             {/* (among shelves each says its own name, and the row of them which is where) */}
             <h2 class={shelves.length > 1 ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
             {/* its own search, once there are a good many to look through */}
@@ -373,7 +391,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       ? () => (
           <Fragment key="buys">
             {open.length > 0 && (
-              <section class="shop-part">
+              <section class="shop-part" data-part="buys">
                 <h2 class="shop-part-title">{t("shopBuys")}</h2>
                 <ul class="shop-buys">
                   {open.map((offer) => (
@@ -397,7 +415,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       : () => null,
     about: shop.about
       ? () => (
-          <section class="shop-part" key="about">
+          <section class="shop-part" key="about" data-part="about">
             <h2 class="shop-part-title">{t("shopAbout")}</h2>
             <Lines text={shop.about} class="shop-about-text" />
           </section>
@@ -405,7 +423,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       : () => null,
     gallery: look.gallery.length
       ? () => (
-          <section class="shop-part" key="gallery">
+          <section class="shop-part" key="gallery" data-part="gallery">
             <h2 class="shop-part-title">{t("shopGallery")}</h2>
             <ul class="shop-gallery">
               {look.gallery.map((photo, at) => (
@@ -421,7 +439,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       : () => null,
     hours: look.hours
       ? () => (
-          <section class="shop-part" key="hours">
+          <section class="shop-part" key="hours" data-part="hours">
             <h2 class="shop-part-title">{t("shopHours")}</h2>
             <div class="shop-hours">
               <IconClock size={18} />
@@ -433,7 +451,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     contact:
       shop.contact || shop.pay || shop.pays?.ways.length
         ? () => (
-            <section class="shop-part" key="contact">
+            <section class="shop-part" key="contact" data-part="contact">
               <h2 class="shop-part-title">{t("shopReach")}</h2>
               <Reach contact={shop.contact} />
               <PayHow shop={shop} />
@@ -450,10 +468,29 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
   const next = store ? available.offers.get(store.id)?.slot : null;
 
+  /** It has goods to sell now: what buyers say comes after them. A place that's only booked, or only makes to order, says it right after that. */
+  const sells = !!page.store?.goods.length || page.offers.length > 0;
+  /** what buyers say: the latest, and the way to the rest */
+  const reviews = page.reviews.count > 0 && (
+    <section class="shop-part" id="reviews">
+      <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
+      {shop.demo && <p class="hint">{t("reviewsDemo")}</p>}
+      <ul class={page.reviews.latest.length > 1 ? "reviews reviews-row" : "reviews"} data-scroll-row="reviews">
+        {page.reviews.latest.map((review) => (
+          <ReviewItem key={`${review.at}:${review.name}`} review={review} />
+        ))}
+      </ul>
+      {page.reviews.count > page.reviews.latest.length && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => setReviewing(true)}>
+          {t("reviewsAll", { n: page.reviews.count })}
+        </button>
+      )}
+    </section>
+  );
   return (
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
-    <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
       {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
@@ -522,8 +559,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         {pickup.active && !store && !open.length && !page.booking && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
-        <Announce notice={page.shop.notice} />
-        <Translated of={[shop.name, shop.tagline, shop.about, page.shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
+        <Announce notice={shop.notice} />
+        <Translated of={[shop.name, shop.tagline, shop.about, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
@@ -549,33 +586,22 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </ul>
         {/* when and where its own goods are to be had */}
         {store && <Slip points={store.points} rules={store.rules} slot={next} now={page.now} onOpen={() => setHowOpen(true)} />}
-        <Perks offerId={store?.id} coupons={store?.coupons} deals={store?.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
+        <Perks offerId={store?.id} coupons={store?.coupons} deals={store?.deals} stamps={shop.stamps} invite={shop.invite} />
         <Reach look={look} heading={null} />
       </section>
 
+      {/* (on a computer beside its head, which stays in sight: T99) */}
+      <div class="room-main">
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
       {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
-      {page.custom && <CustomCard slug={slug} plan={page.custom} small={!!page.store?.goods.length || page.offers.length > 0} />}
+      {page.custom && <CustomCard slug={slug} plan={page.custom} small={sells} />}
+
+      {!sells && reviews}
 
       {shown.length ? shown : !page.booking && !page.custom && <p class="hint center">{t("shopNoParts")}</p>}
 
-      {/* what buyers say: the latest, and the way to the rest */}
-      {page.reviews.count > 0 && (
-        <section class="shop-part" id="reviews">
-          <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
-          <ul class={page.reviews.latest.length > 1 ? "reviews reviews-row" : "reviews"} data-scroll-row="reviews">
-            {page.reviews.latest.map((review) => (
-              <ReviewItem key={`${review.at}:${review.name}`} review={review} />
-            ))}
-          </ul>
-          {page.reviews.count > page.reviews.latest.length && (
-            <button type="button" class="btn btn-quiet btn-block" onClick={() => setReviewing(true)}>
-              {t("reviewsAll", { n: page.reviews.count })}
-            </button>
-          )}
-        </section>
-      )}
+      {sells && reviews}
 
       {past.length > 0 && (
         <section class="shop-part">
@@ -600,6 +626,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
+      </div>
 
       {/* the cart, as on their page: to it, or straight to checkout */}
       {store && inCart.length > 0 && (

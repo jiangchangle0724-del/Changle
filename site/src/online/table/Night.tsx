@@ -2,15 +2,15 @@ import { Download, Share2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { GAME_BY_ID } from "../../games/registry";
-import type { NightView } from "../../shared/protocol";
+import type { NightView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { canShare } from "../share";
-import { Guest } from "./Guest";
 import { nightAwards, nightLength } from "./nightAwards";
+import { Sitter } from "./Sitter";
 
 /** 今晚战绩: what the table has played, who won, who had it worst; and a picture of it to send. */
-export function NightSheet({ open, onClose, night }: { open: boolean; onClose: () => void; night: NightView }) {
+export function NightSheet({ open, onClose, night, seats }: { open: boolean; onClose: () => void; night: NightView; /** who is still here: their own 公仔, if they have one */ seats: SeatView[] }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -18,12 +18,13 @@ export function NightSheet({ open, onClose, night }: { open: boolean; onClose: (
   const [failed, setFailed] = useState(false);
   const awards = useMemo(() => nightAwards(night, custom), [night, custom]);
   const people = useMemo(() => night.people.filter((p) => p.games > 0).sort((a, b) => b.won - a.won || a.pens - b.pens), [night]);
+  const asSeat = (p: NightView["people"][number]) => ({ ...seats.find((s) => s.id === p.id), id: p.id, c: p.c, h: p.h });
   const send = async () => {
     setBusy(true);
     setFailed(false);
     try {
       const { shareNight } = await import("./nightPoster");
-      await shareNight(night, { lang, custom });
+      await shareNight(night, { lang, custom, seats });
     } catch {
       setFailed(true);
     } finally {
@@ -37,7 +38,7 @@ export function NightSheet({ open, onClose, night }: { open: boolean; onClose: (
         <ul className="night-awards">
           {awards.map((a) => (
             <li key={a.key} className={`night-award is-${a.key}`}>
-              <Guest c={a.who[0].c} hat={a.who[0].h} crown={a.key === "winner"} mood={a.mood} />
+              <Sitter seat={asSeat(a.who[0])} crown={a.key === "winner"} mood={a.mood} />
               <span>
                 <small>{a.title[lang]}</small>
                 <strong>{a.who.map((p) => p.name).slice(0, 2).join(zh ? "、" : ", ")}{a.who.length > 2 ? (zh ? ` 等 ${a.who.length} 人` : ` +${a.who.length - 2}`) : ""}</strong>
@@ -60,7 +61,7 @@ export function NightSheet({ open, onClose, night }: { open: boolean; onClose: (
               <tr key={p.id}>
                 <th scope="row">
                   <span className="night-who">
-                    <Guest c={p.c} hat={p.h} />
+                    <Sitter seat={asSeat(p)} />
                     <b>{p.name}</b>
                   </span>
                 </th>

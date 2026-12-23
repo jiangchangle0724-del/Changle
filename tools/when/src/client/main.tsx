@@ -5,6 +5,7 @@ import { BASE } from "../base";
 import { CODE_RE } from "../engine/ids";
 import { takeMoveKey } from "./api";
 import { carry } from "./carry";
+import { watchKeys } from "./keys";
 import { watchRoom } from "./room";
 import { visit } from "./track";
 import { EventPage } from "./ui/Event";
@@ -19,6 +20,7 @@ document.documentElement.addEventListener("click", () => {});
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 watchRoom();
+watchKeys();
 carry();
 const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
 // a key brought by someone's own "edit on another phone" link: off the address before anything else.

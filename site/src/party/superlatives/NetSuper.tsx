@@ -4,7 +4,7 @@ import { seatColor } from "../../account/Avatar";
 import { packsFor, type Pack } from "../../data/superlatives";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
-import { Choice } from "../../games/Setup";
+import { Choice, Toggle } from "../../games/Setup";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
@@ -19,6 +19,7 @@ import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
+import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
@@ -57,7 +58,7 @@ function useLeft(endsAt: number, on: boolean): number | null {
  */
 export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) {
   const { me, isHost, g, now, room } = useRoom();
-  const { lang, family } = useStore();
+  const { lang, family, sound } = useStore();
   const zh = lang === "zh";
   const tr = (t: T) => (zh ? t.zh : t.en);
   const pen = usePenaltyText();
@@ -99,6 +100,11 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   useEffect(() => {
     if (isHost && v.phase === "setup" && v.family !== undefined && v.family !== family) g("config", { family });
   }, [isHost, v.phase, v.family, family, g]);
+  // (so does the host's switch for the voice: the big screen is told too)
+  const [talks, setTalks] = useState(hostTalks);
+  useEffect(() => {
+    if (isHost && v.phase === "setup" && !!v.quiet === talks) g("config", { quiet: !talks });
+  }, [isHost, v.phase, v.quiet, talks, g]);
 
   // the pictures of the next moment are asked for in this one
   const colors = cast.map((s) => s.color).join();
@@ -120,6 +126,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const pulled = useRef(0);
   /** how far tonight's envelope is: its seal broken, its card out (the presenter reads it to the table) */
   const [step, setStep] = useState<"" | "seal" | "card">("");
+  // (one voice in the room: the big screen's, or else this phone's when it is the host's)
+  const mc = useNightHost(v, isHost && !tv && sound && talks, lang, step !== "");
   const pull = (p: number) => {
     const t = performance.now();
     if (p < 1 && t - pulled.current < PULL_EVERY) return;
@@ -305,7 +313,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             late={late}
             main={tr(v.title)}
             second={second}
-            onDown={() => !tv && play("sign")}
+            onDown={() => (!tv && play("sign"), mc.announce())}
             under={
               canChange && (
                 <div className="aw-tags">
@@ -480,6 +488,12 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           />
           <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
           <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
+          <Toggle
+            label={zh ? "主持人念称号" : "Announcer"}
+            note={tv ? (zh ? "从大屏幕出声，念给大家听" : "Reads every title out, on the big screen") : zh ? "从你这部手机出声，念给大家听" : "Reads every title out, from this phone"}
+            on={talks}
+            onChange={(on) => (letHostTalk(on), setTalks(on))}
+          />
         </div>
       </Sheet>
     </NetFrame>

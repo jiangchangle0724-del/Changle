@@ -203,7 +203,7 @@ test("M06 · saving a tagline from an older tab preserves the newly posted notic
   const notice = { text: "明天休息", until: null };
   expect((await request.post(path, { headers, data: { name, notice } })).ok()).toBe(true);
   await page.locator('[name="tagline"]').fill("松塔出炉");
-  await page.locator(".shop-save button").click();
+  await page.locator('.dock [type="submit"]').click();
   await expect(page.locator(".toast")).toContainText("存好了。");
   expect(await (await request.get(path, { headers })).json()).toMatchObject({ notice, shop: { tagline: "松塔出炉" } });
 });

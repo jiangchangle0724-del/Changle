@@ -30,8 +30,8 @@ export type Overview = {
   };
   /** the mail the other apps sent through the rooms server today, by app */
   mails?: { app: string; n: number }[];
-  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, and whether anyone can pay (a server from before this has none) */
-  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live" };
+  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, whether anyone can pay, and the kinds of trouble people's pages had this week (a server from before this has none) */
+  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live"; oops?: number };
 };
 /** who the sheet is about: someone with an account, a seat at a table, or an email to put back */
 type About = { kind: "person"; p: Person } | { kind: "seat"; code: string; s: Seat } | { kind: "revert"; p: Person; to: string };
@@ -88,7 +88,7 @@ export function AdminPeople({ o, reload }: { o: Overview | null; reload: () => P
     });
 
   const when = (at: number) => new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
-  const gameName = (g: string) => (isGameId(g) ? GAME_BY_ID[g].name[lang] : zh ? "大厅" : "Lobby");
+  const gameName = (g: string) => (isGameId(g) ? GAME_BY_ID[g].name[lang] : zh ? "桌上" : "At the table");
   /** where they are now, or when they were last here */
   const whereabouts = (p: Person) =>
     p.where ? `${gameName(p.where.game)} · ${p.where.code}` : p.online ? (zh ? "在逛网站" : "Browsing") : p.seen ? (zh ? `${ago(p.seen, lang)}来过` : `Here ${ago(p.seen, lang)}`) : "";

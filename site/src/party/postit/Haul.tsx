@@ -2,6 +2,7 @@ import { Check, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import type { PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound } from "./feel";
 import { NoteCard, Written } from "./notes";
@@ -73,6 +74,7 @@ export function Haul({ who, turn, paper, zh, onFlip, film }: { who: string; turn
                       <Check strokeWidth={3.6} />
                     </i>
                   )}
+                  <Tick />
                 </button>
               </li>
             ))}

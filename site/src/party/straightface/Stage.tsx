@@ -12,6 +12,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import { ASKS } from "../../data/straightfaceAsks";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { mulberry32 } from "../../shared/straightface/rng";
 import { useStore } from "../../store";
 import { prop } from "../../ui/props";
@@ -111,6 +112,7 @@ export function AskCard({ seed }: { seed: number }) {
           <small>{say(S.askLead)}</small>
           <span>{q[lang]}</span>
           <RefreshCw className="ask-more" size={18} aria-hidden="true" />
+          <Tick />
         </motion.button>
       </AnimatePresence>
     </div>

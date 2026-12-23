@@ -86,14 +86,22 @@ body {
 }
 /* The page: the sun from above, then white. The same all the way across behind the bar, so the bar can be
    solid and still not be seen until something scrolls under it. (theme-color in index.html is its color
-   at the very top.) */
-body::before {
+   at the very top.) Two sheets: the white grows with the page, and being plain only its new end is painted; the
+   sun keeps its size. As one, Safari painted the whole page again for every card that came to the list
+   (2026-12-22). Not the body's own background, which Safari would put behind the clock. */
+body::before,
+body::after {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(var(--color-sun) calc(var(--bar-h) + var(--safe-top)), color-mix(in oklab, var(--color-sun) 40%, var(--color-bg)) 38vh, var(--color-bg) 68vh) top / 100% 68vh no-repeat var(--color-bg);
+  background: var(--color-bg);
   pointer-events: none;
+}
+body::after {
+  bottom: auto;
+  height: 68vh;
+  background: linear-gradient(var(--color-sun) calc(var(--bar-h) + var(--safe-top)), color-mix(in oklab, var(--color-sun) 40%, var(--color-bg)) 38vh, var(--color-bg));
 }
 input,
 textarea,

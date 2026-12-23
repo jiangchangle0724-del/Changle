@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleHelp, Eye, Tv, Users } from "lucide-react";
+import { CircleHelp, Eye, Tv, Users } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../games/registry";
 import { setLight } from "../lib/motion";
@@ -15,11 +15,13 @@ import { DressUp } from "./table/DressUp";
 import { FireSheet } from "./fire/FireSheet";
 import { isOver } from "./table/menu";
 import { NextDish } from "./table/NextDish";
+import { warmTv } from "./table/TvSet";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
 import { TvSheet } from "./TvSheet";
 import { SoundNudge } from "../components/SoundNudge";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
 
@@ -87,6 +89,12 @@ export function NetFrame({
   }, []);
   useActionsInView(screenRef, bodyRef, following, lang);
   const more = useMoreBelow(bodyRef, following && dock);
+  // (whoever has the table is the one who puts it on a TV: once the line is quiet, so is the picture of one)
+  useEffect(() => {
+    if (!isHost || gid || bigScreen) return;
+    const id = window.setTimeout(() => warmTv(lang), 6000);
+    return () => window.clearTimeout(id);
+  }, [isHost, gid, bigScreen, lang]);
 
   return (
     <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openFire: () => setFireFor(null) }}>
@@ -98,16 +106,14 @@ export function NetFrame({
       >
         <header className="topbar topbar-fit">
           <div className="topbar-side">
-            <button className="icon-btn" onClick={() => setLeaveOpen(true)} aria-label={ui("leaveTable")}>
-              <ChevronLeft size={22} />
-            </button>
+            <HallButton lang={lang} onClick={() => setLeaveOpen(true)} />
             {/* each phone's own language, in reach mid-game (Steve 2026-11-23) */}
             <LangSwitch lang={lang} onSwitch={() => setLang(lang === "zh" ? "en" : "zh")} />
           </div>
           <div className="topbar-title">{center ?? (title && <BiTitle name={title} size="sm" />)}</div>
           <div className="topbar-side topbar-right">
             {tv && (
-              <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>
+              <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onPointerDown={() => warmTv(lang)} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>
                 <Tv size={21} aria-hidden="true" />
               </button>
             )}

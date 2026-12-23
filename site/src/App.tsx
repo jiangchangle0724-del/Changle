@@ -10,8 +10,8 @@ import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { loadScreens } from "./elsewhere";
-import { back, go, titleHere, useRoute, type Route } from "./router";
-import { AccountProvider, useAccount } from "./account/AccountContext";
+import { back, go, goPlace, titleHere, useRoute, type Route } from "./router";
+import { AccountProvider, useAccount, useLive, type Ring } from "./account/AccountContext";
 import { LateSheet, ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
@@ -32,6 +32,7 @@ function OnlineRoom(props: ComponentProps<typeof LateRoom>) {
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
+const Called = lazy(() => import("./account/Called").then((m) => ({ default: m.Called })));
 
 /** A one-phone game that ran a minute or more goes into the signed-in player's history. */
 function useSoloHistory(route: Route) {
@@ -121,6 +122,9 @@ function Shell() {
   // (only an account with news needs the sheet it comes in; it stays to be closed)
   const hadNews = useRef(false);
   if (me?.wish) hadNews.current = true;
+  // a friend calling you over to their table: over whatever page is open
+  const [ring, setRing] = useState<Ring | null>(null);
+  useLive((e) => e.t === "msg" && e.who && setRing(e));
   const loginShown = useRef(false);
   useEffect(() => {
     if (!wantsLogin || loginShown.current) return;
@@ -161,10 +165,11 @@ function Shell() {
         game={route.kind === "home" ? route.game : route.kind === "game" ? route.id : undefined}
         wish={route.kind === "home" ? route.wish : undefined}
         openSettings={route.kind === "home" && route.open === "settings"}
-        onTab={(tab) => go({ kind: "home", tab }, true)}
+        onTab={(tab) => goPlace({ kind: "home", tab })}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}
-        // the card's entry becomes the game's: ‹ in the game goes home, as before
-        onPlay={(id) => go({ kind: "game", id }, true)}
+        // a card's entry becomes the game's: ‹ in the game goes home. Started straight from the table there is no card,
+        // and the home page keeps its own entry: without it the phone's back button left the site
+        onPlay={(id) => go({ kind: "game", id }, route.kind !== "home" || !!route.game)}
       />
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
@@ -230,6 +235,7 @@ function Shell() {
     >
       <div className="room-light" aria-hidden="true" />
       {hadNews.current && <ScreenGuard quiet><Suspense fallback={null}><PerkNews /></Suspense></ScreenGuard>}
+      {ring && <ScreenGuard quiet><Suspense fallback={null}><Called ring={ring} /></Suspense></ScreenGuard>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>
@@ -241,7 +247,7 @@ function Shell() {
               </Suspense>
             ) : (
               // (an online table opened by its link has its own first picture until its file is here: scripts/openings.ts)
-              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} hall={HALLS.has(route.kind)} />}>{screen}</Suspense>
             )}
           </ScreenGuard>
         </Scene>
@@ -251,6 +257,8 @@ function Shell() {
   );
 }
 
+/** (pages whose way back is the hall's own button, while they load too) */
+const HALLS = new Set<Route["kind"]>(["tool", "finance", "collection", "split", "nye", "cny"]);
 const CopyEditor = lazy(() => import("./account/CopyEditor").then((m) => ({ default: m.CopyEditor })));
 /** The master account's long-press editing of the site's words (account/CopyEditor.tsx). */
 function CopyEditing() {

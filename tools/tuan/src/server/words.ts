@@ -228,11 +228,12 @@ export async function wordsOn(db: D1Database, answer: unknown): Promise<Record<s
     .bind(JSON.stringify(texts))
     .all<{ src: string; said: string; own: number; slug: string }>();
   if (!results.length) return null;
-  // (two shops may say the same thing: the one this is about has its say, and between two of them the plain translation)
+  // (two shops may say the same thing: the one this is about has its say, and between two of them, or where it isn't said
+  // whose it is, the plain translation)
   const slugs = slugsIn(answer);
   const best = new Map<string, { said: string; rank: number }>();
   for (const { src, said, own, slug } of results) {
-    const rank = (slugs.has(slug) ? 2 : 0) + (slugs.size > 1 ? 1 - own : own);
+    const rank = (slugs.has(slug) ? 2 : 0) + (slugs.size === 1 ? own : 1 - own);
     if (slugs.size && !slugs.has(slug) && own) continue;
     const had = best.get(src);
     if (said !== src && (!had || rank > had.rank)) best.set(src, { said, rank });

@@ -8,7 +8,7 @@ import { closeAll, createRoom, flip, joinWithTeam, newPhone, playUntil, track, w
 
 test.afterEach(closeAll);
 
-const RAIN = { at: Date.now(), cities: Object.fromEntries(Object.keys(COORDS).map((id) => [id, { t: 12, code: 63, day: true }])) };
+const RAIN = { at: Date.now(), cities: Object.fromEntries(Object.keys(COORDS).map((id) => [id, { t: 12, code: 63 }])) };
 
 test("大屏等人的时候：只有一队就说还差一队，够了才请主人在手机上点开始；桌号的字母再宽也整个在屏幕里", async ({ browser, request, contextOptions }) => {
   const code = await createRoom(request, {});

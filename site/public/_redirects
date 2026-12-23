@@ -5,6 +5,20 @@
 # ... and 谁是卧底 with 温哥华的词 on (卧底 in pinyin), for the post about them
 /wodi /g/undercover?words=van&from=xhs 302
 
+# The apps that run on their own Workers, asked for with something after a "?" and no slash before it:
+# /eat?from=wx from a post, ?fbclid=… added by Facebook, ?from=singlemessage by WeChat. Cloudflare gives
+# a Worker its bare address only when nothing follows it, so these came here and got the home page.
+# With the slash the app answers, and what's after the "?" goes along. A new app gets its line
+# (tests/routes.test.ts looks).
+/eat /eat/ 302
+/go /go/ 302
+/when /when/ 302
+/tuan /tuan/ 302
+/trip /trip/ 302
+/hide /hide/ 302
+/party /party/ 302
+/hang-on /hang-on/ 302
+
 # An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
 # (dist/t.html, scripts/postbuild.ts), so a chat app's link preview says 来坐 and not the home page.
 /t/* /t 200

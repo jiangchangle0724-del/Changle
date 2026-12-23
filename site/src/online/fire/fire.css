@@ -34,6 +34,10 @@
   -webkit-mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
   mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
 }
+/* (on a slow line it comes up behind them, rather than all at once) */
+.fire-city[data-late] {
+  opacity: 0;
+}
 .fire-light {
   opacity: 0;
   mix-blend-mode: screen;
@@ -53,6 +57,11 @@
 }
 .fire-name {
   font: 900 var(--text-2xl) / 1.25 var(--font-display);
+}
+/* the year that has just begun */
+.fire-year {
+  font: 900 calc(1.5 * var(--text-4xl)) / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
 }
 .fire-words strong {
   font: 900 var(--text-4xl) / 1.12 var(--font-display);
@@ -119,7 +128,20 @@
   --step: var(--one);
   z-index: 1;
   /* (up behind the toy, so that it hides no face) */
-  margin-bottom: calc(var(--size) * 0.31);
+  translate: 0 calc(var(--size) * -0.31);
+}
+/* for everyone: the one in the middle looks over what it's for */
+.fire-row .is-mid {
+  z-index: 1;
+  translate: 0 calc(var(--size) * -0.32);
+}
+/* (on the ground with the rest until it's time) */
+.fire[data-step="count"] .fire-row > span {
+  translate: none;
+}
+.fire-row .is-mid .fire-toy {
+  --toy: calc(var(--size) * 0.86);
+  bottom: calc(var(--toy) * -0.54);
 }
 .fire-toy {
   --toy: 108px;
@@ -228,6 +250,15 @@
 .fire.is-screen .fire-name {
   font-size: calc(1.15 * var(--text-4xl));
 }
+.fire.is-screen .fire-words:has(.fire-year) {
+  top: 30px;
+}
+.fire.is-screen .fire-year {
+  font-size: calc(2.7 * var(--text-4xl));
+}
+.fire.is-screen .fire-year + strong {
+  --fit: 860px;
+}
 .fire.is-screen .fire-words strong {
   --fit: 1240px;
   font-size: min(2.1 * var(--text-4xl), var(--fit) / var(--em));
@@ -244,7 +275,11 @@
 .fire.is-screen .fire-toy {
   --toy: 214px;
 }
+/* (it can come as low as the lit windows: a dark ground of its own) */
 .fire.is-screen .fire-words small {
+  padding: 0 var(--space-6);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   font-size: var(--text-2xl);
 }
 
@@ -266,6 +301,7 @@
     animation: fire-beat var(--dur-emphasis) var(--ease-out);
   }
   .fire-name,
+  .fire-year,
   .fire-words strong,
   .fire-words small {
     animation: fire-say calc(1.4 * var(--dur-emphasis)) var(--ease-pop) backwards;
@@ -278,6 +314,12 @@
   }
   .fire-hint {
     animation: fire-hint 1.8s ease-in-out calc(4 * var(--dur-emphasis)) infinite backwards;
+  }
+  .fire-city {
+    transition: opacity calc(1.5 * var(--dur-emphasis));
+  }
+  .fire-row > span {
+    transition: translate calc(1.5 * var(--dur-emphasis)) var(--ease-pop);
   }
   .fire[data-step="on"] .fire-toy {
     animation: fire-toy calc(1.5 * var(--dur-emphasis)) var(--ease-pop) backwards;

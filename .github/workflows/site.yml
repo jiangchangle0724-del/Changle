@@ -64,6 +64,8 @@ jobs:
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
+      - run: npx tsx tests/punchline.test.ts
+      - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -80,12 +82,14 @@ jobs:
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
+      - run: npx tsx tests/calls.test.ts
       - run: npx tsx tests/nights.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/keep.test.ts
       - run: npx tsx tests/handout.test.ts
+      - run: npx tsx tests/install.test.ts
       - run: npx tsx tests/cny-dates.test.ts
       - run: npx tsx tests/toy.test.ts
       - run: npx tsx tests/collections.test.ts
@@ -93,6 +97,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/king.test.ts
+      - run: npx tsx tests/rogue-eye.test.ts
       - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/crowd.test.ts
@@ -119,6 +124,7 @@ jobs:
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
+      - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
       - run: npx tsx tests/door.test.ts
@@ -127,12 +133,14 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/oops.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-words.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

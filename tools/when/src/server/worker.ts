@@ -8,6 +8,7 @@
 // rows, tells every open phone when something changes and who else has the page open, and deletes
 // itself 60 days after it was made.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { BASE, ours } from "../base";
 import { linkCard } from "../engine/card";
@@ -188,7 +189,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     res.headers.set("x-robots-tag", "noindex");
     return res;
   }
-  if (parts[0] !== "api") return env.ASSETS.fetch(req);
+  if (parts[0] !== "api") return fileOf(env.ASSETS, req);
 
   // ---------- the API ----------
   const keyHash = await keyOf(req);

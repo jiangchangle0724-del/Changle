@@ -117,7 +117,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   }, [cur?.id]);
   const seats = (cur?.who ?? []).map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
-  const colors = cur && (room.playing === "rogue" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
+  const colors = cur && (room.playing === "rogue" || room.playing === "superlatives" || room.playing === "truth" || room.playing === "king") && !safe ? tableColors(playersOf(room.seats)) : null;
   const before = level === (cur?.glass?.[0] ?? 1);
   // (more than eight would stand too small to tell apart: the count says the rest)
   const shown = seats.slice(0, 8);

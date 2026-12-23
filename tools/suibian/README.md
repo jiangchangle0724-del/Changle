@@ -43,9 +43,12 @@ reduced motion all of it becomes a short fade. Nothing moves while the table is 
 
 **Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
 it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
-component of its own); a long list puts three cards on the screen at once and the others one a frame, and none of
-them is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
-measured, 2026-12-22); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, when the screen
+has arrived or a finger touches it, and only the first three make an entrance, and none while the whole screen makes
+one (whatever moves by itself is a picture of its own to the phone, as big as itself); the deck draws the card it will
+need next while nothing moves, not as one flies off; none of the cards is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
+measured, 2026-12-22); no gradient on anything that grows with the page (Safari paints all of it again for every new
+card: `body::before` is plain, `body::after` holds the light and keeps its size); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
@@ -63,7 +66,8 @@ How a table goes:
    nobody opens a table without signing in (`doorShut`, `src/server/who.ts`). A friend's link never asks.
    **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
    restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
-   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
+   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, saying what was understood
+   (♡ 自助烤肉, 📍 列治文, 🕐 周六 18:30; each goes to its capsule over the list when that comes), and the first round is
    skipped (`RoomView.direct`). Back is the line, still there to change; the next one is asked at the same table
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.

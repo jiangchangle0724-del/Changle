@@ -7,14 +7,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { t } from "../i18n";
-import { slideFrom } from "../motion";
+import { duration, slideFrom } from "../motion";
 import { Btn } from "./common";
 import { PlaceCard, type Vote } from "./PlaceCard";
 
 /** Smaller cards at first, and how many more each "show more" adds. */
 const STEP = 10;
-/** Drawn at once, about a screenful; the rest a few at a time right after, so a new screen never waits for a card nobody sees yet. */
+/** Drawn at once, about a screenful. The rest come one a frame, once the screen has arrived or a finger touches it. */
 const FIRST = 3;
+/** A frame that took longer than this (ms) was late: the next one brings twice as many, so a slow phone isn't at it for long. */
+const LATE = 34;
 
 export function RankedList(p: {
   cards: CardView[];
@@ -41,12 +43,37 @@ export function RankedList(p: {
   const [shown, setShown] = useState(p.top + STEP);
   const [drawn, setDrawn] = useState(FIRST);
   const wanted = Math.min(shown, p.cards.length);
+  /** The screen is still sliding in: a card nobody sees yet would only make it stumble. */
+  const [arriving, setArriving] = useState(true);
   useEffect(() => {
-    if (drawn >= wanted) return;
-    const next = requestAnimationFrame(() => setDrawn(drawn + FIRST));
+    if (!arriving) return;
+    const here = () => setArriving(false);
+    const timer = setTimeout(here, duration("emphasis"));
+    for (const what of ["pointerdown", "scroll"]) addEventListener(what, here, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const what of ["pointerdown", "scroll"]) removeEventListener(what, here);
+    };
+  }, [arriving]);
+  const pace = useRef({ n: 1, at: 0 });
+  useLayoutEffect(() => {
+    if (arriving) return;
+    if (drawn >= wanted) return void (pace.current = { n: 1, at: 0 });
+    const next = requestAnimationFrame((now) => {
+      const { n, at } = pace.current;
+      pace.current = { n: at && now - at > LATE ? n * 2 : 1, at: now };
+      setDrawn(drawn + pace.current.n);
+    });
     return () => cancelAnimationFrame(next);
-  }, [drawn, wanted]);
-  const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
+  }, [arriving, drawn, wanted]);
+  // The first cards rise into place, and a new one at the top fades in. One that comes further down is simply
+  // there: nobody sees it come, and while a card moves it is a sheet of its own to the phone, as big as itself.
+  const initial = useRef(new Set(p.cards.slice(0, FIRST).map((c) => c.place.id)));
+  const arrivals = useRef(new Map<string, number | undefined>());
+  const arrival = (id: string, i: number) => {
+    if (!arrivals.current.has(id)) arrivals.current.set(id, i >= FIRST ? undefined : initial.current.has(id) ? i : -1);
+    return arrivals.current.get(id);
+  };
   const cards = p.order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
   // Another order, or the closed ones taken away: the cards on screen slide to their new places instead of
@@ -62,12 +89,12 @@ export function RankedList(p: {
   }, [arranged]);
   return (
     <>
-      {/* Busy while the rest are on their way, a few a frame. */}
+      {/* Busy while the rest are on their way. */}
       <div class="places" ref={list} aria-busy={drawn < wanted || undefined}>
         {cards.slice(0, Math.min(shown, drawn)).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}
-            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} onVote={p.onVote} yes={p.approve.includes(c.place.id)} vetoed={p.veto === c.place.id} spent={p.veto !== null} matched={!!p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id) ?? 0} arrival={initial.current.get(c.place.id) ?? -1} onOpen={p.onOpen} />
+            <PlaceCard c={c} ranked={p.order === "best"} compact={i >= p.top} occasion={p.occasion} onVote={p.onVote} yes={p.approve.includes(c.place.id)} vetoed={p.veto === c.place.id} spent={p.veto !== null} matched={!!p.matched?.includes(c.place.id)} heat={p.heat?.(c.place.id) ?? 0} arrival={arrival(c.place.id, i)} onOpen={p.onOpen} />
             {i === p.top - 1 && p.order === "best" && p.afterTop}
           </Fragment>
         ))}

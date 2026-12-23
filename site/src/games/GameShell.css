@@ -155,8 +155,21 @@
 }
 
 /* the tally ‹ opens once a game is under way: who paid the most, everyone's count, three ways on */
+/* what there is to say, and next to it the poster of it (only once there is something) */
+.game-tally-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.game-tally-top .ui-button {
+  flex: none;
+  padding-inline: var(--space-4);
+}
 .game-tally-headline {
-  margin: 0 0 var(--space-4);
+  margin: 0;
+  min-width: 0;
   font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
 }
@@ -238,6 +251,34 @@
   gap: var(--space-3);
   padding: var(--space-6) 0;
   text-align: center;
+}
+/* the game on its plate, and whoever it was left with, asleep in front of it */
+.game-resume-scene {
+  --each: min(68px, calc(88vw / var(--n) * 1.25));
+  display: grid;
+  justify-items: center;
+  margin-bottom: var(--space-3);
+}
+.game-resume-scene > img {
+  width: min(62vw, 34svh, 260px);
+  height: auto;
+}
+.game-resume-scene > div {
+  display: flex;
+  margin-top: calc(var(--each) * -0.42);
+}
+.game-resume-scene .guest {
+  width: var(--each);
+  margin-inline: calc(var(--each) * -0.13);
+}
+@media (max-height: 480px) {
+  .game-resume-scene {
+    --each: 50px;
+    margin-bottom: 0;
+  }
+  .game-resume-scene > img {
+    width: 28svh;
+  }
 }
 .game-resume-body h2 {
   margin: 0;

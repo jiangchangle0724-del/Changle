@@ -2,6 +2,7 @@ import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { howMany, MOST, type Person } from "../lib/crowd";
 import { seatNumber } from "../lib/people";
+import { Tick } from "../lib/tick";
 import { Guest } from "../online/table/Guest";
 import { useStore } from "../store";
 import "./crew.css";
@@ -47,6 +48,7 @@ export function Crew({ people, onCount, onPeople }: { people: Person[]; onCount:
     <div className="seats tonight crew" role="group" aria-label={zh ? "今晚几个人" : "How many of us"}>
       <button type="button" className="crew-step" onClick={() => onCount(n - 1)} disabled={n <= 1} aria-label={zh ? "少一个人" : "One fewer"}>
         <Minus size={20} aria-hidden="true" />
+        <Tick />
       </button>
       {/* (the button beside it says the same thing in words) */}
       <button type="button" className="crew-row" style={{ "--n": Math.max(1, row.length - 1) } as CSSProperties} data-more={n > most || undefined} onClick={onPeople} tabIndex={-1} aria-hidden="true">
@@ -64,6 +66,7 @@ export function Crew({ people, onCount, onPeople }: { people: Person[]; onCount:
       </button>
       <button type="button" className="crew-step" onClick={() => onCount(n + 1)} disabled={n >= MOST} aria-label={zh ? "多一个人" : "One more"}>
         <Plus size={20} aria-hidden="true" />
+        <Tick />
       </button>
       <button type="button" className="crew-who" onClick={onPeople}>
         <output>{howMany(lang, n)}</output>

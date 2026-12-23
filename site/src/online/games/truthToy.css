@@ -1,0 +1,32 @@
+/* someone's own 公仔 round the bottle (TruthToy.tsx): in the box the lobby's people have, as the hats are (TruthDare.css, .dp-hat) */
+.td-toy > :is(canvas, img) {
+  position: absolute;
+  top: -38.9%;
+  left: -21.2%;
+  width: 142.86%;
+  max-width: none;
+  height: 142.86%;
+}
+/* (nothing hides their legs here: they end in a soft edge, as everywhere off the table: guest.css) */
+.td-toy > canvas {
+  -webkit-mask-image: linear-gradient(black 80%, transparent 94%);
+  mask-image: linear-gradient(black 80%, transparent 94%);
+}
+/* the host's, on top of whatever this one wears (moods.ts, CROWN) */
+.td-toy > img {
+  transform: translateY(var(--crown, 0%)) scale(0.82);
+  transform-origin: 50% 37%;
+}
+/* (over whoever is up there's only so much room: in a tall hat they're a little smaller, standing where they stood) */
+.td-who .td-toy {
+  transform: scale(calc(1.2 / (1 + max(0.2, var(--rise, 0)))));
+  transform-origin: 50% 88%;
+}
+/* until its picture is here: somebody in their own colour */
+.td-toy:not([data-here])::after {
+  content: "";
+  position: absolute;
+  inset: 9% 10.7% 9.8%;
+  border-radius: 34%;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--dp) 82%, var(--color-text)), var(--dp) 38%, color-mix(in oklab, var(--dp) 72%, var(--color-bg)));
+}

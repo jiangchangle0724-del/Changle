@@ -23,7 +23,7 @@ def serve(host, index):
     host.locator(".menu-item").nth(index).click(); host.wait_for_timeout(1500)
 
 def back(host):
-    host.locator(".topbar .icon-btn").first.click(); host.wait_for_timeout(1000)
+    host.locator(".topbar .ui-hall").click(); host.wait_for_timeout(1000)
 
 with sync_playwright() as p:
     b = p.chromium.launch()
