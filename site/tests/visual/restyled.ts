@@ -34,9 +34,15 @@ export async function restyled(page: Page): Promise<string[]> {
         }
       }
     };
+    // (a letter's width can move by a fraction of a pixel as its font comes in: 16px and 16.375px are the same)
+    const px = /-?[\d.]+px/g;
+    const same = (a: string, b: string) => {
+      const [x, y] = [a.match(px) ?? [], b.match(px) ?? []];
+      return a === b || (a.replace(px, '') === b.replace(px, '') && x.length === y.length && x.every((v, i) => Math.abs(parseFloat(v) - parseFloat(y[i])) < 0.5));
+    };
     const said = new Set<string>();
     all.forEach((e, i) => {
-      const keys = KEYS.filter((_, k) => before[i][k] !== after[i][k]);
+      const keys = KEYS.filter((_, k) => !same(before[i][k], after[i][k]));
       if (!keys.length) return;
       for (const sheet of more) {
         const by = matches(e, sheet.cssRules);
