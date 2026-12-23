@@ -786,6 +786,7 @@ def stand_in(pages, game, phase=None):
 
 def front(host, gid):
     host.locator(f'.lobby [data-tile="{P.GAME_INDEX[gid]}"]').click()
+    host.locator(".dish-do .btn-primary").click()
     ok(until(lambda: room(host)["front"] == P.GAME_INDEX[gid]), f"the table turns to {gid}")
 
 

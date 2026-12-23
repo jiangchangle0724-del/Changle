@@ -2,6 +2,8 @@ import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
+import { takeOff } from "../lib/flight";
+import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
@@ -31,7 +33,8 @@ import { useTurning } from "./table/useTurning";
 import "./table/lobby.css";
 
 const NOBODY: SeatView[] = [];
-const HowSheet = lazy(() => import("./table/HowSheet"));
+const loadCard = () => import("./table/DishSheet");
+const DishSheet = lazy(loadCard);
 
 const indexOf = (id: GameId) => ONLINE_GAMES.indexOf(id);
 /** how often the host's phone tells the others where the table is while it turns */
@@ -39,8 +42,9 @@ const TELL_MS = 90;
 
 /**
  * The online lobby is the table itself: everyone sits round it as 骰子团子, the games are its dishes. The
- * host turns it and every phone (and the TV) turns with it; the others tap the dish they'd like, and it
- * shows over their head.
+ * host turns it and every phone (and the TV) turns with it. Tapping a game, on the table or in the list, opens
+ * its card first, for everybody (Steve, 2026-12-22): there the host picks it, and the others say they'd like it,
+ * which shows over their head.
  */
 export function Lobby({ onLeave }: { onLeave: () => void }) {
   useLastLook(".lobby-screen");
@@ -73,8 +77,18 @@ function LobbyTable() {
     frame.openDress();
   };
   const [night, setNight] = useState(false);
-  // (undefined: never opened, so its pictures aren't fetched)
-  const [how, setHow] = useState<boolean>();
+  /** the game whose card is open (undefined: none has been yet, so its pictures aren't fetched) */
+  const [card, setCard] = useState<GameId | null>();
+  const look = (id: GameId, from?: Element | null) => {
+    takeOff(from);
+    setCard(id);
+  };
+  const onDish = () => document.querySelector(".lobby-scene .susan-dish[data-front] .susan-toy");
+  // the card's own file, once the table stands: a tap on a slow line then has it at once
+  useEffect(() => {
+    const id = window.setTimeout(() => void loadCard().catch(() => {}), 1800);
+    return () => window.clearTimeout(id);
+  }, []);
 
   /* ---------- this phone's hand on the table ---------- */
   const turned = (i: number, stopped: boolean, byHand: boolean) => {
@@ -185,6 +199,62 @@ function LobbyTable() {
     act({ a: "poke", pid: s.id });
   };
 
+  /** The one button on a game's card. */
+  const choice = (id: GameId) => {
+    if (!isHost) {
+      const wished = mine?.want === id;
+      return (
+        <button
+          type="button"
+          className={`btn btn-lg btn-block ${wished ? "btn-ghost is-wished" : "btn-primary"}`}
+          aria-pressed={wished}
+          onClick={() => {
+            wishFor(id);
+            if (!wished) setCard(null);
+          }}
+        >
+          {wished ? <Check size={19} aria-hidden="true" /> : <Hand size={19} aria-hidden="true" />}
+          {wished ? (zh ? `${first(hostName)}知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
+        </button>
+      );
+    }
+    const short = Math.max(0, ONLINE_MIN[id] - players.length);
+    // it's the one on the table already: on with it
+    if (id === front && still)
+      return short ? (
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); frame.openInvite(); }}>
+          <UserPlus size={19} aria-hidden="true" />
+          {zh ? `还差 ${short} 人，叫人来` : `${short} more to play. Invite`}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); start(); }}>
+          <Play size={19} aria-hidden="true" />
+          {had.includes(id) ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
+        </button>
+      );
+    return (
+      <>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg btn-block"
+          onClick={() => {
+            setCard(null);
+            setLater(true);
+            sfx.settle();
+            window.setTimeout(() => {
+              bring(id);
+              window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+            }, PICK_MS);
+          }}
+        >
+          <Check size={19} aria-hidden="true" />
+          {zh ? "就玩这个" : "Let's play this"}
+        </button>
+        {short > 0 && <p className="hint dish-short">{zh ? `还差 ${short} 人，先选好也行` : `${short} more needed. You can pick it now`}</p>}
+      </>
+    );
+  };
+
   const people = game.minPlayers === game.maxPlayers ? `${game.minPlayers}` : `${ONLINE_MIN[game.id]}–${game.maxPlayers}`;
   return (
     <div className="lobby" style={{ ["--gel" as string]: game.gel }}>
@@ -202,7 +272,7 @@ function LobbyTable() {
           first={at}
           onFront={turned}
           onTurn={isHost ? tell : undefined}
-          onOpen={(g) => (isHost ? sfx.settle() : wishFor(g.id))}
+          onOpen={(g) => look(g.id, onDish())}
           onBody={poke}
           onTag={(s) => (s.id === me ? dress() : frame.openPerson(s))}
           onWant={isHost ? bring : undefined}
@@ -213,7 +283,7 @@ function LobbyTable() {
           className={calling ? "is-calling" : ""}
         />
         {!calling && (
-          <button type="button" className="corner-btn lobby-how-btn" onClick={() => setHow(true)}>
+          <button type="button" className="corner-btn lobby-how-btn" onClick={() => look(game.id, onDish())}>
             <i>
               <BookOpenText aria-hidden="true" />
             </i>
@@ -349,7 +419,7 @@ function LobbyTable() {
             </button>
           )}
         </div>
-        <p className="hint lobby-how">{isHost ? (zh ? "点一个，桌子就转过去" : "Tap one and the table turns to it") : zh ? "点一个想玩的，大家都看得到" : "Tap the one you'd like. Everyone sees it"}</p>
+        <p className="hint lobby-how">{isHost ? (zh ? "点一个，看怎么玩，再选定" : "Tap one to see how it goes, then pick it") : zh ? "点一个，看怎么玩，想玩就说一声" : "Tap one to see how it goes, and say if you'd like it"}</p>
         <div className="board">
           {games.map((g) => {
             const wants = seats.filter((s) => s.want === g.id);
@@ -365,12 +435,9 @@ function LobbyTable() {
                   drinking={g.drinking}
                   isNew={isNewGame(g)}
                   lit={isHost ? g.id === game.id && still : mine?.want === g.id}
-                  pressed={isHost ? g.id === front : mine?.want === g.id}
                   onOpen={() => {
-                    if (!isHost) return wishFor(g.id);
                     sfx.tap();
-                    bring(g.id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    look(g.id, document.querySelector(`.lobby-all [data-tile="${indexOf(g.id)}"] .ui-art`));
                   }}
                 />
                 {wants.length > 0 && (
@@ -386,9 +453,16 @@ function LobbyTable() {
         </div>
       </section>
 
-      {how !== undefined && (
+      {card !== undefined && (
         <Suspense fallback={null}>
-          <HowSheet open={how} onClose={() => setHow(false)} game={game} />
+          <DishSheet
+            game={card ? GAME_BY_ID[card] : null}
+            onClose={() => setCard(null)}
+            played={!!card && had.includes(card)}
+            fans={card ? seats.filter((s) => s.want === card).map((s) => ({ seat: s, name: s.id === me ? (zh ? "你" : "You") : s.name })) : []}
+          >
+            {card && !casting && choice(card)}
+          </DishSheet>
         </Suspense>
       )}
       {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} seats={room.seats} />}
@@ -399,5 +473,7 @@ function LobbyTable() {
 const DRESSED = "changle.dressed";
 /** back at the table, this long before it turns to the next dish: everyone has seen where they are */
 const SERVE_MS = 1100;
+/** picked on its card: the card is away by then (and the page back where it was, which the browser sees to), and everyone sees the table turn */
+const PICK_MS = 300;
 /** the host's 随便转: the table's own long turn (home/Table.tsx, WINDUP + WHIRL) */
 const SPIN_S = 3.24;

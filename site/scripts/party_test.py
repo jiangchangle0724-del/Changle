@@ -137,6 +137,7 @@ def start_game(host, everyone, gid):
         settled(host)
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
+        host.locator(".dish-do .btn-primary").click()  # 就玩这个, on its card
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
     # (.is-short: 还差 1 人，叫人来, while the table turns past a game that needs more people)
