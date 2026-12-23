@@ -1,8 +1,8 @@
 // Goes through 约时间 by itself, inside its pages (proxy.mjs puts it there): a gathering made, filled in by two,
-// its time set, another like it, and the home page between them. Each page notes how it came: whether things
-// were carried across to it, whether it was whole in its first frame, how long after the tap, and the longest
-// it went without a new frame. `?drive=0.2` plays everything at a fifth of its speed, to be looked at. Only
-// ever on a test server.
+// its time set, another like it, and the home page between them; then one that has begun, its bill recorded (in a
+// stand-in for 两清's page) and paid back. Each page notes how it came: whether things were carried across to it,
+// whether it was whole in its first frame, how long after the tap, and the longest it went without a new frame.
+// `?drive=0.2` plays everything at a fifth of its speed, to be looked at. Only ever on a test server.
 (() => {
   const asked = new URLSearchParams(location.search).get("drive");
   const kept = (name, value) => (value === undefined ? JSON.parse(sessionStorage.getItem(`drive.${name}`) ?? "null") : sessionStorage.setItem(`drive.${name}`, JSON.stringify(value)));
@@ -15,6 +15,11 @@
     document.adoptedStyleSheets = [slower];
     // the sheet that waits for a new gathering's dish to land would come before it has
     for (const name of Object.keys(sessionStorage)) if (name.startsWith("when.fresh.")) sessionStorage.removeItem(name);
+    // (what moves by the script's own times: the slip as it prints, and its stamp)
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, how) {
+      return animate.call(this, frames, typeof how === "number" ? how / speed : { ...how, duration: how.duration / speed });
+    };
     // and the table is a while being set
     const ask = window.fetch;
     window.fetch = async (to, how) => (/\/api\/events$/.test(String(to)) && (await wait(1500)), ask(to, how));
@@ -67,6 +72,7 @@
     how();
   };
   const back = () => leave(() => q(".bar-back").click());
+  const send = async (path, key, what) => (await fetch(`/when/api${path}`, { method: "POST", headers: { "content-type": "application/json", "x-when-key": key }, body: JSON.stringify(what) })).json();
   const first = async () => (await there(".mine a"), await wait(900), await leave(() => q(".mine a").click()));
   const code = () => location.pathname.split("/").pop();
 
@@ -115,9 +121,47 @@
     },
     first,
     async () => (await there(".ticket"), await wait(1500), await leave(() => location.assign(`/when/?again=${code()}`))),
-    async () => (await there(".home .wheel"), await wait(1500 + 1000 / speed)),
+    // one that has begun, everyone's name on it: today, the whole day
+    async () => {
+      await there(".home .wheel");
+      await wait(1500 + 1000 / speed);
+      const [host, ...others] = ["h", "o", "k"].map((letter) => letter.repeat(43));
+      const slot = `${new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10)}:day`;
+      const { code: made } = await send("/events", host, { title: "周五火锅", days: [slot.slice(0, 10)], grain: "day" });
+      for (const [key, name] of [[host, "小美"], [others[0], "老王"], [others[1], "Kevin"]]) await send(`/e/${made}/me`, key, { name, answers: { [slot]: 2 } });
+      await send(`/e/${made}/host`, host, { do: "settle", slot });
+      // (made on this phone, and Safari has cleared what the page kept since: the cookie it asks this with says who it is)
+      await fetch(`/when/api/e/${made}`, { headers: { "x-when-key": host } });
+      await leave(() => location.assign(`/when/${made}`));
+    },
+    async () => (await there(".ticket"), await wait(2500), await leave(() => named(/^(算账|Split the bill)$/).click())),
+    // 两清's page, or what stands in for it: an amount recorded, and the ticket told
+    async () => {
+      const table = JSON.parse(sessionStorage.getItem("changle.split.table"));
+      const at = Date.now();
+      const ledger = { id: "book0000000000000000aa", name: table.name, currency: "CAD", createdAt: at, members: table.people, entries: [] };
+      ledger.entries.push({ kind: "expense", id: "e1", at, amount: 21240, payer: table.me, split: { how: "equal", among: table.people.map((p) => p.id) }, rot: 0 });
+      await fetch("/__ledger", { method: "POST", body: JSON.stringify(ledger) });
+      await send(`/e/${table.code}/ledger`, table.key, { id: ledger.id, key: "b".repeat(43), people: table.people.map((p) => p.id) });
+      await leave(() => history.back());
+    },
+    // the slip prints; then everyone has paid back, and it is stamped
+    async () => {
+      const from = performance.now();
+      const slip = await there(".slip");
+      await wait(1500 + 1000 / speed);
+      note({ bill: slip.innerText.replace(/\s+/g, " ").trim(), after: Math.round(performance.now() - from) });
+      const { ledger } = await (await fetch("/split/api/ledgers/book0000000000000000aa")).json();
+      const [me, ...rest] = ledger.members;
+      ledger.entries.push(...rest.map((p, i) => ({ kind: "transfer", id: `t${i}`, at: Date.now(), from: p.id, to: me.id, amount: 7080 })));
+      await fetch("/__ledger", { method: "POST", body: JSON.stringify(ledger) });
+      dispatchEvent(new Event("pageshow"));
+      const seal = await there(".slip-seal");
+      await wait(1500 + 400 / speed);
+      note({ bill: `${seal.textContent.trim()}: ${slip.innerText.replace(/\s+/g, " ").trim()}` });
+    },
   ];
-  addEventListener("load", async () => {
+  const go = async () => {
     const step = kept("step");
     let stopped = null;
     try {
@@ -129,5 +173,9 @@
     const notes = kept("notes");
     kept("step", null);
     await fetch("/__report", { method: "POST", body: JSON.stringify({ agent: navigator.userAgent, screen: `${innerWidth} × ${innerHeight} @${devicePixelRatio}`, stopped, notes }, null, 1) });
-  });
+  };
+  addEventListener("load", go);
+  // (gone back to, a page can be put there as it was left. On changle.ca it never is: its pages say no-store, and
+  // over https Safari goes by that; here they are http)
+  addEventListener("pageshow", (e) => e.persisted && (note({ restored: location.pathname.replace(/[a-z0-9]{8}$/, "<code>") }), go()));
 })();

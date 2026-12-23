@@ -21,8 +21,8 @@ process.on("exit", () => programs.forEach((p) => { try { process.kill(-p.pid); }
 for (let i = 0; i < 90; i++) if (await fetch("http://127.0.0.1:8890/when").then((r) => r.ok, () => false)) break; else await wait(1000);
 
 const { defaultBrowserType: _, ...iphone } = playwright.devices["iPhone 15 Pro"];
-const browser = await playwright[engine].launch();
-for (const speed of ["1", "0.2"]) {
+const browser = await playwright[engine].launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+for (const speed of process.env.SPEEDS?.split(",") ?? ["1", "0.2"]) {
   rmSync(report, { force: true });
   const context = await browser.newContext({ ...iphone, locale: "zh-CN", recordVideo: { dir: out, size: iphone.viewport } });
   const page = await context.newPage();
