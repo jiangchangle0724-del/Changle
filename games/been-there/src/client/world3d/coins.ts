@@ -1,6 +1,6 @@
 // Money changes hands on the board: when one team pays another, coins leave the payer's traveler at
 // chest height and arc over the board to the receiver's, one after another, turning as they fly; to
-// or from the bank they sink into or rise from the globe in the middle. One instanced draw for every
+// or from the bank they fall into or rise from the treasure chest in the middle. One instanced draw for every
 // coin in the air, made once: none flying, nothing is drawn and nothing sent to the graphics card.
 import { Color, CylinderGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 

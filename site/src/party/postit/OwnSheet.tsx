@@ -21,7 +21,7 @@ export async function sendDeck(d: OwnDeck, zh: boolean): Promise<boolean> {
   const url = linkTo(d);
   if (canShare()) {
     try {
-      await navigator.share({ title: zh ? "额头便利贴" : "Post-it Note", text, url });
+      await navigator.share({ title: zh ? "额头便利贴" : "Sticky Note", text, url });
       track("share", "postit", "one");
       return false;
     } catch (e) {

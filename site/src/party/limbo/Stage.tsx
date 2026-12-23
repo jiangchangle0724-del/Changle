@@ -56,6 +56,7 @@ export function LimboStage({
   loud = 1,
   cut = 0,
   wipe = 0,
+  rest = false,
   free,
   still,
   onPick,
@@ -81,6 +82,8 @@ export function LimboStage({
   /** goes up when the picture jumps to something else at once, behind a wipe of the bar's stripes (which goes by each time `wipe` does): replay.ts */
   cut?: number;
   wipe?: number;
+  /** a film is being made in front of it (film/film.ts), and that wants all the phone has: the stage stands still */
+  rest?: boolean;
   free: RefObject<HTMLElement | null>;
   /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
   still?: RefObject<Still | null>;
@@ -212,7 +215,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, fire, loud, cut }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, fire, loud, cut, rest }}
             free={free}
             stage={stage}
             backdrop={backdrop}

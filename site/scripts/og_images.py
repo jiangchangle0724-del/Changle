@@ -17,6 +17,7 @@ OWN = {
     'rogue-thirteen',  # scripts/art/rogue_how.py
     'freeze-dance',  # scripts/art/how_freeze.py
     'limbo',  # scripts/art/how_limbo.py
+    'post-it',  # scripts/art/postit_how.py
     'kings-game',  # scripts/art/king_how.py
     'hang-on',  # games/hang-on/scripts/pictures.mjs
     'in-all-seriousness',  # scripts/art/serious_how.py

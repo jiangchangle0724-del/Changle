@@ -7,7 +7,7 @@ import { BigCard } from "../../games/rogueBig";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
 import { cupLine, KingsCup } from "../../games/rogueCup";
-import { CUP_ALL } from "../../data/rogue13";
+import { CUP_ALL, perRank } from "../../data/rogue13";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { Podium } from "../../games/rogueLog";
 import { gardenArt, GARDENS } from "../../games/rogueRound";
@@ -144,8 +144,8 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
       >
         <div ref={root} className="tvr-play">
           <div className="tvr-table">
-            <RoundTable seats={seats} front={front} turn={light} moods={tb.faces} marks={marks} stock={v.stock} lit={tb.lit} sober={custom} max={262}>
-              {tb.cup && <KingsCup {...tb.cup} next={tb.kings === 1} sound={sound} />}
+            <RoundTable seats={seats} front={front} turn={light} moods={tb.faces} marks={marks} stock={v.stock} per={perRank(!!v.quick)} lit={tb.lit} sober={custom} max={262}>
+              {tb.cup && <KingsCup {...tb.cup} per={perRank(!!v.quick)} next={tb.kings === 1} sound={sound} />}
               {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={false} onDraw={noop} shuffling={shuffling} />}
             </RoundTable>
           </div>

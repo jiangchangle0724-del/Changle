@@ -88,10 +88,19 @@ with sync_playwright() as p:
     everyone = [amy, ben, may, tv, cat]
     [g.evaluate(WATCH) for g in everyone]
 
-    # a guest, for somebody: from their card
+    # a guest, for somebody: their card has them chosen already; with nobody chosen, a birthday asks whose it is
     ben.locator(".rt-tag", has_text="May").first.tap(force=True)
     ben.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
+    ben.wait_for_selector(".fire-say")
+    ben.wait_for_timeout(500)
+    ok("May" in ben.locator('.fire-who [aria-checked="true"]').inner_text(), "from her card: she is chosen already")
+    ben.locator(".fire-who button").first.tap()
     say(ben, "Happy birthday" if EN else "生日快乐")
+    ok(until(lambda: ben.locator(".fire-pick[data-ask]").count() == 1, 2000) and ben.get_by_text("Whose birthday?" if EN else "谁过生日？").count() == 1, "a birthday with nobody chosen: it asks whose")
+    ben.wait_for_timeout(600)
+    if SHOTS:
+        ben.screenshot(path=f"{SHOTS}/fire-whose.png")
+    ben.locator(".fire-who button", has_text="May").tap()
     ok(until(lambda: all(g.locator(".fire").count() for g in everyone), 5000), "every phone, the TV and the phone that is the TV count down")
     for g in everyone:
         g.wait_for_selector('.fire[data-step="on"]', timeout=9000)
