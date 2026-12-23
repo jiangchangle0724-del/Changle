@@ -4,6 +4,7 @@ import { TOOLS } from "./tools/ids";
 
 const PAGES: Partial<Record<Route["kind"], { zh: string; en: string }>> = {
   finance: { zh: "心里有数", en: "MoneyLens" },
+  jian: { zh: "见山", en: "Worth the Climb" },
   djtest: { zh: "打碟试音", en: "DJ Booth sound check" },
   cny: { zh: "年夜饭游戏包", en: "Lunar New Year games" },
   nye: { zh: "跨年夜", en: "New Year's Eve" },

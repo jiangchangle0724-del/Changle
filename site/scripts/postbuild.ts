@@ -199,6 +199,8 @@ write(
 );
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default"), head: early("screens", "Finance") }));
+// 见山's (/tools/jian: only the way in from jian.changle.ca, for a member who wants Claude to write; nothing for a search engine)
+write("tools/jian.html", page({ title: `见山 Worth the Climb · ${NAME}`, description: "六道题，画出一座你自己的山。Six questions, and a mountain of your own.", path: null, image: picture("default"), head: [`<meta name="robots" content="noindex" />`, ...early("screens", "Jian")] }));
 write(
   "nye.html",
   page({

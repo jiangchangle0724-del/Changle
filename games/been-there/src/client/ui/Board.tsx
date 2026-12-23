@@ -2,16 +2,15 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS, ROUTE_SPACES, type GameEvent } from "../../engine";
 import type { DanceView, FeedItem, RoomView } from "../../room/protocol";
-import type { Mood } from "../art/characters";
+import { Seen, type Mood } from "../art/characters";
 import { Dice } from "../art/dice";
-import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
+import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, TOY_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
-import { file } from "../base";
+import { file, served } from "../base";
 import { getLang, money, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { CitySheet } from "./CitySheet";
-import { GlobeLayer } from "./GlobeLayer";
 import { useHud, useSide, type Covered } from "./floats";
 import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
@@ -24,7 +23,6 @@ import { paintStamp } from "./stampPaint";
 import { CARD_DRAW } from "../world3d/beats";
 import { cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
-import { globeWanted } from "./GlobeLayer";
 import { World3D } from "./World3D";
 import { world3dWanted } from "./want3d";
 import { thrownAt, useThrowing } from "./throwing";
@@ -76,6 +74,8 @@ export function moodOf(v: RoomView, seat: number): Mood {
 
 /** How long a stamp stays on the board (ms; its animation in art.css runs as long). */
 const FX_MS = 1_800;
+/** What the board without 3D lies on: a photograph of the 3D one's table, out of focus (scripts/photo.cjs). */
+const TABLE = { "--room-tall": `url(${file("flat/room-tall.webp")})`, "--room-wide": `url(${file("flat/room-wide.webp")})` };
 /** …and a world event's effect (art.css .wf). */
 const WORLD_FX_MS = 3_600;
 /** …and a team gone broke: its token falling over and fading (art.css token-fall, token-gone). */
@@ -242,7 +242,7 @@ function bigRentHere(v: RoomView): { at: number; key: string; from: number; push
 export const thisGame = (v: RoomView) => (f: FeedItem) => !v.game || f.at >= v.game.startedAt;
 
 /** The latest flight: a token reaching a city in a different region from the last city it visited. */
-export function latestFlight(v: RoomView): (Flight & { seat: number }) | null {
+function latestFlight(v: RoomView): (Flight & { seat: number }) | null {
   const lands = v.feed.filter((f) => f.t === "game" && f.e.t === "land" && CITY_AT[(f.e as { at: number }).at]).filter(thisGame(v)) as {
     id: number;
     e: Extract<GameEvent, { t: "land" }>;
@@ -267,7 +267,7 @@ const TAKE_OFF = 250;
  * The latest flight as the map flies it: the team's own token flies the route, taking off a moment
  * after its token is down on the ring and stamped (it walks there first: nothing tells the landing
  * before the stamp), on every screen in step with the move. A flight seen after its move is over goes
- * at once. (The big screen's globe flies it once the move has played: GlobeLayer.)
+ * at once.
  */
 export function flightToFly(v: RoomView): Flight | null {
   const f = latestFlight(v);
@@ -314,7 +314,7 @@ function useFocus(v: RoomView, tv: boolean, winner: number | null): { focus: num
   const mine = v.you.seats;
   const seatRef = useRef<number | null>(null);
   const turnRef = useRef<{ turn: number; pos: number } | null>(null);
-  // (the end of the game: the winner comes round to the front, the globe behind, a little to a side)
+  // (the end of the game: the winner comes round to the front, the islands behind, a little to a side)
   if (winner !== null && ridesOn()) return { focus: s.ps[winner]?.pos ?? 0, at: tv ? 214 : 270 };
   if (!tv && mine.length) {
     if (!ridesOn()) return { focus: 0, at: 180 };
@@ -426,7 +426,6 @@ export function Board({
   v,
   big,
   center,
-  globe,
   over,
   ride,
   rideMode = "fp",
@@ -451,7 +450,6 @@ export function Board({
    * and going slowly round, with fireworks over the board. */
   finale?: number | null;
   center?: ComponentChildren;
-  globe?: boolean;
   over?: ComponentChildren;
   /** A move to play (ridePlan.ts): a phone's own team's, or on the big screen anyone's. */
   ride?: RidePlan | null;
@@ -464,9 +462,6 @@ export function Board({
   const g = v.game!;
   const s = g.s;
   const [open, setOpen] = useState<number | null>(null);
-  // The big screen's globe is up: it stands under the board where the flat map was, so the tokens
-  // stand on it (and the flat map steps aside).
-  const [globeOn, setGlobeOn] = useState(false);
   const { focus, at: focusAt } = useFocus(v, !!big, finale);
   const rig = useRef<Rig | null>(null);
   const throwing = useThrowing();
@@ -539,9 +534,6 @@ export function Board({
   // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
   const ending = finale !== null;
   const lean = ending && w3d ? LEAN.finale : (tilt ?? (w3d ? LEAN.table3d : boardLean(!!big)));
-  // (the big screen's own globe, a layer under the board: where the 3D board, which has one, isn't)
-  // (at the end the view goes down by the winner: the flat map goes with it, a layer of its own wouldn't)
-  const ownGlobe = !!globe && !ending && (!w3dWanted || no3d);
   // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
   const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
   /** Ends a game's opening shot, while one plays (below). */
@@ -591,9 +583,10 @@ export function Board({
   // own lands before the table turns under it)
   const straight = straightMoves(v);
   const ownFlight = Math.max(0, ...v.you.seats.map((seat) => straight[seat] ?? 0));
-  // The big screen's globe shows the real world itself; anywhere else (and on a big screen that can't
-  // show the globe) the board draws it flat, under the ring.
-  const sat = !(ownGlobe && globeWanted());
+  // (the drawn board's pictures aren't fetched where nobody sees it: on a player's screen the curtain is
+  // down until the 3D board is there. The big screen shows the drawn one till then.)
+  const drawn = !w3dWanted || no3d;
+  const pictures = !!big || drawn;
   let table = (
     <RoundBoard
       marks={marks}
@@ -602,14 +595,16 @@ export function Board({
       active={s.ps[s.turn]?.pos}
       turn={s.turn}
       tokenScale={tokenScale}
-      flight={ownGlobe && globeOn ? null : flightToFly(v)}
+      toyScale={drawn ? tokenScale : big ? TOY_SCALE.tv : TOY_SCALE.phone}
+      flight={flightToFly(v)}
       onPick={ride ? undefined : setOpen}
       reduced={reducedMotion()}
       rig={rig}
       riding={ride ? ride.seat : null}
       focusAt={focusAt}
       walks={walks}
-      sat={sat}
+      pictures={pictures}
+      ahead={drawn}
       fx={fx}
       worldFx={moment && { id: moment.id, kind: moment.e.id, at: moment.e.at }}
       worldMark={worldMark}
@@ -756,7 +751,7 @@ export function Board({
   }, [ending, w3d, lean]);
   const hint = useMapHint(zoomable && size !== "s" && !moving && !ending);
   // Between moves the board rests as it lies (a move's camera has it meanwhile: ui/Ride.tsx), and on
-  // the big screen its globe and centre card stand over its middle. Only a new lean eases over
+  // the big screen its centre card stands over its middle. Only a new lean eases over
   // (`.easing`, styles.css): the board handed back by a move's camera (one cut short too) is at rest at
   // once, so a pushed-in board never shows unclipped past its box while it eases back.
   const leanShown = useRef<number | null>(null);
@@ -779,24 +774,17 @@ export function Board({
       clearTimeout(done);
       el.classList.remove("easing");
     };
-  }, [ride, lean, boardAt, globeOn]);
+  }, [ride, lean, boardAt]);
   const square = { left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.size}px`, height: `${frame.size}px` };
   const pick = (next: MapSize) => {
     setMapSize(next);
     map.recentre();
     hint.show(next);
   };
-  return (
-    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${ownGlobe && globeOn ? " globe-on" : ""}${w3d ? " w3d" : ""}${w3d && isles3d ? " isles3d" : ""}`} ref={wrap} data-map={size}>
+  const all = (
+    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${w3d ? " w3d" : ""}${w3d && isles3d ? " isles3d" : ""}${pictures && served ? " on-table" : ""}`} ref={wrap} data-map={size} style={pictures && served ? TABLE : undefined}>
       {/* (behind the board: the sky the board leans back into on a ride) */}
       {ride && <div class="ride-sky" key={`sky-${ride.key}`} />}
-      {/* (the big screen's globe, under the board where its flat map is, moving with the camera on a move;
-          a flight on it waits for the token to land) */}
-      {ownGlobe && (
-        <div class="board-cam board-under" style={square}>
-          <GlobeLayer flight={ride ? null : flightToFly(v)} focus={CITY_AT[focus]?.id ?? null} onOn={setGlobeOn} busy={!!ride} />
-        </div>
-      )}
       {/* (the map's size and where it's dragged to: ui/mapView.ts) */}
       <div class="board-pan" ref={pan} style={square}>
         {/* (the frame a move's camera moves, and the board leans back in at rest: ui/Ride.tsx; another
@@ -848,6 +836,7 @@ export function Board({
       {open !== null && <CitySheet v={v} at={open} onClose={() => setOpen(null)} onWant={onWant} />}
     </div>
   );
+  return <Seen.Provider value={pictures}>{all}</Seen.Provider>;
 }
 
 /** The end of the game: how close the view comes to the winner (on the big screen, seen from further off, less), how far round it goes each way (degrees)

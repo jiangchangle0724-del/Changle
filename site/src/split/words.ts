@@ -6,7 +6,6 @@
 import type { Category } from "./categories";
 import type { World } from "./worlds";
 import type { Lang, T } from "../i18n";
-import type { Code } from "../tools/money";
 
 // These two names in the example weekend have the same spelling in both languages.
 export const SAMPLE_NAMES = { s: "Steve", j: "Jason" };
@@ -80,6 +79,7 @@ export const W = {
   worldPick: { zh: "换小世界", en: "Change the little world" },
   worldPickNote: { zh: "账本里每个人看到的都会换。", en: "It changes for everyone in the ledger." },
   settleIn: { zh: "用什么货币结算", en: "Settle in" },
+  moreCurrencies: { zh: "更多", en: "More" },
   // 从 Splitwise 搬过来 (MoveIn.tsx). What its menu says is in English there whatever the phone speaks
   moveIn: { zh: "从 Splitwise 搬过来", en: "Move in from Splitwise" },
   moveInWhy: { zh: "每一笔都搬过来，每个人差多少都不变。", en: "Every expense comes along, and everyone stands exactly where they did." },
@@ -985,9 +985,39 @@ export function say(lang: Lang, key: Word, fill?: Record<string, string | number
   return s;
 }
 
+/** What the currencies of the places people go are called (currencies.ts); the site's own eleven are in tools/money.ts. `short`: where there is
+ * room for a few characters only (the corner of 记一笔), and there it is clear whose it is. */
+export const CURRENCY_NAMES: Record<string, T & { short?: string }> = {
+  MXN: { zh: "墨西哥比索", en: "Mexican peso", short: "比索" },
+  THB: { zh: "泰铢", en: "Thai baht" },
+  VND: { zh: "越南盾", en: "Vietnamese dong" },
+  MYR: { zh: "马来西亚林吉特", en: "Malaysian ringgit", short: "马币" },
+  PHP: { zh: "菲律宾比索", en: "Philippine peso", short: "比索" },
+  IDR: { zh: "印尼盾", en: "Indonesian rupiah" },
+  MOP: { zh: "澳门元", en: "Macau pataca" },
+  NZD: { zh: "新西兰元", en: "New Zealand dollar" },
+  CHF: { zh: "瑞士法郎", en: "Swiss franc" },
+  ISK: { zh: "冰岛克朗", en: "Icelandic króna" },
+  NOK: { zh: "挪威克朗", en: "Norwegian krone" },
+  SEK: { zh: "瑞典克朗", en: "Swedish krona" },
+  DKK: { zh: "丹麦克朗", en: "Danish krone" },
+  CZK: { zh: "捷克克朗", en: "Czech koruna" },
+  HUF: { zh: "匈牙利福林", en: "Hungarian forint", short: "福林" },
+  PLN: { zh: "波兰兹罗提", en: "Polish złoty", short: "兹罗提" },
+  TRY: { zh: "土耳其里拉", en: "Turkish lira", short: "里拉" },
+  AED: { zh: "阿联酋迪拉姆", en: "UAE dirham", short: "迪拉姆" },
+  EGP: { zh: "埃及镑", en: "Egyptian pound" },
+  MAD: { zh: "摩洛哥迪拉姆", en: "Moroccan dirham", short: "迪拉姆" },
+  INR: { zh: "印度卢比", en: "Indian rupee", short: "卢比" },
+  DOP: { zh: "多米尼加比索", en: "Dominican peso", short: "比索" },
+  CRC: { zh: "哥斯达黎加科朗", en: "Costa Rican colón", short: "科朗" },
+  PEN: { zh: "秘鲁索尔", en: "Peruvian sol", short: "索尔" },
+  BRL: { zh: "巴西雷亚尔", en: "Brazilian real", short: "雷亚尔" },
+};
+
 /** Country names for hereCurrency, with the zone names phones use (including older spellings).
  * Mexico has a currency of its own even though the picker doesn't offer it yet. */
-export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[] }[] = [
+export const CURRENCY_PLACES: { currency: string; place: T; zones: string[] }[] = [
   {
     currency: "CAD", place: { zh: "加拿大", en: "Canada" },
     zones: [
@@ -1050,6 +1080,30 @@ export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[
       "Indian/Cocos", "Pacific/Norfolk",
     ],
   },
+  { currency: "THB", place: { zh: "泰国", en: "Thailand" }, zones: ["Asia/Bangkok"] },
+  { currency: "VND", place: { zh: "越南", en: "Vietnam" }, zones: ["Asia/Ho_Chi_Minh", "Asia/Saigon"] },
+  { currency: "MYR", place: { zh: "马来西亚", en: "Malaysia" }, zones: ["Asia/Kuala_Lumpur", "Asia/Kuching"] },
+  { currency: "PHP", place: { zh: "菲律宾", en: "the Philippines" }, zones: ["Asia/Manila"] },
+  { currency: "IDR", place: { zh: "印尼", en: "Indonesia" }, zones: ["Asia/Jakarta", "Asia/Makassar", "Asia/Ujung_Pandang", "Asia/Pontianak", "Asia/Jayapura"] },
+  { currency: "MOP", place: { zh: "澳门", en: "Macau" }, zones: ["Asia/Macau", "Asia/Macao"] },
+  { currency: "NZD", place: { zh: "新西兰", en: "New Zealand" }, zones: ["Pacific/Auckland", "Pacific/Chatham", "NZ", "NZ-CHAT"] },
+  { currency: "CHF", place: { zh: "瑞士", en: "Switzerland" }, zones: ["Europe/Zurich"] },
+  { currency: "ISK", place: { zh: "冰岛", en: "Iceland" }, zones: ["Atlantic/Reykjavik", "Iceland"] },
+  { currency: "NOK", place: { zh: "挪威", en: "Norway" }, zones: ["Europe/Oslo"] },
+  { currency: "SEK", place: { zh: "瑞典", en: "Sweden" }, zones: ["Europe/Stockholm"] },
+  { currency: "DKK", place: { zh: "丹麦", en: "Denmark" }, zones: ["Europe/Copenhagen"] },
+  { currency: "CZK", place: { zh: "捷克", en: "Czechia" }, zones: ["Europe/Prague"] },
+  { currency: "HUF", place: { zh: "匈牙利", en: "Hungary" }, zones: ["Europe/Budapest"] },
+  { currency: "PLN", place: { zh: "波兰", en: "Poland" }, zones: ["Europe/Warsaw", "Poland"] },
+  { currency: "TRY", place: { zh: "土耳其", en: "Türkiye" }, zones: ["Europe/Istanbul", "Asia/Istanbul", "Turkey"] },
+  { currency: "AED", place: { zh: "阿联酋", en: "the UAE" }, zones: ["Asia/Dubai"] },
+  { currency: "EGP", place: { zh: "埃及", en: "Egypt" }, zones: ["Africa/Cairo", "Egypt"] },
+  { currency: "MAD", place: { zh: "摩洛哥", en: "Morocco" }, zones: ["Africa/Casablanca"] },
+  { currency: "INR", place: { zh: "印度", en: "India" }, zones: ["Asia/Kolkata", "Asia/Calcutta"] },
+  { currency: "DOP", place: { zh: "多米尼加", en: "the Dominican Republic" }, zones: ["America/Santo_Domingo"] },
+  { currency: "CRC", place: { zh: "哥斯达黎加", en: "Costa Rica" }, zones: ["America/Costa_Rica"] },
+  { currency: "PEN", place: { zh: "秘鲁", en: "Peru" }, zones: ["America/Lima"] },
+  { currency: "BRL", place: { zh: "巴西", en: "Brazil" }, zones: ["America/Sao_Paulo", "America/Bahia", "America/Fortaleza", "America/Recife", "America/Manaus", "Brazil/East", "Brazil/West"] },
   { currency: "EUR", place: { zh: "安道尔", en: "Andorra" }, zones: ["Europe/Andorra"] },
   { currency: "EUR", place: { zh: "奥地利", en: "Austria" }, zones: ["Europe/Vienna"] },
   { currency: "EUR", place: { zh: "比利时", en: "Belgium" }, zones: ["Europe/Brussels"] },
@@ -1213,7 +1267,7 @@ export const KIND_HINTS: typeof KIND_SAYS = {
 export const KIND_TURNS = /\s(?:at|for|to|in|from|near|by|with|on)\s|\s?@\s?|去|到|在|[,，;；(（]/i;
 
 /**
- * What the file Splitwise makes of a group calls things (movein.ts): a payment, in the languages it comes in; its
+ * What the file Splitwise makes of a group calls things (splitwise.ts): a payment, in the languages it comes in; its
  * kinds of spending as ours (rent, power and the internet are where you live, as in KIND_SAYS); and the vague ones,
  * which count only where the note itself says nothing. The rest (General, Pets, Insurance) say nothing here.
  */
@@ -1362,6 +1416,32 @@ export const SENTENCE_SAYS = {
     TWD: ["新台币", "台币", "TWD", "NT$"],
     SGD: ["新加坡元", "新币", "SGD", "S$"],
     AUD: ["澳元", "澳币", "AUD", "A$"],
+    // (the places people go. No code that is a word as well, try, mad, pen, mop; and no peso or krone that doesn't say whose)
+    MXN: ["墨西哥比索", "Mexican pesos", "MXN", "MX$"],
+    THB: ["泰铢", "铢", "baht", "THB", "฿"],
+    VND: ["越南盾", "Vietnamese dong", "VND", "₫"],
+    MYR: ["马来西亚林吉特", "林吉特", "令吉", "马币", "ringgit", "MYR"],
+    PHP: ["菲律宾比索", "Philippine pesos", "₱"],
+    IDR: ["印尼盾", "rupiah", "IDR"],
+    MOP: ["澳门元", "澳门币", "葡币", "patacas", "MOP$"],
+    NZD: ["新西兰元", "纽币", "纽元", "NZD", "NZ$"],
+    CHF: ["瑞士法郎", "瑞郎", "法郎", "Swiss francs", "francs", "CHF"],
+    ISK: ["冰岛克朗", "ISK"],
+    NOK: ["挪威克朗", "NOK"],
+    SEK: ["瑞典克朗", "SEK"],
+    DKK: ["丹麦克朗", "DKK"],
+    CZK: ["捷克克朗", "koruna", "CZK"],
+    HUF: ["匈牙利福林", "福林", "forint", "HUF"],
+    PLN: ["波兰兹罗提", "兹罗提", "zloty", "PLN"],
+    TRY: ["土耳其里拉", "里拉", "Turkish lira", "lira", "₺"],
+    AED: ["阿联酋迪拉姆", "迪拉姆", "dirhams", "AED"],
+    EGP: ["埃及镑", "Egyptian pounds", "EGP"],
+    MAD: ["摩洛哥迪拉姆", "Moroccan dirhams"],
+    INR: ["印度卢比", "卢比", "rupees", "INR", "₹"],
+    DOP: ["多米尼加比索", "Dominican pesos", "RD$"],
+    CRC: ["哥斯达黎加科朗", "科朗", "colones", "CRC"],
+    PEN: ["秘鲁索尔", "索尔"],
+    BRL: ["巴西雷亚尔", "雷亚尔", "reais", "BRL", "R$"],
   } as Record<string, string[]>,
   /** money signs that say no currency of their own */
   plainSigns: ["$", "¥", "￥"],

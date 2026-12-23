@@ -128,6 +128,7 @@ jobs:
       - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
+      - run: npx tsx tests/jian.test.ts
       - run: npx tsx tests/door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts

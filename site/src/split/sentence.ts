@@ -16,14 +16,14 @@
  */
 import { SENTENCE_SAYS as S } from "./words";
 import { fromMinor, isAmount, toMinor } from "./core/money";
-import { CURRENCY_BY_CODE } from "../tools/money";
+import { decimalsOf } from "./format";
 
 /** What one sentence says about an expense: each part only when the sentence says it. */
 export type Said = {
   /** The amount as the keypad holds it: digits, at most one point and two decimals, no thousands
    *  commas, no zeros in front ("186", "23.50", "0.99"), or several joined by "+" ("45+23.5"). */
   amount?: string;
-  /** A currency the sentence names: a code from CURRENCIES (tools/money.ts). */
+  /** A currency the sentence names: a code from currencies.ts. */
   currency?: string;
   /** Who paid: one of the people's ids. */
   payer?: string;
@@ -186,7 +186,7 @@ function headcounts(t: string): Headcount[] {
 /** Multiply in whole minor units. An inconsistent stated total is a reason
  * to leave the amount blank, just like a fraction of a yen or an overflow. */
 function rateTotal(price: string, heads: number, currency?: string, stated?: Amount[]): string | undefined {
-  const decimals = currency ? CURRENCY_BY_CODE[currency].decimals : 2;
+  const decimals = currency ? decimalsOf(currency) : 2;
   const minor = toMinor(price, decimals);
   if (minor === null || !isAmount(minor * heads)) return;
   const total = minor * heads;

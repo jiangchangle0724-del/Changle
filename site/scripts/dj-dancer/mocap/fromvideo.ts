@@ -7,45 +7,14 @@
  * floor and her hips follow it (so her feet don't slide), the lowest of it on the floor.
  * Writes the same files as retarget.ts, for loop.ts.
  *
- * usage (from site/): npx tsx <this> <her .glb.gz> <landmarks .json, pose.py> <out dir> <name> [from s] [to s]
+ * usage (from site/): npx tsx <this> <her figure's file: public/models/dancer/fig/party.fig.gz> <landmarks .json, pose.py> <out dir> <name> [from s] [to s]
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { herBones } from "./skeleton";
 
 type Marks = { fps: number; size: [number, number]; world: number[][][]; image: number[][][] };
-
-function withoutTextures(glb: Uint8Array): ArrayBuffer {
-  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
-  const jsonLen = view.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
-  delete json.images;
-  delete json.textures;
-  delete json.samplers;
-  for (const m of json.materials ?? []) {
-    if (m.pbrMetallicRoughness) {
-      delete m.pbrMetallicRoughness.baseColorTexture;
-      delete m.pbrMetallicRoughness.metallicRoughnessTexture;
-    }
-    delete m.normalTexture;
-  }
-  let text = new TextEncoder().encode(JSON.stringify(json));
-  const pad = (4 - (text.length % 4)) % 4;
-  text = Uint8Array.from([...text, ...new Array(pad).fill(0x20)]);
-  const rest = glb.subarray(20 + jsonLen);
-  const out = new Uint8Array(12 + 8 + text.length + rest.length);
-  const o = new DataView(out.buffer);
-  out.set(glb.subarray(0, 12));
-  o.setUint32(8, out.length, true);
-  o.setUint32(12, text.length, true);
-  o.setUint32(16, 0x4e4f534a, true);
-  out.set(text, 20);
-  out.set(rest, 20 + text.length);
-  return out.buffer;
-}
 
 // MediaPipe's points
 const NOSE = 0, L_EAR = 7, R_EAR = 8, L_SH = 11, R_SH = 12, L_EL = 13, R_EL = 14, L_WR = 15, R_WR = 16;
@@ -106,10 +75,7 @@ function turnBetween(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: TH
 async function main() {
   const [bodyPath, marksPath, outDir, name, fromS, toS] = process.argv.slice(2);
   mkdirSync(outDir, { recursive: true });
-  const gl = new GLTFLoader();
-  gl.setMeshoptDecoder(MeshoptDecoder);
-  const body = (await gl.parseAsync(withoutTextures(new Uint8Array(gunzipSync(readFileSync(bodyPath)))), "")).scene;
-  body.updateMatrixWorld(true);
+  const body = herBones(bodyPath);
   const bones = new Map<string, THREE.Object3D>();
   body.traverse((o) => {
     if ((o as THREE.Bone).isBone) bones.set(o.name, o);

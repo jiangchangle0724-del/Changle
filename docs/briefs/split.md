@@ -24,7 +24,8 @@
   - `Ledgers.tsx`：账本列表（登录着是我的账本，加上这部手机上还没放进账号的；别的账号的不显示）。最上面是所有账本加起来你该收、该给多少（`Together`，算在 `glance.ts` 的 `overall`，不同货币不加在一起）；朋友发来的邀请在账本前面。登录没登录都是「开一个账本」；没登录又没有账本时，旁边有「登录找回账本」；没登录、记了 3 笔以后，账本下面有一行「登录一下，换了手机账本也在」。账本删掉以后回到这里，由它说一句「账本删掉了」
   - `Start.tsx`：「开一个账本」的弹层。账本名（小世界跟着名字变，点小世界能换）；「有谁」是一个框，你已经在里面，打一个名字就多一张脸，逗号、顿号、换行隔开的一次全加上；下面是你别的账本里的人，点一下就进来，「和上次一样」一次加上回那一桌。你的名字网站知道就不问，点自己的脸能改。
   - `familiar.ts`、`Known.tsx`：你别的账本里的人（只看这部手机上的账本，按在几个账本里排），开账本、记一笔的「加人」、成员弹层都用；`namesIn` 把一次打的几个名字分开（中文短名字之间的空格也算隔开，Mary Ann 是一个人）
-  - `MoveIn.tsx`、`movein.ts`：从 Splitwise 搬过来（2026-12-23）。`movein.ts` 读它导出的 CSV、还原每一笔（不碰画面和网络，`tests/split-movein.test.ts` 用 3,000 个随机群组对过，一分不差），`MoveIn.tsx` 是弹层，入口在开账本弹层的最后一行
+  - `currencies.ts`、`CurrencyPills.tsx`：能用哪些货币（2026-12-23）。网站的 11 种（`tools/money.ts`），加上 25 种出门常用的（墨西哥比索、泰铢、越南盾…）。`currencies.ts` 只有代码、符号、小数，服务器也读它；名字和「手机在哪个时区就先给哪种」在 `words.ts`（`CURRENCY_NAMES`、`CURRENCY_PLACES`），汇率在房间服务器的 `KEEP`（`site/worker/index.ts`）：加一种要四处一起加，`split-smart` 测试看着
+  - `MoveIn.tsx`、`splitwise.ts`：从 Splitwise 搬过来（2026-12-23）。`splitwise.ts` 读它导出的 CSV、还原每一笔（不碰画面和网络，`tests/split-movein.test.ts` 用 3,000 个随机群组对过，一分不差），`MoveIn.tsx` 是弹层，入口在开账本弹层的最后一行
   - `World.tsx`、`worlds.ts`、`worldname.ts`、`worldart.ts`：小世界（2026-12-21）。16 个（圣诞是 12-22 加的），Blender 画的（做法和源文件在 `tools/split/worlds/`，有自己的 README）；账本叫什么就是哪个（词在 `words.ts` 的 `WORLD_SAYS`），自己换过的记在账本里（`world`）
   - `TurningWorld.tsx`：能用手指转的小世界（2026-12-22）。每个世界一张 48 面的大图（`worlds/<名字>-turn.avif`，300 到 500 KB），页面静下来才下载，省流量或网慢时等手指碰了才下载，下不到就是原来那张静的
   - `Seats.tsx`：一桌人。每个人一张脸，脸下面是 TA 该收该给多少；点脸看 TA 的每一笔。`Sharing.tsx`：记一笔里谁付的、分给谁，直接点脸
@@ -385,6 +386,8 @@
   - 过期：这部手机做图时记下时间和当时的转账（谁给谁多少，不管转没转），存在手机上（`changle.split.v2` 里的 `pictures`，账本从手机上移除时一起没了）。转账变了（又记了一笔、改了金额、删了一笔），结清页最上面大声说「结清图过期了」，下面小字「今天 10:12 做的那张，之后记的账改了谁给谁多少。再发一张。」。标了已转不算过期：图上要转的钱还是对的。再做一张就不说了。只有做图的那部手机会说：别的手机不知道群里发过图。
   - 方案的分工里分享图归 Codex。这一步要拿主意（图长什么样、微信里怎么发），自己做了。
 - 2026-12-21～22 这一轮定的（Steve：用最新的模型完整扫描，大升级，「我希望这是你见过世面的最惊艳的产品」；做什么由这个对话定）：
+  - 出门常用的 25 种货币（2026-12-23，我定的）：去墨西哥、泰国、越南以前没有当地的钱可选。选货币时先给账本自己的、这个账本用过的、手机所在地的，再是原来的 11 种，别的收在「更多」后面。右上角地方小，用短名（比索、马币、里拉）。没人写零头的（越南盾、印尼盾、冰岛克朗、福林、科朗）不带小数。一句话里只认说得清是哪国的：光说「比索」「克朗」不猜；代码同时是单词的（TRY、MAD、PEN、MOP）不认。汇率工具还是 11 种，那是别的聊天的。
+  - 文件名别只差大小写（`currencies.ts` 和 `Currencies.tsx`）：Cloudflare 打包服务器时会认错，整个服务器发不出去。本机的 `wrangler dev` 会说出来。
   - 从 Splitwise 搬过来（2026-12-23，我定的：身边人用得最多的就是它，免费版一天只能记几笔，想换又舍不得旧账）：
     - 它导出的表（电脑上 splitwise.com，群组右上角齿轮，Export as spreadsheet）每人一列，写的是「付的减去该付的」。谁付的、各人该付多少从这些数倒推：负的是该付的，正的付了钱，自己那份是总额减去别人的。几个人一起付的，表里看不出各付多少，先按平分倒推，对不上就算付得最多的那位多付了自己那份；不管哪种，每个人差多少都和那边一样。
     - 平分的还写成平分：差的那一分轮到谁，挑一个和它一样的 `rot`；挑不出来才写成按金额。
@@ -1071,4 +1074,5 @@
 - 2026-12-23 数走到哪一步（这一个 PR）：`Start.tsx`、`LedgerPage.tsx`、`Join.tsx`、`SettleView.tsx` 各一句 `track`，后台的名字在 `AdminEvents.tsx`。测试：`split_check.ts count`（两部手机，每一步数一次，再点链接、刷新都不多数）。
 - 2026-12-23 从约时间的票上算账（约时间的对话）：`table.ts`、`tables.ts`、`FromTable.tsx` 是新的；`syncing.ts`（`readyLedger`、`undoLedger`、`sentAll`，`joinLedger` 多一个「我是谁」）、`AddExpense.tsx`（`title`）、`LedgerPage.tsx`、`SplitApp.tsx` 各接了几行。测试：`site/tests/split-table.test.ts`（49 条，CI 里跑），`split_check.ts table`（中英文各走一遍，没信号、票上已有账本、先拍小票）。
 - 2026-12-23 一句话里名字挨着金额就是谁付的，新的小世界不再等服务器（这一个 PR）：`sentence.ts`、`words.ts`（`notTheirs`、`meAlone`、`meAtAnEnd`、`paidAtEnd`）、`worlds.ts`、`changes.ts`、`history.ts`；真手指安卓的脚本最后一步不再自己停（`android.mjs`）。测试：`split-sentence`、`split-changes`，`split_check.ts say` 多两条。12-23 安卓真机系统（9614a4581）从头到尾都对。
-- 2026-12-23 从 Splitwise 搬过来（这一个 PR）：`movein.ts`、`MoveIn.tsx`、`Start.tsx`（最后一行入口）、`syncing.ts`（`openLedger` 一次带上所有的笔）、`words.ts`（`moveIn…`、`MOVED_FROM`）、`split.css`、`/split` 的网页说明（去掉「拍小票自动填金额」：那是会员的）。测试：`split-movein`（3,000 个随机群组搬前搬后一分不差），`split_check.ts movein` 22 条（中英文走一遍，600 笔一次搬）。
+- 2026-12-23 从 Splitwise 搬过来（PR #2231）：`splitwise.ts`、`MoveIn.tsx`、`Start.tsx`（最后一行入口）、`syncing.ts`（`openLedger` 一次带上所有的笔）、`words.ts`（`moveIn…`、`MOVED_FROM`）、`split.css`、`/split` 的网页说明（去掉「拍小票自动填金额」：那是会员的）。测试：`split-movein`（3,000 个随机群组搬前搬后一分不差），`split_check.ts movein` 22 条（中英文走一遍，600 笔一次搬）。
+- 2026-12-23 出门常用的货币（这一个 PR）：`currencies.ts`、`CurrencyPills.tsx`、`words.ts`、`format.ts`（`currencyShort`）、`Start.tsx`、`AddExpense.tsx`、`sentence.ts`、`rates.ts`、`draft.ts`，服务器 `ledger.ts`、`read.ts`，房间服务器的 `KEEP`。iPhone 真手指换到带显卡的 Mac（Intel 的那台画一页要几分钟，12-23 跑到 49 分钟断了；还要用就贴 `ios-split-intel`），先走朋友那一条。测试：`split_check.ts trips` 21 条（坎昆的手机、泰铢的账本、越南盾的一句话）。

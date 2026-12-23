@@ -130,8 +130,6 @@ export interface FrameIn {
   buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
   scale: number;
-  /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
-  mask: string;
   /** For the islands in the middle (isles.ts): the latest flight, and whether the game is a new one. */
   isles?: Pick<IslesIn, "flight" | "fresh"> | null;
   /** How far through its day the room is (0 to 1: room.ts), the game's time. */
@@ -268,7 +266,7 @@ const GESTURE: Record<string, Act> = {
  * (When one begins goes by the real clock, like every pause between a traveler's looks about.) */
 let clock = 0;
 /** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
- * on the same space. */
+ * on the same space, or the next. */
 const CHAT_R = 1.6;
 /** As fast as a traveler goes (metres a second): the lean into it is worked out from this. */
 const RUN_MPS = 4.8;
@@ -699,6 +697,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const room = o.room ? new Room(R, T) : null;
   if (room) {
     scene.add(room.root);
+    // (scripts/photo.cjs photographs the bare table for the board without 3D)
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dScene: unknown }).__w3dScene = { scene, room: room.root };
     // (the lamp's shadows reach the things on the table round the board)
     kc.left = kc.bottom = -860;
     kc.right = kc.top = 860;
@@ -827,7 +827,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let ready = false;
   let shownW = 0;
   let shownH = 0;
-  let maskShown = "";
   let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
   /** Drawn frames since the shadow map was last drawn (starting, and after a change of quality: due). */
   let shadowAge = SHADOW_REST;
@@ -920,11 +919,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
       renderer.setPixelRatio(dpr);
       renderer.setSize(f.w, f.h, false);
       room?.size(f.w, f.h, dpr);
-    }
-    if (f.mask !== maskShown) {
-      maskShown = f.mask;
-      o.canvas.style.setProperty("mask-image", f.mask || "none");
-      o.canvas.style.setProperty("-webkit-mask-image", f.mask || "none");
     }
     cameraFor(f, view, proj);
     camera.matrixWorldInverse.copy(view);

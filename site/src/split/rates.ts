@@ -7,8 +7,9 @@
  * Nothing here touches the screen or the network, so it is tested without a browser
  * (tests/split-screens.test.ts). Today's rates come from the site's own source (tools/fx.ts).
  */
-import { isCode, type Rates } from "../tools/money";
+import type { Rates } from "../tools/money";
 import { convert, isAmount, isRate, type Expense, type Ledger } from "./core";
+import { isKnown } from "./currencies";
 import { decimalsOf } from "./format";
 
 /** What an expense holds about the other currency it was paid in. */
@@ -64,7 +65,7 @@ export function settled(text: string): string {
  */
 export function paidInOf(e: Expense, l: Pick<Ledger, "currency">): PaidIn | null {
   const p = e.paidIn;
-  if (!p || !isCode(p.currency) || p.currency === l.currency || !isAmount(p.amount) || !isRate(p.rate)) return null;
+  if (!p || !isKnown(p.currency) || p.currency === l.currency || !isAmount(p.amount) || !isRate(p.rate)) return null;
   return convert(p.amount, decimalsOf(p.currency), p.rate, decimalsOf(l.currency)) === e.amount ? p : null;
 }
 
