@@ -1,9 +1,10 @@
-import { Check, Copy, ImageDown, Maximize } from "lucide-react";
+import { Check, Copy, ImageDown, LogOut, Maximize } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Lang, T } from "../i18n";
 import { handOut } from "../lib/handOut";
 import { askWhere, hereNow } from "../lib/here";
 import { useStore } from "../store";
+import { toHall, useAwake, useUnseen } from "../tv/ways";
 import { Button } from "../ui/Button";
 import { nye } from "./nyeText";
 
@@ -40,7 +41,11 @@ export function useGameIndex(count: number) {
   return index;
 }
 
-export function FullScreen() {
+/**
+ * What there is to press on a countdown that is up on a TV: full screen, until it is; and 退出, as on every big screen,
+ * while somebody touches the mouse or the screen.
+ */
+export function TvKeys() {
   const { tr } = useStore();
   const [full, setFull] = useState(Boolean(document.fullscreenElement));
   useEffect(() => {
@@ -48,12 +53,20 @@ export function FullScreen() {
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
-  if (full || !document.fullscreenEnabled) return null;
+  const awake = useAwake(15_000);
+  const unseen = useUnseen(!awake);
   return (
-    <div className="nye-fullscreen">
-      <Button tone="quiet" icon={Maximize} onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}>
-        {tr(nye.fullscreen)}
-      </Button>
+    <div className="nye-keys">
+      {!full && document.fullscreenEnabled && (
+        <Button tone="quiet" icon={Maximize} onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}>
+          {tr(nye.fullscreen)}
+        </Button>
+      )}
+      <div className={`nye-exit ${awake ? "" : "is-idle"} ${unseen}`}>
+        <Button tone="quiet" icon={LogOut} onClick={toHall}>
+          {tr(nye.exit)}
+        </Button>
+      </div>
     </div>
   );
 }

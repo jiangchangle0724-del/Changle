@@ -3,6 +3,14 @@
  * hard light it is that colour, with the board's own light and shade. Everything is a share of the book's
  * width (--dw), so the same book is in a hand, in a row of eight, and on the TV.
  */
+:root {
+  /* what the dictionaries are printed in: the phone's own serif for Latin letters, ours for Chinese ones (song.ts).
+     (Ours comes right after an iPhone's: for a Chinese character it would look through every name on the way, and one
+     it doesn't have, or could download, stood in the way of the page for seconds in the simulator) */
+  --sf-serif: "Iowan Old Style", "Changle Song", "Palatino Linotype", "Georgia", serif;
+  /* 〔动〕, v. */
+  --sf-note: "Iowan Old Style", "Changle Song Note", "Palatino Linotype", "Georgia", serif;
+}
 .dict {
   /* the book's own stuff: paper, ink, gold leaf (not the site's colours) */
   --dict-paper: #fdf3dc;
@@ -211,7 +219,6 @@
   --entry-ink-2: #6d6183;
   --entry-rule: #d8c59b;
   --entry-red: #c8302f;
-  --entry-serif: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
 
   /* how large the word is at most */
   --word: var(--text-3xl);
@@ -272,7 +279,7 @@
 }
 .entry-word {
   margin: var(--space-1) 0 0;
-  font-family: var(--entry-serif);
+  font-family: var(--sf-serif);
   /* two lines at most (a line of the two takes about 0.62 of the word), measured by the slip on a phone */
   font-size: min(var(--word), max(var(--text-xl), calc(var(--share, 1) * var(--lines, 1.62) * 100cqi / var(--ems, 1))));
   font-weight: 900;
@@ -298,9 +305,14 @@
 }
 .entry-read {
   color: var(--entry-ink-2);
-  font-family: var(--entry-serif);
+  font-family: var(--sf-serif);
   font-size: var(--text-md);
   font-style: italic;
+}
+/* (what it is called in Chinese: never leaning, and not in the headword's weight) */
+.entry-read[lang] {
+  font-family: var(--font-text);
+  font-style: normal;
 }
 .entry-def {
   margin-top: var(--space-1);
@@ -352,18 +364,19 @@
   text-align: center;
 }
 .wordline strong {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  /* (printed, wherever it is: a serif looks smaller than the site's own face at the same size) */
+  font-family: var(--sf-serif);
+  font-size: calc(var(--text-2xl) * 1.15);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
   overflow-wrap: anywhere;
 }
 .wordline.is-long strong {
-  font-size: var(--text-xl);
+  font-size: calc(var(--text-xl) * 1.15);
 }
 .wordline.is-xlong strong {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) * 1.15);
 }
 .wordline span {
   color: var(--color-text-2);
@@ -395,7 +408,7 @@
   border-bottom: 3px double var(--dict-edge-line);
 }
 .part-word strong {
-  font-family: "Iowan Old Style", "Palatino Linotype", "Georgia", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  font-family: var(--sf-serif);
   font-size: calc(var(--dw) * 0.108);
   font-weight: 900;
   line-height: 1.2;

@@ -11,6 +11,7 @@ import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
+import { track } from "../lib/track";
 import { savedName, saveName } from "../online/config";
 import { go } from "../router";
 import { CURRENCIES } from "../tools/money";
@@ -32,7 +33,8 @@ import type { Person } from "./shape";
 import { newId, useSaved } from "./store";
 import { listed, openLedger, record } from "./syncing";
 import { turn } from "./turns";
-import { NAME_IDEAS, say } from "./words";
+import { nameIdeas } from "./season";
+import { say } from "./words";
 import { WorldPicture, WorldStrip } from "./World";
 import { worldFor } from "./worldname";
 import type { World } from "./worlds";
@@ -122,6 +124,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
     const mine = newId();
     const people = everyoneElse.map((o) => ({ ...o, id: newId() }));
     const ledger = startLedger(newId(), name, currency, [{ id: mine, name: me }, ...people.map(({ id, name: n }) => ({ id, name: n }))]);
+    track(saved.held.length ? "again" : "start", "split");
     // (it is held on this phone from here on, and made on the server as soon as that can be reached)
     openLedger(ledger, mine);
     // (nobody signed in, and no name on this phone yet: this is it, and neither the next ledger nor a game asks again)
@@ -162,7 +165,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           </label>
           {/* a name in one tap, its world with it: nothing to type */}
           <div className="split-ideas" role="group" aria-label={say(lang, "nameIdeas")}>
-            {NAME_IDEAS[lang].map((idea) => (
+            {nameIdeas(lang).map((idea) => (
               <Pill key={idea} kind="toggle" tone={name === idea ? "tool" : "neutral"} selected={name === idea} onToggle={() => setName(idea)}>
                 {idea}
               </Pill>

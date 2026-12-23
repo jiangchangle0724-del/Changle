@@ -5,7 +5,9 @@
 import { anyGl, canCoach } from "../coach/index";
 import { Show } from "./show";
 import { unpackEnv } from "./light";
+import { TRACKSUIT } from "./outfits";
 import { unpack } from "./pack";
+import { Wardrobe } from "./wardrobe";
 
 async function open(reduced: boolean): Promise<Show | null> {
   if (!canCoach()) return null;
@@ -15,8 +17,9 @@ async function open(reduced: boolean): Promise<Show | null> {
     return new Uint8Array(await res.arrayBuffer());
   };
   // (without its light, the stage works it out for itself)
-  const [dancer, env] = await Promise.all([file("/party/dancer.gz?v=__DANCER__"), file("/party/env.gz?v=__ENV__").then(unpackEnv).catch(() => null)]);
-  const show = new Show(unpack(dancer), reduced, env);
+  const wardrobe = new Wardrobe();
+  const [dancer, env] = await Promise.all([file("/party/dancer.gz?v=__DANCER__"), file("/party/env.gz?v=__ENV__").then(unpackEnv).catch(() => null), wardrobe.suit(TRACKSUIT.suit)]);
+  const show = new Show(unpack(dancer), wardrobe, reduced, env);
   // (three asks for each shader's errors on first use, which waits for the graphics chip: not on people's phones)
   show.world.renderer.debug.checkShaderErrors = !/(^|\.)changle\.ca$/.test(location.hostname);
   show.patient = show.stickers.atOnce = anyGl();

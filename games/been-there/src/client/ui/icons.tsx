@@ -71,6 +71,13 @@ export const ChevronIcon = ({ size, up }: P & { up?: boolean }) => (
     <path d={up ? "M6 14.5l6-6 6 6" : "M6 9.5l6 6 6-6"} stroke-width="2.4" />
   </Icon>
 );
+/** The way back to changle.ca's front page (lucide's house, as at the top left of every game and tool there). */
+export const HouseIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+    <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Icon>
+);
 export const CloseIcon = (p: P) => (
   <Icon {...p}>
     <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-width="2.4" />

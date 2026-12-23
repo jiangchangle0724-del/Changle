@@ -57,6 +57,12 @@
  *   npx tsx scripts/split_check.ts own      nobody signed in: a ledger started, shared, locked by its owner; everything
  *                                           the phone kept wiped (as Safari does after a week away) and back again,
  *                                           a friend's phone too; signed in at last, all of it the account's
+ *   npx tsx scripts/split_check.ts monthly  每月的账 (smart.ts, monthlyDue): last month's rent asked for on its day, taken to
+ *                                           记一笔 as it was and saved, the next one asked for, left for this month; at 320
+ *                                           in English; axe
+ *   npx tsx scripts/split_check.ts count    what is counted of all this (lib/track.ts): a ledger started, another, a
+ *                                           friend's phone in it for the first time, who they are, all square; once each,
+ *                                           and nothing about whose
  *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
  *                                           recorded from there and taken back, several at once, 改一改, another
  *                                           currency, shut in one step, Enter on a phone and on a computer, and over
@@ -112,7 +118,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5027,6 +5033,15 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
   ok(true, "撤销 on the toast takes it back");
 
+  // a name by itself is who paid, in one line too
+  await way.click();
+  await field.fill("晚饭 186 阿甲");
+  ok((await rows()).join().startsWith("晚饭 阿甲付 · 3 人平分"), `a name right after the sum: ${(await rows()).join()}`);
+  await field.fill("打车 24 我");
+  ok((await rows()).join().startsWith("打车 你付"), `我, and nothing more: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
@@ -5197,6 +5212,121 @@ async function sayingIt() {
   found = await tidy(pe);
   ok(!found.length, `in English: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
   await e.close();
+}
+
+// ---------- monthly: 每月的账 ----------
+/** 每月的账 (2026-12-22): the rent and the internet of a month ago, said as they are due again, one after the other, and what is done with each. */
+async function monthing() {
+  if (!local) {
+    console.log("monthly: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const today = localDay(Date.now());
+  // (a month back: the same date, or the last of a shorter month; either way its next one has come today at the latest)
+  const [y, m, d] = today.split("-").map(Number);
+  const back = new Date(Date.UTC(y, m - 2, Math.min(d, new Date(Date.UTC(y, m - 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+  const [, bm, bd] = back.split("-").map(Number);
+  for (const [lang, width, height] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const a = await phone(width, height, "zh");
+    const pa = await open(a, true);
+    await start(pa, "合租", ["阿甲", "阿乙"]);
+    if (lang === "en") {
+      await pa.evaluate(() => {
+        const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+        localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+      });
+      await pa.reload();
+    }
+    const line = pa.locator(".split-settle-nudge");
+    const asked = async () => (await line.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    await pa.locator(".split-dock-way").nth(1).click();
+    await pa.locator("dialog[open] textarea").fill(`${bm}月${bd}日 ${bm}月房租 1800 阿甲付的\n${bm}月${bd}日 网费 85 我付的\n${bm}月${bd}日 火锅 90 我付的`);
+    await pa.locator("dialog[open] .ui-sheet-footer .ui-button-primary").click();
+    await closed(pa);
+    const now = `${m}月房租`;
+    await line.waitFor();
+    ok((await line.count()) === 1 && (await asked())[0].startsWith(`${say(lang, "monthlyDue", { name: now })} ${say(lang, "monthlyLast", { day: dayLabel(back, today, lang), amount: "$1,800.00" })}`), `${lang}, a month on: ${(await asked()).join(" | ")}`);
+    await pa.waitForTimeout(500);
+    await pa.screenshot({ path: join(out, `monthly-${lang}-${width}x${height}.png`) });
+    const found = (await new AxeBuilder({ page: pa }).include(".split-settle-nudge").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    const box = (await line.boundingBox())!;
+    ok(box.x >= 0 && box.x + box.width <= width && box.height <= 100, `it stands on the phone in ${Math.round(box.height)} px`);
+    await line.getByRole("button", { name: W.monthlyAdd[lang], exact: true }).click();
+    await pa.locator(".split-keys").waitFor();
+    const fields = await pa.locator(".split-fields .split-field strong").allInnerTexts();
+    ok((await amountShown(pa)) === "$1,800.00" && fields[0] === "阿甲" && fields.some((f) => f.includes(now)), `into 记一笔 as it was, under this month's name: ${await amountShown(pa)}, ${fields.join(" / ")}`);
+    await pa.getByRole("button", { name: W.done[lang], exact: true }).click();
+    await pa.locator("#split-list .split-row", { hasText: now }).waitFor();
+    const kept = (await keptBy(pa)).held[0].server.entries as { note: string; date?: string; amount: number }[];
+    const waiting = (await keptBy(pa)).held[0].waiting as { change?: { expense?: { note: string; date?: string } } }[];
+    const saved = [...kept, ...waiting.map((w) => w.change?.expense)].filter((e) => e?.note === now);
+    ok(saved.length === 1 && saved[0]!.date === today, `saved on the day it was due (${saved.map((e) => e!.date).join()})`);
+    ok((await asked()).length === 1 && (await asked())[0].startsWith(`${say(lang, "monthlyDue", { name: "网费" })} ${say(lang, "monthlyLast", { day: dayLabel(back, today, lang), amount: "$85.00" })}`), `then the next one: ${(await asked()).join(" | ")}`);
+    await line.getByRole("button", { name: W.close[lang], exact: true }).click();
+    ok(!(await line.count()), "left for this month: gone, and nothing asks for the hotpot");
+    await pa.reload();
+    await pa.locator("#split-list .split-row").first().waitFor();
+    ok(!(await line.count()), "and it stays away on this phone");
+    await a.close();
+  }
+}
+
+// ---------- count: how far people get ----------
+/** Steve's back office counts how far people get in 两清 (2026-12-23): made, opened by a friend, in, all square. Totals only: what is sent says the step and the tool, never a ledger, a name or a phone. */
+async function counting() {
+  if (!local) {
+    console.log("count: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const sent: string[] = [];
+  /** a phone that doesn't say a script drives it (one that does isn't counted), whose counts end here */
+  const counted = async () => {
+    const c = await phone(390, 664, "zh");
+    await c.addInitScript({ content: `Object.defineProperty(navigator, "webdriver", { get: () => false });` });
+    await c.route("**/api/ev", (route) => {
+      const said = route.request().postDataJSON() as Record<string, string>;
+      if (said.e !== "visit") sent.push(`${said.e} ${said.i} ${said.m}`);
+      ok(Object.keys(said).sort().join() === "e,i,m,s" && Object.values(said).every((v) => /^[a-z-]{1,16}$/.test(v)), `counted: ${JSON.stringify(said)}, nothing else`);
+      return route.fulfill({ status: 204 });
+    });
+    return c;
+  };
+  const a = await counted();
+  const pa = await open(a, true);
+  await start(pa, "数一数", ["阿甲"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  ok(sent.splice(0).join() === "start split -", "a first ledger: made");
+  await spend(pa, "90");
+  const { server, key } = (await keptBy(pa)).held[0];
+  const link = `${base}/split/${server.id}#k=${key}`;
+  await pa.goto(`${base}/split`);
+  await start(pa, "又一本", ["阿乙"]);
+  ok(sent.splice(0).join() === "again split -", "a second one on the same phone: again");
+  // a friend, on a phone of their own
+  const b = await counted();
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("button", { name: re("阿甲") }).first().waitFor();
+  ok(sent.splice(0).join() === "open split net", "a friend taps the link: opened");
+  await pb.reload();
+  await pb.getByRole("button", { name: re("阿甲") }).first().click();
+  await button(pb, "addExpense").waitFor();
+  ok(sent.splice(0).join() === "fill split net", "says which one they are: in (and the page opened again counts nothing)");
+  await pb.goto(link);
+  await button(pb, "addExpense").waitFor();
+  ok(!sent.splice(0).length, "the link tapped once more: nothing, they are in");
+  // the last transfer marked: all square
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-rows").first().locator(".split-row", { hasNotText: t("paid") }).first().click();
+  await marking(pb).click();
+  await closed(pb);
+  await pb.locator(".split-square").waitFor();
+  await pb.waitForTimeout(600);
+  ok(sent.splice(0).join() === "set split -", "the last one paid: all square");
+  await a.close();
+  await b.close();
 }
 
 // ---------- moment: 两清时刻 ----------
@@ -8329,6 +8459,8 @@ if (what === "all" || what === "payers") await upToAFinger(paying2);
 if (what === "all" || what === "items") await upToAFinger(itemizing);
 if (what === "all" || what === "sentence") await upToAFinger(sentencing);
 if (what === "all" || what === "say") await upToAFinger(sayingIt);
+if (what === "all" || what === "monthly") await upToAFinger(monthing);
+if (what === "all" || what === "count") await counting();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "next") await upToAFinger(nexting);

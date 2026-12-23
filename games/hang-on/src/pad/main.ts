@@ -558,6 +558,8 @@ function coachFrame(dt: number): void {
 /** 菜单（左上角）：别的人还在玩，这部手机只是打开一张纸。 */
 let menuSheet: Sheet | null = null;
 const playing = (): boolean => !!link && entered && (room?.phase === 'playing' || room?.phase === 'countdown');
+/** 这一局能不能自己回检查点（和 world.ts 的 canBack 一样）：场地类玩法没有检查点，坐不住摔了就出局。 */
+const canBack = (): boolean => room?.phase === 'playing' && !status?.out && ['climb', 'team', 'race'].includes(status?.mode ?? 'climb');
 function openMenu(): void {
   if (menuSheet || !playing()) return;
   emotes.close();
@@ -566,6 +568,7 @@ function openMenu(): void {
     stopped: () => false,
     touch: true,
     onClose: () => (menuSheet = null),
+    ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => (backFrames = 12) } } : {}),
     lobby: () => send({ do: 'lobby' }),
     teach: () => {
       teachAgain();
@@ -625,6 +628,8 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 /** 道具、召唤要连发几帧，不可靠通道丢一两条也送得到；主机 1 秒内只算一次。 */
 let itemFrames = 0;
 let actFrames = 0;
+/** 回检查点（菜单里的键）：连发几帧，保证送到主机。 */
+let backFrames = 0;
 const { aim, grab } = controls;
 
 /** 大厅里拖着场景：往手指那边伸手。手机局从自己的人在画面上的位置算，电视局从中间那个大的算。 */
@@ -668,14 +673,16 @@ function tick(now: number): void {
         buzz(20);
       }
       // 道具和召唤同时按：先发道具，召唤跟在后面
-      const act = itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
-      if (itemFrames > 0) itemFrames--;
+      const act = backFrames > 0 ? 'back' : itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
+      if (backFrames > 0) backFrames--;
+      else if (itemFrames > 0) itemFrames--;
       else if (actFrames > 0) actFrames--;
       link.send({ ax, ay, gl: grab.l || keys.has('KeyQ'), gr: grab.r || keys.has('KeyE'), act });
     }
   }
   showPlay();
   coachFrame(dt);
+  if (view) view.teaching = !!coach?.open;
 }
 requestAnimationFrame(tick);
 

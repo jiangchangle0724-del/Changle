@@ -260,6 +260,10 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
   const full = ledger.members.length >= MAX_MEMBERS;
   // (a locked ledger takes nobody new: whoever is in it can still say which one they are)
   const locked = ledger.locked !== undefined;
+  const mine = (id: string) => {
+    iAm(ledger.id, id);
+    track("fill", "split", "net");
+  };
   return (
     <div className="split-who">
       {/* (the ledger's little world: what you are being let into) */}
@@ -273,7 +277,7 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
       <ul className="split-people">
         {ledger.members.map((m) => (
           <li key={m.id}>
-            <button type="button" className="split-person" onClick={() => iAm(ledger.id, m.id)}>
+            <button type="button" className="split-person" onClick={() => mine(m.id)}>
               <Face name={m.name} ledger={ledger} id={m.id} />
               <span className="split-person-name">{m.name}</span>
               <ChevronRight aria-hidden="true" />
@@ -289,7 +293,7 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
           if (!fresh || taken || full || locked) return;
           const member = newId();
           // (refused only when another phone took the name or the last place a moment ago: the note under the field says which)
-          if (record(ledger.id, { do: "member", member: { id: member, name: fresh } })) iAm(ledger.id, member);
+          if (record(ledger.id, { do: "member", member: { id: member, name: fresh } })) mine(member);
         }}
       >
         <label htmlFor="split-add-me" className="field-label">

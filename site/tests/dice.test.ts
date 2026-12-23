@@ -438,6 +438,7 @@ test("tipped, the glass is drunk; standing, not a drop is lost", () => {
 
   /* and on their screens */
   const t = new Table();
+  t.whole = true;
   let now = 1000;
   t.frame(now);
   t.go("drink");
@@ -452,7 +453,7 @@ test("tipped, the glass is drunk; standing, not a drop is lost", () => {
   ok(L.level === 0.6 && L.drinking === "wait", "nothing moves before they do");
   t.follow(50, 70, now);
   run(900);
-  ok(Math.abs(L.level - 0.3) < 0.02 && Math.abs(Math.atan2(-L.up.x, L.up.y) * (180 / Math.PI) - 70) < 6 && L.drinking === "tip", `half way, and held the same (${L.level.toFixed(2)})`);
+  ok(Math.abs(L.level - 0.3) < 0.02 && L.turn * (180 / Math.PI) > 66 && L.turn * (180 / Math.PI) < 84 && L.drinking === "tip", `half way, and tipped as they tip it, or as far as it takes (${L.level.toFixed(2)}, ${(L.turn * (180 / Math.PI)).toFixed(0)}°)`);
   t.follow(100, 90, now);
   run(1500);
   ok(L.level === 0 && L.drinking === "done" && t.happenings().filter((n) => n.kind === "drunk").length === 1, "and done with them");
@@ -502,6 +503,7 @@ test("empty, the glass is put down the way a hand does it", () => {
 
   /* in somebody else's: down it goes, no faster than a hand would, and not past it */
   const theirs = new Table();
+  theirs.whole = true;
   now = 1000;
   theirs.frame(now);
   theirs.go("drink");
@@ -511,9 +513,10 @@ test("empty, the glass is put down the way a hand does it", () => {
     L = theirs.frame((now += 16));
     if (L.drinking === "done") break;
   }
-  const from = Math.abs(roll(L));
+  const turn = (x: typeof L) => x.turn * (180 / Math.PI);
+  const from = Math.abs(turn(L));
   const way: number[] = [];
-  for (let k = 0; k < 1500; k += 16) way.push(roll((L = theirs.frame((now += 16)))));
+  for (let k = 0; k < 1500; k += 16) way.push(turn((L = theirs.frame((now += 16)))));
   const steps = way.map((a, i) => Math.abs(a - (way[i - 1] ?? a)));
   const took = way.findIndex((a) => Math.abs(a) < from * 0.1) * 16;
   ok(L.drinking === "done" && from > 80 && took > 300 && took < 900, `from ${from.toFixed(0)}° it is down in ${took} ms`);
@@ -564,7 +567,10 @@ test("somebody else's glass is tipped in front of everyone, its beer level", () 
   const half = seen(16 / 9, 0.8, 0.4, down, (ms) => (ms > 4600 ? 0 : Math.min(80, Math.max(0, ms - 900) / 8)));
   ok(Math.abs(half[half.length - 1].level - 0.4) < 1e-6 && Math.abs(half[half.length - 1].turn) < 1, "half of it, and it is set down with the rest");
   for (const [what, more] of [["with reduced motion", (t: Table) => (t.still = true)], ["as a photograph", (t: Table) => (t.whole = false)]] as const)
-    ok(seen(0.46, 0.76, 0, down, (ms) => Math.min(96, ms / 8), more).every((x) => x.seen === 0 && x.size === 1), `${what} the screen stays the glass`);
+    {
+      const a = seen(0.46, 0.76, 0, down, (ms) => Math.min(96, ms / 8), more);
+      ok(a.every((x) => x.seen === 0 && x.size === 1 && x.off < 0.01 && x.roll === 0) && a[a.length - 1].level === 0, `${what} the screen stays the glass, and it goes down level`);
+    }
 });
 
 test("held in a hand it draws no more than it has to, and wakes when it is picked up", () => {
