@@ -56,8 +56,9 @@ jobs:
 
   touch:
     needs: build
-    # (the Intel ones: every chat waits for the few newer Macs, and on a busy day GitHub gives up on a job there)
-    runs-on: macos-15-intel
+    # (not an Intel one, though those are free sooner: with no graphics chip a page like ours takes minutes to draw.
+    # On a busy day GitHub gives up on a job for these after an hour: put the label on again)
+    runs-on: macos-latest
     timeout-minutes: 30
     defaults:
       run:

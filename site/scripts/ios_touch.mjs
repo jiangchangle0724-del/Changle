@@ -16,6 +16,7 @@
  *   hand.seen(css, ms)    hand.until(code, ms)    hand.js(code)    hand.wait(ms)
  *   hand.shot(name)    hand.film(name) -> stop()    hand.check(isIt, "what it means")
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
+ *   hand.fps(ms)       pictures a second over this long
  *   hand.errors()      every error the page has had since it opened
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -47,6 +48,10 @@ const ear = () => {
   addEventListener("unhandledrejection", (e) => keep(e.reason));
   const real = console.error;
   console.error = (...x) => (keep(x.join(" ")), real(...x));
+  let frames = 0;
+  const frame = () => (frames++, requestAnimationFrame(frame));
+  requestAnimationFrame(frame);
+  window.touchFrames = () => frames;
   const ears = [];
   window.touchHeard = {
     now: () =>
@@ -86,7 +91,7 @@ for (let k = 0; k < 60 && !(await fetch(`${BASE}/touch-setup.html`).then((r) => 
 
 /* ---------------------------------------------------------------- an iPhone, and Safari's own driver */
 
-const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 300_000 });
 
 function newestIPhone() {
   const found = [];
@@ -119,18 +124,20 @@ async function iphone() {
 
   const DRIVER = 4723;
   const driver = spawn("safaridriver", ["-p", String(DRIVER), "--diagnose"], { stdio: "inherit" });
-  const wd = async (method, path, body) => {
-    const res = await fetch(`http://localhost:${DRIVER}${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  // (a page that draws slowly keeps the driver waiting: a minute is enough for anything here, but for the first session)
+  const wd = async (method, path, body, most = 60_000) => {
+    const res = await fetch(`http://localhost:${DRIVER}${path}`, { signal: AbortSignal.timeout(most), method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const { value } = await res.json();
     if (!res.ok) throw new Error(`${value?.error}: ${value?.message}`);
     return value;
   };
   for (let k = 0; k < 60 && !(await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false)); k++) await wait(1000);
-  const want = { browserName: "Safari", platformName: "iOS", "safari:useSimulator": true };
+  // (eager: go on when the page is there, not when its last picture is)
+  const want = { browserName: "Safari", platformName: "iOS", pageLoadStrategy: "eager", "safari:useSimulator": true };
   let session;
   for (const caps of [{ ...want, "safari:deviceUDID": d.udid }, want, { ...want, "safari:deviceUDID": d.udid }]) {
     try {
-      session = await wd("POST", "/session", { capabilities: { alwaysMatch: caps } });
+      session = await wd("POST", "/session", { capabilities: { alwaysMatch: caps } }, 180_000);
       break;
     } catch (e) {
       say("no session:", e.message);
@@ -205,6 +212,8 @@ async function standIn() {
 
 /* ---------------------------------------------------------------- the hand */
 
+// whatever hangs, what was found so far is still told (the job itself is cut off after half an hour, without a word)
+setTimeout(() => (say("out of time"), process.exit(1)), 22 * 60_000).unref();
 let bad = 0;
 const check = (isIt, what) => {
   say(isIt ? "ok  " : "FAIL", what);
@@ -240,6 +249,11 @@ try {
       async until(code, ms = 10000) {
         for (const end = Date.now() + ms; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
+      },
+      async fps(ms = 1500) {
+        const [n, t] = [await phone.js("window.touchFrames()"), Date.now()];
+        await wait(ms);
+        return Math.round(((await phone.js("window.touchFrames()")) - n) / ((Date.now() - t) / 1000));
       },
       async loud(ms = 1500) {
         let most = 0;

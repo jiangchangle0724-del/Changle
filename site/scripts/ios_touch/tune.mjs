@@ -14,6 +14,7 @@ export default async (h) => {
   await h.js("window.touchAlive = 1");
   await h.wait(1500);
   await h.shot("1-shelf");
+  h.say("the shelf at rest:", await h.fps(), "fps");
 
   // how many, and then who: a sheet that gives way to another
   await h.tap(".shf-crowd");
@@ -23,7 +24,7 @@ export default async (h) => {
   await h.wait(400);
   await h.shot("2-how-many");
   await h.tap(".wh-foot button", 0);
-  h.check(await h.until("document.querySelectorAll('.who-seat').length === 4"), "names: the site's own sheet, four at its table");
+  h.check(await h.until("document.querySelectorAll('.wr-seat:not(.is-gone)').length === 4"), "names: the site's own sheet, four at its table");
   await h.wait(900);
   await h.shot("3-names");
   await h.tap(".who-done");
@@ -39,6 +40,7 @@ export default async (h) => {
     loud.push(await h.loud(1800));
     h.check(loud.at(-1) > 0.002, `song ${n}: and it can be heard (${loud.at(-1)})`);
     if (n === 1) await h.shot("4-playing");
+    if (n === 1) h.say("a song on:", await h.fps(), "fps");
     if (n === 2) {
       await h.drag(".tt-disc", [[-60, 40], [-90, 90], [-60, 120], [0, 130]], 700);
       await h.wait(900);
