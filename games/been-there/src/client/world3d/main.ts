@@ -1400,6 +1400,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         head: +tr.heading.toFixed(2),
         // (where it stands on the board, the table unturned)
         pos: [+tr.pos.x.toFixed(2), +tr.pos.z.toFixed(2)],
+        size: +tr.size.toFixed(3),
         at: [
           Math.round(tr.root.position.x),
           Math.round(tr.root.position.y),
