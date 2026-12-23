@@ -223,9 +223,7 @@ def t_superlatives(t):
     shot(t.screens, "sup-01-vote")
     ok(t.tv.locator(".aw-sign-main").count() == 1 and t.tv.locator(".aw-star").count() == 3, "superlatives: the award on its sign, the three players on the stage")
     ok(t.watcher.locator(".aw-star").count() == 3, "superlatives: the watcher isn't one of the nominees")
-    # the TV has the sound, so the host's voice is its own: the title on the sign, read to the room
-    ok(until(lambda: len(P.host_said(t.tv)) == 2, 12000) and P.host_said(t.tv)[1] == P.sup_title(t.tv), f"superlatives: the TV reads the title out {P.host_said(t.tv)}")
-    ok(all(P.host_said(g) == [] for g in t.players + [t.watcher]), "superlatives: ...and no phone does")
+    first = P.sup_title(t.tv)
     players = t.players
     pick = lambda g, name: g.locator(".aw-star", has_text=name).click()
     foot = lambda g, label: g.locator(".aw-foot .btn", has_text=re.compile(label))
@@ -254,6 +252,9 @@ def t_superlatives(t):
     ok(view(t.tv)["phase"] == "vote", "superlatives: still voting (a machine this busy can let the clock run out)")
     pick(players[2], NAMES[0])
     ok(t.wait_phase("open"), "superlatives: all in: the envelope")
+    # the TV has the sound, so the host's voice is its own: the title on the sign, read to the room (looked up now: the vote has a clock)
+    ok(first in P.host_said(t.tv)[:2], f"superlatives: the TV has read the title out {P.host_said(t.tv)}")
+    ok(all(P.host_said(g) == [] for g in t.players + [t.watcher]), "superlatives: ...and no phone has")
     ok(all(not view(s)["winners"] for s in t.screens), "superlatives: no screen is told who won before the card is out")
     opener = P.by_pid(players, view(t.host)["opener"])
     ok(until(lambda: opener._name in t.tv.locator(".tvs-host").inner_text(), 3000), "superlatives: the screen says who presents it")
