@@ -1028,6 +1028,8 @@ html[data-turned="cw"] .ui-game-menu {
   margin: 0 0 var(--space-2);
 }
 .lb-film :is(canvas, video):not([hidden]) {
+  /* (one on the other) */
+  grid-area: 1 / 1;
   display: block;
   width: 100%;
   height: 100%;

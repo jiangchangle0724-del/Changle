@@ -98,9 +98,9 @@ def seat_table(browser, names, lang="zh"):
     host = phone(browser, names[0], lang)
     host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(400)
-    # (the bar's 入座: a name, and a table of your own)
-    host.locator(".dock-join").click()
+    # (the bar's 入座, a table of your own; the phone's own name goes with it, so it's there before the sheet looks for one)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
+    host.locator(".dock-join").click()
     host.wait_for_timeout(400)
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
@@ -2114,6 +2114,29 @@ def t_limbo_single(browser):
     pg.context.close()
 
 
+def t_limbo_upright(browser):
+    """A phone laid on its side turns the page back, so the game stays the way the player's body is; one that only says it is turned doesn't."""
+    pg = phone(browser, "upright", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    cdp = pg.context.new_cdp_session(pg)
+
+    def lie(w, h, kind, angle):
+        cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": True, "screenOrientation": {"type": kind, "angle": angle}})
+        pg.wait_for_timeout(350)
+        return pg.evaluate("() => ({ turned: document.documentElement.dataset.turned ?? '', wide: Math.round(document.body.offsetWidth), wants: document.body.innerText.includes('横过来') })")
+
+    ok(lie(390, 844, "portraitPrimary", 0)["turned"] == "", "upright: as it is")
+    a, b = lie(844, 390, "landscapePrimary", 90), lie(844, 390, "landscapeSecondary", 270)
+    ok(a["turned"] == "ccw" and b["turned"] == "cw" and a["wide"] == b["wide"] == 390, f"on either side the page turns back against it, as narrow as before ({a['wide']}, {b['wide']})")
+    ok(not a["wants"], "and nobody is asked to turn the phone")
+    shot(pg, "lb-upright")
+    ok(lie(390, 844, "portraitPrimary", 90)["turned"] == "", "a screen that says 90 while it stands upright isn't turned")
+    ok(lie(844, 390, "landscapePrimary", 90)["turned"] == "ccw" and lie(390, 844, "portraitPrimary", 0)["turned"] == "", "and stood up again, it's as it was")
+    ok(not pg._errs, f"no page errors {pg._errs[:2]}")
+    pg.context.close()
+
+
 def t_limbo_handsfree(browser):
     # a phone that can tell which way it faces needs no tapping: read it, turn it round onto the chest, and it counts in
     pg = phone(browser, "handsfree", players=PLAYERS[:2])
@@ -3322,7 +3345,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_own, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

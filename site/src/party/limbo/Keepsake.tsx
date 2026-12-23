@@ -272,9 +272,11 @@ function PosterFoot({ send, zh }: { send: Send; zh: boolean }) {
 function FilmView({ film, zh, on, screen, onAgain, onPoster }: { film: Film; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [quiet, setQuiet] = useState(false);
+  const [blank, setBlank] = useState(false);
   const made = typeof film === "object" ? film : null;
   const none = film === "failed" || film === "never";
   const still = reduced();
+  useEffect(() => setBlank(false), [made]);
   // it plays while it can be seen, with its sound if the browser lets it start that way (an iPhone wants a tap for the sound)
   useEffect(() => {
     const v = video.current;
@@ -318,12 +320,13 @@ function FilmView({ film, zh, on, screen, onAgain, onPoster }: { film: Film; zh:
         </div>
       )}
       <div className={`lb-film ${made ? "is-made" : ""}`} hidden={none}>
-        {/* (always here: the film is drawn on it) */}
-        <canvas ref={screen} hidden={!!made || still} aria-hidden="true" />
+        {/* (always here: the film is drawn on it, and its last picture stays under the film itself, which on an iPhone takes
+            a moment to show one, or a tap, and in a browser that won't play it never does) */}
+        <canvas ref={screen} hidden={!film || (still && !made)} aria-hidden="true" />
         {!made && (still || !film) && <Clapperboard className="lb-film-soon" size={44} aria-hidden="true" />}
-        {made && (
+        {made && !blank && (
           <>
-            <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} aria-label={zh ? "这一局的精彩回放" : "The best of this game"} />
+            <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} onError={() => setBlank(true)} aria-label={zh ? "这一局的精彩回放" : "The best of this game"} />
             {!still && (
               <button
                 type="button"
