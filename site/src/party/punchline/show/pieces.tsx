@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import type { T } from "../../../i18n";
 import { ART } from "../../../lib/art";
 import { prop } from "../../../ui/props";
 import type { PunchView } from "../../../shared/protocol";
 import type { Tally } from "./hands";
+import { bitsOf, soft, wordsOf } from "./words";
 
 /** Someone in the show: what they are called, their face, and the color they have all night. */
 export type Who = (pid: string) => { name: string; face: (size: number) => ReactNode; color: string };
@@ -32,6 +33,8 @@ export type StageProps = {
 
 /** The show's own pictures (public/art/v1/show, drawn by scripts/art/show.py). */
 export const pic = (name: string) => `${ART}/show/${name}.webp`;
+
+const HAN = /[\u3000-\u9fff\uff00-\uffef]/;
 
 export const SIDES = ["var(--pn-a)", "var(--pn-b)"];
 export const ROWS = ["var(--pn-a)", "var(--pn-b)", "var(--gel-amber)", "var(--gel-mint)", "var(--gel-coral)", "var(--gel-periwinkle)", "var(--gel-aqua)", "var(--gel-lemon)"];
@@ -70,9 +73,7 @@ export function Bubble({ t, lang, ref, at, children }: { t: T; lang: Lang; ref?:
   const other = lang === "zh" ? t.en : t.zh;
   return (
     <div className="pn-bubble" ref={ref}>
-      <strong className="pn-ask" lang={lang === "zh" ? "zh-CN" : "en"}>
-        {main}
-      </strong>
+      <Line className="pn-ask" text={main} />
       <span className="pn-ask-under">
         {at && <b className="tabular">{at}</b>}
         {other !== main && (
@@ -86,22 +87,38 @@ export function Bubble({ t, lang, ref, at, children }: { t: T; lang: Lang; ref?:
   );
 }
 
-const HAN = /[\u3000-\u9fff\uff00-\uffef]/;
-/** The words of an answer one by one (each character of the Chinese), for the timeline to let out as they are read. */
+/** The words of an answer one by one (each character of the Chinese), for the timeline to let out as they are read. A line ends between words only. */
 export function Letters({ text }: { text: string }) {
-  // (an opening mark goes with what it opens, a closing one with what it closes: neither is left at the end or the start of a line)
-  const bits = text.match(/[「『（《“‘]*[\u3005-\u9fff\uff00-\uffef][，。！？、：；」』）》”’…~～]*|[^\s\u3005-\u9fff\uff00-\uffef]+\s*|\s+/g) ?? [text];
   return (
     <>
       <span className="pn-sr">{text}</span>
       <span aria-hidden="true">
-        {bits.map((b, i) => (
-          <span key={i} className={`pn-bit ${HAN.test(b[0]) ? "" : "is-word"}`}>
-            {b}
-          </span>
-        ))}
+        {wordsOf(text).map((word, i) => {
+          const bits = bitsOf(word).map((b, k) => (
+            <span key={k} className={`pn-bit ${HAN.test(b[0]) ? "" : "is-word"}`}>
+              {b}
+            </span>
+          ));
+          return bits.length > 1 ? (
+            <span key={i} className="pn-whole">
+              {bits}
+            </span>
+          ) : (
+            <Fragment key={i}>{bits}</Fragment>
+          );
+        })}
       </span>
     </>
+  );
+}
+
+/** Words that may take more than a line, each line ending between words. It stays one piece of text, so the owner can change it (lib/copyPatch.ts). */
+export function Line({ as: Tag = "strong", text, className = "", ...rest }: { as?: "strong" | "p" | "span"; text: string } & Omit<HTMLAttributes<HTMLElement>, "children">) {
+  const marked = soft(text);
+  return (
+    <Tag className={marked === text ? className : `${className} pn-soft`} lang={HAN.test(text) ? "zh-CN" : "en"} {...rest}>
+      {marked}
+    </Tag>
   );
 }
 

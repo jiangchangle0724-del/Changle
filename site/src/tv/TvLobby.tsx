@@ -19,9 +19,10 @@ import { JoinForm } from "./JoinForm";
 import { NeonSign } from "./NeonSign";
 import { siteHost, useQr, Wordmark } from "./parts";
 import { hasTvView, loadTvView } from "./views";
+import { useOutside, windowLine } from "./weather";
 import "./tv-lobby.css";
 
-type Line = { text: string; step?: number; /** what makes it another line, when the words change under it */ key?: string };
+type Line = { text: string; step?: number; source?: string; /** what makes it another line, when the words change under it */ key?: string };
 /** How long a line stays under the table. */
 const LINE_MS = 3600;
 
@@ -127,9 +128,10 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   const eve = useEvening();
   const until = eve ? [{ text: eve.line, key: "eve" }] : [];
   const note = noteOf(game.id, zh);
+  const view = windowLine(useOutside(), zh);
   // under the table, one line at a time, as subtitles: who wants it, how it is played, whose turn it is to do what
   const lines: Line[] = nobody
-    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }, ...until]
+    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }, ...until, ...(view ? [view] : [])]
     : [
         ...(wishes.length ? [{ text: zh ? `${some.join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${some.join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one` }] : []),
         ...until,
@@ -140,10 +142,12 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         ...awards.map((a) => ({ text: `${a.title[lang]}${zh ? "：" : ": "}${a.who.slice(0, 3).map((p) => p.name).join(zh ? "、" : ", ")}${zh ? "，" : ", "}${zh ? a.line.zh : a.line.en.toLowerCase()}` })),
         { text: zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" },
         { text: zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone" },
+        ...(view ? [view] : []),
       ];
   // two lines, then the screen's own ask for as long, then the next two (on clocks of their own, the ask always hid the
-  // same ones); a screen that has just been opened asks first
-  const key = `${game.id}${still}${nobody}`;
+  // same ones); a screen that has just been opened asks first. A new game on the table starts over with what it is;
+  // while the table goes round by itself they just go on
+  const key = nobody ? "nobody" : `${game.id}${still}`;
   const opened = useRef(key);
   if (key !== opened.current) opened.current = "";
   const ticks = useTicks(LINE_MS, key);
@@ -188,9 +192,12 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         ask
       ) : (
         <footer className="tv-cue">
-          {!nobody && <Status need={need} zh={zh} />}
+          {!nobody && !line.source && <Status need={need} zh={zh} />}
           {line.step ? <i className="tabular">{line.step}</i> : null}
-          <span key={line.key ?? line.text} className="tabular">{line.text}</span>
+          <span key={line.key ?? line.text} className="tabular">
+            {line.text}
+            {line.source && <small>{line.source}</small>}
+          </span>
         </footer>
       )}
     </div>

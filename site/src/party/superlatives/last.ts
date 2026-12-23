@@ -50,19 +50,20 @@ const seed = (s: string) => {
 
 /**
  * Everybody goes home with one title. Whoever won: the award most people gave them (the latest of
- * several). The others: the one who guessed the room best, the one who came closest, the loudest of the
+ * several), and not one somebody else they shared it with goes home as, if they have another. The others: the one who guessed the room best, the one who came closest, the loudest of the
  * house, the ones nobody voted for; the rest take a consolation each, no two alike.
  */
 export function lastTitles(s: NightSoFar): Record<string, LastTitle> {
   const out: Record<string, LastTitle> = {};
-  const rest: string[] = [];
-  for (const id of s.ids) {
-    const mine = s.awards[id] ?? [];
-    if (!mine.length) {
-      rest.push(id);
-      continue;
-    }
-    const best = mine.reduce((a, b) => ((b.n ?? 0) >= (a.n ?? 0) ? b : a));
+  const rest = s.ids.filter((id) => !s.awards[id]?.length);
+  // (whoever has only the one has nothing to choose from: they come first)
+  const won = s.ids.filter((id) => s.awards[id]?.length).sort((a, b) => s.awards[a].length - s.awards[b].length);
+  const taken = new Set<string>();
+  for (const id of won) {
+    const mine = s.awards[id];
+    const own = mine.filter((a) => !taken.has(a.zh));
+    const best = (own.length ? own : mine).reduce((a, b) => ((b.n ?? 0) >= (a.n ?? 0) ? b : a));
+    taken.add(best.zh);
     const why = mine.length > 1 ? t(`拿了 ${mine.length} 个奖`, `${mine.length} awards`) : best.n ? t(`${best.n} 票当选`, `${best.n} vote${best.n > 1 ? "s" : ""}`) : best.by ? t(`${best.by} 说的`, `Says ${best.by}`) : t("全场公认", "By popular demand");
     out[id] = { title: { zh: best.zh, en: best.en }, why, won: true };
   }

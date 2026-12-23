@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { decksFor, MIX_NAME, NOTES, type HeadsDeck } from "../../data/postit";
+import { Tick } from "../../lib/tick";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Shelf } from "./Shelf";
@@ -39,6 +40,7 @@ export function DeckSheet({ open, onClose, pick, onPick }: { open: boolean; onCl
         }}
       >
         {zh ? "就用这本" : "Use this one"}
+        <Tick />
       </Button>
     </Sheet>
   );
