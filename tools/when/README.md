@@ -329,7 +329,8 @@ to 开席, the site's home page.
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026, and every day in a
 gathering is after that. `src/engine/time.ts` has the offset once; nothing asks a phone's or the server's
 time-zone table (some still say UTC-8 in winter). A gathering where people meet is in Vancouver's time
-for whoever opens it: someone in Toronto asked to dinner here needs to know when it is here.
+for whoever opens it: someone in Toronto asked to dinner here needs to know when it is here. A phone on
+another clock (`offClock`) says so: "都是温哥华时间" over the grid, and by the time that's best or set.
 
 ### A call between places (跟外地的人视频)
 

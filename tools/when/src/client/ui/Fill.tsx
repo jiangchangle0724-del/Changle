@@ -187,6 +187,19 @@ export function Fill({
       {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: say.soon(state.deadline, Date.now()) }) : t("deadlineMeta", { when: say.moment(state.deadline) })}</span>}
     </p>
   );
+  /** whose days and hours these are: in a call, where a tap reads them by another place's clock, and to someone elsewhere asked to something here */
+  const whose = say.call ? (
+    <button type="button" class="whose" onClick={onClock}>
+      <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+      {t("whoseTime", { time: say.whose })}
+      <ChevronDown size={16} strokeWidth={2.6} aria-hidden="true" focusable="false" />
+    </button>
+  ) : say.marked ? (
+    <span class="whose">
+      <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+      {t("whoseTime", { time: say.whose })}
+    </span>
+  ) : null;
   const see =
     wide || g.proxy ? null : view.answered > 0 ? (
       <button type="button" class="see" onClick={onSee} aria-label={t("seeAll")}>
@@ -222,15 +235,14 @@ export function Fill({
                 .map((words, i) => (i ? [<b key="name">{g.proxy!.name}</b>, words] : words))
             : t("askWhen")}
         </h2>
-        {say.call && (
-          // whose days and hours these are; a tap reads them by another place's clock
-          <button type="button" class="whose" onClick={onClock}>
-            <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-            {t("whoseTime", { time: say.whose })}
-            <ChevronDown size={16} strokeWidth={2.6} aria-hidden="true" focusable="false" />
-          </button>
+        {tight ? (
+          <div class="ask-says">
+            {whose}
+            {meta}
+          </div>
+        ) : (
+          (whose ?? <p>{t("askHow")}</p>)
         )}
-        {tight ? meta : !say.call && <p>{t("askHow")}</p>}
         {g.me && !g.proxy ? <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} /> : tight && see}
       </div>
 

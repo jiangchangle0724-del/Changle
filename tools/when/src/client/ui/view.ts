@@ -1,6 +1,6 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, counted, everyoneIn, leftOf, parseSlot, partRange, partsOf, readerOf, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
+import { activityOf, atTime, best, counted, everyoneIn, leftOf, offClock, parseSlot, partRange, partsOf, readerOf, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
 import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -11,7 +11,7 @@ import { inReach } from "./Weather";
 export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number, zone: string) {
   const state = g.state!;
   const { days, grain, settled, hours } = state;
-  const say = readerOf(state, zone, lang);
+  const say = readerOf(state, zone, lang, offClock(days));
   const people = g.everyone;
   const over = (day: Day, part: Part) => slotOver(day, part, grain, now, hours);
   const tallies = tally({ days, grain, hours, people, minPeople: state.minPeople });

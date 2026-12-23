@@ -9,8 +9,12 @@ import { clock, dateLabel, hoursLabel, partHeading, partHeadingShort, partLabel,
 import type { Day, EventState, Lang, Part } from "./types";
 import { timeName, VANCOUVER, wallAt } from "./zone";
 
-/** `tz`: the reader's zone, which only a call goes by. `from` and `to` everywhere: the part of a slot, to the minute; `from` alone, it starts then. */
-export function readerOf(asked: Pick<EventState, "grain" | "hours" | "places">, tz: string, lang: Lang) {
+/**
+ * `tz`: the reader's zone, which only a call goes by; `off`: their phone is on another clock than
+ * Vancouver's (offClock). `from` and `to` everywhere: the part of a slot, to the minute; `from`
+ * alone, it starts then.
+ */
+export function readerOf(asked: Pick<EventState, "grain" | "hours" | "places">, tz: string, lang: Lang, off = false) {
   const { grain, hours, places = [] } = asked;
   const zh = lang === "zh";
   const call = places.length > 0;
@@ -35,6 +39,8 @@ export function readerOf(asked: Pick<EventState, "grain" | "hours" | "places">, 
     lang,
     /** whose time it is: "中国时间" */
     whose: timeName(zone, lang, places),
+    /** and whether that has to be said: in a call, and to someone whose own clock says something else */
+    marked: call || off,
     hoursOf,
     /** "周六晚上", "Sat evening"; a whole day is just the day. In a call its hours: "周日 9–14 点", "Sun 10–11:30 am" */
     short: (day: Day, part: Part, from?: number, to?: number): string => {
@@ -43,7 +49,8 @@ export function readerOf(asked: Pick<EventState, "grain" | "hours" | "places">, 
       return zh ? `${weekdayLabel(day, lang)}${partLabel(part, lang)}` : `${weekdayLabel(day, lang)} ${partLabel(part, lang)}`;
     },
     /** The line under that: "12月26日 · 18–24 点"; in a call, whose hours those are: "12月27日 · 中国时间". */
-    under: (day: Day, part: Part, from?: number, to?: number): string => (call ? [thereDate(at(day, part, from, to), lang), timeName(zone, lang, places)] : [dateLabel(day, lang), hoursOf(day, part, from, to)]).filter(Boolean).join(" · "),
+    under: (day: Day, part: Part, from?: number, to?: number): string =>
+      [...(call ? [thereDate(at(day, part, from, to), lang)] : [dateLabel(day, lang), hoursOf(day, part, from, to)]), call || off ? timeName(zone, lang, places) : ""].filter(Boolean).join(" · "),
     /** All of it in one: "12月26日 周六 晚上 19:30–22:00", "12月27日 周日 9–14 点". */
     full: (day: Day, part: Part, from?: number, to?: number): string => {
       if (!call) return whenLabel(day, part, lang, from, to);

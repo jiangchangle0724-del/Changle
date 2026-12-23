@@ -92,6 +92,14 @@ export function readerZone(places: readonly string[], days: readonly Day[], own:
   return CITIES.some((city) => city.tz === own) ? own : (zones.find((tz) => sameClock(own, tz, noon)) ?? own);
 }
 
+/** This phone is on another clock than Vancouver's on one of these days. A gathering where people meet is in Vancouver's time for it too, but then the page says so. */
+export const offClock = (days: readonly Day[], own: string = phoneZone()): boolean =>
+  !sameClock(
+    own,
+    VANCOUVER,
+    days.map((day) => instant(day, 12)),
+  );
+
 /** A stretch of time by the clock in a zone: its day there, and its minutes from that day's midnight (`to` runs past 1440 where it goes on into the next day). `to` is left out for a time that only starts. */
 export type There = { day: Day; from: number; to?: number };
 export function thereAt(tz: string, day: Day, from: number, to?: number): There {

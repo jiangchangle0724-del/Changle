@@ -61,13 +61,13 @@ function Frame({ lay, say, today, class: name, dayAs, partAs, cell, children, bo
   const minutes = bands.some(({ rows }) => rows.some(({ hours }) => hours?.some((m) => m % 60 > 0)));
   return (
     <div ref={box} class={`grid ${name}`} data-cols={columns.length} data-bands={bands.length > 1 ? "" : undefined} data-call={say.call ? (minutes ? "minutes" : "") : undefined} {...rest}>
-      {bands.map(({ block, rows }, b) => {
+      {bands.map(({ block, rows, slotAt }, b) => {
         const cols = columnsOf(block);
         const asked = cols.filter((day): day is Day => day !== null);
         // (B.C.'s holidays: whoever reads it by another place's clock has other ones)
         const notes = say.tz !== VANCOUVER ? [] : asked.map((day) => ({ day, notes: dayNotes(day, days, lang) })).filter((x) => x.notes.length > 0);
         return (
-          <div class="grid-band" key={asked[0]} role="group" aria-label={asked.length > 1 ? t("rangeTo", { from: dayLabel(asked[0], lang), to: dayLabel(asked[asked.length - 1], lang) }) : dayLabel(asked[0], lang)} style={{ gridTemplateColumns: tracks.join(" ") }}>
+          <div class="grid-band" key={`${b} ${asked[0]}`} role="group" aria-label={asked.length > 1 ? t("rangeTo", { from: dayLabel(asked[0], lang), to: dayLabel(asked[asked.length - 1], lang) }) : dayLabel(asked[0], lang)} style={{ gridTemplateColumns: tracks.join(" ") }}>
             <span class="grid-month" aria-hidden="true">
               {monthsOf(block, lang)}
             </span>
@@ -98,7 +98,7 @@ function Frame({ lay, say, today, class: name, dayAs, partAs, cell, children, bo
                   {under && <small aria-hidden={partAs ? "true" : undefined}>{under}</small>}
                 </>
               );
-              const slots = cols.map((day) => day && lay.slotAt(day, part));
+              const slots = cols.map((day) => day && slotAt(day, part));
               return [
                 <div class="grid-part" key={part}>
                   {partAs?.(
@@ -304,14 +304,14 @@ export function FillGrid({
   /** Which of its neighbours a painted cell runs into. */
   const joins = ({ slot, b, c, r }: Place): string => {
     const answer = answerAt(slot);
-    const { block, rows } = lay.bands[b];
+    const { block, rows, slotAt } = lay.bands[b];
     const cols = columnsOf(block);
     // a space between two weeks keeps them apart
     const groups = block.flatMap((group, g) => group.map(() => g));
     const like = (cc: number, rr: number): boolean => {
       const [day, row] = [cols[cc], rows[rr]];
       if (!day || !row || groups[cc] !== groups[c]) return false;
-      const other = lay.slotAt(day, row.part);
+      const other = slotAt(day, row.part);
       return !!other && answerAt(other) === answer && !spanAt(other);
     };
     if (!answer || spanAt(slot)) return "";

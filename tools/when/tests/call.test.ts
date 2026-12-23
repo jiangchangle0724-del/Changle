@@ -22,6 +22,7 @@ import {
   layOf,
   linkCard,
   momentAt,
+  offClock,
   partsOf,
   readerOf,
   readerZone,
@@ -106,6 +107,7 @@ test("by anyone's clock every time is on the grid once, under its own day and be
     [["vancouver", "toronto"], week("2027-03-10", 9)],
     [["vancouver", "tokyo", "paris"], week(WED, 14)],
     [["vancouver", "sydney"], week("2027-03-30", 10)],
+    [["ottawa", "china"], week("2027-03-31", 6)],
   ] as const) {
     const call = callOf([...places], days);
     const parts = partsOf("periods", call.hours);
@@ -113,11 +115,11 @@ test("by anyone's clock every time is on the grid once, under its own day and be
       const lay = layOf(call, parts, tz);
       const wall = new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
       const seen: string[] = [];
-      for (const { block, rows } of lay.bands) {
+      for (const { block, rows, slotAt } of lay.bands) {
         assert.deepEqual(rows.map((row) => row.hours![0]), rows.map((row) => row.hours![0]).sort((a, b) => a - b), "the hours go down in order");
         for (const day of columnsOf(block)) {
           for (const row of rows) {
-            const slot = day && lay.slotAt(day, row.part);
+            const slot = day && slotAt(day, row.part);
             if (!slot) continue;
             seen.push(slot);
             const [its, part] = slot.split(":") as [Day, keyof Hours];
@@ -143,6 +145,14 @@ test("where the clocks change there, new bands start with the new hours", () => 
     ],
   );
   assert.equal(layOf(call, partsOf("periods", call.hours)).bands.length, 1, "Vancouver's don't");
+  // Sydney's go back on Sunday, April 4: what began at midnight begins at eleven that same night, so Sunday has both
+  const late = callOf(["ottawa", "china"], week("2027-03-31", 6));
+  const bands = layOf(late, partsOf("periods", late.hours), "Australia/Sydney").bands.map(({ block, rows, slotAt }) => {
+    const days = columnsOf(block).filter((day): day is Day => day !== null);
+    return { days, sunday: rows.filter((row) => slotAt("2027-04-04", row.part)).map((row) => `${row.part} ${row.hours![0] / 60}`) };
+  });
+  assert.deepEqual(bands.map((band) => [band.days[0], band.days[band.days.length - 1]]), [["2027-03-31", "2027-04-04"], ["2027-04-04", "2027-04-06"]]);
+  assert.deepEqual(bands.map((band) => band.sunday), [["morning 0"], ["afternoon 9", "eve 11", "dawn 21", "morning 23"]]);
 });
 
 test("filling many at once goes by the reader's own weekend and evening", () => {
@@ -187,10 +197,21 @@ test("the day it is set for, in the list of gatherings on each phone", () => {
   assert.equal(setDay({ ...call, settled: null }, "Asia/Shanghai"), undefined);
 });
 
+test("a phone on another clock than Vancouver's is told whose time a gathering here is in", () => {
+  const winter = week(WED);
+  assert.deepEqual(["America/Vancouver", "America/Phoenix", "Asia/Shanghai", "America/Toronto", "America/Los_Angeles"].map((tz) => offClock(winter, tz)), [false, false, true, true, true]);
+  assert.equal(offClock(week("2027-07-01"), "America/Los_Angeles"), false, "in summer Seattle's says the same");
+  const say = readerOf({ grain: "periods" }, "America/Vancouver", "zh", true);
+  assert.equal(say.under(SAT, "eve"), "12月26日 · 18–24 点 · 温哥华时间");
+  assert.equal(say.marked, true);
+  assert.equal(readerOf({ grain: "periods" }, "America/Vancouver", "zh").under(SAT, "eve"), "12月26日 · 18–24 点");
+});
+
 test("a gathering where people meet is in Vancouver's time, wherever it is read", () => {
   const meet = { grain: "periods" as const, days: week(WED, 14) };
   const parts = partsOf("periods");
-  assert.deepEqual(layOf(meet, parts, "Asia/Shanghai").bands, layOf(meet, parts).bands);
+  const stands = (tz?: string) => layOf(meet, parts, tz).bands.map(({ block, rows, slotAt }) => [block, rows.map((row) => [row.hours, ...columnsOf(block).map((day) => day && slotAt(day, row.part))])]);
+  assert.deepEqual(stands("Asia/Shanghai"), stands());
   const say = readerOf(meet, "Asia/Shanghai", "zh");
   assert.equal(say.call, false);
   assert.equal(say.short(SAT, "eve"), "周六晚上");

@@ -149,12 +149,22 @@ test("on a small phone it still says how many have answered, and until when", as
   await fits(mum);
 });
 
-test("an ordinary gathering stays in Vancouver's time, whoever opens it", async ({ browser, request }) => {
-  const p = await call(request, ["vancouver"], { Steve: on(days, "eve:3") });
+test("an ordinary gathering stays in Vancouver's time, whoever opens it, and says so to a phone on another clock", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver"], { Steve: on(days, "eve:3"), 阿May: on(days, "eve:3") });
+  await expect((await open(browser, p, undefined, HERE)).locator(".whose")).toHaveCount(0);
   const page = await open(browser, p, undefined, CHINA);
-  await expect(page.locator(".whose")).toHaveCount(0);
+  await expect(page.locator(".whose")).toHaveText("都是温哥华时间");
+  await expect(page.locator("button.whose")).toHaveCount(0);
   expect(await page.locator(".grid-fill .grid-part").allInnerTexts()).toEqual(["早上\n6–11", "中午\n11–14", "下午\n14–18", "晚上\n18–24"]);
   expect(await across(page)).toEqual(days);
   await slot(page, SAT, "eve").click();
   await expect(said(page)).toContainText("周六晚上");
+  // over the table and on the ticket too
+  const may = await open(browser, p, "阿May", CHINA);
+  await expect(hero(may)).toContainText(`${dateLabel(SAT, "zh")} · 18–24 点 · 温哥华时间`);
+  await expect(hero(await open(browser, p, "阿May", HERE))).not.toContainText("温哥华时间");
+  await act(request, p, { do: "settle", slot: `${SAT}:eve`, from: 1170, to: 1290 });
+  await expect(may.locator(".ticket-side")).toContainText("周六晚上");
+  await expect(may.locator(".ticket-side")).toContainText("温哥华时间");
+  await fits(may);
 });

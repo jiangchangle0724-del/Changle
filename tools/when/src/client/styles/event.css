@@ -110,6 +110,14 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* little height: whose time it is and how many have answered, side by side where they fit */
+.ask-says {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
 /* a call between places: whose days and hours these are, and the way to another's */
 .whose {
   position: relative;
@@ -131,7 +139,7 @@
 .whose svg {
   flex: none;
 }
-.whose svg:last-child {
+.whose svg:last-child:not(:first-child) {
   color: var(--color-text-2);
 }
 .you {

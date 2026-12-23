@@ -1,9 +1,10 @@
 # 约时间 · When Works: pictures / 图片
 
 Since 2026-12-21 every picture on the pages, in what people share and in the link previews is drawn by
-code: `dishes.ts` has the thirteen dishes (the phone is a call between places) and the plate, `scene.ts` the round table, the faces and the
-icon's scene, and `scripts/og.mjs` turns them into `../share/`. The four `.webp` files below are from
-the night look before it; nothing uses them any more and they are not built or sent anywhere.
+code: `dishes.ts` has the thirteen dishes and the plate (the phone is for a call between places),
+`scene.ts` the round table, the faces and the icon's scene, and `scripts/og.mjs` turns them into
+`../share/`. The four `.webp` files below are from the night look before it; nothing uses them any more
+and they are not built or sent anywhere.
 
 2026-12-21 起，页面、分享的图、链接的图都由代码画：`dishes.ts` 是十三样菜（手机那盘是跟外地的人视频）和盘子，`scene.ts` 是圆桌、
 脸和图标里的画面，`scripts/og.mjs` 把它们画进 `../share/`。下面四张 `.webp` 是以前夜场样子的，现在
