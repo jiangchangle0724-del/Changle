@@ -13,7 +13,10 @@ STATE=$(mktemp -d)
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 
-# the newest iPhone this Xcode has, Pro if there is one
+# the newest Xcode on this Mac (an older one can't drive a newer iPhone), and the newest iPhone it has, Pro if there is one
+XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+[ -z "$XCODE" ] || export DEVELOPER_DIR="$XCODE/Contents/Developer"
+xcodebuild -version | tr '\n' ' '; echo
 ID=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
 found = []
