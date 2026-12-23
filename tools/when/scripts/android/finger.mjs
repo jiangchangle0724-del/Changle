@@ -22,6 +22,8 @@ const { code } = await api("/events", { title: "周五火锅", days: [3, 4, 5, 6
 await api(`/e/${code}/me`, { name: "小李", answers: { [`${day(4)}:eve`]: 2 } });
 
 const [phone] = await _android.devices();
+// (Chrome's own question about notifications would lie over the page)
+shell("pm grant com.android.chrome android.permission.POST_NOTIFICATIONS");
 shell("am force-stop com.android.chrome");
 const browser = await phone.launchBrowser();
 const page = browser.pages()[0] ?? (await browser.newPage());
@@ -48,9 +50,12 @@ const onGlass = (p) => [(p.x + glass.x) * p.dpr, (p.y + glass.y) * p.dpr].map(Ma
 /** The first touch lands on words that do nothing, and says where the page begins. */
 async function findGlass() {
   const { dpr, width } = await page.evaluate(() => ({ dpr: devicePixelRatio, width: innerWidth }));
-  shell(`input tap ${Math.round((width * dpr) / 2)} ${Math.round(200 * dpr)}`);
-  await wait(400);
-  glass = await page.evaluate(() => window.glass);
+  for (let i = 0; i < 10 && !glass; i++) {
+    shell(`input tap ${Math.round((width * dpr) / 2)} ${Math.round(195 * dpr)}`);
+    await wait(800);
+    glass = await page.evaluate(() => window.glass);
+  }
+  if (!glass) throw new Error("no touch arrives in the page");
 }
 async function touch(what) {
   await what.waitFor();
