@@ -54,7 +54,13 @@ if [ "$1" = finger ]; then
   [ -n "$CODE" ] || { tail -20 "$OUT/server.log"; exit 1; }
   api "/e/$CODE/me" "{\"name\":\"小李\",\"answers\":{\"$(day 4):eve\":2}}" > /dev/null
   xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
-  TEST_RUNNER_PAGE="http://127.0.0.1:8787/when/$CODE" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+  for try in 1 2 3; do
+    rm -rf "$WORK/result.xcresult"
+    TEST_RUNNER_PAGE="http://127.0.0.1:8787/when/$CODE" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+    # (a slow Mac is still busy with the phone it has just started, and the test tool gives up before it has begun)
+    grep -q "failed to initialize for UI testing" "$OUT/finger.log" || break
+    stamp "the test tool wasn't ready"; sleep 20
+  done
   stamp "the finger is done"
   kill -INT $film; wait $film 2>/dev/null
   xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null
