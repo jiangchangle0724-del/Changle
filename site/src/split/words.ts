@@ -304,6 +304,9 @@ export const W = {
   whoLocked: { zh: "账本锁上了，现在加不了人。", en: "This ledger is locked, so nobody can be added right now." },
   nameListed: { zh: "名单里已经有这个名字了。是你的话，点上面的名字。", en: "That name is already on the list. If it's you, tap it above." },
   slow: { zh: "网有点慢，马上就好", en: "Slow connection, nearly there" },
+  // come from 约时间's ticket (FromTable.tsx): recorded, and on its way back there
+  tableToTicket: { zh: "记好了，放到票上", en: "Got it. On its way to the ticket" },
+  tableOther: { zh: "票上已经有一个账本了，这一笔记在这个新的里面。", en: "The ticket already has a ledger. This one is separate." },
   joinAway: { zh: "没连上", en: "Couldn't connect" },
   joinAwayBody: { zh: "检查一下网络，再试一次。", en: "Check your connection and try again." },
   retry: { zh: "再试一次", en: "Try again" },

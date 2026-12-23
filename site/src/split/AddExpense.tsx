@@ -60,6 +60,8 @@ type Props = {
   like?: Expense;
   /** for a new one, what 一句话 already said of it (改一改, SayIt.tsx): it starts filled in */
   told?: Draft;
+  /** what stands at the top, for one that isn't opened from its ledger's own page (FromTable.tsx) */
+  title?: string;
   /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
   onAgain?: (e: Expense) => void;
   lang: Lang;
@@ -82,7 +84,7 @@ const shortName = (currency: string, lang: Lang) => (lang === "zh" ? currencyNam
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
-export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
@@ -499,7 +501,7 @@ export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClo
         lang={lang}
         close
         onBack={onClose}
-        title={say(lang, editing ? (draft.refund ? "editRefund" : "editExpense") : draft.refund ? "addRefund" : "addExpense")}
+        title={title ?? say(lang, editing ? (draft.refund ? "editRefund" : "editExpense") : draft.refund ? "addRefund" : "addExpense")}
         right={
           <>
             {/* what the amount is typed in; it opens the currencies */}

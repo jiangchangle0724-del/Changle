@@ -17,6 +17,7 @@ import "../ui/base.css";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
 import { settlement } from "./core";
+import { FromTable } from "./FromTable";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
@@ -27,6 +28,8 @@ import "./split.css";
 import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
 import { setAccount, startSyncing, syncMine } from "./syncing";
+import { takeTable } from "./table";
+import { tellTables } from "./tables";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
 import { toolLight, useWorldLight } from "./World";
@@ -40,6 +43,22 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   }, [id]);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
+  // (and with it, where a table was handed over: its ticket hears which ledger it is, as soon as there is a signal)
+  useEffect(() => {
+    const tell = () => document.visibilityState === "visible" && void tellTables();
+    tell();
+    window.addEventListener("online", tell);
+    document.addEventListener("visibilitychange", tell);
+    return () => {
+      window.removeEventListener("online", tell);
+      document.removeEventListener("visibilitychange", tell);
+    };
+  }, []);
+  // a table handed over by 约时间's ticket: 记一笔 for everyone who was there, in place of the list
+  const [table, setTable] = useState(() => (id ? null : takeTable()));
+  useEffect(() => {
+    if (id) setTable(null);
+  }, [id]);
   // a page turning (turns.ts) goes on once the new page is in: a ledger opened, the list back; or 两清 closed
   useLayoutEffect(() => arrive(), [id]);
   useLayoutEffect(() => () => arrive(), []);
@@ -60,7 +79,7 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
       <div className="split ui-category-tool">
-        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : <Ledgers onBack={onBack} />}
+        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
       </div>
     </ToastProvider>
   );

@@ -1027,6 +1027,22 @@
   padding-top: var(--space-6);
 }
 
+/* ---------- recorded from 约时间's ticket, and on its way back there (FromTable.tsx) ---------- */
+.split-to-ticket {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.split-to-ticket .split-world {
+  width: min(100%, calc(var(--space-12) * 5));
+}
+.split-to-ticket p {
+  margin: 0;
+}
+.split-to-ticket p[role] {
+  color: var(--color-text-2);
+}
+
 /* ---------- a ledger: where you stand, then what was paid ---------- */
 .split-panel {
   display: flex;
