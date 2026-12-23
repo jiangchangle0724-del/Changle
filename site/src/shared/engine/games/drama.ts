@@ -197,8 +197,8 @@ type S = {
  * The most an act runs (Steve, Nov 12: every scene at least five minutes, a reading at least
  * three); the actors or the host call cut as soon as it's done. A scene, a monologue too: five
  * minutes, six when it's hard, half a minute more for each actor past four. A duel: five. A famous
- * scene: five, half a minute more for each actor past two. A reading: three (the longest piece
- * takes under two out loud).
+ * scene: five, half a minute more for each actor past two. A reading: five too, since it ends by itself
+ * at the last word (Dec 22; the longest piece takes under two minutes out loud, and some like to take their time).
  */
 const ACT_MS: Record<Diff, number> = { starter: 300_000, easy: 300_000, hard: 360_000 };
 /** the scenes' difficulty a table's level leans on (新手 plays the easy ones, with lines) */
@@ -206,7 +206,7 @@ const sceneDiff = (s: S): DramaDiff => (s.diff === "hard" ? "hard" : "easy");
 const PER_ACTOR_MS = 30_000;
 const PK_MS = 300_000;
 const CLASSIC_MS = 300_000;
-const READ_MS = 180_000;
+const READ_MS = 300_000;
 const VOTE_MS = 50_000;
 /**
  * 台下送花、扔番茄、飘弹幕 (how often: dramaTimes.ts): one person's roses (or tomatoes) at one actor count
@@ -1099,7 +1099,18 @@ export const drama: GameDef<S> = {
       case "cue": {
         // 跟读: the next cue (or, `back`, the one before), from anyone on stage or the host. `at` is the
         // one the phone was showing: two people tapping at once move it on once
-        if (s.phase !== "act" || (!host && !s.cast.includes(pid)) || g.at !== s.cue) return;
+        if (s.phase !== "act" || (!host && !s.cast.includes(pid))) return;
+        // 朗读 goes by itself: the reader's phone says which line they've got to (`to`; past the last, it's over)
+        if (s.mode === "read" && g.to !== undefined) {
+          const { n } = plan(s);
+          if (typeof g.to !== "number" || !Number.isInteger(g.to) || g.to < 0 || g.to > n || g.to === s.cue) return;
+          if (g.to === n) return startVote(s, api);
+          s.cue = g.to;
+          s.cueSince = api.now;
+          // (nothing to keep if the room went down a moment later: their phone says it again)
+          return api.light();
+        }
+        if (g.at !== s.cue) return;
         moveCue(s, api, g.back === true ? -1 : 1);
         return;
       }
