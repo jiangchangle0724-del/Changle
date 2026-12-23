@@ -143,7 +143,7 @@ export function NetFrame({
                   : "Watching: you sit this one out. Mirror this screen to a TV"}
             </span>
             <button type="button" className="link-btn" onClick={() => act({ a: "watch", on: false })}>
-              {lang === "zh" ? "上桌" : "Play"}
+              {lang === "zh" ? "变回玩家" : "Play instead"}
             </button>
           </div>
         )}

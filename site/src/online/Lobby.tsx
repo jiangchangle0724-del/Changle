@@ -239,7 +239,7 @@ function LobbyTable() {
             <small>{zh ? "游戏开始后这里是大屏画面，你不参加游戏" : "When a game starts, this shows the big screen's view; you sit the games out"}</small>
           </span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", on: false })}>
-            {zh ? "回来玩" : "Play instead"}
+            {zh ? "变回玩家" : "Play instead"}
           </button>
         </div>
       )}
