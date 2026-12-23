@@ -96,7 +96,7 @@ function SamplePage() {
           <Hero ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
           <Seats ledger={ledger} me={SAMPLE_ME} lang={lang} />
           {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} landed={null} onLanded={() => {}} query={query} onSearch={searching || query ? undefined : openSearch} />
+          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} query={query} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">

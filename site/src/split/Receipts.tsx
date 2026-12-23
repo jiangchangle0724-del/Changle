@@ -19,7 +19,7 @@ import { Button } from "../ui/Button";
 import { useToast } from "../ui/Toast";
 import { applyChange, type Change } from "./changes";
 import { nextRot, toMinor, type Ledger } from "./core";
-import { blankDraft, draftProblem, rated, readInto, saying, type Draft } from "./draft";
+import { blankDraft, draftProblem, newExpense, rated, readInto, saying, type Draft } from "./draft";
 import { decimalsOf, localDay, money, signOf } from "./format";
 import { asAmountText } from "./input";
 import { dayLabel, extrasText, spentOn } from "./lines";
@@ -173,28 +173,9 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
       if (!to || !r.file) return;
       // (with the photos of the rows of its bill it took in, unless an amount was typed back into one)
       const photos = [r.file, ...(r.with ?? []).flatMap((n) => (rows[n].draft.text ? [] : [rows[n].file ?? ""]))].filter((f): f is string => !!f);
-      const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items: _lines, ...said } = to;
       const id = newId();
       // (one after another, in the order chosen, each with the turn for its odd cents)
-      const change: Change = {
-        do: "expense",
-        expense: {
-          kind: "expense",
-          id,
-          at: at + i,
-          ...said,
-          rot: nextRot(l),
-          ...(paidIn ? { paidIn } : {}),
-          files: photos,
-          ...(tip ? { tip } : {}),
-          ...(tax ? { tax } : {}),
-          ...(date ? { date } : {}),
-          ...(merchant ? { merchant } : {}),
-          ...(place ? { place } : {}),
-          ...(payment ? { payment } : {}),
-          ...(category ? { category } : {}), ...(refund ? { refund } : {}), ...(payers ? { payers } : {}),
-        },
-      };
+      const change: Change = { do: "expense", expense: newExpense(to, { id, at: at + i, rot: nextRot(l), files: photos }) };
       if (!record(ledger.id, change)) return;
       l = applyChange(l, change) ?? l;
       for (const f of photos) kept.current.add(f);

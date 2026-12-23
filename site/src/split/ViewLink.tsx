@@ -253,7 +253,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
           <Hero ledger={ledger} me={undefined} lang={lang} rollFrom={null} />
           <Seats ledger={ledger} me={undefined} lang={lang} />
           {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={undefined} lang={lang} landed={null} onLanded={() => {}} query={query} onSearch={searching || query ? undefined : openSearch} />
+          <ExpenseList ledger={ledger} me={undefined} lang={lang} query={query} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">

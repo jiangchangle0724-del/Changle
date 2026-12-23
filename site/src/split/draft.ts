@@ -318,7 +318,10 @@ export function fillFrom(d: Draft, said: Said, l: Ledger, today: Rates | null | 
     next = { ...shareBy(next, "equal", l, decimalsOf(l.currency)), among };
     parts.push("among");
   }
-  if (said.daysAgo !== undefined && said.daysAgo >= 0) {
+  if (said.date) {
+    next = { ...next, date: said.date };
+    parts.push("day");
+  } else if (said.daysAgo !== undefined && said.daysAgo >= 0) {
     let day = localDay(now);
     for (let i = 0; i < Math.min(said.daysAgo, 7); i++) day = dayBefore(day);
     next = { ...next, date: day };
@@ -534,4 +537,10 @@ export function saying(d: Draft, l: Ledger): ExpenseEdit | null {
   if (abroad(d, l)) return { ...said, paidIn: { currency: d.currency, amount: paidOf(d) ?? 0, rate: settled(d.rate) }, ...extras };
   // (paid in a currency these screens can't show: that, and its tip and tax, unsaid)
   return d.untouched ? said : { ...said, paidIn: null, ...extras };
+}
+
+/** What a new expense says (`saying`) as the expense it is recorded as: only the parts it has, its files with it, and its turn for the odd cents. */
+export function newExpense({ payer, amount, note, split, files: _unsaid, ...more }: ExpenseEdit, { id, at, rot, files }: { id: string; at: number; rot: number; files?: string[] }): Omit<Expense, "gone"> {
+  const has = Object.fromEntries(Object.entries({ ...more, files: files?.length ? files : null }).filter(([, v]) => v)) as Partial<Expense>;
+  return { kind: "expense", id, at, payer, amount, note, split, rot, ...has };
 }
