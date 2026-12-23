@@ -64,10 +64,12 @@ jobs:
 
   touch:
     needs: build
-    # (not an Intel one, though those are free at once: with no graphics chip a page like ours takes minutes to
-    # draw. "Not acquired by Runner": GitHub had no Mac for it within the hour, put the label on again; nights go best)
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # (not macos-latest: every other look at an iPhone here waits for those, and on a busy day GitHub gives up on a
+    # job after half an hour. xcode-27, found by the wish jar's chat on 2026-12-22, is an image of its own, with the
+    # newest iPhone. Nor an Intel one: with no graphics chip a page like ours takes minutes to draw.
+    # "Not acquired by Runner"? Ask again; nights go best)
+    runs-on: xcode-27
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: site
@@ -87,7 +89,9 @@ jobs:
           name: ios-touch-dist-${{ github.run_id }}
           path: site/dist/
       - run: sudo safaridriver --enable
-      - run: |
+      # (cut off here, not with the whole job: then what it found so far still goes up)
+      - timeout-minutes: 33
+        run: |
           [ -n "$ASKED" ] || ASKED=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-touch: *//p' | head -1)
           ONLY=$(printf '%s\n' "$ASKED" | tr -cd 'a-z0-9 -')
           node scripts/ios_touch.mjs $ONLY
