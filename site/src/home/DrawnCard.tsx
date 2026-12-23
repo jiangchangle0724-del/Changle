@@ -6,7 +6,7 @@ import { FRAMES } from "../games/rules/frames";
 import { RuleStrip } from "../games/rules/RuleStrip";
 import { useStore } from "../store";
 import { Modes } from "./GameModes";
-import { CardArt, CardNames } from "./GameSheet";
+import { CardNames, Landing } from "./GameSheet";
 
 const nothing = () => {};
 
@@ -22,7 +22,7 @@ export function DrawnCard({ game: g }: { game: GameMeta }) {
   return (
     <div className="sheet-backdrop">
       <div className="sheet" style={gel}>
-        <CardArt id={g.id} />
+        <Landing id={g.id} />
         <div className="sheet-grip">
           <div className="sheet-handle" />
           <div className="sheet-head">

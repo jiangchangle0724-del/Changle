@@ -259,6 +259,17 @@
   font: 800 var(--text-lg) / 1.2 var(--font-display);
   letter-spacing: -0.03em;
 }
+/* (the narrowest phones: a smaller picture, so the name keeps its line) */
+@media (max-width: 345px) {
+  .game-card-art {
+    top: -48px;
+    width: 124px;
+  }
+  .game-card-names,
+  :lang(en) > .game-card-names {
+    margin-left: 124px;
+  }
+}
 .game-card-names small {
   color: var(--color-text-2);
   font: 600 var(--text-sm) / 1.35 var(--font-text);

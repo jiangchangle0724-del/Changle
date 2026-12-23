@@ -45,6 +45,7 @@ with sync_playwright() as p:
     # the host picks 一起跳 (the last tile) and starts it
     idx = T.GAME_INDEX["dance"]
     host.locator(f'.lobby [data-tile="{idx}"]').click()
+    host.locator(".dish-do .btn-primary").click()
     ok(until(lambda: room(host)["front"] == idx), "一起跳 is on the table")
     host.wait_for_timeout(300)
     shot(host, "dance-front")

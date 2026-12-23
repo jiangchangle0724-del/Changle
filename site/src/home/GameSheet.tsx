@@ -60,7 +60,7 @@ export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: Ga
   const GameModes = inside.current ?? LateModes;
   return (
     // the card's own address (/g/<slug>) is its history entry, so the sheet adds none
-    <Sheet open={!!g && ready} onClose={onClose} gel={g?.gel} history={false} art={shown && <CardArt key={shown.id} id={shown.id} />} title={shown && <CardNames game={shown} />}>
+    <Sheet open={!!g && ready} onClose={onClose} gel={g?.gel} history={false} art={shown && <Landing key={shown.id} id={shown.id} />} title={shown && <CardNames game={shown} />}>
       {g && (
         <div className="game-card" style={{ ["--gel" as string]: g.gel }}>
           <ScreenGuard compact>
@@ -98,8 +98,8 @@ export function CardNames({ game: g }: { game: GameMeta }) {
   );
 }
 
-/** The game's picture, arriving from the dish or the tile that was tapped. */
-export function CardArt({ id }: { id: GameId }) {
+/** The game's picture, arriving from the dish or the tile that was tapped (a table's card has the same: online/table/DishSheet). */
+export function Landing({ id }: { id: GameId }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;

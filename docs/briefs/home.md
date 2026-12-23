@@ -129,6 +129,6 @@
   - 关掉卡片，桌子正转到这个游戏（以前总是真心话大冒险）。
   - 一般的手机网络（延迟 80 毫秒、9 兆、慢 4 倍的手机）：看到整张卡 2.15 秒 → 0.43 秒，能点 2.15 → 1.2 秒；慢网络（150 毫秒、1.6 兆）4.3 → 1.1 秒。
   - 从首页点开的卡片也快了：以前每次都先空三分之一秒（`lazy` 就算文件在手也要先显示空壳），现在 0.44 → 0.17 秒。
-  - 哪个聊天改卡片上的东西（`GameModes.tsx` 的 `Modes`、`RuleStrip`、`GameSheet` 的 `CardNames`、`CardArt`）都行，网页里那张跟着变；只要画的时候不直接碰 `window`、`document`（放进 effect 里）。`tests/visual/cards.spec.ts` 会比两张是不是一样。
+  - 哪个聊天改卡片上的东西（`GameModes.tsx` 的 `Modes`、`RuleStrip`、`GameSheet` 的 `CardNames`、`Landing`）都行，网页里那张跟着变；只要画的时候不直接碰 `window`、`document`（放进 effect 里）。`tests/visual/cards.spec.ts` 会比两张是不是一样。
   - 有自己网页的地址（两清、三个工具、跨年、春节、按场合挑）把自己要用的文件跟首页的一起下，不再等首页起来再要：两清快 14%，工具快 20–26%，其余 11–12%（`scripts/postbuild.ts` 的 `early`）。
   - 英文卡片上「4 to 15 players · 15 min」折行时那个点不再跑到第二行开头。
