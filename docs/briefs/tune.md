@@ -64,7 +64,7 @@
   - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
-  - 老的舞台和两个会跳舞的小人（`stage.tsx` `old-stage.css` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
+  - 老的舞台没有地方用了：`stage.tsx` `old-stage.css` `crew.tsx`、`scripts/stage_check.py`、`proto/stage-lab.*`。不进网页，留着不碍事，要删先问 Steve。会跳舞的小人（`performer.ts` `moves.ts`、`tests/performer.test.ts`）不能删：打碟的电视上还在用（`party/dj/Coach.tsx`）。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
