@@ -1,4 +1,4 @@
-import { Check, Keyboard, Megaphone, Send, Share2, X } from "lucide-react";
+import { Check, Crown, Keyboard, Megaphone, Send, Share2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { deckName } from "../../data/postit";
@@ -14,7 +14,6 @@ import { useWatching } from "../../online/players";
 import { bringIntoView } from "../../online/useActionsInView";
 import type { PostitReply, PostitView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { Button } from "../../ui/Button";
 import { POSTIT_ART, warm } from "./art";
 import { DeckSheet, MIX } from "./DeckPicker";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
@@ -151,7 +150,7 @@ function Writing({ v, people, zh, family }: { v: PostitView; people: Sitter[]; z
       )}
       <HostRow>
         <DeckChoice v={v} />
-        {(done || !target || late) && <HostButton onClick={() => g("begin")}>{zh ? "不等了，没写的随机" : "Start now, random for the rest"}</HostButton>}
+        {(done || !target || late) && <HostButton onClick={() => g("begin")}>{zh ? "不等了，没写的随机" : "Start now, random for the rest"}<Tick /></HostButton>}
       </HostRow>
     </>
   );
@@ -180,7 +179,7 @@ function DeckChoice({ v }: { v: PostitView }) {
   if (!isHost || v.pick === undefined) return null;
   return (
     <>
-      <HostButton onClick={() => setOpen(true)}>{zh ? `随机的词：${deckName(v.pick).zh}` : `Random notes: ${deckName(v.pick).en}`}</HostButton>
+      <HostButton onClick={() => setOpen(true)}>{zh ? `随机的词：${deckName(v.pick).zh}` : `Random notes: ${deckName(v.pick).en}`}<Tick /></HostButton>
       <DeckSheet open={open} onClose={() => setOpen(false)} pick={v.pick ?? MIX} onPick={(id) => g("pick", { id, family })} />
     </>
   );
@@ -268,8 +267,8 @@ function Playing({ v, people, zh, mine, custom }: { v: PostitView; people: Sitte
         <Wall v={v} people={people.filter((p) => p.id !== v.turn)} zh={zh} me={me} />
 
         <HostRow>
-          {near && <HostButton onClick={() => g("accept")}>{zh ? `算 ${nameOf(near)} 猜对` : `Count ${nameOf(near)} as right`}</HostButton>}
-          {!mine && <HostButton onClick={() => g("pass")}>{zh ? `跳过 ${up.name}` : `Skip ${up.name}`}</HostButton>}
+          {near && <HostButton onClick={() => g("accept")}>{zh ? `算 ${nameOf(near)} 猜对` : `Count ${nameOf(near)} as right`}<Tick /></HostButton>}
+          {!mine && <HostButton onClick={() => g("pass")}>{zh ? `跳过 ${up.name}` : `Skip ${up.name}`}<Tick /></HostButton>}
         </HostRow>
       </div>
     </>
@@ -574,9 +573,20 @@ function GuessToast({ v, zh, nameOf, me }: { v: PostitView; zh: boolean; nameOf:
 /* ---------------------------------------------------------------- everybody knows */
 
 function TheEnd({ v, people, zh, custom }: { v: PostitView; people: Sitter[]; zh: boolean; custom: boolean }) {
-  const { g, me, nameOf } = useRoom();
+  const { g, me, nameOf, isHost } = useRoom();
   const { lang } = useStore();
   const [poster, setPoster] = useState(false);
+  // (the row it stands on is as tall as what's in it: 换个游戏 on the host's phone, a second line of reactions on a narrow one)
+  const foot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const dock = foot.current?.closest(".net-screen")?.querySelector<HTMLElement>(".react-dock");
+    if (!dock) return;
+    const put = () => foot.current?.style.setProperty("--dock", `${dock.offsetHeight}px`);
+    put();
+    const seen = new ResizeObserver(put);
+    seen.observe(dock);
+    return () => seen.disconnect();
+  }, []);
   const place = new Map(v.solved.map((id, i) => [id, i + 1]));
   const order = [...people].sort((a, b) => (place.get(a.id) ?? 99) - (place.get(b.id) ?? 99));
   const lost = (id: string) => !place.has(id) && (v.last === undefined || v.last === id);
@@ -616,11 +626,23 @@ function TheEnd({ v, people, zh, custom }: { v: PostitView; people: Sitter[]; zh
           );
         })}
       </ol>
-      <div className="pi-over-foot">
-        <Button tone="quiet" icon={Share2} onClick={() => (tick(), setPoster(true))}>
+      <HostRow>
+        <DeckChoice v={v} />
+      </HostRow>
+      {/* in sight however many sat down, over the host's way to another game (online/table/NextDish.tsx) and the reactions */}
+      <div className="pi-foot is-over" ref={foot}>
+        <button type="button" className="btn btn-lg" onClick={() => (tick(), setPoster(true))}>
+          <Share2 size={18} strokeWidth={2.4} aria-hidden="true" />
           {zh ? "发战报" : "Share it"}
           <Tick />
-        </Button>
+        </button>
+        {isHost && (
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => (tick(), g("again"))}>
+            <Crown size={18} strokeWidth={2.4} aria-hidden="true" />
+            {zh ? "再来一局" : "Play again"}
+            <Tick />
+          </button>
+        )}
       </div>
       <PosterSheet
         open={poster}
@@ -628,10 +650,6 @@ function TheEnd({ v, people, zh, custom }: { v: PostitView; people: Sitter[]; zh
         net
         input={() => ({ lang, table: order.map((p) => ({ name: p.seat?.name ?? p.name, color: p.color, paper: p.paper, note: v.notes[p.id] ?? null, ink: v.inks?.[p.id], place: place.get(p.id) ?? null, lost: lost(p.id) })) })}
       />
-      <HostRow>
-        <DeckChoice v={v} />
-        <HostButton onClick={() => g("again")}>{zh ? "再来一局" : "Play again"}</HostButton>
-      </HostRow>
     </>
   );
 }
