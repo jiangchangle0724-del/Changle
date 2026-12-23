@@ -820,7 +820,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
       {onDone && (
         <DramaAction inShell={inShell}>
           <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={two ? settle(side ? onDone : () => turnOver(1)) : onDone}>
-            {two && !side ? (zh ? "翻过来，看怎么演" : "Turn over: how to play it") : (doneLabel ?? (zh ? "记住了" : "Got it"))}
+            {two && !flipped ? (zh ? "先点开牌，偷偷看" : "Tap the card first") : two && !side ? (zh ? "翻过来，看怎么演" : "Turn over: how to play it") : (doneLabel ?? (zh ? "记住了" : "Got it"))}
           </button>
         </DramaAction>
       )}
