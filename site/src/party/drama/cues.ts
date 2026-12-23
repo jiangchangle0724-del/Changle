@@ -41,14 +41,18 @@ export type LiveCue = {
   trait: T | null;
 };
 
-type V = Pick<DramaView, "mode" | "scene" | "cast" | "classic" | "read" | "pk" | "cue"> & { twist?: T | null };
+type V = Pick<DramaView, "mode" | "scene" | "cast" | "classic" | "read" | "pk" | "cue"> & { twist?: T | null; voice?: boolean };
 
 /** The slate claps and the curtain opens before the first line. */
 const SLATE_MS = 2600;
 /** A breath before every other line. */
 const BREATH_MS = 250;
-/** 剧情反转 has the stage while it's read out (about how long the narrator takes), the same on every screen. */
-const twistMs = (t: T) => Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
+/**
+ * 剧情反转 has the stage until everyone has read it, or the narrator has said it: the sting, 「剧情反转！」, then
+ * the twist, in whichever language takes longer (measured: scripts/drama_voice.py). The same on every screen.
+ */
+export const twistMs = (t: T, told: boolean) =>
+  told ? Math.min(15_000, Math.max(6000, 3300 + Math.max(Array.from(t.zh).length * 206, t.en.length * 65))) : Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
 
 /** The lines haven't reached this phone yet (`book.ts`). */
 const LATE: T = { zh: "（台词还在路上，先用自己的话说）", en: "(Your line is on its way: use your own words for now)" };
@@ -85,7 +89,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
   const beats = beatsOf(v);
   const pid = free || who === null ? null : (v.cast[who]?.pid ?? null);
   const after = i + 1 < n ? cueAt(kind, i + 1, v.cast.length).who : null;
-  const hold = !free && c.twist !== null && i === c.twist && v.twist ? twistMs(v.twist) : 0;
+  const hold = !free && c.twist !== null && i === c.twist && v.twist ? twistMs(v.twist, v.voice !== false) : 0;
   const base: LiveCue = { kind, i, n, at, starts: at + (hold || (i === 0 ? SLATE_MS : BREATH_MS)), twistUntil: hold ? at + hold : 0, free, step, who: pid, next: after === null ? null : (v.cast[after]?.pid ?? null), say: null, ask: null, to: null, beat: beats[step] ?? null, trait: null };
   if (free) return base;
   const me = who === null ? null : v.cast[who];

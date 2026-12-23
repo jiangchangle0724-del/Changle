@@ -27,6 +27,11 @@ def shot(pg, out, tag):
     pg.screenshot(path=os.path.join(out, f"{tag}-{pg._name}.png"))
 
 
+def member(pg):
+    """This phone is a member's, and may ask the AI to write (the members' only, since Dec 22)."""
+    pg.route("**/ai/status*", lambda r: r.fulfill(json={"on": True, "left": 2}, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}))
+
+
 def phase(pg):
     return (view(pg) or {}).get("phase")
 
