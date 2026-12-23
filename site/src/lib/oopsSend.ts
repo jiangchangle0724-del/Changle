@@ -2,6 +2,7 @@ import { API } from "../config";
 import { hear, type Wrong } from "./oops";
 import { browserOf, told, where } from "./oopsWords";
 import { lastGame, visit } from "./track";
+import { IOS } from "../ui/screenAnchor";
 
 /**
  * Tells the site what went wrong on this page: an error in the site's own code, a screen that broke, a page that
@@ -78,6 +79,8 @@ function watch() {
 /** After the first paint: this visit is counted, and from here on trouble is told of. */
 export function begin(landing: string) {
   visit(landing);
+  // (an iPhone loses track of its screen once the keyboard has been up)
+  if (IOS) document.addEventListener("focusin", () => void import("./unstick").then((m) => m.startUnstick()).catch(() => {}), { once: true });
   if (navigator.webdriver || location.hostname !== "changle.ca") return hear(() => {});
   hear((w) => {
     const t = told(w);
