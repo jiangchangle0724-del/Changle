@@ -193,10 +193,12 @@ async function join1(id: string, key: string, as?: string): Promise<Joined> {
 /**
  * A new ledger, held on this phone from this moment and made on the server as soon as it can be
  * reached. This phone is its owner: it makes the key that opens the ledger, and a second one that
- * it never gives out.
+ * it never gives out. `filled`: what is in it from the start, each change one the ledger takes in
+ * its turn (moved in from elsewhere, movein.ts): held all at once, and sent as any others.
  */
-export function openLedger(ledger: Ledger, me: string) {
-  keepHeld(hold(ledger, newKey(), newKey()), me);
+export function openLedger(ledger: Ledger, me: string, filled: Change[] = []) {
+  const at = Date.now();
+  keepHeld({ ...hold(ledger, newKey(), newKey()), waiting: filled.map((change) => ({ id: newId(), at, change, by: me })) }, me);
   run(ledger.id)?.syncer.wake();
 }
 
