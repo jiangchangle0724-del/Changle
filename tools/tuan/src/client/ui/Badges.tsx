@@ -54,6 +54,28 @@ const SHOP_LOOKS: Record<ShopBadgeId, Look> = {
       </>
     ),
   },
+  visits: {
+    name: "bVisits",
+    gel: "--gel-jade",
+    drawing: (
+      <>
+        <path d="M5 20.5V5.5l9-2v17" />
+        <path d="M14 5.5h5v15M3 20.5h18" />
+        <path d="M11 12v1.5" />
+      </>
+    ),
+  },
+  made: {
+    name: "bMade",
+    gel: "--gel-coral",
+    drawing: (
+      <>
+        <path d="M4.5 13.5h15v6.5h-15zM6.5 13.5v-2.8h11v2.8" />
+        <path d="M12 10.7V8M4.5 16.6c1.3 1 2.5 1 3.8 0 1.2-1 2.4-1 3.7 0s2.5 1 3.7 0c1.3-1 2.5-1 3.8 0" />
+        <path d="M12 3.6c1.2 1.3 1.2 2.7 0 3-1.2-.3-1.2-1.7 0-3z" />
+      </>
+    ),
+  },
   goods: {
     name: "bGoods",
     gel: "--gel-cyan",
@@ -184,6 +206,8 @@ export function levelLabel(kind: BadgeKind, id: string, level: number): string {
     const need = SHOP_NEEDS[id as Exclude<ShopBadgeId, "health">][level - 1];
     if (id === "sales") return t("bSalesAt", { money: wholeDollars(need) });
     if (id === "orders") return need === 1 ? t("bFirstOrder") : t("bOrdersAt", { n: need });
+    if (id === "visits") return need === 1 ? t("bFirstVisit") : t("bVisitsAt", { n: need });
+    if (id === "made") return need === 1 ? t("bFirstMade") : t("bMadeAt", { n: need });
     if (id === "goods") return t("bGoodsAt", { n: need });
     if (id === "photos") return t("bPhotosAt", { n: need });
     if (id === "stars") return t("bStarsAt", { n: need, stars: STARS_AT });

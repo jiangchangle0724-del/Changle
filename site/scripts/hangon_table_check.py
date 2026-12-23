@@ -70,6 +70,7 @@ def tap(pg, sel):
 def start_hangon(host):
     idx = T.GAME_INDEX["hangon"]
     host.locator(f'.lobby [data-tile="{idx}"]').click()
+    host.locator(".dish-do .btn-primary").click()
     ok(until(lambda: room(host)["front"] == idx), "抓紧了 is on the table")
     host.wait_for_timeout(300)
     host.locator(".lobby-actions .btn-primary").click()

@@ -1,7 +1,7 @@
 // 在线预约 (T80): the rules (src/engine/booking.ts), then the Worker with a local D1: a hall's plan, its
 // board, and people booking from their phones, two of them after the last table at once.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type PushState, type ShopPage } from "../src/api";
 import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lastEnd, lengthsOf, markOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
 import { bookingNotice } from "../src/engine/notice";
@@ -11,6 +11,7 @@ import { clockOf } from "../src/engine/slots";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -435,6 +436,9 @@ describe("words and made-up days", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.100.${++nth}`;
@@ -450,7 +454,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, sen
   if (sent.tail) headers.set(TAIL_HEADER, sent.tail);
   if (body !== undefined) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);

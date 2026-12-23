@@ -235,6 +235,7 @@ def table(browser, seed, seconds):
     tv = phone(browser, w=1280, h=720, touch=False)
     tv.goto(BASE + f"tv/{code}", wait_until="domcontentloaded")
     host.locator(".lobby [data-tile]", has=host.locator("[src*='postit']")).first.click()
+    host.locator(".dish-do .btn-primary").click()
     time.sleep(0.9)
     host.locator(".lobby-actions .btn-primary").click()
     until(lambda: all(g.locator(".pi").count() and not g.locator(".serve").count() for g in phones))

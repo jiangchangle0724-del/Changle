@@ -529,6 +529,7 @@ export const W = {
   worldParty: { zh: "派对", en: "Party" },
   worldCamp: { zh: "露营", en: "Camping" },
   worldFly: { zh: "旅行", en: "Travel" },
+  worldChristmas: { zh: "圣诞", en: "Christmas" },
   worldNewyear: { zh: "过年", en: "New Year" },
   worldGames: { zh: "打牌", en: "Game night" },
   worldShop: { zh: "买菜", en: "Groceries" },
@@ -1081,6 +1082,16 @@ export const FIRST_WORLDS: readonly (readonly [World, T])[] = [
   ["road", { zh: "落日自驾", en: "Road trip" }],
 ];
 
+/**
+ * What the time of year puts first (season.ts): from one day to another, month and day, both of them in it; the first
+ * page's ledger then, and the name that can be had in one tap. (年夜饭 is eaten between January 20 and February 20.)
+ */
+export const SEASONS: readonly { from: string; to: string; world: World; ledger: T; idea: T }[] = [
+  { from: "12-01", to: "12-26", world: "christmas", ledger: { zh: "圣诞聚餐", en: "Christmas dinner" }, idea: { zh: "圣诞", en: "Christmas" } },
+  { from: "12-27", to: "12-31", world: "newyear", ledger: { zh: "一起跨年", en: "New Year's Eve" }, idea: { zh: "跨年", en: "New Year's Eve" } },
+  { from: "01-15", to: "02-20", world: "newyear", ledger: { zh: "年夜饭", en: "Lunar New Year" }, idea: { zh: "年夜饭", en: "Lunar New Year" } },
+];
+
 /** Names for a ledger that can be had in one tap (Start.tsx), each with a little world of its own. */
 export const NAME_IDEAS: Record<Lang, readonly string[]> = {
   zh: ["聚餐", "周末出游", "合租", "生日", "自驾", "KTV", "麻将", "团购"],
@@ -1092,7 +1103,8 @@ export const NAME_IDEAS: Record<Lang, readonly string[]> = {
  * wherever it is, 海底捞 is dinner and 上海 a city before either is the sea.
  */
 export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
-  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|圣诞|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|christmas|x-?mas|valentine'?s?)\b/i],
+  ["christmas", /圣诞|平安夜|交换礼物|\b(christmas|x-?mas|secret santa|white elephant|gift exchange)\b/i],
+  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|valentine'?s?)\b/i],
   ["newyear", /过年|年夜|除夕|春节|跨年|元旦|新年|新春|拜年|元宵|灯会|\b(new year'?s?|nye|cny|lunar)\b/i],
   ["dinner", /火锅|海底捞|海鲜|聚餐|饭局|烧烤|烤肉|寿司|拉面|早茶|小龙虾|串串|麻辣|\b(hot ?pot|bbq|sushi|ramen|dim sum|potluck)\b/i],
   ["snow", /滑雪|雪山|雪场|玩雪|单板|双板|惠斯勒|班夫|落基|二世谷|北海道|缆车|\b(ski(ing)?|snow(board(ing)?)?|whistler|blackcomb|banff|cypress|grouse|big white|sun peaks|revelstoke|niseko|hokkaido)\b/i],

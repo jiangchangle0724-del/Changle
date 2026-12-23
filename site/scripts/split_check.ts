@@ -167,8 +167,8 @@ const upToAFinger = (part: () => Promise<void>) =>
 const errors: string[] = [];
 /** A browser says so in its console when a request fails. Where a check takes the signal away on purpose, that is expected. */
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
-/** Safari's engine says this of whatever was still being asked for as its page was left. */
-const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks/ : /^$/;
+/** Safari's engine says this of whatever was still being asked for as its page was left; and of a layout that settled a frame late (no fault to the site either: lib/oopsWords.ts). */
+const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks|ResizeObserver loop/ : /^$/;
 const watch = (page: Page, signalMayGo = !local) => {
   page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && !leftBehind.test(m.text()) && errors.push(`${page.url()}: ${m.text()}`));
   page.on("pageerror", (e) => !notOurs(page, `${e}`) && !leftBehind.test(`${e}`) && errors.push(`${page.url()}: ${e}`));

@@ -32,7 +32,8 @@ import type { Person } from "./shape";
 import { newId, useSaved } from "./store";
 import { listed, openLedger, record } from "./syncing";
 import { turn } from "./turns";
-import { NAME_IDEAS, say } from "./words";
+import { nameIdeas } from "./season";
+import { say } from "./words";
 import { WorldPicture, WorldStrip } from "./World";
 import { worldFor } from "./worldname";
 import type { World } from "./worlds";
@@ -162,7 +163,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           </label>
           {/* a name in one tap, its world with it: nothing to type */}
           <div className="split-ideas" role="group" aria-label={say(lang, "nameIdeas")}>
-            {NAME_IDEAS[lang].map((idea) => (
+            {nameIdeas(lang).map((idea) => (
               <Pill key={idea} kind="toggle" tone={name === idea ? "tool" : "neutral"} selected={name === idea} onToggle={() => setName(idea)}>
                 {idea}
               </Pill>

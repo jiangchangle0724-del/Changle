@@ -132,9 +132,10 @@ def seat_table(browser, names):
     return host, guests, code
 
 def start_game(host, everyone, gid):
-    # tap the game's tile (the host's pick shows on every phone), then start it
+    # tap the game's tile, pick it on its card (the host's pick shows on every phone), then start it
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
+        host.locator(".dish-do .btn-primary").click()  # 就玩这个, on its card
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
     host.locator(".lobby-actions .btn-primary").click()
@@ -603,6 +604,7 @@ def t_lobby(host, everyone):
     a, b = everyone[1], everyone[2]
     for g, game in ((a, "draw"), (b, "king")):
         g.locator(f'.board-cell[data-tile="{GAME_INDEX[game]}"] button').first.click()
+        g.locator(".dish-do .btn-primary").click()  # 想玩这个
     ok(until(lambda: {s.get("want") for s in room(host)["seats"]} >= {"draw", "king"}), "[lobby] what two guests would like reaches everyone")
     ok(until(lambda: host.locator(".rt-want").count() == 2), "[lobby] ...and shows over their heads")
     host.locator(".lobby-spin").click()
@@ -635,6 +637,7 @@ def t_next(host, everyone):
     if not wishes():
         # (run by itself, without the lobby's part before it)
         everyone[1].locator(f'.board-cell[data-tile="{GAME_INDEX["king"]}"] button').first.click()
+        everyone[1].locator(".dish-do .btn-primary").click()
         until(wishes)
     asked = wishes()
     play("dice", 20500)
@@ -645,10 +648,13 @@ def t_next(host, everyone):
         want = next(s for s in room(g)["seats"] if s["id"] == me(g)).get("want")
         if want:
             g.locator(f'.board-cell[data-tile="{GAME_INDEX[want]}"] button').first.click()
+            g.locator(".dish-do .is-wished").click()
+            g.keyboard.press("Escape")
     until(lambda: not wishes())
     play("truth", 20500)
     ok(until(lambda: front() == "undercover", 5000), f"[next] nobody asked: the first dish nobody has had tonight, of another kind ({front()})")
     host.locator(f'.board-cell[data-tile="{GAME_INDEX["dice"]}"] button').first.click()
+    host.locator(".dish-do .btn-primary").click()
     ok(until(lambda: "再来一局" in host.locator(".lobby-actions .btn-primary").inner_text(), 5000), "[next] turned back to by hand: 再来一局")
     ok(until(lambda: all("今晚玩过" in g.locator(".pick-meta").inner_text() for g in everyone), 5000), "[next] every phone says it's been played tonight")
     host.wait_for_timeout(2500)

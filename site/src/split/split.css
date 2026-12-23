@@ -95,6 +95,7 @@
 .is-world-party { --world: var(--gel-pink); }
 .is-world-camp { --world: var(--gel-lime); }
 .is-world-fly { --world: var(--gel-periwinkle); }
+.is-world-christmas { --world: var(--gel-jade); }
 .is-world-newyear { --world: var(--gel-vermilion); }
 .is-world-games { --world: var(--gel-violet); }
 .is-world-shop { --world: var(--gel-mint); }

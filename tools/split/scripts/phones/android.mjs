@@ -115,6 +115,10 @@ async function look(when, things) {
   await picture(when);
 }
 const keyboard = () => page.evaluate(() => innerHeight - window.visualViewport.height > 80);
+/** The keyboard, once it is up (a slow emulator's takes seconds; HERE there is none to come). */
+const up = async () => {
+  for (let i = 0; i < (HERE ? 0 : 30) && !(await keyboard()); i++) await wait(400);
+};
 
 const sheet = page.locator("dialog[open]");
 const button = (name, exact = true) => page.getByRole("button", { name, exact });
@@ -138,6 +142,7 @@ async function friend() {
 
   await touch(button("搜索账目"));
   await wait(2500);
+  await up();
   say("3 search", "the keyboard comes with the tap", await keyboard(), await keyboard());
   await look("3 search", { "the field": page.locator(".split-search input") });
   await type("gas");
@@ -159,9 +164,11 @@ async function friend() {
   await touch(page.locator(".split-dock-way").nth(1));
   await words.waitFor();
   await wait(2500);
+  await up();
   say("4 a sentence, as it opens", "the keyboard comes with the tap", await keyboard(), await keyboard());
   await look("4 a sentence, as it opens", { "the field": words, "record it": foot });
-  say("4 a sentence, as it opens", "the list behind", `${was} → ${await behind()}`, Math.abs((await behind()) - was) <= 1);
+  // (the empty search field goes as the sheet takes the keyboard: the list keeps its place, a few pixels of the field's less)
+  say("4 a sentence, as it opens", "the list behind", `${was} → ${await behind()}`, Math.abs((await behind()) - was) <= 8);
   await type("dinner 186 Mia paid");
   await wait(1500);
   await look("5 a sentence, typed", { "the field": words, "its row": sheet.locator(".split-say-rows"), "record it": foot, "edit it": inSheet("改一改") });
@@ -299,8 +306,9 @@ async function start() {
   say("32 saved", "its row", (await rows.first().innerText()).replace(/\s+/g, " "), (await rows.first().innerText()).includes("$128.50"));
   await drag(rows, -170, 0);
   await wait(1500);
-  await look("33 its row slid aside", { delete: page.locator('[aria-label^="删除「hotpot"]'), again: page.locator('[aria-label^="再记一笔「hotpot"]') });
-  await touch(page.locator('[aria-label^="删除「hotpot"]'));
+  // (the phone's keyboard may have made it Hotpot)
+  await look("33 its row slid aside", { delete: page.locator('[aria-label^="删除「hotpot" i]'), again: page.locator('[aria-label^="再记一笔「hotpot" i]') });
+  await touch(page.locator('[aria-label^="删除「hotpot" i]'));
   await wait(1500);
   say("34 deleted", "its row", await rows.count(), !(await rows.count()));
   await touch(button("撤销"));
