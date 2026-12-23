@@ -113,16 +113,20 @@
   line-height: 1.15;
   opacity: 0.72;
 }
+.pi-shelf-pad:has(> .pi-shelf-tag) > .pi-shelf-name {
+  top: 16.5%;
+}
 .pi-shelf-pad > .pi-shelf-figure {
   inset: auto -7% -5% auto;
   width: 71%;
   height: 71%;
   filter: drop-shadow(0 2.4cqw 2.4cqw rgb(14 12 34 / 0.34));
 }
+/* (its foot stays where it is however small the pad: it never covers the name) */
 .pi-shelf-tag {
   position: absolute;
   left: 5%;
-  top: 5%;
+  bottom: 86%;
   padding: 1cqw 4cqw;
   background: var(--color-danger);
   color: var(--color-on-danger);
@@ -207,7 +211,7 @@
     gap: var(--space-2);
   }
   .pi-shelf-track {
-    padding-block: var(--space-1) var(--space-2);
+    padding-block: var(--space-2);
   }
 }
 /* (shorter still, the line over the tabs is gone: postit.css) */
@@ -222,7 +226,7 @@
     gap: var(--space-2);
   }
   .pi-shelf-track {
-    padding-block: var(--space-1) var(--space-2);
+    padding-block: var(--space-2);
   }
 }
 /* a phone on its side: the pads on the left (styles/landscape.css, .side-picture), the rest beside them */

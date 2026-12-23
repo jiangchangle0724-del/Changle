@@ -57,6 +57,16 @@
  *   npx tsx scripts/split_check.ts own      nobody signed in: a ledger started, shared, locked by its owner; everything
  *                                           the phone kept wiped (as Safari does after a week away) and back again,
  *                                           a friend's phone too; signed in at last, all of it the account's
+ *   npx tsx scripts/split_check.ts monthly  每月的账 (smart.ts, monthlyDue): last month's rent asked for on its day, taken to
+ *                                           记一笔 as it was and saved, the next one asked for, left for this month; at 320
+ *                                           in English; axe
+ *   npx tsx scripts/split_check.ts count    what is counted of all this (lib/track.ts): a ledger started, another, a
+ *                                           friend's phone in it for the first time, who they are, all square; once each,
+ *                                           and nothing about whose
+ *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
+ *                                           recorded from there and taken back, several at once, 改一改, another
+ *                                           currency, shut in one step, Enter on a phone and on a computer, and over
+ *                                           a small phone's keyboard
  *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
  *                                           each a face in sight; one taken; your own behind your face; the next ledger
  *                                           offers everyone from the last one in a tap, and each of them
@@ -78,7 +88,7 @@
  * --out <folder for the pictures>. CHROME=/path/to/chrome uses that browser, else Playwright's own
  * (`npx playwright install chromium`). ENGINE=webkit walks in Safari's own engine instead
  * (`npx playwright install webkit`): half the phones that open 两清 have no other. It takes no fingers from
- * a script, so what is about them stays Chrome's here, and an iPhone's (tools/split/scripts/ios).
+ * a script, so what is about them stays Chrome's here, and an iPhone's (tools/split/scripts/phones).
  *
  * Nothing leaves the machine: the ledgers go to the server running on it, every phone here starts
  * with none, and the names in them are made up. The site's rooms server is never asked either:
@@ -108,7 +118,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -154,7 +164,7 @@ if (WEBKIT) {
     return ctx;
   };
 }
-/** Only Chrome takes a finger from a script. In Safari's engine a part that comes to one ends there, and says so: an iPhone's own finger has the rest (tools/split/scripts/ios). */
+/** Only Chrome takes a finger from a script. In Safari's engine a part that comes to one ends there, and says so: an iPhone's own finger has the rest (tools/split/scripts/phones). */
 const upToAFinger = (part: () => Promise<void>) =>
   part().catch((e) => {
     if (!WEBKIT || !`${e}`.includes("only available in Chromium")) throw e;
@@ -163,8 +173,8 @@ const upToAFinger = (part: () => Promise<void>) =>
 const errors: string[] = [];
 /** A browser says so in its console when a request fails. Where a check takes the signal away on purpose, that is expected. */
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
-/** Safari's engine says this of whatever was still being asked for as its page was left. */
-const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks/ : /^$/;
+/** Safari's engine says this of whatever was still being asked for as its page was left; and of a layout that settled a frame late (no fault to the site either: lib/oopsWords.ts). */
+const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks|ResizeObserver loop/ : /^$/;
 const watch = (page: Page, signalMayGo = !local) => {
   page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && !leftBehind.test(m.text()) && errors.push(`${page.url()}: ${m.text()}`));
   page.on("pageerror", (e) => !notOurs(page, `${e}`) && !leftBehind.test(`${e}`) && errors.push(`${page.url()}: ${e}`));
@@ -251,8 +261,28 @@ const rooms = async (ctx: BrowserContext) => {
     (ws) => ws.onMessage((m) => m === "ping" && ws.send("pong")),
   );
 };
-const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string) => {
-  // (`video`: a folder the phone's screen is recorded into, as a film, until it is closed)
+/**
+ * Anything that reaches past a phone's right edge, for as little as a frame, and isn't cut off there makes an Android
+ * phone draw the whole page smaller to fit it in, and big again once it is gone: 两清's stamp as it came down shook the
+ * page so, and so did an amount pushed right across (a finger on Android, 2026-12-22). Said as an error of the page's,
+ * with what it was, so every part of this check is held to it.
+ */
+const tooWide = `(() => {
+  const said = new Set();
+  const look = () => {
+    requestAnimationFrame(look);
+    const root = document.documentElement;
+    if (!root || root.scrollWidth <= root.clientWidth + 1) return;
+    const cut = (el) => { for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible" && up.getBoundingClientRect().right <= root.clientWidth + 1) return true; return false; };
+    const who = [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > root.clientWidth + 1 && !cut(el)).slice(0, 3).map((el) => el.tagName.toLowerCase() + "." + (el.getAttribute("class") || "").split(" ").join(".")).join(", ");
+    if (said.has(who)) return;
+    said.add(who);
+    console.error("wider than the phone: " + root.scrollWidth + " of " + root.clientWidth + " px, by " + (who || "?"));
+  };
+  requestAnimationFrame(look);
+})()`;
+const phone = async (width: number, height: number, lang: Lang, motion: "reduce" | "no-preference" = "reduce", video?: string, says?: string) => {
+  // (`video`: a folder the phone's screen is recorded into, as a film, until it is closed; `says`: the user agent it goes by)
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -262,13 +292,14 @@ const phone = async (width: number, height: number, lang: Lang, motion: "reduce"
     reducedMotion: motion,
     serviceWorkers: "block",
     // (in Safari's engine it says it is an iPhone: what the site does for those alone is walked too)
-    ...(WEBKIT ? { userAgent: devices["iPhone 15 Pro"].userAgent } : {}),
+    ...(WEBKIT || says ? { userAgent: says ?? devices["iPhone 15 Pro"].userAgent } : {}),
     // (TZ_ID=Asia/Tokyo walks it as a phone in Tokyo would: 记一笔 then offers yen)
     ...(process.env.TZ_ID ? { timezoneId: process.env.TZ_ID } : {}),
     // (filmed at the screen's own size: a film is made of the page as CSS draws it, not of the phone's pixels)
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
   });
   await rooms(ctx);
+  await ctx.addInitScript(tooWide);
   if (!local) {
     await ctx.route(API, (route) => route.abort("internetdisconnected"));
     await ctx.routeWebSocket(/\/split\/api\//, (ws) => void ws.close());
@@ -4919,42 +4950,6 @@ async function sentencing() {
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   ok((await pa.locator("#split-list .split-row", { hasText: "晚饭" }).count()) === 1 && (await pa.locator(".split-standing").innerText()).includes("$93"), "saved as any other: its row, and I owe 阿甲 $93 (half of $186)");
-  // the ledger's own way in, 一句话 at its foot: 记一笔 comes with the sheet up
-  const way = pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") });
-  /** On the ledger, with nothing open over it and no entry of anything's left on the history. */
-  const onLedger = async () => {
-    await way.waitFor();
-    await closed(pa);
-    await pa.waitForTimeout(300);
-    return !(await pa.locator(".split-keys").count()) && !(await pa.evaluate("history.state?.sheet"));
-  };
-  await way.click();
-  await field.waitFor();
-  ok(await field.evaluate((e) => e === document.activeElement), "一句话 at the ledger's foot opens ready to type into");
-  await field.pressSequentially("打车 24 阿乙付的", { delay: 15 });
-  await sheet.getByRole("button", { name: t("sentenceFill") }).click();
-  await closed(pa);
-  await pa.waitForTimeout(400);
-  ok((await pa.locator(".split-add-amount output").allTextContents()).join() === "$24" && (await pa.locator(".split-fields .split-field strong").first().innerText()) === "阿乙", "填上 there fills in 记一笔, which stays to be looked over: $24, 阿乙 paid");
-  await button(pa, "done").click();
-  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
-  ok(await onLedger(), "saved: its row on the ledger, and nothing left open");
-  await way.click();
-  await field.waitFor();
-  await pa.keyboard.press("Escape");
-  ok(await onLedger(), "shut with nothing filled in, it leads back to the ledger, in one step");
-  await way.click();
-  await field.waitFor();
-  await pa.goBack();
-  ok(await onLedger(), "and so does the phone's own back");
-  await way.click();
-  await field.waitFor();
-  await field.pressSequentially("停车 6", { delay: 15 });
-  await field.press("Enter");
-  await closed(pa);
-  await pa.locator(".split-keys").waitFor();
-  await pa.goBack();
-  ok(await onLedger(), "filled in and not saved, the phone's back leaves 记一笔 for the ledger");
   // in English, on the narrowest phone, and paid in yen
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
@@ -4980,6 +4975,358 @@ async function sentencing() {
   await closed(pa);
   ok((await pa.locator(".split-add-amount output").textContent()) === "JP¥1,500" && (await pa.locator(".split-currency").innerText()).includes("JPY"), "填上 in yen: the amount in yen, and the currency picked as if by hand");
   await a.close();
+}
+
+// ---------- say: 一句话 at the ledger's foot ----------
+/**
+ * 一句话 at the ledger's foot (SayIt.tsx, 2026-12-22): over the ledger, ready to type into; the row it will be under the
+ * words as they come; recorded from there and taken back; several at once, a line each, held against what the list says
+ * they come to; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
+ * phone and on a computer; over a small phone's keyboard the row still in sight; and what is recorded lands where it can
+ * be seen, wherever the list was.
+ */
+async function sayingIt() {
+  if (!local) {
+    console.log("say: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "一句话", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const sheet = pa.getByRole("dialog");
+  const field = sheet.locator("textarea");
+  const way = pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") });
+  const flat = (texts: string[]) => texts.map((x) => x.replace(/\s+/g, " ").trim());
+  const rows = async () => flat(await sheet.locator(".split-say-rows > li").allInnerTexts());
+  const listed = async () => flat(await pa.locator("#split-list .split-rows .split-row").allInnerTexts());
+  const notes = async () => flat(await sheet.locator(".split-say-note").allInnerTexts());
+  const save = sheet.locator(".ui-sheet-footer .ui-button-primary");
+  const edit = sheet.locator(".ui-sheet-footer .split-dock-way");
+  const tidy = async (on: Page = pa) => (await new AxeBuilder({ page: on }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  /** On the ledger, with nothing open over it and no entry of anything's left on the history. */
+  const onLedger = async () => {
+    await way.waitFor();
+    await closed(pa);
+    await pa.waitForTimeout(300);
+    return !(await pa.locator(".split-keys").count()) && !(await pa.evaluate("history.state?.sheet"));
+  };
+
+  await way.click();
+  await field.waitFor();
+  ok((await field.evaluate((e) => e === document.activeElement)) && !(await pa.locator(".split-keys").count()), "一句话 opens over the ledger, ready to type into");
+  ok((await notes()).length === 2 && (await save.isDisabled()) && (await edit.isDisabled()), `nothing typed: how it works, and nothing to press (${(await notes()).join(" ")})`);
+  await field.pressSequentially("晚饭", { delay: 10 });
+  ok(!(await rows()).length && (await notes()).join() === t("sayAmount") && (await save.isDisabled()) && (await edit.isEnabled()), `no amount yet: ${(await notes()).join()} (what it was can go to 记一笔 all the same)`);
+  await field.pressSequentially(" 186 阿甲付的 我和阿乙平分", { delay: 10 });
+  const [dinner] = await rows();
+  ok((await rows()).length === 1 && dinner === "晚饭 阿甲付 · 2 人平分 · 餐饮 $186.00 借入 $93.00", `the row it will be, as in the list: ${dinner}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-zh-390x664.png") });
+  let found = await tidy();
+  ok(!found.length, `the sheet: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await save.click();
+  await pa.locator("#split-list .split-row").first().waitFor();
+  ok((await onLedger()) && (await listed()).join() === dinner, "记好了: that row is in the list, and nothing is left open");
+  await pa.screenshot({ path: join(out, "say-saved-zh-390x664.png") });
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+  ok(true, "撤销 on the toast takes it back");
+
+  // a name by itself is who paid, in one line too
+  await way.click();
+  await field.fill("晚饭 186 阿甲");
+  ok((await rows()).join().startsWith("晚饭 阿甲付 · 3 人平分"), `a name right after the sum: ${(await rows()).join()}`);
+  await field.fill("打车 24 我");
+  ok((await rows()).join().startsWith("打车 你付"), `我, and nothing more: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
+  // several at once: a list as it stands in a chat
+  await way.click();
+  await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
+  const three = await rows();
+  ok(three.length === 3 && three[0].startsWith("酒店 阿甲付 · 3 人平分") && three[1].startsWith("超市 你付") && three[2].startsWith("加油 昨天 · 阿乙付"), `a line each: ${three.join(" | ")}`);
+  const said = await notes();
+  ok(said.length === 2 && said[0] === say("zh", "saySumRight", { sum: "$630.60" }) && said[1] === say("zh", "sayUnread", { what: "周末账单" }), `and under them: ${said.join(" ")}`);
+  ok((await save.innerText()).trim() === say("zh", "sayDoneMany", { n: 3 }) && !(await edit.count()), `the button says how many: ${(await save.innerText()).trim()}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-several-zh-390x664.png") });
+  found = await tidy();
+  ok(!found.length, `several rows: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await field.fill("酒店 100 阿甲\n超市 50 我\n合计 600");
+  ok((await notes()).join() === say("zh", "saySumOff", { sum: "$150.00", total: "$600.00" }), `a list that doesn't add up says so: ${(await notes()).join()}`);
+  await save.click();
+  await pa.locator("#split-list .split-row", { hasText: "超市" }).waitFor();
+  ok((await onLedger()) && (await listed()).length === 2, "both recorded at once");
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.length === 0`);
+  const [first, second] = (await keptBy(pa)).held[0].server.entries.slice(-2) as { rot: number; at: number }[];
+  ok(second.rot === first.rot + 1 && second.at > first.at, `each with its own turn for the odd cents, in the order they were said (${first.rot}, ${second.rot})`);
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+  ok(true, "and taken back at once");
+
+  // 改一改: into 记一笔, filled in, and back from there
+  await way.click();
+  await field.fill("12月1日 打车 24 阿乙付的");
+  await edit.click();
+  await closed(pa);
+  await pa.locator(".split-keys").waitFor();
+  const fields = await pa.locator(".split-fields .split-field strong").allInnerTexts();
+  ok((await pa.locator(".split-add-amount output").allTextContents()).join() === "$24" && fields[0] === "阿乙" && fields[2].includes("打车") && fields[2].includes("12"), `改一改: 记一笔 filled in, to be looked over (${fields.join(" / ")})`);
+  await button(pa, "done").click();
+  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
+  ok(await onLedger(), "saved there: its row on the ledger, and nothing left open");
+  await way.click();
+  await field.fill("停车 6");
+  await edit.click();
+  await pa.locator(".split-keys").waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "not saved there, the phone's back leads to the ledger");
+
+  // shut in one step, whichever way
+  await way.click();
+  await field.fill("咖啡 5");
+  await pa.keyboard.press("Escape");
+  ok((await onLedger()) && (await listed()).length === 1, "Esc: back on the ledger, nothing recorded");
+  await way.click();
+  await field.waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "and so by the phone's own back");
+  await way.click();
+  ok((await field.inputValue()) === "", "opened again it is empty");
+
+  // in another currency, with rates and with none to be had
+  await field.fill("拉面 1500 日元 我付的");
+  await sheet.locator(".split-say-rows").waitFor();
+  ok((await rows())[0].includes("JP¥1,500") && (await save.isEnabled()), `in yen, by today's rate: ${(await rows())[0]}`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await noRates(a, pa);
+  await pa.reload();
+  await way.click();
+  await field.fill("拉面 1500 日元 我付的");
+  await sheet.locator(".split-say-note", { hasText: t("sayNoRate") }).waitFor({ timeout: 15_000 });
+  ok((await save.isDisabled()) && (await edit.isEnabled()), "with no rate to be had: it says so, and 记一笔 can take it from there");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // Enter: on a phone the next line
+  await way.click();
+  await field.fill("咖啡 5");
+  await field.press("Enter");
+  ok((await field.inputValue()) === "咖啡 5\n" && (await sheet.isVisible()), "on a phone Enter starts the next line");
+  // over a small phone's keyboard the row it makes is still in sight
+  await pa.setViewportSize({ width: 375, height: 553 });
+  await field.fill("昨天 晚饭 186 阿甲付的");
+  await pa.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - 280 });
+    vv.dispatchEvent(new Event("resize"));
+  });
+  await pa.waitForTimeout(500);
+  if (WEBKIT) {
+    // (only on an iPhone does a sheet stand on the keyboard: ui/screenAnchor)
+    const seen = await pa.evaluate(() => {
+      const row = document.querySelector(".split-say-rows")!.getBoundingClientRect();
+      const body = document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect();
+      const x = document.querySelector("dialog[open] .ui-sheet-heading button")!.getBoundingClientRect();
+      const foot = document.querySelector("dialog[open] .ui-sheet-footer")!.getBoundingClientRect();
+      return { row: row.bottom <= body.bottom + 0.5 && row.top >= body.top, foot: foot.bottom <= 273.5, x: Math.round(x.width) + "x" + Math.round(x.height), at: `${Math.round(row.top)}–${Math.round(row.bottom)} in ${Math.round(body.top)}–${Math.round(body.bottom)}` };
+    });
+    ok(seen.row && seen.foot && seen.x === "44x44", `375×553 with the keyboard up: the row whole over the button (${seen.at}), ✕ still ${seen.x}`);
+    await pa.screenshot({ path: join(out, "say-keyboard-zh-375x553.png"), clip: { x: 0, y: 0, width: 375, height: 273 } });
+  }
+  await a.close();
+
+  // recorded from wherever the list is, the new rows come to rest where they can be seen: under the toast, over the dock.
+  // (a phone's keyboard is still on its way out then: they landed behind the toast on an Android phone, 2026-12-22)
+  const l = await phone(412, 783, "zh", "no-preference");
+  const pl = await open(l, true);
+  await start(pl, "长一点", ["阿甲"]);
+  const said3 = pl.getByRole("dialog").locator("textarea");
+  const record = pl.locator("dialog[open] .ui-sheet-footer .ui-button-primary");
+  await pl.locator(".split-dock-way").nth(1).click();
+  await said3.fill(["早饭 12", "咖啡 9", "缆车票 258", "午饭 64", "租雪板 90", "超市 138", "加油 72", "停车 30", "晚饭 168", "酒店 420", "药 14", "热巧克力 18"].map((x) => `${x} 我 昨天`).join("\n"));
+  await record.click();
+  await closed(pl);
+  await pl.waitForTimeout(1200);
+  const far = (await pl.evaluate("document.documentElement.scrollHeight - innerHeight")) as number;
+  for (const from of [0, Math.round(far / 2), far]) {
+    await pl.evaluate((y) => window.scrollTo(0, y), from);
+    await pl.locator(".split-dock-way").nth(1).click();
+    await said3.fill("奶茶 13 阿甲\n打车 24 我");
+    await pl.waitForTimeout(400);
+    // (what is seen as it is pressed: the part over the keyboard, the page moved down to the field)
+    await pl.evaluate(() => {
+      for (const [k, v] of [["height", 471], ["offsetTop", 312]] as const) Object.defineProperty(window.visualViewport!, k, { configurable: true, value: v });
+    });
+    await record.click();
+    await pl.locator(".ui-toast").waitFor();
+    await closed(pl);
+    await pl.waitForTimeout(900);
+    const at = await pl.evaluate(() => {
+      const on = [...document.querySelectorAll("#split-list .split-rows > li")].filter((li) => /打车|奶茶/.test(li.textContent ?? "")).slice(0, 2).map((li) => li.getBoundingClientRect());
+      return { from: Math.round(on[0].top), to: Math.round(on[1].bottom), toast: Math.round(document.querySelector(".ui-toast")!.getBoundingClientRect().bottom), dock: Math.round(document.querySelector(".split-dock-row")!.getBoundingClientRect().top) };
+    });
+    ok(at.from >= at.toast && at.to <= at.dock, `two recorded with the list ${from} px down: both rows between the toast and the dock (${at.from}–${at.to} in ${at.toast}–${at.dock})`);
+    if (from === far) await pl.screenshot({ path: join(out, "say-landed-zh-412x783.png") });
+    await pl.getByRole("button", { name: t("undo"), exact: true }).click();
+    await pl.locator("#split-list .split-row", { hasText: "打车" }).waitFor({ state: "detached" });
+    await pl.locator(".ui-toast").waitFor({ state: "detached" }).catch(() => undefined);
+  }
+  await l.close();
+
+  // on a computer Enter records it, and Shift with it starts the next line
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "zh-CN", reducedMotion: "reduce", serviceWorkers: "block" });
+  await rooms(c);
+  const pc = await open(c, true);
+  await start(pc, "电脑", ["阿甲"]);
+  await pc.locator(".split-dock-way").nth(1).click();
+  const line = pc.getByRole("dialog").locator("textarea");
+  await line.pressSequentially("晚饭 186 阿甲付", { delay: 5 });
+  await line.press("Shift+Enter");
+  await line.pressSequentially("打车 24 我付", { delay: 5 });
+  ok((await pc.getByRole("dialog").locator(".split-say-rows > li").count()) === 2, "on a computer Shift+Enter starts the next line");
+  await line.press("Enter");
+  await closed(pc);
+  const both = flat(await pc.locator("#split-list .split-rows .split-row").allInnerTexts());
+  ok(both.length === 2 && both[0].startsWith("打车 你付") && both[1].startsWith("晚饭 阿甲付"), `and Enter records them: ${both.join(" | ")}`);
+  await c.close();
+
+  // English at 320: the rows and what is under them inside the phone
+  const e = await phone(320, 568, "zh");
+  const pe = await open(e, true);
+  await start(pe, "Weekend", ["Wilhelmina", "Dave"]);
+  await pe.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pe.reload();
+  await pe.locator(".split-dock-way").nth(1).click();
+  await pe.getByRole("dialog").locator("textarea").fill("Weekend\ncabin 1420.50 Wilhelmina\nTotal 1500");
+  await pe.waitForTimeout(400);
+  await pe.screenshot({ path: join(out, "say-en-320x568.png") });
+  const inside = await pe.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((el) => el.closest(".ui-visually-hidden") || el.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(inside, `in English on a 320 phone it all fits (${flat(await pe.locator("dialog[open] .split-say-note").allInnerTexts()).join(" ")})`);
+  found = await tidy(pe);
+  ok(!found.length, `in English: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await e.close();
+}
+
+// ---------- monthly: 每月的账 ----------
+/** 每月的账 (2026-12-22): the rent and the internet of a month ago, said as they are due again, one after the other, and what is done with each. */
+async function monthing() {
+  if (!local) {
+    console.log("monthly: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const today = localDay(Date.now());
+  // (a month back: the same date, or the last of a shorter month; either way its next one has come today at the latest)
+  const [y, m, d] = today.split("-").map(Number);
+  const back = new Date(Date.UTC(y, m - 2, Math.min(d, new Date(Date.UTC(y, m - 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+  const [, bm, bd] = back.split("-").map(Number);
+  for (const [lang, width, height] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const a = await phone(width, height, "zh");
+    const pa = await open(a, true);
+    await start(pa, "合租", ["阿甲", "阿乙"]);
+    if (lang === "en") {
+      await pa.evaluate(() => {
+        const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+        localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+      });
+      await pa.reload();
+    }
+    const line = pa.locator(".split-settle-nudge");
+    const asked = async () => (await line.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    await pa.locator(".split-dock-way").nth(1).click();
+    await pa.locator("dialog[open] textarea").fill(`${bm}月${bd}日 ${bm}月房租 1800 阿甲付的\n${bm}月${bd}日 网费 85 我付的\n${bm}月${bd}日 火锅 90 我付的`);
+    await pa.locator("dialog[open] .ui-sheet-footer .ui-button-primary").click();
+    await closed(pa);
+    const now = `${m}月房租`;
+    await line.waitFor();
+    ok((await line.count()) === 1 && (await asked())[0].startsWith(`${say(lang, "monthlyDue", { name: now })} ${say(lang, "monthlyLast", { day: dayLabel(back, today, lang), amount: "$1,800.00" })}`), `${lang}, a month on: ${(await asked()).join(" | ")}`);
+    await pa.waitForTimeout(500);
+    await pa.screenshot({ path: join(out, `monthly-${lang}-${width}x${height}.png`) });
+    const found = (await new AxeBuilder({ page: pa }).include(".split-settle-nudge").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    const box = (await line.boundingBox())!;
+    ok(box.x >= 0 && box.x + box.width <= width && box.height <= 100, `it stands on the phone in ${Math.round(box.height)} px`);
+    await line.getByRole("button", { name: W.monthlyAdd[lang], exact: true }).click();
+    await pa.locator(".split-keys").waitFor();
+    const fields = await pa.locator(".split-fields .split-field strong").allInnerTexts();
+    ok((await amountShown(pa)) === "$1,800.00" && fields[0] === "阿甲" && fields.some((f) => f.includes(now)), `into 记一笔 as it was, under this month's name: ${await amountShown(pa)}, ${fields.join(" / ")}`);
+    await pa.getByRole("button", { name: W.done[lang], exact: true }).click();
+    await pa.locator("#split-list .split-row", { hasText: now }).waitFor();
+    const kept = (await keptBy(pa)).held[0].server.entries as { note: string; date?: string; amount: number }[];
+    const waiting = (await keptBy(pa)).held[0].waiting as { change?: { expense?: { note: string; date?: string } } }[];
+    const saved = [...kept, ...waiting.map((w) => w.change?.expense)].filter((e) => e?.note === now);
+    ok(saved.length === 1 && saved[0]!.date === today, `saved on the day it was due (${saved.map((e) => e!.date).join()})`);
+    ok((await asked()).length === 1 && (await asked())[0].startsWith(`${say(lang, "monthlyDue", { name: "网费" })} ${say(lang, "monthlyLast", { day: dayLabel(back, today, lang), amount: "$85.00" })}`), `then the next one: ${(await asked()).join(" | ")}`);
+    await line.getByRole("button", { name: W.close[lang], exact: true }).click();
+    ok(!(await line.count()), "left for this month: gone, and nothing asks for the hotpot");
+    await pa.reload();
+    await pa.locator("#split-list .split-row").first().waitFor();
+    ok(!(await line.count()), "and it stays away on this phone");
+    await a.close();
+  }
+}
+
+// ---------- count: how far people get ----------
+/** Steve's back office counts how far people get in 两清 (2026-12-23): made, opened by a friend, in, all square. Totals only: what is sent says the step and the tool, never a ledger, a name or a phone. */
+async function counting() {
+  if (!local) {
+    console.log("count: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const sent: string[] = [];
+  /** a phone that doesn't say a script drives it (one that does isn't counted), whose counts end here */
+  const counted = async () => {
+    const c = await phone(390, 664, "zh");
+    await c.addInitScript({ content: `Object.defineProperty(navigator, "webdriver", { get: () => false });` });
+    await c.route("**/api/ev", (route) => {
+      const said = route.request().postDataJSON() as Record<string, string>;
+      if (said.e !== "visit") sent.push(`${said.e} ${said.i} ${said.m}`);
+      ok(Object.keys(said).sort().join() === "e,i,m,s" && Object.values(said).every((v) => /^[a-z-]{1,16}$/.test(v)), `counted: ${JSON.stringify(said)}, nothing else`);
+      return route.fulfill({ status: 204 });
+    });
+    return c;
+  };
+  const a = await counted();
+  const pa = await open(a, true);
+  await start(pa, "数一数", ["阿甲"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  ok(sent.splice(0).join() === "start split -", "a first ledger: made");
+  await spend(pa, "90");
+  const { server, key } = (await keptBy(pa)).held[0];
+  const link = `${base}/split/${server.id}#k=${key}`;
+  await pa.goto(`${base}/split`);
+  await start(pa, "又一本", ["阿乙"]);
+  ok(sent.splice(0).join() === "again split -", "a second one on the same phone: again");
+  // a friend, on a phone of their own
+  const b = await counted();
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("button", { name: re("阿甲") }).first().waitFor();
+  ok(sent.splice(0).join() === "open split net", "a friend taps the link: opened");
+  await pb.reload();
+  await pb.getByRole("button", { name: re("阿甲") }).first().click();
+  await button(pb, "addExpense").waitFor();
+  ok(sent.splice(0).join() === "fill split net", "says which one they are: in (and the page opened again counts nothing)");
+  await pb.goto(link);
+  await button(pb, "addExpense").waitFor();
+  ok(!sent.splice(0).length, "the link tapped once more: nothing, they are in");
+  // the last transfer marked: all square
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-rows").first().locator(".split-row", { hasNotText: t("paid") }).first().click();
+  await marking(pb).click();
+  await closed(pb);
+  await pb.locator(".split-square").waitFor();
+  await pb.waitForTimeout(600);
+  ok(sent.splice(0).join() === "set split -", "the last one paid: all square");
+  await a.close();
+  await b.close();
 }
 
 // ---------- moment: 两清时刻 ----------
@@ -6019,7 +6366,9 @@ async function reminding() {
  * The keyboard over a transfer's fields, as an iPhone has it (Steve, 2026-11-27: the phone number
  * typed out of sight, under 标成已转). The page is told it is an iPhone, so the sheet stands on what
  * the keyboard leaves of the screen (ui/screenAnchor). The keyboard is played as Safari's is: the
- * screen the page is shown in (the visual viewport) made shorter, the page itself not.
+ * screen the page is shown in (the visual viewport) made shorter, the page itself not. And on an
+ * Android phone, whose Chrome plays it the same way: 开账本's sheet on it, its button in sight. And
+ * the dock under a search.
  */
 async function keyboarding() {
   if (!local) {
@@ -6071,9 +6420,9 @@ async function keyboarding() {
   ok(await mark.isVisible(), "a field tapped with no keyboard (a computer): 标成已转 stays");
   await keyboard(336);
   await pa.waitForTimeout(700);
-  const phone = await inSight();
+  const tel = await inSight();
   ok((await mark.count()) === 0 && (await sheet.locator(".ui-sheet-footer").count()) === 0, "the keyboard up for the phone: 标成已转 steps aside, so nothing sits over the field");
-  ok(phone.ok, `and the phone field and its name are in sight above the keyboard (${phone.at})`);
+  ok(tel.ok, `and the phone field and its name are in sight above the keyboard (${tel.at})`);
   await pa.screenshot({ path: join(out, "remind-keyboard-zh-390x664.png"), clip: { x: 0, y: 0, width: 390, height: 664 - 336 } });
   // on to the email with the keyboard still up: still aside, and the email field brought into sight in turn
   await sheet.getByPlaceholder(t("remindEmailHint")).focus();
@@ -6096,6 +6445,96 @@ async function keyboarding() {
   await mark.waitFor();
   ok(await mark.isVisible(), "the keyboard put away: 标成已转 is back");
   await ctx.close();
+
+  // Android: Chrome lays its keyboard over the page and moves the part that is seen to the field, so what a sheet has at
+  // its foot, 开账本, was behind the keyboard (a finger on an Android phone, 2026-12-22). It stands on it now, wherever
+  // that part is; with none up it is at the foot of the page, held there by nothing of ours
+  for (const lang of ["zh", "en"] as const) {
+    const g = await phone(412, 783, "zh", "reduce", undefined, devices["Pixel 7"].userAgent);
+    const pg = await open(g, true);
+    if (lang === "en") {
+      await pg.evaluate(() => {
+        const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+        localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+      });
+      await pg.reload();
+    }
+    await pg.getByRole("button", { name: W.start[lang], exact: true }).click();
+    await pg.locator("dialog[open] .ui-sheet-footer").waitFor();
+    await pg.waitForTimeout(400);
+    /** so much of the page seen, from so far down (Chrome's own numbers, from the emulator); `all`: no keyboard */
+    const seen = (height: number, from: number) =>
+      pg.evaluate(
+        ([height, from]) => {
+          const vv = window.visualViewport!;
+          for (const [k, v] of [["height", height], ["offsetTop", from]] as const) Object.defineProperty(vv, k, { configurable: true, value: v });
+          vv.dispatchEvent(new Event("resize"));
+          vv.dispatchEvent(new Event("scroll"));
+          const d = document.querySelector<HTMLElement>("dialog[open]")!;
+          const [sheet, foot] = [d.getBoundingClientRect(), d.querySelector(".ui-sheet-footer .ui-button-primary")!.getBoundingClientRect()];
+          return { top: Math.round(sheet.top), bottom: Math.round(sheet.bottom), foot: Math.round(foot.bottom), own: d.getAttribute("style") ?? "" };
+        },
+        [height, from] as const,
+      );
+    const before = await seen(783, 0);
+    ok(before.bottom === 783 && !before.own, `Android, ${lang}, no keyboard: 开账本's sheet at the foot of the page (${before.top}–${before.bottom})`);
+    for (const [height, from] of [[735, 0], [423, 0], [423, 176], [423, 360]] as const) {
+      const at = await seen(height, from);
+      ok(at.bottom === from + height && at.foot < from + height && at.top >= from, `a keyboard up, ${height} px seen from ${from}: the sheet on it, whole, its button too (${at.top}–${at.bottom})`);
+    }
+    await seen(423, 0);
+    const box = pg.locator("dialog[open] input");
+    await box.first().focus();
+    await pg.waitForTimeout(500);
+    /** which of these are whole between the ✕ and the button */
+    const whole = (what: string) =>
+      pg.evaluate((what) => {
+        const room = document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(what)].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0 && r.top >= room.top - 0.5 && r.bottom <= room.bottom + 0.5).length;
+      }, what);
+    ok((await whole("dialog[open] .split-start input")) >= 2 && !(await pg.locator(".split-start-world").isVisible()), "over it the picture steps aside, and the name's field and the next one are both in sight");
+    await pg.screenshot({ path: join(out, `keyboard-android-start-${lang}.png`), clip: { x: 0, y: 0, width: 412, height: 423 } });
+    // (a table's worth of names: the box is taller than what is left on a small phone, and what is being typed stays in sight)
+    await nameMe(pg.locator("dialog[open]"), "Steve");
+    await pg.locator("#split-who-else").focus();
+    for (const names of ["阿美，小王，Jason，小李，", "Mia，Dave，Wilhelmina，"]) await pg.locator("#split-who-else").fill(names), await pg.waitForTimeout(700);
+    await seen(330, 0);
+    await pg.locator("#split-who-else").fill("大伟，");
+    await pg.waitForTimeout(700);
+    ok((await whole("#split-who-else")) === 1 && (await whole(".split-party button[type=submit]")) === 1, `and with ${await pg.locator(".split-party li").count()} people in the box, the one being typed is whole over the button`);
+    await pg.screenshot({ path: join(out, `keyboard-android-who-${lang}.png`), clip: { x: 0, y: 0, width: 412, height: 330 } });
+    const after = await seen(783, 0);
+    ok(after.bottom === 783 && !after.own && (await pg.locator(".split-start-world").isVisible()), `and put away: at the foot of the page again, its picture back, nothing left on it (${after.top}–${after.bottom})`);
+    await g.close();
+  }
+
+  // the search on a ledger's page: with the keyboard up the dock steps aside. An iPhone lifts it onto the keyboard, over
+  // what is found and half under Safari's small address bar, which took the first tap on it (a finger there, 2026-12-22)
+  const s = await phone(390, 664, "zh", "reduce", undefined, devices["iPhone 15 Pro"].userAgent);
+  const ps = await open(s, true);
+  await start(ps, "搜一搜", ["阿甲"]);
+  await ps.locator(".split-dock-way").nth(1).click();
+  await ps.locator("dialog[open] textarea").fill(["早饭 12", "咖啡 9", "午饭 64", "超市 138", "加油 72", "停车 30"].join("\n"));
+  await ps.locator("dialog[open] .ui-sheet-footer .ui-button-primary").click();
+  await closed(ps);
+  await openSearch(ps);
+  const dock = ps.locator(".split-dock");
+  const upTo = (up: number) =>
+    ps.evaluate((up) => {
+      const vv = window.visualViewport!;
+      if (up) Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - up });
+      else delete (vv as unknown as Record<string, unknown>).height;
+      vv.dispatchEvent(new Event("resize"));
+    }, up);
+  ok(await dock.isVisible(), "searching with no keyboard on the screen (a computer): the dock stays");
+  await upTo(336);
+  await dock.waitFor({ state: "hidden" });
+  await ps.locator(".split-search input").fill("超市");
+  ok((await dock.isHidden()) && (await ps.locator("#split-list .split-row").count()) === 1, "with a phone's keyboard up it steps aside, while it finds");
+  await upTo(0);
+  await dock.waitFor();
+  ok(await dock.isVisible(), "and is back when the keyboard goes, whether or not the field is still in use");
+  await s.close();
 }
 
 // ---------- sheet: the sheets under a finger ----------
@@ -8019,6 +8458,9 @@ if (what === "all" || what === "refund") await upToAFinger(refunding);
 if (what === "all" || what === "payers") await upToAFinger(paying2);
 if (what === "all" || what === "items") await upToAFinger(itemizing);
 if (what === "all" || what === "sentence") await upToAFinger(sentencing);
+if (what === "all" || what === "say") await upToAFinger(sayingIt);
+if (what === "all" || what === "monthly") await upToAFinger(monthing);
+if (what === "all" || what === "count") await counting();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "next") await upToAFinger(nexting);

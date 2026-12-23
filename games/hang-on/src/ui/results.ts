@@ -177,7 +177,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         'div',
         { class: 'res-two' },
         mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), again], act.again),
-        key('lobbyBtn2', 'key', [icon('home'), tr('大厅', 'Lobby')], act.lobby),
+        key('lobbyBtn2', 'key', [icon('users'), tr('回房间', 'Room')], act.lobby),
         m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
         m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
         act.card ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,

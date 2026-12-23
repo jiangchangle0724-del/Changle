@@ -6,7 +6,8 @@ import type { Scene } from "./kit";
  * 看图就会 (grow-C11): every game on the board explains itself in three pictures. Frame 1 is the goal
  * or the setup, frame 2 a turn, frame 3 how it ends. Captions: at most 20 Chinese characters, 48 in
  * English. A frame that drinks, in words or picture, has `custom`: the strip shows it when the table
- * has its own penalty, 全家模式 included.
+ * has its own penalty, 全家模式 included. A game that has an edition of its own for the family has
+ * `family` too, which comes before `custom` there.
  */
 export type RuleFrame = {
   say: T;
@@ -16,6 +17,7 @@ export type RuleFrame = {
    * that shows a drink has another in `custom`, for the tables that don't. */
   photo?: T;
   custom?: { say: T; scene?: Scene; photo?: T };
+  family?: { say: T; scene?: Scene; photo?: T };
 };
 type Three = [RuleFrame, RuleFrame, RuleFrame];
 
@@ -25,7 +27,8 @@ const how = (photo: string): T => t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${
 /** A frame that shows the game itself (`dry`: the one for a table with a penalty of its own). */
 const real = (photo: string, frame: RuleFrame, dry?: string): RuleFrame => ({ ...frame, photo: how(photo), ...(frame.custom && dry ? { custom: { ...frame.custom, photo: how(dry) } } : {}) });
 /** One with the game's own words in it: a picture for each language. */
-const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
+const both = (photo: string): T => t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`);
+const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: both(photo) });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
   // (the game's own bottle, people and cards: scripts/art/truth_how.py)
@@ -186,35 +189,56 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   // (its own cards and gloves, and the people of the house: scripts/art/prompts_how.py)
   prompts: [
-    pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
-    pages(
-      "prompts-who",
-      f(
-        "做过的人就喝",
-        "Anyone who has, drinks.",
-        {
-          left: { mascot: "drink", tint: 0 },
-          center: { mascot: "idle", tint: 1 },
-          right: { mascot: "drink", tint: 2, flip: true },
-        },
-        {
-          say: t("做过的人受罚", "Anyone who has takes the penalty."),
-          scene: {
-            left: { mascot: "shy", tint: 0, mark: "!" },
+    {
+      ...pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
+      family: { say: t("念一句：我曾经……", "Read one out: Never have I ever…"), photo: both("prompts-family") },
+    },
+    {
+      ...pages(
+        "prompts-who",
+        f(
+          "做过的人就喝",
+          "Anyone who has, drinks.",
+          {
+            left: { mascot: "drink", tint: 0 },
             center: { mascot: "idle", tint: 1 },
-            right: { mascot: "shy", tint: 2, mark: "!" },
+            right: { mascot: "drink", tint: 2, flip: true },
           },
-        },
+          {
+            say: t("做过的人受罚", "Anyone who has takes the penalty."),
+            scene: {
+              left: { mascot: "shy", tint: 0, mark: "!" },
+              center: { mascot: "idle", tint: 1 },
+              right: { mascot: "shy", tint: 2, mark: "!" },
+            },
+          },
+        ),
       ),
-    ),
-    real(
-      "prompts-point",
-      f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
-        left: { mascot: "point", tint: 0 },
-        center: { mascot: "shy", tint: 1, mark: "?" },
-        right: { mascot: "point", tint: 2, flip: true },
-      }),
-    ),
+      family: {
+        say: t("做过的人弯一根手指", "Anyone who has folds a finger."),
+        scene: {
+          left: { mascot: "idle", tint: 0 },
+          center: { mascot: "shy", tint: 1, mark: "!" },
+          right: { mascot: "idle", tint: 2, flip: true },
+        },
+        photo: both("prompts-fold"),
+      },
+    },
+    {
+      ...real(
+        "prompts-point",
+        f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+          left: { mascot: "point", tint: 0 },
+          center: { mascot: "shy", tint: 1, mark: "?" },
+          right: { mascot: "point", tint: 2, flip: true },
+        }),
+      ),
+      family: {
+        say: t("谁先弯完，上台演个小节目", "Out of fingers first? On stage you go."),
+        scene: { left: { mascot: "cheer", tint: 0 }, center: { mascot: "cheer", tint: 1, mark: "star" }, right: { mascot: "cheer", tint: 2, flip: true } },
+        photo: how("prompts-show"),
+      },
+    },
   ],
   // (its own table: scripts/art/euchre_how.py)
   euchre: [
@@ -300,22 +324,32 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own room, people and cards: scripts/art/undercover_how.py)
   undercover: [
-    f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
-      left: { prop: "speech" },
-      center: { mascot: "hide", tint: 1, mark: "?" },
-      right: { prop: "speech" },
-    }),
-    f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
-      left: { mascot: "point", tint: 0 },
-      center: { prop: "speech", motion: "pop" },
-      right: { mascot: "think", tint: 2, flip: true },
-    }),
-    f("投票，找出卧底", "Vote out the undercover.", {
-      left: { prop: "hand" },
-      center: { mascot: "dizzy", tint: 1, mark: "!" },
-      right: { prop: "hand" },
-    }),
+    pages(
+      "undercover-word",
+      f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
+        left: { prop: "speech" },
+        center: { mascot: "hide", tint: 1, mark: "?" },
+        right: { prop: "speech" },
+      }),
+    ),
+    pages(
+      "undercover-say",
+      f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "undercover-vote",
+      f("投票，找出卧底", "Vote out the undercover.", {
+        left: { prop: "hand" },
+        center: { mascot: "dizzy", tint: 1, mark: "!" },
+        right: { prop: "hand" },
+      }),
+    ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
@@ -360,21 +394,28 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "trophy", motion: "pop" },
     })),
   ],
+  // (its own two comics and its stage: scripts/art/punchline_how.py; nobody drinks in them)
   punchline: [
-    f("每题两个人各写一个答案", "Two players each answer the prompt.", {
-      left: { mascot: "think", tint: 0 },
-      center: { prop: "pen", motion: "sway" },
-      right: { mascot: "think", tint: 1, flip: true },
-    }),
-    f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } }),
-    f(
-      "票少的喝，全票有加分",
-      "Fewer votes drinks. A sweep scores a bonus.",
-      { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      {
-        say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
-        scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      },
+    pages(
+      "punchline-write",
+      f("每题两个人各写一个答案", "Two players each answer the prompt.", {
+        left: { mascot: "think", tint: 0 },
+        center: { prop: "pen", motion: "sway" },
+        right: { mascot: "think", tint: 1, flip: true },
+      }),
+    ),
+    pages("punchline-vote", f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } })),
+    pages(
+      "punchline-win",
+      f(
+        "票少的喝，全票有加分",
+        "Fewer votes drinks. A sweep scores a bonus.",
+        { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        {
+          say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
+          scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        },
+      ),
     ),
   ],
   // (the game's own light board: scripts/art/draw_how.py)

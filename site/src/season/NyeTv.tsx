@@ -8,7 +8,7 @@ import "../ui/base.css";
 import { Countdown, newYear } from "./NyeClock";
 import { ANYONE, NyeSky } from "./NyeSky";
 import { nye, tonight } from "./nyeText";
-import { FullScreen, useClock, useGameIndex } from "./shared";
+import { TvKeys, useClock, useGameIndex } from "./shared";
 import "./nye.css";
 
 const Scan = memo(function Scan() {
@@ -38,7 +38,7 @@ export default function NyeTv() {
     return () => document.documentElement.classList.remove("tv-mode");
   }, []);
   return (
-    <Fit outside={<FullScreen />}>
+    <Fit outside={<TvKeys />}>
       <main className="nye-tv">
         <h1 className="ui-visually-hidden">{tr(nye.tv)}</h1>
         <NyeSky tv crew={ANYONE} grand={year.happy && year.left > -300} soon={!year.happy && year.left === 1}>

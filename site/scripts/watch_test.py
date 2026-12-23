@@ -5,8 +5,8 @@ nothing secret is anywhere in the page (a player's word, card, task or vote befo
 and there are no errors. Against the local dev servers (HANDOFF.md).
 
 usage: python3 scripts/watch_test.py [base_url] [zh|en] [game ...]
-games: superlatives undercover tune drama truth wheel dice rogue king prompts postit freeze euchre draw limbo punchline trip dj hide trip-host
-(trip last: it sends the table off to 到此一游; dj, hide and trip-host each open a table of their own.
+games: superlatives undercover tune drama truth wheel dice rogue king prompts postit freeze euchre draw limbo punchline trip call ways dj hide trip-host
+(trip last: it sends the table off to 到此一游; call, ways, dj, hide and trip-host each open a table of their own.
 Neither game's own server is needed: its answers and pages are stood in for.)
 Screenshots of every phase go to $SHOTS (default: scratchpad/watch).
 """
@@ -690,7 +690,7 @@ def t_punchline(t):
     host.wait_for_timeout(600)
     ok(host.locator(".watch").count() == 0 and host.locator(".watch-strip").count() == 1, "punchline: a watching host keeps the phone screen, with the host's buttons")
     shot([host], "pl-02-host-watching")
-    host.locator(".watch-strip .link-btn").click()
+    host.locator(".watch-strip .btn").click()
     ok(until(lambda: not any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: and plays again")
     t.end()
 
@@ -786,6 +786,7 @@ def stand_in(pages, game, phase=None):
 
 def front(host, gid):
     host.locator(f'.lobby [data-tile="{P.GAME_INDEX[gid]}"]').click()
+    host.locator(".dish-do .btn-primary").click()
     ok(until(lambda: room(host)["front"] == P.GAME_INDEX[gid]), f"the table turns to {gid}")
 
 
@@ -854,6 +855,126 @@ def page_errors(pages, label):
     # (Chrome says "opt-in disabled" when the page it goes on to doesn't fade in as ours do: the stand-ins here)
     errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"{label}: no page errors {errs[:3]}")
+
+
+def t_ways(browser):
+    """变回玩家 and 退出, on a TV or a computer at /tv, on a phone or a tablet at /tv, and on a phone that is mirrored."""
+    way = lambda pg, w: pg.locator(f"[data-way={w}]:visible")
+    asks = lambda pg: pg.locator(".ask-way")
+    shows = lambda pg: pg.locator(".tv-controls").evaluate("e => getComputedStyle(e).opacity > 0.5")
+    seat = lambda pg, name: next((s for s in room(pg)["seats"] if s["name"] == name), None)
+    home = lambda pg: at(pg, r"^https?://[^/]+/$")
+
+    # a phone that opened the big screen by itself, with a name from last time, and a table it was at before
+    lone = phone(browser, "Kai", LANG, w=844, h=390)
+    lone.add_init_script("localStorage.setItem('lazysusan.name', 'Kai')")
+    lone.goto(BASE + "tv", wait_until="networkidle")
+    ok(until(lambda: room(lone) and lone.locator(".tv-code").count() == 1), "ways: a phone is the big screen of a new table")
+    code = room(lone)["code"]
+    for w in ("play", "exit"):
+        box = way(lone, w).bounding_box()
+        ok(box["height"] >= 43.5 and box["x"] >= 0 and box["x"] + box["width"] <= 844, f"ways: {w} is on it, big enough for a finger ({box['width']:.0f} by {box['height']:.0f})")
+    shot([lone], "ways-01-phone")
+    way(lone, "play").tap()
+    ok(at(lone, rf"/t/{code}$") and until(lambda: lone.locator(".lobby").count() == 1), "ways: 变回玩家 with nobody there: it sits down at once, at the same table")
+    ok(until(lambda: seat(lone, "Kai") and not seat(lone, "Kai").get("watch") and room(lone)["host"] == me(lone) and not room(lone)["screens"]), "ways: ...plays, hosts, and is a screen no more")
+    ok(lone.evaluate("() => !document.documentElement.classList.contains('tv-mode') && !document.fullscreenElement"), "ways: ...and the page is a phone's again")
+
+    # held upright: under the small picture; a phone nobody has named is asked who it is
+    new = phone(browser, "Ivy", LANG)
+    new.goto(BASE + f"t/{code}", wait_until="networkidle")
+    new.get_by_role("button", name=re.compile("只看不玩|Just watch")).click()
+    ok(at(new, rf"/tv/{code}$") and until(lambda: room(lone)["screens"] == 1), "ways: another phone just watches")
+    pic, box = new.locator(".tv-canvas").bounding_box(), way(new, "play").bounding_box()
+    ok(box["y"] >= pic["y"] + pic["height"] and box["height"] >= 44 and way(new, "exit").count() == 1, "ways: upright, both are under the picture")
+    shot([new], "ways-02-upright")
+    way(new, "play").tap()
+    ok(at(new, rf"/t/{code}$") and until(lambda: new.locator(".join-card input").count() == 1), "ways: 变回玩家: it says its name first")
+    new.locator(".join-card input").fill("Ivy")
+    new.locator(".join-card button[type=submit]").click()
+    ok(until(lambda: len(room(lone)["seats"]) == 2 and seat(lone, "Ivy")["on"]), "ways: ...and sits down beside Kai")
+
+    # a computer, with people at the table: 退出 asks first
+    tv = screen(browser, "ways-tv", 1440, 900, code)
+    ok(until(lambda: room(lone)["screens"] == 1), "ways: a computer is the big screen")
+    tv.mouse.move(700, 300); tv.mouse.move(720, 320)
+    way(tv, "exit").click()
+    ok(asks(tv).count() == 1 and "/tv/" in tv.url, "ways: 退出 with people at the table asks first")
+    shot([tv], "ways-03-ask")
+    tv.keyboard.press("Tab")
+    ok(tv.evaluate("() => document.activeElement.className") == "ask-way-yes", "ways: Tab stays in the question")
+    tv.keyboard.press("Escape")
+    ok(until(lambda: asks(tv).count() == 0) and "/tv/" in tv.url, "ways: Esc: it stays the big screen")
+    # in a game the buttons fade, and one that can't be seen can't be pressed
+    P.start_game(lone, [lone, new], "prompts")
+    ok(until(lambda: tv.locator(".tv-controls.is-game").count() == 1 and tv.locator(".tvx").count() == 1, 9000), "ways: a game is on")
+    ok(until(lambda: not shows(tv), 9000), "ways: ...and the buttons are gone while nobody touches the mouse")
+    spot = tv.locator(".tv-controls [data-way=exit]").bounding_box()
+    x, y = spot["x"] + spot["width"] / 2, spot["y"] + spot["height"] / 2
+    tv.evaluate("([x, y]) => ['pointerdown', 'pointerup', 'click'].forEach(k => document.elementFromPoint(x, y).dispatchEvent(new (k === 'click' ? MouseEvent : PointerEvent)(k, { bubbles: true, detail: 1, clientX: x, clientY: y })))", [x, y])
+    tv.wait_for_timeout(700)
+    ok(shows(tv) and asks(tv).count() == 0, "ways: a tap where 退出 was only brings them back")
+    tv.mouse.move(x, y + 90); tv.mouse.move(x, y)
+    tv.mouse.click(x, y)
+    ok(until(lambda: asks(tv).count() == 1), "ways: the next one is on 退出")
+    asks(tv).locator(".ask-way-stay").click()
+    ok(until(lambda: asks(tv).count() == 0), "ways: 接着当大屏")
+    tv.mouse.move(x - 40, y + 60); tv.mouse.move(x, y)
+    way(tv, "exit").click()
+    asks(tv).locator(".ask-way-yes").click()
+    ok(home(tv), "ways: 退出: the front page")
+    ok(until(lambda: not room(lone)["screens"]) and (view(lone) or {}).get("id") == "prompts" and len(room(lone)["seats"]) == 2, "ways: ...and the game goes on, on the phones")
+
+    # a tablet, in the middle of the game: 变回玩家 asks, and Zoe has a seat
+    pad = phone(browser, "Zoe", LANG, w=1180, h=820)
+    pad.add_init_script("localStorage.setItem('lazysusan.name', 'Zoe')")
+    pad.goto(BASE + f"tv/{code}", wait_until="networkidle")
+    ok(until(lambda: pad.locator(".tv-controls.is-game").count() == 1), "ways: a tablet shows the game")
+    pad.touchscreen.tap(600, 500)
+    pad.wait_for_timeout(700)
+    way(pad, "play").tap()
+    ok(until(lambda: asks(pad).count() == 1), "ways: 变回玩家 in a game asks first")
+    shot([pad], "ways-04-tablet")
+    asks(pad).locator(".ask-way-yes").tap()
+    ok(at(pad, rf"/t/{code}$") and until(lambda: seat(lone, "Zoe") and seat(lone, "Zoe")["on"]), "ways: ...then Zoe is at the table")
+
+    # a phone that is mirrored: it has a seat, so 退出 leaves the table
+    act = lambda pg, on: (pg.locator(".table-btn:visible").last.click(), pg.wait_for_timeout(500), pg.locator(".ts-tv").last.click(), pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click())
+    act(new, True)
+    ok(until(lambda: (seat(lone, "Ivy") or {}).get("watch") and new.locator(".watch .watch-bar").count() == 1), "ways: Ivy's phone is mirrored")
+    new.keyboard.press("Escape")
+    new.wait_for_timeout(500)
+    ok(way(new, "play").count() == 1 and way(new, "exit").count() == 1, "ways: both are on it")
+    way(new, "play").tap()
+    ok(until(lambda: not seat(lone, "Ivy").get("watch") and new.locator(".watch").count() == 0), "ways: 变回玩家: she plays again")
+    # ...or was the speaker as well (a page of its own), which knows nothing of the seat
+    act(new, True)
+    ok(until(lambda: (seat(lone, "Ivy") or {}).get("watch")), "ways: mirrored once more")
+    new.keyboard.press("Escape")
+    new.wait_for_timeout(600)
+    new.goto(BASE + f"tv/{code}", wait_until="networkidle")
+    ok(until(lambda: way(new, "play").count() == 1), "ways: ...and it opens the big screen itself")
+    way(new, "play").tap()
+    asks(new).locator(".ask-way-yes").tap()
+    ok(at(new, rf"/t/{code}$") and until(lambda: seat(lone, "Ivy")["on"] and not seat(lone, "Ivy").get("watch") and new.locator(".watch").count() == 0), "ways: 变回玩家 there: she plays, not watches")
+    new.wait_for_timeout(1500)  # (the cover comes off the game first)
+    act(new, True)
+    ok(until(lambda: new.locator(".watch .watch-bar").count() == 1), "ways: mirrored a last time")
+    new.keyboard.press("Escape")
+    new.wait_for_timeout(500)
+    way(new, "exit").tap()
+    ok(until(lambda: asks(new).count() == 1) and seat(lone, "Ivy") is not None, "ways: 退出 asks first")
+    shot([new], "ways-05-mirrored")
+    asks(new).locator(".ask-way-yes").tap()
+    ok(home(new) and until(lambda: seat(lone, "Ivy") is None), "ways: ...and her seat is free")
+
+    # no such table: nothing to play at, and the way out stays up
+    lost = screen(browser, "ways-lost", 1280, 720, "ZZZZ", click=False)
+    ok(until(lambda: lost.locator(".tv-notice").count() == 1) and way(lost, "play").count() == 0 and way(lost, "exit").count() == 1, "ways: a table that isn't there: only 退出")
+    shot([lost], "ways-06-lost")
+    way(lost, "exit").click()
+    ok(home(lost), "ways: ...which asks nothing")
+    page_errors([lone, new, tv, pad, lost], "ways")
 
 
 def t_hide(browser):
@@ -1731,7 +1852,7 @@ def t_limbo(t):
     start = host.get_by_role("button", name=L("开始", "Start"), exact=True)
     ok(sensing() == 0 and start.count() == 1 and start.is_disabled(), "limbo: ...with no motion sensing to turn on, and no start before two phones can measure")
     shot([host], "lb-01b-host-watching")
-    host.locator(".watch-strip .link-btn").click()
+    host.locator(".watch-strip .btn").click()
     ok(until(lambda: not any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: and plays again")
     ok(until(lambda: sensing() == 1 and len(view(t.tv)["alive"]) == 3), "limbo: three players again, the host's button back")
     steve, mia, lin = t.players
@@ -1850,7 +1971,7 @@ def main():
                     pass
         if t:
             no_errors(t)
-        for name, fn in (("call", t_call), ("dj", t_dj), ("hide", t_hide), ("trip-host", t_trip_host)):
+        for name, fn in (("call", t_call), ("ways", t_ways), ("dj", t_dj), ("hide", t_hide), ("trip-host", t_trip_host)):
             if GAMES and name not in GAMES:
                 continue
             print(f"--- {name}", flush=True)

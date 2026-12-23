@@ -60,6 +60,7 @@ with sync_playwright() as p:
     ok(amy.locator(".eve-card").count() == 1 and yu.locator(".eve-card").count() == 0, "the lobby says how long is left, where it is still tonight")
     if GAME:
         amy.locator(".board-cell", has_text="命运转盘").locator("button").first.tap()
+        amy.locator(".dish-do .btn-primary").tap()
         amy.wait_for_timeout(2500)
         amy.locator(".lobby-actions .btn-primary").tap()
         amy.wait_for_selector(".serve", state="detached", timeout=20000)

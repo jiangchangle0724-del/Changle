@@ -54,7 +54,7 @@ export function openPause(o: PauseOptions): Sheet {
             'div',
             { class: 'pause-two' },
             o.restart ? h('button', { class: 'key', id: 'restartBtn', click: act(o.restart) }, icon('redo'), tr('重来', 'Restart')) : null,
-            h('button', { class: 'key', id: 'lobbyBtn', click: act(o.lobby) }, icon('home'), tr('回大厅', 'Lobby')),
+            h('button', { class: 'key', id: 'lobbyBtn', click: act(o.lobby) }, icon('users'), tr('回房间', 'Room')),
           ),
           o.back
             ? h(
@@ -65,7 +65,7 @@ export function openPause(o: PauseOptions): Sheet {
               )
             : null,
           o.table ? h('button', { class: 'key small', id: 'tableBtn', click: act(o.table) }, icon('exit'), tr('结束，回到桌上', 'End, back to the table')) : null,
-          o.stopped() ? null : h('p', { class: 'pause-note', text: tr('菜单开着的时候，大家还在玩。「回大厅」是所有人一起回去。', 'The others keep playing while this is open. Lobby takes everyone back.') }),
+          o.stopped() ? null : h('p', { class: 'pause-note', text: tr('菜单开着的时候，大家还在玩。「回房间」是所有人一起回去。', 'The others keep playing while this is open. Room takes everyone back.') }),
           code ? h('p', { class: 'pause-code' }, tr('房间码', 'Room code'), h('b', { text: code })) : null,
         ),
         h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch }), o.teach ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), '', act(o.teach)) : null, ...(o.more?.() ?? [])),

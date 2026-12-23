@@ -5,7 +5,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { WORLD_WORD } from "../src/split/lines";
 import { worldFor, worldOf } from "../src/split/worldname";
 import { isWorld, WORLDS, type World } from "../src/split/worlds";
-import { FIRST_WORLDS, NAME_IDEAS, W } from "../src/split/words";
+import { firstWorlds, nameIdeas } from "../src/split/season";
+import { FIRST_WORLDS, W } from "../src/split/words";
 
 let failed = 0;
 const eq = (got: unknown, want: unknown, msg: string) => {
@@ -23,9 +24,10 @@ const NAMES: Record<World, string[]> = {
   road: ["落日自驾", "加州公路", "拼车", "Road trip", "油费", "Utah"],
   sea: ["Tofino", "海边三天", "三亚", "Maui", "Bowen Island", "冲浪", "Galiano kayaking"],
   city: ["东京五日", "上海", "NYC", "Seattle weekend", "拉斯维加斯", "Tokyo 2027", "迪士尼"],
-  party: ["Ashley 生日", "小雪生日", "Amy's birthday", "圣诞派对", "婚礼份子", "Halloween"],
+  party: ["Ashley 生日", "小雪生日", "Amy's birthday", "生日派对", "婚礼份子", "Halloween"],
   camp: ["Golden Ears 露营", "周末徒步", "Camping at Porteau", "野餐", "Hiking"],
   fly: ["日本机票", "欧洲两周", "Spring vacation", "蜜月", "Italy", "回国"],
+  christmas: ["圣诞聚餐", "圣诞派对", "平安夜", "交换礼物", "Christmas dinner", "Xmas @ Amy's", "Secret Santa"],
   newyear: ["跨年", "年夜饭", "春节", "New Year's Eve", "CNY 2027", "元旦"],
   games: ["周三麻将", "德州扑克", "桌游夜", "Board games", "剧本杀", "poker"],
   shop: ["Costco", "超市", "团购", "Groceries", "T&T", "宜家"],
@@ -48,11 +50,16 @@ eq(WORLDS.filter((w) => statSync(`src/split/worlds/${w}.webp`).size > 90_000 || 
 eq(WORLDS.filter((w) => !existsSync(`src/split/worlds/${w}-turn.avif`)), [], "every world can be turned: its 48 sides are on a sheet");
 eq(WORLDS.filter((w) => existsSync(`src/split/worlds/${w}-turn.avif`) && statSync(`src/split/worlds/${w}-turn.avif`).size > 520_000), [], "and no sheet is heavy either");
 // the names that can be had in one tap, and the first page's ledgers, each show a world of their own
-for (const lang of ["zh", "en"] as const) {
-  const ideas = NAME_IDEAS[lang].map(worldFor);
-  eq([ideas.includes("table"), new Set(ideas).size], [false, ideas.length], `the ready names, ${lang}: ${ideas.join(", ")}`);
-}
-eq(FIRST_WORLDS.filter(([w, name]) => worldFor(name.zh) !== w || worldFor(name.en) !== w).map(([w]) => w), [], "the first page shows what those names would really get");
+// (whatever the day: a season puts one of its own first)
+const DAYS = ["2026-11-30", "2026-12-01", "2026-12-26", "2026-12-27", "2026-12-31", "2027-01-01", "2027-01-15", "2027-02-20", "2027-02-21"];
+for (const lang of ["zh", "en"] as const)
+  for (const day of DAYS) {
+    const ideas = nameIdeas(lang, day).map(worldFor);
+    eq([ideas.includes("table"), new Set(ideas).size], [false, ideas.length], `the ready names, ${lang}, ${day}: ${ideas.join(", ")}`);
+  }
+for (const day of DAYS) eq(firstWorlds(day).filter(([w, name]) => worldFor(name.zh) !== w || worldFor(name.en) !== w).map(([w]) => w), [], `the first page shows what those names would really get, ${day}`);
+eq(DAYS.map((day) => firstWorlds(day)[0][1].zh), ["惠斯勒周末", "圣诞聚餐", "圣诞聚餐", "一起跨年", "一起跨年", "惠斯勒周末", "年夜饭", "年夜饭", "惠斯勒周末"], "December starts with Christmas, then New Year's Eve, and 年夜饭 when it is near");
+eq([firstWorlds("2026-12-22").length, nameIdeas("zh", "2026-12-22")[0], nameIdeas("en", "2026-12-22")[0]], [FIRST_WORLDS.length + 1, "圣诞", "Christmas"], "the season's own comes before the rest, which all stay");
 
 if (failed) {
   console.error(`\n${failed} failed`);

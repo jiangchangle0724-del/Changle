@@ -8,7 +8,7 @@ import { CnyClock } from "./CnyClock";
 import { CnyStreet } from "./CnyStreet";
 import { cny, cnyClock, cnyLink, dinnerGames } from "./cnyText";
 import { ANYONE } from "./NyeSky";
-import { FullScreen, useClock, useGameIndex } from "./shared";
+import { TvKeys, useClock, useGameIndex } from "./shared";
 
 const dinner = dinnerGames();
 
@@ -38,7 +38,7 @@ export default function CnyTv() {
     return () => document.documentElement.classList.remove("tv-mode");
   }, []);
   return (
-    <Fit outside={<FullScreen />}>
+    <Fit outside={<TvKeys />}>
       <main className="nye-tv cny-tv">
         <h1 className="ui-visually-hidden">{tr(cny.tv)}</h1>
         <CnyStreet tv crew={ANYONE.slice(0, 6)} grand={year.happy && year.left > -300} soon={!year.happy && year.left === 1} hold={!year.happy && year.left <= 90}>

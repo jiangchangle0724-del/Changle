@@ -184,6 +184,29 @@
 .tv-stamp.is-scene {
   background: none;
 }
+/* (and once it goes down, not even those: how much is left stands in it, dice/stage.css) */
+[data-sipping] .tv-stamp.is-scene > * {
+  opacity: 0 !important;
+  transition: opacity 0.25s;
+}
+.tvdc .dc-left[data-aside] {
+  translate: 470px 0;
+}
+.tvdc .dc-left > span {
+  gap: 26px;
+}
+.tvdc .dc-left em {
+  font-size: 72px;
+}
+.tvdc .dc-left b {
+  font-size: 420px;
+}
+.tvdc .dc-left strong {
+  font-size: 190px;
+}
+.tvdc .dc-left small {
+  font-size: 64px;
+}
 /* (the table's own penalty: its words on top, and under them, in the middle now, the glass the sweets jump out of) */
 .tvdc.is-sip.is-own .tvdc-box {
   left: 0;

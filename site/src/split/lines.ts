@@ -42,7 +42,7 @@ export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category">, lan
   e.note || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
 
 /** What each little world is called (worlds.ts). */
-export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
+export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", christmas: "worldChristmas", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
 
 /** A member's name as this phone's owner reads it: 你 for themselves. */
 export const nameFor = (l: Ledger, id: string, me: string | undefined, lang: Lang) => (id === me ? say(lang, "you") : nameOf(l, id));

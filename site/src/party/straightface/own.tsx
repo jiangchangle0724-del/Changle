@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { OWN_LIMITS } from "../../shared/straightface/engine";
 import type { OwnDraft } from "../../shared/straightface/types";
 import { useSay } from "./say";
+import { moreSong } from "./song";
 import { S } from "./text";
 
 /** A player's word: the word, what it really means, and (if they like) where it comes from. */
@@ -16,6 +17,8 @@ export function OwnForm({ draft, onSave, onSkip, skipLabel, onShow }: { draft?: 
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (first.current) onShow?.(first.current);
+    // (a word nobody can read is just what people think of: the type for it comes while they write)
+    void moreSong("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [term, setTerm] = useState(draft?.term ?? "");

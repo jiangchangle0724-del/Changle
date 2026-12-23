@@ -28,6 +28,7 @@ import { siteHost } from "./parts";
 import { Room } from "./Room";
 import { TvLobby } from "./TvLobby";
 import { TvView } from "./views";
+import { AskWay, useUnseen, Ways } from "./ways";
 import "../styles/tv.css";
 import "../styles/tv-show.css";
 import { Skeleton } from "../ui/Skeleton";
@@ -38,10 +39,11 @@ import "./states.css";
  * between games the lobby (no `v`), with the code for everyone who is still to sit down. Held sideways it fills the screen; held upright it lies on its side, so turning the
  * phone reads it, rotation lock or not. The screen stays awake. The show's sounds play here when
  * no big screen is showing this table (this phone is likely the one on the TV), or when asked to.
- * A few buttons fade in at a tap: play (back to a seat in the game), sound, language.
+ * A few buttons fade in at a tap: language, sound, and the ways off it (ways.tsx): 变回玩家, and 退出, which
+ * leaves the table (this phone has a seat at it, unlike a TV).
  */
 export default function Watch({ v }: { v?: GameView }) {
-  const { room, act, status, me } = useRoom();
+  const { room, act, status, me, leave } = useRoom();
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
@@ -69,6 +71,8 @@ export default function Watch({ v }: { v?: GameView }) {
   };
 
   const [idle, wake] = useIdle(v ? 5000 : 20000);
+  const unseen = useUnseen(idle);
+  const [exiting, setExiting] = useState(false);
   const box = useBox();
   // upright, the stage lies on its side
   const turned = box.h > box.w;
@@ -119,7 +123,7 @@ export default function Watch({ v }: { v?: GameView }) {
               {zh ? "点一下，打开声音" : "Tap for sound"}
             </button>
           )}
-          <div className={`watch-bar ${idle ? "is-idle" : ""}`}>
+          <div className={`watch-bar ${idle ? "is-idle" : ""} ${unseen}`}>
             <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
               {zh ? "EN" : "中"}
             </button>
@@ -146,10 +150,16 @@ export default function Watch({ v }: { v?: GameView }) {
                 {zh ? "当摄像头裁判" : "Be the camera judge"}
               </button>
             )}
-            <button type="button" className="watch-btn is-main" onClick={() => act({ a: "watch", on: false })}>
-              {zh ? "上桌" : "Play"}
-            </button>
+            <Ways play look="watch-btn" main="watch-btn is-main" onWay={(way) => (way === "play" ? act({ a: "watch", on: false }) : setExiting(true))} />
           </div>
+          {exiting && (
+            <AskWay
+              way="exit"
+              text={zh ? "这台手机会离开这桌，别人接着玩。想回来，再扫一次码就行。" : "This phone leaves the table, and everyone else plays on. To come back, scan the code again."}
+              onYes={leave}
+              onStay={() => setExiting(false)}
+            />
+          )}
         </div>
       </div>
     </BigScreen.Provider>,

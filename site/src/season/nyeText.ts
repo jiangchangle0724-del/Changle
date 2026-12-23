@@ -25,5 +25,6 @@ export const nye = {
   together: { zh: "一起跨年", en: "Ring it in together" },
   scan: { zh: "用手机扫码，打开今晚的游戏", en: "Scan with your phone for tonight’s games" },
   fullscreen: { zh: "全屏", en: "Full screen" },
+  exit: { zh: "退出", en: "Exit" },
   failed: { zh: "没成功，再试一次", en: "That didn’t work. Please try again." },
 } satisfies Record<string, T>;

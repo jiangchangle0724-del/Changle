@@ -14,7 +14,7 @@ import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, legalPlays as euLegal, newGame as euNew, nextHand as euNext, pauseFor as euPause, sortHand, SUITS as EU_SUITS, team as euTeam, trickWinner as euWinner, viewOf as euView, type EState } from "../src/shared/euchre";
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
-import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
+import { PUNCH_FINAL, PUNCH_PROMPTS, seasonPack } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
 import { frontPage, storyOf, storyOfAct } from "../src/party/drama/frontPage";
 import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes";
@@ -53,7 +53,7 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
-import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
+import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
@@ -2423,6 +2423,9 @@ seed = 906_974_505;
 ucTest("prompts: never + likely", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "prompts" });
+  // (none of the cards that name somebody: they sit it out, and who that is changes with the cards there are)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: plain("never"), likely: plain("likely") } });
   t.g("p0", "draw");
   t.g("p0", "ans", { yes: true });
   t.g("p1", "ans", { yes: false });
@@ -2829,6 +2832,103 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
+});
+ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const theirs = (m: "never" | "likely") => PROMPT_CARDS[m].filter((c) => !c.off && PROMPT_FAMILY_ALL.includes(promptCatAt(c, PROMPT_FAMILY_ALL)));
+  // the cards: plenty for a whole evening, and nothing in them that isn't for a child or a grandmother
+  const grown = /酒|醉|干杯|前任|暗恋|表白|亲吻|接吻|约会|分手|初恋|恋爱|对象|裸|避孕|夜店|蹦迪|抽烟|赌(?!气)|辣妹/;
+  const grownEn = /\b(drunk|tipsy|hungover|beer|wine|booze|shots|ex|exes|crush|kissed|dat(ed|ing)|hook\w*|naked|sex\w*|bar|nightclub|smok\w*|gambl\w*)\b/i;
+  for (const m of ["never", "likely"] as const) {
+    const list = theirs(m);
+    ok(list.length >= 150, `${m}: ${list.length} cards for the family`);
+    for (const k of PROMPT_FAMILY) {
+      const n = list.filter((c) => promptCatAt(c, PROMPT_FAMILY_ALL) === k.id).length;
+      ok(n >= 15, `${m} ${k.zh}: ${n} cards`);
+    }
+    const bad = list.filter((c) => c.cat === "spicy" || c.cat === "love" || grown.test(c.zh) || grownEn.test(c.en));
+    ok(!bad.length, `${m}: nothing for grown-ups only (${bad.map((c) => `${c.zh} / ${c.en}`).join("; ")})`);
+    ok(PROMPT_CARDS[m].every((c) => !c.fam || (!c.off && PROMPT_FAMILY_ALL.includes(c.fam) && !PROMPT_FAMILY_ALL.includes(c.cat))), `${m}: a friends' card that's also the family's says where it belongs`);
+    // and the friends' table still deals none of the family's own
+    ok(PROMPT_CARDS[m].filter((c) => PROMPT_FAMILY_ALL.includes(c.cat)).every((c) => !PROMPT_MILD.includes(promptCatAt(c, PROMPT_MILD))), `${m}: the family's own cards stay there`);
+  }
+  ok(PROMPT_SHOWS.length >= 15 && new Set(PROMPT_SHOWS.map((x) => x.zh)).size === PROMPT_SHOWS.length && PROMPT_SHOWS.every((x) => x.zh && x.en && !grown.test(x.zh) && !grownEn.test(x.en)), `${PROMPT_SHOWS.length} little acts, all different, none for grown-ups only`);
+  ok(promptIsFamily(PROMPT_FAMILY_ALL) && promptIsFamily(["kid"]) && !promptIsFamily(PROMPT_MILD) && !promptIsFamily([]), "a family table is one with the family's 分类");
+
+  // ---------- a room ----------
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  ok(!v().family && v().fingers === 0, "a room starts as the friends' game");
+  t.g("p1", "packs", { packs: PROMPT_FAMILY_ALL });
+  ok(!v().family, "only the host makes it the family's");
+  t.g("p0", "packs", { packs: [...PROMPT_FAMILY_ALL, "spicy", "love"] });
+  ok(v().family === true && v().packs?.join() === PROMPT_FAMILY_ALL.join() && v().fingers === 5, "the family's 分类 only, five fingers each");
+  t.g("p0", "fingers", { n: 0 });
+  ok(v().fingers === 5, "a family table always counts fingers");
+  // (the same people answer all game: none of the cards that name somebody)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: plain("never"), likely: plain("likely") } });
+  const paid = t.pens().length;
+  const seen = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    t.g(v().reader, "draw");
+    ok(!!v().card?.cat && PROMPT_FAMILY_ALL.includes(v().card!.cat!) && !v().twist, "a card of the family's, without a twist");
+    seen.add(v().card!.zh);
+    for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" || (id === "p2" && i < 2) });
+    if (i < 4) ok(v().result?.act === undefined && v().lost?.p1 === i + 1, `card ${i + 1}: a finger down, nobody on stage yet`);
+    if (i < 4) t.g("p0", "next");
+  }
+  ok(seen.size === 5, "five different cards");
+  const act = v().result?.act;
+  ok(v().result?.out?.join() === "p1" && !!act && PROMPT_SHOWS.some((x) => x.zh === act.zh), "the last finger: called on stage, with a little act to do");
+  t.advance(9000);
+  ok(t.pens().length === paid, "and nobody was told to drink all game");
+  t.g("p2", "act");
+  ok(v().result?.act?.zh === act!.zh, "换一个 isn't for whoever is watching");
+  t.g("p1", "act");
+  const second = v().result?.act?.zh;
+  t.g("p0", "act");
+  ok(second !== act!.zh && v().result?.act?.zh !== second, "it is for whoever is on stage, and for the host");
+  t.g("p0", "next");
+  ok(!Object.keys(v().lost ?? {}).length && !Object.keys(v().tally ?? {}).length && v().fingers === 5 && v().family === true, "再来一局: everyone's fingers back up, still the family's");
+  // 谁最有可能 too
+  t.g("p0", "mode", { mode: "likely" });
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "vote", { target: id === "p2" ? "p3" : "p2" });
+  t.advance(9000);
+  ok(v().result?.top?.join() === "p2" && v().lost?.p2 === 1 && t.pens().length === paid, "谁最有可能: the table's pick folds a finger, and that's all");
+  // the table's own penalty is what the last finger costs
+  t.act("p0", { a: "penalty", text: "洗碗" });
+  Object.assign(t.eng.d.game!.s as object, { lost: { p3: 4 } });
+  t.g("p0", "next");
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "vote", { target: id === "p3" ? "p2" : "p3" });
+  ok(v().result?.out?.join() === "p3" && v().result?.act === null, "a table with a penalty of its own: that is the act");
+  t.g("p3", "act");
+  ok(v().result?.act === null, "and there's no other to pick");
+  // one 分类 is still a family table; back to the friends' and nothing of it is left
+  t.g("p0", "packs", { packs: ["feast"] });
+  ok(v().family === true && v().packs?.join() === "feast", "one of its 分类 alone");
+  t.g("p0", "packs", { packs: PROMPT_MILD });
+  ok(!v().family && v().fingers === 0 && v().phase === "draw" && !Object.keys(v().lost ?? {}).length, "back to the friends' game: a new one, not counting");
+  t.g(v().reader, "draw");
+  ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "with the friends' cards");
+
+  // ---------- one phone ----------
+  const { lay, turn, tap, pay, stage, crown, again } = promptsTable;
+  const house = { packs: PROMPT_FAMILY_ALL, fingers: 5 as const, twists: false, players: ["a", "b", "c"] };
+  let one = turn(lay("never", house, { never: PROMPT_CARDS.never.map((_, i) => i), likely: [] }, { never: [], likely: [] }), house);
+  for (let i = 0; i < 60; i++) {
+    ok(PROMPT_FAMILY_ALL.includes(one.up.card!.cat), "one phone: the card says which of the family's 分类 it is");
+    one = turn({ ...one, picked: [] }, house);
+  }
+  const last = pay(tap({ ...one, up: { ...one.up, who: null }, lost: { b: 4 }, out: [] }, "b"), house);
+  const up = stage(last, PROMPT_SHOWS[3]);
+  ok(last.out.join() === "b" && up.up.kind === "show" && up.up.card?.zh === PROMPT_SHOWS[3].zh && up.out.join() === "b" && up.next.at === last.next.at, "the last finger: the stage comes up over the next card");
+  const gold = crown(up);
+  const anew = again(gold, house);
+  ok(gold.up.kind === "titles" && gold.up.key > up.up.key && gold.next.at === last.next.at && !anew.out.length && !Object.keys(anew.lost).length && anew.up.kind === "card", "then the titles, then a new game with that card");
 });
 // (these hand the dice back; the tests after them were written with the dice standing here)
 seed = 1_100_125_852;
@@ -3280,6 +3380,8 @@ test("superlatives: a skipped title is a new ballot; the winner who leaves still
 import { bestLines, namedOf, presentBeats, RESULT_BEATS, titlesOf, type Played } from "../src/shared/punchline";
 import { PUNCH_NAMED, PUNCH_SAFETY, PUNCH_TITLES, withName } from "../src/data/punchline";
 test("punchline: writers and audience, the show's phases, sweep, safety, final picks", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(10);
   t.act("p0", { a: "start", game: "punchline" });
   let v = t.view<V<"punchline">>("p9");
@@ -3334,9 +3436,12 @@ test("punchline: writers and audience, the show's phases, sweep, safety, final p
   ok(sawSafety, "a stock answer is marked at its result");
   ok(v.phase === "end" && v.round === 3 && !!v.winners?.length, "three rounds, then a winner");
   ok(!(v.last ?? []).some((p) => v.audience.includes(p)), "the audience is never last");
+  seed = seedWas;
 });
 
 test("punchline: final picks toggle, up to three, never your own", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(5);
   t.act("p0", { a: "start", game: "punchline" });
   const s = t.eng.d.game!.s as { round: number };
@@ -3360,9 +3465,12 @@ test("punchline: final picks toggle, up to three, never your own", () => {
   ok(t.view<V<"punchline">>("p0").match!.myVotes.length === 3, "a fourth pick is refused");
   t.g("p0", "vote", { slot: others[0] });
   ok(t.view<V<"punchline">>("p0").match!.myVotes.length === 2, "tap again to take a pick back");
+  seed = seedWas;
 });
 
 test("punchline: 再来一局 deals on from the same piles, so a table doesn't get its prompts again", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   for (const players of [8, 5]) {
     // two games past the end of the pile, however big the pile grows
@@ -3412,9 +3520,41 @@ test("punchline: 再来一局 deals on from the same piles, so a table doesn't g
     const finals = played.slice(0, PUNCH_FINAL.length).map((game) => game.final);
     ok(new Set(finals).size === finals.length, `${players} at the table: ${finals.length} games, ${finals.length} different finals`);
   }
+  seed = seedWas;
+});
+
+test("punchline: at Christmas and over the Lunar New Year, a table that picked nothing gets one of those a round", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  const clockWas = clock;
+  type PV = V<"punchline">;
+  const about = (zh: string) => PUNCH_PROMPTS.find((c) => c.zh === zh)?.in;
+  const asked = (t: ReturnType<typeof setup>) => {
+    const all = new Map<number, string>();
+    for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) all.set(m.k, m.prompt.zh);
+    return [...all.values()].map(about);
+  };
+  for (const [day, pack] of [["2026-12-24T20:00:00-07:00", "xmas"], ["2027-02-06T20:00:00-07:00", "cny"]] as const) {
+    clock = Date.parse(day);
+    for (let i = 0; i < 6; i++) {
+      const t = setup(4);
+      t.act("p0", { a: "start", game: "punchline" });
+      ok(asked(t).includes(pack), `${day.slice(0, 10)}: one of the first round's prompts is ${pack} (${asked(t).join(" ")})`);
+    }
+    // the host picked something else: only that
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "punchline" });
+    t.g("p0", "choose", { say: false, packs: ["work"], named: false, rounds: 3 });
+    ok(asked(t).length === 4 && asked(t).every((p) => p === "work"), `${day.slice(0, 10)}: a table that picked work gets work (${asked(t).join(" ")})`);
+  }
+  ok(seasonPack(Date.parse("2026-12-11T23:00:00-07:00")) === null && seasonPack(Date.parse("2027-01-02T23:00:00-07:00")) === "xmas" && seasonPack(Date.parse("2027-01-03T01:00:00-07:00")) === null && seasonPack(Date.parse("2027-07-01T12:00:00-07:00")) === null, "the season is Vancouver's: from December 12 through January 2");
+  clock = clockWas;
+  seed = seedWas;
 });
 
 test("punchline: past eight at the table, whoever watched a game writes the next one", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const ids = Array.from({ length: 11 }, (_, i) => `p${i}`);
   ok(nextWriters(ids.slice(0, 8), ids.slice(0, 3), {}).join() === ids.slice(0, 8).join(), "eight or fewer: everyone writes");
@@ -3441,9 +3581,12 @@ test("punchline: past eight at the table, whoever watched a game writes the next
   });
   const out = ids.map((pid) => writersOf.slice(0, 4).filter((ws) => !ws.includes(pid)).length);
   ok(Math.max(...out) - Math.min(...out) <= 1, `over four games, everyone watches about as often (${out.join(" ")})`);
+  seed = seedWas;
 });
 
 test("punchline: some prompts are about somebody at the table, never whoever is writing it", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "小林").zh === "给小林写一句五星好评", "a Chinese name sits against the words around it");
   ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "Mia").zh === "给 Mia 写一句五星好评", "a Latin one keeps its spaces");
@@ -3468,9 +3611,12 @@ test("punchline: some prompts are about somebody at the table, never whoever is 
   for (const seat of t.eng.d.seats) seat.name = "";
   t.act("p0", { a: "start", game: "punchline" });
   ok(t.ids.every((pid) => t.view<PV>(pid).mine.every((m) => PUNCH_PROMPTS.some((c) => c.zh === m.prompt.zh))), "nobody has a name: no prompt is about anybody");
+  seed = seedWas;
 });
 
 test("punchline: a stock answer picked from the die's three, and one from an older phone", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
   type S = { matches: { authors: string[]; answers: string[]; safety: boolean[] }[] };
@@ -3491,9 +3637,12 @@ test("punchline: a stock answer picked from the die's three, and one from an old
     t.g("p2", "answer", { k: c.k, safety: true, idea, lang: "en" });
     ok(PUNCH_SAFETY.some((x) => x.en === answer("p2", c.k).text), `a number that isn't one of them (${idea}) is no way in`);
   }
+  seed = seedWas;
 });
 
 test("punchline: the ending has the night's best lines and a title for everyone", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(5);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3522,9 +3671,12 @@ test("punchline: the ending has the night's best lines and a title for everyone"
   ok(t.view<PV>("p2").best!.every((b) => b.by !== "p3"), "a line whose writer has gone home isn't read out with nobody to take the bow");
   t.g(t.eng.d.host, "again", { step: t.view<PV>("p2").step });
   ok(t.view<PV>("p2").phase === "write" && t.view<PV>("p2").best === undefined, "play again starts a new night");
+  seed = seedWas;
 });
 
 test("punchline: best lines and titles from a night's log", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const p = { zh: "题", en: "prompt" };
   const h2h = (round: number, authors: string[], answers: string[], counts: number[], more: Partial<Played> = {}): Played => ({ round, final: false, prompt: p, authors, answers, safety: [false, false], counts, voters: counts[0] + counts[1], forfeit: false, ...more });
   const log = [
@@ -3550,9 +3702,12 @@ test("punchline: best lines and titles from a night's log", () => {
   ok(["a", "b", "c"].every((x) => going[x] && !["brief", "novel"].includes(going[x])), `nobody is told how long their answers were (${JSON.stringify(going)})`);
   const quiet = titlesOf([], ["a", "b", "c"], {});
   ok(["a", "b", "c"].every((x) => quiet[x]), "nobody wrote a thing: everyone still goes home with something");
+  seed = seedWas;
 });
 
 test("punchline: a game saved before 2.0 plays on", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(3);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3567,9 +3722,12 @@ test("punchline: a game saved before 2.0 plays on", () => {
     else t.advance(20_000);
   }
   ok(t.view<PV>("p0").phase === "end" && !!t.view<PV>("p0").titles, "to the end, titles and all");
+  seed = seedWas;
 });
 
 test("punchline: the host chooses how the table plays it, until the first prompt has been played", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3602,9 +3760,12 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   for (let i = 0; i < 3 && all().phase !== "result"; i++) t.g("p0", "next");
   t.g("p0", "choose", { say: true, packs: [], rounds: 3, named: true });
   ok(!all().how!.say && all().phase === "result", "not in the middle of it");
+  seed = seedWas;
 });
 
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3666,6 +3827,7 @@ test("punchline: 开口说 at an online table: the stage in turn, votes on the p
   ok(v().phase === "end" && !!v().best?.length && v().best!.every((l) => l.said && !l.text), `the best of what was said, in nobody's words (${JSON.stringify(v().best?.[0])})`);
   t.g("p0", "again");
   ok(v().how!.say && v().rounds === 2 && !v().writing.length, "playing again goes on the same way");
+  seed = seedWas;
 });
 
 // (this game throws the shared dice more with every pile of prompts it gets, and some tests further down are
@@ -7373,6 +7535,8 @@ test("big screen: another table can have it while nobody is at the one it shows"
 });
 
 test("punchline: a host tap only moves the step it was made on", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const diceAfter = seed;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -7391,9 +7555,12 @@ test("punchline: a host tap only moves the step it was made on", () => {
   t.g("p0", "again", { step: v.step });
   ok(t.view<V<"punchline">>("p0").phase === "result", "play again only works at the end");
   seed = diceAfter;
+  seed = seedWas;
 });
 
 test("punchline: a host in a hurry never gets the last stamp on top of the next prompt", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const diceAfter = seed;
   const t = setup(4);
@@ -7426,6 +7593,7 @@ test("punchline: a host in a hurry never gets the last stamp on top of the next 
   u.advance(5000);
   ok(u.view<PV>("p0").phase === "present" && u.view<PV>("p0").match!.n === 2 && u.pens().length === 1, "one tap is enough");
   seed = diceAfter;
+  seed = seedWas;
 });
 
 test("big screen: sees every game, but nobody's secrets; a kicked id stays out", () => {
@@ -9807,7 +9975,7 @@ test("seven eight nine: with the table's own penalty the glass is a pot, counted
   for (let i = 0; i < 200 && plain.pens().length < 3; i++) {
     const v = plain.view<V<"dice">>("p0");
     if (v.phase === "roll") plain.g(v.turn, "roll");
-    else if (v.phase === "assign") plain.g(v.turn, "assign", { target: "p2" });
+    else if (v.phase === "assign") plain.g(v.turn, "assign", { target: plain.ids.find((id) => id !== v.turn) });
     else plain.g(v.turn, "next");
     plain.advance(1500);
   }

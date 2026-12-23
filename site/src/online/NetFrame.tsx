@@ -142,8 +142,8 @@ export function NetFrame({
                   ? "旁观中：这局你不参加，画面可以投到电视上"
                   : "Watching: you sit this one out. Mirror this screen to a TV"}
             </span>
-            <button type="button" className="link-btn" onClick={() => act({ a: "watch", on: false })}>
-              {lang === "zh" ? "上桌" : "Play"}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", on: false })}>
+              {lang === "zh" ? "变回玩家" : "Play instead"}
             </button>
           </div>
         )}
@@ -153,7 +153,7 @@ export function NetFrame({
         {/* (你画我猜 has its own way back to the table on its last screen) */}
         {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} />}
         {/* in a game, on a phone: turn it sideways, hide the toolbar (a watching seat's big-screen view says turn it itself) */}
-        {gid && !bigScreen && <ScreenHints lang={lang} rotate={!watching} />}
+        {gid && !bigScreen && <ScreenHints lang={lang} rotate={!watching && !GAME_BY_ID[gid]?.upright} />}
       </div>
 
       {rules && (

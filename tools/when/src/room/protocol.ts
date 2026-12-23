@@ -5,8 +5,10 @@ import type { ErrorCode, HostAction } from "./event";
 
 export const KEY_HEADER = "x-when-key";
 
-/** Where a gathering's page has the gathering itself (its EventState, as JSON) when a browser opens it: the id of that element. */
+/** Where a gathering's page has the gathering itself (a Given, as JSON) when a browser opens it: the id of that element. */
 export const GIVEN = "given";
+/** `me` and `host`: what this phone is to it, where the server knows the phone by its cookie (src/server/phone.ts). */
+export type Given = { state: EventState } & Partial<Pick<Snapshot, "me" | "host">>;
 
 /**
  * The first thing a phone says over the WebSocket, once it is open: which key is its own, so the
@@ -29,6 +31,8 @@ export type Snapshot = {
   me: string | null;
   /** who else has the page open right now */
   here: Here;
+  /** the key this phone had here before it lost what it kept (src/server/phone.ts): its own again from now on */
+  key?: string;
 };
 
 /** POST /when/api/e/<code>/me */

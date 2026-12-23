@@ -115,6 +115,10 @@
   position: absolute;
   inset: 0;
 }
+/* (an iPhone's pads, under a finger that hasn't lifted yet: Table.tsx) */
+.tb-below.has-titles > .bz {
+  opacity: 0;
+}
 /* four titles need more room than two rows of pads: they rise over the foot of the player, which is
    standing still anyway */
 .tb:not(.is-solo) .tb-below.has-titles {
@@ -226,8 +230,12 @@
     min-height: 0;
     margin-bottom: 4px;
   }
-  .game-screen:has(.tb) > .game-foot > .game-actions {
+  /* (the whole foot, not only its buttons: it would lie over the record's lower third, and the title
+     there. Nothing goes by behind it here, so it needs no ground) */
+  .game-screen:has(.tb) > .game-foot {
     margin-left: calc(min(46vw, 100svh - 62px) + var(--space-4));
+    padding-left: 0;
+    background: none;
   }
   .tb:not(.is-solo) .fo::before {
     display: none;
@@ -295,8 +303,10 @@
     height: min(100%, 460px);
     max-height: none;
   }
-  .game-screen:has(.tb) > .game-foot > .game-actions {
+  .game-screen:has(.tb) > .game-foot {
     margin-left: calc(min(54vw, 620px, 100svh - var(--bar-h) - 60px) + var(--space-8) - var(--gutter));
+    padding-left: 0;
+    background: none;
   }
 }
 

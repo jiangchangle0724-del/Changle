@@ -303,7 +303,7 @@ try {
   await host.locator('#againBtn').tap();
   assert(check('再来一次：直接倒数', (await phase('countdown')) >= 0));
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 结算收起、跟着倒数`, (await until(() => pad.page.evaluate(() => document.getElementById('results').hidden && !document.getElementById('countdown').hidden), 3000)) >= 0);
-  // 「回大厅」收在左上角的菜单里（3.0）：先开菜单再按，手一滑不会把大家这局弄没了；有别人在，菜单开着大家照玩
+  // 「回房间」收在左上角的菜单里（3.0）：先开菜单再按，手一滑不会把大家这局弄没了；有别人在，菜单开着大家照玩
   assert(check('再来一次：倒数完开始玩', (await phase('playing')) >= 0));
   await host.locator('#pauseBtn').tap();
   check('房主手机：菜单打开了，写着大家还在玩，这一局没停', (await shown(host, '.sheet #lobbyBtn')) && (await host.locator('.pause-note').count()) === 1 && (await host.evaluate(async () => { const t = hangOn.sim.time; await new Promise((r) => setTimeout(r, 500)); return hangOn.sim.time > t; })));
@@ -324,7 +324,7 @@ try {
   check('手机 1 按「卡住了？回起点」：只有他算摔一次，菜单收起', afterBack.filter((n, i) => n === beforeBack[i] + 1).length === 1 && afterBack.reduce((a, b) => a + b, 0) === beforeBack.reduce((a, b) => a + b, 0) + 1 && (await pads[0].page.locator('.sheet').count()) === 0, `${beforeBack} → ${afterBack}`);
   check('一会儿他又站在起点', (await until(() => host.evaluate(() => hangOn.sim.players.every((p) => !p.dead)), 4000)) >= 0);
   await host.locator('.sheet #lobbyBtn').tap();
-  assert(check('菜单里按「回大厅」', (await phase('lobby')) >= 0));
+  assert(check('菜单里按「回房间」', (await phase('lobby')) >= 0));
   // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：和房主一样能选关、按开始
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 跟着回到大厅`, (await until(() => shown(pad.page, '#home'), 3000)) >= 0);
   await screenshot(pads[0].page, 'pad1-lobby');

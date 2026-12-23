@@ -2,9 +2,10 @@
 // stick, and knocks a friend into another body; the room only passes the sticks on.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DROPPED_IN_MS, PLAYED_MS, WarmUp } from "../src/client/playground";
-import { advanceMatch, createMatch, SIMULATION_STEP_MS, STUN_MS } from "../src/engine";
+import { DROPPED_IN_MS, openPlayground, PLAYED_MS, WarmUp } from "../src/client/playground";
+import { advanceMatch, createMatch, PUNCH_WINDUP_MS, SIMULATION_STEP_MS, STUN_MS } from "../src/engine";
 import { Room } from "../src/room/room";
+import { pageClock } from "./page";
 
 const NOW = 1_000_000;
 
@@ -153,4 +154,62 @@ test("the room passes sticks, punches and knock-outs on, only in the lobby, only
   assert.equal(room.playing, true);
   room.handle("player-one-1", { t: "warm", x: 1, y: 0 }, NOW + 400);
   assert.deepEqual(said(), []);
+});
+
+test("the big screen answers a phone's push, turn and punch at once, and the punch lands when it's due", () => {
+  const page = pageClock(NOW);
+  const real = Date.now;
+  const world = globalThis as { window?: unknown; document?: unknown };
+  world.window = page.window;
+  world.document = { hidden: false };
+  Date.now = () => page.now;
+  try {
+    const frames: { at: number; poses: string[]; swings: number }[] = [];
+    const opened = openPlayground({
+      arena: "plaza",
+      onFrame: (frame) => frames.push({ at: page.now, poses: frame.avatars.filter((avatar) => avatar.live).map((avatar) => avatar.p), swings: frame.impact.id }),
+      onBonk: () => undefined
+    });
+    opened.gather([{ seat: 2, name: "Mia" }]);
+    const beats = (count: number) => {
+      for (let beat = 0; beat < count; beat++) {
+        page.pass(SIMULATION_STEP_MS);
+        page.beat();
+      }
+    };
+    beats(4);
+    const count = () => frames.length;
+    // a push: shown as it comes, 23 ms after a step, not 27 ms later with the next
+    page.pass(23);
+    let before = count();
+    opened.stick(2, 0.55, 0);
+    assert.equal(count(), before + 1);
+    // (and the thumb wandering on goes with the steps; a turn hard on its heels waits for one too)
+    opened.stick(2, 0.55, 0.1);
+    opened.stick(2, -0.55, 0);
+    assert.equal(count(), before + 1);
+    page.pass(27);
+    page.beat();
+    // a punch: wound up at once, and out 160 ms after the thumb
+    page.pass(31);
+    before = count();
+    const thrown = page.now;
+    opened.punch(2);
+    assert.equal(count(), before + 1);
+    assert.deepEqual(frames.at(-1)!.poses, ["windup"]);
+    page.pass(19);
+    page.beat();
+    beats(5);
+    assert.equal(frames.find((frame) => frame.at > thrown && frame.poses[0] !== "windup")!.at, thrown + PUNCH_WINDUP_MS);
+    // (a punch in the wait after it is nothing to show)
+    page.pass(30);
+    before = count();
+    opened.punch(2);
+    assert.equal(count(), before);
+    opened.close();
+  } finally {
+    Date.now = real;
+    delete world.window;
+    delete world.document;
+  }
 });
