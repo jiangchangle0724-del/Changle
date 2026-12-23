@@ -130,7 +130,7 @@ for (const id of toolIds) {
 write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
-const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
+const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，最后用最少几笔转账两清。不用下载也不用注册，一天记几笔都行，Splitwise 的账本能整本搬过来。Split bills with friends and settle up in the fewest transfers. No app, no sign-up, no daily limit, and Splitwise groups can move in.", path: "/split" };
 // (the number goes up when a picture changes: Cloudflare and the chat apps keep a picture by its address, and
 // a picture asked for before it was live is kept as the page that answered in its place, for a day)
 const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg?v=1`;
