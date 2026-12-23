@@ -3434,8 +3434,8 @@ describe("T44 · one quote and one document revision", () => {
 
 describe("the pages", () => {
   /** A page as a phone asks for it: its status, its text, its headers. */
-  async function open(path: string, method = "GET") {
-    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network } }), env);
+  async function open(path: string, method = "GET", cookie = "") {
+    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network, ...(cookie && { cookie }) } }), env);
     return { status: res.status, html: await res.text(), headers: res.headers };
   }
   const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
@@ -3455,7 +3455,39 @@ describe("the pages", () => {
       expect(html).toMatch(/<meta name="usual-styles" content="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
       expect(html).toMatch(/<meta name="other-styles" content="\/tuan\/assets\/other-[A-Z0-9]+\.css" \/>/);
     }
-    expect((await open("/tuan/my")).html).not.toMatch(/data-for|usual-styles/);
+    // a merchant's the same (T107), with what every one of them says; all of them wear one stylesheet
+    for (const [path, name] of Object.entries({ "/tuan/my": "home", "/tuan/my/orders": "list", "/tuan/my/apply": "apply", [`/tuan/my/t/${at.id}`]: "orders", [`/tuan/my/s/${at.slug}/bookings`]: "bookings" })) {
+      const { html } = await open(path);
+      expect([path, [...new Set([...html.matchAll(/ data-for="([^"]*)"/g)].map((one) => one[1]))]]).toEqual([path, [name]]);
+      expect([path, [...html.matchAll(/<script type="module"([^>]*) src="([^"]+)"/g)].map((one) => /data-for="(\w+)"/.exec(one[1])?.[1] ?? "")]).toEqual([path, ["", name, ""]]);
+      expect(html).not.toContain("usual-styles");
+    }
+  });
+
+  it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
+    const at = await start();
+    const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
+    const build = async (path: string) => /<meta name="build" content="([bm][A-Z0-9]{8})"/.exec((await open(path)).html)![1];
+    const [b, m] = [await build("/tuan/"), await build("/tuan/my")];
+    const shop = `/tuan/s/${at.slug}`;
+    // a phone that says nothing, says it of an older version, or of another page: its opening screen is better
+    for (const cookie of ["", "tuan-has=bAAAAAAAA.home.shop", `tuan-has=${b}.home`, `tuan-has=${m}.shop`, `tuan-has=${b}.shop<script>`, `x-tuan-has=${b}.shop`]) {
+      const { html } = await open(shop, "GET", cookie);
+      expect([cookie, held(html)]).toEqual([cookie, [false, false]]);
+      expect(html).toMatch(/<link rel="stylesheet" data-for="shop" href="\/tuan\/assets\/shop-/);
+    }
+    const said = `seen=1; tuan-has=${b}.home.shop.book~${m}.home.bookings; other=2`;
+    const mine = await open(shop, "GET", said);
+    expect(held(mine.html)).toEqual([true, true]);
+    // (in the head, or the browser wouldn't wait; and in the styles the usual pages share, which are there too)
+    expect(mine.html.indexOf('blocking="render"')).toBeLessThan(mine.html.indexOf("</head>"));
+    expect(mine.html).toMatch(/<link rel="stylesheet" data-for="" href="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
+    expect((await open("/tuan/b/K7M2PQ", "GET", said)).html).toMatch(/<link rel="stylesheet" data-for="book" href="\/tuan\/assets\/book-/);
+    expect(held((await open("/tuan/my", "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open(`/tuan/my/s/${at.slug}/bookings`, "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open("/tuan/my/orders", "GET", said)).html)).toEqual([false, false, false]);
+    // an answer that isn't a page is left alone
+    expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
   });
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
@@ -3465,7 +3497,7 @@ describe("the pages", () => {
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       expect(res.html).toContain('<div id="app"></div>');
-      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js" blocking="render"><\/script>/);
+      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
       // (a merchant's pages have all the styles; a buyer's, one sheet: this page's own)
       expect(res.html.match(/<link rel="stylesheet"/g)).toHaveLength(1);
@@ -3698,10 +3730,12 @@ describe("the pages", () => {
     expect(titleOf(shopPage.html)).toBe("大米团（测试） · 温村好物 Van Finds");
     expect((await open("/tuan/s/no-such-shop")).status).toBe(404);
     expect((await open("/tuan/s/Not%20A%20Shop")).status).toBe(404);
-    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again
+    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again, each
+    // with its own script (T107)
+    const bare = (html: string) => html.replace(/<(?:link|script)[^>]* data-for="[^"]*"[^>]*>(?:<\/script>)?/g, "").split("\n").filter((line) => line.trim()).join("\n");
     for (const path of [`/tuan/my/t/${at.id}/edit`, "/tuan/my/t/zzzz9999/edit", `/tuan/my/new/${at.slug}`, "/tuan/my/new/no-such-shop", `/tuan/my/s/${at.slug}`, "/tuan/my/s/no-such-shop", `/tuan/my/s/${at.slug}/customers`]) {
       const res = await open(path);
-      expect([path, res.status, res.html === real.html]).toEqual([path, 200, true]);
+      expect([path, res.status, bare(res.html) === bare(real.html)]).toEqual([path, 200, true]);
     }
     for (const path of [`/tuan/my/t/${at.id}/orders`, "/tuan/my/new", "/tuan/my/new/Not%20A%20Shop", `/tuan/my/new/${at.slug}/more`, `/tuan/my/s/${at.slug}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
     // …and the API still wants the sign-in

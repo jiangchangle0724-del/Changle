@@ -141,11 +141,22 @@ Pages open whole. Home, a group buy, a good's page and a shop's page carry what 
 page itself (`boot`, a JSON data block the Worker writes into the head: exactly what the API would
 give for that path, `<` written as `\u003c`), so the page is drawn complete on its first frame
 instead of asking and waiting (`booted` in `api.ts`, read once; anything else, or a page it can't be
-worked out for, asks as before). The page's script holds the first drawing where the browser can
-(`blocking="render"`), so going from page to page, the new one arrives drawn. The tab's icon is the
+worked out for, asks as before). The tab's icon is the
 mark. And a good's tile tapped (a shop's page, home): its picture grows into the good's page, where
 its pictures are, as the rest of the page comes up around it (`view-transition-name: good-pic` on
 the tile tapped, `Good.tsx`, and on the good page's pictures).
+
+**Between a buyer's pages and a merchant's nothing blank shows** (翻页不闪白, T107; Steve, 2026-12-20: "还是闪白看到了吗").
+Each side is an app of its own, so going from one to the other, or back, is a new document, and the browser used to
+show it empty first: a third of a second of white. Now such a page holds its first frame until it's drawn
+(`blocking="render"` on its scripts, which only counts in the `<head>`), and the one before stays in sight until then. The
+Worker puts that on (`held` in `worker.ts`) only where the phone has the page's scripts already: on one that doesn't, the
+opening screen is better than nothing moving. The phone says which it has in a cookie, `tuan-has`: a build and its pages
+(`src/engine/has.ts`, written by `src/client/has.ts`; nothing about who it is, seven days). For its first frame to be the
+whole page, a merchant's page now comes with its own script, as a buyer's does, and draws at once from what this tab
+kept, where the sign-in is the one it was kept under (`pageNow` in `my.tsx`, `signedAsBefore` in `api.ts`). Someone who
+runs a shop goes to and fro all day, so each side brings in the other's usual pages once it has nothing else to do
+(`src/client/ahead.ts`), and the first time after a new version is as smooth as the next.
 
 Going back goes the same way backwards. From a good's page, its picture shrinks back into its tile
 (`pageswap` keeps which good it was, `pagereveal` names that tile's picture, `main.tsx`); a picture

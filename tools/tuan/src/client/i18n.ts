@@ -50,6 +50,7 @@ const STRINGS = {
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
+  privacyCookie: { zh: "为了翻页时不闪白，我们在这台手机上存一个小标记（cookie），只写它已经有了哪几页的程序文件。里面没有你的信息，也不用来统计，7 天后失效。", en: "So that pages don't flash white as they turn, a small cookie on this phone says which pages' program files it already has. It holds nothing about you, isn't used for counting, and expires after 7 days." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
   switchLang: { zh: "English", en: "中文" },
@@ -918,6 +919,8 @@ export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof 
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
+/** Whether a page's words have come (a merchant's are a script of their own). */
+export const knows = (key: Key): boolean => key in lines;
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }

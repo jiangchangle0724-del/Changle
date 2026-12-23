@@ -96,7 +96,8 @@ import { appliedNotice, decidedNotice, readApplication, readDecision, type NewAp
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
-import { BUYER_PAGES, buyerPage, merchantRoute } from "../engine/routes";
+import { readHas } from "../engine/has";
+import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, WEIGHT_MAX } from "../engine/money";
@@ -3645,14 +3646,10 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   // (装修店铺 on a computer has the shop's page beside its settings, T97: this site alone may frame that one)
   if (url.searchParams.has("mirror") && url.pathname.startsWith(`${BASE}/s/`)) headers.set("content-security-policy", PAGE_HEADERS["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
   let res = new Response(file.body, { status, headers });
-  // (a buyer's page brings its own script and styles: every page's are in the file, marked with the page they're for,
-  // and the others' are taken out. "": the usual styles, for the pages every script has)
-  if (!merchant) {
-    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
-    const page = buyerPage(parts);
-    const wanted = parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall") ? parts[0] : ((page && BUYER_PAGES[page]) ?? "");
-    res = new HTMLRewriter().on("[data-for]", { element: (el) => void (el.getAttribute("data-for") !== wanted && el.remove()) }).transform(res);
-  }
+  // (a page brings its own script, and a buyer's its styles: every page's are in the file, marked with the page they're
+  // for, and the others' are taken out. "": the usual styles, for the pages every script has)
+  const wanted = scriptOf(url);
+  res = new HTMLRewriter().on("[data-for]", { element: (el) => void (el.getAttribute("data-for") !== wanted && el.remove()) }).transform(res);
   // what the page shows, as data it reads before it draws (written as text: "<" can't end the script it's in)
   // (T61: the first picture the page shows, asked for as the page arrives rather than once its script has run; an
   // address of our own, made here from a picture's name)
@@ -3683,6 +3680,40 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
     .on('meta[property="og:description"]', { element: (el) => void (goods && el.setAttribute("content", goods)) })
     .on('meta[name="description"]', { element: (el) => void (found && card?.line && el.setAttribute("content", attribute(card.line))) })
     .on("head", { element: (el) => void (head && el.append(head, { html: true })) })
+    .transform(res);
+}
+
+/** Which of the app's scripts a page is in, a buyer's or a merchant's ("": none of its own). */
+function scriptOf(url: URL): string {
+  const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
+  if (parts[0] === "my") return merchantRoute(parts) ?? "";
+  const page = buyerPage(parts);
+  return parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall") ? parts[0] : ((page && BUYER_PAGES[page]) ?? "");
+}
+
+/**
+ * 翻页不闪白 (T107, src/engine/has.ts): a page whose scripts the phone says it has holds its first frame until it's
+ * drawn, so the page before stays in sight until then and nothing blank shows between the two. (The usual pages wear
+ * the styles they share there: it has those as well.)
+ */
+function held(req: Request, url: URL, res: Response): Response {
+  if (!res.headers.get("content-type")?.startsWith("text/html")) return res;
+  const has = readHas(req.headers.get("cookie"));
+  const page = scriptOf(url);
+  if (!has.size || !page) return res;
+  let hold = false;
+  let usual: string | null = null;
+  return new HTMLRewriter()
+    .on('meta[name="build"]', { element: (el) => void (hold = has.get(el.getAttribute("content") ?? "")?.has(page) ?? false) })
+    .on('meta[name="usual-styles"]', { element: (el) => void (usual = el.getAttribute("content")) })
+    .on('link[rel="stylesheet"][data-for]', {
+      element: (el) => {
+        if (!hold || !usual || !USUAL_PAGES.includes(page)) return;
+        el.setAttribute("href", usual);
+        el.setAttribute("data-for", "");
+      },
+    })
+    .on('head script[type="module"]', { element: (el) => void (hold && el.setAttribute("blocking", "render")) })
     .transform(res);
 }
 
@@ -4258,7 +4289,7 @@ export default {
       if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
       return new Response(null, { status: 204 });
     }
-    if (parts[0] !== "api") return page(req, env, url, parts);
+    if (parts[0] !== "api") return held(req, url, await page(req, env, url, parts));
     // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
     const net = whereFrom(req);
     if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();

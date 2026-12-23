@@ -1896,8 +1896,14 @@ test.describe("cart sheet gestures", () => {
     test.skip(browserName !== "chromium", "CDP animation speed");
     await slowRise(page);
     await dock(page).locator(".dock-cart").click();
-    // Leave room on screen for the pointer to move down.
-    await page.waitForFunction(() => document.querySelector(".sheet-top")!.getBoundingClientRect().bottom < innerHeight - 120);
+    // Stopped partway up, with room on screen for the pointer to move down: a slow machine may take any time to get there.
+    await page.waitForFunction(() => {
+      const [rising] = document.querySelector(".sheet")?.getAnimations() ?? [];
+      if (!rising) return false;
+      rising.pause();
+      rising.currentTime = Number(rising.effect!.getComputedTiming().duration) / 2;
+      return document.querySelector(".sheet-top")!.getBoundingClientRect().bottom < innerHeight - 120;
+    });
     const before = await position(page);
     expect(before).toBeGreaterThan(0);
     const { x, y } = await grab(page);

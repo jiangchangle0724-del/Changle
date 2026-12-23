@@ -1,3 +1,4 @@
+import { came } from "../came";
 import { track } from "../track";
 // 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
 // short films (the demo films, tools/tuan/demo: 开团三步, 卖出第一单, 收款对账, in the reader's
@@ -310,3 +311,5 @@ function Stage() {
     </section>
   );
 }
+
+came("sell", { Sell });

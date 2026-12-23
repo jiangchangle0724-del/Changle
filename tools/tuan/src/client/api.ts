@@ -487,15 +487,46 @@ function clearAnswers(prefix = "") {
   forgetAnswers(prefix);
 }
 
+/** A short number worked out from a session at once: which one it is of, and not a way back to it. */
+function markOf(token: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const letter of token) {
+    const code = letter.charCodeAt(0);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4_294_967_296 * (2_097_151 & b) + (a >>> 0)).toString(36);
+}
+/**
+ * Whether a merchant's page may be drawn before `prepareMerchant` is through (T107: with the first frame): "same", what
+ * this tab keeps is this sign-in's; "new", it keeps nothing yet. Null: somebody else's, or nobody's; that waits.
+ */
+export function signedAsBefore(): "same" | "new" | null {
+  const token = session();
+  if (!token) return null;
+  try {
+    // (nothing at all: an older version may have left an answer that it didn't write down)
+    if (sessionStorage.getItem("tuan.sign-in") === null) return Object.keys(sessionStorage).some((key) => key.startsWith("tuan.kept")) ? null : "new";
+    return sessionStorage.getItem("tuan.signed") === markOf(token) ? "same" : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function prepareMerchant() {
   const token = session();
+  const before = signedAsBefore();
   forget("tuan.apply"); // Never adopt an unowned draft from an older version.
   if (!token) clearApplyDrafts();
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
     const tag = Array.from(new Uint8Array(digest)).join(".");
-    if (!token || sessionStorage.getItem("tuan.sign-in") !== tag) clearAnswers();
+    // (a tab that kept nothing has nothing to throw away, and what its page is asking for by now is this sign-in's)
+    if (!token || (before !== "new" && sessionStorage.getItem("tuan.sign-in") !== tag)) clearAnswers();
     sessionStorage.setItem("tuan.sign-in", tag);
+    sessionStorage.setItem("tuan.signed", markOf(token));
   } catch {
     clearAnswers();
   }

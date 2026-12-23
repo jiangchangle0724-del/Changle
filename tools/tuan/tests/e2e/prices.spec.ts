@@ -127,11 +127,16 @@ test("a table that ran over two prices is billed for each, by the half hour; wha
   await page.goto(`/tuan/my/s/${slug}/bookings?look=${slug}`);
   const tiles = page.locator(".board-tile");
   await expect(tiles.first()).toBeVisible();
-  const states = await tiles.evaluateAll((all) => all.map((one) => one.getAttribute("data-state")));
-  const mine = tiles.nth(states.indexOf("free"));
-  await mine.click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toContainText("走的时候分时段算，现在是 $12 / 小时");
+  // (a free one with nobody due: one that's free now may be somebody's by the minute it's tapped)
+  let mine = tiles.first();
+  await expect(async () => {
+    if (await sheet.count()) await page.keyboard.press("Escape");
+    const free = await tiles.evaluateAll((all) => all.map((one) => (one.getAttribute("data-state") === "free" ? (one.textContent ?? "").length : Infinity)));
+    mine = tiles.nth(free.indexOf(Math.min(...free)));
+    await mine.click();
+    await expect(sheet).toContainText("走的时候分时段算，现在是 $12 / 小时", { timeout: 1000 });
+  }).toPass();
   await sheet.getByRole("button", { name: "开台", exact: true }).click();
   await expect(mine).toHaveAttribute("data-state", "busy");
   ahead = 80 * 60_000;
