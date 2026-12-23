@@ -14,7 +14,7 @@ const WHOLE = new RegExp(
   `(${[
     "「[^「」]{1,7}」|『[^『』]{1,7}』|《[^《》]{1,8}》|“[^“”]{1,7}”|（[^（）]{1,6}）|[ie] 人",
     "第一件事|第[一二三四五六七八九十几]堂课|[一二三四五六七八九十两几]+个[词字]|第[一二三四五六七八九十几][句条次个件天名章课张堂集]|最后一[句条次个件天名集]|[一两三几]句话|[上下]一[句个条张次首道]|[上下]联|[这那]道菜|星期[一二三四五六日天]|周[一二三四五六日末]",
-    "家人们|朋友圈|购物车|家族群|已读不回|年夜饭|打工人|神回复|双十一|相亲角|家庭医生|温哥华|列治文|本拿比|大统华|加拿大鹅|超能力|机器人|外卖小哥|外卖员|外卖|备注|片名|运势|网购|美人鱼|年会|团建|入职|爸妈|催婚|小红书|爆款|直播间|主播|霸总|短剧|盲盒|骑手|城里人|魔丸|灵珠|拼好饭|早八课?|租房|路考|特价区|晚点|冲锋衣|瑜伽裤|吉祥话|麻将桌|体重秤|年兽|财神爷|熊孩子|劝退|情人节|纪念日|小时候|表情包|验证码|相册|静音|打印机|纪录片|时光机|全场|全名|选秀|门缝|内侧|惹毛|拉黑|大扫除|闭嘴|走错片场|自言自语|主题曲|微波炉|荒岛|见不得人|过完年|一百万|上新闻|大屏幕?|[看听想说做买找]得[到懂出清]|[看听想说做买找]不[到懂出清]",
+    "家人们|朋友圈|购物车|家族群|已读不回|年夜饭|打工人|神回复|双十一|相亲角|家庭医生|温哥华|列治文|本拿比|大统华|加拿大鹅|超能力|机器人|外卖小哥|外卖员|外卖|备注|片名|运势|网购|美人鱼|年会|团建|入职|爸妈|催婚|小红书|爆款|直播间|主播|霸总|短剧|盲盒|骑手|城里人|魔丸|灵珠|拼好饭|早八课?|租房|路考|特价区|晚点|冲锋衣|瑜伽裤|吉祥话|麻将桌|体重秤|年兽|财神爷|熊孩子|劝退|情人节|纪念日|小时候|表情包|验证码|相册|静音|打印机|纪录片|时光机|全场|全名|选秀|门缝|内侧|惹毛|拉黑|大扫除|闭嘴|圣诞老人|圣诞[树袜灯]|姜饼人|新年愿望|新年计划|一整夜|三小时|走错片场|自言自语|主题曲|微波炉|荒岛|见不得人|过完年|一百万|上新闻|大屏幕?|[看听想说做买找]得[到懂出清]|[看听想说做买找]不[到懂出清]",
     "群主|群聊|前任|现任|隔壁|代驾|网红|摆烂|摸鱼|躺平|上岸|班味|社恐|社死|显眼包|破防|绷不住|绝绝子|笑死|好家伙|离谱|上头|下头|海王|暧昧|舔狗|奶茶|火锅|麻将|红包|拜年|春晚|拍照|合照|自拍|滤镜|大温|天车|没关系|不好意思|对不起|没想到|来不及|怪不得|舍不得|为什么|怎么办|怎么样|什么样|是不是|要不要|能不能|会不会|有没有|好不好|行不行",
   ].join("|")})`,
 );
@@ -25,6 +25,8 @@ const CLOSES = /^[，。！？、：；」』）》”’…～~.,!?:;)\]]+$/;
 /** Leads into what comes next (也, 就不, 还是): no line ends with one. */
 const LEADS = /^(?:[第不没别很太最更再又也都就还才刚被把跟和与但先在对为给从让替帮用连只每各这那哪某几两一二三四五六七八九十是会能想要该可你我他她它谁]{1,2}|[大小新老好]|.?[不没最很]|[「『（《“‘(\[]+|\d+%?)$/;
 const TOKENS = /[\u3005-\u9fff]+|\s+|[「『（《“‘]+|[，。！？、：；」』）》”’…～~]+|[^\s\u3005-\u9fff「『（《“‘，。！？、：；」』）》”’…～~]+/g;
+/** Something quoted, longer than a word: one breathes before it (老板说｜「我们是一家人」). */
+const QUOTED = /^[「『《“（][^「」『』《》“”（）]{4,}[」』》”）]$/;
 /** How many of something, and still no word of what. */
 const COUNTS = /[\d一二三两四五六七八九十几半这那每]\s?[个只条张件句本把块杯份道位台间辆部首篇头碗瓶群桌]$/;
 /** As long as it gets by sticking together. */
@@ -85,6 +87,9 @@ function find(text: string): string[] {
     } else if (CLOSES.test(w)) {
       out[n] = last + w;
       open = false;
+    } else if (open && QUOTED.test(w) && n > 0 && !ended(out[n - 1]) && wide(out[n - 1]) + wide(last) <= LONG) {
+      out.splice(n - 1, 2, out[n - 1] + last, w);
+      open = little = false;
     } else if (open && (little || !leads || n === 0 || ended(out[n - 1])) && wide(last) < (leads ? 3 : LONG - 1)) {
       out[n] = last + w;
       open = leads;
@@ -113,9 +118,28 @@ function find(text: string): string[] {
  */
 export const nudge = (line: string) => (/[，。！？、：；」』）》]\s*$/.test(line) ? 0.25 : 0) - (/^[「『（《]/.test(line) ? 0.25 : 0);
 
-/** A place where a line may end, to a browser: no width, nothing to see (and nothing to the owner's 改字: lib/copyPatch.ts). */
+/** A place where a line may end, to a browser, and one where it may not: no width, nothing to see (nor to the owner's 改字: lib/copyPatch.ts). */
 const SOFT = "\u200b";
-/** A prompt as one piece of text with those places marked, for `word-break: keep-all`; the text as it is when there is nothing to mark. */
+const HARD = "\u2060";
+/** More than words and stops. Between plain ones `word-break: keep-all` does it; Safari 26 with it ends a line right after 「 and starts one with 」 or the comma after it. */
+const TRICKY = /[^\p{L}\p{N}\s，。！？、：；…]/u;
+/** two characters a browser could part, neither of them half of something (an emoji's pieces, an accent) */
+const PAIR = /([\p{L}\p{N}\p{P}\p{Sm}\p{Sc}\p{Sk}])(?=([\p{L}\p{N}\p{P}\p{Sm}\p{Sc}\p{Sk}]))/gu;
+/** (a letter or a digit of a language with spaces: two of those stay together by themselves) */
+const spelled = (c: string) => /[\p{L}\p{N}]/u.test(c) && !/[\u3005-\u9fff\uac00-\ud7af]/.test(c);
+const glue = (word: string) => word.replace(PAIR, (a: string, _a: string, b: string) => (spelled(a) && spelled(b) ? a : a + HARD));
+
+/**
+ * A text as one piece with the places marked where a line may end, for `word-break: keep-all`; one with a quote
+ * or the like in it says where a line may not end too, and needs no such rule (`glued`). As it is when there is nothing to mark.
+ */
 export function soft(text: string): string {
-  return HAN.test(text) && cut("") ? wordsOf(text).join(SOFT) : text;
+  // (Wi-｜Fi, T-｜shirt)
+  if (!HAN.test(text)) return text.replace(/\b(\w{1,2})-(?=\w)/g, `$1${HARD}-${HARD}`);
+  if (!cut("")) return text;
+  const words = wordsOf(text);
+  return (TRICKY.test(text) ? words.map(glue) : words).join(SOFT);
 }
+export const glued = (marked: string) => marked.includes(HARD);
+/** ...and the text without its marks. */
+export const plain = (marked: string) => marked.replace(/[\u200b\u2060]/g, "");
