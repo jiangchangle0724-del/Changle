@@ -68,7 +68,7 @@ npm run typecheck && npm test
 npx playwright install chromium && npm run test:e2e   # the page in a phone's browser (tests/e2e, a hand-made list)
 npm run build      # what the phone downloads, into dist/client (dev, test and deploy run it too)
 npm run dev        # then, in another terminal:
-curl "http://127.0.0.1:8787/__scheduled?cron=0,20,40+13,14+*+*+*"   # a morning trigger, now
+curl "http://127.0.0.1:8787/__scheduled?cron=*/5+13,14+*+*+*"   # a morning trigger, now
 curl http://127.0.0.1:8787/go/api/status                             # how far it got, its fetch log
 curl "http://127.0.0.1:8787/go/api/events?tag=free&cat=family"
 open http://127.0.0.1:8787/go/preview                               # the same, as a page

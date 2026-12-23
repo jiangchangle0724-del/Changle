@@ -21,9 +21,7 @@ export interface Merge {
 }
 
 /** Abbreviations the sources use for the same names. */
-const ALIASES: Record<string, string> = { twu: "trinity western", sfu: "simon fraser", lec: "langley events centre", vpl: "public library" };
-const ALIAS_RE = /\b(?:twu|sfu|lec|vpl)\b/g;
-const SPLIT = /[^a-z0-9\u00c0-\u024f\u3400-\u9fff]+/;
+const ALIASES: Record<string, string | undefined> = { twu: "trinity western", sfu: "simon fraser", lec: "langley events centre", vpl: "public library" };
 /** Only the joining words: what's left of a place's name to compare when no word of it stands out. */
 const JOINING = new Set(["the", "of", "at", "and", "on"]);
 const TITLE_STOP = new Set([
@@ -37,15 +35,33 @@ const PLACE_STOP = new Set([
   "studio", "studios", "park", "club", "bar", "pub", "gallery", "church", "community", "sports", "events", "event",
   "university", "college", "campus", "school", "vancouver", "burnaby", "richmond", "surrey", "coquitlam", "langley",
   "north", "west", "east", "south", "new", "bc", "canada", "street", "st", "avenue", "ave", "road", "rd", "drive", "dr",
+  // what kind of place it is, or whose town (Grouse Mountain isn't Cypress Mountain, nor the Fox Cabaret the Roxy Cabaret)
+  "mountain", "cabaret", "nightclub", "ballroom", "brewing", "brewery", "taproom", "taphouse", "restaurant", "kitchen",
+  "hotel", "casino", "conference", "convention", "coliseum", "forum", "art", "arts", "cultural", "museum", "market", "mall",
+  "house", "company", "co", "city", "village", "hill", "island", "westminster", "abbotsford", "chilliwack", "for",
 ]);
 
-const YEAR = /^20[23]\d$/;
+const isYear = (w: string) => w.length === 4 && /^20[23]\d$/.test(w);
+/** A letter (Latin, with its accents, or Chinese) or a digit, by its code. */
+const inWord = (c: number) => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (c >= 0xc0 && c <= 0x24f) || (c >= 0x3400 && c <= 0x9fff);
 
-/** A name's words (lower case, abbreviations spelled out), each once, without `stop`'s and years. */
+/**
+ * A name's words (lower case, abbreviations spelled out), each once, without `stop`'s and years. Read
+ * a letter at a time: a pattern took three times as long, and a publish does it for every name.
+ */
 function wordsOf(text: string, stop: Set<string>): string[] {
+  const t = text.toLowerCase();
   const out: string[] = [];
-  for (const w of text.toLowerCase().replace(ALIAS_RE, (m) => ALIASES[m]).split(SPLIT)) {
-    if (w.length > 1 && !stop.has(w) && !out.includes(w) && !YEAR.test(w)) out.push(w);
+  let from = -1;
+  for (let i = 0; i <= t.length; i++) {
+    if (i < t.length && inWord(t.charCodeAt(i))) {
+      if (from < 0) from = i;
+      continue;
+    }
+    if (from < 0) continue;
+    const word = t.slice(from, i);
+    from = -1;
+    for (const w of ALIASES[word]?.split(" ") ?? [word]) if (w.length > 1 && !stop.has(w) && !isYear(w) && !out.includes(w)) out.push(w);
   }
   return out;
 }
@@ -122,8 +138,9 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
     if (shared.length >= 1 && overlap === 1 && minutes === 0) return `same place ("${place}"), same time, name in the other's`;
     return null;
   }
-  // no place in common to go by (one online, one with no place): the same time and nearly the same name
-  if ((!a.e.venue || !b.e.venue) && minutes === 0 && shared.length >= 2 && overlap >= 0.8) return `same time, name ${shared.length}/${shorter}, no place to compare`;
+  // no place in common to go by (one online, one with no place): the same time and nearly the same name,
+  // and one that says more than what day it is (every "New Year's Eve Party" of a town isn't one)
+  if ((!a.e.venue || !b.e.venue) && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && shared.filter((w) => !NIGHT_WORDS.has(w)).length >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
   return null;
 }
 
@@ -208,6 +225,37 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   for (const list of byDay.values()) {
     if (list.length < 2) continue;
     list.sort((x, y) => cards[x].ms - cards[y].ms);
+    // only two names with a word in common are ever one event: each listing against those after it that
+    // share one with it, not against every other of its hour and a half (a day has a hundred and more)
+    const at = new Map<string, number[]>();
+    list.forEach((i, n) => {
+      for (const w of words.title(cards[i])) {
+        const same = at.get(w);
+        if (same) same.push(n);
+        else at.set(w, [n]);
+      }
+    });
+    const ms = list.map((i) => cards[i].ms);
+    const met = new Int32Array(list.length);
+    let asked = 0;
+    /** Of the day's list, the places after `x` of those that share a word with it and start within 90 minutes, in order. */
+    const after = (x: number): number[] => {
+      const found: number[] = [];
+      const until = ms[x] + 90 * 60_000;
+      const { source } = cards[list[x]];
+      asked++;
+      for (const w of words.title(cards[list[x]])) {
+        const same = at.get(w)!;
+        for (let k = same.length - 1; k >= 0 && same[k] > x; k--) {
+          const y = same[k];
+          // (a source's own two listings are one only at the very same minute)
+          if (met[y] === asked || ms[y] > until || (ms[y] !== ms[x] && cards[list[y]].source === source)) continue;
+          met[y] = asked;
+          found.push(y);
+        }
+      }
+      return found.sort((p, q) => p - q);
+    };
     const join = (x: number, y: number) => {
       const reason = sameEvent(cards[x], cards[y], words);
       if (!reason) return;
@@ -217,21 +265,23 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       if (cards[x].source === cards[y].source) twin[twinOf(y)] = twinOf(x);
     };
     for (let x = 0; x < list.length; x++) {
-      for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) join(list[x], list[y]);
+      for (const y of after(x)) join(list[x], list[y]);
     }
     // a day the AI read or a list gives (no time): against every timed listing of that day; when the
     // ones it matches are two shows, not one (the Civic Theatres' "Chelsea Handler" on 6 December 2026,
     // Ticketmaster's at 7 and at 9:30), it's both, so it joins neither
     for (const x of list) {
       if (!cards[x].e.allDay || !DAY_ONLY_IDS.has(cards[x].source)) continue;
-      const shows = list.filter((y) => !cards[y].e.allDay && sameEvent(cards[y], cards[x], words));
+      const near = new Set(words.title(cards[x]).flatMap((w) => at.get(w)!.map((n) => list[n])));
+      const shows = list.filter((y) => near.has(y) && !cards[y].e.allDay && sameEvent(cards[y], cards[x], words));
       if (new Set(shows.map(root)).size > 1 && !why.has(x)) covered.set(x, shows);
       else for (const y of shows) join(y, x);
     }
     // a concert or a club night named one way by the venue and another by a ticket seller, between
     // listings nothing else was joined to (a seller's second listing of the night can't undo the first)
     for (let x = 0; x < list.length; x++) {
-      for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) {
+      if (!NIGHT_KINDS.has(cards[list[x]].e.category ?? "")) continue;
+      for (const y of after(x)) {
         const [a, b] = [list[x], list[y]];
         if (why.has(a) || why.has(b) || covered.has(a) || covered.has(b)) continue;
         const reason = musicNight(cards[a], cards[b], words);

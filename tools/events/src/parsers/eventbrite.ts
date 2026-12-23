@@ -1,7 +1,7 @@
-// Eventbrite's API (v3), with Steve's own token: the public events of the organizations What's On
-// follows (src/follows.ts), one organization's list at a time (/organizations/{id}/events/). Its
-// public search was shut down in 2019, and its pages may not be read by a program: this is the way
-// it allows. Facts only: what to keep is the source's call (src/sources.ts, eventbriteOpen).
+// Eventbrite's API (v3), with Steve's own token: the public events of the organizers What's On
+// follows (src/follows.ts), one organizer's list at a time (/organizers/{id}/events/). Its public
+// search was shut down in 2019, and its pages may not be read by a program: this is the way it
+// allows. Facts only: what to keep is the source's call (src/sources.ts, eventbriteOpen).
 import { vanIso } from "../time";
 import type { Category, NormalizedEvent, Place, Tag } from "../types";
 import { plainText } from "./ical";
@@ -50,7 +50,7 @@ export interface EbEvent {
 }
 
 export interface EbPage {
-  pagination?: { has_more_items?: boolean | null; page_number?: number | null } | null;
+  pagination?: { has_more_items?: boolean | null; page_number?: number | null; continuation?: string | null } | null;
   events: EbEvent[];
 }
 

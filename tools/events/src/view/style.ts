@@ -303,6 +303,7 @@ ${Object.entries(KIND)
 .note{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:var(--r-field);background:var(--raised);font-size:var(--text-sm);line-height:1.5}
 .fine{color:var(--ink-2);font-size:var(--text-sm);line-height:1.6}.fine a,footer a{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px;padding:8px 2px;margin:-8px 0}
 footer{display:grid;gap:12px;margin-top:36px;padding:22px 0 calc(var(--safe-b) + 128px);border-top:.5px solid var(--hair);color:var(--ink-2);font-size:var(--text-sm);line-height:1.7}
+footer .from summary{display:flex;align-items:center;gap:6px;min-height:var(--tap);cursor:pointer}footer .from summary svg{font-size:18px;color:var(--ink-3);transition:rotate var(--dur-enter) var(--ease-out)}footer .from[open] summary svg{rotate:90deg}
 footer .do{display:grid;gap:8px}
 footer .do a,footer .do button{display:flex;align-items:center;gap:10px;min-height:var(--tap-crowded);padding:0 16px;margin:0;border-radius:var(--r-field);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink);font-weight:650;text-decoration:none;text-align:left;width:100%}
 footer .do svg:first-child{font-size:20px;color:var(--gel-ink)}footer .do svg:last-child:not(:first-child){margin-left:auto;color:var(--ink-3)}
