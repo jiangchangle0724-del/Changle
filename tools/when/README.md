@@ -180,6 +180,14 @@ A phone held sideways has the question on the left and the grid beside it.
 **Every sheet** follows the finger down by its top and goes when let go far enough or flicked; a tap
 beside it, Escape and the phone's back button close it too. The page under it is ready at once.
 
+**With a phone's keyboard up**, a sheet stands on the keys (2026-12-22). A keyboard comes up over the page,
+which keeps its size, so whatever is at its foot is behind it: in an iPhone's Safari that was the sheet
+asking a friend who they are, the last thing they do. `src/client/keys.ts` tells the page how much of it
+can be seen, and styles.css keeps the sheet, and any notice, to that. With little height left, over the
+keys or with the phone on its side, a sheet draws itself together, and the field and its button stay in
+sight. A name that can't be saved for want of a signal is told right there, goes on trying, and once it's
+through the page goes on to the table by itself.
+
 **From one page to the next** nothing is cut (2026-12-22): the dish in front of the turntable flies to where
 it stands on the gathering's page, its title with it, and the turntable's amber draws in under it, into the
 round table, into the plate beside the title, or out over the page where the ticket lies. The way back is
@@ -347,6 +355,12 @@ npm run test:e2e       # phones in a browser against wrangler dev (installs: npx
 On a computer where Playwright's browsers can't be downloaded: `PW_CHROME=1 npm run test:e2e` uses
 the computer's own Chrome. CI (`.github/workflows/when.yml`) runs all of it, the browser tests in
 Chromium and WebKit.
+
+What only an iPhone shows is looked at in one: a label on a pull request has GitHub's Mac open the tool in
+Safari on Apple's simulator (`scripts/ios`, `.github/workflows/when-ios.yml`). With `ios-when` the pages go
+through themselves while they are filmed, slowly. With `ios-finger` a finger does it (Apple's own test tool): it
+taps, drags, types on the phone's keyboard and turns the phone, and says of every field and button where it was
+and whether the finger reached it. `webkit-when` is the first of the two in WebKit on Linux, within minutes.
 
 When looking at a change, look at it at **390 × 664** (an iPhone in Safari), **375 × 553** (a small one) and
 in WeChat (393 × 753), not only at a phone's full 844: that is how the evenings came to be under the

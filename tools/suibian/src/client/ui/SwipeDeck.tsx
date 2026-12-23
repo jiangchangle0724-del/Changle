@@ -19,6 +19,8 @@ interface Gone { id: string; action: Action; approve: string[]; veto: string | n
 
 /** Cards drawn under the top one, so the next is there before it's needed. */
 const UNDER = 2;
+/** One more is drawn under those, out of sight, when the deck has been still this long (ms): letting a card go is no moment to draw another. */
+const CALM = 700;
 
 export function SwipeDeck(p: {
   cards: CardView[];
@@ -36,6 +38,8 @@ export function SwipeDeck(p: {
 }) {
   const [index, setIndex] = useState(0);
   const [flying, setFlying] = useState<string[]>([]);
+  /** The deck stands still, and the one after the last is there too. */
+  const [spare, setSpare] = useState(-1);
   const past = useRef<Gone[]>([]);
   const stack = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLHeadingElement>(null);
@@ -68,7 +72,7 @@ export function SwipeDeck(p: {
   /** The cards underneath come up as the top one goes: 0 at rest, 1 when it's gone. */
   const raise = (k: number) => {
     lift.current.at = k;
-    for (let d = 1; d <= UNDER; d++) {
+    for (let d = 1; d <= UNDER + 1; d++) {
       const under = el(p.cards[index + d]?.place.id);
       if (under) under.style.transform = `translateY(${(d - k) * 11}px) scale(${1 - (d - k) * 0.045})`;
     }
@@ -166,6 +170,11 @@ export function SwipeDeck(p: {
     });
     lift.current.at = 0;
   }, [id]);
+  useEffect(() => {
+    const timer = setTimeout(() => setSpare(index), CALM);
+    return () => clearTimeout(timer);
+  }, [index]);
+  useLayoutEffect(() => raise(lift.current.at), [spare]);
   // Its photo, and the next one's, before they're on top.
   useEffect(() => {
     if (id) p.onOpen(id);
@@ -223,7 +232,7 @@ export function SwipeDeck(p: {
     else settle(v.x, v.y);
   };
 
-  const shown = [...p.cards.slice(index, index + 1 + UNDER).reverse(), ...p.cards.filter((c) => flying.includes(c.place.id) && p.cards.indexOf(c) < index)];
+  const shown = [...p.cards.slice(index, index + 1 + UNDER + (spare === index ? 1 : 0)).reverse(), ...p.cards.filter((c) => flying.includes(c.place.id) && p.cards.indexOf(c) < index)];
   return (
     <section class="deck" aria-label={t("viewSwipe")}>
       {card || flying.length > 0 ? (
@@ -237,7 +246,7 @@ export function SwipeDeck(p: {
                 key={cid}
                 data-card={cid}
                 ref={(node) => void (node ? els.current.set(cid, node) : els.current.delete(cid))}
-                class={`deck-card${top ? " top" : out ? " out" : " under"}`}
+                class={`deck-card${top ? " top" : out ? " out" : p.cards.indexOf(c) > index + UNDER ? " spare" : " under"}`}
                 aria-hidden={top ? undefined : "true"}
                 aria-describedby={top ? "deck-hint" : undefined}
                 {...(top ? { onPointerDown: down, onPointerMove: move, onPointerUp: (e: PointerEvent) => up(e), onPointerCancel: (e: PointerEvent) => up(e, true) } : {})}

@@ -129,6 +129,14 @@ const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”�
 /** And a name, letter by letter: it stays whole, and it can be all capitals, or an emoji. */
 const nameWide = (name: string) =>
   [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
+/** Their name on the card. A very long one is cut, or the words have no room (it's whole in the other language's line). */
+export function onCard(name: string) {
+  if (nameWide(name) <= 9) return name;
+  // (letters as they're seen: a flag or a family isn't cut in half)
+  const letters = "Segmenter" in Intl ? Array.from(new Intl.Segmenter().segment(name), (s) => s.segment) : [...name];
+  while (nameWide(letters.join("")) > 8) letters.pop();
+  return `${letters.join("").trim()}…`;
+}
 /** A line with the named player in it. */
 const wideOf = (text: string, name: string) => (text.includes(WHO) ? wide(text.replace(WHO, "")) + nameWide(name) : wide(text));
 /** The same as printed: the name stands in a box of its own, and a Latin one between two spaces. */
@@ -210,7 +218,7 @@ export function PromptCard({
   const zh = lang === "zh";
   const look: Look = from === "deck" ? (card.cat ?? "life") : from;
   const text = zh ? card.zh : card.en;
-  const label = name || (zh ? "TA" : "them");
+  const label = onCard(name || (zh ? "TA" : "them"));
   const two = zh ? halves(text, label) : null;
   const { size, w } = two ? { size: sizeOf(text, label), w: two.w } : snug(text, label, lang);
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
@@ -342,14 +350,14 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
               if (!(on && packs.length === 1)) onToggle(k.id);
             }}
           >
-            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
             <span>{zh ? k.zh : k.en}</span>
           </button>
         );
       })}
       {onWrite && (
         <button type="button" className="pd-pick is-write" onClick={onWrite}>
-          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
           <span>{zh ? "自己出题" : "Write your own"}</span>
           {own > 0 && <em className="tabular">{own}</em>}
         </button>

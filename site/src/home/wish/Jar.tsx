@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { art } from "../../lib/art";
 import { haptic } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
+import { afterTap, Tick } from "../../lib/tick";
 import { JarStage, type JarStar } from "./jar/stage";
 import { starNote } from "./notes";
 
@@ -179,7 +180,8 @@ export const Jar = forwardRef<
   const glass = {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      // (a finger holds on to what it came down on by itself, and its tap has to reach the tick in there)
+      if (e.pointerType !== "touch") e.currentTarget.setPointerCapture(e.pointerId);
       press.current = { x: e.clientX, y: e.clientY, moved: false, star: stage.current?.star(e.clientX, e.clientY) ?? null };
       stage.current?.press(e.clientX, e.clientY, e.timeStamp);
       haptic(4);
@@ -223,7 +225,7 @@ export const Jar = forwardRef<
   const star = {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      if (e.pointerType !== "touch") e.currentTarget.setPointerCapture(e.pointerId);
       hold.current = { x: e.clientX, y: e.clientY, moved: false };
       haptic(5);
     },
@@ -253,7 +255,7 @@ export const Jar = forwardRef<
     },
     onClick: () => {
       if (skip.current) return;
-      onStar();
+      afterTap(onStar);
     },
   };
 
@@ -273,8 +275,14 @@ export const Jar = forwardRef<
         <i />
       </span>
       <img className="jar-mascot" data-mood={mood} src={art("mascot", mood)} alt="" width={300} height={300} decoding="sync" draggable={false} />
-      <button type="button" className="jar-glass" data-copy-off aria-label={label} {...glass} />
-      {(out !== null || held) && <button type="button" className="jar-star" data-copy-off aria-label={backLabel} {...star} />}
+      <button type="button" className="jar-glass" data-copy-off aria-label={label} {...glass}>
+        <Tick />
+      </button>
+      {(out !== null || held) && (
+        <button type="button" className="jar-star" data-copy-off aria-label={backLabel} {...star}>
+          <Tick />
+        </button>
+      )}
       {children}
     </div>
   );

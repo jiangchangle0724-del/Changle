@@ -1,12 +1,13 @@
-# 约时间 in a real iPhone's Safari: put the label `ios-when` on a pull request and this opens the tool in
-# Apple's iPhone simulator, where its pages go through themselves (tools/when/scripts/ios): a gathering made,
-# filled in, set, and the home page between them. The run's summary says how each page came (carried across,
-# whole in its first frame, how long after the tap); its artifact has a film of the screen, and one with what
-# flies between the pages at a fifth of its speed (`gh run download`). Chromium and WebKit on Linux can't show
-# what only an iPhone does. Free on a public repository. On an Intel Mac: every chat waits for the others,
-# and on 2026-12-22 none came for 25 minutes, so the run was given up. The label `webkit-when` asks for the
-# second half alone: the same way through in WebKit on Linux, which starts within minutes. Nothing here
-# blocks a merge.
+# 约时间 in a real iPhone's Safari, in Apple's simulator on GitHub's Mac (tools/when/scripts/ios). Chromium and
+# WebKit on Linux can't show what only an iPhone does. A label on a pull request asks for it:
+#   ios-when     its pages go through themselves: a gathering made, filled in, set, and the home page between
+#                them. The summary says how each page came (carried across, whole in its first frame, how long
+#                after the tap); the artifact has a film of it at a fifth of its speed (`gh run download`).
+#   ios-finger   a finger does it: taps, drags, types on the phone's keyboard, turns the phone. The summary says
+#                where every field and button was and whether the finger reached it; the artifact has pictures.
+#   webkit-when  the first of them in WebKit on Linux, which starts within minutes (ios-when asks for it as well).
+# Free on a public repository. On an Intel Mac: every chat waits for the others, and on 2026-12-22 none came for
+# 25 minutes, so the run was given up. Nothing here blocks a merge.
 name: when ios
 
 on:
@@ -25,13 +26,14 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'ios-when' && github.event.pull_request.head.repo.full_name == github.repository
+    if: contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Take the label off, so putting it on again runs this again
-        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-when" || true
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/$LABEL" || true
         env:
+          LABEL: ${{ github.event.label.name }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
@@ -48,7 +50,7 @@ jobs:
         working-directory: tools/when
       - run: npm run build
         working-directory: tools/when
-      - run: bash tools/when/scripts/ios/run.sh ios-when
+      - run: bash tools/when/scripts/ios/run.sh ios-when ${{ github.event.label.name == 'ios-finger' && 'finger' || '0.2' }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:

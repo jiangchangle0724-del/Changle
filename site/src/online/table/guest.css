@@ -97,9 +97,14 @@
   .guest-blink {
     animation: guest-shut 4.7s linear var(--own) infinite;
   }
-  .guest[data-mood="cheer"] .guest-body,
-  .guest[data-mood="happy"] .guest-body {
+  .guest:is([data-mood="cheer"], [data-mood="happy"], [data-mood="toast"], [data-mood="love"]) .guest-body {
     animation: guest-hop calc(1.4 * var(--dur-emphasis)) var(--ease-out) 2;
+  }
+  .guest[data-mood="laugh"] .guest-body {
+    animation: guest-laugh calc(0.42 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+  .guest[data-mood="drink"] .guest-body {
+    animation: guest-gulp calc(1.8 * var(--dur-emphasis)) ease-in-out 2;
   }
   .guest[data-mood="dizzy"] .guest-body {
     animation: guest-sway calc(2 * var(--dur-emphasis)) ease-in-out infinite;
@@ -155,6 +160,18 @@
   }
   76% {
     transform: scale(1.06, 0.93);
+  }
+}
+@keyframes guest-laugh {
+  to {
+    transform: translateY(-3%) scale(0.985, 1.03);
+  }
+}
+/* (it leans back into the glass, and again) */
+@keyframes guest-gulp {
+  45%,
+  70% {
+    transform: rotate(-5deg) scale(0.98, 1.02);
   }
 }
 @keyframes guest-sway {

@@ -309,6 +309,11 @@
 .is-low .heads-zone:is(.heads-start, .heads-pass) {
   top: calc(56px + var(--over));
 }
+/* (in the corner: the word takes all the height there is, down to where these would be) */
+.is-low .heads-hint {
+  left: calc(var(--side-a) + var(--space-4));
+  translate: none;
+}
 .is-low .heads-hint.is-pass {
   top: calc(56px + var(--over) + var(--space-1));
 }

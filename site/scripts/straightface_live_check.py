@@ -180,10 +180,10 @@ def main():
                 shot(tv, "05-result")
             ok(until(lambda: main_btn(host).count() > 0, 10000), f"{at} the host can move on")
             press(host, main_btn(host))
-            if until(lambda: host.locator(".night").count() > 0, 3500):
+            if until(lambda: host.locator(".sf-night").count() > 0, 3500):
                 break
 
-        ok(rounds == 4 and all(until(lambda: g.locator(".night").count(), 10000) for g in phones), f"four rounds, then tonight's dictionary ({rounds})")
+        ok(rounds == 4 and all(until(lambda: g.locator(".sf-night").count(), 10000) for g in phones), f"four rounds, then tonight's dictionary ({rounds})")
         ok(sorted(own_played) == sorted(OWN), f"自己出题: both words were played ({own_played})")
         sent = [(g._name, x[1]) for g in phones for x in g._sf if x[0] == "/sf/round"]
         ok(len(sent) == 4 - len(own_played) and all(n == host._name for n, _ in sent), f"the host's phone counted each bank word once, never a player's (answered by the check): {[b.get('card') for _, b in sent]}")

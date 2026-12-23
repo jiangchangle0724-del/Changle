@@ -48,6 +48,39 @@ test.describe('an iPhone', () => {
     await page.goBack();
     await expect(page.locator('.pick-start')).toBeVisible();
   });
+
+  test('the wish jar: a star out, wanted, and home again, a tick each', async ({ page }) => {
+    await withSwitches(page);
+    const votes: boolean[] = [];
+    await page.route(/\/api\/wishes\/\d+\/vote$/, async route => {
+      const { up } = route.request().postDataJSON() as { up: boolean };
+      votes.push(up);
+      await route.fulfill({ json: { votes: up ? 1 : 0, voted: up } });
+    });
+    await page.goto('/wish');
+    await page.locator('.wish-row:not(.is-blank)').first().waitFor();
+    const paper = page.locator('.slip-flat .slip-text');
+    await page.locator('.jar-glass').tap();
+    await expect(paper).toBeVisible();
+    expect(await ticks(page)).toBe(1);
+    // wanted, or not any more: said to the server once
+    const want = page.locator('.slip > .want');
+    const had = (await want.getAttribute('aria-pressed')) === 'true';
+    await want.tap();
+    await expect(want).toHaveAttribute('aria-pressed', String(!had));
+    expect(votes).toEqual([!had]);
+    expect(await ticks(page)).toBe(2);
+    // the star's own button goes with it: it ticks before that
+    await page.locator('.jar-star').tap();
+    await expect(paper).toBeHidden();
+    expect(await ticks(page)).toBe(3);
+    // a wish of one's own: the button, then a paper picked
+    await page.locator('.pick-start').tap();
+    const pink = page.locator('.write-papers button').nth(2);
+    await pink.tap();
+    await expect(pink).toHaveAttribute('aria-checked', 'true');
+    expect(await ticks(page)).toBe(5);
+  });
 });
 
 test('anything else has no switches under its buttons', async ({ page }) => {
