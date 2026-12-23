@@ -28,7 +28,7 @@ import { CLERK, RIGHTS, can, readRights, type Helper, type MemberRole, type Righ
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { inHandsAt, POST_GRACE_MS } from "../engine/issue";
-import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
+import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewPhotosIn, reviewShut, starsOf, visitKind, type NewReview, type VisitKind } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { pickupMatch, type PickupFilter, type PickupMatch, type PickupWindow } from "../engine/areas";
 import { slotDays, REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn, slotWords } from "../engine/slots";
@@ -380,6 +380,35 @@ export async function reviewsDue(db: D1Database, now: number, limit: number): Pr
 export async function markReviewsAsked(db: D1Database, codes: readonly string[], now: number): Promise<void> {
   if (!codes.length) return;
   await db.prepare(`UPDATE orders SET review_told = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes).run();
+}
+
+/** A visit that's over, whose phones may be asked how it was. */
+export interface VisitOver {
+  visit: string;
+  code: string;
+  what: string;
+  shop: string;
+}
+/** 评价提醒 of visits (T100): over as long as an order is held before it's asked about, with a number, no review and not asked about yet; the longest ago first. */
+export async function visitsDue(db: D1Database, now: number, limit: number): Promise<VisitOver[]> {
+  const due = (prefix: "b:" | "c:", table: "bookings" | "customs", ended: "done_at" | "updated_at") =>
+    `SELECT '${prefix}' || v.code AS visit, v.code, v.what, v.${ended} AS over_at, s.name AS shop FROM ${table} v JOIN shops s ON s.id = v.shop_id
+       WHERE v.asked_at IS NULL AND v.status = 'done' AND v.phone_key != '' AND v.${ended} <= ?1 AND v.${ended} > ?2 AND s.demo = 0
+         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.visit = '${prefix}' || v.code)`;
+  const { results } = await db
+    .prepare(`${due("b:", "bookings", "done_at")} UNION ALL ${due("c:", "customs", "updated_at")} ORDER BY over_at LIMIT ?3`)
+    .bind(now - REVIEW_ASK_AFTER_MS, now - REVIEW_ASK_WITHIN_MS, limit)
+    .all<Row>();
+  return results.map((row) => ({ visit: text(row.visit), code: text(row.code), what: text(row.what), shop: text(row.shop) }));
+}
+/** …and these were asked about (or had no phone to ask). */
+export async function markVisitsAsked(db: D1Database, visits: readonly VisitOver[], now: number): Promise<void> {
+  const ask = (table: "bookings" | "customs", kind: VisitKind) => {
+    const codes = visits.filter((one) => visitKind(one.visit) === kind).map((one) => one.code);
+    return codes.length ? [db.prepare(`UPDATE ${table} SET asked_at = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes)] : [];
+  };
+  const asks = [...ask("bookings", "booking"), ...ask("customs", "custom")];
+  if (asks.length) await db.batch(asks);
 }
 
 /** 预约提醒: these orders' buyers were told (or had no phone to tell). */
@@ -2070,14 +2099,16 @@ export async function ownsPhoto(db: D1Database, shopId: string, id: string): Pro
 // ---------- pictures of the goods (src/server/photos.ts) ----------
 
 /** A picture an order's buyer sent for its review (评价带照片): noted, so the review may name it. */
-export async function noteReviewPhoto(db: D1Database, code: string, id: string, now: number): Promise<void> {
-  await db.prepare("INSERT OR IGNORE INTO review_uploads (order_code, photo_id, created_at) VALUES (?, ?, ?)").bind(code, id, now).run();
+export async function noteReviewPhoto(db: D1Database, of: Reviewed, id: string, now: number): Promise<void> {
+  const { uploads, column, value } = reviewed(of);
+  await db.prepare(`INSERT OR IGNORE INTO ${uploads} (${column}, photo_id, created_at) VALUES (?, ?, ?)`).bind(value, id, now).run();
 }
 
-/** Whether these pictures are all ones this order's buyer sent for its review. */
-export async function sentForReview(db: D1Database, code: string, ids: readonly string[]): Promise<boolean> {
+/** Whether these pictures are all ones its buyer sent for this review. */
+export async function sentForReview(db: D1Database, of: Reviewed, ids: readonly string[]): Promise<boolean> {
   if (!ids.length) return true;
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM review_uploads WHERE order_code = ? AND photo_id IN (${ids.map(() => "?").join(", ")})`).bind(code, ...ids).first<Row>();
+  const { uploads, column, value } = reviewed(of);
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${uploads} WHERE ${column} = ? AND photo_id IN (${ids.map(() => "?").join(", ")})`).bind(value, ...ids).first<Row>();
   return num(row?.n) === ids.length;
 }
 
@@ -2417,23 +2448,36 @@ export async function remindersOf(db: D1Database, offerId: string): Promise<numb
 
 // ---------- what buyers say (src/engine/review.ts) ----------
 
-const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), photos: reviewPhotosIn(r.photos), at: num(r.created_at), ref: text(r.ref), helpful: num(r.helpful), hidden: num(r.hidden) === 1 });
+const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code) || text(r.ref), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), photos: reviewPhotosIn(r.photos), at: num(r.created_at), ref: text(r.ref), helpful: num(r.helpful), hidden: num(r.hidden) === 1, ...((of) => of && { of })(visitKind(text(r.visit))) });
 /** A review as anyone sees it: no order code, nothing about its being taken down. */
 export const publicReview = ({ code: _code, hidden: _hidden, ...review }: MyReview): PublicReview => review;
-const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, photos, hidden, created_at, ref, helpful";
+const REVIEW_COLUMNS = "order_code, visit, stars, words, name, goods, reply, photos, hidden, created_at, ref, helpful";
 
-/** Keep an order's review, its buyer's name as it shows and what the order held: false when it has one already. */
-export async function addReview(db: D1Database, order: Order, shopId: string, review: NewReview, now: number): Promise<boolean> {
+/** What a review is of: an order by its code, or a visit by its name ("b:ABC234": src/engine/review.ts). */
+export type Reviewed = { order: string } | { visit: string };
+/** …as its row has it, and where the pictures sent for it are noted. */
+const reviewed = (of: Reviewed) => ("order" in of ? ({ column: "order_code", uploads: "review_uploads", value: of.order } as const) : ({ column: "visit", uploads: "visit_uploads", value: of.visit } as const));
+
+/** Keep a review: of what, its buyer's name as it shows ("" for whoever was there and left none) and what it was in a line. False when that has one already. */
+export async function addReview(db: D1Database, of: Reviewed & { name: string; goods: string }, shopId: string, review: NewReview, now: number): Promise<boolean> {
   const done = await db
-    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, photos, created_at, ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(6)))) ON CONFLICT (order_code) DO NOTHING")
-    .bind(order.code, shopId, review.stars, review.words, shortName(order.name), reviewGoods(order.lines), JSON.stringify(review.photos), now)
+    .prepare(`INSERT INTO reviews (${reviewed(of).column}, shop_id, stars, words, name, goods, photos, created_at, ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(6)))) ON CONFLICT DO NOTHING`)
+    .bind(reviewed(of).value, shopId, review.stars, review.words, of.name, of.goods, JSON.stringify(review.photos), now)
     .run();
   return done.meta.changes === 1;
 }
 
-/** An order's review, taken down or not; null when it has none. */
-export async function orderReview(db: D1Database, code: string): Promise<(MyReview & { shopId: string }) | null> {
-  const row = await db.prepare(`SELECT ${REVIEW_COLUMNS}, shop_id FROM reviews WHERE order_code = ?`).bind(code).first<Row>();
+/** Of these visits, the ones somebody has reviewed. */
+export async function visitsReviewed(db: D1Database, visits: readonly string[]): Promise<Set<string>> {
+  if (!visits.length) return new Set();
+  const { results } = await db.prepare(`SELECT visit FROM reviews WHERE visit IN (${visits.map(() => "?").join(", ")})`).bind(...visits).all<Row>();
+  return new Set(results.map((row) => text(row.visit)));
+}
+
+/** The review of an order or a visit, or the one that goes by `ref`; taken down or not. Null when there's none. */
+export async function reviewOf(db: D1Database, of: Reviewed | { ref: string }): Promise<(MyReview & { shopId: string }) | null> {
+  const { column, value } = "ref" in of ? { column: "ref", value: of.ref } : reviewed(of);
+  const row = await db.prepare(`SELECT ${REVIEW_COLUMNS}, shop_id FROM reviews WHERE ${column} = ?`).bind(value).first<Row>();
   return row ? { ...myReviewOf(row), shopId: text(row.shop_id) } : null;
 }
 
@@ -2706,8 +2750,8 @@ export async function permitsToCheck(db: D1Database, limit: number): Promise<{ s
 export const sumsOf = (sum: { count: number; total: number } | undefined): { stars: number | null; reviews: number } => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), reviews: sum?.count ?? 0 });
 
 /** The merchant's answer to a review ("" takes it off). */
-export async function answerReview(db: D1Database, code: string, reply: string, now: number): Promise<void> {
-  await db.prepare("UPDATE reviews SET reply = ?, replied_at = ? WHERE order_code = ?").bind(reply, reply ? now : null, code).run();
+export async function answerReview(db: D1Database, ref: string, reply: string, now: number): Promise<void> {
+  await db.prepare("UPDATE reviews SET reply = ?, replied_at = ? WHERE ref = ?").bind(reply, reply ? now : null, ref).run();
 }
 
 /**
@@ -2717,7 +2761,7 @@ export async function answerReview(db: D1Database, code: string, reply: string, 
 export async function unnoticedReviews(db: D1Database, shopId: string, max: number): Promise<{ shop: string; slug: string; count: number; last: number; reviews: PublicReview[] }> {
   const [rows, counted] = await db.batch<Row>([
     db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND noticed = 0 AND hidden = 0 ORDER BY created_at LIMIT ?`).bind(shopId, max),
-    db.prepare("SELECT s.name, s.slug, COUNT(r.order_code) AS n, MAX(r.created_at) AS last FROM shops s LEFT JOIN reviews r ON r.shop_id = s.id AND r.noticed = 0 AND r.hidden = 0 WHERE s.id = ? GROUP BY s.id").bind(shopId),
+    db.prepare("SELECT s.name, s.slug, COUNT(r.ref) AS n, MAX(r.created_at) AS last FROM shops s LEFT JOIN reviews r ON r.shop_id = s.id AND r.noticed = 0 AND r.hidden = 0 WHERE s.id = ? GROUP BY s.id").bind(shopId),
   ]);
   const head = counted.results[0];
   return { shop: text(head?.name), slug: text(head?.slug), count: num(head?.n ?? 0), last: num(head?.last ?? 0), reviews: rows.results.map((row) => publicReview(myReviewOf(row))) };
@@ -2919,8 +2963,8 @@ export async function lookCoupons(db: D1Database, wanted: { offerId: string; cod
 }
 
 /** The site's owner takes a review down, or puts it back. */
-export async function hideReview(db: D1Database, code: string, hidden: boolean): Promise<void> {
-  await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
+export async function hideReview(db: D1Database, ref: string, hidden: boolean): Promise<void> {
+  await db.prepare("UPDATE reviews SET hidden = ? WHERE ref = ?").bind(hidden ? 1 : 0, ref).run();
 }
 
 const sqlDay = (column: string) => `date((${column} - ${vancouverTime("1970-01-01", 0)}) / 1000, 'unixepoch')`;

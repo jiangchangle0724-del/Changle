@@ -17,14 +17,15 @@ import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, tailOf } from "../api";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
 import { amountOf, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
-import { ReviewPanel } from "./Reviews";
+import { ReviewForm } from "./ReviewForm";
+import { ReviewItem } from "./Reviews";
 import { Ticket } from "./Ticket";
 import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
@@ -457,7 +458,22 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       <div class="room-main">
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
-      {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
+      {!shop.demo && (
+        <ReviewForm
+          mine={page.review ?? null}
+          may={page.mayReview === true}
+          ask="reviewAsk"
+          asked={asked}
+          send={async (review) => setPage(await reviewOrder(code, tail, review))}
+          photo={(large, small, medium) => uploadReviewPhoto(code, tail, large, small, medium)}
+        >
+          {page.review && (
+            <ul class="reviews">
+              <ReviewItem review={{ ...page.review, name: order.name, goods: "", ref: page.review.ref ?? "", helpful: page.review.helpful ?? 0 }} helpful="count" />
+            </ul>
+          )}
+        </ReviewForm>
+      )}
 
       {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
       {!shop.demo && <IssuePanel

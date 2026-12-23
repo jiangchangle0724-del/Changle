@@ -26,7 +26,7 @@ import { orderLimits, takeOrder, ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, announceArrival, askReviews, askVisits, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -4777,6 +4777,29 @@ describe("手机推送", () => {
     expect((await look()).map((one) => one.u)).toEqual([`/tuan/o/${soon}?review=1`]);
     const marks = await env.DB.prepare(`SELECT code, review_told FROM orders WHERE code IN (?, ?, ?, ?)`).bind(due, soon, long, reviewed).all<{ code: string; review_told: number | null }>();
     expect(Object.fromEntries(marks.results.map((row) => [row.code, row.review_told !== null]))).toEqual({ [due]: true, [soon]: true, [long]: false, [reviewed]: false });
+  });
+
+  it("评价提醒 of a visit (T100): the phones that follow a booking that's over are asked once, as many as a run has left", async () => {
+    const at = await start();
+    const asked = await phone("visited");
+    const { id } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    const over = async (code: string) => {
+      const then = Date.now() - 4 * 3_600_000;
+      await env.DB.prepare("INSERT INTO bookings (code, shop_id, client_key, kind, what, place, at, end_at, name, phone, phone_key, status, source, here_at, done_at, created_at, updated_at) VALUES (?1, ?2, ?1, 'pool', '中式八球', 1, ?3, ?3, '王小明', '6045550166', '6045550166', 'done', 'online', ?3, ?3, ?3, ?3)").bind(code, id, then).run();
+      expect((await post<PushState>(`/bookings/${code}/push`, { do: "on", sub: asked.sub, lang: "zh" }, { tail: "0166" })).data).toEqual({ on: true });
+      return code;
+    };
+    const [first, second] = [await over("VSTAAA"), await over("VSTBBB")];
+    await pushed();
+    const look = async (most: number) => {
+      await askVisits(env, Date.now(), most);
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    expect(await look(0)).toEqual([]);
+    expect(await look(1)).toEqual([{ t: "这次来得怎么样？", b: "大米团（测试） · 中式八球 · 点一下写评价", u: expect.stringMatching(/^\/tuan\/b\/VST(AAA|BBB)\?review=1$/), g: expect.stringMatching(/^review-b:VST/) }]);
+    expect(await look(5)).toHaveLength(1);
+    expect(await look(5)).toEqual([]);
+    await env.DB.prepare("DELETE FROM bookings WHERE code IN (?, ?)").bind(first, second).run();
   });
 
   it("拼单: a friend's order from an order's link tells the phones that asked of that order, at once; its own number's doesn't", async () => {

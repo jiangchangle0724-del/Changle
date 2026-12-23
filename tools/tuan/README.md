@@ -408,6 +408,18 @@ three hours (up to three days ago), with no review, is asked about once on the p
 review form comes into sight ringed in amber, the first star ready to pick, and the address loses the
 mark.
 
+**A visit is reviewed as an order is** (T100, 2026-12-22; `migrations/0076_visit_reviews.sql`): a time booked, once the
+desk has closed it (在线预约); and something made to order, once they have it (定制). A review's row has either an order's
+code or a visit's name, the one its pushes use (`b:ABC234`, `c:ABC234`), so everything that lists, counts, answers or
+takes down reviews has both. Its public side says what it was of (`of`): 买了, 来过 or 定做的. It's sent from the visit's own
+page with its last four (`POST /tuan/api/bookings|customs/<code>/review`, its pictures to `…/shots` before that), never one
+called off or missed, never at an example shop. Whoever walked in left no number: they say how it was **on the table's
+page** (桌码) as its bill is closed, stars and a word, once a visit, and it's 现场的客人's; the server takes it only for the
+visit they saw closed, within half an hour, and only if they were there ten minutes (`reviewTable`). 我的 lists the visits
+that are over, those nobody has said anything about first (`ui/Visits.tsx`), and 评价提醒 asks about them too, within the
+same ten phones a run (`askVisits`). The form is one for all of them (`ui/ReviewForm.tsx`): five stars and nothing else,
+the rest once some are picked. An example shop's reviews are made up, and its page says so.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

@@ -8,10 +8,10 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { demoGoods } from "./demo";
 
 /** The record size this sends with: every message here is one record, well under it. */
@@ -400,17 +400,17 @@ export async function remindOpens(env: Env, now: number): Promise<number> {
 
 /** Orders looked at in one run of the timer, and phones asked. */
 const REVIEW_ORDERS_MAX = 40;
-const REVIEW_PHONES_PER_RUN = 10;
+export const REVIEW_PHONES_PER_RUN = 10;
 
 /**
  * Each run of the timer by day: the orders in their buyers' hands three hours or more (up to three
  * days), with no review, the longest held first. The phones that follow each are asked once
  * ("这一单怎么样？"); an order no phone follows is marked too. One whose phones don't fit this run
- * waits for the next.
+ * waits for the next. How many were asked.
  */
-export async function askReviews(env: Env, now: number): Promise<void> {
+export async function askReviews(env: Env, now: number): Promise<number> {
   const orders = await reviewsDue(env.DB, now, REVIEW_ORDERS_MAX);
-  if (!orders.length) return;
+  if (!orders.length) return 0;
   const subs = await subsOf(env.DB, "order", orders.map((order) => order.code));
   const books = new Map<string, OfferBook | null>();
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
@@ -427,6 +427,24 @@ export async function askReviews(env: Env, now: number): Promise<void> {
   }
   // (marked first: a run cut short asks no one twice)
   await markReviewsAsked(env.DB, asked, now);
+  await sendPushes(env, sends, now);
+  return sends.length;
+}
+
+/** …and visits (T100): a time booked and over, something made to order and in their hands, asked about the same way, `most` phones a run. */
+export async function askVisits(env: Env, now: number, most: number): Promise<void> {
+  const over = most > 0 ? await visitsDue(env.DB, now, REVIEW_ORDERS_MAX) : [];
+  if (!over.length) return;
+  const subs = await subsOf(env.DB, "order", over.map((one) => one.visit));
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const asked: typeof over = [];
+  for (const one of over) {
+    const phones = subs.filter((sub) => sub.ref === one.visit);
+    if (phones.length && sends.length + phones.length > most) continue;
+    for (const sub of phones) sends.push({ sub, message: visitAskMessage(sub.lang, one.visit, one) });
+    asked.push(one);
+  }
+  await markVisitsAsked(env.DB, asked, now);
   await sendPushes(env, sends, now);
 }
 

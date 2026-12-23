@@ -262,16 +262,20 @@ if (watch) {
     const [inScripts, inCode] = [wordsIn(scripts), wordsIn([html, ...(await Promise.all([...inputs].map(source)))])];
     return motionFor(stylesFor(code, (one) => inScripts.has(one) && inCode.has(one)), scripts.join("\n"));
   };
-  // (what any page may bring in later on: a line's own watch, a picture made ready to send)
-  const anywhere = Object.keys(buyerFiles).filter((file) => file.endsWith(".js") && buyerFiles[file].entryPoint && !buyerPages.some((one) => one.script === file)).flatMap((file) => [...closure(buyerFiles, file)]);
-  const always = [...new Set([...buyer, ...anywhere])];
+  // (with what some scripts may bring in later on, and what that may: a line's own watch, a
+  // picture made ready to send; another page has styles of its own)
+  const withLater = (files) => {
+    const all = new Set(files);
+    for (const file of all) for (const one of buyerFiles[file].imports) if (one.kind === "dynamic-import" && buyerFiles[one.path] && !buyerPages.some((page) => page.script === one.path)) for (const each of closure(buyerFiles, one.path)) all.add(each);
+    return [...all];
+  };
   const kb = (text) => `${(gzipSync(text).length / 1024).toFixed(1)} KB`;
-  const usual = await dressed([...always, ...buyerPages.filter((one) => !one.rare).flatMap(({ files }) => files)]);
+  const usual = await dressed(withLater([...buyer, ...buyerPages.filter((one) => !one.rare).flatMap(({ files }) => files)]));
   const other = await dressed(Object.keys(buyerFiles).filter((file) => file.endsWith(".js")));
   const [cssName, otherName] = [await styles(usual, "usual"), await styles(other, "other")];
   const said = [];
   const parts = await Promise.all(buyerPages.map(async (one) => {
-    const own = await dressed([...always, ...one.files]);
+    const own = await dressed(withLater([...buyer, ...one.files]));
     said.push(`${one.name} ${kb(own)}`);
     return { name: one.name, script: name(one.script), imports: one.files.filter((file) => file !== one.script).map(name), styles: await styles(own, one.name) };
   }));

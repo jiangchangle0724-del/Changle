@@ -14,6 +14,7 @@ import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { VisitKind } from "./engine/review";
 import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
@@ -408,7 +409,7 @@ export interface MyBooking {
   price: number | null;
   createdAt: number;
 }
-export interface BookingPage {
+export interface BookingPage extends VisitSaid {
   booking: MyBooking;
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come, how long the place is kept for someone late (minutes), and what people should know */
@@ -421,8 +422,15 @@ export interface BookingPage {
   table?: string;
   now: number;
 }
+/** Once it's over (T100; never at an example shop): its review, and whether its page may send one. */
+export interface VisitSaid {
+  review?: PublicReview | null;
+  mayReview?: boolean;
+}
 /** 我的 and home: a phone's bookings, each as its ticket shows it (POST /tuan/api/bookings/mine). */
 export interface BookingCard extends Pick<MyBooking, "code" | "what" | "unit" | "at" | "end" | "people" | "status" | "byShop"> {
+  /** it's over, and nobody has said how it was */
+  mayReview?: boolean;
   shop: { slug: string; name: string; color: Color; logo: string | null };
 }
 export interface MyBookingsPage {
@@ -480,8 +488,8 @@ export interface TablePage {
   live: boolean;
   /** whoever has it now, since when and till when (null: as long as they like), what their time costs and what's on their bill */
   stay: (Pick<Booking, "at" | "price" | "rates" | "whole" | "extras"> & { since: number; until: number | null }) | null;
-  /** …or whoever had it till a moment ago: how long, and what it came to */
-  over: { at: number; minutes: number; amount: number | null } | null;
+  /** …or whoever had it till a moment ago: how long, and what it came to; the stars they gave it (T100: null, none yet; left out, they were hardly there) */
+  over: { at: number; minutes: number; amount: number | null; stars?: number | null } | null;
   /** how time is charged there */
   rule: BillRule;
   menu: MenuItem[];
@@ -520,7 +528,7 @@ export interface CustomOffer {
 export interface MyCustom extends Pick<CustomRequest, "code" | "kind" | "what" | "answers" | "words" | "photos" | "like" | "day" | "askedDay" | "how" | "address" | "name" | "status" | "quote" | "depositAt" | "paidAt" | "byShop" | "why" | "createdAt"> {
   tail: string;
 }
-export interface CustomPage {
+export interface CustomPage extends VisitSaid {
   custom: MyCustom;
   notes: CustomNote[];
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
@@ -531,6 +539,8 @@ export interface CustomPage {
 }
 /** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
 export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** they have it, and haven't said how it was */
+  mayReview?: boolean;
   /** its price, once the shop has named one (cents) */
   price: number | null;
   /** the shop did or wrote something since it was last looked at */
@@ -807,10 +817,12 @@ export interface StampView extends StampTerms, StampState {
 export interface PublicReview {
   stars: number;
   words: string;
-  /** its buyer's name as it shows (王*美) */
+  /** its buyer's name as it shows (王*美); "" for whoever was at a table and left none */
   name: string;
-  /** what the order held, as it named it */
+  /** what the order held, as it named it; what was booked, or made */
   goods: string;
+  /** it's of a visit (T100): a time booked, or something made to order; without it, of an order */
+  of?: VisitKind;
   /** the merchant's answer, or "" */
   reply: string;
   /** its pictures (评价带照片), in order: none, or up to three */
@@ -1001,7 +1013,7 @@ export interface ReviewsPage {
 
 /** A review as its shop's people see it, to answer it; the site's owner also takes one down. */
 export interface MyReview extends PublicReview {
-  /** its order's code */
+  /** what it's answered by: its order's code, or its own name where it's of a visit */
   code: string;
   hidden: boolean;
 }
