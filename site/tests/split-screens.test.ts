@@ -44,7 +44,7 @@ import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
 import { ticketOf } from "../src/split/ticket";
 import { mineFirst, pictured } from "../src/split/Flow";
-import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
+import { GRAPH, graphOf, nameUnder, nameWide } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
 import { DAYS_SHOWN, inTeas, reviewOf, reviewPicture } from "../src/split/review";
@@ -2165,7 +2165,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const me = r() < 0.8 ? any(ids) : undefined;
     const plan0 = settlement(l);
     const p = pictured(plan0, me, l);
-    const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount, l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), me);
+    // (names of every length a face can have under it)
+    const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
+    const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount, l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), me, called);
     if (!gr) {
       if (p.steps.length) off = `seed ${seed}: ${p.steps.length} transfers and no picture`;
       continue;
@@ -2178,8 +2180,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width || e.label.y - GRAPH.labelH / 2 < 0 || e.label.y + GRAPH.labelH / 2 > gr.height)) off = `seed ${seed}: an amount outside the picture`;
     else if (clashes(gr)) off = `seed ${seed}: two amounts on each other (${p.steps.length})`;
     else if (over(gr)) off = `seed ${seed}: an amount on a face`;
+    else if (gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < (e.label.w + called(n.id)) / 2 && e.label.y + GRAPH.labelH / 2 > n.y + GRAPH.r + 4 && e.label.y - GRAPH.labelH / 2 < n.y + GRAPH.r + 18))) off = `seed ${seed}: an amount on a name`;
   }
-  eq(off, "", `2,000 random ledgers with payments of every kind (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another or on a face`);
+  eq(off, "", `2,000 random ledgers with payments of every kind (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
   eq(
     ["小王", "欧阳娜娜娜", "欧阳娜娜娜娜", "Bartholomew Fitzgera", "Wolfgang", "Wolfgang Wilhelmsson", "🦊小狐狸", "José María Álvarez"].map(nameUnder),
     ["小王", "欧阳娜娜娜", "欧阳娜娜…", "Bartholo…", "Wolfgang", "Wolfgang…", "🦊小狐狸", "José Mar…"],

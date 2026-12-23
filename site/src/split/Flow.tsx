@@ -19,7 +19,7 @@ import type { Ledger, Settlement } from "./core";
 import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
-import { drawable, GRAPH, graphOf, nameUnder } from "./graph";
+import { drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
 export { mineFirst, pictured } from "./graph";
 import { nameFor } from "./lines";
 import { leave, settle, type Moving } from "./move";
@@ -462,6 +462,7 @@ export function SettleGraph({
     // (a paid one has its check before it)
     (i) => 18 + [...amounts[i]].length * 7.2 + (plan.steps[i].paid ? CHECK : 0),
     me,
+    (id) => nameWide(nameFor(ledger, id, me, lang)),
   );
   const byKey = (key: string) => plan.steps.find((s) => !s.paid && stepKey(s) === key);
   // (said until it has been done once; read again as everyone is square, when the picture is all done and nothing under it moves for it)

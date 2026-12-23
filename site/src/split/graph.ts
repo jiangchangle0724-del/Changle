@@ -97,6 +97,9 @@ export function nameUnder(name: string): string {
   return `${kept.trimEnd()}…`;
 }
 
+/** About how wide a name is under its face, in the picture's small type. */
+export const nameWide = (name: string): number => [...nameUnder(name)].reduce((w, c) => w + (WIDE.test(c) ? 12 : 6.8), 0);
+
 /** A point on a cubic curve. */
 const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
 
@@ -129,20 +132,23 @@ const ROOMS: Room[] = [
 
 /**
  * The picture of a plan, or null when there is none to draw: no transfer, or more than GRAPH.full. `roster` is the ledger's people in its order, which breaks
- * ties in where they go (`me`, before everyone); `labelWidth` says how wide an amount's pill is, for its text.
+ * ties in where they go (`me`, before everyone); `labelWidth` says how wide an amount's pill is, for its text, and
+ * `nameWidth` how wide the name under a face, so that no amount lies on one.
  */
-export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number, me?: string): Graph | null {
+export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number, me?: string, nameWidth: (id: string) => number = () => 0): Graph | null {
   if (!drawable(plan.steps.length)) return null;
-  let first: Graph | undefined;
+  let best: { graph: Graph; clear: number } | undefined;
   for (const room of ROOMS) {
-    const { graph, clear } = laidOut(plan.steps, roster, labelWidth, me, room);
-    if (clear) return graph;
-    first ??= graph;
+    const made = laidOut(plan.steps, roster, labelWidth, me, nameWidth, room);
+    if (!best || made.clear > best.clear) best = made;
+    if (best.clear === 2) break;
   }
-  return first!;
+  return best!.graph;
 }
 
-function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => number, me: string | undefined, room: Room): { graph: Graph; clear: boolean } {
+/** One go at it, in this much room. `clear`: 2, every amount clear of the others, of every face and of the names under them; 1, but for a name; 0, not. */
+
+function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => number, me: string | undefined, nameWidth: (id: string) => number, room: Room): { graph: Graph; clear: number } {
   const { pad, r, labelH } = GRAPH;
   // (a column longer than a phone is tall, those who have paid still in it, stands a little closer together)
   const rowOf = (n: number) => Math.round(GRAPH.row * room.row * (n > GRAPH.most ? 0.84 : 1));
@@ -273,19 +279,26 @@ function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => 
   type Box = { x: number; y: number; w: number };
   const meet = (p: Box, q: Box) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 4 && Math.abs(p.y - q.y) < labelH + 2;
   const order = [...edges].sort((p, q) => Math.abs(p.to.y - p.from.y) - Math.abs(q.to.y - q.from.y) || p.step - q.step);
-  // (never on a face, nor on the name under it)
-  const onFace = (p: Box) => nodes.some((n) => Math.abs(p.x - n.x) < p.w / 2 + r + 2 && p.y + labelH / 2 > n.y - r - 2 && p.y - labelH / 2 < n.y + r + 18);
+  // (never on a face, nor where a short name is under it; nor on a long one, where there is anywhere else to go)
+  const apart = (p: Box, n: GraphNode) => Math.abs(p.x - n.x) - p.w / 2 - 2;
+  const onFace = (p: Box) => nodes.some((n) => apart(p, n) < r && p.y + labelH / 2 > n.y - r - 2 && p.y - labelH / 2 < n.y + r + 18);
+  const onName = (p: Box) => nodes.some((n) => apart(p, n) < nameWidth(n.id) / 2 && p.y + labelH / 2 > n.y + r + 4 && p.y - labelH / 2 < n.y + r + 18);
+  let clear = 2;
   const spots = order.map((e) => {
     const all = [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75, 0.19, 0.81].map((t) => ({ ...curves[e.step].at(t), w: e.label.w }));
-    const clear = all.filter((p) => !onFace(p));
-    return clear.length ? clear : all;
+    const off = all.filter((p) => !onFace(p));
+    const free = off.filter((p) => !onName(p));
+    if (!free.length) clear = Math.min(clear, off.length ? 1 : 0);
+    return free.length ? free : off.length ? off : all;
   });
   const chosen: Box[] = [];
   let tries = 0;
   const fit = (k: number): boolean =>
     k === order.length || spots[k].some((spot) => ++tries < 4000 && chosen.slice(0, k).every((c) => !meet(c, spot)) && ((chosen[k] = spot), fit(k + 1)));
-  const clear = fit(0);
-  if (clear) order.forEach((e, k) => (e.label = chosen[k]));
-  else order.forEach((e, k) => (e.label = spots[k].find((spot) => order.slice(0, k).every((o) => !meet(o.label, spot))) ?? e.label));
+  if (fit(0)) order.forEach((e, k) => (e.label = chosen[k]));
+  else {
+    clear = 0;
+    order.forEach((e, k) => (e.label = spots[k].find((spot) => order.slice(0, k).every((o) => !meet(o.label, spot))) ?? e.label));
+  }
   return { graph: { width, height, nodes, edges }, clear };
 }
