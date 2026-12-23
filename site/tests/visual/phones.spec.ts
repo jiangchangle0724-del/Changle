@@ -94,6 +94,13 @@ test("the phone's back button comes back to the games before it leaves the site"
   await expect(page.locator('.wish-go')).toBeVisible();
   await page.goBack();
   await expect.poll(at).toEqual(['/', 700]);
+  // (the jar has a second door, at the end of the games)
+  await page.locator('.library-wish').click();
+  await expect(page.locator('.wish-go')).toBeVisible();
+  await page.goBack();
+  await expect.poll(async () => (await at())[0]).toBe('/');
+  await expect.poll(async () => Number((await at())[1])).toBeGreaterThan(700);
+  await page.evaluate(() => window.scrollTo(0, 700));
   // the bar's own way back is the same step, so going round and round leaves nothing to undo
   for (const href of ['/tools', '/', '/wish', '/tools', '/']) await bar(href);
   await expect.poll(at).toEqual(['/', 700]);

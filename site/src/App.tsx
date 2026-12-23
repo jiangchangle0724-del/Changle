@@ -10,7 +10,7 @@ import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { loadScreens } from "./elsewhere";
-import { back, go, titleHere, useRoute, type Route } from "./router";
+import { back, go, goPlace, titleHere, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount, useLive, type Ring } from "./account/AccountContext";
 import { LateSheet, ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
@@ -165,7 +165,7 @@ function Shell() {
         game={route.kind === "home" ? route.game : route.kind === "game" ? route.id : undefined}
         wish={route.kind === "home" ? route.wish : undefined}
         openSettings={route.kind === "home" && route.open === "settings"}
-        onTab={(tab) => go({ kind: "home", tab }, true)}
+        onTab={(tab) => goPlace({ kind: "home", tab })}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}
         // a card's entry becomes the game's: ‹ in the game goes home. Started straight from the table there is no card,
         // and the home page keeps its own entry: without it the phone's back button left the site
