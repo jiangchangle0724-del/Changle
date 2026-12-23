@@ -202,18 +202,20 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
     <>
       <span class="slip-line">
         <span>{mine ? t("billTotal") : t(by ? "billBy" : "billByAny", { name: by })}</span>
-        <i aria-hidden="true" />
-        {mine ? <b class="slip-total" data-long={!said || said.total.length < 8 ? undefined : said.total.length < 11 ? "1" : "2"}>{said ? said.total : <span class="sk slip-wait" />}</b> : <b>{t("billPeople", { n: on.people.length })}</b>}
+        <span class="slip-led">
+          <i aria-hidden="true" />
+          {mine ? <b class="slip-total" data-long={!said || said.total.length < 8 ? undefined : said.total.length < 11 ? "1" : "2"}>{said ? said.total : <span class="sk slip-wait" />}</b> : <b>{t("billPeople", { n: on.people.length })}</b>}
+        </span>
       </span>
       <small>{mine ? (about ?? "\u00a0") : t(by ? "billAsk" : "billAskAny", { name: by })}</small>
       {mine && (!my || my.words) && (
         <span class="slip-line slip-mine">
           <span>{my ? my.words : "\u00a0"}</span>
           {my?.amount && (
-            <>
+            <span class="slip-led">
               <i aria-hidden="true" />
               <b>{my.amount}</b>
-            </>
+            </span>
           )}
         </span>
       )}

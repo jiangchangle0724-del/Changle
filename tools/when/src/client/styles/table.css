@@ -669,18 +669,22 @@ html[data-set] body {
 }
 .slip-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
   font-weight: 700;
 }
-.slip-line span:first-child {
+.slip-line > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.slip-line:has(.slip-total) span:first-child {
-  flex: none;
+/* the amount, with the dots that lead to it: next to the words, or under a long name, on a line of its own */
+.slip-led {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: baseline;
+  gap: var(--space-2);
 }
-/* the dots that lead from the words to the amount */
 .slip-line i {
   flex: 1;
   min-width: var(--space-4);
