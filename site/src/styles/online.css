@@ -24,6 +24,17 @@
 .cast-btn.is-on {
   color: var(--color-success);
 }
+/* 大厅 in a game's bar at a table: beside the language, the TV, the people and the rules, a phone has room for the house alone */
+@media (max-width: 459px) {
+  .net-screen:not(.door) > .topbar .ui-hall {
+    width: var(--tap);
+    padding: 0;
+    justify-content: center;
+  }
+  .net-screen:not(.door) > .topbar .ui-hall > span {
+    display: none;
+  }
+}
 .table-btn {
   display: inline-flex;
   align-items: center;

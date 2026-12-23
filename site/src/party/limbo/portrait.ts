@@ -23,7 +23,9 @@ export function usePortrait() {
       const angle = o ? o.angle : ((window as unknown as { orientation?: number }).orientation ?? 0);
       // (a phone: a tablet on its side is left as it is)
       const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
-      const turn = !phone ? "" : angle === 90 ? "ccw" : angle === 270 || angle === -90 ? "cw" : "";
+      // (an app's own browser that stays upright while it says the phone has turned has nothing to turn back)
+      const wide = window.innerWidth > window.innerHeight;
+      const turn = !phone || !wide ? "" : angle === 90 ? "ccw" : angle === 270 || angle === -90 ? "cw" : "";
       if (turn) html.dataset.turned = turn;
       else delete html.dataset.turned;
     };

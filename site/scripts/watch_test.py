@@ -128,9 +128,9 @@ class Table:
         """A player gets up and leaves the table (from the lobby)."""
         clear_stamps([g])
         n = len(room(self.host)["seats"])  # (counted before: the table can hear of it before the next line runs)
-        g.locator(".topbar .icon-btn").first.click()
+        g.locator(".topbar .ui-hall").click()
         g.wait_for_timeout(400)
-        g.locator(".sheet").get_by_role("button", name=L("离开这桌", "Leave the table")).click()
+        g.locator(".sheet").get_by_role("button", name=L("回大厅", "Home")).click()
         ok(until(lambda: len(room(self.host)["seats"]) == n - 1, 12000), f"{g._name} leaves the table")
         self.players.remove(g)
         g.context.close()
@@ -147,7 +147,7 @@ class Table:
         """The host takes everyone back to the lobby."""
         clear_stamps(self.players)
         self.host.evaluate("() => 0")
-        self.host.locator(".topbar .icon-btn").first.click()
+        self.host.locator(".topbar .ui-hall").click()
         self.host.wait_for_timeout(400)
         # (the sheet's: 戏精大赏 has one on the page as well)
         self.host.get_by_role("button", name=L("回到桌上", "To the table")).last.click()
