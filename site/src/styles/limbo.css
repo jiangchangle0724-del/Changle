@@ -1000,6 +1000,10 @@ html[data-turned="cw"] .ui-game-menu {
   display: grid;
   gap: var(--space-4);
 }
+/* (turned back upright, the page is as tall as the phone is long) */
+html[data-turned] .lb-keeps {
+  --tall: max(220px, min(54.7vw, 100vw - 340px));
+}
 .lb-poster {
   display: grid;
   justify-items: center;
