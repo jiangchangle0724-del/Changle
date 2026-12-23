@@ -122,7 +122,7 @@
 - 登录、个人页、照片或 AI 头像、好友、聊天、战绩、后台，都有。11 月 13 日本地四个检查脚本全过（admin 40 条、account 24 条、perk 10 条、stage 10 条）。
 - 2026-11-20，MoneyLens 要的三件（`docs/moneylens/accounts-requests.md`）：
   - 交接码：`POST /api/handoff` 发码，`Handoff` 入口（`worker/handoff.ts`）给 MoneyLens 兑换、问账号还在不在。码 256 位、60 秒、用一次，库里只存 SHA-256。退出、被踢、被封、删号时没兑换的码作废。兑换成功记进 `handoff_apps`（这个账号用过哪个 app）。
-  - 通行条（2026-12-23）：别的域名上的工具只想让会员用 Claude、不用知道是谁的时候，用交接码换一张条（`handoffCodes.ts` 的 `passFor`、`passHolder`，表 `passes`，也只存 SHA-256，一天有效），经 `Tool.aiPass` 给它，只在 `Tool.aiOpen` 管用，当不了登录。工具问「现在能不能问」拿到的 `turn` 只有它自己带来的东西，结账时原样交回，账号编号始终不给它；这种工具的码拿到 MoneyLens 那个入口也换不出账号。发码的限量每个 app 各算各的（`handoffs_given.aud`），见山用完不挡 MoneyLens。退出、被踢、被封、换邮箱、删号时一起作废。不记进 `handoff_apps`：这种工具不存账号的东西，删号时没什么要告诉它。第一个用的是见山，主站那一页是 `src/tools/Jian.tsx`（/tools/jian）。测试在 `tests/handoff.test.ts`、`tests/tool-door.test.ts`、`tests/jian.test.ts` 和 `tests/visual/jian.spec.ts`。
+  - 通行条（2026-12-23）：别的域名上的工具只想让会员用 Claude、不用知道是谁的时候，用交接码换一张条（`handoffCodes.ts` 的 `passFor`、`passHolder`，表 `passes`，也只存 SHA-256，一天有效），经 `Tool.aiPass` 给它，只在 `Tool.aiOpen` 管用，当不了登录。工具问「现在能不能问」拿到的 `turn` 只有它自己带来的东西，结账时原样交回，账号编号始终不给它；这种工具的码拿到 MoneyLens 那个入口也换不出账号。发码的限量每个 app 各算各的（`handoffs_given.aud`），见山用完不挡 MoneyLens。退出、被踢、被封、换邮箱、删号时一起作废。不记进 `handoff_apps`：这种工具不存账号的东西，删号时没什么要告诉它。第一个用的是见山，主站那一页是 `src/tools/Jian.tsx`（/tools/jian）。同一扇门还收工具页面自己报的出错（`Tool.oops`，后台「出错」里看）。测试在 `tests/handoff.test.ts`、`tests/tool-door.test.ts`、`tests/jian.test.ts` 和 `tests/visual/jian.spec.ts`。
   - 删号通知重试到成功：`gone_notices` 表加 Durable Object 的 alarm。发之前先定闹钟、先把这一行往后挪，几行一起发，每行最多等 30 秒。Worker 重启时，有没发完的又没闹钟，就补一个。用过 MoneyLens 的账号删号时一定记下 MoneyLens 那一行，`MONEY` 没绑也记。
   - 前两件在线上（#690）。
   - 换邮箱（#704）：Steve 11-21 定了「更稳」，审了 5 轮，11-21 合并上线。

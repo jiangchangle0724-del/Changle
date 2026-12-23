@@ -9,6 +9,7 @@ import { eventReport } from "../worker/events";
 import { Handoff } from "../worker/handoff";
 import { Hub } from "../worker/hub";
 import { allowance } from "../worker/membership";
+import { oopsReport } from "../worker/oops";
 import { Tool } from "../worker/tool";
 
 const db = new DatabaseSync(":memory:");
@@ -196,6 +197,12 @@ try {
     { e: "visit", i: "teahouse", m: "-", s: "wx", n: 1 },
   ]);
   console.log("ok   Steps and a tool's own visits are counted through the door, and only through it.");
+
+  const broke = { m: "TypeError: x is not a function", s: "at /assets/app-0a1b2c3d.js:1:23", w: "teahouse/cup", b: "iOS 18 WeChat 8", v: "0a1b2c3d" };
+  for (const k of ["error", "error", "spill"]) await door.oops(ip, { ...broke, k });
+  const { problems } = oopsReport(ctx.storage.sql as never, Date.now());
+  assert.deepEqual(problems.map((p) => [p.k, p.m, p.s, p.w, p.b, p.v]), [["error", broke.m, broke.s, { "teahouse/cup": 2 }, { "iOS 18 WeChat 8": 2 }, { "0a1b2c3d": 2 }]]);
+  console.log("ok   A tool's page that broke is in the back office's list, like the site's own.");
 
   db.prepare("INSERT INTO events VALUES (date('now', '-300 days'), 'step', 'teahouse-poured', 'one', 'wx', 5)").run();
   assert.deepEqual(eventReport(ctx.storage.sql as never, "14", Date.now()).steps, [{ i: "other", n: 1 }, { i: "teahouse-poured", n: 7 }]);

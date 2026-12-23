@@ -37,6 +37,10 @@
  *
  * Besides the site's own events, a tool may count "step": how far people get inside it, as
  * "<tool>-<step>". The tool checks what its page sends: whatever comes through here is counted.
+ *
+ * A page of the tool's that broke (oops.ts), for the back office: the fields of POST /api/oops.
+ *
+ *   await env.SITE.oops(ip, { k, m, s, w, b, v })       // `w`: the tool, and the screen: "jian/cover"
  */
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { AiEnv, Answer, Off } from "./ai";
@@ -113,5 +117,9 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
 
   async count(ip: string, event: { e: string; i: string; m: string; s: string }): Promise<void> {
     await this.hub().toolEvent(String(ip), event);
+  }
+
+  async oops(ip: string, trouble: Record<string, unknown>): Promise<void> {
+    await this.hub().toolOops(String(ip), trouble);
   }
 }

@@ -1210,6 +1210,11 @@ export class Hub extends DurableObject<HubEnv> {
     recordEvent(this.sql, ip, event, true);
   }
 
+  /** A page of a tool's on its own address broke (tool.ts, oops.ts). */
+  async toolOops(ip: string, trouble: Record<string, unknown>): Promise<void> {
+    recordOops(this.sql, ip, trouble);
+  }
+
   /** The figure someone chose, to redraw from (the phone needn't fetch and send it back). */
   async savedFigure(token: string): Promise<{ mime: string; b64: string } | null> {
     const u = await this.session(token);
