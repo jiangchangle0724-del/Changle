@@ -9,6 +9,7 @@ import type { TvViewProps } from "../../tv/views";
 import { Art } from "../../ui/Art";
 import { bestOf, lastTitles, type Won } from "./last";
 import { Cast, Doll } from "./night/Cast";
+import { useNightHost } from "./host";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
 import { House, KINDS, type HouseHandle } from "./night/House";
 import { Sign } from "./night/Sign";
@@ -57,6 +58,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
     if (e.fx === "throw") house.current?.toss(e.pid, KINDS[e.data[0]] ?? "rose");
   });
   useArrivals(v.phase === "vote" ? v.voted : [], sound);
+  const mc = useNightHost(v, sound, zh ? "zh" : "en", unsealed);
 
   const scene: Scene = v.phase === "setup" ? "wait" : v.phase === "vote" ? "ballot" : v.phase === "open" ? "open" : v.phase === "reveal" ? "win" : v.phase === "ceremony" ? "photo" : "hush";
   const voted = v.voted.filter((id) => players.some((p) => p.id === id));
@@ -91,7 +93,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
           </div>
         )}
 
-        {v.phase !== "setup" && v.phase !== "reveal" && v.phase !== "ceremony" && <Sign key={v.phase === "open" ? "open" : "sign"} className={v.phase === "open" ? "is-small is-aside" : ""} main={tr(v.title)} second={v.custom || v.title.zh === HIDDEN.zh ? undefined : other(v.title)} onDown={() => sound && play("sign")} late={v.phase === "vote" && v.round === 1 ? 0.3 : 0} />}
+        {v.phase !== "setup" && v.phase !== "reveal" && v.phase !== "ceremony" && <Sign key={v.phase === "open" ? "open" : "sign"} className={v.phase === "open" ? "is-small is-aside" : ""} main={tr(v.title)} second={v.custom || v.title.zh === HIDDEN.zh ? undefined : other(v.title)} onDown={() => (sound && play("sign"), mc.announce())} late={v.phase === "vote" && v.round === 1 ? 0.3 : 0} />}
 
         {v.phase === "vote" && (
           <>

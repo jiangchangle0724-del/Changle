@@ -107,7 +107,7 @@ async function phone(lang: "zh" | "en") {
     if (i === 0) await shot(page, "game-card-" + slug + "-" + lang);
     await page.goBack();
   };
-  for (const [i, slug] of ["truth-or-dare", "undercover", "kings-game", "dj-booth", "never-have-i-ever", "draw-and-guess"].entries()) await card(slug, i);
+  for (const [i, slug] of ["superlatives", "truth-or-dare", "undercover", "dj-booth", "kings-game", "never-have-i-ever"].entries()) await card(slug, i);
   // with children: other games, by the family's rules
   const family = () => page.evaluate(() => JSON.parse(localStorage.getItem("lazysusan.settings.v1")!).family);
   assert(!(await family()));
@@ -171,7 +171,7 @@ async function tv() {
   await page.clock.runFor(500); // Let React commit the lazy screen before jumping across seconds.
   const game = page.locator(".nye-scan strong");
   await expect(page.locator(".tv-fit .nye-qr svg")).toBeVisible();
-  await expect(game).toHaveText("Truth or Dare");
+  await expect(game).toHaveText("Superlatives");
   assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await shot(page, "tv-countdown");
   await checkQr(page, await page.locator(".nye-qr").screenshot(), "tv");
