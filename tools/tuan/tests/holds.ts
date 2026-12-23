@@ -23,7 +23,7 @@ interface Tallied {
   handed: number;
   sales: number;
 }
-/** Every group buy's counts, and every shop's of its reviews, are what adding them up again gives. */
+/** Every group buy's counts, and every shop's of its reviews, visits and custom orders, are what adding them up again gives. */
 export async function talliesHold(): Promise<void> {
   const db = env.DB;
   const orders = (await db.prepare("SELECT offer_id, status, goods, fee, final, off, gst, pst, tip, refunded, picked_at FROM orders").all<Record<string, number | null> & { offer_id: string; status: "new" | "confirmed" | "cancelled" }>()).results;
@@ -44,4 +44,8 @@ export async function talliesHold(): Promise<void> {
   const said = (table: string) => `SELECT s.id, ${table} FROM shops s`;
   const reviews = await db.prepare(`${said("COUNT(r.ref) AS n, COALESCE(SUM(r.stars), 0) AS total, COALESCE(SUM(r.reply = ''), 0) AS waiting, COALESCE(SUM(r.photos != '[]'), 0) AS shots")} LEFT JOIN reviews r ON r.shop_id = s.id AND r.hidden = 0 GROUP BY s.id ORDER BY s.id`).all();
   expect((await db.prepare("SELECT shop_id AS id, n, total, waiting, shots FROM review_tally ORDER BY shop_id").all()).results).toEqual(reviews.results);
+  // 预约和定制 (T105): the visits that are over, what was made and collected, and what they came to
+  const over = (table: "bookings" | "customs", cents: "amount" | "price") => `(SELECT COUNT(*) FROM ${table} v WHERE v.shop_id = s.id AND v.status = 'done') AS ${table}, (SELECT COALESCE(SUM(v.${cents}), 0) FROM ${table} v WHERE v.shop_id = s.id AND v.status = 'done') AS ${cents}`;
+  const been = await db.prepare(`${said(`${over("bookings", "amount")}, ${over("customs", "price")}`)} ORDER BY s.id`).all();
+  expect((await db.prepare("SELECT shop_id AS id, visits AS bookings, took AS amount, made AS customs, made_for AS price FROM came_tally ORDER BY shop_id").all()).results).toEqual(been.results);
 }

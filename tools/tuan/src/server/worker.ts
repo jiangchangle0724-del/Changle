@@ -546,8 +546,10 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
     const hot = hotRanks(goods, ways.orders);
     store = { id: own.id, next, goods: goods.map(good => ({ ...good, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
-  // 回头客: the share of its buyers that came back, once it has enough of them
-  const { buyers, again } = await repeatOf(db, shop.id);
+  // 在线预约 (T80): what can be booked there, and what's taken
+  const plan = shop.status === "live" ? await planOf(db, shop.id) : null;
+  // 回头客: the share of its customers that came back, once it has enough of them
+  const { buyers, again } = await repeatOf(db, shop.id, shop.demo && plan?.on);
   // what buyers say: the stars, how many, the latest
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
@@ -555,8 +557,6 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
   // 勋章: the ones it has earned, and nothing of the numbers behind them
   const facts = (await shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null }], now, said)).get(shop.id);
   const badges = facts ? shopBadges(facts).filter((badge) => badge.level > 0).map(({ id, level, top }): BadgeMark => ({ id, level, top })) : [];
-  // 在线预约 (T80): what can be booked there, and what's taken
-  const plan = shop.status === "live" ? await planOf(db, shop.id) : null;
   const booking = plan?.on ? await bookingNow(db, shop, plan, now) : undefined;
   // 定制 (T83): what it makes to order
   const custom = shop.status === "live" ? await customPlanOf(db, shop.id) : null;

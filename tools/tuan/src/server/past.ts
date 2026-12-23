@@ -1,5 +1,5 @@
-// 单子再多也不慢 (T104): what a shop's whole past comes to, for its pages: how many buyers it has and how many came back,
-// and how many orders had each good (已售). It takes a look through every order the shop ever had, so it's worked out
+// 单子再多也不慢 (T104): what a shop's whole past comes to, for its pages: how many customers it has and how many came
+// back, and how many orders had each good (已售). It takes a look through every order the shop ever had, so it's worked out
 // only once something in it has changed, and kept (shop_facts, migrations/0077_tallies.sql, where the triggers count the
 // changes). What's a plain sum, how many orders a group buy has and what they come to, the triggers keep themselves
 // (offer_tally, review_tally).
@@ -16,7 +16,7 @@ const MS_AN_ORDER = 2_000;
 const OLDEST = 12 * 3_600_000;
 
 export interface ShopPast {
-  /** buyers (phone numbers with an order that stands), and the ones with two or more */
+  /** customers (phone numbers with an order that stands, a visit that's over, or something made to order and collected), and the ones with two or more of them */
   buyers: number;
   again: number;
   /** orders that stand with a line of this name, by what stands before its first dot; and by the whole of it, for those with one */
@@ -58,7 +58,11 @@ async function workOut(db: D1Database, shopId: string): Promise<{ past: ShopPast
   const standing = "f.shop_id = ?1 AND o.status != 'cancelled'";
   const lines = `${theirs} JOIN order_items l ON l.order_code = o.code WHERE ${standing}`;
   const [who, sold, whole, goods] = await db.batch<Row>([
-    db.prepare(`SELECT COUNT(*) AS buyers, COALESCE(SUM(n >= 2), 0) AS again, COALESCE(SUM(n), 0) AS n FROM (SELECT COUNT(*) AS n ${theirs} WHERE ${standing} AND o.phone_key != '' GROUP BY o.phone_key)`).bind(shopId),
+    db.prepare(`SELECT COUNT(*) AS buyers, COALESCE(SUM(n >= 2), 0) AS again, COALESCE(SUM(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM (
+        SELECT o.phone_key ${theirs} WHERE ${standing} AND o.phone_key != ''
+        UNION ALL SELECT phone_key FROM bookings WHERE shop_id = ?1 AND status = 'done' AND phone_key != ''
+        UNION ALL SELECT phone_key FROM customs WHERE shop_id = ?1 AND status = 'done' AND phone_key != ''
+      ) GROUP BY phone_key)`).bind(shopId),
     db.prepare(`SELECT CASE instr(l.name, '${OPTION}') WHEN 0 THEN l.name ELSE substr(l.name, 1, instr(l.name, '${OPTION}') - 1) END AS name, COUNT(DISTINCT o.code) AS n ${lines} GROUP BY 1`).bind(shopId),
     db.prepare(`SELECT l.name, COUNT(DISTINCT o.code) AS n ${lines} AND instr(l.name, '${OPTION}') > 0 GROUP BY 1`).bind(shopId),
     db.prepare(`SELECT l.item_id AS name, COUNT(*) AS n ${lines} AND f.kind = 'store' GROUP BY 1`).bind(shopId),

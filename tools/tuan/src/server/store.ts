@@ -2714,10 +2714,13 @@ export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map
 /** 尝鲜: an order in a shop's first days. */
 const EARLY_DAYS = 30;
 
+/** 示例店: what an example hall has behind it, made up (its board is too: nobody has really been there). */
+const SAMPLE_PAST = { visits: 236, took: 684_000, again: 19, buyers: 58 };
+
 /** What a shop's row says for its badges (its permits, when it came, the owner's check). */
 export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at) });
 
-/** What each of these shops has done, for its badges: from what's kept of its orders (offer_tally, src/server/past.ts), not from the orders themselves. */
+/** What each of these shops has done, for its badges: from what's kept of its orders, visits and custom orders (offer_tally, came_tally, src/server/past.ts), not from the orders themselves. */
 export async function shopFactsOf(
   db: D1Database,
   shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null }[],
@@ -2727,25 +2730,35 @@ export async function shopFactsOf(
   if (!shops.length) return new Map();
   const ids = shops.map((shop) => shop.id);
   const marks = ids.map(() => "?").join(", ");
-  const [handed, listed] = await db.batch<Row>([
+  const [handed, listed, came] = await db.batch<Row>([
     db.prepare(`SELECT f.shop_id, SUM(t.handed) AS orders, SUM(t.sales) AS sales FROM offers f JOIN offer_tally t ON t.offer_id = f.id WHERE f.shop_id IN (${marks}) GROUP BY f.shop_id`).bind(...ids),
     db.prepare(`SELECT f.shop_id, COUNT(DISTINCT i.name) AS goods, COUNT(DISTINCT CASE WHEN i.photo IS NOT NULL AND i.photo != '' THEN i.name END) AS pictured
       FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id IN (${marks}) AND f.status = 'open' AND f.closes_at > ? AND i.price > 0 GROUP BY f.shop_id`).bind(...ids, now),
+    // (预约和定制, T105: what it's there for, and what came of it)
+    db.prepare(`SELECT c.shop_id, c.visits, c.took, c.made, c.made_for, s.demo, json_extract(NULLIF(s.booking, ''), '$.on') AS books, json_extract(NULLIF(s.custom, ''), '$.on') AS makes
+      FROM came_tally c JOIN shops s ON s.id = c.shop_id WHERE c.shop_id IN (${marks})`).bind(...ids),
   ]);
   const [reviews, pasts] = await Promise.all([said ?? reviewSums(db, ids), shopPasts(db, ids, now)]);
   const by = (rows: { results: Row[] }) => new Map(rows.results.map((row) => [text(row.shop_id), row]));
-  const [h, l] = [by(handed), by(listed)];
+  const [h, l, c] = [by(handed), by(listed), by(came)];
   return new Map(shops.map((shop) => {
     const said = sumsOf(reviews.get(shop.id));
+    const been = c.get(shop.id);
+    const books = num(been?.books) === 1;
+    const sample = books && num(been?.demo) === 1 ? SAMPLE_PAST : { visits: 0, took: 0, again: 0 };
     return [shop.id, {
       health: healthOf(shop.permits, shop.permit, shop.checkedAt),
-      sales: num(h.get(shop.id)?.sales ?? 0),
+      sales: num(h.get(shop.id)?.sales ?? 0) + num(been?.took) + num(been?.made_for) + sample.took,
       orders: num(h.get(shop.id)?.orders ?? 0),
+      visits: num(been?.visits) + sample.visits,
+      made: num(been?.made),
+      books,
+      makes: num(been?.makes) === 1,
       goods: num(l.get(shop.id)?.goods ?? 0),
       pictured: num(l.get(shop.id)?.pictured ?? 0),
       stars: said.stars,
       reviews: said.reviews,
-      regulars: pasts.get(shop.id)?.again ?? 0,
+      regulars: (pasts.get(shop.id)?.again ?? 0) + sample.again,
       days: Math.max(0, Math.floor((now - shop.createdAt) / DAY_MS)),
     } satisfies ShopFacts];
   }));
@@ -2872,10 +2885,10 @@ export async function soldCounts(db: D1Database, goods: readonly { offerId: stri
   return new Map(wanted.map(([offerId, name]) => [`${offerId}\n${name}`, soldIn(pasts.get(shopOf.get(offerId) ?? ""), name)]));
 }
 
-/** 回头客: a shop's buyers (phone numbers with an order that stands), and how many of them have two or more. */
-export async function repeatOf(db: D1Database, shopId: string): Promise<{ buyers: number; again: number }> {
+/** 回头客: a shop's customers (phone numbers with an order that stands, a visit, something made for them), and how many of them have two or more; `sample`: an example shop that takes bookings. */
+export async function repeatOf(db: D1Database, shopId: string, sample = false): Promise<{ buyers: number; again: number }> {
   const past = (await shopPasts(db, [shopId])).get(shopId);
-  return { buyers: past?.buyers ?? 0, again: past?.again ?? 0 };
+  return { buyers: (past?.buyers ?? 0) + (sample ? SAMPLE_PAST.buyers : 0), again: (past?.again ?? 0) + (sample ? SAMPLE_PAST.again : 0) };
 }
 
 /** A shown shop's own goods (its shop's goods, not a group buy's), each good once (its first option): their pages, for the sitemap. */

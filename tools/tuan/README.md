@@ -1097,6 +1097,15 @@ numbers with an order that stands): "33% 的顾客回头买过" (`repeatOf`, `re
 are kept, not counted each time (单子再多也不慢, below): to the order up to 300 orders, a few hours
 old at the most in a shop with thousands.
 
+## 勋章
+
+A shop's badges and a buyer's (T75; `src/engine/badges.ts` has what each level asks, `ui/Badges.tsx`
+draws them). Nothing of them is kept: they're read off what the shop has done, so one can't be out
+of date or bought. A shop has the ones it can earn (T105): 订单, 陈列 and 图文俱全 for one that sells
+goods, 接待 for one that takes bookings (a visit counts once it's over, booked or opened on the spot),
+定制 for one that makes to order (once collected). 销售额 adds up all three; 回头客 are the numbers
+that had anything there twice. An example hall's visits are made up, as its board is.
+
 ## 单子再多也不慢
 
 D1's free plan reads five million rows a day and writes a hundred thousand, for all of changle.ca
@@ -1107,7 +1116,7 @@ before (T104, 2026-12-22, `migrations/0077_tallies.sql`):
 
 * **Counts are kept as things change**, by triggers in the database, so no code can forget one: how
   many orders a group buy has and what they come to (`offer_tally`), a shop's stars and reviews
-  (`review_tally`). A trigger's own writes count in D1's `meta.changes`: test it with `> 0`, never
+  (`review_tally`), its visits and what it made to order (`came_tally`, `0078_came.sql`). A trigger's own writes count in D1's `meta.changes`: test it with `> 0`, never
   `=== 1`, and count what was deleted with `RETURNING`.
 * **What takes the whole past is worked out once and kept** (`shop_facts`, `src/server/past.ts`):
   已售, 回头客, what sells best this month. It's worked out again when something in it has changed,
