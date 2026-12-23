@@ -10,6 +10,7 @@ import { Clapperboard, Download, ImageDown, Share, Volume2, VolumeX } from "luci
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { reduced } from "../../lib/anim";
+import { oops } from "../../lib/oops";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { useWakeLock } from "../../lib/wakeLock";
@@ -124,6 +125,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
   const screen = useRef<HTMLCanvasElement>(null);
   const work = useRef<AbortController | null>(null);
   const url = useRef("");
+  const why = useRef("");
   const drop = useCallback(() => {
     work.current?.abort();
     work.current = null;
@@ -148,7 +150,12 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
       sfx.pluck(9, 0.6);
       haptic([12, 40, 12]);
     } catch (e) {
-      if (!c.signal.aborted) setFilm(e instanceof Error && e.name === "NoFilms" ? "never" : "failed");
+      if (c.signal.aborted) return;
+      const never = e instanceof Error && e.name === "NoFilms";
+      // (what it was goes to the site's own list, Steve's back office: about this browser, nothing about anybody who played)
+      if (!never) oops("error", e);
+      why.current = never ? "" : String(e);
+      setFilm(never ? "never" : "failed");
     }
   }, [drop]);
   const filming = typeof film === "number";
@@ -229,7 +236,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
           )}
           {both && (
             <div hidden={shown !== "film"}>
-              <FilmView film={film} zh={zh} on={open && shown === "film"} screen={screen} onAgain={() => void roll()} onPoster={() => show("poster")} />
+              <FilmView film={film} why={why.current} zh={zh} on={open && shown === "film"} screen={screen} onAgain={() => void roll()} onPoster={() => show("poster")} />
             </div>
           )}
           <div hidden={shown !== "poster"}>
@@ -269,7 +276,7 @@ function PosterFoot({ send, zh }: { send: Send; zh: boolean }) {
 }
 
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
-function FilmView({ film, zh, on, screen, onAgain, onPoster }: { film: Film; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
+function FilmView({ film, why, zh, on, screen, onAgain, onPoster }: { film: Film; /** what went wrong, for whoever looks into it */ why: string; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [quiet, setQuiet] = useState(false);
   const [blank, setBlank] = useState(false);
@@ -299,7 +306,7 @@ function FilmView({ film, zh, on, screen, onAgain, onPoster }: { film: Film; zh:
   return (
     <div className="lb-poster">
       {none && (
-        <div className="lb-film-none">
+        <div className="lb-film-none" data-why={why || undefined}>
           <p>
             {film === "never"
               ? zh
