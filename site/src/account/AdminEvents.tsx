@@ -36,6 +36,7 @@ const tools: Record<string, T> = {
   when: { zh: "约时间", en: "When Works" },
   eat: { zh: "随便", en: "Whatever's Fine" },
   split: { zh: "两清", en: "All Square" },
+  jian: { zh: "见山", en: "Worth the Climb" },
 };
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -45,6 +46,20 @@ const steps = {
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
 };
+/** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
+const inner: Record<string, T> = {
+  "jian-done": { zh: "画成了", en: "Mountain drawn" },
+  "jian-hit": { zh: "一眼认出自己", en: "Knew their lines at once" },
+  "jian-wrong": { zh: "第一次挑错", en: "Picked wrong the first time" },
+  "jian-hit2": { zh: "重写后认出", en: "Knew them once rewritten" },
+  "jian-miss": { zh: "重写后还是挑错", en: "Picked wrong again" },
+  "jian-claude": { zh: "让 Claude 写了", en: "Claude wrote" },
+  "jian-poster": { zh: "做成一张图", en: "Made a picture" },
+  "jian-bazi": { zh: "打开八字", en: "Opened the birth chart" },
+  "jian-bazi-done": { zh: "看完八字", en: "Read it to the end" },
+};
+/** A step whose share tells more than its number: of it and this other one, how many were it. */
+const against: Record<string, string> = { "jian-hit": "jian-wrong" };
 type MetricName = keyof typeof metrics;
 type EventName = Exclude<MetricName, "next">;
 type StepName = keyof typeof steps;
@@ -57,6 +72,9 @@ type Report = {
   /** each step's whole count, however long ago (a server from before this has none) */
   steps?: { i: string; n: number }[];
 };
+
+const order = Object.keys(inner);
+const place = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
 
 function summarize({ today, totals, rows, steps: inside = [] }: Report) {
   // Use the server's Vancouver calendar dates. Subtracting hours in local time would cross DST.
@@ -97,19 +115,25 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
       starts.set(i, game);
     }
   }
+  const insides = new Map<string, { id: string; recent: number; whole: number }[]>();
+  for (const { i, n } of [...inside].sort((a, b) => place(a.i) - place(b.i))) {
+    const tool = i.split("-")[0];
+    insides.set(tool, [...(insides.get(tool) ?? []), { id: i, recent: stepped.get(i) ?? 0, whole: n }]);
+  }
   return {
     days,
     daily,
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
-    inside: inside.map(({ i, n }) => ({ id: i, recent: stepped.get(i) ?? 0, whole: n })),
+    inside: [...insides],
     walks: [...walks].filter(([, walk]) => Object.values(walk).some(Boolean)).sort((a, b) => b[1].start - a[1].start),
   };
 }
 
 const muted = { color: "var(--color-text-2)", fontSize: "var(--text-xs)" };
 const accent = { color: "var(--gel)", fontWeight: 800 };
+const apart = { paddingInlineStart: "var(--space-3)", whiteSpace: "nowrap" } as const;
 const label = { textAlign: "left", fontWeight: 600, paddingBlock: "var(--space-1)" } as const;
 
 function NumbersTable({ headings, highlight, children }: { headings: string[]; highlight: number; children: ReactNode }) {
@@ -270,20 +294,26 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
         <Bars of={periods[1].visit} rows={traffic.map(([source, n]) => ({ key: source, name: (sources[source] ?? sources.other)[lang], n }))} />
       ) : <p style={muted}>{zh ? "这 7 天还没有访问。" : "No visits in the last 7 days."}</p>}
 
-      {inside.length > 0 && (
-        <>
-          <h3 style={heading}>{zh ? "工具里走到哪一步" : "Steps inside tools"}</h3>
-          <NumbersTable headings={zh ? ["步子", "近 7 天", "一共"] : ["Step", "Last 7 days", "In all"]} highlight={2}>
-            {inside.map(({ id, recent, whole }) => (
-              <tr key={id}>
-                <th scope="row" style={label}>{id}</th>
-                <td>{recent}</td>
-                <td style={accent}>{whole}</td>
-              </tr>
-            ))}
-          </NumbersTable>
-        </>
-      )}
+      {inside.map(([tool, rows]) => {
+        const of = (id: string, column: "recent" | "whole") => {
+          const [n, other] = [id, against[id]].map((one) => rows.find((row) => row.id === one)?.[column] ?? 0);
+          return `${n}${id in against && n + other ? ` · ${percent.format(n / (n + other))}` : ""}`;
+        };
+        return (
+          <div key={tool}>
+            <h3 style={heading}>{nameOf(tool)}{zh ? "，走到哪一步" : ", step by step"}</h3>
+            <NumbersTable headings={zh ? ["步子", "近 7 天", "一共"] : ["Step", "Last 7 days", "In all"]} highlight={2}>
+              {rows.map(({ id }) => (
+                <tr key={id}>
+                  <th scope="row" style={label}>{inner[id]?.[lang] ?? id}</th>
+                  <td style={apart}>{of(id, "recent")}</td>
+                  <td style={{ ...accent, ...apart }}>{of(id, "whole")}</td>
+                </tr>
+              ))}
+            </NumbersTable>
+          </div>
+        );
+      })}
 
       <details className="num-all">
         <summary>{zh ? "全部数字" : "Every number"}</summary>
