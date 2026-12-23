@@ -974,28 +974,29 @@ a {
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
-/* how this phone's line to the room is (line.ts): a word and its milliseconds */
-.menu-line {
+/* how this phone's line to the room is, and how it keeps up with its pictures (line.ts) */
+.menu-measure {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   min-height: var(--tap-crowded);
 }
-.menu-line-is {
+.menu-measured {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  flex-shrink: 0;
   font-weight: 700;
+  text-align: end;
 }
-.menu-line-is .icon {
+.menu-measured .icon {
+  flex-shrink: 0;
   color: var(--color-success);
 }
-.menu-line.is-lineFair .icon {
+.menu-measure.is-fair .icon {
   color: var(--color-warning);
 }
-.menu-line.is-lineBad .icon {
+.menu-measure.is-bad .icon {
   color: var(--color-danger);
 }
 .menu-heading {
