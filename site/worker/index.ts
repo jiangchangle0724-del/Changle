@@ -149,7 +149,8 @@ function placeOf(req: Request): string {
 /* ---------------- exchange rates ---------------- */
 
 type Fx = { rates: Record<string, number>; at: number; source: string };
-const KEEP = ["USD", "CAD", "CNY", "HKD", "EUR", "GBP", "JPY", "AUD", "TWD", "KRW", "SGD"];
+/** the currency tool's eleven, then the ones of places people go, for a 两清 ledger (src/split/currencies.ts) */
+const KEEP = ["USD", "CAD", "CNY", "HKD", "EUR", "GBP", "JPY", "AUD", "TWD", "KRW", "SGD", "MXN", "THB", "VND", "MYR", "PHP", "IDR", "MOP", "NZD", "CHF", "ISK", "NOK", "SEK", "DKK", "CZK", "HUF", "PLN", "TRY", "AED", "EGP", "MAD", "INR", "DOP", "CRC", "PEN", "BRL"];
 
 async function fetchRates(): Promise<Fx> {
   const pick = (r: Record<string, unknown>) => {

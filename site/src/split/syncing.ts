@@ -151,10 +151,11 @@ export type Joined = "in" | "key" | "gone" | "away";
 /**
  * Someone opened an invitation: a ledger's id, and the key that opens it. The ledger is read from
  * the server with that key, and from then on this phone holds it like any other (who its owner is
- * among the people in it isn't known yet: the ledger's page asks).
+ * among the people in it isn't known yet: the ledger's page asks; unless whoever sent them said, and
+ * the ledger has that person: `as`, table.ts).
  */
-export async function joinLedger(id: string, key: string): Promise<Joined> {
-  const joined = await join1(id, key);
+export async function joinLedger(id: string, key: string, as?: string): Promise<Joined> {
+  const joined = await join1(id, key, as);
   // (signed in, a ledger joined goes to the account's ledgers; nobody signed in, to this phone's spare)
   if (joined === "in") {
     if (account) void syncMine();
@@ -163,7 +164,7 @@ export async function joinLedger(id: string, key: string): Promise<Joined> {
   return joined;
 }
 
-async function join1(id: string, key: string): Promise<Joined> {
+async function join1(id: string, key: string, as?: string): Promise<Joined> {
   const has = heldOf(id);
   if (has) {
     // An invitation with another key than the phone's: its owner may have changed the key since
@@ -183,7 +184,7 @@ async function join1(id: string, key: string): Promise<Joined> {
   // (an answer about some other ledger is no answer: only the one asked for is kept)
   if (got.status === 200 && got.data?.ledger.id === id) {
     // (not twice: another tab may have opened the same invitation meanwhile)
-    if (!heldOf(id)) keepHeld(join(got.data, key));
+    if (!heldOf(id)) keepHeld(join(got.data, key), got.data.ledger.members.some((m) => m.id === as) ? as : undefined);
     return "in";
   }
   return got.status === 403 ? "key" : got.status === 404 ? "gone" : "away";
@@ -192,12 +193,55 @@ async function join1(id: string, key: string): Promise<Joined> {
 /**
  * A new ledger, held on this phone from this moment and made on the server as soon as it can be
  * reached. This phone is its owner: it makes the key that opens the ledger, and a second one that
- * it never gives out.
+ * it never gives out. `filled`: what is in it from the start, each change one the ledger takes in
+ * its turn (moved in from elsewhere, splitwise.ts): held all at once, and sent as any others.
  */
-export function openLedger(ledger: Ledger, me: string) {
-  keepHeld(hold(ledger, newKey(), newKey()), me);
+export function openLedger(ledger: Ledger, me: string, filled: Change[] = []) {
+  const at = Date.now();
+  keepHeld({ ...hold(ledger, newKey(), newKey()), waiting: filled.map((change) => ({ id: newId(), at, change, by: me })) }, me);
   run(ledger.id)?.syncer.wake();
 }
+
+/**
+ * A ledger that starts with the first thing recorded in it (算账 from 约时间's ticket, FromTable.tsx).
+ * Until then it is on the screen and nowhere else: someone who only had a look leaves no empty ledger
+ * behind, on the phone or on the server.
+ */
+let coming: { held: Held; me: string } | null = null;
+export function readyLedger(ledger: Ledger, me: string) {
+  coming = { held: hold(ledger, newKey(), newKey()), me };
+}
+const isComing = (id: string) => coming?.held.server.id === id;
+/** Something is about to be recorded in it: from this moment it is held, like any other. True when that is now. */
+function begins(id: string): boolean {
+  if (!coming || !isComing(id)) return false;
+  const { held, me } = coming;
+  coming = null;
+  keepHeld(held, me);
+  return true;
+}
+
+/** Closed again with no expense in it (someone added, perhaps, or a photo sent): as if it had never been. */
+export function undoLedger(id: string) {
+  if (isComing(id)) coming = null;
+  const h = heldOf(id);
+  if (!h?.owner || shown(h).entries.length) return;
+  if (h.made) void deleteLedger(id, h.owner);
+  forgetHere(id);
+}
+
+/** Once `there` is so of what this phone holds; false when it isn't within `ms` (no signal, most likely). */
+async function once(id: string, there: (h: Held) => boolean, ms: number): Promise<boolean> {
+  run(id)?.syncer.wake();
+  for (let left = ms; ; left -= 50) {
+    const h = heldOf(id);
+    if (!h || left <= 0) return false;
+    if (there(h)) return true;
+    await new Promise((soon) => window.setTimeout(soon, 50));
+  }
+}
+/** Once the server has the ledger and everything recorded in it here. */
+export const sentAll = (id: string, ms: number): Promise<boolean> => once(id, (h) => h.made && !h.waiting.length, ms);
 
 /** The owner locks a ledger, or opens it again. False when it couldn't be done just now (no signal). */
 export const lockLedger = (id: string, locked: boolean): Promise<boolean> => run(id)?.syncer.lock(locked) ?? Promise.resolve(false);
@@ -216,6 +260,7 @@ export function rekeyLedger(id: string) {
  * was recorded here (and goes to the server when it can), or it was already so.
  */
 export function record(id: string, change: Change): boolean {
+  begins(id);
   // (who did it goes with it, for the ledger's record: the person this phone said it is, if it said)
   if (run(id)?.syncer.do(change, meOf(id))) return true;
   const h = heldOf(id);
@@ -228,6 +273,9 @@ export function dismissLost(id: string, changes: string[]) {
   for (const change of changes) r?.syncer.dismiss(change);
 }
 
+/** How long a photo waits for the ledger it started. */
+const STARTING = 8_000;
+
 /**
  * A receipt photo (or PDF) for one of this ledger's expenses: made smaller, then stored at the
  * server under an id of its own, charged to the account signed in. What comes back is that id
@@ -235,6 +283,8 @@ export function dismissLost(id: string, changes: string[]) {
  * Not queued like a change: a photo goes now, or the screen says why it didn't.
  */
 export async function sendPhoto(id: string, file: File): Promise<{ ok: true; file: string; used: number; quota: number } | { ok: false; trouble: PhotoTrouble }> {
+  // (the photo is what starts the ledger: it is on its way to the server, a moment before the photo can be)
+  if (begins(id)) await once(id, (x) => x.made, STARTING);
   const h = heldOf(id);
   if (!h) return { ok: false, trouble: "gone" };
   // (a ledger made with no signal isn't on the server yet: nothing to keep a photo with)
@@ -252,8 +302,8 @@ export async function sendPhoto(id: string, file: File): Promise<{ ok: true; fil
 
 /** Reading receipts can't be had on this page (the site has no key for it, or this month's is spent): not asked again until the page is opened anew. */
 let readingOff = false;
-/** Whether a receipt sent now for this ledger may be read: it is on the server, and nothing has said reading can't be had, on this page. */
-export const readingOn = (id: string) => !readingOff && !!heldOf(id)?.made;
+/** Whether a receipt sent now for this ledger may be read: it is on the server (or starts with that photo), and nothing has said reading can't be had, on this page. */
+export const readingOn = (id: string) => !readingOff && (!!heldOf(id)?.made || isComing(id));
 /**
  * A receipt just sent, read by the server: what it says was paid (null: nothing could be read, or
  * nothing answered). "off": reading isn't to be had now (no key, the month spent, today's used up),

@@ -59,6 +59,8 @@ import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
+import { seatHere, seatTaken } from "./table";
+import { takeBeside } from "./tables";
 import { matches, SEARCH_FROM } from "./search";
 import { ViewLinkSheet } from "./ViewLink";
 import { TurningWorld } from "./TurningWorld";
@@ -90,6 +92,9 @@ export function LedgerPage({ id }: { id: string }) {
   // takes the invitation's key if it is another one that opens the ledger (its owner changed the
   // key). Either way the key then comes off the address, so it isn't in what the phone's browser
   // shares or remembers of this page.
+  // (come from 约时间's ticket, which knows who this is and whether they came to pay: table.ts)
+  const [seat] = useState(() => seatHere(id));
+  useEffect(() => seatTaken(), []);
   const [arrival, setArrival] = useState<"joining" | Exclude<Joined, "in"> | null>(() => (keyFrom(window.location.hash) && !heldOf(id) ? "joining" : null));
   const arrive = useCallback(() => {
     const key = keyFrom(window.location.hash);
@@ -97,21 +102,27 @@ export function LedgerPage({ id }: { id: string }) {
     const done = () => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     const had = !!heldOf(id);
     if (!had) setArrival("joining");
-    void joinLedger(id, key).then((how) => {
+    void joinLedger(id, key, seat?.me).then((how) => {
       if (how !== "in") return setArrival(how);
       // (this phone's first time in it: counted, as a friend who opened a link. No name, no ledger: lib/track.ts)
       if (!had) track("open", "split", "net");
+      // (and with a seat from a ticket they've said who they are already: Join.tsx)
+      if (!had && seat) track("fill", "split", "net");
       done();
     });
-  }, [id]);
+  }, [id, seat]);
   useEffect(() => {
     arrive();
     window.addEventListener("hashchange", arrive);
     return () => window.removeEventListener("hashchange", arrive);
   }, [arrive]);
+  // (recorded from a gathering's ticket that has a ledger already: this one stays beside it, and says so)
+  useEffect(() => {
+    if (takeBeside(id)) toast(say(lang, "tableOther"));
+  }, [id, lang, toast]);
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>(seat?.view ?? "list");
   const graphPage = useRef({});
   // which side the view on show came in from (the tab's side), for its way in; none at first
   const was = useRef(view);

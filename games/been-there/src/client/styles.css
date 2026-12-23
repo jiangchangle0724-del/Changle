@@ -1211,6 +1211,15 @@ button.trivia-opt:active {
   max-width: 640px;
   margin-inline: auto;
 }
+/* (no 3D table under the board: a photograph of it, out of focus) */
+.boardwrap.on-table {
+  background: #3a2a22 var(--room-tall) 50% 50% / cover no-repeat;
+}
+@media (min-aspect-ratio: 11/10) {
+  .boardwrap.on-table {
+    background-image: var(--room-wide);
+  }
+}
 .boardwrap.zoomed {
   cursor: grab;
 }
@@ -1240,7 +1249,7 @@ button.trivia-opt:active {
 }
 /* The print replaces the drawing, leaving the original paths as touch targets.
    A ride has no page overlays. At rest only the occasional effects are above
-   the canvas. The flat map can still stand in until the globe is ready. */
+   the canvas. The flat map can still stand in until the islands are ready. */
 .boardwrap.w3d.printed .roundboard {
   pointer-events: none;
 }
@@ -1253,11 +1262,11 @@ button.trivia-opt:active {
 .boardwrap.w3d.printed .roundboard .aim-glow {
   animation: none;
 }
-.boardwrap.w3d.printed:not(.isles3d):not(.globe-on) .roundboard .routemap {
+.boardwrap.w3d.printed:not(.isles3d) .roundboard .routemap {
   visibility: visible;
 }
-.boardwrap.w3d.printed:is(.isles3d, .globe-on):not(.on-ride) .board-pan,
-.boardwrap.w3d.printed .board-cam:not(.board-under) {
+.boardwrap.w3d.printed.isles3d:not(.on-ride) .board-pan,
+.boardwrap.w3d.printed .board-cam {
   z-index: 1;
 }
 .boardwrap.w3d.printed .board-view::before {
@@ -1300,6 +1309,13 @@ button.trivia-opt:active {
 /* With the 3D board the board sits on a table in a room (world3d/room.ts): what a move's camera looks
    into far off is that room, its wall and the window's glow on it (as the room's day has them), not
    the night sky. */
+/* (on its photographed table the board stays there: on a move the room beyond the table goes dark, for
+   what's written over it) */
+.boardwrap.on-table .ride-sky {
+  background: linear-gradient(rgba(16, 11, 24, 0.95), rgba(24, 16, 26, 0.88) 24%, rgba(38, 25, 27, 0.4) 44%, transparent 58%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 .boardwrap.w3d .ride-sky {
   background:
     radial-gradient(70% 42% at 32% 34%, var(--room-glow, #2b2754), transparent 78%),
@@ -1308,15 +1324,15 @@ button.trivia-opt:active {
 /* The 3D board's islands are there in the middle (world3d/isles.ts): the flat map under them, its
    flights and its little planes step aside. */
 .boardwrap.w3d.isles3d .roundboard .routemap,
-.boardwrap.w3d.isles3d .satmap,
+.boardwrap.w3d.isles3d .islesmap,
 .boardwrap.w3d.isles3d .map-life {
   visibility: hidden;
 }
 /* (the board's own dark middle, not a hole to the map under it: on a move the room would show through) */
-.boardwrap.w3d.isles3d .roundboard.sat-on .rim {
+.boardwrap.w3d.isles3d .roundboard.map-on .rim {
   display: inline;
 }
-.boardwrap.w3d.isles3d .roundboard.sat-on .rim-ring {
+.boardwrap.w3d.isles3d .roundboard.map-on .rim-ring {
   display: none;
 }
 /* The map's size: a round button in the board's top right corner, clear of the round board at its
@@ -1551,35 +1567,9 @@ button.trivia-opt:active {
 :root[data-reduced="1"] :is(.reaction, .tv-say) {
   animation: react-fade 2.8s linear both !important;
 }
-/* The big screen's 3D globe sits exactly over the map circle (radius 320 of the board's 1000). */
-.boardwrap .globe {
-  position: absolute;
-  left: 18%;
-  top: 18%;
-  width: 64%;
-  height: 64%;
-  border-radius: 50%;
-  background: var(--map-sea);
-  opacity: 0;
-  transition: opacity 0.8s ease;
-  pointer-events: none;
-}
-.boardwrap .globe.on {
-  opacity: 1;
-}
-/* It lies under the board, so the tokens stand on it: once it's up, the flat map steps aside and the
-   board's dark rim is a ring round it. */
+/* (the board's dark rim as a ring round the islands, once they're in: art.css) */
 .roundboard .rim-ring {
   display: none;
-}
-.boardwrap.globe-on .roundboard .rim {
-  display: none;
-}
-.boardwrap.globe-on .roundboard .rim-ring {
-  display: inline;
-}
-.boardwrap.globe-on .roundboard .routemap {
-  visibility: hidden;
 }
 .boardwrap .center-disc {
   position: absolute;
@@ -2107,7 +2097,7 @@ button.trivia-opt:active {
 .chip .face {
   margin-right: -2px;
 }
-/* With the 3D board on, a team's face is its traveler's portrait (scripts/toys/portraits.ts): a
+/* A team's face is its traveler's portrait (scripts/toys/portraits.ts): a
    strip of its six moods, on a round of the night lit by its team's colour, a ring of that colour
    round it. Sized by --size, so a place that sizes faces (a medal, the results) still can. */
 .face.portrait {
@@ -3534,7 +3524,7 @@ button.trivia-opt:active {
   display: block;
   overflow: visible;
 }
-.ride-token .ride-body {
+.ride-token .ride-body:not(:has(.figure)) {
   filter: var(--face-edge, none);
 }
 .ride-shadow {
@@ -3920,7 +3910,7 @@ button.trivia-opt:active {
     transform: translate(-50%, -50%) scale(0.62);
   }
 }
-/* What's drawn over the middle of the board (the big screen's globe and centre card): it moves with
+/* What's drawn over the middle of the board (the big screen's centre card): it moves with
    the camera on a move (ui/Ride.tsx sets the transform). */
 .board-cam {
   position: absolute;

@@ -7,13 +7,15 @@
  * dance sets her other bones first; these follow, a sixtieth of a second at a time.
  */
 import * as THREE from "three";
+import type { Solid } from "./solid";
 
 type V3 = [number, number, number];
 /** What the model's file says (its scene's extras): build_glb.mjs writes it. */
 export type SpringData = {
-  /** each group's bones (`k`: its own stiffness, times the group's), how they swing, at most how far
+  /** each group's bones (`k`: its own stiffness, times the group's; `near`: how close its tip may come to her own
+   *  shape, when the page has one: solid.ts), how they swing, at most how far
    *  from rest (`max`, radians), and the shapes they're kept off */
-  groups: { name: string; bones: { name: string; tail: V3; k?: number }[]; stiffness: number; gravity: number; drag: number; hit: number; max?: number; colliders: string[] }[];
+  groups: { name: string; bones: { name: string; tail: V3; k?: number; near?: number }[]; stiffness: number; gravity: number; drag: number; hit: number; max?: number; colliders: string[] }[];
   colliders: Record<string, { bone: string; a: V3; b?: V3; r: number }>;
 };
 
@@ -34,6 +36,7 @@ type Joint = {
   /** the cosine of the most it swings from rest */
   maxCos: number;
   colliders: Collider[];
+  near: number;
 };
 
 const STEP = 1 / 60;
@@ -61,9 +64,11 @@ export type Springs = {
   update(root: THREE.Object3D, dt: number): void;
   /** the swinging bones back where they rest (a new model, or she was away) */
   reset(): void;
+  /** everything they remember moved by this much (she was put somewhere else, her hair with her) */
+  shift(by: THREE.Vector3): void;
 };
 
-export function makeSprings(data: SpringData | undefined, bones: Map<string, THREE.Object3D>): Springs | null {
+export function makeSprings(data: SpringData | undefined, bones: Map<string, THREE.Object3D>, her?: Solid): Springs | null {
   if (!data?.groups?.length) return null;
   const cols = new Map<string, Collider>();
   for (const [k, c] of Object.entries(data.colliders)) {
@@ -90,6 +95,7 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
         hit: g.hit,
         maxCos: Math.cos(g.max ?? Math.PI),
         colliders: g.colliders.map((k) => cols.get(k)).filter((c): c is Collider => !!c),
+        near: b.near ?? 0,
       });
     }
   if (!joints.length) return null;
@@ -157,6 +163,15 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
             pushed = true;
           }
         }
+        if (her && j.near) {
+          const deep = her.depth(_next.x, _next.y, _next.z, j.near);
+          if (deep > 0) {
+            _next.x += her.out[0] * deep;
+            _next.y += her.out[1] * deep;
+            _next.z += her.out[2] * deep;
+            pushed = true;
+          }
+        }
         if (!pushed) break;
         _next.sub(_head).setLength(j.len).add(_head);
       }
@@ -170,12 +185,13 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
   return {
     update(root, dt) {
       root.updateMatrixWorld(true);
+      if (her) for (const n of new Set(her.bones)) her.bone(n, bones.get(n)!.matrixWorld.elements);
       // (a long gap, a tab put away: she starts again from rest rather than flinging her hair)
       if (!(dt > 0) || dt > 0.25) {
         fresh = true;
         left = 0;
       }
-      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 4);
+      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 10);
       if (fresh) {
         step(STEP);
         return;
@@ -192,6 +208,12 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
     },
     reset() {
       fresh = true;
+    },
+    shift(by) {
+      for (const j of joints) {
+        j.cur.add(by);
+        j.prev.add(by);
+      }
     },
   };
 }
