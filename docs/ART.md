@@ -71,7 +71,7 @@
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
   我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
   戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
-- `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
+- `prop/` 里一本正经的东西（`scripts/art/serious.py`；名字带 `-big` 的两个占满一部手机的屏幕，所以画成 1200）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
