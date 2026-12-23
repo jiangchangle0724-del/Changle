@@ -126,54 +126,87 @@ test("没有 3D 的棋盘：换表情时新图没到就先留着原来的脸，�
   expect(p.errors).toEqual([]);
 });
 
-test("没有 3D 的棋盘：几队站在一起，一队走开，留下的从原来站的地方一步挪到新位置，不会一闪就换了地方", async ({ browser }) => {
-  test.setTimeout(90_000);
+test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步挪到新位置，不会一闪就换了地方；电脑队等骰子的时候还站在原来的地方，它走了别人才补上", async ({ browser }) => {
+  test.setTimeout(120_000);
   const p = await newPhone(browser, "挪", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(() => {
-    (window as unknown as { __demoTest: unknown }).__demoTest = { dice: [5, 6], speed: 0.6 };
+    (window as unknown as { __demoTest: unknown }).__demoTest = { dice: [5, 6, 1, 3], speed: 0.6 };
   });
   await p.page.goto("/trip/demo");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".stage .roundboard.map-on")).toHaveCount(1, { timeout: 15_000 });
   expect(await p.page.locator(".stage .roundboard [data-seat]").count(), "a few teams, all on Departure").toBeGreaterThan(2);
-  // Every frame, where each toy is drawn on the board; and, when its place there changes, where it was drawn
-  // last and where it is drawn first after that. (Not the one that's moving: the ride draws that.)
+  // Every frame, where each toy is drawn on the board, and in what order. Each time places change (a throw):
+  // how far from where it was drawn last each is drawn first (`jump`), how far those who stay have to go
+  // (`far`), how far they've gone before the one that goes has taken a step (`early`), and whether the order
+  // they're drawn in has changed by then. (Not the token a ride draws.)
   await p.page.evaluate(() => {
-    const w = window as unknown as { __steps: { seat: string; jump: number; far: number }[]; __drawn: () => Record<string, number> };
-    w.__steps = [];
-    const last = new Map<string, { x: number; y: number; place: string }>();
-    const read = () =>
+    type Seen = { seat: string; x: number; y: number; place: string; hx: number; hy: number; goes: boolean };
+    type Throw = { jump: number; far: number; early: number; waited: number; order: boolean };
+    const w = window as unknown as { __throws: Throw[]; __off: () => number };
+    w.__throws = [];
+    const read = (): Seen[] =>
       Array.from(document.querySelectorAll<SVGGElement>(".stage .roundboard [data-seat]")).flatMap((el) => {
         const toy = el.querySelector<SVGGElement>(".token");
-        if (!toy || toy.classList.contains("ridden") || el.dataset.walking !== undefined) return [];
+        if (!toy || toy.classList.contains("ridden")) return [];
+        const { seat, hx, hy, x, y, walking } = el.dataset as Record<string, string>;
+        const goes = walking !== undefined;
         // (it steps over on its own upright drawing: turned back by the table's angle, on the board's own scale)
         const turn = (Number(/rotate\((-?[\d.]+)/.exec(el.parentElement!.getAttribute("transform") ?? "")?.[1] ?? 0) * Math.PI) / 180;
         const tall = Number(/scale\(1 ([\d.]+)\)/.exec(el.getAttribute("transform") ?? "")?.[1] ?? 1);
-        const t = /translate\((-?[\d.]+) (-?[\d.]+)\) scale\([\d.]+\)/.exec(toy.getAttribute("transform") ?? "");
+        const t = goes ? null : /translate\((-?[\d.]+) (-?[\d.]+)\) scale\([\d.]+\)/.exec(toy.getAttribute("transform") ?? "");
         const [dx, dy] = t ? [Number(t[1]), (Number(t[2]) - Number(toy.querySelector("ellipse")!.getAttribute("cy"))) * tall] : [0, 0];
-        const [hx, hy] = [Number(el.dataset.hx), Number(el.dataset.hy)];
-        return [{ seat: el.dataset.seat!, x: hx + dx * Math.cos(turn) + dy * Math.sin(turn), y: hy - dx * Math.sin(turn) + dy * Math.cos(turn), hx, hy }];
+        return [{ seat, x: Number(x) + dx * Math.cos(turn) + dy * Math.sin(turn), y: Number(y) - dx * Math.sin(turn) + dy * Math.cos(turn), place: `${hx} ${hy}`, hx: Number(hx), hy: Number(hy), goes }];
       });
-    w.__drawn = () => Object.fromEntries(read().map((o) => [o.seat, Math.hypot(o.x - o.hx, o.y - o.hy)]));
+    w.__off = () => Math.max(...read().map((o) => Math.hypot(o.x - o.hx, o.y - o.hy)));
+    const between = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    let last = new Map<string, Seen>();
+    let now: { stood: Map<string, Seen>; order: string; t: Throw } | null = null;
     const frame = () => {
-      for (const o of read()) {
-        const was = last.get(o.seat);
-        const place = `${o.hx} ${o.hy}`;
-        if (was && was.place !== place) w.__steps.push({ seat: o.seat, jump: Math.hypot(o.x - was.x, o.y - was.y), far: Math.hypot(o.hx - was.x, o.hy - was.y) });
-        last.set(o.seat, { x: o.x, y: o.y, place });
+      const seen = read();
+      const order = (list: Iterable<Seen>, of: Seen[]) => [...list].filter((o) => of.some((q) => q.seat === o.seat)).map((o) => o.seat).join();
+      if (seen.some((o) => last.has(o.seat) && last.get(o.seat)!.place !== o.place)) {
+        now = { stood: last, order: order(last.values(), seen), t: { jump: 0, far: 0, early: 0, waited: 0, order: true } };
+        w.__throws.push(now.t);
+        for (const o of seen) {
+          const was = last.get(o.seat);
+          if (!was) continue;
+          now.t.jump = Math.max(now.t.jump, between(o, was));
+          if (!o.goes) now.t.far = Math.max(now.t.far, Math.hypot(o.hx - was.x, o.hy - was.y));
+        }
       }
+      const goer = seen.find((o) => o.goes);
+      if (now && goer && now.stood.has(goer.seat) && between(goer, now.stood.get(goer.seat)!) < 1) {
+        now.t.waited++;
+        now.t.order &&= order(seen, seen) === now.order;
+        for (const o of seen) if (now.stood.has(o.seat)) now.t.early = Math.max(now.t.early, between(o, now.stood.get(o.seat)!));
+      }
+      last = new Map(seen.map((o) => [o.seat, o]));
       requestAnimationFrame(frame);
     };
     frame();
   });
+  const throws = () => p.page.evaluate(() => (window as unknown as { __throws: { jump: number; far: number; early: number; waited: number; order: boolean }[] }).__throws);
   await p.page.locator('.decide[data-kind="roll"]:not(.waiting) .btn.primary').first().click();
-  const steps = () => p.page.evaluate(() => (window as unknown as { __steps: { seat: string; jump: number; far: number }[] }).__steps);
-  await expect.poll(async () => (await steps()).length, { timeout: 15_000 }).toBeGreaterThan(0);
-  const went = await steps();
-  expect(Math.max(...went.map((s) => s.far)), "one that stays has another place, further off than its feet are wide").toBeGreaterThan(15);
-  expect(Math.max(...went.map((s) => s.jump)), `drawn first where it stood: ${JSON.stringify(went)}`).toBeLessThan(3);
+  await expect.poll(async () => (await throws()).length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const [mine] = await throws();
+  expect(mine.far, "one that stays has another place, further off than its feet are wide").toBeGreaterThan(15);
+  expect(mine.jump, `drawn first where it stood: ${JSON.stringify(mine)}`).toBeLessThan(3);
   // (and then in its place, squarely)
-  await expect.poll(() => p.page.evaluate(() => Math.max(...Object.values((window as unknown as { __drawn: () => Record<string, number> }).__drawn()))), { timeout: 10_000 }).toBeLessThan(0.1);
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __off: () => number }).__off()), { timeout: 10_000 }).toBeLessThan(0.1);
+  // Our turn over (whatever it asks first), a computer team throws, from among the others on Departure.
+  await expect(async () => {
+    const next = p.page.locator(".decide:not(.waiting) .btn.primary:not([disabled]):not(.off)").first();
+    if (await next.count()) await next.click({ timeout: 1000 });
+    expect((await throws()).some((t) => t.waited > 0)).toBe(true);
+  }).toPass({ timeout: 60_000, intervals: [300] });
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __off: () => number }).__off()), { timeout: 20_000 }).toBeLessThan(0.1);
+  const theirs = (await throws()).find((t) => t.waited > 0)!;
+  expect(theirs.far, `those who stay have somewhere to go: ${JSON.stringify(theirs)}`).toBeGreaterThan(15);
+  expect(theirs.jump).toBeLessThan(3);
+  // (they go as it goes: a step of it here is a step of theirs)
+  expect(theirs.early, "nobody closes up before it has set off").toBeLessThan(5);
+  expect(theirs.order, "and it's drawn where it was among them till then").toBe(true);
   expect(p.errors).toEqual([]);
 });
 

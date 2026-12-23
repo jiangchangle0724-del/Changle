@@ -1247,8 +1247,9 @@ export function RoundBoard({
   const spotsKey = `${posKey}@${toyScale}`;
   const stood = useRef<{ key: string; spots: Map<number, Spot> } | null>(null);
   const spots = stood.current?.key === spotsKey ? stood.current.spots : standing(tokens, toyScale, stood.current?.spots);
-  // (who is still on the way there)
+  // (who is still on the way there; who has a walk to go, till when, and where it stood)
   const onWay = useRef(new Map<number, Off>());
+  const setOff = useRef(new Map<number, { spot: Spot; till: number }>());
   useLayoutEffect(() => {
     const g = ref.current;
     const now = performance.now();
@@ -1288,6 +1289,7 @@ export function RoundBoard({
         const d1 = shortWay(w.via - from);
         const d2 = shortWay(tk.at - w.via);
         const start = w.start > now - 4000 ? w.start : now;
+        if (was) setOff.current.set(tk.seat, { spot: was, till: start + w.per * Math.abs(d1) + SENT_ON_MS + STRAIGHT_MS });
         moves.push({ seat: tk.seat, from, delta: d1, el, fan, ring, start, per: w.per, pressed: 0, straight: false, lead });
         if (d2) moves.push({ seat: tk.seat, from: w.via, delta: d2, el, fan, ring, start: Math.max(now, start + w.per * Math.abs(d1) + SENT_ON_MS), per: STRAIGHT_MS / Math.abs(d2), pressed: 0, straight: true, lead: { x: 0, y: 0, k: 1 } });
         continue;
@@ -1296,6 +1298,7 @@ export function RoundBoard({
       // (a flight the board couldn't show as it set off, under a move's camera, sets off now)
       const start = straight ? Math.max(fly!, now) : w && w.start > now - 4000 ? w.start : now;
       const per = straight ? STRAIGHT_MS / Math.abs(delta) : w ? w.per : perSpace(Math.abs(delta), 1);
+      if (was) setOff.current.set(tk.seat, { spot: was, till: start + per * Math.abs(delta) });
       moves.push({ seat: tk.seat, from, delta, el, fan, ring, start, per, pressed: 0, straight, lead });
     }
     onWay.current.clear();
@@ -1318,12 +1321,14 @@ export function RoundBoard({
     const parts = moves.map((m) => partsOf(m.el));
     const asideParts = asides.map((m) => partsOf(m.el));
     let raf = 0;
-    // (stepping aside goes by the frames that are drawn, not by the clock: a throw is just when a slow big
-    // screen draws none for a moment, and they'd be over there before anybody saw them go)
+    // (they close up once the one that goes has set off: while it waits for the dice it still stands among them.
+    // And by the frames that are drawn, not by the clock: a throw is just when a slow big screen draws none for
+    // a moment, and they'd be over there before anybody saw them go)
+    const free = moves.length ? Math.min(...moves.map((m) => m.start)) : 0;
     let stepped = 0;
     let last = 0;
     const frame = (now: number) => {
-      stepped += last ? Math.min(50, now - last) : 0;
+      stepped += last && now > free ? Math.min(50, now - last) : 0;
       last = now;
       step(now);
     };
@@ -1559,6 +1564,13 @@ export function RoundBoard({
   // (how near the viewer a spot of the board is, the table where it comes to rest)
   const lies = focusAt - angleOf(focus);
   const nearness = ({ x, y }: Spot) => x * Math.sin((lies * Math.PI) / 180) + y * Math.cos((lies * Math.PI) / 180);
+  // (where one with a walk to go stood: drawn for the first time since it was sent on, or on its way)
+  const leaving = (tk: TokenMark): Spot | undefined => {
+    const at = shown.current.get(tk.seat);
+    if (at !== undefined && at !== tk.at) return stood.current?.spots.get(tk.seat);
+    const walk = setOff.current.get(tk.seat);
+    return walk && nowMs < walk.till ? walk.spot : undefined;
+  };
 
   return (
     <>
@@ -1727,8 +1739,8 @@ export function RoundBoard({
         {/* (one list, keyed by seat: a token that moves to another space keeps its drawing, which walks) */}
         {tokens
           .map((tk) => ({ tk, slot: spots.get(tk.seat)! }))
-          // (the nearer to the viewer, the further in front)
-          .sort((a, b) => nearness(a.slot) - nearness(b.slot))
+          // (the nearer to the viewer, the further in front; one that goes, as where it stood, till it's there)
+          .sort((a, b) => nearness(leaving(a.tk) ?? a.slot) - nearness(leaving(b.tk) ?? b.slot))
           .map(({ tk, slot }) => {
             const { x, y } = slot;
             const s = tokenScale * slot.k;
