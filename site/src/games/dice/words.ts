@@ -75,6 +75,10 @@ function pouredSays(v: DiceView, { custom, name }: { custom: boolean; name: (id:
 /** The tag beside the glass: what is at stake. */
 export const tagOf = (level: number, sweets: number | null): T => (sweets !== null ? t(`${sweets} 颗`, `${sweets}`) : t(`约 ${sipsOf(level)} 口`, sips(sipsOf(level))));
 
+/** In the glass while somebody drinks: how much is still to go. */
+export const leftOf = (n: number): { lead?: T; n?: number; unit?: T; done?: T } =>
+  n > 0 ? { lead: t("还有", ""), n, unit: t("口", n === 1 ? "sip to go" : "sips to go") } : { done: t("喝完了", "All done") };
+
 /** The rules, in as few lines as they go into. */
 export function rulesOf(custom: boolean, full = true): T[] {
   const list = custom
@@ -95,6 +99,10 @@ export function rulesOf(custom: boolean, full = true): T[] {
       t("其他对子（2+2、3+3、5+5、6+6）：转的方向反过来。", "Any other pair (2+2, 3+3, 5+5, 6+6): the turn goes the other way round."),
       custom ? t("谁受罚，谁接着掷。", "Whoever took the penalty throws next.") : t("谁喝了，谁接着掷。", "Whoever drank throws next."),
     );
-  if (!custom) list.push(t(`杯子是屏幕上的：满杯算 ${SIPS} 口，照着喝自己杯里的就行。`, `The glass is the one on the screen: a full one counts as ${SIPS} sips. Drink them from your own.`));
+  if (!custom)
+    list.push(
+      t("轮到你喝，手机就是酒杯：像拿杯子一样往嘴边倒，或者按住喝。", "Your turn to drink? The phone is the glass: tip it like one, or hold the button."),
+      t(`满杯算 ${SIPS} 口，照着喝自己杯里的就行。`, `A full one counts as ${SIPS} sips. Drink them from your own.`),
+    );
   return list;
 }

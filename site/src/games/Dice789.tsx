@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { UI } from "../i18n";
+import { useLit } from "../online/useLit";
 import { usePenaltyText, useStore } from "../store";
 import { useLocalDice, type Kept } from "./dice/local";
 import { DiceRecap } from "./dice/Recap";
@@ -31,6 +32,7 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const penalty = usePenalty();
+  useLit(true);
   const [sip, setSip] = useState<Sip | null>(null);
   const sips = useRef(0);
   const name = (id: string) => players.find((p) => p.id === id)?.name ?? "";
