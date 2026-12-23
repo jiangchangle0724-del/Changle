@@ -88,6 +88,8 @@ export type TableProps = {
   marks?: Record<string, ReactNode | undefined>;
   /** how many of each rank are still in the deck, in RANKS order: the lamps on the table */
   stock?: number[];
+  /** how many of each rank this deck began with (快局 has two) */
+  per?: number;
   /** the rank just turned up: its lamps flare */
   lit?: Rank | null;
   /** the table is for something other than drinks: nobody gets drunk */
@@ -104,7 +106,7 @@ export type TableProps = {
   className?: string;
 };
 
-export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, lit, sober = false, chosen = null, seating = false, dim = false, max = 250, children, className = "" }: TableProps) {
+export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, per = 4, lit, sober = false, chosen = null, seating = false, dim = false, max = 250, children, className = "" }: TableProps) {
   const { lang } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
@@ -220,7 +222,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
         <img className="rgt-top" src={`${ROGUE_ART}/round-table.webp`} alt="" draggable={false} />
         <div className="rgt-eye" aria-hidden="true">
           <div ref={ring} className="rgt-ring">
-            {stock && <Lamps stock={stock} lit={lit ?? null} />}
+            {stock && <Lamps stock={stock} per={per} lit={lit ?? null} />}
           </div>
         </div>
         <div className="rgt-middle">{children}</div>
@@ -358,10 +360,10 @@ const at = (r: number, deg: number) => [r * Math.sin((deg * Math.PI) / 180), -r 
 
 /**
  * 剩牌, on the table itself: the thirteen ranks round the rim, each with a lamp for every one of its
- * four cards still in the deck. A card turned up flares its rank and one lamp goes out; the last one
+ * cards (four, or two in a 快局) still in the deck. A card turned up flares its rank and one lamp goes out; the last one
  * of a rank burns on its own, so the table can see the last king coming.
  */
-const Lamps = memo(function Lamps({ stock, lit }: { stock: number[]; lit: Rank | null }) {
+const Lamps = memo(function Lamps({ stock, per, lit }: { stock: number[]; per: number; lit: Rank | null }) {
   return (
     <svg className="rgt-lamps" viewBox="-1 -1 2 2">
       <circle r="0.645" fill="none" stroke="#ffc861" strokeOpacity="0.5" strokeWidth="0.005" />
@@ -377,8 +379,8 @@ const Lamps = memo(function Lamps({ stock, lit }: { stock: number[]; lit: Rank |
             <text x={x} y={y} transform={`rotate(${deg - 180} ${x} ${y})`} textAnchor="middle" dominantBaseline="central" fontSize="0.135">
               {rank}
             </text>
-            {[0, 1, 2, 3].map((k) => {
-              const [lx, ly] = at(LAMP_R, deg + (k - 1.5) * 4.7);
+            {Array.from({ length: per }, (_, k) => {
+              const [lx, ly] = at(LAMP_R, deg + (k - (per - 1) / 2) * 4.7);
               return <circle key={k} cx={lx} cy={ly} r="0.021" className={k < left ? "is-on" : ""} />;
             })}
           </g>
