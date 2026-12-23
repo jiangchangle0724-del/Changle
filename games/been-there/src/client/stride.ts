@@ -1,12 +1,34 @@
-/** A walk published by the board. Start is in performance.now() ms, per in ms per space.
- * The fan (degrees) and ring (board units) keep a traveler in its own slot on a shared space. */
+/** A walk published by the board. Start is in performance.now() ms, per in ms per space. It goes along the ring
+ * beside the spaces (`mid`, board units from the middle); where it ends, among the others there, is `fan`
+ * degrees on from its last space's middle and `ring` from the board's. */
 export interface Walk {
   from: number;
   delta: number;
   start: number;
   per: number;
+  mid: number;
   fan: number;
   ring: number;
+}
+
+/** Over this many spaces one steps from where it stood among the others onto its line, and at the end aside to
+ * its place: in less it would go back for a moment, against the way it walks. */
+const ASIDE = 2;
+
+/**
+ * Where a walk's line is, `done` spaces along: on its ring, and over its last spaces aside to where it will
+ * stand there (`near`: how much of that is done, 0 to 1). `left`: how much is left of the way onto the line
+ * from where it stood.
+ */
+export function lineAt({ delta, mid, fan, ring }: Pick<Walk, "delta" | "mid" | "fan" | "ring">, done: number): { fan: number; ring: number; near: number; left: number } {
+  const steps = Math.abs(delta);
+  const over = Math.max(1, Math.min(ASIDE, steps));
+  const smooth = (x: number) => {
+    const p = Math.max(0, Math.min(1, x));
+    return p * p * (3 - 2 * p);
+  };
+  const near = smooth((done - steps + over) / over);
+  return { fan: fan * near, ring: mid + (ring - mid) * near, near, left: 1 - smooth(done / over) };
 }
 
 /**

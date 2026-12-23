@@ -37,7 +37,7 @@ import {
   type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { stride, type Walk } from "../stride";
+import { lineAt, stride, type Walk } from "../stride";
 import { PLANT_MS, bank, dip, patch, pitch, settle, swell, turn } from "./gait";
 import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
 import { loadToy, Toy, type Act, type Base, type ToyKit, type Who } from "./toy";
@@ -367,6 +367,8 @@ class Traveler {
   /** Seconds on the line of a ride or a walk (0: on neither). */
   rode = 0;
   line?: Walk;
+  /** Where it stood as that walk began, from the walk's first point (board units). */
+  lead?: { line: Walk; x: number; z: number };
   walk: WalkNow | null = null;
   landedRide?: number;
   landedAt = -Infinity;
@@ -1042,20 +1044,27 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const line = ride ? undefined : f.walks.get(t.seat);
       const previous = tr.line;
       tr.line = undefined;
-      if (line) {
-        const { from, delta, start, per, fan, ring } = line;
+      // (until its walk begins it stands where it stood, among the others: the dice are still in the air)
+      const off = !!line && now >= line.start;
+      if (line && now < line.start + Math.abs(line.delta) * line.per) tr.line = line;
+      if (line && off) {
+        const { from, delta, start, per } = line;
         const k = (now - start) / per, steps = Math.abs(delta), dir = Math.sign(delta);
-        const a = (f.angleOf(from + dir * stride(k, steps)) + fan) * Math.PI / 180;
-        gx = ring * Math.sin(a);
-        gz = -ring * Math.cos(a);
-        if (now < start + steps * per) {
-          tr.line = line;
-          if (k >= 0) tr.walk = { k, steps, from, dir };
+        const gone = stride(k, steps);
+        const { fan, ring, left } = lineAt(line, gone);
+        // (from where it stood, not from the middle of its space)
+        if (tr.lead?.line !== line) {
+          const a = f.angleOf(from) * Math.PI / 180;
+          tr.lead = { line, x: tr.pos.x - line.mid * Math.sin(a), z: tr.pos.z + line.mid * Math.cos(a) };
         }
+        const a = (f.angleOf(from + dir * gone) + fan) * Math.PI / 180;
+        gx = ring * Math.sin(a) + tr.lead.x * left;
+        gz = -ring * Math.cos(a) + tr.lead.z * left;
+        if (tr.line) tr.walk = { k, steps, from, dir };
       }
       if (!ride && previous && previous !== tr.line)
         arrived = now >= previous.start + Math.abs(previous.delta) * previous.per;
-      const guided = ride || line || arrived;
+      const guided = ride || off || arrived;
       // (where it should be: eased there, so a hand-over from the ride to the board never jumps; nor
       // the one onto the ride, from where it stood on its space to the ride's line: it steps over in
       // the ride's first moments, the dice still in the air, and is the ride's to the hair after that)
@@ -1074,7 +1083,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const going = mps > 0.25 && dist > 0.5;
       // (a step or two to another place on its space, or onto the line of a walk while the dice are in the
       // air: it hops across as it stands, still facing the table)
-      const across = going && !tr.walk && !line && dist < 60 && tr.lift < 1;
+      const across = going && !tr.walk && !off && dist < 60 && tr.lift < 1;
       if (going && !across) {
         goal = Math.atan2(dx, dz);
         tr.setBase("walk");
@@ -1162,9 +1171,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const glowGoal = t.now ? 0.55 + 0.2 * Math.sin(now / 380) : 0;
       gm.opacity += (glowGoal - gm.opacity) * (1 - Math.exp(-dt / 0.2));
       tr.glow.visible = gm.opacity > 0.01;
-      // (smaller as others come to stand with it, bigger as they go: in step with its stepping over)
-      tr.size = tr.size ? tr.size + (t.k - tr.size) * (1 - Math.exp(-dt / 0.1)) : t.k;
-      tr.sized = Math.abs(t.k - tr.size) < 0.004;
+      // (smaller as others come to stand with it, bigger as they go, in step with its stepping over; and as big
+      // as one alone on its way)
+      const size = ride || tr.walk ? 1 : t.k;
+      tr.size = tr.size ? tr.size + (size - tr.size) * (1 - Math.exp(-dt / 0.1)) : size;
+      tr.sized = Math.abs(size - tr.size) < 0.004;
       const s = scale * tr.size;
       tr.root.position.copy(tr.pos);
       // (sent straight over the middle, it flies up as its 2D token does; a step's little hop it runs instead)

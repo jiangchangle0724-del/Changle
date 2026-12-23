@@ -487,7 +487,7 @@ export function Ride({
     };
     const mine = rig.current?.svg.querySelector<SVGGElement>(`[data-seat="${plan.seat}"]`)?.dataset;
     const from = asideOf(stage.stood.get(plan.seat), plan.legs[0].from);
-    const to = asideOf(mine && { x: Number(mine.hx), y: Number(mine.hy), k: Number(rig.current?.svg.querySelector<SVGGElement>(`[data-seat="${plan.seat}"] .token`)?.dataset.k ?? 1) }, endAt);
+    const to = asideOf(mine && { x: Number(mine.hx), y: Number(mine.hy), k: Number(mine.hk ?? 1) }, endAt);
     // (and as big as it stands there, `k` of one alone on its space. Into the middle by the frames that are
     // drawn, `into` ms of them: a throw is just when a slow screen draws none for a moment)
     let into = 0;

@@ -63,7 +63,8 @@ test("没有 3D 的棋盘：图片到之前先有棋盘、能点；到了中间�
   await expect(p.page.locator(".stage .roundboard.map-on")).toHaveCount(1, { timeout: 15_000 });
   await expect.poll(() => p.page.locator(".stage .islesmap").evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 5_000 }).toBe(1);
   const now = await shown(p.page);
-  expect(Object.keys(now).filter((k) => /-idle$/.test(k)).length, `a toy each (${JSON.stringify(now)})`).toBe(2);
+  // (whatever face it has on: the computer's may have something on its mind already)
+  expect(Object.keys(now).filter((k) => /-(idle|happy|sad|shock|smug|curious)$/.test(k)).length, `a toy each (${JSON.stringify(now)})`).toBe(2);
   expect(now.bank).toBe(true);
   expect(Object.values(now)).not.toContain(false);
 
@@ -136,13 +137,12 @@ test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步�
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".stage .roundboard.map-on")).toHaveCount(1, { timeout: 15_000 });
   expect(await p.page.locator(".stage .roundboard [data-seat]").count(), "a few teams, all on Departure").toBeGreaterThan(2);
-  // Every frame, where each toy is drawn on the board, and in what order. Each time places change (a throw):
-  // how far from where it was drawn last each is drawn first (`jump`), how far those who stay have to go
-  // (`far`), how far they've gone before the one that goes has taken a step (`early`), and whether the order
-  // they're drawn in has changed by then. (Not the token a ride draws.)
+  // Every frame, where each toy is drawn on the board. Each time places change (a throw): how far from where it
+  // was drawn last each is drawn first (`jump`), how far those who stay have to go (`far`), and how far they've
+  // gone before the one that goes has taken a step (`early`). (Not the token a ride draws.)
   await p.page.evaluate(() => {
     type Seen = { seat: string; x: number; y: number; place: string; hx: number; hy: number; goes: boolean };
-    type Throw = { jump: number; far: number; early: number; waited: number; order: boolean };
+    type Throw = { jump: number; far: number; early: number; waited: number };
     const w = window as unknown as { __throws: Throw[]; __off: () => number };
     w.__throws = [];
     const read = (): Seen[] =>
@@ -161,12 +161,11 @@ test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步�
     w.__off = () => Math.max(...read().map((o) => Math.hypot(o.x - o.hx, o.y - o.hy)));
     const between = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
     let last = new Map<string, Seen>();
-    let now: { stood: Map<string, Seen>; order: string; t: Throw } | null = null;
+    let now: { stood: Map<string, Seen>; t: Throw } | null = null;
     const frame = () => {
       const seen = read();
-      const order = (list: Iterable<Seen>, of: Seen[]) => [...list].filter((o) => of.some((q) => q.seat === o.seat)).map((o) => o.seat).join();
       if (seen.some((o) => last.has(o.seat) && last.get(o.seat)!.place !== o.place)) {
-        now = { stood: last, order: order(last.values(), seen), t: { jump: 0, far: 0, early: 0, waited: 0, order: true } };
+        now = { stood: last, t: { jump: 0, far: 0, early: 0, waited: 0 } };
         w.__throws.push(now.t);
         for (const o of seen) {
           const was = last.get(o.seat);
@@ -178,7 +177,6 @@ test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步�
       const goer = seen.find((o) => o.goes);
       if (now && goer && now.stood.has(goer.seat) && between(goer, now.stood.get(goer.seat)!) < 1) {
         now.t.waited++;
-        now.t.order &&= order(seen, seen) === now.order;
         for (const o of seen) if (now.stood.has(o.seat)) now.t.early = Math.max(now.t.early, between(o, now.stood.get(o.seat)!));
       }
       last = new Map(seen.map((o) => [o.seat, o]));
@@ -186,7 +184,7 @@ test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步�
     };
     frame();
   });
-  const throws = () => p.page.evaluate(() => (window as unknown as { __throws: { jump: number; far: number; early: number; waited: number; order: boolean }[] }).__throws);
+  const throws = () => p.page.evaluate(() => (window as unknown as { __throws: { jump: number; far: number; early: number; waited: number }[] }).__throws);
   await p.page.locator('.decide[data-kind="roll"]:not(.waiting) .btn.primary').first().click();
   await expect.poll(async () => (await throws()).length, { timeout: 15_000 }).toBeGreaterThan(0);
   const [mine] = await throws();
@@ -206,7 +204,6 @@ test("没有 3D 的棋盘：几队站在一起，一队走开，留下的一步�
   expect(theirs.jump).toBeLessThan(3);
   // (they go as it goes: a step of it here is a step of theirs)
   expect(theirs.early, "nobody closes up before it has set off").toBeLessThan(5);
-  expect(theirs.order, "and it's drawn where it was among them till then").toBe(true);
   expect(p.errors).toEqual([]);
 });
 

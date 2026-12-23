@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TOKEN_R, TOKEN_SCALE, TOY_SCALE, angleOf, slots, standing, xy } from "../src/client/art/RoundBoard";
+import { lineAt } from "../src/client/stride";
 
 /** A toy as it's drawn, in its own lengths from the middle of its base: a big head under a hat or a lot of
  * hair, a little body; its face. (Measured on the six pictures: media/flat.) */
@@ -124,4 +125,42 @@ test("as one of them leaves or another comes, nobody changes sides: the places a
         assert.ok(from === 35 ? fan < 0.1 : fan > -0.1, `${n} at ${scale}: from ${from} it comes in at ${fan.toFixed(1)} degrees`);
       }
     }
+});
+
+test("one that will stand in the back row goes along the ring beside the spaces, and aside to its place only over its last two spaces; out of the group and into the next it never steps back", () => {
+  const back = slots(4, TOY_SCALE.phone)[3];
+  assert.ok(back.ring < TOKEN_R - 60 && Math.abs(back.fan) > 3);
+  for (const delta of [7, 2, 1, -4]) {
+    const walk = { delta, mid: TOKEN_R, fan: back.fan, ring: back.ring };
+    const steps = Math.abs(delta);
+    let last = lineAt(walk, 0);
+    assert.deepEqual(last, { fan: 0, ring: TOKEN_R, near: 0, left: 1 });
+    for (let done = 0; done <= steps + 0.2; done += 0.05) {
+      const at = lineAt(walk, done);
+      if (done <= steps - 2) assert.deepEqual([Math.abs(at.fan), at.ring], [0, TOKEN_R], `${done} of ${steps}`);
+      if (done >= 2) assert.equal(at.left, 0);
+      assert.ok(at.ring <= last.ring && at.near >= last.near && at.left <= last.left && last.ring - at.ring < 10, "without a jerk");
+      last = at;
+    }
+    assert.deepEqual(last, { fan: back.fan, ring: back.ring, near: 1, left: 0 });
+  }
+  // From any place of a group to any place of another, on a phone (six teams in all): along the ring it goes on
+  // from the first step to the last (three degrees at most the other way, a third of a space: for one that stood
+  // a space and a half ahead of the middle, as in a group of six).
+  for (const scale of [TOKEN_SCALE.phone, TOY_SCALE.phone])
+    for (let n = 1; n <= 6; n++)
+      for (let m = 1; m <= 7 - n; m++)
+        for (const a of slots(n, scale))
+          for (const b of slots(m, scale))
+            for (const steps of [4, 7, 12]) {
+              const [x0, y0] = xy(a.fan, a.ring);
+              let was = a.fan;
+              for (let done = 0; done <= steps; done += 0.1) {
+                const l = lineAt({ delta: steps, mid: TOKEN_R, fan: b.fan, ring: b.ring }, done);
+                const [x, y] = xy(done * 9 + l.fan, l.ring);
+                const at = (Math.atan2(x + x0 * l.left, -(y + (y0 + TOKEN_R) * l.left)) * 180) / Math.PI;
+                assert.ok(at > was - 3, `${n} to ${m} at ${scale}: from ${a.fan.toFixed(0)} to ${b.fan.toFixed(0)} degrees, ${steps} spaces: ${was.toFixed(1)} then ${at.toFixed(1)}`);
+                was = Math.max(was, at);
+              }
+            }
 });

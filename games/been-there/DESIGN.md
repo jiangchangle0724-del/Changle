@@ -100,6 +100,9 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   one on the side it walks in from, and steps over to it with a little hop, growing or shrinking on the way;
   the one that goes steps out of the group onto its line, and into the next group where it lands. That goes
   by the frames that are drawn, not by the clock: a throw is when a slow big screen draws none for a moment.
+  Watching another team throw, nobody moves while the dice roll: they close up as it sets off (before that
+  they'd stand in front of it). It walks along the ring beside the spaces, as big as one alone, from where it
+  stood, and only over its last two spaces aside to its place (`stride.ts` `lineAt`, the 3D board's too).
   (Until 12-22 places went by the teams' order, and on the drawn board everybody was in the new one in a
   single frame, up to a seventh of the board's width away. The 3D toys always stepped over, but not in size.)
 * **Each city** has a poster built around its rule (Venice floods, Tokyo's trains are packed) and a
