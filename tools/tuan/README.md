@@ -33,7 +33,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/` | Home, for Greater Vancouver's home kitchens and group buys (its title, line, and the page's description for search engines and link previews say so), laid out like a food-ordering app's: a search and the kinds of shop, staying at the top (the search finds the group buys and shops on the page at once, and asks for goods: `GET /tuan/api/search?q=`, any good taking orders at a shop shown here, a picture or not, a group buy's too, each word somewhere in the good's name, option, part of the list or words, or its shop's name, the best first; found goods show as a grid with their shop and what was typed marked; what's typed stays in the address as `?q=`, so back from a good finds the same; the box open and empty shows this phone's last eight searches, to tap again or clear); the orders placed from this phone, sideways; the group buys open now, soonest to close first, as cards with the first picture of their goods (or a strip with the shop's first character), when they close, how many orders are in, what they sell, their pickup points and delivery areas, and badges for closing within the day and free delivery; the shops; the way in for a kitchen or a group buy; opening an order by its code, folded into a link until it's wanted. Nothing open: one quiet line. Only shops that chose to be shown (all, unless they say not). The Tools tab's card opens it; `/tuan` and `/tuan/preview` (where it was before it was on the tab) lead here. |
 | `/tuan/t/<group buy>` | A group buy: the goods by section, a sheet to choose a weight, the cart, who's in, and checkout on one screen. With `?change=<order code>` it changes that order. |
 | `/tuan/t/<group buy>/<good>` | One of its goods on a page of its own (`ui/GoodPage.tsx`, Steve 2026-12-01), as a shop's product page is on Shopify or Taobao: its pictures edge to edge, what it is and costs (and cost before), its options (choosing one moves the address to it), what buyers who had it said and how many orders had it (`GET /tuan/api/offers/<group buy>/goods/<good>`: a good is known by its name, so every option of it counts, in any of the shop's group buys; the count from three orders), how it gets to the buyer, a button that shares or copies its link, and the rest of the group buy's goods along the foot. The cart, the weight picker and checkout are the group buy's, so the bar along the bottom adds it to that cart, then checks out. Tiles of a shop's goods (its page, home) open here. Its link's card has its price, its words' first line and its first picture; a shown shop's own goods may be found by search engines as its page may (schema.org `Product`, the first option's page as the one address, and in the sitemap); a group buy's goods may not. |
-| `/tuan/cart`, `/tuan/me` | The app's other two places along the bottom (the tabs: 首页 · 购物车 · 我的, `TabBar` in `ui/common.tsx`, on these three pages only). The carts: every cart on this phone with something in it, what it holds and comes to (read from its group buy's page), the way to checkout and to empty it. 我的 (`ui/Me.tsx`): this phone's orders, where each stands now (`POST /tuan/api/orders/mine`, each with its last four, thirty at most; a wrong one is left out and counted as a wrong try), filtered all, under way, to review, with the way to review one; the goods kept (a heart on a good's page; 60 at most, newest first, as they stand now by `POST /tuan/api/goods/look`: what each costs, whether it can be had, one cheaper than when it was kept said so, gone ones counted and cleared with a tap); the shops kept; the reviews written. Nothing is an account: it's what this phone remembers. |
+| `/tuan/cart`, `/tuan/me` | The app's other two places along the bottom (the tabs: 首页 · 购物车 · 我的, `TabBar` in `ui/common.tsx`, on these three pages only). The carts: what's under way first (进行中的在购物车里, below), then every cart on this phone with something in it, what it holds and comes to (read from its group buy's page), the way to checkout and to empty it. 我的 (`ui/Me.tsx`): this phone's orders, where each stands now (`POST /tuan/api/orders/mine`, each with its last four, thirty at most; a wrong one is left out and counted as a wrong try), filtered all, under way, to review, with the way to review one; the goods kept (a heart on a good's page; 60 at most, newest first, as they stand now by `POST /tuan/api/goods/look`: what each costs, whether it can be had, one cheaper than when it was kept said so, gone ones counted and cleared with a tap); the shops kept; the reviews written. Nothing is an account: it's what this phone remembers. |
 | `/tuan/s/<shop>` | A shop's own page: what it is, what it says about itself, its permit, how to reach it and pay it, the group buys taking orders (the one that closes soonest first) and the earlier ones. A group buy's page links here from the shop's name. A shop not yet opened isn't there. Its own goods read like a delivery app's store: how they get to the buyer under its name (`ui/Ways.tsx`, the same line and sheet as a group buy's), the goods by the parts of its list with its best sellers first (`src/engine/hot.ts`: the goods in the most orders that stand, two at least, four at most), a row of the parts that stays at the top and follows the scroll (`ui/Tabs.tsx`, the group buy's too), and past its name a slim bar with it. |
 | `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
 | `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
@@ -742,16 +742,30 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
 
 ## 为你推荐
 
-Home has a row of goods this phone may like (Steve's "继续", 2026-12-04), after 限时特价: from what
-the phone remembers (its orders, each with its last four as 我的 asks them, a wrong one counted as a
-wrong try; the shops and goods it kept), the goods taking orders now at those shops that can be had
-(`POST /tuan/api/foryou`, `forYouGoods` in `src/server/store.ts`, the rules in
-`src/engine/foryou.ts`). Each says why beside its shop: 你买过 (bought before at that shop, by its
-name), 你收藏过, 特价, 新品 (put up in the last two weeks), 收藏的店 or 买过的店, in that order;
-among equals one with a picture first, then the one most of which went. Four a shop at most, a name
-once a shop, twelve tiles. A phone that remembers nothing asks nothing; the server keeps nothing of
-what it's told. It follows the kind picked; a good in 限时特价 is there only, and one here isn't
-shown again among 好物.
+The first row on home, over the kinds and the days, for everybody (T113; Steve, 2026-12-22: 「把为你推荐放在最上面，因为
+以后这个是用来给vip做推广的」; it stood after 限时特价 from 2026-12-04, and only for a phone that remembered something).
+
+* **What this phone may like comes first**, from what it remembers (its orders, each with its last four as 我的 asks
+  them, a wrong one counted as a wrong try; the shops and goods it kept): the goods taking orders now at those shops
+  that can be had (`POST /tuan/api/foryou`, `forYouGoods` in `src/server/store.ts`, the rules in
+  `src/engine/foryou.ts`). Each says why beside its shop: 你买过 (bought before at that shop, by its name), 你收藏过,
+  特价, 新品 (put up in the last two weeks), 收藏的店 or 买过的店, in that order; among equals one with a picture first,
+  then the one most of which went. Four a shop at most, a name once a shop. A phone that remembers nothing asks
+  nothing; the server keeps nothing of what it's told. While the answer is on its way the row's place is kept.
+* **Then goods of the shops on home** (`homeRow`): one of each shop's in turn, the real shops before 示例店, only ones with
+  a picture that can be had, a good once a shop; twelve tiles in all. What's in 限时特价 is there only.
+* What's picked under it, a kind or a day, leaves it as it is, so nothing moves under a finger. Searching, it steps
+  aside. `homeFirst` in the Worker asks early for its first picture.
+* **When shops pay to stand here**, theirs go before everything in `homeRow`, each marked 推广: a place that's paid for
+  is said to be (the plan is with 平台 · 全站设计: 热门 15, waiting for Steve).
+
+## 进行中的在购物车里
+
+What this phone ordered, booked or asked to have made, and isn't over, is on the cart's page, over what isn't ordered yet
+(T113; Steve, 2026-12-22: 「进行中的订单搬到购物车里面」; on home before). `src/client/going.ts` says what counts, as the
+phone last saw each; the page asks where they stand. Over a cart with something in it two orders show, the rest at a tap.
+The cart's tab says how many carts have something in them; with none, a green dot says something's under way. A number in
+a line (排队等位) is on home too, over everything: it's minutes from its turn. 我的 still has them all, and the ones before.
 
 ## 预约时间
 

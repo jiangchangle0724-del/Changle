@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, forYouOrder, NEW_FOR, whyOf, type Candidate, type Remembered } from "../src/engine/foryou";
+import { baseName, forYouOrder, homeRow, NEW_FOR, whyOf, type Candidate, type Remembered } from "../src/engine/foryou";
 
 const NOW = Date.UTC(2026, 11, 4, 20);
 const DAY = 24 * 3_600_000;
@@ -39,5 +39,26 @@ describe("为你推荐", () => {
     expect(forYouOrder(goods, me, NOW, 2).map((one) => one.id)).toEqual(["c2", "b"]);
     // (among equals, one with a picture first)
     expect(forYouOrder([good("soap", "s1", "x", "燕麦皂", { sold: 900 }), good("soap", "s1", "y", "茶树皂", { sold: 10, pictured: true })], me, NOW).map((one) => one.id)).toEqual(["y", "x"]);
+  });
+
+  it("on home, for everybody: what the phone may like, then one good of each shop's in turn, the real shops before 示例店; a good once a shop; not what's in 限时特价", () => {
+    const at = (slug: string, offerId: string, id: string, name: string) => ({ offerId, id, name, shop: { slug } });
+    const [none, demo] = [new Set<string>(), new Set(["farm", "granny"])];
+    const goods = [
+      at("farm", "f", "1", "鸡蛋"), at("farm", "f", "2", "菠菜"),
+      at("baozi", "b", "1", "肉包"), at("baozi", "b", "2", "菜包"), at("baozi", "b", "2b", "菜包"),
+      at("granny", "g", "1", "扣肉"),
+      at("soap", "s", "1", "玫瑰皂"),
+    ];
+    const ids = (row: { offerId: string; id: string }[]) => row.map((one) => one.offerId + one.id);
+    // a phone that remembers nothing (a good's options, 菜包, side by side)
+    expect(ids(homeRow([], goods, demo, none))).toEqual(["b1", "s1", "b2", "b2b", "f1", "g1", "f2"]);
+    // what it may like first: the eggs, said once though they're in a group buy of the farm's too
+    const picks = [{ ...at("farm", "group", "9", "鸡蛋"), why: "again" as const }];
+    expect(ids(homeRow(picks, goods, demo, none))).toEqual(["group9", "b1", "s1", "b2", "b2b", "g1", "f2"]);
+    // on sale now: in 限时特价, not here; so many tiles at most, a good's options counted as one
+    expect(ids(homeRow(picks, goods, demo, new Set(["b:1", "group:9"])))).toEqual(["b2", "b2b", "s1", "f1", "g1", "f2"]);
+    expect(ids(homeRow([], goods, demo, none, 3))).toEqual(["b1", "s1", "b2", "b2b"]);
+    expect(homeRow([], [], demo, none)).toEqual([]);
   });
 });

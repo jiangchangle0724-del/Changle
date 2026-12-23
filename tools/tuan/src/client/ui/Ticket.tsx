@@ -1,7 +1,7 @@
 // 取货票, whole (T78): an order as the slip its shop's page promised (Slip.tsx). Its head in the shop's
 // color; the day on the stub, the time, the place; and under the tear, what's shown at the pickup point:
 // its QR code and its number, its foot cut like a receipt's. The same ticket from the moment it's placed,
-// when it comes out as if printed, until it's in its buyer's hands and stamped 已取货. On 我的 and on home,
+// when it comes out as if printed, until it's in its buyer's hands and stamped 已取货. On 我的 and in the cart (T113),
 // the orders still to come are the same ticket, smaller, each the way to its own (MineTicket).
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -11,6 +11,7 @@ import { mapUrl, whereTo } from "../../engine/place";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
+import { orderGoing } from "../going";
 import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
 import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -173,7 +174,7 @@ export function ThereAndThen({ place, ics }: { /** what a map can be asked for; 
 }
 
 export type Stage = "cancelled" | "going" | "review" | "done";
-export const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
+export const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : orderGoing(card) ? "going" : card.mayReview ? "review" : "done");
 
 /** Where an order stands, in a word, as its buyer would put it. */
 export function standing(card: MineCard): string {
@@ -192,7 +193,7 @@ export const toCome = (cards: readonly MineCard[]): MineCard[] =>
     .filter((card) => stageOf(card) === "going")
     .sort((a, b) => Number(b.arrived) - Number(a.arrived) || (a.slot?.at ?? Infinity) - (b.slot?.at ?? Infinity) || b.createdAt - a.createdAt);
 
-/** An order still to come, on 我的 and on home: the same ticket, one line high, the way to its own page. */
+/** An order still to come, on 我的 and in the cart: the same ticket, one line high, the way to its own page. */
 export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: number }) {
   const what = [card.slot ? span(card.slot) : "", card.place].filter(Boolean).join(" · ");
   return (

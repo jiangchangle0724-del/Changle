@@ -93,6 +93,7 @@ const STRINGS = {
   limit: { zh: "这个网络今天试得太多了，明天再来", en: "Too many tries from this network today. Come back tomorrow." },
 
   // ---------- home ----------
+  homeWish: { zh: "希望这个免费的小平台，能帮你筑梦。", en: "Free, and here to help you build your dream." },
   homeLine: { zh: "点开就能下单，不用注册。", en: "Open a shop and order. No sign-up." },
   homeWhen: { zh: "哪天取？", en: "Which day?" },
   dayAny: { zh: "都行", en: "Any" },
@@ -439,7 +440,8 @@ const STRINGS = {
   meHint: { zh: "订单和收藏都存在这台手机上，不用注册。", en: "Your orders and saved shops are kept on this phone: no account needed." },
   meNone: { zh: "这台手机上还没有订单。", en: "No orders from this phone yet." },
   meGoing: { zh: "进行中的订单", en: "Orders under way" },
-  homeMineAll: { zh: "全部 {n} 单", en: "All {n}" },
+  mineAll: { zh: "全部 {n} 单", en: "All {n}" },
+  goingN: { zh: "，{n} 个进行中", en: ", {n} under way" },
   mePast: { zh: "以前的订单", en: "Earlier orders" },
   mePastAll: { zh: "看全部 {n} 单", en: "See all {n} orders" },
   stateNew: { zh: "待确认", en: "To be confirmed" },
@@ -453,6 +455,7 @@ const STRINGS = {
   meVisitsMade: { zh: "去过的、定做过的", en: "Where you've been, and made for you" },
   meReviews: { zh: "我写的评价", en: "My reviews" },
   meLookFailed: { zh: "订单的最新情况没拿到，点开订单可以看。", en: "Couldn't get where the orders stand: open one to see." },
+  cartsIn: { zh: "还没下单的", en: "Not ordered yet" },
   cartsNone: { zh: "购物车是空的。", en: "The cart is empty." },
   cartsRetry: { zh: "重试", en: "Retry" },
   cartsGone: { zh: "这个团找不到了", en: "This group buy is gone" },

@@ -14,6 +14,7 @@ import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
+import { bookingAhead } from "../going";
 import { getLang, said, slotDayWords, t } from "../i18n";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
@@ -162,7 +163,7 @@ export function WaitHere({ slug, plan, waits }: { slug: string; plan: BookingNow
   );
 }
 
-// ---------- on 我的 and on home ----------
+// ---------- on 我的 and in the cart (a number in a line on home too: it's minutes from its turn) ----------
 
 /** 排队中 (T85): this phone's numbers still waiting, or called, as they last stood; ui/LineWatch.tsx keeps them so. */
 export function MyNumbers() {
@@ -230,14 +231,12 @@ function BookingTicket({ card, now }: { card: BookingCard; now: number }) {
   );
 }
 
-const ahead = (card: BookingCard, now: number): boolean => (card.status === "new" || card.status === "confirmed" || card.status === "here") && card.end > now;
-
 /** This phone's bookings still to come, drawn from what it remembers and then as they stand; nothing where it has none. */
 export function MyBookings() {
   const [cards, setCards] = useState(() => myBookings().map((one) => one.card));
   useEffect(() => {
     const held = myBookings();
-    if (!held.some((one) => ahead(one.card, Date.now()))) return;
+    if (!held.some((one) => bookingAhead(one.card, Date.now()))) return;
     lookBookings(held.map(({ code, tail }) => ({ code, tail }))).then(
       ({ bookings }) => {
         keepBookings(bookings);
@@ -247,7 +246,7 @@ export function MyBookings() {
     );
   }, []);
   const now = Date.now();
-  const coming = cards.filter((card) => ahead(card, now)).sort((a, b) => a.at - b.at);
+  const coming = cards.filter((card) => bookingAhead(card, now)).sort((a, b) => a.at - b.at);
   if (!coming.length) return null;
   return (
     <section class="home-block" aria-labelledby="my-bookings">

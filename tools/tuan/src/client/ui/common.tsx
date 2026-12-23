@@ -15,6 +15,7 @@ import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
+import { underWay } from "../going";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
@@ -291,6 +292,8 @@ export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" 
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   const carts = allCarts().length;
+  // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
+  const going = underWay();
   const tabs = [
     { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
     { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
@@ -307,9 +310,11 @@ function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places
                 {carts}
               </span>
             )}
+            {tab.key === "cart" && !carts && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
           </span>
           <span>{tab.label}</span>
           {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+          {tab.key === "cart" && going > 0 && <span class="hidden-words">{t("goingN", { n: going })}</span>}
         </a>
       ))}
     </nav>

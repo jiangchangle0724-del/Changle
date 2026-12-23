@@ -130,6 +130,7 @@ import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
 import { due, floorNow, floorOf, sampleFloor, type FloorRow } from "../engine/floor";
+import { homeRow } from "../engine/foryou";
 import { bump, networkOf, sha256, used } from "./gate";
 import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
 import { doorOf } from "./mail";
@@ -3801,12 +3802,12 @@ function held(req: Request, url: URL, res: Response): Response {
     .transform(res);
 }
 
-/** The first picture home shows (T61), as its page asks for it: the first of 限时特价 on now with a picture, else (with
- * none on) the first of its goods with one; their small squares. (A phone that remembers what it likes may put 为你推荐
- * first: then this one is a small square asked for early, no more.) */
+/** The first picture home shows (T61), as its page asks for it: 为你推荐's first tile with one, as a phone that remembers
+ * nothing has it (T113, src/engine/foryou.ts homeRow); a small square. (A phone that remembers what it likes may have
+ * another there: then this one is asked for early, no more.) */
 function homeFirst(data: HomePage, now: number): string | null {
-  const on = data.sales.filter((good) => good.sale && good.sale.from <= now && now < good.sale.until);
-  const good = on.length ? on.find((one) => one.photo) : data.goods.find((one) => one.photo);
+  const apart = new Set(data.sales.filter((good) => good.sale && good.sale.from <= now && now < good.sale.until).map((good) => `${good.offerId}:${good.id}`));
+  const good = homeRow([], data.goods, new Set(data.shops.filter((shop) => shop.demo).map((shop) => shop.slug)), apart).find((one) => one.photo);
   return good?.photo && PHOTO_RE.test(good.photo) ? `${BASE}/img/${good.photo}/s` : null;
 }
 

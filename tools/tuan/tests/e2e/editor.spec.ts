@@ -1381,15 +1381,32 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   await expect(buyer.locator(".coupon-take")).toHaveText("领取");
 });
 
-test("为你推荐 on home: from this phone's orders and the shops it kept, goods it may like, each saying why", async ({ browser, request }) => {
+test("为你推荐, first on home: goods of the shops here for everybody; from this phone's orders and the shops it kept, what it may like first, each saying why", async ({ browser, request }) => {
   const at = await start(request);
   const { slug, name } = await shopOnly(request);
-  await storeOf(request, slug);
+  const id = await storeOf(request, slug);
+  // (its goods with a picture: only those stand on home for a phone that remembers nothing)
+  const jpeg = { name: "rice.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
+  const picture = ((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers: as(SESSION.leader), multipart: { large: jpeg, small: jpeg } })).json()) as { id: string }).id;
+  const { offer, points, rules, items } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
+  const pictured = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), title: offer.title, points, rules, items: items.map((item) => ({ ...item, photo: picture })), open: true } });
+  expect(pictured.ok(), await pictured.text()).toBe(true);
   const buyer = await phone(browser);
-  // a phone that remembers nothing: no row
+  // a phone that remembers nothing: goods of the shops here, over the kinds and the days (T113), with no why
   await buyer.goto("/tuan/");
-  await expect(buyer.locator(".home-title").first()).toBeVisible();
-  await expect(buyer.locator("#home-for-you")).toHaveCount(0);
+  await expect(buyer.locator(".home-title").first()).toHaveText("为你推荐");
+  const row = buyer.locator("section[aria-labelledby='home-for-you']");
+  await expect(row.locator(".good-shop", { hasText: name }).first()).toBeVisible();
+  await expect(row.locator(".good-shop").filter({ hasText: " · " })).toHaveCount(0);
+  expect((await buyer.locator(".home-pick").boundingBox())!.y).toBeGreaterThan((await row.boundingBox())!.y + 200);
+  // (where to pick it up, picked under it, leaves it as it is)
+  const was = await row.locator(".good-name").allTextContents();
+  await buyer.getByRole("button", { name: "任何区域" }).click();
+  await buyer.getByRole("dialog").locator(".row-btn").nth(1).click();
+  await expect(buyer.getByRole("dialog")).toHaveCount(0);
+  await expect(buyer.getByRole("button", { name: "任何区域" })).toHaveCount(0);
+  expect(await row.locator(".good-name").allTextContents()).toEqual(was);
+  await buyer.evaluate(() => localStorage.removeItem("tuan.pickup"));
   // an order from this phone (as the order page remembers it), and a shop kept with its heart
   const placed = (await order(request, at.id, { name: "王小美", phone: "604 555 0131" }, [["五常大米 10kg", 1000]])).order;
   await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code: placed.code, tail: "0131", offerId: at.id, title: "本周大米团", shop: "大米团（测试）", at: Date.now() });

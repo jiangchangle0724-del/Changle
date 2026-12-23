@@ -283,6 +283,16 @@ h1[tabindex="-1"]:focus {
 .home-hero-away {
   padding: 0;
 }
+/* 温村好物's own line, right under its name (T113) */
+.home-hero .home-wish {
+  margin-top: calc(var(--space-3) * -1);
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.home-hero .home-wish + h1:not(.hidden-words) {
+  margin-top: var(--space-4);
+}
 .hint {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -1178,7 +1188,8 @@ a.shop-name {
 /* the mark's sun coming up over its water behind the words, once, as the page opens */
 .home-sun {
   position: absolute;
-  top: calc(var(--space-12) * -1);
+  /* (under the end of the one line over the title, T113) */
+  top: calc(var(--space-6) * -1);
   right: calc(var(--side) * -1);
   z-index: -1;
   width: 13rem;
@@ -1217,6 +1228,8 @@ a.shop-name {
   background: var(--color-bg);
 }
 .home-pick {
+  /* (a kind picked from further down comes back up to here, under the search) */
+  scroll-margin-top: calc(var(--page-top) + var(--tap-crowded) + var(--space-4) + var(--space-3));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -1392,14 +1405,17 @@ a.shop-name {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-/* 为你推荐 comes after home has drawn (it's asked then): it fades up into place */
-.for-you {
-  animation: fill-in var(--dur-enter) var(--ease-out) both;
+/* 为你推荐, first on home (T113): while it's on its way its tiles' place is kept, so nothing under it moves */
+.good-ghost {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-12);
 }
-@media (prefers-reduced-motion: reduce) {
-  .for-you {
-    animation: none;
-  }
+.ghost-pic {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-field);
 }
 /* a title with something beside it: 限时特价 and the next to end, counting down */
 .home-head {
@@ -5278,6 +5294,24 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   line-height: var(--space-4);
   text-align: center;
 }
+/* (nothing in the cart, and something under way in it) */
+.tabbar-dot {
+  position: absolute;
+  top: -1px;
+  left: calc(100% - var(--space-1));
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-paper);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+}
+.cart-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
 /* 我的 and the carts (Me.tsx): a title, then cards like the home's, each a way in */
 .me-head {
   display: flex;
@@ -7100,6 +7134,14 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-2);
 }
 /* a tile's word under its price: cheaper than when it was kept */
+/* (为你推荐: what's off it sits on its picture, so the row stays as low as its words) */
+.goods-picks .good-note {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  background: var(--stop);
+  color: var(--color-on-danger);
+}
 .good-note {
   align-self: flex-start;
 }
@@ -15740,12 +15782,22 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
       animation-range: 4rem 11rem;
     }
   }
+  /* (its one line stays, under the name: --wish high, pulled up to it; the search is in the header, over it) */
   .page-room > .home-hero-away {
+    --wish: 1.5rem;
+    height: var(--wish);
     min-height: 0;
+    margin-top: calc(var(--space-6) * -1);
     padding: 0;
   }
   .page-room > .home-hero-away + .finder {
-    margin-top: calc((var(--head) + var(--space-8) * 2) * -1 + (var(--head) - var(--tap-crowded)) / 2);
+    --wish: 1.5rem;
+    margin-top: calc((var(--head) + var(--space-8) * 2 - var(--space-6) + var(--wish)) * -1 + (var(--head) - var(--tap-crowded)) / 2);
+    margin-bottom: calc(var(--wish) + var(--space-3));
+  }
+  .page-room > .home-hero .home-wish {
+    margin-top: 0;
+    font-size: var(--text-md);
   }
   .page-room > .finder .search {
     background: var(--color-paper);
@@ -15762,6 +15814,7 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     box-shadow: var(--shadow-float);
   }
   .page-room > .home-pick {
+    scroll-margin-top: calc(var(--head) + var(--space-3));
     flex-flow: row wrap;
     align-items: flex-end;
     gap: var(--space-6) var(--space-12);

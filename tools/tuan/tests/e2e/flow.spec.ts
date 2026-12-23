@@ -284,11 +284,15 @@ test("pick counted goods and something by weight, check out for pickup, and have
   expect(mine.orders[0]).toMatchObject({ code, seq: 1, name: "小林", phone: "6045550188", wechat: "xiaolin_88", how: "pickup", note: "鸡蛋请放上面", goods: 12849, fee: 0, status: "new" });
   expect(mine.orders[0].lines.map((line) => [line.name, line.qty])).toEqual([["五常大米 10kg", 2000], ["土鸡蛋 30 枚", 2000], ["手切羊肉片", 1500]]);
 
-  // the group buy's page lists who's in, with an empty cart again; home lists this phone's orders
+  // the group buy's page lists who's in, with an empty cart again; the cart's page has this phone's orders (T113), and its tab says so
   await page.getByRole("link", { name: "回到这个团" }).click();
   await expect(page.locator(".roster li")).toHaveText([/1\s*小林\s*5 件/]);
   await expect(dock(page)).toHaveCount(0);
   await page.goto("/tuan/");
+  await expect(page.locator(".home-title").first()).toBeVisible();
+  await expect(page.locator(".mine-ticket")).toHaveCount(0);
+  await expect(page.locator(".tabbar .tabbar-dot")).toBeVisible();
+  await page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，1 个进行中$/ }).click();
   await expect(page.locator(".mine-ticket")).toHaveCount(1);
   await expect(page.locator(".mine-ticket")).toContainText(code);
   await expect(page.locator(".mine-ticket")).toContainText("大学区");
@@ -398,7 +402,6 @@ test("change an order, open it from another phone with the last four digits, can
   await expect(other.locator(".sums-total")).toHaveText("合计$84.80");
   // …and by its code from home, typed loosely
   await other.goto("/tuan/");
-  await expect(other.locator(".mine-ticket")).toHaveCount(1);
   // (the lookup is a link until it's wanted, and then the field is ready to type in)
   await other.getByRole("button", { name: "用订单号查单" }).click();
   await expect(other.locator('input[name="code"]')).toBeFocused();
