@@ -786,8 +786,8 @@ export class Table {
         if (far < STEADY || now - g.at > 3200) g.ready = true;
         if (g.ready && far > STEADY && now - g.at > 450) {
           const room = holds(how.up, mouth, wide, how.over);
-          // (and to the last drop, once it could hold none)
-          if (g.level - room > (room > 0 ? 0.008 : 0)) out = clamp((g.level - room) * 6, 0.3, 1);
+          // (and to the last drop, once it could hold none: that comes no slower than this)
+          if (g.level - room > (room > 0 ? 0.008 : 0)) out = clamp((g.level - room) * 7, 0.42, 1);
           g.done = Math.min(1, g.done + (out * SWIG * dt) / Math.max(0.01, g.from - g.to));
           if (out || far > TIPPED) g.tipped = now;
         }
@@ -813,7 +813,8 @@ export class Table {
     L.was = this.was;
     L.drinking = !g || this.sweetsAt ? null : g.done >= 1 ? "done" : now - g.tipped < 700 ? "tip" : g.hold || g.auto || g.done > 0.004 ? "hold" : "wait";
     L.left = g ? sipsLeft(1 - g.done, 1, sipsOf(g.from - g.to)) : 0;
-    return woken || swings > 0.03 || L.out > 0.01 || L.stir > 0.02;
+    // (with reduced motion nothing is drawn in between: there every bit of a turn counts)
+    return woken || swings > (this.still ? 0.002 : 0.03) || L.out > 0.01 || L.stir > 0.02;
   }
 
   private sipNow(now: number, dt: number) {
