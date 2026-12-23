@@ -24,7 +24,8 @@
   - `Ledgers.tsx`：账本列表（登录着是我的账本，加上这部手机上还没放进账号的；别的账号的不显示）。最上面是所有账本加起来你该收、该给多少（`Together`，算在 `glance.ts` 的 `overall`，不同货币不加在一起）；朋友发来的邀请在账本前面。登录没登录都是「开一个账本」；没登录又没有账本时，旁边有「登录找回账本」；没登录、记了 3 笔以后，账本下面有一行「登录一下，换了手机账本也在」。账本删掉以后回到这里，由它说一句「账本删掉了」
   - `Start.tsx`：「开一个账本」的弹层。账本名（小世界跟着名字变，点小世界能换）；「有谁」是一个框，你已经在里面，打一个名字就多一张脸，逗号、顿号、换行隔开的一次全加上；下面是你别的账本里的人，点一下就进来，「和上次一样」一次加上回那一桌。你的名字网站知道就不问，点自己的脸能改。
   - `familiar.ts`、`Known.tsx`：你别的账本里的人（只看这部手机上的账本，按在几个账本里排），开账本、记一笔的「加人」、成员弹层都用；`namesIn` 把一次打的几个名字分开（中文短名字之间的空格也算隔开，Mary Ann 是一个人）
-  - `MoveIn.tsx`、`movein.ts`：从 Splitwise 搬过来（2026-12-23）。`movein.ts` 读它导出的 CSV、还原每一笔（不碰画面和网络，`tests/split-movein.test.ts` 用 3,000 个随机群组对过，一分不差），`MoveIn.tsx` 是弹层，入口在开账本弹层的最后一行
+  - `currencies.ts`、`CurrencyPills.tsx`：能用哪些货币（2026-12-23）。网站的 11 种（`tools/money.ts`），加上 25 种出门常用的（墨西哥比索、泰铢、越南盾…）。`currencies.ts` 只有代码、符号、小数，服务器也读它；名字和「手机在哪个时区就先给哪种」在 `words.ts`（`CURRENCY_NAMES`、`CURRENCY_PLACES`），汇率在房间服务器的 `KEEP`（`site/worker/index.ts`）：加一种要四处一起加，`split-smart` 测试看着
+  - `MoveIn.tsx`、`splitwise.ts`：从 Splitwise 搬过来（2026-12-23）。`splitwise.ts` 读它导出的 CSV、还原每一笔（不碰画面和网络，`tests/split-movein.test.ts` 用 3,000 个随机群组对过，一分不差），`MoveIn.tsx` 是弹层，入口在开账本弹层的最后一行
   - `World.tsx`、`worlds.ts`、`worldname.ts`、`worldart.ts`：小世界（2026-12-21）。16 个（圣诞是 12-22 加的），Blender 画的（做法和源文件在 `tools/split/worlds/`，有自己的 README）；账本叫什么就是哪个（词在 `words.ts` 的 `WORLD_SAYS`），自己换过的记在账本里（`world`）
   - `TurningWorld.tsx`：能用手指转的小世界（2026-12-22）。每个世界一张 48 面的大图（`worlds/<名字>-turn.avif`，300 到 500 KB），页面静下来才下载，省流量或网慢时等手指碰了才下载，下不到就是原来那张静的
   - `Seats.tsx`：一桌人。每个人一张脸，脸下面是 TA 该收该给多少；点脸看 TA 的每一笔。`Sharing.tsx`：记一笔里谁付的、分给谁，直接点脸
@@ -47,6 +48,7 @@
   - `graph.ts`：结清关系图（2026-12-02）的排法（`graphOf`）：谁在左边谁在右边、各在第几行、每条线怎么弯、金额放在线上哪里；`SettleView.tsx` 的 `SettleGraph` 照它用 SVG 画出来。两笔到八笔转账才有图（`GRAPH.most`）。
   - `SwipeRow.tsx`、`swipe.ts`：账目左滑（2026-12-12，触摸升级第 3 块，卡 T2 自己做的）。`ExpenseList` 里每一行（能点开的才有：锁上的账本、查看链接、改动记录里没有）包一层：手指横着拖，行跟着走，后面是「再记一笔」和「删除」两个按钮（`clip-path` 露出多少给多少）；松手甩过去或者过了一半就开，不然关（`swipe.ts` 的 `restAt`，用 `gesture.ts` 的 `leaves`）；再怎么甩也不会自己删。拖过的不算点；点开着的行是关上；一次只开一行，滚动、按别处、Esc、列表变了都关；从屏幕左边 24 像素以内开始的不算。行在横着走的时候把页面按住（原生的 `touchmove` 挡掉），这样浏览器不会把这一甩当成它的，否则下一下点（关这一行的那一下）会被 Chrome 吞掉（测出来的）。第一次在一部手机上看到能滑的列表，最上面一行往旁边滑一点再回来（`changle.split.swipeHint`，少动的时候不滑）。「删除」和记一笔里的删一样记 `out`，出「已删除」和「撤销」；「再记一笔」打开记一笔，照这一笔填好，日子是今天，没有照片（`draft.ts` 的 `draftLike`）；记一笔改一笔的时候右上角也有「再记一笔」。
   - `keys.ts`：键盘上的回车（2026-12-12，触摸升级第 6 块，卡 T5，WorkBuddy 写的）。`enterGoesTo` 跳到下一个框，`doneLeaves` 收起键盘；打中文选字的时候（`isComposing`、229）都不动。用在：开账本的账本名 → 你的名字 → 还有谁；详情的备注和三行（最后一行是「完成」）；小费、税；催一下的电话 → 邮箱（邮箱「完成」只收键盘，不发）；几张小票的金额；记一笔里付款人和分摊的金额。`tests/split-keys.test.ts`。
+  - `table.ts`、`tables.ts`、`FromTable.tsx`：从约时间的票上过来「算账」（2026-12-23，约时间的对话做的）。`table.ts` 是两边共用的约定（约时间的页面直接引用这个文件）：票把一桌人交过来（`handTable`、`tableHere`），或者说「打开这个账本，我是谁，直接看结清」（`handSeat`、`seatHere`），都放在标签页的 `sessionStorage` 里，拿一次就没了，不进网址；票也从手机上读账本（`heldHere`，存的名字 `HELD` 在这里，`store.ts` 引用它）。`FromTable.tsx` 是交过来以后的记一笔。`tables.ts` 是记好以后告诉约时间的服务器是哪个账本
   - `turns.ts`：翻页（2026-12-12，触摸升级第 5 块）。两清自己走的几步用浏览器的 View Transitions 翻过去：开一个账本、从列表点开一个账本，旧页往左让、新页从右边进来（`next`）；标题栏的返回反过来（`back`）；记一笔从下面上来（`up`），关掉、记好、删掉都往下回去（`down`）。标题栏不动，标题原地换。`html` 上的 `data-split-turn` 告诉 `split.css` 往哪翻。等路由换完的（返回、跳到账本）用 `later`，`SplitApp.tsx` 的 `arrive()` 说新页到了，最多等 0.6 秒。没有这个功能的浏览器、少动的时候、页面在后台，直接换，不翻。手机自己的返回（按键、iPhone 从边上划）不翻，它有自己的动画。`LedgerPage.tsx` 的 `ViewTabs`：账目和结清下面那条线滑到点的那个，进来的那一页从那一边进来（`is-from-start`、`is-from-end`）。`Ledgers.tsx` 点卡片：带修饰键或者不是左键的照浏览器自己的（新标签页），别的翻页。翻页的时候浏览器把每一下点按都给了整个页面（Chromium 里 `::view-transition { pointer-events: none }` 也不管用，试过），所以手指一按下就让翻页立刻结束（`interrupt`，`skipTransition()`）；往下回去的那一下，等翻完再按手指底下的那个按钮（记好了以后马上再点记一笔就是这样）；往右、往上翻的时候按下只结束翻页，不按东西。
   - 弹层跟手 2026-12-22 搬成了全站的：`src/ui/sheetdrag.ts`、`gesture.ts`、`move.ts`（两清里的 `gesture.ts`、`move.ts` 只是转过去），共用弹层自己接上，`SplitApp.tsx` 不用再管；类名是 `sheet-held`、`sheet-calm`、`sheet-flung`。下面写的是原来的做法。
   - `sheetdrag.ts`：弹层跟手（2026-12-12，触摸升级第 1 块）。两清开着的时候（`SplitApp.tsx` 里 `holdSheets()`），从外面接管每一个 `dialog.ui-sheet`（共用组件不改）：按住把手、或者在没往下滚的弹层上任何地方往下拖，弹层跟着手指走，后面的页面跟着变亮（给 `::backdrop` 的透明度做一个暂停的动画，手动拨；不支持的浏览器不变亮，甩走时用组件自己的淡出）；往上拉只给一点（最多 24 像素，下面用弹层的颜色补上）；松手甩下去或者快到底就走（`leaves`），用把手的 click 走组件自己的关法（返回记录、焦点照旧），不然弹回来（`settle`，接着手指的速度）；弹回途中再按住就停在手里。鼠标和笔只能拖把手。点把手照旧是关。样式在 `split.css`（`split-sheet-held`、`split-sheet-calm`、`split-sheet-flung`：拖着的时候组件的进场和出场动画不压住手指；弹回来以后进场动画不重播，关的时候出场动画照放）。
@@ -384,6 +386,8 @@
   - 过期：这部手机做图时记下时间和当时的转账（谁给谁多少，不管转没转），存在手机上（`changle.split.v2` 里的 `pictures`，账本从手机上移除时一起没了）。转账变了（又记了一笔、改了金额、删了一笔），结清页最上面大声说「结清图过期了」，下面小字「今天 10:12 做的那张，之后记的账改了谁给谁多少。再发一张。」。标了已转不算过期：图上要转的钱还是对的。再做一张就不说了。只有做图的那部手机会说：别的手机不知道群里发过图。
   - 方案的分工里分享图归 Codex。这一步要拿主意（图长什么样、微信里怎么发），自己做了。
 - 2026-12-21～22 这一轮定的（Steve：用最新的模型完整扫描，大升级，「我希望这是你见过世面的最惊艳的产品」；做什么由这个对话定）：
+  - 出门常用的 25 种货币（2026-12-23，我定的）：去墨西哥、泰国、越南以前没有当地的钱可选。选货币时先给账本自己的、这个账本用过的、手机所在地的，再是原来的 11 种，别的收在「更多」后面。右上角地方小，用短名（比索、马币、里拉）。没人写零头的（越南盾、印尼盾、冰岛克朗、福林、科朗）不带小数。一句话里只认说得清是哪国的：光说「比索」「克朗」不猜；代码同时是单词的（TRY、MAD、PEN、MOP）不认。汇率工具还是 11 种，那是别的聊天的。
+  - 文件名别只差大小写（`currencies.ts` 和 `Currencies.tsx`）：Cloudflare 打包服务器时会认错，整个服务器发不出去。本机的 `wrangler dev` 会说出来。
   - 从 Splitwise 搬过来（2026-12-23，我定的：身边人用得最多的就是它，免费版一天只能记几笔，想换又舍不得旧账）：
     - 它导出的表（电脑上 splitwise.com，群组右上角齿轮，Export as spreadsheet）每人一列，写的是「付的减去该付的」。谁付的、各人该付多少从这些数倒推：负的是该付的，正的付了钱，自己那份是总额减去别人的。几个人一起付的，表里看不出各付多少，先按平分倒推，对不上就算付得最多的那位多付了自己那份；不管哪种，每个人差多少都和那边一样。
     - 平分的还写成平分：差的那一分轮到谁，挑一个和它一样的 `rot`；挑不出来才写成按金额。
@@ -394,6 +398,11 @@
   - 一行里单独一个名字（2026-12-23，我定的，`sentence.ts` 的 `beside`）：「我」单独站着（打车 24 我、打车 我 24）就是自己付的；别人的名字要挨着金额（晚饭 186 小王、小王 186 晚饭、dinner 60 by Amy）才算他付的，隔着别的字不算（小王 生日蛋糕 58 可能是他的蛋糕），前面是给、帮、和、to、with 的也不算。几行一起时名字在哪都算，和原来一样。「小王请」后面没有字了也是他付的（小王请假不是）。
   - 小世界的名字，服务器和旧页面不认识也收（2026-12-23，`worlds.ts` 的 `isWorldName`）：网页比两清的服务器早上线几分钟，那几分钟里手动挑新的小世界，服务器回 400，这一笔和后面的都停在手机上（下次打开自己发上去）。现在只查样子（2 到 16 个小写字母），没有这张图的地方显示账本名字要的那个，改动记录写「小世界换成了新的」。
   - 数走到哪一步（2026-12-23，`lib/track.ts`，后台「数据」里两清那一行）：开了账本（这部手机第一本是 `start`，再开是 `again`）、朋友的手机第一次进来（`open`）、说了自己是谁（`fill`）、最后一笔转完（`set`）、发出去（`share`）。只有次数，不带账本、名字、手机。`split_check.ts count` 看着发出去的每个字。
+  - 算账从约时间的票上来（2026-12-23，约时间的对话定的，Steve 点头做「吃完了算账」）：聚会时间一到，票上的「算账」一点，直接是记一笔，那天来的人都在里面（用他们在约时间里的号，所以票认得账本里谁是谁），名字和日子也是那次聚会的，打个金额就行。
+    - 记好第一笔账本才开始（`syncing.ts` 的 `readyLedger`、`begins`）：没记就关掉、按后退，手机上和服务器上什么都不留。先拍小票的话，账本跟着照片开始；没记就关掉，照片和账本一起删（`undoLedger`）。
+    - 记好了就回到票上，票下面打印出一张小票。没信号（等 5 秒）就停在账本自己的页面，有信号了再告诉票；票上已经有别人开的账本，也停在自己的页面，说一声。
+    - 账本的钥匙只交给约时间的服务器，它只告诉账本里的人。朋友从自己的票上点进来：不问「你是哪一位」，来付钱的直接是结清。
+    - 数的时候和别的一样：记好第一笔是 `start`（或 `again`），朋友从票上第一次进来是 `open` 和 `fill`。
   - 每月的账该记了（2026-12-22，我定的，`smart.ts` 的 `monthlyDue`）：合租的房租、网费、水电，到了那天，账目最上面出一行「「12月房租」又该记了 · 上次 11月1日，$1,800.00」，点「记上」进记一笔，谁付、怎么分、多少钱都和上次一样，日子是该记的那天（晚几天记也算 1 号的，下个月不会往后漂），看一眼再记好了。✕ 是这个月不用，下个月再问（只记在这部手机上）。
     - 不用设置：名字一看就是每月的（房租、网费、水电、rent、hydro、Netflix，`words.ts` 的 `MONTHLY_SAYS`），记过一次就认；别的名字要隔一个月来过两次、中间没有同名的才认（每周的超市不算）。隔两个月来一次的（BC Hydro）就两个月问一次。过了三周还没记就不问了，多半是不付了。
     - 「11月房租」「12月房租」是同一笔，记的时候月份换成这个月的（`renewed`）。
@@ -1063,5 +1072,7 @@
 - 2026-12-23 圣诞小世界，时节的名字排最前（这一个 PR）：`tools/split/worlds/worlds.py` 的 `christmas()`（也多了 `present`、`fir`、`star`、`cane` 几样能再用的），三张静图、48 面、链接预览图；`season.ts`。`export.py` 能只出一个世界。`tests/split-worlds.test.ts` 多查九个日子各先出什么。
 - 2026-12-23 每月的账该记了（这一个 PR）：`smart.ts`（`monthlyDue`、`monthOn`、`renewed`）、`LedgerPage.tsx`（`useMonthly`、`MonthlyNudge`）、`words.ts`（`MONTHLY_SAYS`、`MONTHS_SAID`）。测试：`tests/split-smart.test.ts` 一节（到日子、三周、两半房租算一次、每周的不算、两个月一次、名字带月份）；`split_check.ts monthly`（新的，中文 390、英文 320，记上、下一笔、不用、刷新以后还不出）。
 - 2026-12-23 数走到哪一步（这一个 PR）：`Start.tsx`、`LedgerPage.tsx`、`Join.tsx`、`SettleView.tsx` 各一句 `track`，后台的名字在 `AdminEvents.tsx`。测试：`split_check.ts count`（两部手机，每一步数一次，再点链接、刷新都不多数）。
+- 2026-12-23 从约时间的票上算账（约时间的对话）：`table.ts`、`tables.ts`、`FromTable.tsx` 是新的；`syncing.ts`（`readyLedger`、`undoLedger`、`sentAll`，`joinLedger` 多一个「我是谁」）、`AddExpense.tsx`（`title`）、`LedgerPage.tsx`、`SplitApp.tsx` 各接了几行。测试：`site/tests/split-table.test.ts`（49 条，CI 里跑），`split_check.ts table`（中英文各走一遍，没信号、票上已有账本、先拍小票）。
 - 2026-12-23 一句话里名字挨着金额就是谁付的，新的小世界不再等服务器（这一个 PR）：`sentence.ts`、`words.ts`（`notTheirs`、`meAlone`、`meAtAnEnd`、`paidAtEnd`）、`worlds.ts`、`changes.ts`、`history.ts`；真手指安卓的脚本最后一步不再自己停（`android.mjs`）。测试：`split-sentence`、`split-changes`，`split_check.ts say` 多两条。12-23 安卓真机系统（9614a4581）从头到尾都对。
-- 2026-12-23 从 Splitwise 搬过来（这一个 PR）：`movein.ts`、`MoveIn.tsx`、`Start.tsx`（最后一行入口）、`syncing.ts`（`openLedger` 一次带上所有的笔）、`words.ts`（`moveIn…`、`MOVED_FROM`）、`split.css`、`/split` 的网页说明（去掉「拍小票自动填金额」：那是会员的）。测试：`split-movein`（3,000 个随机群组搬前搬后一分不差），`split_check.ts movein` 22 条（中英文走一遍，600 笔一次搬）。
+- 2026-12-23 从 Splitwise 搬过来（PR #2231）：`splitwise.ts`、`MoveIn.tsx`、`Start.tsx`（最后一行入口）、`syncing.ts`（`openLedger` 一次带上所有的笔）、`words.ts`（`moveIn…`、`MOVED_FROM`）、`split.css`、`/split` 的网页说明（去掉「拍小票自动填金额」：那是会员的）。测试：`split-movein`（3,000 个随机群组搬前搬后一分不差），`split_check.ts movein` 22 条（中英文走一遍，600 笔一次搬）。
+- 2026-12-23 出门常用的货币（这一个 PR）：`currencies.ts`、`CurrencyPills.tsx`、`words.ts`、`format.ts`（`currencyShort`）、`Start.tsx`、`AddExpense.tsx`、`sentence.ts`、`rates.ts`、`draft.ts`，服务器 `ledger.ts`、`read.ts`，房间服务器的 `KEEP`。iPhone 真手指换到带显卡的 Mac（Intel 的那台画一页要几分钟，12-23 跑到 49 分钟断了；还要用就贴 `ios-split-intel`），先走朋友那一条。测试：`split_check.ts trips` 21 条（坎昆的手机、泰铢的账本、越南盾的一句话）。

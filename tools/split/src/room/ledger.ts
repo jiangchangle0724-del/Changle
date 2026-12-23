@@ -28,7 +28,7 @@
 import { accept, parseSent, type Sent, type Took } from "../../../../site/src/split/changes";
 import { MAX_MEMBERS, type Ledger, type Member } from "../../../../site/src/split/core";
 import { NAME_MAX, startLedger, tidy } from "../../../../site/src/split/ops";
-import { CURRENCY_BY_CODE } from "../../../../site/src/tools/money";
+import { isKnown } from "../../../../site/src/split/currencies";
 
 /** Changes one request may carry. */
 export const MAX_BATCH = 500;
@@ -133,7 +133,7 @@ const fail = (error: ErrorCode): Fail => ({ ok: false, error });
 /** The ledger a phone asks to have made, or null when it isn't one: one to thirty people with names of their own (someone can start one alone and send the link: the others come in by themselves), a currency the site knows. */
 function newLedger(x: { id: unknown; name: unknown; currency: unknown; members: unknown }): Ledger | null {
   if (typeof x.id !== "string" || !ID_RE.test(x.id) || typeof x.name !== "string" || x.name.length > TEXT_MOST) return null;
-  if (typeof x.currency !== "string" || !Object.hasOwn(CURRENCY_BY_CODE, x.currency)) return null;
+  if (!isKnown(x.currency)) return null;
   if (!Array.isArray(x.members) || x.members.length < 1 || x.members.length > MAX_MEMBERS) return null;
   const members: Member[] = [];
   for (const m of x.members as unknown[]) {

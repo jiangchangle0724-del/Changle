@@ -2,7 +2,7 @@
  * 从 Splitwise 搬过来, from the sheet that starts a ledger: how to get the file out of there, then the ledger it
  * becomes, before anything is kept: its name with its little world, and everyone's face with what they stand at (the
  * same as there), so it can be seen to be right. One tap says which of them you are, one more moves it in, and its
- * page comes up with the invitation open, for everybody else. What the file says is worked out in movein.ts.
+ * page comes up with the invitation open, for everybody else. What the file says is worked out in splitwise.ts.
  */
 import { Check, CircleAlert, FileUp } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -18,7 +18,7 @@ import { Sheet } from "../ui/Sheet";
 import { balances, expensesOf, MAX_MEMBERS, spent, transfersOf } from "./core";
 import { brief, currencyName, money } from "./format";
 import { justStarted } from "./invites";
-import { abroad, LINES_MOST, movedLedger, readSplitwise, textOf, type MovedIn } from "./movein";
+import { abroad, LINES_MOST, movedLedger, readSplitwise, textOf, type MovedIn } from "./splitwise";
 import { LEDGER_NAME_MAX, tidy } from "./ops";
 import { Face, TodaysRates } from "./parts";
 import { toneOf } from "./People";

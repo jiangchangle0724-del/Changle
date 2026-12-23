@@ -45,6 +45,7 @@ export function NetFrame({
   dock = true,
   follow = true,
   tv = false,
+  parting,
 }: {
   title?: T;
   center?: ReactNode;
@@ -58,6 +59,8 @@ export function NetFrame({
   follow?: boolean;
   /** the lobby: 投到电视 has a button of its own beside the people (Steve 2026-11-18) */
   tv?: boolean;
+  /** the host on the way out of a game: what it still has for them to do first, given a way to close the sheet it is in (最佳称号: the group photo) */
+  parting?: (close: () => void) => ReactNode;
 }) {
   const { room, me, act, isHost, screen: bigScreen } = useRoom();
   const { ui, lang, setLang } = useStore();
@@ -168,7 +171,7 @@ export function NetFrame({
       <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
       {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}
       {/* in a game, back means "back to the lobby" (for the host); in the lobby it means leaving */}
-      {gid ? <GameExitSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} /> : <LeaveSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} />}
+      {gid ? <GameExitSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave}>{parting?.(() => setLeaveOpen(false))}</GameExitSheet> : <LeaveSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} />}
     </FrameCtx.Provider>
   );
 }

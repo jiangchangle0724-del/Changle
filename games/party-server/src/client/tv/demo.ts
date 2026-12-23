@@ -1,6 +1,7 @@
 // The lobby's own show: while people scan, the coach does each song's best-known moves in its costume,
 // under its lights, and every so often points at the ticket. What's been asked for on the phones comes
 // first. Plain sums on a clock, so the picture and the lobby's music (screen.ts) keep the same beat.
+import type { Then } from "../coach/flow";
 import type { Doing } from "../coach/moves";
 import { signatureOf } from "../../shared/signature";
 
@@ -31,11 +32,19 @@ export interface Demo {
   doing: Doing;
   p: number;
   beat: number;
+  /** what the next beat brings, if it's something else */
+  then: Then | null;
 }
 
 /** What the coach is doing `ms` into the lobby. */
 export function demoAt(ms: number, order: readonly string[]): Demo {
   const beat = Math.max(0, ms / LOBBY_BEAT_MS);
+  const next = Math.floor(beat) + 1;
+  const { doing, p } = onBeat(next, order);
+  return { ...onBeat(beat, order), then: { doing, p, in: next - beat } };
+}
+
+function onBeat(beat: number, order: readonly string[]): Omit<Demo, "then"> {
   const round = INVITE + SONGS_BETWEEN * EACH;
   const n = Math.floor(beat / round);
   const b = beat - n * round;

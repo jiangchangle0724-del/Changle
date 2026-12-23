@@ -29,7 +29,7 @@ import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
-import { STATUES } from "../src/party/freeze/club/statue";
+import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
 import { bestShots, holdAwards } from "../src/party/freeze/shots";
 import { bodiesOf, outlineJudge, torsoIn, type Look } from "../src/party/freeze/camjudge";
 import { makeSteady } from "../src/party/freeze/steady";
@@ -3182,6 +3182,84 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const table = (config: Record<string, unknown> = {}) => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "superlatives" });
+    t.g("p0", "config", config);
+    const see = (pid = "p0") => t.view<V<"superlatives">>(pid);
+    const cups = () => Object.values(see().awards).flat().length;
+    const vote = (...who: string[]) => who.forEach((pid) => t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot }));
+    const all = ["p0", "p1", "p2", "p3"];
+    const award = () => (vote(...all), t.g("p0", "open"), t.g("p0", "toast"));
+    return { ...t, see, cups, vote, all, award };
+  };
+  let t = table();
+  ok(nothing(t.g("p0", "photo")), "nothing to photograph at the setup");
+  t.g("p0", "start");
+  t.vote("p1");
+  ok(nothing(t.g("p0", "photo")) && t.see().phase === "vote", "nor before anybody has an award");
+  t.g("p0", "next");
+  t.vote("p0", "p2", "p3");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  const first = t.see().title.zh;
+  ok(nothing(t.g("p1", "photo")) && t.see().phase === "reveal", "only the host calls it");
+  // between two awards
+  let drunk = t.pens().length;
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.see("p3").awards.p2?.[0].zh === first && t.cups() === 1, "after the first award: the photograph, one of one");
+  ok(t.see("p3").nods.p2 === 3 && t.see().stampAt === clock + 15_000 && t.pens().length === drunk, "with everything the last titles are worked out from, and the toast still to come");
+  ok(nothing(t.g("p0", "photo")), "once");
+  t.advance(15_100);
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "the toast lands on it");
+  // on from there, and again in the middle of a vote: the title nobody has won goes
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "vote" && t.see().round === 2 && t.see().total === 6, "five more after it");
+  const dropped = t.see().title.zh;
+  t.vote("p1", "p3");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.cups() === 1, "two votes in: that award is nobody's");
+  t.advance(50_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 1, "and the ballot's clock running out changes nothing");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().round === 2 && t.see().title.zh !== dropped, "the next one is another title, with its number");
+  // everybody has voted, the card is still in its envelope: theirs all the same
+  t.vote(...t.all);
+  ok(t.see().phase === "open", "the envelope");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 2 && t.see().total === 2 && t.see().awards.p2?.length === 2 && t.see().nods.p2 === 6 && t.see().hits.p1 === 2, "opened for the photograph, its votes counted");
+  t.advance(17_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 2, "and it isn't given twice by the envelope's clock");
+  // the winner has only just come up: their sip doesn't land on the photograph
+  t.g("p0", "more", { n: 5 });
+  t.vote(...t.all);
+  t.g("p0", "open");
+  drunk = t.pens().length;
+  t.g("p0", "photo");
+  t.advance(9100);
+  ok(t.see().round === 3 && t.cups() === 3 && t.pens().length === drunk, "nobody's sip lands on it");
+  t.g("p0", "toast");
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "only the whole table's");
+
+  // paranoia: a title nobody has been named for goes; one that is on a shelf stays, and comes out
+  t = table({ mode: "whisper" });
+  t.g("p0", "start");
+  ok(nothing(t.g("p0", "photo")), "paranoia: nobody named yet");
+  t.g("p0", "name", { target: "p1" });
+  t.g("p0", "photo");
+  ok(t.see("p3").phase === "ceremony" && t.see("p3").round === 1 && t.see("p3").awards.p1?.[0].by === "p0" && t.see("p3").awards.p1[0].zh !== "？？？", "paranoia: named, still wondering: everybody reads it on the photograph");
+  t.advance(46_000);
+  ok(t.see().phase === "ceremony", "paranoia: their clock is off");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "ask" && t.see().asker === "p1" && t.see().round === 2, "paranoia: on from there");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.cups() === 1, "paranoia: in the middle of reading one");
+  t.advance(61_000);
+  ok(t.see().phase === "ceremony", "paranoia: nobody is handed a title any more");
+}));
+
 test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
   const a = (zh: string, n: number) => ({ zh, en: zh, n });
   const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
@@ -4264,7 +4342,42 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
   for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
-  ok(STATUES.length === POSE_COUNT && POSES.length === POSE_COUNT, "the server, the pictograms and the 团子 count the same poses");
+  ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the statues strike what the wall shows, each its own", () => {
+  const ends = (l: Limb) => l[2];
+  const shape = (pose: number, seed = 0.5, round = 0) => bonesOf(rigOf(pose, seed, round), 1);
+  const joints = (b: ReturnType<typeof shape>) => [...b.arms, ...b.legs].flatMap((l) => [l[1], l[2]]).flatMap((p) => [p[0], p[1] - b.lift]);
+  const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (let i = 0; i < POSE_COUNT; i++) {
+    const name = POSES[i].id;
+    for (const seed of [0, 0.2, 0.5, 0.77, 0.99]) {
+      const b = shape(i, seed);
+      const feet = b.legs.map(ends);
+      ok(Math.abs(Math.min(feet[0][1], feet[1][1]) - 0.075) < 1e-6, `${name}: standing on the floor`);
+      ok([...b.arms, ...b.legs].every((l) => l.every((p) => p[1] > 0.05 && p.every(Number.isFinite))), `${name}: nothing through the floor`);
+      ok(b.lift > 0.15 && b.lift < LEG[0] + LEG[1] + 0.1, `${name}: up on its legs (${b.lift.toFixed(2)})`);
+      // up where the picture has it up, down where it's down, out where it's out
+      const s = POSES[i].shape;
+      for (const [k, l] of [s.la, s.ra].entries()) {
+        const y = -Math.cos((l[0] * Math.PI) / 180) * 18 - Math.cos((l[1] * Math.PI) / 180) * 17;
+        const high = b.arms[k][2][1] - b.arms[k][0][1];
+        if (Math.abs(y) > 12) ok(Math.sign(high) === Math.sign(y) && Math.abs(high) > 0.1, `${name}: ${k ? "right" : "left"} hand ${y > 0 ? "up" : "down"}`);
+      }
+      const bent = POSES[i].shape.rl[0] > 50 && POSES[i].shape.rl[1] < -40;
+      ok(bent === feet[1][1] - feet[0][1] > 0.1, `${name}: ${bent ? "one leg" : "both feet"}`);
+    }
+    ok(apart(joints(shape(i, 0.3)), joints(shape(i, 0.3))) === 0, `${name}: the same on every phone`);
+    for (let k = 0; k < i; k++) ok(apart(joints(shape(i)), joints(shape(k))) > 0.12, `${name} can't be taken for ${POSES[k].id}`);
+  }
+  const free = new Set(Array.from({ length: 12 }, (_, r) => joints(shape(-1, 0.4, r)).map((v) => v.toFixed(2)).join()));
+  ok(free.size >= 6, `no pose asked for: caught some other way each round (${free.size} of 12)`);
+  const crown = bonesOf(crownRig(), 1);
+  ok(crown.arms.every((l) => l[2][1] > 1.2), "the winner's fists in the air");
+  const none = bonesOf(rigOf(2, 0.5), 0);
+  ok(none.lift === 0 && none.body === 1 && [...none.arms, ...none.legs].every((l) => l[2][0] === l[0][0] && l[2][1] === l[0][1]), "folded away: a 团子 with nothing sticking out");
+  ok(seedOf("p0") !== seedOf("p1") && seedOf("p0") === seedOf("p0") && seedOf("x") < 1, "everyone's own number");
 });
 
 test("freeze: only the host sets it up; the round's trick and times reach every phone", () => {

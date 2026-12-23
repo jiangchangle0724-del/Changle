@@ -69,6 +69,13 @@ const askedFor = {
   },
 };
 
+/** What has been out on this visit, the latest last: 摇一颗 brings one that hasn't been, while there are any. */
+const seen: number[] = [];
+const saw = (id: number) => {
+  if (seen.includes(id)) seen.splice(seen.indexOf(id), 1);
+  seen.push(id);
+};
+
 /** what is being built first, then the most wanted; between equals a person's before one of ours, then the newest */
 const rank = (a: Wish, b: Wish) => Number(b.status === "planned") - Number(a.status === "planned") || b.votes - a.votes || Number(!!a.house) - Number(!!b.house) || b.at - a.at;
 
@@ -203,14 +210,15 @@ function Wishes({ first }: { first?: number }) {
 
   /* ---------------- a star out of the jar ---------------- */
 
-  const last = useRef<number | null>(null);
   const take = (id: number | null) => {
     if (failed) return void load();
     if (inJar && !inJar.length) return write();
-    const got = jar.current?.take(id, last.current) ?? null;
+    // (whoever wrote one knows what it says: theirs count as seen, long ago)
+    const mine = now.current.filter((x) => x.mine).map((x) => x.id);
+    const got = jar.current?.take(id, [...mine, ...seen]) ?? null;
     if (got === null) return;
     const w = now.current.find((x) => x.id === got);
-    last.current = got;
+    saw(got);
     setAfter(null);
     void toJar();
     wishSfx.up(w ? paper(w) : 0);
@@ -243,7 +251,7 @@ function Wishes({ first }: { first?: number }) {
       readdress("/wish");
     } else if (!inJar?.some((x) => x.id === w.id)) setDetail(w.id); // (it came true, or it waits for the owner, or sixty others are wanted more)
     else {
-      last.current = w.id;
+      saw(w.id);
       jar.current?.arrive(w.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,6 +301,7 @@ function Wishes({ first }: { first?: number }) {
     const l = landing.current;
     if (!l) return;
     landing.current = null;
+    saw(l.id);
     const w = now.current.find((x) => x.id === l.id);
     wishSfx.landed(w ? paper(w) : 0);
     haptic([10, 60, 20]);

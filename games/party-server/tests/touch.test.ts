@@ -19,6 +19,7 @@ import { outfitOf } from "../src/client/stage/outfits";
 import { unpack } from "../src/client/stage/pack";
 import { CAP, between, field, type Arm, type World } from "../src/client/stage/solve";
 import { unpackSuit } from "../src/client/stage/suit";
+import { ROUTINES } from "../src/shared/catalog";
 import { SONGS, songMoves } from "../src/shared/songs";
 
 const file = (p: string) => new URL(`../${p}`, import.meta.url);
@@ -52,12 +53,12 @@ function deepest(R: Arm, L: Arm, w: World, sleeve: readonly [number, number, num
 describe("the teachers' hands, arms and legs", () => {
   it("stay out of everything, in every move of every song", () => {
     const bad: string[] = [];
-    for (const s of [null, ...SONGS]) {
+    for (const s of [null, ...SONGS, ...ROUTINES]) {
       const o = outfitOf(s?.id);
       const b = new Body(suit(o.suit));
       b.wear(o.fit ?? {});
       const big = styleOf(s?.id ?? null).big;
-      for (const id of s ? new Set(songMoves(s)) : animatedMoves()) {
+      for (const id of !s ? animatedMoves() : new Set("dance" in s ? songMoves(s) : [s.warmup, ...s.sections.map((x) => x.move), s.cooldown])) {
         let worst: [number, string, number] = [0, "", 0];
         for (let p = 0; p < 8; p += 0.125) {
           const doing = { kind: "move", id } as const;

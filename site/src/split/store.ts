@@ -14,8 +14,9 @@ import type { Ledger } from "./core";
 import type { Made } from "./picture";
 import { asHeld, isRecord, isText } from "./shape";
 import { shown, type Held } from "./sync";
+// (its name is there, for 约时间's ticket to read by: table.ts, heldHere)
+import { HELD as KEY } from "./table";
 
-const KEY = "changle.split.v2";
 /**
  * Where the first sample kept its ledgers, on the phone and nowhere else. They are not carried
  * over (decided 2026-11-13, docs/briefs/split.md): the old record comes off the phone.

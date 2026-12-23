@@ -1,5 +1,5 @@
 # changle.ca: the live site walked once a day (site/scripts/patrol.mjs). Every page and every game's first screen, in
-# both languages on a phone's screen, and whether Cloudflare's newest build of every part went well. What's wrong
+# both languages on a phone's screen, in Android's browser and in the iPhone's engine, and whether Cloudflare's newest build of every part went well. What's wrong
 # becomes an issue here that mentions Steve, so GitHub emails him; it says more only when that changes, and closes it
 # once a day goes well again. It signs in with the job's own GitHub token, which may only write issues here: no
 # secret anywhere, nothing to set.
@@ -36,7 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Walk the live site, and open, update or close the issue
         run: node scripts/patrol.mjs --issue
         env:

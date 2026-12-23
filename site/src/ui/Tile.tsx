@@ -34,7 +34,8 @@ export function Tile({ name, lang, art, category, players, minutes, drinking, is
             {lang === "en" && <UserRound aria-hidden="true" />}
             {players.min === players.max ? players.min : `${players.min}–${players.max}`}
             {lang === "zh" ? " 人" : <span className="ui-visually-hidden"> players</span>}
-            {minutes !== undefined && ` · ${minutes} ${labels.minutes[lang]}`}
+            {/* (Chinese too long for a small phone breaks after the dot, never inside 分钟) */}
+            {minutes !== undefined && (lang === "zh" ? `\u00a0· ${minutes}\u00a0${labels.minutes.zh}` : ` · ${minutes} ${labels.minutes.en}`)}
           </span>
         )}
       </span>
