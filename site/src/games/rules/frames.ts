@@ -287,7 +287,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   freeze: [
     real(
-      "freeze-dance",
+      "freeze2-dance",
       f("音乐一响就跳舞", "Dance while the music plays.", {
         left: { prop: "music", motion: "bounce" },
         center: { mascot: "dance", motion: "sway" },
@@ -295,7 +295,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "freeze-wood",
+      "freeze2-wood",
       f("音乐一停，全都变木头，别动", "When it stops, you're wood. Don't move.", {
         left: { prop: "music", mark: "cross" },
         center: { mascot: "cheer" },
@@ -303,7 +303,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "freeze-push",
+      "freeze2-push",
       f(
         "谁动了，推倒谁，喝",
         "Whoever moves goes over, and drinks.",
