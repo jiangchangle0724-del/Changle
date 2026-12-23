@@ -844,6 +844,10 @@ p {
  * none, a list that only scrolls up and down) still wins.
  */
 @layer page-defaults {
+  /* (a picture that didn't come: lib/pictures.ts) */
+  img[data-lost] {
+    visibility: hidden;
+  }
   *,
   *::before,
   *::after {

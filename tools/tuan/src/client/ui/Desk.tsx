@@ -20,6 +20,8 @@ import { ding } from "./ding";
 import { offerState, onReturn, OwnerLocked, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
 
+export { useWide } from "./Frame";
+
 export const PLACES = ["today", "orders", "goods", "shop", "site"] as const;
 export type Place = (typeof PLACES)[number];
 const AT: Record<Place, { href: string; word: Key }> = {
@@ -115,18 +117,6 @@ export function Places({ at, places, fresh = 0, asking = 0 }: { at: Place; place
   );
 }
 
-/** A screen wide enough for the places to stand at the side, and a place's parts in two columns (styles.css has the same width). */
-const WIDE = "(min-width: 900px)";
-export function useWide(): boolean {
-  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
-  useEffect(() => {
-    const query = matchMedia(WIDE);
-    const again = () => setWide(query.matches);
-    query.addEventListener("change", again);
-    return () => query.removeEventListener("change", again);
-  }, []);
-  return wide;
-}
 /** A place's parts beside each other on a wide screen. (On a phone they follow one another: whoever draws them says in which order.) */
 export const Columns = ({ main, side }: { main: ComponentChildren; side: ComponentChildren }) => (
   <div class="wb-cols">

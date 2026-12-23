@@ -122,7 +122,11 @@ def curtains():
         me.from_pydata(vs, [], fs); me.update(); o = bpy.data.objects.new("cur", me); bpy.context.collection.objects.link(o); smooth(o); give(o, vel)
 
 
-def outside(img):
+#           how bright the city shines in, the air in the room, the lamp over the table, the big soft one and its colour
+LIGHT = dict(night=(2.2, 0.22, 72, 120, "#ffd9b8"), dusk=(2.0, 0.26, 72, 120, "#ffd0b8"), day=(1.30, 0.62, 36, 230, "#f3eeff"))
+
+
+def outside(img, k):
     """the city as the glass and the floor see it: lit, but not in the picture (the page puts it behind the panes)"""
     nx, ny = 24, 10; me = bpy.data.meshes.new("city"); vs, fs, uvs = [], [], []
     for j in range(ny + 1):
@@ -134,13 +138,13 @@ def outside(img):
     for l in me.loops: uv.data[l.index].uv = uvs[l.vertex_index]
     me.update(); o = bpy.data.objects.new("city", me); bpy.context.collection.objects.link(o)
     m = bpy.data.materials.new("cityglow"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new("ShaderNodeOutputMaterial"); e = nt.nodes.new("ShaderNodeEmission"); t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(img)
-    nt.links.new(t.outputs[0], e.inputs[0]); e.inputs[1].default_value = 2.2; nt.links.new(e.outputs[0], out.inputs[0]); give(o, m); o.visible_camera = False
+    nt.links.new(t.outputs[0], e.inputs[0]); e.inputs[1].default_value = k; nt.links.new(e.outputs[0], out.inputs[0]); give(o, m); o.visible_camera = False
 
 
-def furnish(img):
+def furnish(img, hour="night"):
     s = reset(); s.cycles.max_bounces = 6
-    s.world.node_tree.nodes["Background"].inputs[1].default_value = 0.22
-    floor(); table_stand(); booth(); windows(); curtains(); outside(img)
+    s.world.node_tree.nodes["Background"].inputs[1].default_value = LIGHT[hour][1]
+    floor(); table_stand(); booth(); windows(); curtains(); outside(img, LIGHT[hour][0])
     return s
 
 
@@ -148,10 +152,10 @@ def shoot(path, samples):
     s = bpy.context.scene; s.cycles.samples = samples; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.03; s.render.filepath = path; bpy.ops.render.render(write_still=True)
 
 
-def draw_room(path, img, px, samples):
-    furnish(img)
-    light("AREA", (0, -0.4, 3.6), (0, -0.4, 0), 72, "#ffe2c0", 1.6)                       # the lamp over the table
-    light("AREA", (-2.6, -4.6, 4.6), (0, 0.8, 0), 120, "#ffd9b8", 2.0)
+def draw_room(path, img, px, samples, hour="night"):
+    _, _, lamp, soft, tint = LIGHT[hour]; furnish(img, hour)
+    light("AREA", (0, -0.4, 3.6), (0, -0.4, 0), lamp, "#ffe2c0", 1.6)                     # the lamp over the table
+    light("AREA", (-2.6, -4.6, 4.6), (0, 0.8, 0), soft, tint, 2.0)
     light("AREA", (4.6, -3.2, 4.2), (4.0, 0.4, FLOOR), 60, "#d9ccff", 2.6)
     cam(px); shoot(path, samples)
 

@@ -68,19 +68,61 @@ export class Script {
   }
 }
 
-/** What this phone records: MP4 where it can (it plays everywhere it is sent), else WebM. */
-export function filmType(): string | null {
-  if (typeof MediaRecorder === "undefined") return null;
-  for (const t of ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4", "video/webm"]) {
+/**
+ * What a phone may record, the best first: MP4 where it can (it plays everywhere it is sent), else WebM.
+ * The picture has to fit in the level that is asked for. 720p doesn't in the one every example asks for
+ * (3.0, avc1.42E01E): WebKit says it can, and then records nothing at all.
+ */
+const TYPES = ["video/mp4;codecs=avc1.42E028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4", "video/webm"];
+export function filmTypes(): string[] {
+  if (typeof MediaRecorder === "undefined") return [];
+  return TYPES.filter((t) => {
     try {
-      if (MediaRecorder.isTypeSupported(t)) return t;
+      return MediaRecorder.isTypeSupported(t);
     } catch {
-      /* the next one */
+      return false;
     }
-  }
-  return null;
+  });
 }
-export const canFilm = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && filmType() !== null;
+export const canFilm = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && filmTypes().length > 0;
+
+const RATES = { videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 96_000 };
+/** smaller than this it is a file's opening and no pictures */
+const EMPTY = 4000;
+/**
+ * What this phone really records: what it says and what it does aren't always the same, so each is given a
+ * moment of the camera until one has something to show for it. (None: the first, it may yet.)
+ */
+export async function whatRecords(stream: MediaStream, patience = 2000): Promise<string> {
+  const types = filmTypes();
+  for (const mimeType of types) {
+    const works = await new Promise<boolean>((done) => {
+      let got = 0;
+      const end = () => {
+        clearTimeout(id);
+        done(got >= EMPTY);
+      };
+      const id = setTimeout(end, patience + 1500);
+      try {
+        const rec = new MediaRecorder(stream, { mimeType, ...RATES });
+        const stop = () => {
+          if (rec.state !== "inactive") rec.stop();
+        };
+        rec.ondataavailable = (e) => {
+          got += e.data.size;
+          if (got >= EMPTY) stop();
+        };
+        rec.onstop = rec.onerror = end;
+        rec.start(200);
+        setTimeout(stop, patience);
+      } catch {
+        end();
+      }
+    });
+    if (works) return mimeType;
+  }
+  return types[0];
+}
 
 async function openCamera(): Promise<MediaStream> {
   setRecording(true);
@@ -143,7 +185,7 @@ export class Reel {
     readonly turn: Turn,
   ) {
     this.total = total;
-    this.rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 96_000 });
+    this.rec = new MediaRecorder(stream, { mimeType: type, ...RATES });
     this.rec.ondataavailable = (e) => {
       if (e.data.size) this.chunks.push(e.data);
     };
@@ -190,8 +232,7 @@ export class Reel {
     await Promise.race([this.done, new Promise((r) => window.setTimeout(r, 4000))]);
     ended?.();
     const blob = new Blob(this.chunks, { type: this.type.split(";")[0] });
-    // (nothing but a header: this phone said it could, and didn't)
-    if (blob.size < 4000 || ms < 1000) return null;
+    if (blob.size < EMPTY || ms < 1000) return null;
     const over = Math.min(this.over, ms);
     this.script.end(null, over);
     const url = URL.createObjectURL(blob);
@@ -219,8 +260,12 @@ export function useFilm() {
   const [lost, setLost] = useState<string | null>(null);
   const on = useRef(false);
   const live = useRef(true);
+  /** what this phone records, once it has been seen to */
+  const type = useRef<string | null>(null);
   /** the camera, open or on its way */
   const camera = useRef<Promise<MediaStream | null> | null>(null);
+  /** the camera as it is asked for the first time */
+  const opening = useRef<Promise<MediaStream | null> | null>(null);
   const reel = useRef<Reel | null>(null);
   /** this turn's words before the camera was ready */
   const early = useRef<{ id: string; word: T | null } | null>(null);
@@ -235,17 +280,21 @@ export function useFilm() {
 
   /** Ask now, while whoever tapped is looking: not once the phone is on a forehead. */
   const turnOn = useCallback(async () => {
-    if (on.current) return;
+    if (on.current || opening.current) return;
     setState("asking");
-    try {
-      closeCamera(await openCamera());
-      if (!live.current) return;
-      on.current = true;
-      setState("on");
-    } catch {
-      setRecording(false);
-      if (live.current) setState("denied");
-    }
+    const mine = openCamera().then(async (stream) => {
+      type.current ??= await whatRecords(stream);
+      return stream;
+    });
+    opening.current = mine.catch(() => null);
+    const stream = await opening.current;
+    // (a turn that didn't wait for this has it already)
+    const taken = camera.current === opening.current;
+    opening.current = null;
+    on.current = !!stream;
+    if (stream && !taken) closeCamera(stream);
+    if (!stream) setRecording(false);
+    if (live.current) setState(stream ? "on" : "denied");
   }, []);
   const turnOff = useCallback(() => {
     on.current = false;
@@ -255,7 +304,9 @@ export function useFilm() {
 
   /** The phone is on its way up: open the camera, so it is ready when the words are. */
   const arm = useCallback(() => {
-    if (!on.current || camera.current) return;
+    if (camera.current) return;
+    if (opening.current) return void (camera.current = opening.current);
+    if (!on.current) return;
     camera.current = openCamera().catch(() => {
       setRecording(false);
       return null;
@@ -263,7 +314,7 @@ export function useFilm() {
   }, []);
 
   const roll = useCallback((o: { id: string; who: string; total: number; turn: Turn; word: T | null }) => {
-    if (!on.current || !camera.current) return;
+    if (!camera.current) return;
     setLost(null);
     early.current = { id: o.id, word: o.word };
     const since = performance.now();
@@ -272,7 +323,7 @@ export function useFilm() {
       // (the turn was left, or is over, before the camera opened)
       if (!stream || camera.current !== mine || early.current?.id !== o.id) return;
       try {
-        const r = new Reel(stream, filmType()!, o.id, o.who, o.total, since, o.turn);
+        const r = new Reel(stream, type.current ?? filmTypes()[0], o.id, o.who, o.total, since, o.turn);
         if (early.current.word) r.script.word(early.current.word, 0);
         reel.current = r;
         setRolling(true);

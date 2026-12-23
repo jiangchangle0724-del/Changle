@@ -4,6 +4,7 @@ import { DECK_GROUPS, inSeason, wordsOf, type DeckGroup, type HeadsDeck } from "
 import type { T } from "../../i18n";
 import { landing } from "../../lib/flight";
 import { EASE, play, reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import { Tabs } from "../../ui/Tabs";
 import { deckArt, padArt, padOf, warm } from "./art";
 import { BUZZ, buzz, paper } from "./feel";
@@ -61,10 +62,13 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       if (!card || Math.abs(d) > 2.5) return;
       const a = Math.max(-1.5, Math.min(1.5, d));
       const far = Math.abs(a);
-      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `perspective(900px) translate3d(${-a * 15}%, ${far * 2}%, ${-far * 110}px) rotateY(${-a * 26}deg)`;
+      // (as if seen from 900px and pushed 110px back, but said as a size: Linux's WebKit draws a pad that is
+      // only pushed back as big as before, and lower)
+      const eye = 900 + far * 110;
+      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `scale(${900 / eye}) perspective(${eye}px) translate(${-a * 15}%, ${far * 2}%) rotateY(${-a * 26}deg)`;
       card.style.opacity = String(1 - Math.min(1, far) * 0.42);
       const figure = card.lastElementChild as HTMLElement | null;
-      if (figure && !reduced()) figure.style.transform = `translate3d(${a * -9}%, ${far * 5}%, 0) scale(${1 - far * 0.1})`;
+      if (figure && !reduced()) figure.style.transform = `translate(${a * -9}%, ${far * 5}%) scale(${1 - far * 0.1})`;
     });
     if (near !== at.current) {
       paper.slide(near > at.current ? 1 : -1);
@@ -150,6 +154,7 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       <div className="pi-shelf-row side-picture">
         <button type="button" className="pi-shelf-arrow is-prev" aria-label={zh ? "上一本" : "Previous"} disabled={i <= 0} onClick={() => goTo(i - 1)}>
           <ChevronLeft aria-hidden="true" />
+          <Tick />
         </button>
         <div
           className="pi-shelf-track"
@@ -190,12 +195,14 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
                   {placeOf(d) === "season" && <span className="pi-shelf-tag">{zh ? "当季限定" : "This season"}</span>}
                   <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding="async" loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
                 </span>
+                <Tick />
               </button>
             );
           })}
         </div>
         <button type="button" className="pi-shelf-arrow is-next" aria-label={zh ? "下一本" : "Next"} disabled={i >= decks.length - 1} onClick={() => goTo(i + 1)}>
           <ChevronRight aria-hidden="true" />
+          <Tick />
         </button>
       </div>
       <p className={`pi-shelf-says ${deck.group === "own" ? "is-own" : ""}`} key={deck.id}>

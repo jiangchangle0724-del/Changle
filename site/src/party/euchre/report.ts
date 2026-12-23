@@ -5,9 +5,13 @@
  * a download takes it.
  */
 import encodeQR from "qr";
+import type { Lang } from "../../i18n";
 import { art } from "../../lib/art";
+import { handOut } from "../../lib/handOut";
+import { CROWN, drawMood, moodsOf } from "../../online/table/moods";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
 import { SUIT_PATH } from "./Cards";
 import type { Look } from "./Seat";
@@ -49,8 +53,21 @@ const load = (src: string) =>
     img.src = src;
   });
 
-/** Someone's 团子 as one picture (online/table/Guest.tsx lays the same layers over one another): arms up if they won. */
-async function guestPic({ c, hat, crown }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
+/** Someone as one picture, arms up if they won: their 公仔 (online/table/moods.ts), or their 团子 (online/table/Guest.tsx lays the same layers over one another). */
+async function guestPic({ c, hat, crown, own }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
+  const mini = own?.uid && isSeated(own.fg) ? await moodsOf(own.uid, own.fg).coming : null;
+  if (mini) {
+    const d = 360;
+    const pic = document.createElement("canvas");
+    pic.width = pic.height = d;
+    const g = pic.getContext("2d");
+    if (!g) return null;
+    drawMood(g, mini, won ? "cheer" : "dizzy", 0, 0, d);
+    const on = crown && (await load(art("guest", "hat-crown")));
+    const k = d * CROWN.size;
+    if (on) g.drawImage(on, (d - k) / 2, d * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
+    return pic;
+  }
   const top = crown ? "crown" : hat;
   const [arm, body, face, on] = await Promise.all([won ? load(art("guest", `arm-${c}`)) : null, load(art("guest", `body-${c}`)), load(art("guest", won ? "face-happy" : "face-dizzy")), top ? load(art("guest", `hat-${top}`)) : null]);
   if (!body) return null;
@@ -317,25 +334,5 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   return blob;
 }
 
-/** Hand the picture on: the phone's share sheet where there is one (WeChat is in it), a download otherwise. True if it went. */
-export async function sharePicture(blob: Blob): Promise<boolean> {
-  const file = new File([blob], "changle-euchre.png", { type: "image/png" });
-  try {
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return true;
-    }
-  } catch (error) {
-    // (closing the sheet is not a share, and must not start a download)
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
-}
+/** Hand the picture on (lib/handOut). True if it went. */
+export const sharePicture = (blob: Blob, lang: Lang): Promise<boolean> => handOut(new File([blob], "changle-euchre.png", { type: "image/png" }), { lang });

@@ -4,10 +4,10 @@
 // it and why it may be further down, with what can still be ordered. The rest (Google's words, Steve's
 // pick, phone, map, ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further
 // down the list a card starts small, the picture beside the words (`compact`).
-import { Ban, Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
+import { Accessibility, Ban, Bike, Camera, Car, ChevronDown, ChevronUp, CircleParking, Clock, Dog, Flame, Footprints, Heart, MapPin, Music, Phone, Star, TriangleAlert, Tv, Umbrella, Hourglass, CalendarCheck, type LucideIcon } from "lucide-preact";
 import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, streetOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
+import { CUISINES, DISHES, HAS, PARKING, avoidTip, badgesFor, cuisinesOf, parkingOf, streetOf, type CuisineId, type HasId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { Dish } from "../art/dish";
 import { getLang, t, tx, type Key } from "../i18n";
@@ -154,6 +154,16 @@ export function DoorTag({ c }: { c: CardView }) {
   return <span class={`door ${c.door}`}>{t(c.door === "closing" ? "closingSoon" : c.at === undefined ? "shutNow" : "shutThen")}</span>;
 }
 
+/** What a line can ask of a place (engine/has.ts), each with its sign. */
+const HAS_SIGN: Record<HasId, LucideIcon> = { parking: CircleParking, patio: Umbrella, dogs: Dog, sports: Tv, music: Music, access: Accessibility };
+export function HasSign({ id }: { id: HasId }) {
+  const Sign = HAS_SIGN[id];
+  return <Sign aria-hidden="true" />;
+}
+
+/** What was asked of the place and it has, parking by its easiest kind: "免费停车场". */
+const Asked = ({ c }: { c: CardView }) => <>{c.has?.map((id) => <li key={id} class="has"><HasSign id={id} />{tx(id === "parking" ? PARKING[parkingOf(c.place)[0]] : { zh: HAS[id].zh, en: HAS[id].tag })}</li>)}</>;
+
 /** What matters now, each with its icon: when it opens, the wait, how to get there, how long the kitchen is open, booking. */
 export function Facts({ c }: { c: CardView }) {
   if (c.door === "closed" || c.door === "closing") {
@@ -163,6 +173,7 @@ export function Facts({ c }: { c: CardView }) {
       <ul class="facts">
         {time !== undefined && <li class="soon"><Clock aria-hidden="true" />{c.door === "closed" ? t("opensAt", { when: opensLabel(time, serverNow()) }) : t("closesAt", { time: timeLabel(time) })}</li>}
         <Trip c={c} />
+        <Asked c={c} />
       </ul>
     );
   }
@@ -178,6 +189,7 @@ export function Facts({ c }: { c: CardView }) {
       {until !== undefined && <li><Clock aria-hidden="true" />{t("openUntil", { time: timeLabel(until) })}</li>}
       {/* Booking matters for a meal planned ahead; for one right now it's in the details. */}
       {c.place.reservable && c.at !== undefined && <li><CalendarCheck aria-hidden="true" />{t("reservable")}</li>}
+      <Asked c={c} />
     </ul>
   );
 }
@@ -227,6 +239,7 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
         {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join(t("listSep"))}</small>}
         {p.reservable && c.at === undefined && !c.wait.reasons.includes("reservable") && <small class="muted"> · {t("reservable")}</small>}
       </p>}
+      {parkingOf(p).length > 0 && <p class="parking small"><HasSign id="parking" />{t("parkingIs", { what: parkingOf(p).map((k) => tx(PARKING[k])).join(t("listSep")) })}</p>}
       {p.about && <p class="about">{p.about}</p>}
       {p.summary && (
         <div class="summary">

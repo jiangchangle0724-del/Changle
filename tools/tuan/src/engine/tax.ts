@@ -43,6 +43,8 @@ export function readShopTax(input: unknown): ShopTax | "bad" {
 
 /** Shops that sell food: their goods charge no PST unless the merchant ticks it (food for people is exempt in B.C.). */
 const FOOD: readonly ShopKind[] = ["kitchen", "bakery", "farm", "leader"];
+/** Whether a shop of this kind sells things to eat. */
+export const sellsFood = (kind: ShopKind): boolean => FOOD.includes(kind);
 
 /**
  * A good's taxes: as the merchant ticked them, or (never ticked) the shop's own way: GST wherever the shop
@@ -51,7 +53,7 @@ const FOOD: readonly ShopKind[] = ["kitchen", "bakery", "farm", "leader"];
  */
 export function goodTaxes(taxed: number | null | undefined, tax: ShopTax | undefined, kind: ShopKind): number {
   if (!tax || (!tax.gst && !tax.pst)) return 0;
-  const chosen = taxed ?? ((kind === "farm" ? 0 : TAX_GST) | (FOOD.includes(kind) ? 0 : TAX_PST));
+  const chosen = taxed ?? ((kind === "farm" ? 0 : TAX_GST) | (sellsFood(kind) ? 0 : TAX_PST));
   return (tax.gst ? chosen & TAX_GST : 0) | (tax.pst ? chosen & TAX_PST : 0);
 }
 

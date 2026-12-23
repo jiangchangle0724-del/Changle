@@ -259,10 +259,63 @@ export function readSeating(now = Date.now()): Seating | null {
   }
 }
 
+/** They were put there tonight: another evening the same people sit somewhere else. */
+export function seatedTonight(now = Date.now()): boolean {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEATS_KEY) ?? "null") as { at?: unknown } | null;
+    return typeof s?.at === "number" && now - s.at < TONIGHT;
+  } catch {
+    return false;
+  }
+}
+
 export function writeSeating(order: Seating, now = Date.now()) {
   try {
     localStorage.setItem(SEATS_KEY, JSON.stringify({ order, at: now }));
   } catch {
     /* private mode: they sit like this for tonight */
   }
+}
+
+/* ---------- who a card means by 左边的人 ---------- */
+
+/** the seats a card names somebody by, and the steps to them round the table: the next one is on the left */
+const SIDES = [
+  { side: "left", says: /左边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your left\b/i },
+  { side: "right", says: /右边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your right\b/i },
+  { side: "across", says: /对面(?:的人|那个人|那位)|\b(?:across from|opposite) you\b/i },
+  { side: "beside", says: /(?:旁边|身边)(?:的人|那个人|那位)|\bnext to you\b/i },
+] as const;
+export type Side = (typeof SIDES)[number]["side"];
+
+/**
+ * Whom a card means by 左边的人, 对面的人 and so on, when it is `up`'s and `order` is how everyone really
+ * sits (clockwise, seen from above). With an odd number nobody is right across: then it's the one a
+ * little to the left. `from`: the card only starts there and goes on round the table (从你左边开始数).
+ */
+export function meant<P extends { id: string }>(text: string, order: readonly P[], up: string | null | undefined): { side: Side; who: P[]; from: boolean } | null {
+  const n = order.length;
+  const at = order.findIndex((p) => p.id === up);
+  const side = SIDES.find((s) => s.says.test(text))?.side;
+  if (!side || at < 0 || n < 2) return null;
+  const steps = side === "left" ? [1] : side === "right" ? [n - 1] : side === "across" ? [Math.floor(n / 2)] : [1, n - 1];
+  return { side, who: [...new Set(steps.map((k) => (at + k) % n))].map((i) => order[i]), from: /[左右]边(?:第一个|开始)/.test(text) };
+}
+
+/** a space between Chinese and a name in Latin letters, as the site sets them */
+const spaced = (name: string) => `${/^[\u4e00-\u9fff]/.test(name) ? "" : " "}${name}${/[\u4e00-\u9fff]$/.test(name) ? "" : " "}`;
+
+/** ...and how the card says it, on the phone of `me` when everyone has their own. */
+export function meantSays(m: { side: Side; who: readonly { id: string; name: string }[]; from: boolean }, zh: boolean, me?: string | null): string {
+  const [a, b] = m.who.map((p) => (p.id === me ? (zh ? "你" : "you") : p.name));
+  if (zh) {
+    const side = { left: "左边", right: "右边", across: "对面", beside: "旁边" }[m.side];
+    if (m.from) return `${side}从${spaced(a)}开始`;
+    if (b) return `${side}是${spaced(a)}和${spaced(b)}`.trim();
+    return m.who[0].id === me ? `${side}就是你` : `${side}是${spaced(a)}`.trim();
+  }
+  if (m.from) return `Start with ${a}`;
+  // (either of two: their names say enough)
+  if (m.side === "beside") return `${a === "you" ? "You" : a}${b ? ` or ${b}` : ""}`;
+  return `${{ left: "On the left", right: "On the right", across: "Across" }[m.side]}: ${a}`;
 }

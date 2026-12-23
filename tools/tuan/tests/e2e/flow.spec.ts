@@ -11,7 +11,7 @@ import { vancouverDay, vancouverTime } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, unfold, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -908,7 +908,9 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   const { id } = await start(request);
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}/edit`);
-  const panel = merchant.locator('section[aria-labelledby="slots-title"]');
+  const panel = merchant.locator("details.fold", { hasText: "预约时间" });
+  await expect(panel.locator("summary")).toContainText("没开，下单时不用选时间");
+  await unfold(merchant, "预约时间");
   await expect(panel.locator(".week-day")).toHaveCount(0);
   await panel.getByText("让顾客预约取货或送达时间").click();
   await expect(panel.locator(".week-day")).toHaveText(["周一", "周二", "周三", "周四", "周五", "周六", "周日"]);

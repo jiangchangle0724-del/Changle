@@ -8,7 +8,7 @@ import { NetFrame } from "../../online/NetFrame";
 import { useReactionLabel } from "../../online/reactions";
 import { useWatching } from "../../online/players";
 import { useRoom } from "../../online/RoomContext";
-import { fetchFaces, Guest } from "../../online/table/Guest";
+import { fetchFaces } from "../../online/table/Guest";
 import { FEELS } from "../../online/table/useCrowd";
 import { BOTS } from "../../shared/euchre";
 import { REACTIONS, type EuchreView, type Reaction } from "../../shared/protocol";
@@ -21,7 +21,7 @@ import { Finale } from "./Finale";
 import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
-import { tagAt } from "./Seat";
+import { Body, tagAt } from "./Seat";
 import { beside, seen, type Layout, type Rel } from "./space";
 import { Table, type Who } from "./Board";
 
@@ -82,7 +82,8 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     return s ? { name: s.name, look: lookOf(s, room?.host) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
   });
   const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
-  const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
+  const full = v.seats.every((s) => s.pid);
+  const wait = v.mySeat === null && !watching ? (zh ? `${full ? "座位满了，" : ""}你这局在旁边看` : `${full ? "The seats are full. " : ""}You're watching this one.`) : "";
 
   return (
     <NetFrame title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onLeave={onLeave} dock={false}>
@@ -99,6 +100,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         shout={shout}
         note={v.phase === "setup" || ended ? undefined : wait}
         chairs={v.phase !== "setup" || watching || v.seats.every((s, seat) => s.pid || seat === v.mySeat) ? null : v.mySeat === null && !v.seats[0].pid ? "all" : "far"}
+        deals={isHost && v.mySeat === null}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
         {v.phase === "setup"
@@ -171,7 +173,7 @@ function Reactions() {
           </button>
         ))}
       <button type="button" className="eu-react-open" aria-expanded={open} aria-label={lang === "zh" ? "喊一声" : "Call something out"} onClick={() => setOpen(!open)}>
-        <Guest {...look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
+        <Body look={look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
       </button>
       {said && !open && (
         <span key={said.n} className="eu-say is-3 is-chat eu-said" aria-hidden="true">

@@ -43,8 +43,9 @@ reduced motion all of it becomes a short fade. Nothing moves while the table is 
 
 **Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
 it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
-component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
-skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, and none of
+them is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
+measured, 2026-12-22); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
@@ -62,7 +63,8 @@ How a table goes:
    nobody opens a table without signing in (`doorShut`, `src/server/who.ts`). A friend's link never asks.
    **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
    restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
-   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
+   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, saying what was understood
+   (♡ 自助烤肉, 📍 列治文, 🕐 周六 18:30; each goes to its capsule over the list when that comes), and the first round is
    skipped (`RoomView.direct`). Back is the line, still there to change; the next one is asked at the same table
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
@@ -156,7 +158,7 @@ we know or not (「不吃牛蛙」, "allergic to kiwi"); what they don't want to
 (「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
 (「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, a place that isn't
 one of the areas (「Whistler」), or 「别去 downtown」 with downtown on the capsule and no other area named (`Intent.not`).
-「随便」, 「饿了」 and 「评分高的」 are answers too: the best nearby (`Intent.any`). What nothing we have tells (安静, 好停车, 有包间:
+「随便」, 「饿了」 and 「评分高的」 are answers too: the best nearby (`Intent.any`). What nothing we have tells (安静, 有包间:
 `CANT` in `intent.ts`) is named in a line on the list, next to a food or by itself. 宵夜 is half past ten, or now when it
 is asked late; after midnight is that night's (「周六晚上一点」 is Sunday 1:00, 「周六凌晨一点」 Saturday 1:00).
 
@@ -164,6 +166,13 @@ What is left of a line is searched for only when it can be a food or a place's n
 or it is all there is, and it's written like a dish or a name, not like the rest of a sentence (「老板请客」, "before the
 canucks game"; `unknownFood`, `SENTENCE`, `COMMON`). Nine hundred lines with their answers are in `tests/fixtures/`: add
 the one that was read wrong before changing a rule.
+
+**What a line asks of the place** (`src/engine/has.ts`, 2026-12-22): parking, a patio, dogs, the game on, live music, a way
+in for a wheelchair (「好停车的火锅」). Google says which places have them (`parkingOptions`, `allowsDogs`…; a search is
+billed by its dearest field, so they cost nothing more). Among what they want to eat those come first, by 0.7 of a point: a
+good deal, never more than the food. A place that says it hasn't goes down, one that doesn't say stays where it is. The
+card says it (parking by its easiest kind, 免费停车场 before a meter), the list says how many do, and every card's
+details say where to park, asked or not. The same food asked again with parking uses no search.
 
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
 `src/engine/areas.ts` has 29 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a

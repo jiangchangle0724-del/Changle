@@ -16,7 +16,7 @@
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 - 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
-- 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Guest.tsx` 一个团子，`useTurning.ts` 大家一起转，
+- 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`CallFriends.tsx` 点一下叫好友来（账号那个对话的，一个人时的大厅和「叫人」里），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
   放烟花 `site/src/online/fire/`：`sky.ts` 天上的一切（画布），`FireShow.tsx` 那一屏，`FireSheet.tsx` 给谁、放什么，`says.ts` 有哪些话，`sound.ts` 声音，`firePoster.ts` 存下来的图。
   桌上有哪些菜、下一道是什么 `menu.ts`，游戏最后一屏的「换个游戏」`NextDish.tsx`。
@@ -48,6 +48,7 @@
 
 ## 定过的事
 
+- **公仔坐到桌边**（12-22，账号那个对话做的，细节在 `accounts.md`）：座位的 `fg` 到了 2000000 就是有公仔（`shared/seat.ts` 的 `isSeated`），图是 `/figure/<id>/seat?v=<fg>`，一张图里十二个表情。表情和团子的对上了（`moods.ts`），所以 `useCrowd` 不用知道坐着的是谁。图没到或下不来就先画团子。**桌上的人在哪儿画都用 `Sitter`**（大厅、投到电视、烟花、各个联机游戏都是），别直接用 `Guest`；画布上用 `sitterPicture.ts` 的 `sitter()` 和 `minisOf()`；大屏上的 `SeatFace` 自己会挑。
 - 12-22 大升级（Steve 12-21：「对这个程序进行迭代大升级……我希望这是你见过世面的最惊艳的产品」）：
   - 大厅就是首页那张转桌，人坐在远的那一边脸朝你。主人坐正中（主位）戴皇冠；新来的坐两头，别人不换边（`layout.ts`，`tests/table.test.ts` 看着）；九个人以内一排，再多两排，后排踮脚。
   - 颜色由服务器发：先给你要的，有人用了就给跟全桌最不像的那个（OKLab 算距离）。第一次给的颜色就是你的，下次还要它。所有画人的地方都用 `seatColor(seat)`，别再按 id 算颜色。
@@ -121,6 +122,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-22，知会）：房间多了一个动作 `sit`（桌主给出全桌真实的座位顺序，从上往下看顺时针；`engine/room.ts`、`protocol.ts`）和 `RoomView.placed`（有没有排过；来了新人就没了）。`room.seats` 的顺序就是它，所以轮流、左右、对面都能照真的桌子来。游戏进行中默认不让换，规则里写了 `reseat` 的才行（现在只有真心话大冒险，两次转瓶子之间）。大厅还没用：`placed` 的时候主人两边可以坐他真的左右手边的人（`table/layout.ts`）。`TUCKED`（皇冠底下戴不下的帽子）搬到了 `shared/looks.ts`。另外 320 宽的手机上联机顶栏的游戏名会折成两行。
 - 心里有数（12-22）：`web/app/screenStyles.ts` 的 `stylesheet()` 直接往页面加 `<link rel="stylesheet">`，在 iPhone 上，那份文件到之前，页面上新出来的东西都不显示（Safari 的规矩，见「定过的事」）。先用 `rel="preload" as="style"` 下好，`onload` 里再换成样式：`const ahead = document.createElement("link"); ahead.rel = "preload"; ahead.as = "style"; ahead.href = …; ahead.onload = ahead.onerror = () => ahead.before(link)`。弱网最明显。
 - 抓紧了（12-22）：`games/hang-on/vite.config.ts` 也是 Vite，有三处晚加载，同一个毛病。把 `site/scripts/styles-ahead.ts` 拿过去，`plugins` 里加 `stylesAhead()` 就好。
 - 戏精大赏（12-22）：在联机桌上开始时要下 786 KB 的代码，别的游戏是 38 到 110 KB。最大的一块是 `ceremony`（572 KB，最后颁奖才用），然后是 `drama`（146 KB）。让颁奖那块到时候再下（`lazy`，开演时预先取），弱网的手机就不会在开头等。

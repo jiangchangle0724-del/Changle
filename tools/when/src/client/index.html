@@ -20,6 +20,9 @@
     <link rel="apple-touch-icon" href="/when/share/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="约时间" />
     <link rel="stylesheet" href="/when/assets/__CSS__" />
+    <script src="/when/assets/__JS__" defer fetchpriority="high"></script>
+    <link rel="preload" href="/when/assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/when/assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
   </head>
   <body>
     <div id="boot" role="status">
@@ -31,6 +34,5 @@
     </div>
     <main id="app"></main>
     <noscript>请打开 JavaScript / Please turn on JavaScript</noscript>
-    <script src="/when/assets/__JS__" defer></script>
   </body>
 </html>

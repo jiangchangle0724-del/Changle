@@ -6,7 +6,9 @@ import { SEAT_COLORS } from "../../shared/looks";
 import type { FireSay, SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
 import { TUCKED } from "../table/Guest";
-import { load, person, sharePicture } from "../table/nightPoster";
+import { load } from "../../games/posterKit";
+import { sharePicture } from "../table/nightPoster";
+import { minisOf, sitter } from "../table/sitterPicture";
 import { SAYS } from "./says";
 
 /** Whoever scans it opens a table of their own. */
@@ -41,11 +43,12 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
     names.add(`body-${seatColor(s)}`).add(`arm-${seatColor(s)}`);
     if (s.h && !(s.id === host && TUCKED.includes(s.h))) names.add(`hat-${s.h}`);
   }
-  const [city, toy, guests, qr] = await Promise.all([
+  const [city, toy, guests, qr, minis] = await Promise.all([
     load(`${ART}/tv/city.webp`),
     load(art("hero", SAYS[say].art)),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
+    minisOf([...row, ...behind]),
     document.fonts.ready,
   ]);
   const pics = new Map(guests);
@@ -130,13 +133,13 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   const at = one ? row.findIndex((s) => s.id === one.id) : row.length;
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
-  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => person(c, pic, { c: seatColor(s), h: s.h }, "cheer", s.id === host, xs[i], y, size));
+  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), "cheer", s.id === host, xs[i], y, size, "softly"));
   const fore = places(at, front.length - at, size);
   stand(behind, places(back.left.length, back.right.length, size), ground - size * 0.56);
   stand(front, fore, ground);
   // (between the two halves of the front row)
   const middle = one && front.length ? ((fore[at - 1] ?? fore[at] - mid) + (fore[at] ?? fore[at - 1] + mid)) / 2 : W / 2;
-  if (one) person(c, pic, { c: seatColor(one), h: one.h }, "cheer", one.id === host, middle, ground - 84, big);
+  if (one) sitter(c, pic, { c: seatColor(one), h: one.h }, minis.get(one.id), "cheer", one.id === host, middle, ground - 84, big, "softly");
   const t = one ? 208 : 190;
   c.drawImage(toy, middle - t / 2, ground - t * 0.62, t, t);
 
@@ -165,4 +168,4 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire");
+export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire", o.lang);

@@ -13,6 +13,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
 export { Hub };
@@ -210,6 +211,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
+  // the weather outside the world clock's windows
+  if (path === "/sky" && req.method === "GET") {
+    const { res, cache } = await skyRoute(url, ctx);
+    return cors(res, req, cache);
+  }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)

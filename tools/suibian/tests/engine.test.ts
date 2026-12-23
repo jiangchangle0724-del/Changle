@@ -12,6 +12,9 @@ import {
   doorOf,
   inReach,
   shares,
+  has,
+  parkingOf,
+  score,
   isOpen,
   openingTime,
   reachOf,
@@ -65,8 +68,11 @@ import {
   travelMinutes,
   type AllergenId,
   type CuisineId,
+  type HasId,
   type Limits,
+  type ParkingId,
   type Place,
+  type Traits,
   type RangeId,
 } from "../src/engine";
 import { OTHER_FOODS } from "../src/engine/words";
@@ -770,6 +776,21 @@ test("queue mentions in Chinese and English reviews", () => {
 
 
 // ---- how far, and where ----
+
+test("what a line asks of a place: what has it goes up, what says it hasn't goes down, what doesn't say stays", () => {
+  const ctx = { center: { lat: 49.2, lng: -123.1 }, range: "drive10" as const, now: vancouverMs({ y: 2026, m: 12, d: 22 }, 18 * 60) };
+  const s = (traits: Traits | undefined, has?: HasId[]) => score(place({ lat: 49.2, lng: -123.1, traits }), { ...ctx, has });
+  assert.equal(s(undefined, ["parking"]), s(undefined));
+  const order = [["freeLot"], ["freeStreet"], ["valet"], ["paidStreet"], undefined, []] as (ParkingId[] | undefined)[];
+  const points = order.map((parking) => s({ parking }, ["parking"]));
+  assert.deepEqual([...points].sort((a, b) => b - a), points, "a free lot first, a place with nowhere to park last");
+  assert.equal(new Set(points).size, points.length);
+  assert.ok(s({ outdoor: true }, ["patio"]) > s({ outdoor: true }));
+  assert.ok(s({ outdoor: false }, ["patio"]) < s({ outdoor: false }));
+  assert.ok(s({ outdoor: true, dogs: true }, ["patio", "dogs"]) > s({ outdoor: true }, ["patio", "dogs"]));
+  assert.equal(has(place({ traits: { access: true } }), "access"), true);
+  assert.deepEqual(parkingOf(place({ traits: { parking: ["paidStreet", "freeLot"] } })), ["freeLot", "paidStreet"], "the easiest first");
+});
 
 test("areas: naming Richmond means in Richmond, by the city in the address (Steve, 2026-12-21)", () => {
   const richmond = areaOf("Richmond")!;

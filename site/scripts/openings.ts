@@ -1,6 +1,8 @@
 import { GAMES } from "../src/games/registry";
+import { hourAt, nearest, skyOver, sunOver } from "../src/tv/daylight";
 import { neonSize } from "../src/tv/NeonSign";
 import { BLUR, LANTERNS, roomArt } from "../src/tv/roomArt";
+import { FAIR } from "../src/tv/weather";
 
 /**
  * The first pictures of an online table (/t/ABCD) and of the big screen (/tv, /tv/ABCD), there before any
@@ -17,6 +19,21 @@ export type Opening = { head: string[]; root: string; script: string };
 
 const gel = GAMES.find((g) => g.id === "truth")!.gel;
 
+/** A part's files as tags, in the order Vite would load them: its own styles come after those of what it builds on. (What index.html loads already is left out.) */
+export function filesOf(html: string, built: Built, name: string): string[] {
+  const entry = Object.values(built).find((c) => c.name === name && c.isDynamicEntry);
+  if (!entry) throw new Error(`no ${name} in Vite's manifest: did its file move?`);
+  const all: string[] = [];
+  const add = (part: Built[string]) => {
+    if (all.includes(part.file) || html.includes(part.file)) return;
+    all.push(part.file);
+    for (const key of part.imports ?? []) if (built[key]) add(built[key]);
+    for (const css of part.css ?? []) if (!all.includes(css) && !html.includes(css)) all.push(css);
+  };
+  add(entry);
+  return all.map((file) => (file.endsWith(".css") ? `<link rel="stylesheet" crossorigin href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`));
+}
+
 export function openings(html: string, built: Built): { table: Opening; tv: Opening } {
   const laid = /<div class="lazy-susan">([\s\S]*?)\s*<img class="susan-mascot"/.exec(html)?.[1];
   if (!laid) throw new Error("no covered table in dist/index.html: did its first picture change?");
@@ -24,21 +41,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
                 <span class="rt-sign"><img src="/art/v1/table/sign.webp" alt="" width="384" height="384" decoding="sync" /><span class="rt-sign-code"></span></span>
               </div>`;
 
-  /** A part's files, in the order Vite would load them: its own styles come after those of what it builds on. */
-  const files = (name: string) => {
-    const entry = Object.values(built).find((c) => c.name === name && c.isDynamicEntry);
-    if (!entry) throw new Error(`no ${name} in Vite's manifest: did its file move?`);
-    const all: string[] = [];
-    const add = (part: Built[string]) => {
-      if (all.includes(part.file) || html.includes(part.file)) return;
-      all.push(part.file);
-      for (const key of part.imports ?? []) if (built[key]) add(built[key]);
-      for (const css of part.css ?? []) if (!all.includes(css) && !html.includes(css)) all.push(css);
-    };
-    add(entry);
-    return all.map((file) => (file.endsWith(".css") ? `<link rel="stylesheet" crossorigin href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`));
-  };
-  const head = (name: string) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...files(name)];
+  const head = (name: string) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...filesOf(html, built, name)];
 
   /** Beside the picture: the table's number, a few words in the reader's language, and taking it all away in time. */
   const script = (address: string, up: string, words: string) => `
@@ -82,6 +85,23 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           ${slow(".pick-line")}`);
   // (the stage is 1600 by 900 and scaled to the screen, the room behind it too: src/tv/Frame.tsx, Room.tsx)
   const laying = ["正在摆桌子", "Laying the table"] as const;
+  // the window has the hour in it (src/tv/daylight.ts): which of the three pictures, and the nearest of these skies
+  const suns = [-14, -11, -8, -6, -4, -2, 0, 2, 4, 6, 9, 13, 25, 40];
+  const from = (hour: string) => suns.flatMap((a, i) => (i ? Array.from({ length: 200 }, (_, k) => suns[i - 1] + ((a - suns[i - 1]) * k) / 200) : [])).find((a) => nearest(hourAt(a)) === hour)!;
+  const window = `var sunOver = ${sunOver.toString()};
+          var now = Date.now(), sun = { night: -30, dusk: -3, dawn: -3, sunset: 1, day: 30 }[(/[?&]sky=[a-z-]*?(night|dusk|dawn|sunset|day)/i.exec(location.search) || [])[1]];
+          var dawn = sun === undefined ? sunOver(now + 6e5) > sunOver(now) : /dawn/.test(location.search);
+          if (sun === undefined) sun = sunOver(now);
+          var hour = sun >= ${from("day").toFixed(2)} ? "day" : sun >= ${from("dusk").toFixed(2)} ? "dusk" : "night";
+          var skies = ${JSON.stringify(suns.map((a) => [a, skyOver(a, false, FAIR.cloud), skyOver(a, true, FAIR.cloud)]))};
+          var sky = skies.reduce(function (a, b) { return Math.abs(b[0] - sun) < Math.abs(a[0] - sun) ? b : a; });
+          shell.querySelector(".room-air").style.setProperty("--sky", sky[dawn ? 2 : 1]);
+          if (hour !== "night") shell.querySelector(".room-stars").remove();
+          shell.querySelector(".room-city").src = ${JSON.stringify(roomArt("city-night"))}.replace("night", hour);
+          shell.querySelector(".room-walls").src = ${JSON.stringify({ night: roomArt("room-night"), dusk: roomArt("room-dusk"), day: roomArt("room-day") })}[hour];
+          var blur = shell.querySelector(".room-soft > img");
+          blur.style.background = "url(" + ${JSON.stringify(BLUR)}[hour] + ") 0 0 / 100% 100%";
+          blur.src = hour === "night" ? ${JSON.stringify(roomArt("soft"))} : ${JSON.stringify(roomArt("soft-day"))}.replace("day", hour);`;
   const tvScript = script(String.raw`/^\/tv(?:\/([a-z0-9]{4}))?$/i`, ".screen > *, .tv-canvas > *", `say(".tv-neon h2", "${laying[0]}", "${laying[1]}");
           say(".tv-neon p", "${laying[1]}", "${laying[0]}");
           shell.querySelector(".tv-neon h2").style.fontSize = (zh ? ${neonSize(laying[0])} : ${neonSize(laying[1])}) + "px";
@@ -89,17 +109,20 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           var fit = function () { each(".tv-behind, .tv-canvas", function (el) { el.style.transform = "translate(-50%, -50%) scale(" + Math.min(innerWidth / 1600, innerHeight / 900) + ")"; }); };
           fit();
           addEventListener("resize", fit);
+          ${window}
           var left = 2, came = function () { if (!--left) shell.querySelector(".room").setAttribute("data-here", ""); };
           each(".room-city, .room-walls", function (img) { if (img.complete) came(); else img.onload = came; });
           ${slow(".tv-or")}`);
   const room = `<div class="tv-behind"><div class="room" style="--gel: ${gel}">
         <div class="room-sharp">
-          <img class="room-city" src="${roomArt("city")}" alt="" width="2160" height="640" />
-          <img class="room-walls" src="${roomArt("room")}" alt="" width="2160" height="1220" />
+          <i class="room-air"></i>
+          <i class="room-stars"></i>
+          <img class="room-city" alt="" width="2160" height="640" />
+          <img class="room-walls" alt="" width="2160" height="1220" />
           <i class="room-gel"></i>
           ${LANTERNS.map(([x, y, w], i) => `<span class="room-lantern" style="left: ${x}px; top: ${y}px; width: ${w}px; --i: ${i}"><img src="${roomArt("lantern")}" alt="" width="420" height="735" /><i></i></span>`).join("\n          ")}
         </div>
-        <div class="room-soft"><img src="${roomArt("soft")}" style="background: url(${BLUR}) 0 0 / 100% 100%" alt="" width="720" height="407" /><i></i></div>
+        <div class="room-soft"><img alt="" width="720" height="407" /><i></i></div>
       </div></div>`;
   return {
     table: {

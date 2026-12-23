@@ -13,6 +13,7 @@ import { defaultPacks, type Pack } from "../../data/straightfacePacks";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { NetFrame } from "../../online/NetFrame";
 import { useCue, useRoom } from "../../online/RoomContext";
 import { bringIntoView } from "../../online/useActionsInView";
@@ -23,6 +24,7 @@ import { GAVEL_MS, runningTime } from "../../shared/straightface/show";
 import type { StraightFaceView } from "../../shared/straightface/types";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
+import { warmPacks } from "./art";
 import { PeekBook, usePeek } from "./Dictionary";
 import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
@@ -34,13 +36,14 @@ import { Decide, Fan, Moment, Result, Talk, WordUp, type Word } from "./Round";
 import { useRoomSize } from "./room";
 import { useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
-import { NightPicture } from "./share";
+import { NightPicture, warmPicture } from "./share";
 import { useCalmSheet } from "./sheet";
 import { BookShow, type Standing } from "./Show";
 import { cue } from "./sounds";
 import { GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, warmThings, warmVerdict } from "./things";
+import { useFromTheTop, useUpright } from "./upright";
 import type { Who } from "./who";
 import "../../games/GameShell.css";
 import "../../styles/party.css";
@@ -76,7 +79,14 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   const idx = t?.speakerId ? order.indexOf(t.speakerId) : -1;
   const penaltyWord = say(pen.isCustom ? S.penaltyWord : S.drinkWord);
 
+  useUpright();
   useEffect(() => warmThings(), []);
+  const packs = v.setup.packs as Pack[] | null;
+  useEffect(() => {
+    const id = window.setTimeout(() => warmPacks(packs ?? []), 1200);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packs?.join()]);
 
   // what only this phone keeps: whom it bet on, whom the judge's finger is on, the sheets
   const [myBet, setMyBet] = useState<string | null>(null);
@@ -159,7 +169,9 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     return () => window.clearTimeout(id);
   }, [revealKey, ended, stage, drinking]);
   useEffect(() => {
-    if (phase === "accuse" || phase === "bets") warmVerdict();
+    if (phase !== "accuse" && phase !== "bets") return;
+    warmVerdict();
+    warmPicture();
   }, [phase]);
 
   // the sounds of the night, on each phone
@@ -225,8 +237,9 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   let host: ReactNode = null;
   let screen: string = phase;
   const main = (label: ReactNode, onClick: () => void, more: { disabled?: boolean; quiet?: boolean; key?: string } = {}) => (
-    <button key={more.key} type="button" className={`btn btn-lg ${more.quiet ? "btn-quiet" : "btn-primary"}`} onClick={onClick} disabled={more.disabled}>
+    <button key={more.key} type="button" className={`btn btn-lg ${more.quiet ? "btn-quiet" : "btn-primary"}`} onClick={() => afterTap(onClick)} disabled={more.disabled}>
       {label}
+      {!more.disabled && <Tick />}
     </button>
   );
   /** The button one's own dictionary is held open with: the same one all round, by the thumb. */
@@ -550,6 +563,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     if (!isHost) wait = <Waiting>{say(S.waitAgain, { name: nameOf(room?.host) })}</Waiting>;
   }
 
+  useFromTheTop(`${screen}-${round}`);
   // under way, the bar says which round this is; the game's name goes under it
   const bar = t && phase !== "setup" && phase !== "finished" && (
     <span className="bi-title bi-sm">
@@ -564,7 +578,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           {body}
         </div>
         {(row || wait || host) && (
-          <div className="sf-foot">
+          <div className="sf-foot" data-follow={screen === "write" ? undefined : "no"}>
             {wait}
             {row && <div className="sf-foot-row">{row}</div>}
             <HostRow>{host}</HostRow>
