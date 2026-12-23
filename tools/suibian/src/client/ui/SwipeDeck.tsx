@@ -19,8 +19,8 @@ interface Gone { id: string; action: Action; approve: string[]; veto: string | n
 
 /** Cards drawn under the top one, so the next is there before it's needed. */
 const UNDER = 2;
-/** One more is drawn under those, out of sight, when the deck has been still this long (ms): letting a card go is no moment to draw another. */
-const CALM = 700;
+/** One more is drawn under those, out of sight, when the last one let go has flown off (ms) and no finger is on the deck: a card on the move is no moment to draw another. */
+const CALM = 450;
 
 export function SwipeDeck(p: {
   cards: CardView[];
@@ -171,7 +171,11 @@ export function SwipeDeck(p: {
     lift.current.at = 0;
   }, [id]);
   useEffect(() => {
-    const timer = setTimeout(() => setSpare(index), CALM);
+    const look = () => {
+      if (hold.current || pos.current.x || pos.current.y) timer = window.setTimeout(look, CALM / 3);
+      else setSpare(index);
+    };
+    let timer = window.setTimeout(look, CALM);
     return () => clearTimeout(timer);
   }, [index]);
   useLayoutEffect(() => raise(lift.current.at), [spare]);

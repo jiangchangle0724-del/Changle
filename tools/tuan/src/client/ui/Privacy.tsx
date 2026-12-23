@@ -9,7 +9,7 @@ export function Privacy() {
   useLang();
   useTitle(t("privacyTitle"));
   return (
-    <div class="page">
+    <div class="page page-room page-mid">
       <TopBar />
       <section class="panel">
         <h1>{t("privacyTitle")}</h1>

@@ -64,13 +64,15 @@ interface GoodProps {
   mark?: string[];
   note?: string;
   noteBack?: boolean;
+  /** when it can be had, a line each (TimedGood, Ways.tsx) */
+  when?: string[];
   onMore?: (from: Element | null) => void;
   onLess?: () => void;
   /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */
   first?: boolean;
 }
 
-export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, first = false }: GoodProps) {
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -130,6 +132,11 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
         {shop && <span class="good-shop">{shop}</span>}
+        {when.map((line) => (
+          <span key={line} class="hint good-when">
+            {line}
+          </span>
+        ))}
         {deal && <span class={noteBack ? "item-tag item-tag-back good-note" : "item-tag item-tag-deal good-note"}>{deal}</span>}
       </a>
       {onMore && onLess && left && good.most >= good.least && (

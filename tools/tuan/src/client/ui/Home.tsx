@@ -337,8 +337,8 @@ export function Home({ search }: { search: URLSearchParams }) {
 
   return (
     // (a tap on what was found keeps the search on this phone)
-    <div class="page page-home page-tabs" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a, .soon a") && remember()}>
-      <TopBar />
+    <div class="page page-home page-tabs page-room" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a, .soon a") && remember()}>
+      <TopBar at="home" />
       <section class={known || (q && !composing) ? "hero home-hero home-hero-away" : "hero home-hero"} ref={hero}>
         {!known && !(q && !composing) && <Sunrise />}
         <h1 class={known || (q && !composing) ? "hidden-words" : undefined}>{t("homeTitle")}</h1>

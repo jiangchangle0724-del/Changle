@@ -23,7 +23,7 @@ import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
@@ -102,7 +102,7 @@ export function BookView({ slug, query }: { slug: string; query: URLSearchParams
   }, [slug]);
   if (!page || (change && tail && !was))
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
           <div class="empty">
@@ -139,6 +139,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [problems, setProblems] = useState<{ time?: string; name?: string; phone?: string; form?: string }>({});
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
+  const wide = useWide();
   const form = useRef<HTMLFormElement>(null);
 
   const days = useMemo(() => bookingDays(plan, now), [plan, dayNow(plan, now)]);
@@ -216,8 +217,30 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
 
   const today = vancouverDay(now);
   const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${bookingClock(time.at, time.end)}` : "";
+  // (on a computer it's under what the booking comes to, beside the rest: T99)
+  const foot = (
+    <>
+      {problems.form && (
+        <p class="problem center" role="alert">
+          {problems.form}
+        </p>
+      )}
+
+      <div class="dock">
+        {time && (
+          <p class="dock-when">
+            <strong>{when}</strong>
+            <span>{kind.name}</span>
+          </p>
+        )}
+        <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+          {busy ? t("placing") : !time ? t("bookPick") : was ? t("bookMoveSubmit") : price !== null ? t("bookSubmitPay", { m: money(price) }) : t("bookSubmit")}
+        </button>
+      </div>
+    </>
+  );
   return (
-    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={form}>
+    <form class="page page-with-dock page-grouped page-room page-form" onSubmit={submit} noValidate ref={form}>
       <header class="bar">
         <a class="bar-back" href={was ? `${BASE}/b/${was.booking.code}` : `${BASE}/s/${shop.slug}`} data-back="">
           <IconBack />
@@ -381,26 +404,11 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
           <Translated of={[page.shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
+          {wide && foot}
         </section>
       </div>
 
-      {problems.form && (
-        <p class="problem center" role="alert">
-          {problems.form}
-        </p>
-      )}
-
-      <div class="dock">
-        {time && (
-          <p class="dock-when">
-            <strong>{when}</strong>
-            <span>{kind.name}</span>
-          </p>
-        )}
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
-          {busy ? t("placing") : !time ? t("bookPick") : was ? t("bookMoveSubmit") : price !== null ? t("bookSubmitPay", { m: money(price) }) : t("bookSubmit")}
-        </button>
-      </div>
+      {!wide && foot}
     </form>
   );
 }
@@ -496,7 +504,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
 
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={tail && !problem ? "" : undefined}>
+      <div class="page page-grouped page-room page-mid" data-waiting={tail && !problem ? "" : undefined}>
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -546,7 +554,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
           </a>
         </div>
       )}
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         <section class="hero receipt-head">
           {fresh && !over && (

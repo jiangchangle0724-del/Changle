@@ -405,6 +405,8 @@ const STRINGS = {
   reviewNeedStars: { zh: "先选几颗星", en: "Pick the stars first" },
   reviewDone: { zh: "这一单已经评价过了", en: "This order has its review already" },
   reviewThanks: { zh: "谢谢你的评价", en: "Thanks for your review" },
+  rowBack: { zh: "往回看", en: "Back" },
+  rowOn: { zh: "看后面的", en: "More" },
   tabHome: { zh: "首页", en: "Home" },
   tabCart: { zh: "购物车", en: "Cart" },
   tabMe: { zh: "我的", en: "Me" },

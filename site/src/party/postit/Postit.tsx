@@ -20,7 +20,8 @@ import { Haul, type Answer } from "./Haul";
 import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
 import { asDeck, blank, giftIn, hasIt, NEW, OWN, read, useOwn, type Gift, type OwnDeck } from "./own";
-import { GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { AiRow, GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { usePadAi } from "./padAi";
 import { marker, markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
@@ -161,7 +162,12 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       // private browsing: it opens on the first deck next time
     }
   };
-  const write = (id: string) => setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  const ai = usePadAi(phase.k === "setup" && deck.group === "own");
+  const [byAi, setByAi] = useState(false);
+  const write = (id: string, ai = false) => {
+    setByAi(ai);
+    setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  };
   const written = (d: OwnDeck) => {
     setDraft(d);
     own.put(d);
@@ -414,10 +420,11 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     ) : undefined;
 
   const mine = {
-    open: write,
+    open: (id: string) => write(id),
     says: (id: string) => {
       const d = own.decks.find((x) => x.id === id);
-      return d ? <OwnRow deck={d} zh={zh} onEdit={() => write(id)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
+      if (d) return <OwnRow deck={d} zh={zh} onEdit={() => write(id)} />;
+      return ai.on ? <AiRow zh={zh} onOpen={() => write(id, true)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
     },
   };
   const setup =
@@ -545,7 +552,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
-      <OwnSheet deck={draft} people={players.map((p) => p.name)} zh={zh} onChange={written} onClose={() => setDraft(null)} />
+      <OwnSheet deck={draft} people={players.map((p) => p.name)} zh={zh} ai={ai} byAi={byAi} onWay={setByAi} family={family} onChange={written} onClose={() => setDraft(null)} />
       <GiftSheet gift={gift} room={own.decks.length < OWN.decks || (!!gift && gift !== "broken" && !!hasIt(own.decks, gift))} zh={zh} onTake={take} onClose={() => setGift(null)} />
       {watch && playable.length > 0 && (
         <Replay

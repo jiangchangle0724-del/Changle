@@ -19,8 +19,8 @@ export type Midnight = {
   hello: { zh: string; en: string };
 };
 
-/** 春节's days and animals (there's no working them out from the date) */
-const CNY: [number, number, number, string, string][] = [
+/** 春节's days and animals (there's no working them out from the date; the Hong Kong Observatory's tables have them). /cny counts to them too. */
+export const CNY: [number, number, number, string, string][] = [
   [2027, 2, 6, "羊", "Goat"],
   [2028, 1, 26, "猴", "Monkey"],
   [2029, 2, 13, "鸡", "Rooster"],

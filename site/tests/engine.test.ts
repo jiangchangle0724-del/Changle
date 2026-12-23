@@ -56,6 +56,7 @@ import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
+import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
@@ -2593,6 +2594,17 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
     duo = turn(duo, two);
     ok(!hasWho(duo.up.card), "two players: no 点名卡");
   }
+});
+
+ucTest("prompts: how fast a card is let go, on a phone that hears the finger once in a while", () => {
+  const at = (x: number, t: number) => ({ x, y: 0, t });
+  const near = (v: number, want: number) => Math.abs(v - want) < 1;
+  ok(near(speedOf([at(200, 0), at(170, 16), at(140, 33), at(110, 50), at(80, 66)]).x, -1818), "a flick heard every frame");
+  ok(near(speedOf([at(200, 0), at(130, 60)]).x, -1167), "one that nothing was heard of between down and up");
+  ok(near(speedOf([at(200, 0), at(132, 58), at(130, 60)]).x, -1167), "one heard a moment before it ended");
+  ok(near(speedOf([at(200, 0), at(100, 80), at(100, 700)]).x, 0), "a finger that stopped first");
+  ok(near(speedOf([at(200, 0), at(300, 200), at(290, 260), at(230, 320)]).x, -1000), "one that turned round: where it was going at the end");
+  ok(speedOf([at(200, 0)]).x === 0 && speedOf([at(200, 5), at(150, 5)]).x === 0, "nothing to go by");
 });
 
 ucTest("prompts online (12-22): the named one's name on the stamp, one tap to the next card, 加料卡, and the table's own cards", () => {

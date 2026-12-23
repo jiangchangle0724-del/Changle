@@ -253,7 +253,23 @@ const IconMe = () =>
  * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
  * the cart bar at the bottom.
  */
-export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
+/** A screen wide enough for a page's parts to stand beside each other (a buyer's: T99; 商家后台's: T84, T96). styles.css has the same widths. */
+export function useWide(from: 900 | 1200 = 900): boolean {
+  const wanted = `(min-width: ${from}px)`;
+  const [wide, setWide] = useState(() => matchMedia(wanted).matches);
+  useEffect(() => {
+    const query = matchMedia(wanted);
+    const again = () => setWide(query.matches);
+    query.addEventListener("change", again);
+    return () => query.removeEventListener("change", again);
+  }, []);
+  return wide;
+}
+
+type Place = "home" | "cart" | "me";
+export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
+/** `at`: the one that's open, if any. */
+function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   const carts = allCarts().length;
   const tabs = [
     { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
@@ -261,7 +277,7 @@ export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
   return (
-    <nav class="tabbar" aria-label={t("tabsLabel")}>
+    <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
           <span class="tabbar-icon">
@@ -421,7 +437,8 @@ export function EmptyArt() {
 }
 
 /** The bar at the top: the mark and the tool's name (home), and the language. */
-export function TopBar() {
+/** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open). */
+export function TopBar({ at }: { at?: Place }) {
   useLang();
   return (
     <header class="bar">
@@ -429,6 +446,7 @@ export function TopBar() {
         <Mark size={28} />
         {t("brand")}
       </a>
+      <Places at={at} class="bar-places" />
       <LangSwitch />
     </header>
   );

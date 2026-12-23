@@ -3,7 +3,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, type Pointer
 import { confetti } from "../../../lib/confetti";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic, sfx } from "../../../lib/sfx";
-import { feelOn, Tick, type Feel } from "../../../lib/tick";
+import { feelOn, type Feel } from "../../../lib/feel";
+import { Tick } from "../../../lib/tick";
 import type { PunchMatch } from "../../../shared/protocol";
 import { forfeitBeats, HANDS_BEATS, presentBeats, readMs, RESULT_BEATS, voteAt } from "../../../shared/punchline";
 import { art } from "../../../lib/art";

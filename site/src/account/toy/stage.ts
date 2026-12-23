@@ -1129,7 +1129,7 @@ export class ToyStage {
     });
   }
 
-  /** Itself from the waist up in every mood it can be in at a table, on one canvas (shared/seat.ts). Every toy at the same size. */
+  /** Itself from the waist up in every mood it can be in at a table, on one canvas (shared/seat.ts). Every toy at the same size. (`readyProps` first: it raises a glass.) */
   seated(): HTMLCanvasElement {
     const { cell, cols, rows } = SEAT;
     return this.aside(() => {
@@ -1151,12 +1151,33 @@ export class ToyStage {
         out.mood = how.mood ?? {};
         out.open = how.open ?? out.open;
         [out.lookX, out.lookY] = how.look ?? [0, 0];
-        this.strike(pose, out, undefined, how.turn ?? 0, how.blink);
+        this.strike(pose, out, how.holds ? how.move : undefined, how.turn ?? 0, how.blink);
+        // (seen from across a table: what it holds is a size larger)
+        this.propG.scale.setScalar(how.holds ? 1.45 : 1);
+        this.float(how.heart);
         this.draw();
         g.drawImage(this.r.domElement, (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell);
       });
+      this.propG.scale.setScalar(1);
+      this.float();
       return c;
     });
+  }
+
+  /** One heart in the air for a picture, so far from its right hand; without a place, none. */
+  private float(from?: [number, number, number]) {
+    const mesh = this.moteMesh.get("heart");
+    if (!mesh) return;
+    mesh.count = from ? 1 : 0;
+    if (!from) return;
+    this.rig.handR.getWorldPosition(dummy.position).add(tmpA.set(...from));
+    dummy.quaternion.copy(this.cam.quaternion).multiply(quatA.setFromEuler(dummyE.set(0, -0.25, 0.16)));
+    dummy.scale.setScalar(2.3);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(0, dummy.matrix);
+    mesh.setColorAt(0, new Color("#ff4b6e"));
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
   /**
@@ -1256,9 +1277,9 @@ export class ToyStage {
     return stock(shelf);
   }
 
-  /** what every move holds, ready for its picture */
+  /** what every move holds (and a heart), ready for its picture */
   readyProps() {
-    return Promise.all(Object.values(MOVE).flatMap((m) => (m.prop ? [this.prop(m.prop.id, m.prop.at)] : [])));
+    return Promise.all([this.fxReady("heart"), ...Object.values(MOVE).flatMap((m) => (m.prop ? [this.prop(m.prop.id, m.prop.at)] : []))]);
   }
 
   dispose() {

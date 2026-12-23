@@ -86,7 +86,11 @@
       for (const cell of document.querySelectorAll('.grid .cell[data-slot$=":eve"]')) cell.click(), await wait(350);
       [...document.querySelectorAll(".foot .btn")].pop().click();
       const name = await there('.sheet input[type="text"]');
-      await wait(700);
+      await wait(2500);
+      // where the sheet stands once the keyboard is up
+      const edges = (el) => (({ top, bottom }) => `${Math.round(top)}–${Math.round(bottom)}`)(el.getBoundingClientRect());
+      const { height, offsetTop } = window.visualViewport;
+      note({ keyboard: `page ${innerHeight}, seen ${Math.round(offsetTop)}–${Math.round(offsetTop + height)}, sheet ${edges(q(".scrim:not(.scrim-leaving) .sheet"))}, field ${edges(name)}, button ${edges(q(".scrim:not(.scrim-leaving) .sheet .btn"))}` });
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, "小李");
       name.dispatchEvent(new Event("input", { bubbles: true }));
       await wait(500);
