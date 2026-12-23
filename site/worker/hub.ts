@@ -26,6 +26,7 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, typ
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
@@ -353,6 +354,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/words" && m === "POST") return aiWords(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
