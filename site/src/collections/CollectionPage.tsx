@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { COLLECTIONS } from "../games/collections";
 import { kindFor } from "../games/menu";
@@ -7,14 +6,14 @@ import { setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { go, pathOf, type CollectionId } from "../router";
 import { usePenaltyText, useStore } from "../store";
-import { Button } from "../ui/Button";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import "./collection.css";
 
 export default function CollectionPage({ id }: { id: CollectionId }) {
-  const { lang, setLang, setFamily, ui } = useStore();
+  const { lang, setLang, setFamily } = useStore();
   const { isCustom } = usePenaltyText();
   const zh = lang === "zh";
   const { title, intro, pick } = COLLECTIONS.find((c) => c.id === id)!;
@@ -26,7 +25,7 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
   return (
     <div className="collection ui-category-brain">
       <header className="collection-bar">
-        <Button tone="icon" icon={ArrowLeft} label={ui("back")} onClick={() => go({ kind: "home", tab: "party" }, true)} />
+        <HallButton lang={lang} onClick={() => go({ kind: "home", tab: "party" }, true)} />
         <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
       </header>
       <h1>

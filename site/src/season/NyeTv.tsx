@@ -41,7 +41,7 @@ export default function NyeTv() {
     <Fit outside={<FullScreen />}>
       <main className="nye-tv">
         <h1 className="ui-visually-hidden">{tr(nye.tv)}</h1>
-        <NyeSky tv crew={ANYONE} grand={year.happy && year.left > -300}>
+        <NyeSky tv crew={ANYONE} grand={year.happy && year.left > -300} soon={!year.happy && year.left === 1}>
           <div className="tv-head"><Wordmark /></div>
           <Countdown {...year} />
           {!solo && <Scan />}

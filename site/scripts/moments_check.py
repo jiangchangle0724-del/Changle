@@ -37,7 +37,7 @@ def start(host, title):
 
 
 def to_lobby(host, others):
-    host.click(".topbar .topbar-side .icon-btn")
+    host.click(".topbar .ui-hall")
     host.wait_for_selector(".sheet button:has-text('回到桌上')", timeout=5000)
     host.click(".sheet button:has-text('回到桌上')")
     host.wait_for_selector(".lobby", timeout=8000)

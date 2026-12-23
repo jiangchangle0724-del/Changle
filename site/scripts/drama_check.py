@@ -245,7 +245,8 @@ def taps(b):
     press(pg)
     pg.wait_for_timeout(900)
     first = pg.locator(".dm-card-holder").inner_text()
-    turn_card(pg)
+    pg.locator(".dm-card-back").click()
+    pg.wait_for_timeout(1000)
 
     def twice():
         box = pg.locator(MAIN).last.bounding_box()
@@ -255,6 +256,9 @@ def taps(b):
         pg.touchscreen.tap(x, y)
         pg.wait_for_timeout(500)
 
+    twice()
+    ok(pg.locator(".dm-card-front.is-side1").count() == 1, "翻过来 twice: the other side of the paper, still in the same hands")
+    pg.wait_for_timeout(600)
     twice()
     ok(pg.locator(".dm-card-back").count() == 1 and pg.locator(".dm-card-holder").inner_text() != first and pg.locator(".dm-card.is-flipped").count() == 0, "看好了 twice: the next card, still face down")
     cards(pg)

@@ -100,7 +100,7 @@ if (process.argv.includes("--screenshots")) {
       await page.goto(origin + play);
       const tap = (name: string) => page.getByRole("button", { name, exact: true }).tap();
       await tap(zh ? "继续这局" : "Pick it up");
-      await tap(zh ? "返回" : "Back");
+      await tap(zh ? "回大厅" : "Back to the home page");
       if (zh) {
         await tap("让 AI 点评一句");
         await page.getByText("小夏 今晚喝了 7 次，阿柚 滴酒不沾").waitFor();

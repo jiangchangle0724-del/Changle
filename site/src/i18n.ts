@@ -91,7 +91,6 @@ export const UI = {
   away: { zh: "暂离", en: "away" },
   makeHost: { zh: "让 TA 当主人", en: "Make host" },
   kick: { zh: "请出去", en: "Remove" },
-  leaveTable: { zh: "离开这桌", en: "Leave the table" },
   leaveConfirm: { zh: "座位会让出来。想回来的话，再打开同一个链接。", en: "Your seat is freed. Open the same link to come back." },
   stay: { zh: "留下", en: "Stay" },
   save: { zh: "保存", en: "Save" },
