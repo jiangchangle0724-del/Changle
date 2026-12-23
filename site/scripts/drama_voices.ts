@@ -27,7 +27,7 @@ type Voice = { id: string; speed: number; emotion?: string; pitch?: number };
 /** the narrator: an old storyteller, and a big jolly host */
 const NARRATOR: Record<Tongue, Voice> = { zh: { id: "Chinese (Mandarin)_Humorous_Elder", speed: 1.12 }, en: { id: "English_Jovialman", speed: 1.12 } };
 /** the newsboy has a voice of his own (「号外！号外！」) */
-const NEWSBOY: Record<Tongue, Voice> = { zh: { id: "Chinese (Mandarin)_Unrestrained_Young_Man", speed: 1.1, emotion: "happy", pitch: 2 }, en: { id: "English_Comedian", speed: 1.1, emotion: "happy", pitch: 2 } };
+const NEWSBOY: Record<Tongue, Voice> = { zh: { id: "Chinese (Mandarin)_Unrestrained_Young_Man", speed: 1.05, emotion: "happy" }, en: { id: "English_Comedian", speed: 1.1, emotion: "happy", pitch: 2 } };
 /** Between the acts he's enjoying himself; a story he tells the way it goes (the model hears which). */
 const voiceOf = (f: VoiceFile, key: string, lang: Tongue): Voice => (key === "extra" ? NEWSBOY[lang] : f.part === "scenes" ? NARRATOR[lang] : { ...NARRATOR[lang], speed: 1.05, emotion: "happy" });
 
