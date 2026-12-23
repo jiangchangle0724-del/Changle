@@ -471,7 +471,7 @@ const S = {
   leadingIs: ["{name} 领先，{n} 人想去", "{name} leads, {n} want it"],
   finding1: ["看看都有哪些店…", "Looking at what there is…"],
   finding2: ["看看那时候谁家开着…", "Checking who's open then…"],
-  finding3: ["按大家的口味排一排…", "Sorting by what you all like…"],
+  finding3: ["把最合适的排前面…", "Putting the best ones first…"],
   startedAlready: ["已经开始了", "Already started"],
   overHour: ["1 小时以上", "over an hour"],
   thanksWhy: ["下次这家排在哪儿，有你一票。", "It counts next time this place comes up."],
