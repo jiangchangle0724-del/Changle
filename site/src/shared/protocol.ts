@@ -96,6 +96,7 @@ export type Fx =
   | "trouble"
   | "buddy"
   | "dice"
+  | "sip"
   | "reveal"
   | "correct"
   | "crown"

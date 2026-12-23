@@ -22,6 +22,10 @@ const POURED_MS = 1500;
 export const SPILL_MS = 1650;
 /** A stamp is up about this long on the phones that only watch (online/Overlays.tsx). */
 const PAID_MS = 4300;
+/** Whoever drinks tells how far they have got (`sip`): the table waits this long for the first of it, this long for more, and hardly at all once it's gone. */
+const WAIT_MS = 20_000;
+const SIP_MS = 6000;
+const GONE_MS = 1500;
 /** Nobody touches the bottle: it pours a little by itself (a phone gone dark, or an older page). */
 const POUR_IDLE_MS = 20_000;
 
@@ -128,6 +132,9 @@ type S = {
   pour?: { from: number; at: number } | null;
   /** the last pour went over the rim */
   over?: boolean;
+  /** whoever has the glass now, and how much of it they say is gone (hundredths) */
+  drinks?: string;
+  sipped?: number;
   /** how the dice left the hand, so that every screen sees the same throw */
   fling?: DiceFling | null;
   /** which turn this is, so a timer left over from the last one does nothing */
@@ -143,6 +150,8 @@ function start(s: S, who: string, api: Api, again = 0) {
   s.outcome = null;
   s.pour = null;
   s.over = false;
+  s.drinks = undefined;
+  s.sipped = undefined;
   s.again = again;
   s.stays = false;
   s.n = (s.n ?? 0) + 1;
@@ -193,6 +202,7 @@ function endPour(s: S, api: Api, to: { level?: number; add?: number }) {
     s.level = BASE;
   }
   // whoever drinks throws next
+  s.drinks = s.turn;
   s.again = (s.again ?? 0) + 1;
   over(s, api, SPILL_MS + wait + PAID_MS);
 }
@@ -203,6 +213,7 @@ function finish(s: S, api: Api, who: string, delay = 0) {
   api.penalty([who], "full", byPenalty(api, NOTE.ones, NOTE_CUSTOM.ones), { delay, times: api.customPenalty ? pot.take : undefined, much: much("all", s.level), glass: [s.level, 0] });
   s.pot = pot.pot;
   s.level = BASE;
+  s.drinks = who;
   if (s.full !== false) {
     s.turn = who;
     s.again = 1;
@@ -277,6 +288,7 @@ export const dice: GameDef<S> = {
             api.penalty([s.turn], half ? "two" : "full", byPenalty(api, NOTE[o], NOTE_CUSTOM[o]), { delay: landed, times, much: much(half ? "half" : "all", s.level - left), glass: [s.level, left] });
             s.level = topped(left);
             s.pot = pot.pot;
+            s.drinks = s.turn;
             s.again = full ? (s.again ?? 0) + 1 : 0;
             return over(s, api, landed + PAID_MS);
           }
@@ -315,6 +327,18 @@ export const dice: GameDef<S> = {
         // (someone else: the one who threw it can't drink their own snake eyes)
         if (s.phase !== "assign" || !mine || !api.has(target) || target === s.turn) return;
         finish(s, api, target);
+        return;
+      }
+      case "sip": {
+        // whoever drinks says how far they have got and how they hold the glass: every other screen drinks
+        // along (an event, a few a second: nothing here changes, nothing is sent again or stored)
+        api.quiet();
+        const k = intIn(g.k, 0, 100);
+        if (s.phase !== "result" || pid !== s.drinks || k === null) return;
+        api.fx("sip", pid, [k, intIn(g.tip, -180, 180) ?? 0]);
+        if (k <= (s.sipped ?? -1)) return;
+        s.sipped = k;
+        api.timer("next", api.now + (k >= 100 ? GONE_MS : k > 0 ? SIP_MS : s.full !== false ? WAIT_MS : PAID_MS), s.n ?? 0);
         return;
       }
       case "next": {

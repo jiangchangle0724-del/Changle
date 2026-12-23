@@ -10,6 +10,7 @@ import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, DiceView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { Table } from "../src/games/dice/table";
 import { bowlAt, DEEP, FACE, OPENING, poseAt, RIM, shows, throwOf } from "../src/games/dice/throw";
+import { below, heldAs, holds, mouthAt, onScreen, sipsLeft, spout, surface, tipOf, upAt } from "../src/games/dice/tip";
 import { LEGEND, rulesOf, saysOf } from "../src/games/dice/words";
 
 let fails = 0;
@@ -282,6 +283,43 @@ test("a timer left over from another turn does nothing", () => {
   ok(t.v().turn === "p1", "p0's own clock doesn't take p1's turn away");
 });
 
+test("whoever drinks says how far they have got, and the table waits for them", () => {
+  const t = table(3);
+  t.roll(6, 3);
+  t.wait(ROLL_MS + LOOK_MS + 5);
+  const sip = (pid: string, k: number, tip = 0) => {
+    t.eng.act(pid, { a: "g", g: { x: "sip", k, tip } });
+    return t.eng.flush();
+  };
+  const first = sip("p0", 0);
+  ok(!first.changed && !first.persist && first.events.length === 1, "one small message to every screen: nothing is sent again, nothing is stored");
+  const e = first.events[0];
+  ok(e.k === "fx" && e.fx === "sip" && e.pid === "p0" && e.data?.join() === "0,0", "who, how far, and how they hold it");
+  ok(!sip("p1", 50).events.length && !sip("p0", Number.NaN).events.length, "only whoever drinks says so, and only in numbers");
+  t.wait(15_000);
+  ok(t.v().phase === "result", "they take their time over the first of it");
+  const more = sip("p0", 40, 500);
+  ok(more.events[0]?.k === "fx" && more.events[0].data?.join() === "40,180", "on it goes");
+  t.wait(5500);
+  ok(t.v().phase === "result", "and nobody hurries them");
+  sip("p0", 100);
+  t.wait(1600);
+  ok(t.v().phase === "roll" && t.v().turn === "p0", "empty: their throw, even if their phone says nothing more");
+  ok(!sip("p0", 30).events.length, "nobody drinks between throws");
+  t.roll(4, 5);
+  t.wait(ROLL_MS + LOOK_MS + 5);
+  sip("p0", 0);
+  t.wait(21_000);
+  ok(t.v().phase === "roll", "a phone that never drinks doesn't hold everyone up for good");
+  const plain = table(3);
+  plain.g("p0", "rules", { full: false });
+  plain.roll(6, 3);
+  plain.wait(ROLL_MS + LOOK_MS + 5);
+  plain.g("p0", "sip", { k: 0, tip: 0 });
+  plain.wait(5000);
+  ok(plain.v().turn === "p1", "just 7, 8, 9: the next one doesn't wait for a glass nobody lifts");
+});
+
 test("the words", () => {
   ok(sipsOf(1) === SIPS && sipsOf(0.01) === 1 && topped(0.1) === BASE && topped(0.5) === 0.5, "a full glass is six sips, a drop is still one, next to nothing is topped up");
   ok(much("half", 0.45).zh === "喝一半，约 3 口" && much("all", 1).en === "All of it: about 6 sips", "said in sips");
@@ -301,6 +339,158 @@ test("the words", () => {
           ok(!drinks.test(said(true)), `${a}+${b}: ${said(true)}`);
           ok(!theirs || !/你|\byou/i.test(said(true) + said(false)), `on the others' screens nobody is taken for the one who threw: ${said(false)}`);
         }
+});
+
+/* ---------------- the phone is the glass ---------------- */
+
+/** a phone rolled over by `roll` degrees to its right, its screen `face` degrees from lying on its back (90: upright, more: over towards the floor) */
+const held = (roll: number, face = 75): [number, number, number] => {
+  const r = (roll * Math.PI) / 180;
+  const f = (face * Math.PI) / 180;
+  return [-Math.sin(r) * Math.sin(f), Math.cos(r) * Math.sin(f), Math.cos(f)];
+};
+
+test("beer lies level in a tipped glass, and what it can't hold runs out", () => {
+  for (const wide of [0.46, 0.7, 2.16])
+    for (let a = -180; a <= 180; a += 7)
+      for (let f = 0; f <= 1.0001; f += 0.05) {
+        const up = upAt(a, { x: 0, y: 1 });
+        ok(Math.abs(below(surface(f, up, wide), up, wide) - f) < 1e-6, `as much beer tipped as standing (${wide}, ${a}°, ${f.toFixed(2)})`);
+      }
+  // (measured another way: dots counted under the line)
+  let under = 0;
+  const up = upAt(63, { x: 0, y: 1 });
+  const at = surface(0.4, up, 0.5);
+  for (let i = 0; i < 200; i++) for (let j = 0; j < 200; j++) if ((-0.5 + (i + 0.5) / 200) * up.x + (-1 + (j + 0.5) / 100) * up.y < at) under++;
+  ok(Math.abs(under / 40_000 - 0.4) < 0.01, `two fifths of the glass are under the line: ${under / 40_000}`);
+  const top = { x: 0, y: 1 };
+  let was = 2;
+  for (let a = 0; a <= 180; a += 3) {
+    const now = holds(upAt(a, top), top, 0.46);
+    ok(now <= was + 1e-9 && Math.abs(now - holds(upAt(-a, top), top, 0.46)) < 1e-9, `the further it is tipped the less it holds, either way (${a}°)`);
+    was = now;
+  }
+  ok(holds(top, top, 0.46) === 1 && holds(upAt(88, top), top, 0.46) === 0 && holds(upAt(120, top), top, 0.46) === 0, "standing it is full, on its side it is empty");
+  ok(Math.abs(tipOf(upAt(37, top), top) - 37) < 1e-9 && Math.abs(tipOf(upAt(-140, top), top) + 140) < 1e-9, "how far it is tipped, and back");
+  ok(spout(upAt(50, top), top, 0.46).x > 0.45 && spout(upAt(-50, top), top, 0.46).x < -0.45 && spout(top, top, 0.46).x === 0, "it runs out at the lower corner of its mouth");
+  // however the phone shows its picture, it is the same glass
+  for (const turn of [90, -90, 180, 270])
+    for (const roll of [0, 20, 66, 100]) {
+      const [x, y, z] = held(roll);
+      const as = heldAs(x, y, z, top);
+      const v = onScreen(x, y, turn);
+      const mouth = mouthAt(turn);
+      const now = heldAs(v.x, v.y, z, mouth);
+      const side = Math.abs(turn) === 180 ? 0.46 : 1 / 0.46;
+      ok(Math.abs(tipOf(now.up, mouth) - tipOf(as.up, top)) < 1e-6, `turned by ${turn}, it is tipped the same (${roll}°)`);
+      ok(Math.abs(holds(now.up, mouth, side) - holds(as.up, top, 0.46)) < 1e-6, `and holds the same`);
+    }
+  ok(heldAs(0.02, -0.03, 1, top).up.y > 0.99, "lying on the table it stands");
+  ok(sipsLeft(1, 1, 4) === 4 && sipsLeft(0.02, 1, 4) === 1 && sipsLeft(0, 1, 4) === 0 && sipsLeft(0.5, 1, 1) === 1, "how many sips are still to go");
+});
+
+test("tipped, the glass is drunk; standing, not a drop is lost", () => {
+  /** a glass in this hand, with the phone held as `how` says; what came of it */
+  const drink = (from: number, to: number, how: (ms: number) => [number, number, number], ms: number, more: (t: Table, now: number) => void = () => {}) => {
+    const t = new Table();
+    t.screen.wide = 0.56;
+    let now = 1000;
+    t.frame(now);
+    t.go("drink");
+    t.tells = true;
+    t.sense(how(0));
+    t.startSip(from, to, true, now);
+    more(t, now);
+    const news = t.happenings();
+    let L = t.frame(now);
+    let done = -1;
+    for (let k = 16; k <= ms; k += 16) {
+      now += 16;
+      t.sense(how(k));
+      L = t.frame(now);
+      news.push(...t.happenings());
+      if (done < 0 && news.some((n) => n.kind === "drunk")) done = k;
+    }
+    return { L, news, done, gulps: news.filter((n) => n.kind === "gulp").length };
+  };
+  const still = drink(1, 0, (k) => held(14 * Math.sin(k / 170), 40 + 20 * Math.sin(k / 400)), 6000);
+  ok(still.L.level === 1 && still.L.drinking === "wait", `read in a shaky hand, it stays full (${still.L.level})`);
+  const flat = drink(0.8, 0, () => [0.03, -0.02, 0.999], 6000);
+  ok(flat.L.level > 0.799, "and on the table");
+  const swig = drink(1, 0, (k) => held(Math.min(95, Math.max(0, k - 800) / 8)), 9000);
+  ok(swig.done > 2500 && swig.done < 6500 && swig.L.level === 0 && swig.L.left === 0, `tipped right over, a full glass takes a few seconds (${swig.done} ms)`);
+  ok(swig.gulps >= 4 && swig.news.filter((n) => n.kind === "drunk").length === 1, `in ${swig.gulps} gulps, and it is empty once`);
+  const lips = drink(0.7, 0, (k) => held(0, 60 + Math.min(110, Math.max(0, k - 700) / 14)), 9000);
+  ok(lips.done > 0, "or brought to the lips, the screen coming over");
+  const half = drink(0.8, 0.4, (k) => held(k < 800 ? 0 : -100), 8000);
+  ok(half.done > 0 && Math.abs(half.L.level - 0.4) < 1e-6, `half is half, however far it is tipped (${half.L.level})`);
+  const part = drink(0.9, 0, (k) => held(k < 800 ? 0 : 60), 8000);
+  ok(part.done < 0 && part.L.level > 0.4 && part.L.level < 0.75 && part.L.left > 1, `tipped a little, only what doesn't fit runs out (${part.L.level.toFixed(2)})`);
+  const handed = drink(0.8, 0, () => held(80), 2500);
+  ok(handed.L.level > 0.79, "handed over lying on its side, it waits to stand first");
+  const thumb = drink(0.8, 0, () => held(0), 5000, (t) => t.gulp(true));
+  ok(thumb.done > 1500 && thumb.done < 3000 && thumb.L.drinking === "done", `the button still does it (${thumb.done} ms)`);
+  const told = swig.news.filter((n): n is Extract<typeof n, { kind: "sip" }> => n.kind === "sip");
+  ok(told[0]?.k === 0 && told[told.length - 1]?.k === 100 && told.length < 45 && told.every((n, i) => !i || n.k >= told[i - 1].k), `the others hear of it from the first to the last, not too often (${told.length} times)`);
+  ok(told.some((n) => n.tip > 60) && thumb.news.every((n) => n.kind !== "sip" || n.tip === 0), "and how it is held");
+
+  /* and on their screens */
+  const t = new Table();
+  let now = 1000;
+  t.frame(now);
+  t.go("drink");
+  t.follow(0, 0, now);
+  t.startSip(0.6, 0, false, now + 40);
+  ok(t.followed, "their phone was quicker than the news of it");
+  let L = t.frame(now);
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end; ) L = t.frame((now += 16));
+  };
+  run(3000);
+  ok(L.level === 0.6 && L.drinking === "wait", "nothing moves before they do");
+  t.follow(50, 70, now);
+  run(900);
+  ok(Math.abs(L.level - 0.3) < 0.02 && Math.abs(Math.atan2(-L.up.x, L.up.y) * (180 / Math.PI) - 70) < 6 && L.drinking === "tip", `half way, and held the same (${L.level.toFixed(2)})`);
+  t.follow(100, 90, now);
+  run(1500);
+  ok(L.level === 0 && L.drinking === "done" && t.happenings().filter((n) => n.kind === "drunk").length === 1, "and done with them");
+  t.endSip();
+  t.startSip(0.6, 0, false, now);
+  ok(!t.followed, "the next glass is a new one");
+});
+
+test("held in a hand it draws no more than it has to, and wakes when it is picked up", () => {
+  const t = new Table();
+  let now = 1000;
+  let L = t.frame(now);
+  const run = (ms: number, how: (k: number) => [number, number, number]) => {
+    let busy = 0;
+    for (let k = 0; k < ms; k += 16) {
+      t.sense(how(k));
+      L = t.frame((now += 16));
+      t.happenings();
+      if (L.busy) busy++;
+    }
+    return busy;
+  };
+  run(2500, () => held(0, 50));
+  ok(run(4000, (k) => held(4 * Math.sin(k / 300) + 1.5 * Math.sin(k / 70), 50 + 3 * Math.sin(k / 420))) === 0, "a hand that isn't quite still is not something happening");
+  run(300, (k) => held(k / 12, 50));
+  ok(L.sways && L.eye.round < -2, `turned, the eye goes round the table with it (${L.eye.round.toFixed(1)}°)`);
+  run(12_000, () => held(25, 50));
+  ok(Math.abs(L.eye.round) < 1, "and comes back once it is held like that");
+  t.dozes = true;
+  ok(run(3000, () => held(25, 50)) === 0 && !L.sways, "left alone, it rests");
+  ok(run(400, (k) => held(25 - k / 10, 50)) > 0, "picked up, it is awake");
+  t.dozes = false;
+  t.sense(null);
+  L = t.frame((now += 16));
+  const calm = new Table();
+  calm.still = true;
+  calm.sense(held(0, 50));
+  calm.frame(1000);
+  calm.sense(held(40, 50));
+  ok(calm.frame(1016).eye.round === 0, "with reduced motion the table stays put");
 });
 
 /* ---------------- the throw ---------------- */

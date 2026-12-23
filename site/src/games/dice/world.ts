@@ -22,6 +22,10 @@ const RING = 3.42;
 const BULBS = 30;
 const FOV = 30;
 const DEG = Math.PI / 180;
+const smooth = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type World = {
@@ -157,6 +161,67 @@ function glaze() {
       g.arc(R + Math.cos(a) * d, R + Math.sin(a) * d, 0.5 + rand() * rand() * 1.9, 0, 7);
       g.fill();
     }
+  });
+}
+
+/** The same glaze where it ran down the outside of the bowl: thick and blue under the rim, thin and dark by the foot, a gold line round it. */
+function glazeRun() {
+  const W = 1536;
+  const H = 384;
+  return painted(W, H, (g) => {
+    const rand = seeded(97);
+    const base = g.createLinearGradient(0, 0, 0, H);
+    base.addColorStop(0, "#27389c");
+    base.addColorStop(0.3, "#1a2478");
+    base.addColorStop(0.72, "#0f1450");
+    base.addColorStop(1, "#0a0b32");
+    g.fillStyle = base;
+    g.fillRect(0, 0, W, H);
+    // (drawn twice, a picture's width apart: it closes round the bowl)
+    const twice = (x: number, r: number, draw: (x: number) => void) => {
+      draw(x);
+      if (x < r) draw(x + W);
+      else if (x > W - r) draw(x - W);
+    };
+    g.lineCap = "round";
+    for (let i = 0; i < 900; i++) {
+      const x = rand() * W;
+      const from = H * rand() * 0.12;
+      const to = H * (0.2 + rand() * rand() * 0.72);
+      const l = g.createLinearGradient(0, from, 0, to);
+      const hue = rand() < 0.3 ? "188,160,255" : rand() < 0.5 ? "120,190,255" : "90,120,255";
+      l.addColorStop(0, `rgba(${hue},${0.12 + rand() * 0.3})`);
+      l.addColorStop(1, `rgba(${hue},0)`);
+      g.strokeStyle = l;
+      g.lineWidth = 0.8 + rand() * 2.6;
+      twice(x, 8, (at) => {
+        g.beginPath();
+        g.moveTo(at, from);
+        g.lineTo(at + 2, to);
+        g.stroke();
+      });
+    }
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 46; i++) {
+      const x = rand() * W;
+      const y = H * (0.14 + rand() * 0.6);
+      const r = 7 + rand() * rand() * 26;
+      const tint = rand() < 0.5 ? "70,150,255" : "150,110,255";
+      twice(x, r * 2.2, (at) => {
+        const halo = g.createRadialGradient(at, y, r * 0.5, at, y, r * 2.2);
+        halo.addColorStop(0, `rgba(${tint},0)`);
+        halo.addColorStop(0.26, `rgba(${tint},0.5)`);
+        halo.addColorStop(0.46, `rgba(${tint},0.18)`);
+        halo.addColorStop(1, `rgba(${tint},0)`);
+        g.fillStyle = halo;
+        g.fillRect(at - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
+      });
+    }
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "#d9a24a";
+    g.fillRect(0, H * 0.13, W, 4);
+    g.fillRect(0, H * 0.165, W, 2);
+    g.fillRect(0, H * 0.9, W, 4);
   });
 }
 
@@ -399,6 +464,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const tone = { value: new THREE.Color(TONES.calm) };
   const mood = { value: 0 };
   const gelNow = new THREE.Color("#2ed3d9");
+  /** which way is up on the screen: the beer and the room keep to it when the phone is tipped */
+  const upNow = new THREE.Vector2(0, 1);
   const color = new THREE.Color();
   const m4 = new THREE.Matrix4();
   const v3 = new THREE.Vector3();
@@ -418,6 +485,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     uGel: { value: gelNow },
     uAspect: { value: 0.5 },
     uTilt: { value: 0 },
+    uPan: { value: 0 },
+    uUp: { value: upNow },
     uLamps: {
       value: Array.from({ length: LAMPS }, (_, i) => {
         const rand = seeded(i * 97 + 5);
@@ -435,12 +504,15 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       vertexShader: "varying vec2 vUv; void main(){ vUv = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }",
       fragmentShader: /* glsl */ `
         varying vec2 vUv;
-        uniform float uTime, uMood, uAspect, uTilt;
+        uniform float uTime, uMood, uAspect, uTilt, uPan;
+        uniform vec2 uUp;
         uniform vec3 uTone, uGel;
         uniform vec4 uLamps[${LAMPS}];
         ${NOISE}
         void main(){
-          vec2 p = vec2(vUv.x * uAspect, vUv.y - uTilt);
+          vec2 p = vec2(vUv.x * uAspect, vUv.y);
+          // (level with the room, however the phone is held)
+          p = vec2(p.x * uUp.y - p.y * uUp.x - uPan, dot(p, uUp) - uTilt);
           vec3 low = vec3(0.0045, 0.0022, 0.0165), high = vec3(0.017, 0.0075, 0.052);
           vec3 c = mix(low, high, smoothstep(-0.7, 1.1, p.y));
           vec2 q = p - vec2(0.0, 0.46);
@@ -539,22 +611,32 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   );
   inside.receiveShadow = true;
   scene.add(inside);
+  const outsideMap = glazeRun();
+  // (the shape begins at the rim, and so does the picture)
+  outsideMap.flipY = false;
   const outside = new THREE.Mesh(
     spun(
       [
         [RIM + 0.07, DEEP + 0.015],
-        [RIM + 0.1, DEEP - 0.08],
-        [RIM - 0.02, DEEP - 0.42],
-        [RIM - 0.34, 0.42],
-        [RIM - 0.92, -0.02],
-        [1.62, -0.2],
-        [1.4, -0.26],
+        // (seen from the side, over a glass that is nearly empty: a round belly, no corners)
+        ...new THREE.SplineCurve(
+          [
+            [RIM + 0.1, DEEP - 0.08],
+            [RIM - 0.02, DEEP - 0.42],
+            [RIM - 0.34, 0.42],
+            [RIM - 0.92, -0.02],
+            [1.62, -0.2],
+            [1.4, -0.26],
+          ].map(([r, y]) => new THREE.Vector2(r, y)),
+        )
+          .getSpacedPoints(40)
+          .map((v): [number, number] => [v.x, v.y]),
         [1.34, TABLE_Y + 0.02],
         [1.28, TABLE_Y],
       ],
       120,
     ),
-    new THREE.MeshPhysicalMaterial({ color: "#151a5c", roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1, emissive: "#1b1f78", emissiveIntensity: 0.35, side: THREE.DoubleSide }),
+    new THREE.MeshPhysicalMaterial({ map: outsideMap, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1, emissive: "#ffffff", emissiveMap: outsideMap, emissiveIntensity: 0.42, side: THREE.DoubleSide }),
   );
   outside.castShadow = true;
   scene.add(outside);
@@ -888,6 +970,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   );
   foot.renderOrder = 3;
   glass.add(shellBack, shellFront, lip, foot);
+  /** what can be seen through, and how much of it there is */
+  const clearOf = [shellBack, shellFront, lip, foot].map((m) => [m.material, (m.material as THREE.Material).opacity] as [THREE.Material, number]);
 
   /* round the lip while it is being filled: gold, then red */
   const warnMat = added(null, { color: "#ffc24a" });
@@ -1097,7 +1181,22 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   ];
 
   /* ---------------- the phone is the glass ---------------- */
-  const diveUniforms = { uTime: time, uDive: { value: 0 }, uLine: { value: 0 }, uLean: beerUniforms.uLean, uFizz: beerUniforms.uFizz, uAspect: { value: 0.5 }, uFoam: { value: 0.1 }, uHave: { value: 1 } };
+  const diveUniforms = {
+    uTime: time,
+    uDive: { value: 0 },
+    uLine: { value: 0 },
+    uUp: { value: upNow },
+    uMouth: { value: new THREE.Vector2(0, 1) },
+    uSpout: { value: new THREE.Vector2(0, 1) },
+    uFizz: beerUniforms.uFizz,
+    uAspect: { value: 0.5 },
+    uFoam: { value: 0.1 },
+    uHave: { value: 1 },
+    uOut: { value: 0 },
+    uDrift: { value: 0 },
+    uStir: { value: 0 },
+    uWas: { value: 0 },
+  };
   const dive = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
@@ -1109,52 +1208,128 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       fragmentShader: /* glsl */ `
         ${NOISE}
         varying vec2 vUv;
-        uniform float uTime, uDive, uLine, uFizz, uAspect, uFoam, uHave;
-        uniform vec2 uLean;
+        uniform float uTime, uDive, uLine, uFizz, uAspect, uFoam, uHave, uOut, uDrift, uStir, uWas;
+        uniform vec2 uUp, uMouth, uSpout;
         void main(){
-          vec2 p = vec2(vUv.x * uAspect, vUv.y);
-          float wave = 0.018 * sin(p.x * 7.0 + uTime * 2.6) + 0.012 * sin(p.x * 12.0 - uTime * 3.4);
-          float line = uLine + uLean.x * p.x * 0.9 + wave * (0.5 + uFizz);
-          float d = line - p.y;                                  // below the surface: above 0
+          // half the glass, from its middle to its mouth, is 1 (whichever way round the phone shows it): its
+          // bubbles and its froth stay as large as they are when the picture turns
+          bool side_ = abs(uMouth.x) > 0.5;
+          vec2 p = vec2(vUv.x * uAspect, vUv.y) / (side_ ? uAspect : 1.0);
+          float across = side_ ? 1.0 / uAspect : uAspect;
+          // in the glass: how near its side (−1 to 1), how far up it (−1 at its foot, 1 at its mouth)
+          float wall = (p.x * uMouth.y - p.y * uMouth.x) / across;
+          float high = dot(p, uMouth);
+          // in the beer: across, and up, level with the room
+          vec2 q = vec2(p.x * uUp.y - p.y * uUp.x, dot(p, uUp));
+          vec2 off = p - uSpout;
+          float gone = length(off);
+          float x = q.x - uDrift;
+          float wave = 0.018 * sin(q.x * 7.0 + uTime * 2.6) + 0.012 * sin(q.x * 12.0 - uTime * 3.4);
+          float rough = 0.042 * sin(q.x * 4.6 - uTime * 8.0) + 0.026 * sin(q.x * 9.7 + uTime * 11.0) + 0.012 * sin(q.x * 19.0 - uTime * 17.0);
+          // (it dips where it runs out)
+          float line = uLine + wave * (0.5 + uFizz) + rough * uStir - uOut * 0.09 * exp(-gone * gone * 7.0);
+          float d = line - q.y;                                  // below the surface: above 0
           float edge = max(fwidth(d), 0.001);
           // the glass closes in from the sides as the eye comes to it
-          float open = mix(0.2, 1.7, smoothstep(0.35, 1.0, uDive)) * max(uAspect, 0.8);
-          float in_ = smoothstep(open, open - 0.12, abs(p.x)) * smoothstep(0.3, 0.75, uDive) * uHave;
-          float tops = 0.05 * vnoise(vec2(p.x * 9.0, uTime * 0.2)) + 0.022 * vnoise(vec2(p.x * 24.0, 3.0 + uTime * 0.3));
-          float alpha = smoothstep(-edge, edge, d + tops) * in_;
+          float open = mix(0.2, 1.7, smoothstep(0.35, 1.0, uDive)) * max(across, 0.8);
+          float in_ = smoothstep(open, open - 0.12, abs(wall) * across) * smoothstep(0.3, 0.75, uDive);
+          // (its top is bubble upon bubble, not torn; worked out only where it can be seen)
+          float tops = 0.0;
+          if (abs(d + 0.05) < 0.07) {
+            float dome = bubbles(vec2(x * 5.0, 1.5 + uTime * 0.06)).x;
+            float dome2 = bubbles(vec2(x * 12.0 + 3.0, 4.5 + uTime * 0.09)).x;
+            tops = 0.03 * vnoise(vec2(x * 2.6, uTime * 0.14)) + 0.05 * sqrt(max(0.0, 1.0 - dome * dome)) + 0.018 * sqrt(max(0.0, 1.0 - dome2 * dome2));
+          }
+          float beer = smoothstep(-edge, edge, d + tops) * in_ * uHave;
+
+          /* the glass in front of it all: its lip along the mouth, its sides, the signs outside in them */
+          float come = smoothstep(0.62, 1.0, uDive);
+          float rim = 1.0 - high - 0.012 - 0.03 * (1.0 - wall * wall);
+          float lip = exp(-rim * rim * 9000.0) + 0.34 * exp(-(rim - 0.026) * (rim - 0.026) * 3000.0) + 0.16 * smoothstep(0.16, 0.0, abs(rim));
+          float side = 1.0 - abs(wall);
+          float glint = exp(-side * side * 900.0 * across * across / 0.31) * 0.8 + 0.16 * smoothstep(0.2, 0.0, side * across / 0.56);
+          float tall = smoothstep(-1.1, -0.2, high) * smoothstep(1.0, 0.86, high);
+          // (as thin on a wide screen as on a phone)
+          float in1 = side * max(1.0, across / 0.56), left_ = step(wall, 0.0);
+          float pink = left_ * smoothstep(0.022, 0.012, abs(in1 - 0.14 - 0.02 * high)) + (1.0 - left_) * smoothstep(0.012, 0.006, abs(in1 - 0.2 - 0.02 * high));
+          float blue = left_ * smoothstep(0.02, 0.011, abs(in1 - 0.23 - 0.02 * high)) + (1.0 - left_) * smoothstep(0.024, 0.014, abs(in1 - 0.12 - 0.02 * high));
+          vec3 shine = vec3(0.62, 0.7, 1.0) * (lip + glint * 0.55) + (vec3(1.0, 0.2, 0.5) * pink + vec3(0.16, 0.5, 1.0) * blue) * tall * 0.62;
+          shine *= come;
+
+          /* the froth it left where it has been: a ring for every mouthful, running down in tongues */
+          float dry = 0.0;
+          float wet = smoothstep(uWas * 2.0 - 1.0 + 0.02, uWas * 2.0 - 1.0 - 0.03, high) * come;
+          if (beer < 0.99 && wet > 0.0) {
+            float around = wall * across;
+            float up_ = high / 0.23 + 0.12 * sin(around * 5.0);
+            float ring_ = floor(up_), f = fract(up_);
+            float h = hash21(vec2(ring_, 5.0));
+            float top_ = 0.66 + 0.26 * h;
+            float tongue = 0.1 + 0.62 * pow(vnoise(vec2(around * 9.0 + ring_ * 13.0, 2.0)), 2.4);
+            float band = smoothstep(top_, top_ - 0.05, f) * smoothstep(top_ - tongue - 0.05, top_ - tongue + 0.06, f);
+            band *= smoothstep(0.3, 0.52, vnoise(vec2(around * 2.3 + ring_ * 5.7, 1.0)));
+            dry = 0.04 * wet;
+            if (band > 0.01) {
+              // (fine along its upper edge, coarser where it has run down and thinned)
+              vec2 l = vec2(around, high);
+              float cell = mix(bubbles(l * 26.0).x, bubbles(l * 46.0 + 9.0).x, smoothstep(top_ - 0.26, top_ - 0.06, f));
+              dry += wet * band * (0.34 + 0.5 * smoothstep(top_ - 0.3, top_, f)) * (0.58 + 0.42 * smoothstep(0.95, 0.4, cell));
+            }
+          }
+          vec3 froth_ = vec3(1.0, 0.86, 0.62);
+          float over = clamp(dry + max(shine.r, max(shine.g, shine.b)), 0.0, 1.0);
+          float alpha = beer + (1.0 - beer) * over;
           if (alpha < 0.004) discard;
+          vec3 dryC = (froth_ * dry + shine) / max(over, 0.001);
+
           vec3 deep = vec3(0.2, 0.024, 0.0), amber = vec3(0.62, 0.135, 0.002), gold = vec3(0.92, 0.36, 0.02);
           float down = clamp(d / 1.5, 0.0, 1.0);
           vec3 c = mix(gold, amber, smoothstep(0.0, 0.42, down));
           c = mix(c, deep, smoothstep(0.35, 1.0, down));
-          c *= 1.0 - 0.34 * pow(abs(p.x) / max(uAspect, 0.3), 2.4);
+          c *= 1.0 - 0.34 * pow(abs(wall), 2.4);
           // light wandering through it
-          float ray = vnoise(vec2(p.x * 3.0 + uTime * 0.18, p.y * 0.8 - uTime * 0.12)) * vnoise(vec2(p.x * 5.0 - uTime * 0.21, 2.0));
+          float ray = vnoise(vec2(x * 3.0 + uTime * 0.18, q.y * 0.8 - uTime * 0.12)) * vnoise(vec2(x * 5.0 - uTime * 0.21, 2.0));
           c += vec3(0.9, 0.34, 0.03) * ray * 0.6 * (1.0 - down);
+          // drawn to the corner it leaves by, in long threads
+          if (uOut > 0.01) {
+            vec2 to = off / max(gone, 0.001);
+            float pull = uOut * exp(-gone * 1.5);
+            float thread = vnoise(vec2(to.x * 9.0 + to.y * 5.0, gone * 1.7 + uTime * 5.5)) * vnoise(vec2(to.x * 17.0 - to.y * 11.0, gone * 2.6 + uTime * 8.0));
+            c = mix(c, gold * 1.05, pull * 0.6);
+            c += vec3(1.0, 0.66, 0.2) * thread * pull * 1.3;
+          }
           // bubbles, near and far
           if (d > 0.0) for (int i = 0; i < 3; i++) {
             float s = 5.0 + float(i) * 5.5;
-            vec2 g = vec2(p.x * s, p.y * s * 0.8 - uTime * (0.9 + 0.7 * uFizz) * (1.7 - 0.35 * float(i)));
+            vec2 g = vec2(x * s, q.y * s * 0.8 - uTime * (0.9 + 0.7 * uFizz) * (1.7 - 0.35 * float(i)));
             vec2 id = floor(g);
             float h = hash21(id + float(i) * 31.0);
-            vec2 q = fract(g) - 0.5 - vec2(0.3 * (h - 0.5), 0.0) - 0.08 * vec2(sin(uTime * 2.0 + h * 40.0), 0.0);
-            float size = 0.06 + 0.14 * fract(h * 7.0);
-            float r = length(q);
-            float ring = smoothstep(size, size - 0.03, r) * (0.25 + 0.75 * smoothstep(size * 0.35, size, r));
-            float shine = smoothstep(size * 0.4, 0.0, length(q - vec2(-size, size) * 0.38));
-            c += (vec3(1.0, 0.55, 0.12) * ring * 0.32 + vec3(1.0, 0.92, 0.7) * shine * 0.6) * step(0.58, h) * (0.85 - 0.2 * float(i));
+            vec2 b = fract(g) - 0.5 - vec2(0.3 * (h - 0.5), 0.0) - 0.08 * vec2(sin(uTime * 2.0 + h * 40.0), 0.0);
+            float size_ = 0.06 + 0.14 * fract(h * 7.0);
+            float r = length(b);
+            float ring = smoothstep(size_, size_ - 0.03, r) * (0.25 + 0.75 * smoothstep(size_ * 0.35, size_, r));
+            float spark = smoothstep(size_ * 0.4, 0.0, length(b - vec2(-size_, size_) * 0.38));
+            c += (vec3(1.0, 0.55, 0.12) * ring * 0.32 + vec3(1.0, 0.92, 0.7) * spark * 0.6) * step(0.58, h) * (0.85 - 0.2 * float(i));
           }
           // the head on top
-          float froth = uFoam * (1.0 + 0.35 * vnoise(vec2(p.x * 4.0, uTime * 0.3)) + 0.18 * vnoise(vec2(p.x * 11.0, uTime * 0.5)));
+          float froth = uFoam * (1.0 + 0.35 * vnoise(vec2(x * 4.0, uTime * 0.3)) + 0.18 * vnoise(vec2(x * 11.0, uTime * 0.5))) * (1.0 - 0.45 * uOut * exp(-gone * 2.2));
           float inFoam = smoothstep(froth * 0.9 + 0.012, froth * 0.9 - 0.012, d);
           if (inFoam > 0.0) {
-          vec2 fp = vec2(p.x, p.y - line) * 13.0;
+          vec2 fp = vec2(x, q.y - line) * 13.0;
           vec2 b = bubbles(fp);
-          vec2 b2 = bubbles(fp * 2.2 + 5.0);
-          vec3 cream = mix(vec3(0.74, 0.36, 0.08), vec3(0.88, 0.78, 0.6), clamp(0.5 + 0.26 * smoothstep(1.0, 0.3, b.x) + 0.2 * smoothstep(0.9, 0.2, b2.x) + 0.4 * smoothstep(froth, 0.0, d), 0.0, 1.0));
+          vec2 b2 = bubbles(fp * 2.3 + 5.0);
+          // each bubble catches the light on its upper left; the finest on top, larger ones down in the beer
+          float relief = (bubbles(fp + vec2(0.17, -0.2)).x - b.x) * 0.3 + (bubbles(fp * 2.3 + 5.0 + vec2(0.2, -0.24)).x - b2.x) * 0.2;
+          float low = clamp(d / max(froth, 0.001), 0.0, 1.0);
+          vec3 cream = mix(vec3(0.7, 0.36, 0.09), vec3(0.93, 0.83, 0.65), clamp(0.86 - 0.42 * low * low + relief + 0.1 * smoothstep(0.02, -0.05, d), 0.0, 1.0));
+          vec2 big = bubbles(fp * 0.5 + 3.0);
+          float skin = step(0.55, big.y) * smoothstep(0.9, 0.76, big.x) * smoothstep(0.35, 0.8, low);
+          cream = mix(cream, mix(cream * 0.86, gold, 0.24), skin * smoothstep(0.74, 0.5, big.x));
+          cream += vec3(1.0, 0.92, 0.74) * skin * smoothstep(0.05, 0.3, bubbles(fp * 0.5 + 3.0 + vec2(0.15, -0.17)).x - big.x) * 0.4;
           c = mix(c, cream, inFoam);
           }
-          gl_FragColor = vec4(c, alpha);
+          c += shine * 0.5;
+          gl_FragColor = vec4(mix(dryC, c, beer / max(alpha, 0.001)), alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -1174,7 +1349,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const aim = new THREE.Vector3();
 
   /** The eye stands so far back that what has to fit does, in the box; and the box's middle is what it looks at. */
-  function stand(e: Eye, sx: number, sy: number, room = 0) {
+  function stand(e: Eye, sx: number, sy: number, room = 0, roll = 0) {
     const f = H / (2 * Math.tan((FOV * DEG) / 2));
     const tall = Math.max(40, box.h - foot_ * room);
     const d = Math.max((e.wide * f) / box.w, (e.tall * f) / tall);
@@ -1184,6 +1359,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const round = e.round * DEG;
     eye.position.set(aim.x + d * Math.cos(up) * Math.sin(round), aim.y + d * Math.sin(up), aim.z + d * Math.cos(up) * Math.cos(round));
     eye.lookAt(aim);
+    if (roll) eye.rotateZ(roll);
     eye.near = Math.max(0.3, d - 16);
     eye.far = d + 60;
     const mx = box.x + box.w / 2 + sx * ppu;
@@ -1199,7 +1375,11 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const t = (now / 1000) % 1000;
     const dt = Math.min(0.1, Math.max(0, t - time.value));
     time.value = t;
-    stand(L.eye, L.shakeX, L.shakeY, L.room);
+    // (the glass is the phone's own; the room behind it stays level)
+    const deep = smooth((L.dive - 0.45) / 0.5);
+    const roll = Math.atan2(L.up.x, L.up.y) * deep;
+    stand(L.eye, L.shakeX, L.shakeY, L.room, roll);
+    upNow.set(Math.sin(roll), Math.cos(roll));
 
     /* the light of the moment */
     if (L.mood > 0.02) toneTo = TONES[L.tone];
@@ -1207,6 +1387,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     mood.value = L.mood;
     // (the backdrop stays with the horizon: the eye looking down sees less of it)
     backUniforms.uTilt.value = (L.eye.up - 41) / 46;
+    // (and round the table, what is far off goes along with the eye)
+    backUniforms.uPan.value = L.eye.round / 40;
 
     susan.rotation.y = L.susan;
 
@@ -1252,7 +1434,11 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const c = Math.cos(L.susan);
     const s = Math.sin(L.susan);
     beerUniforms.uLean.value.set(L.leanX * c - L.leanZ * s, L.leanX * s + L.leanZ * c);
-    beer.visible = foam.visible = wet > 0.012;
+    beer.visible = foam.visible = wet > 0.012 && L.dive < 0.85;
+    // it is in the hand now: the glass on the table makes way for the one the screen is
+    const stands = 1 - smooth((L.dive - 0.6) / 0.35);
+    for (const [m, o] of clearOf) m.opacity = o * stands;
+    for (const m of [shellBack, shellFront, lip, foot]) m.visible = stands > 0.01;
     glass.getWorldPosition(v3);
     glow.position.set(v3.x, TABLE_Y + 1.1 + wet * 1.6, v3.z);
     glow.intensity = (10 + 46 * wet) * lit * (L.sweets ? 0.3 : 1);
@@ -1337,15 +1523,23 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     }
 
     /* the dive */
-    dive.visible = L.dive > 0.3 && !L.sweets && wet > 0.004;
+    dive.visible = L.dive > 0.3 && !L.sweets;
     if (dive.visible) {
       diveUniforms.uDive.value = L.dive;
+      // where it stands in the glass on the table, and from there to where it lies in the one in the hand
+      const unit = L.mouth.x ? W / H : 1;
       v3b.set(v3.x, TABLE_Y + G.base + wet * INSIDE, v3.z).project(eye);
-      diveUniforms.uLine.value = v3b.y;
+      diveUniforms.uLine.value = (v3b.y + (L.line - v3b.y) * deep) / unit;
+      diveUniforms.uMouth.value.set(L.mouth.x, L.mouth.y);
+      diveUniforms.uSpout.value.set(L.spout.x / unit, L.spout.y / unit);
       diveUniforms.uAspect.value = W / H;
       diveUniforms.uFoam.value = 0.055 + L.head * 0.9;
       // (the last drop: nothing is left lying across the foot of the screen)
       diveUniforms.uHave.value = Math.min(1, wet / 0.05);
+      diveUniforms.uOut.value = L.out;
+      diveUniforms.uDrift.value = L.drift;
+      diveUniforms.uStir.value = L.stir;
+      diveUniforms.uWas.value = L.was;
     }
     backUniforms.uAspect.value = W / H;
 

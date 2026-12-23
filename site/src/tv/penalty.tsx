@@ -10,11 +10,14 @@ import { gsap, reduced } from "../lib/anim";
 import { sfx } from "../lib/sfx";
 import { SeatFace } from "../online/People";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
+import { useStampOf } from "../online/ownStamp";
 import { timesOf, type PenaltyEvent, type RoomView, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 
-/** How long a penalty has the whole screen, by what there is to read on it (`scene`: 七八九 drinks it, for as long as its glass takes: TvDice.tsx). */
+/** How long a penalty has the whole screen, by what there is to read on it (`scene`: 七八九 drinks it, for as long as its glass takes: TvDice.tsx says so, ownStamp.ts). */
 const SPLASH = { drink: 2500, custom: 3600, safe: 1900, scene: 4300 };
+/** But no longer than this. */
+const SCENE_MOST = 40_000;
 /** Then who still owes it stays in the corner: this long, or until everyone has. */
 const OWED_MS = 9000;
 
@@ -67,6 +70,15 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // 七八九 shows it itself, behind the words
   const scene = !!(cur?.glass || cur?.times) && room.playing === "dice";
   const glass = !!cur && !safe && !custom && !scene;
+  // it is still going down behind the words: they stay until it says it is done
+  const held = !!useStampOf(scene ? cur?.id : undefined);
+  const holding = useRef(held);
+  const leave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const was = holding.current;
+    holding.current = held;
+    if (was && !held) leave.current?.();
+  }, [held]);
   useLayoutEffect(() => {
     if (!cur) return;
     const kind = cur.kind;
@@ -102,15 +114,21 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
       setQueue((q) => q.slice(1));
       if (!safe) setOwed((o) => [...o.filter((x) => x.id !== cur.id), cur].slice(-3));
     };
+    leave.current = () => {
+      leave.current = null;
+      // down into the corner it waits in; 免罪 just goes
+      if (el && !still) gsap.to(el, { opacity: 0, scale: safe ? 1 : 0.3, x: safe ? 0 : -560, y: safe ? 0 : 330, duration: 0.34, ease: "power2.in", onComplete: next });
+      else next();
+    };
     timers.push(
       window.setTimeout(() => {
-        // down into the corner it waits in; 免罪 just goes
-        if (el && !still) gsap.to(el, { opacity: 0, scale: safe ? 1 : 0.3, x: safe ? 0 : -560, y: safe ? 0 : 330, duration: 0.34, ease: "power2.in", onComplete: next });
-        else next();
+        if (!holding.current) leave.current?.();
       }, life - (still ? 0 : 340)),
     );
+    if (scene) timers.push(window.setTimeout(() => leave.current?.(), SCENE_MOST));
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
+      leave.current = null;
       tl.kill();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
