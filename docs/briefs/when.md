@@ -274,6 +274,7 @@ A4 第二样，同一帮人再约，2026-11-19 也做了：发起人的手机记
 
 自己能接着做的：
 
+- iPhone 模拟器里的手指（`ios-finger`）：朋友那一路每一步都按得到，横过来打字也是。发起人那一路只走到改名字、把弹层拖走；转盘和横着一划填一片还没在 iPhone 上试成，GitHub 的 Intel Mac 太慢，测试工具等不到页面。安卓上这几样都过了。以后有苹果芯片的 Mac 再贴一次。
 - 等「数据」里攒几天再看约时间那一段（12-22 起有数）：建了、朋友点开、填好、定了、发出去，哪一步掉的人多就改哪一步。
 - 节假日那张表到 2028-12-31 为止，到时在 `tools/when/src/engine/holidays.ts` 里接着加（日期要查，做法见 `docs/codex-tasks/when/C3-holidays.md`）。
 - 没用上的文件还留在仓库里（不会发到线上），删之前要问 Steve：`src/client/art/` 的四张 `.webp`、`src/client/ui/Moving.tsx`、`src/client/assets.d.ts`。
