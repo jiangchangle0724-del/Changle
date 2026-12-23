@@ -1,6 +1,6 @@
 import { Tv } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
-import { isNewGame, type GameMeta } from "../games/registry";
+import { GAME_BY_ID, isNewGame, type GameMeta } from "../games/registry";
 import { ART } from "../lib/art";
 import { handOut } from "../lib/handOut";
 import { setLight } from "../lib/motion";
@@ -62,6 +62,7 @@ function CnyPhone() {
             <Tile key={g.id} name={g.name} lang={lang} art={g.id} category={g.category} players={{ min: g.minPlayers, max: g.maxPlayers }} minutes={g.minutes} isNew={isNewGame(g)} onOpen={() => open(g)} />
           ))}
         </div>
+        <Tile name={GAME_BY_ID.dance.name} lang={lang} art="dance" category="body" size="wide" line={tr(cny.dance)} onOpen={() => open(GAME_BY_ID.dance)} />
         <p className="nye-note">{tr(cny.family)}</p>
       </section>
       <button type="button" className="nye-tv-card" onClick={() => go({ kind: "cny", tv: true })}>
