@@ -118,7 +118,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold }: 
     return (
       <section ref={look} className={`dm-cue ${mine ? "is-mine" : "is-listening"} is-beat`} key={key} aria-live="polite">
         <header className="dm-cue-top">
-          <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : `Step ${c.i + 1} of the story`}</span>
+          <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : v.classic ? `Step ${c.i + 1}` : `Step ${c.i + 1} of the story`}</span>
           {progress}
           {v.classic && <StepsPill />}
         </header>

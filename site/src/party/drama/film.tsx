@@ -36,7 +36,7 @@ export function FamousRow({ c, again }: { c: Pick<Classic, "clips">; again?: boo
   const here = useContext(FamousHere);
   if (!here) return null;
   const long = minutes(c.clips?.[0]?.[1], zh);
-  const what = again ? (zh ? "看看原版怎么演的" : "See how they did it") : here.tv ? (zh ? "在电视上放原片" : "The original, on the TV") : zh ? "先看原片" : "See the original";
+  const what = again ? (zh ? "看看原版怎么演的" : "See how they did it") : here.tv ? (zh ? "电视放原片" : "Original on TV") : zh ? "先看原片" : "The original";
   const steps = again ? null : here.steps;
   if (!(here.open && c.clips?.length) && !steps) return null;
   return (
@@ -49,9 +49,9 @@ export function FamousRow({ c, again }: { c: Pick<Classic, "clips">; again?: boo
         </button>
       )}
       {steps && (
-        <button type="button" className="dm-steps-ask" aria-pressed={steps.on} onClick={() => (haptic(8), steps.set(!steps.on))}>
+        <button type="button" className="dm-steps-ask" aria-pressed={steps.on} aria-label={zh ? "每一步的提示念出来" : "Read each step out loud"} onClick={() => (haptic(8), steps.set(!steps.on))}>
           {steps.on ? <Volume2 size={18} strokeWidth={2.4} aria-hidden="true" /> : <VolumeX size={18} strokeWidth={2.4} aria-hidden="true" />}
-          <span>{steps.on ? (zh ? "每一步会念出来" : "Steps read aloud") : zh ? "每一步不念" : "Steps not read"}</span>
+          <span>{steps.on ? (zh ? "每一步会念出来" : "Read aloud") : zh ? "每一步不念" : "Not read"}</span>
         </button>
       )}
     </div>
@@ -176,7 +176,7 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
         </i>
         <p>
           <strong>{f.say === "bad" ? (zh ? "这段现在放不了" : "It won't play") : f.paused ? (zh ? "电视上的原片停着" : "Paused on the TV") : zh ? "电视上正在放原片" : "The original is on the TV"}</strong>
-          <span>{f.say === "tap" ? (zh ? "没声音？拿遥控器或鼠标点一下电视画面" : "No sound? Click once on the TV") : `${zh ? c.show.zh : c.show.en}${all ? ` · ${mm(Math.min(at, all))} / ${mm(all)}` : ""}`}</span>
+          <span className="tabular">{f.say === "tap" ? (zh ? "没声音？拿遥控器或鼠标点一下电视画面" : "No sound? Click once on the TV") : all ? `${mm(Math.min(at, all))} / ${mm(all)}` : zh ? c.show.zh : c.show.en}</span>
         </p>
         <button type="button" className="dm-film-x" onClick={() => send({ do: "close" })} aria-label={zh ? "关掉原片" : "Close the original"}>
           <X size={20} strokeWidth={2.6} aria-hidden="true" />

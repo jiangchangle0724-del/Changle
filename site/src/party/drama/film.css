@@ -61,6 +61,25 @@
   transform: scale(0.97);
 }
 
+/* (an actor's card leaves them room above its button: a little shorter, so all three are on one screen) */
+.dm-cardwrap.has-film {
+  gap: 12px;
+}
+.dm-cardwrap.has-film .dm-card-inner::before {
+  max-height: calc(100svh - 226px);
+}
+/* (sideways there's no room under the card, and plenty beside it) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .dm-cardwrap.has-film {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-6);
+  }
+  .dm-cardwrap.has-film > .dm-film-row {
+    flex-direction: column;
+  }
+}
+
 /* ---------- during it, on the step's card ---------- */
 .dm-steps-pill {
   display: inline-flex;
@@ -276,13 +295,20 @@
   font-size: 40px;
   font-weight: 700;
 }
+/* (the table's code keeps its corner: bottom right) */
 .tvd-film footer {
-  display: flex;
-  align-items: center;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-content: center;
+  align-items: baseline;
+  gap: 4px 18px;
   width: 1344px;
+  padding-right: 190px;
   color: var(--marquee);
   font-size: 32px;
+}
+.tvd-film footer svg {
+  align-self: center;
 }
 .tvd-film footer strong {
   font-size: 36px;
@@ -294,10 +320,9 @@
   white-space: nowrap;
 }
 .tvd-film footer em {
-  flex: none;
-  margin-left: auto;
+  grid-column: 2 / -1;
   color: var(--haze);
-  font-size: 28px;
+  font-size: 26px;
   font-style: normal;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -305,8 +330,12 @@
     animation: none;
   }
 }
+/* (a narrow phone: both on one line, without how long it is) */
 @media (max-width: 350px) {
   .dm-film-row > button {
     padding: 0 var(--space-3);
+  }
+  .dm-film-open small {
+    display: none;
   }
 }

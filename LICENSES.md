@@ -89,6 +89,14 @@ scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first 
 木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
 sound in the game are the site's own code.
 
+# 戏精大赏 · Drama Queens: the famous scenes' sets, and their originals
+
+The 48 sets of the famous scenes (`site/public/drama/classic-*.webp`) are **AI-made**: drawn on 2026-12-22 with
+豆包 (ByteDance's Doubao) on Steve's account, from prompts that describe the kind of place (a beach at dawn, a palace
+hall, a diner) with nobody in it, no words and no marks; every one was looked at. They are places in general, not
+copies of a film's set. 看原片 plays clips other people have put on YouTube and Bilibili
+(`site/src/data/dramaClips.ts`) in those sites' own players; nothing of theirs is downloaded or kept.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in

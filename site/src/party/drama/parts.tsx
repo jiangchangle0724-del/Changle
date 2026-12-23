@@ -413,6 +413,7 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
           {zh ? `编剧：${credit}` : `Written by ${credit}`}
         </p>
       )}
+      {v.classic && <FamousRow c={v.classic} />}
       <p className="dm-story-text">
         <Words text={v.scene ? tx(v.scene.setup) : v.classic ? tx(v.classic.setup) : v.read ? tx(v.read.how) : zh ? "同一句台词，两种演法。谁演得更像？" : "Same line, two ways. Who sells it?"} />
       </p>
@@ -423,7 +424,6 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         </p>
       )}
       {v.options && <Secrets v={v} />}
-      {v.classic && <FamousRow c={v.classic} />}
       {v.peer && <p className="dm-peer-note">{zh ? "没人当观众：演完互相指认，不能指自己。" : "Nobody's watching: afterwards you'll judge each other, never yourself."}</p>}
     </section>
   );
@@ -738,7 +738,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
     </div>
   );
   return (
-    <div className="dm-cardwrap">
+    <div className={`dm-cardwrap ${see ? "has-film" : ""}`}>
       <div className={`dm-card ${flipped ? "is-flipped" : ""}`}>
         <div className={`dm-card-inner ${front ? "is-front" : ""}`} ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
           <button type="button" className={`dm-card-back ${holder ? "is-handed" : ""}`} onClick={flip}>
