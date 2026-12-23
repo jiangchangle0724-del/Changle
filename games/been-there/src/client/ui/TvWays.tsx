@@ -1,4 +1,4 @@
-// 变回玩家 and 退出 on this game's own big screen (Steve, 2026-12-22: 「电视的屏幕要有选项可以退出和可以选择变回玩家」).
+// 变回玩家 and 退出 on this game's own big screen (Steve wants both on the TV, 2026-12-22).
 // The same two, in the same words, as on changle.ca/tv (site/src/tv/ways.tsx): this device plays from now on, or it
 // goes back to the front page and the game goes on on the phones. Along the top while somebody touches the mouse or
 // the screen; a tap where one was only brings them back. It asks first when others are looking at this screen.
