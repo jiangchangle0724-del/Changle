@@ -53,7 +53,7 @@
 ## 交给别的对话
 
 - 春节：年夜饭游戏包 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）可以加上国王游戏：全家模式能玩，过年那三周有 7 道温和的过年圣旨（塞红包推三次、舞狮、报年夜饭……）。
-- 所有游戏：想让 iPhone 也有手感，用 `site/src/lib/tick.tsx`：按钮里放一个 `<Tick />`（按钮要 `position: relative`），要拖要敲的地方用 `feelOn(el)`。两清自己的那份在 `site/src/split/parts.tsx`，做法一样。
+- 所有游戏：想让 iPhone 也有手感，用 `site/src/lib/tick.tsx`：按钮里放一个 `<Tick />`，要拖要敲的地方用 `feelOn(el)`。两清自己的那份在 `site/src/split/parts.tsx`，做法一样。
 - 首页与上线：每次新版本上线，头 40 到 50 秒里新版的文件有一部分还取不到（404）。12-22 量过一次：15:18:56 上线，15:19:35 还缺，15:19:47 才齐。这时候打开的人先自动刷新一次，还不行就看到「这里出了点问题」。一天上几十次的时候碰得到。可以让页面隔几秒自己再试几次，都不行才出那一页（`site/src/lib/freshness.ts`、ScreenGuard）。
 - 全站：新首页没有 `.acct-signin` 了，几个检查脚本（`stage_check.py`、`account_check.py`、`figure_check.py`、`moments_check.py` 等）还在找它，登录那一步过不去。
 - 设计：`site/src/games/StickCup.tsx`（12-22 上线的 3D 签筒）只有老的国王游戏在用，现在没人用了，要不要留由设计对话定。

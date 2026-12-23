@@ -36,8 +36,8 @@ What makes a card good: one small, exact moment that everyone sees at once. In t
 ${Object.entries(MANNER).map(([who, cards]) => `- ${who}: ${cards.join(" / ")}`).join("\n")}
 Not like these: 发错过消息 (a category, not a moment) / 考前背书到天亮 (nobody laughs) / 看着对门的人晚归，却假装在刷题
 (what does it mean?). Everyday life now: group chats, delivery, short videos, AI, flights home, group projects, bosses,
-karaoke, hot pot (火锅). Each about something different. Skip the ones everyone has heard (skipped class, cried at a
-film, been to a concert alone).
+karaoke, hot pot (火锅). Somebody's partner is their 对象, never 伴侣 or 另一半. Each about something different. Skip the
+ones everyone has heard (skipped class, cried at a film, been to a concert alone).
 
 - spicy false: crushes and exes are fine, kept light.
 - spicy true: bolder: flirting, dates, exes, secrets, big nights out. A raised eyebrow, never explicit.

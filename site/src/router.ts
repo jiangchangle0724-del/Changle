@@ -81,6 +81,8 @@ export type Route =
 export type HistoryMark = {
   /** an entry this site added itself, so its ‹ can go back to the page before */
   inSite?: boolean;
+  /** a place of the bar at the bottom, opened on top of the games (goPlace) */
+  door?: boolean;
   /** an open sheet's entry (components/Sheet.tsx): the back button closes the sheet */
   sheet?: string;
 };
@@ -444,6 +446,23 @@ export function navigate(path: string, replace = false) {
 }
 
 export const go = (r: Route, replace = false) => navigate(pathOf(r), replace);
+
+/**
+ * From one place of the bar at the bottom to another. The games are the front door: another place opens on top of them,
+ * and the others take turns there, so the phone's back button comes back to the games before it leaves the site.
+ */
+export function goPlace(r: Route) {
+  if (backs > 0) return;
+  const path = pathOf(r);
+  const { inSite = false, door } = (overlays.some((o) => o.pushed) || spare ? under : mark()) ?? {};
+  if (path === "/" && door) return goBackBy(closeAll() + 1);
+  goBackBy(closeAll());
+  settled(() => {
+    if (here() === "/") window.history.pushState({ inSite: true, door: true } satisfies HistoryMark, "", path);
+    else window.history.replaceState({ inSite, door } satisfies HistoryMark, "", path);
+    window.dispatchEvent(new Event(NAV));
+  });
+}
 
 /**
  * One page back: the ‹ arrow, or closing a game's card. Never off the site: a page opened from

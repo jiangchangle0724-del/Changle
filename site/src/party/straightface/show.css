@@ -192,10 +192,14 @@
   inset-inline: -23%;
   width: 146%;
 }
+/* (round, and no larger than a phone's screen can show of it: it turns for as long as it is there) */
 .show-rays {
   position: absolute;
-  inset: calc(var(--dw) * -0.62) calc(var(--dw) * -0.95);
+  top: calc(50% - var(--dw) * 1.18);
+  left: calc(50% - var(--dw) * 1.18);
   z-index: -1;
+  width: calc(var(--dw) * 2.36);
+  height: calc(var(--dw) * 2.36);
   background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--color-warning) 55%, transparent) 0 9deg, transparent 9deg 20deg);
   mask-image: radial-gradient(closest-side, black 20%, transparent 92%);
   -webkit-mask-image: radial-gradient(closest-side, black 20%, transparent 92%);

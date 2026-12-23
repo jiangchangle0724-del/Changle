@@ -217,7 +217,7 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
           </>
         ) : shut.length > 0 ? (
           <>
-            <span>{zh ? `${shut.length} 张还没翻开，留着猜` : `${shut.length} face down, still to be guessed`}</span>
+            <span>{zh ? `${shut.length} 张还没翻开，留着猜` : `${shut.length} face down, still to guess`}</span>
             <button type="button" onClick={() => afterTap(() => turn(shut))}>
               <Eye aria-hidden="true" />
               {zh ? "都翻开" : "Turn all"}

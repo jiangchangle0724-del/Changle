@@ -1,0 +1,112 @@
+import { asSwitch, canTick } from "./switch";
+
+/*
+ * A surface an iPhone can feel under a finger that moves (lib/tick.tsx says how, and has the tick of a single tap).
+ * In a file of its own, because the home page's first download has the tap and no use for this.
+ */
+export type Feel = {
+  /** what the surface is to a finger from its next touch on: something to drag on, to drum on (a tick a tap, each finger its own), or neither */
+  mode: (what: "drag" | "drum" | null) => void;
+  /** so many ticks, as the finger that's dragging moves on (none, if no finger is) */
+  tick: (times?: number) => void;
+  /** taken off the page */
+  stop: () => void;
+};
+
+/** Safari follows a finger on a switch only once it has been there 200 milliseconds (moved before that, it wouldn't tick for the rest of the drag) */
+const WAKES = 240;
+/** ticks nearer to each other than this blur into one */
+const APART = 62;
+/** a tick that has waited this long for the finger to move isn't about anything any more */
+const STALE = 160;
+
+/**
+ * Laid over `host` (positioned, its own children under it): the touches go through these switches, and
+ * its pointer events come up from them as they did before. While a finger drags, Safari ticks each time
+ * it finds the finger on the switch's other half. So the switch is four times as wide as the surface,
+ * and a tick is the whole of it moved across, putting its other half under a finger that never left.
+ */
+export function feelOn(host: HTMLElement): Feel | null {
+  if (!canTick()) return null;
+  const cover = document.createElement("div");
+  cover.setAttribute("aria-hidden", "true");
+  cover.dataset.feel = "";
+  Object.assign(cover.style, { position: "absolute", inset: "0", contain: "strict", opacity: "0.01", pointerEvents: "none" });
+  const make = (at: Partial<CSSStyleDeclaration>) => {
+    const s = document.createElement("input");
+    s.type = "checkbox";
+    asSwitch(s);
+    s.tabIndex = -1;
+    // (drawn as nothing at all: there's no thumb to slide, and nothing to paint while it's moved about)
+    Object.assign(s.style, { position: "absolute", margin: "0", padding: "0", border: "0", background: "none", appearance: "none", direction: "ltr", touchAction: "none", ...at });
+    s.addEventListener("click", (e) => e.stopPropagation());
+    cover.append(s);
+    return s;
+  };
+  const long = make({ top: "0", width: "400%", height: "100%" });
+  const pads = Array.from({ length: 6 }, (_, i) => make({ left: `${(i % 3) * 33.34}%`, top: i < 3 ? "0" : "50%", width: "33.34%", height: "50%" }));
+
+  /** the half the finger is on */
+  let right = false;
+  const lay = () => {
+    long.style.left = right ? "-286%" : "-14%";
+  };
+  /** when the finger came down, when it last ticked, how many ticks are to come and since when */
+  let down = 0;
+  let last = 0;
+  let owed = 0;
+  let since = 0;
+
+  long.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.targetTouches.length !== 1) return;
+      right = long.checked;
+      lay();
+      down = performance.now();
+      last = owed = 0;
+    },
+    { passive: true },
+  );
+  // Safari looks where the finger is right after this: moved now, it ticks now
+  long.addEventListener(
+    "touchmove",
+    () => {
+      const now = performance.now();
+      if (!owed || !down || now < down + WAKES || now < last + APART) return;
+      if (now > Math.max(since, down + WAKES, last + APART) + STALE) {
+        owed = 0;
+        return;
+      }
+      owed--;
+      last = now;
+      right = !right;
+      lay();
+      // (its new place has to be worked out before Safari looks)
+      long.getBoundingClientRect();
+    },
+    { passive: true },
+  );
+  const lifted = (e: TouchEvent) => {
+    if (e.targetTouches.length) return;
+    down = owed = 0;
+  };
+  long.addEventListener("touchend", lifted, { passive: true });
+  long.addEventListener("touchcancel", lifted, { passive: true });
+  lay();
+  const mode: Feel["mode"] = (what) => {
+    long.style.pointerEvents = what === "drag" ? "auto" : "none";
+    for (const p of pads) p.style.pointerEvents = what === "drum" ? "auto" : "none";
+  };
+  mode(null);
+  host.append(cover);
+  return {
+    mode,
+    tick(times = 1) {
+      if (!down) return;
+      since = performance.now();
+      owed = Math.max(owed, times);
+    },
+    stop: () => cover.remove(),
+  };
+}
