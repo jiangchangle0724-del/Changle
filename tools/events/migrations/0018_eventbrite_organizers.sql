@@ -1,4 +1,4 @@
--- 0017: whose each Eventbrite event followed is (src/follows.ts): the organizer (the number at the end
+-- 0018: whose each Eventbrite event followed is (src/follows.ts): the organizer (the number at the end
 -- of eventbrite.ca/o/<name>-<id>). Its list of public events goes to any token
 -- (/v3/organizers/{id}/events/), where a venue's turned out nearly empty: an organizer's next event
 -- often makes a venue of its own (22 December 2026: 12 of the 16 venues followed listed nothing).
