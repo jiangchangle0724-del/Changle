@@ -6,6 +6,7 @@ import { suggest } from "../../data/postitQuestions";
 import { GAME_BY_ID } from "../../games/registry";
 import { play } from "../../lib/motion";
 import { sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { NetFrame } from "../../online/NetFrame";
 import { useRoom } from "../../online/RoomContext";
 import { HostButton, HostRow, useYourTurn } from "../../online/games/common";
@@ -50,17 +51,20 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
     warm(...looks.split(",").flatMap((x) => [`${POSTIT_ART}/who-${x.split("/")[0]}.webp`, `${POSTIT_ART}/stuck-${x.split("/")[1]}.webp`]));
   }, [looks]);
 
-  // they have just got it: their own note is theirs to take off (once: not again after a reload)
+  // they have just got it: their own note is theirs to take off (once: not again after a reload). It comes
+  // up in the same moment as the news: a moment later, and the page behind would have said the word
   const solved = v.solved.includes(me);
-  const was = useRef(solved);
-  const [peel, setPeel] = useState(false);
+  const [taken, setTaken] = useState(solved);
   useEffect(() => {
-    if (solved && !was.current) setPeel(true);
-    if (!solved) setPeel(false);
-    was.current = solved;
+    if (!solved) setTaken(false);
   }, [solved]);
   const self = people.find((p) => p.id === me);
   const body = useRef<HTMLDivElement>(null);
+  // (where they stood till now: they come forward from there)
+  const stood = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    if (!solved) stood.current = body.current?.querySelector(".pi-spot.is-mine .pi-who")?.getBoundingClientRect() ?? null;
+  });
   useFromTop(body, `${v.phase} ${v.turn} ${v.claim ? 1 : 0}`);
 
   const rules = (
@@ -78,7 +82,7 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
         {v.phase === "play" && <Playing v={v} people={people} zh={zh} mine={mine} custom={custom} />}
         {v.phase === "end" && <TheEnd v={v} people={people} zh={zh} custom={custom} />}
       </div>
-      {peel && self && <Reveal color={self.color} paper={self.paper} note={v.notes[me]} ink={v.inks?.[me]} by={v.by?.[me] && v.by[me] !== me ? nameOf(v.by[me]) : undefined} zh={zh} onDone={() => setPeel(false)} />}
+      {solved && !taken && self && <Reveal from={stood} color={self.color} paper={self.paper} note={v.notes[me]} ink={v.inks?.[me]} by={v.by?.[me] && v.by[me] !== me ? nameOf(v.by[me]) : undefined} zh={zh} onDone={() => setTaken(true)} />}
     </NetFrame>
   );
 }
@@ -248,6 +252,7 @@ function Playing({ v, people, zh, mine, custom }: { v: PostitView; people: Sitte
                   >
                     <ReplyIcon r={r} size={30} />
                     {REPLY[r][zh ? "zh" : "en"]}
+                    <Tick />
                   </button>
                 ))}
               </div>
@@ -358,12 +363,13 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
         {cards.map((c, i) => (
           <button key={c.id} type="button" className="pi-card" style={{ "--i": i } as CSSProperties} onClick={(e) => ask(e, c.id)}>
             {c.t[lang]}
+            <Tick />
           </button>
         ))}
       </div>
       {typing ? (
         <form
-          className="field pi-own"
+          className="field pi-ask-typed"
           onSubmit={(e) => {
             e.preventDefault();
             // (a second tap on send finds the box empty: the question already asked stays)
@@ -381,7 +387,7 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
           </button>
         </form>
       ) : (
-        <div className="pi-own-row">
+        <div className="pi-ask-row">
           <button
             type="button"
             className="pi-tool"
@@ -392,16 +398,18 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
           >
             <Megaphone aria-hidden="true" />
             {zh ? "我自己大声问" : "I'll ask out loud"}
+            <Tick />
           </button>
           <button type="button" className="pi-tool" onClick={() => (tick(), setTyping(true))}>
             <Keyboard aria-hidden="true" />
             {zh ? "打字" : "Type it"}
+            <Tick />
           </button>
         </div>
       )}
       {!aloud && (
         <form
-          className="field pi-own"
+          className="field pi-ask-typed"
           onSubmit={(e) => {
             e.preventDefault();
             if (!guess.trim()) return;
@@ -418,6 +426,7 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
       <div className="pi-foot">
         <button type="button" className={`btn btn-lg pi-pass ${left > 0 ? "is-going" : ""}`} onClick={() => (tick(), g("pass"))} style={left > 0 ? ({ "--left": `${left}ms` } as CSSProperties) : undefined} key={v.moveAt ?? 0}>
           {v.final ? (zh ? "放弃" : "Give up") : zh ? "换人" : "Pass"}
+          <Tick />
         </button>
         {aloud && (
           <button
@@ -430,6 +439,7 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
             }}
           >
             {zh ? "我要猜！" : "I know!"}
+            <Tick />
           </button>
         )}
       </div>
@@ -455,7 +465,7 @@ function Claiming({ v, zh, others, custom }: { v: PostitView; zh: boolean; other
       <Paddles people={others} said={said} zh={zh} size={42} />
       {typing ? (
         <form
-          className="field pi-own"
+          className="field pi-ask-typed"
           onSubmit={(e) => {
             e.preventDefault();
             const t = text.trim();
@@ -472,15 +482,17 @@ function Claiming({ v, zh, others, custom }: { v: PostitView; zh: boolean; other
         </form>
       ) : (
         none && (
-          <div className="pi-own-row">
+          <div className="pi-ask-row">
             <button type="button" className="pi-tool" onClick={() => (tick(), g("unclaim"))}>
               <X aria-hidden="true" />
               {zh ? "再想想" : "Not yet"}
+              <Tick />
             </button>
             {!c.text && (
               <button type="button" className="pi-tool" onClick={() => (tick(), setTyping(true))}>
                 <Keyboard aria-hidden="true" />
                 {zh ? "不方便说话，打字猜" : "Can't talk? Type it"}
+                <Tick />
               </button>
             )}
           </div>
@@ -508,10 +520,12 @@ function Judging({ v, zh, up, others, can }: { v: PostitView; zh: boolean; up: S
           <button type="button" className="pi-answer is-no" aria-pressed={said[me] === "no"} onClick={() => say(false)}>
             <X size={38} strokeWidth={3.4} aria-hidden="true" />
             {zh ? "不对" : "Wrong"}
+            <Tick />
           </button>
           <button type="button" className="pi-answer is-yes" aria-pressed={said[me] === "yes"} onClick={() => say(true)}>
             <Check size={38} strokeWidth={3.4} aria-hidden="true" />
             {zh ? "就是它" : "That's it"}
+            <Tick />
           </button>
         </div>
       )}
@@ -530,7 +544,8 @@ function GuessToast({ v, zh, nameOf, me }: { v: PostitView; zh: boolean; nameOf:
     return () => window.clearTimeout(id);
   }, [at, seen]);
   const guess = v.guess;
-  if (!guess || guess.at === seen || !v.order.includes(guess.by)) return null;
+  // (whoever got it has their own note in their hands, and needs no telling)
+  if (!guess || guess.at === seen || !v.order.includes(guess.by) || (guess.ok && guess.by === me)) return null;
   const who = guess.by === me ? (zh ? "你" : "You") : nameOf(guess.by);
   const word = v.notes[guess.by]?.[zh ? "zh" : "en"];
   const line = guess.ok
@@ -602,8 +617,9 @@ function TheEnd({ v, people, zh, custom }: { v: PostitView; people: Sitter[]; zh
         })}
       </ol>
       <div className="pi-over-foot">
-        <Button tone="quiet" icon={Share2} onClick={() => setPoster(true)}>
+        <Button tone="quiet" icon={Share2} onClick={() => (tick(), setPoster(true))}>
           {zh ? "发战报" : "Share it"}
+          <Tick />
         </Button>
       </div>
       <PosterSheet
