@@ -63,7 +63,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
 
 **下单先登录** (Steve, 2026-12-22: 先逛，下单时再登录). Everything can be looked at and put in the cart by anyone; a link
-from a friend opens as before. Checkout asks for a changle.ca sign-in first (`SignFirst` in `ui/Offer.tsx`, in checkout's
+from a friend opens as before. An example shop never asks: anyone may see how an order goes there. Checkout asks for a changle.ca sign-in first (`SignFirst` in `ui/Offer.tsx`, in checkout's
 place: `/signin?next=/tuan/t/<group buy>?go=checkout`, and back to the cart as it was), and the server refuses an order
 without one (`buyerOf` in `src/server/worker.ts`, 401 `signin`). The owner turns it on and off in changle.ca's back office
 (后台 → 进门先登录, `order` in `site/src/shared/doors.ts`); a rooms server that doesn't answer never costs a shop an order.

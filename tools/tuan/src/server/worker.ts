@@ -1045,8 +1045,8 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const initial = await publicBook(db, offerId);
   // 示例店 (T72): anyone may order there to see how it goes; nobody is told, and the shop's own people place its samples
   const sample = !!initial?.shop.demo && (await ownPeople(req, env, ctx, initial.shop.id, now));
-  // 下单先登录 (Steve, 2026-12-22): whose account it's placed from
-  const account = await buyerOf(req, env, ctx, now);
+  // 下单先登录 (Steve, 2026-12-22): whose account it's placed from (nobody's at an example shop: it's only to see how it goes)
+  const account = initial?.shop.demo ? null : await buyerOf(req, env, ctx, now);
   if (account instanceof Response) return account;
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);

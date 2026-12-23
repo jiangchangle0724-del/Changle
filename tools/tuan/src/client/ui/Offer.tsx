@@ -461,7 +461,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       </div>
     );
   }
-  if (checkout && !again && signFirst) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
+  // (an example shop never asks: anyone may see how an order goes there)
+  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
   if (again || checkout) {
     const summary = (
       <Checkout
