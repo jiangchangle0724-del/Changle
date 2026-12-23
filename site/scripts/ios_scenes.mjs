@@ -343,10 +343,6 @@ const scenes = [
     seconds: 30,
     film: true,
   },
-  // (measuring only) a step back in the history stood still for three seconds as a wish was sent, and 0.1 s without one: is it the filming, or the sending?
-  { name: "back-film", path: "/wish", players: 0, wishes: true, steps: [["wait", 8000], ["push"], ["wait", 1500], ["gaps", 5000], ["back"], ["wait", 5600], ["click", ".pick-start"], ["wait", 2500], ["gaps", 5000], ["back"], ["wait", 5600], ["click", ".pick-start"], ["wait", 2500], ["gaps", 5000], ["click", ".sheet-close"], ["wait", 5600], ["report"]], seconds: 48, film: true },
-  { name: "back-send", path: "/wish", players: 0, wishes: true, steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["gaps", 4600], ["click", ".write-send button"], ["wait", 4800], ["click", ".wish-after-close"], ["wait", 1500], ["report"]], seconds: 32 },
-  { name: "back-top", path: "/wish", players: 0, wishes: true, steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["gaps", 4600], ["click", ".write-send button"], ["wait", 4800], ["click", ".wish-after-close"], ["wait", 1500], ["report"]], seconds: 32 },
   // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
   { name: "price-example", path: "/tools/price", players: 0, seconds: 8 },
   { name: "price-typing", path: "/tools/price", players: 0, steps: [["wait", 1500], ["click", ".shop-main"], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21")], seconds: 10 },
@@ -433,11 +429,6 @@ const driver = async () => {
       window.scrollTo(0, a);
       continue;
     }
-    // (measuring only: an entry of nobody's on the history)
-    if (what === "push") {
-      history.pushState(history.state, "");
-      continue;
-    }
     // the phone's own back button
     if (what === "back") {
       history.back();
@@ -461,13 +452,7 @@ const driver = async () => {
       const said = [];
       for (const how of ["back", "go"]) {
         const real = history[how].bind(history);
-        history[how] = (...n) => {
-          said.push(`${how}() ${at()}`);
-          real(...n);
-          if (at() - parseInt(said.at(-1).split(" ")[1]) > 5) said.push(`(the call itself till ${at()})`);
-          // the next task, the next small job after this one, and what the page does then
-          queueMicrotask(() => said.push(`after its jobs ${at()}`));
-        };
+        history[how] = (...n) => (said.push(`${how}() ${at()}`), real(...n));
       }
       addEventListener("popstate", () => said.push(`popstate ${at()}`));
       const watch = (name, again) => {
