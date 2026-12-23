@@ -19,8 +19,8 @@ concurrency:
 jobs:
   look:
     if: github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository
-    # （arm 的 Mac 少，大家都在等；Intel 的马上就有，模拟器一样）
-    runs-on: macos-26-intel
+    # （Intel 的 Mac 没有显卡，这个游戏在上面拍一张要一分多钟；arm 的快）
+    runs-on: macos-latest
     timeout-minutes: 60
     defaults:
       run:

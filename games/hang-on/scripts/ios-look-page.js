@@ -1,5 +1,5 @@
 // 自己走一遍的页面（scripts/ios-look.mjs 用）：模拟器里没人能点，带 ?look=场景 打开就自己点。
-// 只有 LOOK=1 打的包里才有（vite.config.ts 的 pageHead），上线的没有。要拍照就去要一下 /hang-on/mark/<名字>，拍照的那边盯着服务器的记录。
+// 只有 LOOK=1 打的包里才有（vite.config.ts 的 pageHead），上线的没有。要拍照就去要一下 /hang-on/mark/<名字>：拍完了才有回话，等到了再往下走。
 (async () => {
   const q = new URLSearchParams(location.search);
   const scene = q.get('look');
@@ -8,9 +8,9 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const mark = (name) => fetch(`/hang-on/mark/${encodeURIComponent(name)}`).catch(() => {});
   const shoot = async (name) => {
-    await wait(500);
+    await wait(700);
     await mark(`${pre}-${name}`);
-    await wait(2600);
+    await wait(300);
   };
   const until = async (what, f, ms = 60000) => {
     for (const end = Date.now() + ms; Date.now() < end; await wait(120)) {

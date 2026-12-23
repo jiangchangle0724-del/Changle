@@ -7,15 +7,19 @@
  *   node scripts/ios-look.mjs up         竖着走一遍，图在 ios-look/
  *   node scripts/ios-look.mjs side       横过来再走一遍（同一部开着的手机）
  *
- * 模拟器里没人能点：LOOK=1 打的包带着 scripts/ios-look-page.js，自己点，要拍的时候去要一下 /hang-on/mark/<名字>，这边盯着服务器的记录。
+ * 模拟器里没人能点：LOOK=1 打的包带着 scripts/ios-look-page.js，自己点，要拍的时候去要一下 /hang-on/mark/<名字>。这边在服务器前面
+ * 放一道小门接着：拍完了才回话，页面等到了再往下走（慢的机器上拍一张要一分钟，不等的话拍到的是后面的画面）。
  * 不是 Mac 的机器上用 Playwright 的 WebKit 顶着跑，看脚本本身通不通。
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 
-const BASE = 'http://127.0.0.1:8787';
+const SERVER = 'http://127.0.0.1:8787';
+/** 手机开的是这道门。 */
+const BASE = 'http://127.0.0.1:8791';
 const OUT = 'ios-look';
-const LOG = process.env.LOG ?? 'wrangler.log';
 const SIDE = process.argv[2] === 'side';
 /** 一趟最多走几分钟：Mac 慢的时候自己停下来，拍到的才交得出去。 */
 const MINUTES = Number(process.env.MINUTES ?? (SIDE ? 14 : 20));
@@ -30,13 +34,13 @@ const say = (...a) => {
 const late = () => Date.now() - began > MINUTES * 60_000;
 
 for (let k = 0; ; k++) {
-  const page = await fetch(`${BASE}/hang-on/`).then((r) => (r.ok ? r.text() : ''), () => '');
+  const page = await fetch(`${SERVER}/hang-on/`).then((r) => (r.ok ? r.text() : ''), () => '');
   if (page.includes('hang-on/mark/')) break;
   if (k > 90) throw new Error('没有会自己走的页面：服务是用 LOOK=1 起的吗？');
   await wait(1000);
 }
 
-const simctl = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: a[0] === 'bootstatus' ? 600_000 : 90_000 });
+const simctl = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: a[0] === 'bootstatus' ? 600_000 : 240_000 });
 /** 这台 Mac 上最新的 iPhone，有 Pro 要 Pro。 */
 function newest() {
   const found = [];
@@ -86,7 +90,13 @@ async function iphone() {
   }
   return {
     open: (url) => openUrl(d.udid, url),
-    shot: (name) => void simctl('io', d.udid, 'screenshot', `${OUT}/${name}.png`),
+    shot(name) {
+      try {
+        simctl('io', d.udid, 'screenshot', `${OUT}/${name}.png`);
+      } catch (e) {
+        say(`${name} 没拍到：`, String(e).split('\n')[0]);
+      }
+    },
     film: (name) => {
       const f = spawn('xcrun', ['simctl', 'io', d.udid, 'recordVideo', '--codec', 'h264', '--force', `${OUT}/${name}.mp4`], { stdio: 'ignore' });
       return () => new Promise((r) => (f.on('exit', r), f.kill('SIGINT')));
@@ -124,36 +134,60 @@ async function standIn() {
 }
 
 const phone = process.platform === 'darwin' ? await iphone() : await standIn();
-let read = readFileSync(LOG, 'utf8').length;
-const marks = [];
-function newMarks() {
-  const text = readFileSync(LOG, 'utf8');
-  for (const [, name] of text.slice(read).matchAll(/\/hang-on\/mark\/([\w%.'()!~*-]+)/g)) marks.push(decodeURIComponent(name));
-  read = text.length;
-}
+/** 页面来说话的时候谁接（正在走的那个场景）。 */
+let heard = async () => {};
+const to = new URL(SERVER);
+const head = (q) => ({ ...q.headers, host: to.host, ...(q.headers.origin ? { origin: to.origin } : {}) });
+const door = http.createServer(async (q, s) => {
+  const m = /^\/hang-on\/mark\/([^?]+)/.exec(q.url ?? '');
+  if (m) {
+    await heard(decodeURIComponent(m[1]));
+    s.writeHead(204);
+    return s.end();
+  }
+  const r = http.request({ host: to.hostname, port: to.port, path: q.url, method: q.method, headers: head(q) }, (a) => {
+    s.writeHead(a.statusCode, a.headers);
+    a.pipe(s);
+  });
+  r.on('error', () => s.destroy());
+  q.pipe(r);
+});
+door.on('upgrade', (q, sock, first) => {
+  const up = net.connect(Number(to.port), to.hostname, () => {
+    up.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(head(q)).map(([k, v]) => `${k}: ${v}\r\n`).join('')}\r\n`);
+    up.write(first);
+    up.pipe(sock);
+    sock.pipe(up);
+  });
+  up.on('error', () => sock.destroy());
+  sock.on('error', () => up.destroy());
+});
+await new Promise((r) => door.listen(Number(new URL(BASE).port), '127.0.0.1', r));
 let wrong = 0;
-/** 走一个场景，从开头到结尾：每说一次就拍一张。 */
+/** 走一个场景，从开头到结尾：每说一次就拍一张，拍完再让它往下走。 */
 async function play(scene, as, url, seconds) {
   say(`${as} · ${scene}…`);
-  await phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
-  for (const end = Date.now() + seconds * 1000; Date.now() < end && !late(); await wait(100)) {
-    newMarks();
-    while (marks.length) {
-      const name = marks.shift();
-      if (name === `done-${as}-${scene}`) return true;
-      if (name.startsWith('size-')) say(name);
-      else if (/^(never|error)/.test(name)) {
-        wrong++;
-        say('!!', name);
-      } else {
-        await phone.shot(name);
-        say(name);
-      }
+  let done = false;
+  let last = Date.now();
+  heard = async (name) => {
+    if (name === `done-${as}-${scene}`) done = true;
+    else if (name.startsWith('size-')) say(name);
+    else if (/^(never|error)/.test(name)) {
+      wrong++;
+      say('!!', name);
+    } else if (name.startsWith(`${as}-`)) {
+      await phone.shot(name);
+      say(name);
     }
-  }
+    last = Date.now();
+  };
+  await phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
+  // 两次说话之间最多等这么久（拍照的时间不算）
+  while (!done && !late() && Date.now() - last < seconds * 1000) await wait(200);
+  if (done) return true;
   wrong++;
-  say(`!! ${as} · ${scene}：到时间了还没走完`);
-  await phone.shot(`${as}-${scene}-out-of-time`);
+  say(`!! ${as} · ${scene}：${late() ? '这一趟的时间到了' : `${seconds} 秒没有动静`}`);
+  await phone.shot(`${as}-${scene}-stuck`);
   return false;
 }
 
@@ -161,16 +195,18 @@ try {
   if (!SIDE) {
     const cut = phone.film('opening');
     await wait(1500);
-    await play('join', 'up', '/hang-on/pad/', 90);
+    await play('join', 'up', '/hang-on/pad/', 120);
     await cut();
-    await play('tour', 'up', '/hang-on/?fest=none', 400);
+    await play('tour', 'up', '/hang-on/?fest=none', 120);
   } else if (await phone.turn()) {
-    await play('join', 'side', '/hang-on/pad/', 90);
-    await play('tour', 'side', '/hang-on/?fest=none', 400);
-    await play('editor', 'side', '/hang-on/editor/', 90);
+    await play('join', 'side', '/hang-on/pad/', 120);
+    await play('tour', 'side', '/hang-on/?fest=none', 120);
+    await play('editor', 'side', '/hang-on/editor/', 120);
   } else wrong++;
 } finally {
   await phone.quit();
 }
+door.closeAllConnections();
+door.close();
 say(wrong ? `走完了，${wrong} 处不对` : '走完了');
 process.exit(wrong ? 1 : 0);
