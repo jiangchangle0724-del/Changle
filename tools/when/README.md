@@ -356,11 +356,18 @@ On a computer where Playwright's browsers can't be downloaded: `PW_CHROME=1 npm 
 the computer's own Chrome. CI (`.github/workflows/when.yml`) runs all of it, the browser tests in
 Chromium and WebKit.
 
-What only an iPhone shows is looked at in one: a label on a pull request has GitHub's Mac open the tool in
-Safari on Apple's simulator (`scripts/ios`, `.github/workflows/when-ios.yml`). With `ios-when` the pages go
-through themselves while they are filmed, slowly. With `ios-finger` a finger does it (Apple's own test tool): it
-taps, drags, types on the phone's keyboard and turns the phone, and says of every field and button where it was
-and whether the finger reached it. `webkit-when` is the first of the two in WebKit on Linux, within minutes.
+What only a phone shows is looked at in one: a label on a pull request asks for it, and the run's summary says
+what was found (none of them blocks a merge).
+
+| label | what | how long |
+| --- | --- | --- |
+| `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them (`scripts/ios`) | 15 minutes, and the wait |
+| `webkit-when` | the last one in WebKit on Linux | 3 minutes |
+
+The first time the two fingers were sent (2026-12-23) they found the sheet behind the keyboard mended, and a
+turntable that turned back when it was flicked on a slow phone (`wheel.spec.ts`).
 
 When looking at a change, look at it at **390 × 664** (an iPhone in Safari), **375 × 553** (a small one) and
 in WeChat (393 × 753), not only at a phone's full 844: that is how the evenings came to be under the
