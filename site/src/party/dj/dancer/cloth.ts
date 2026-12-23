@@ -64,6 +64,9 @@ export class Cloth {
   private left = 0;
   private settled = false;
   readonly balls: Ball[] = [];
+  /** each bone, where it was at the last picture and where it is now: between them her legs move through the cloth's steps
+   *  (a leg that jumped a hand's width in one would be out through the other side of it) */
+  private readonly moves = new Map<string, { was: Float64Array; now: Float64Array; at: Float64Array; told: boolean }>();
   /** where each point would hang if it hung on her hips as it was made; and that, now */
   private readonly made: Float64Array;
   private readonly there: Float64Array;
@@ -127,21 +130,57 @@ export class Cloth {
   }
   /** Where a bone is now (its shape goes with it). */
   bone(name: string, m: ArrayLike<number>) {
-    this.her.bone(name, m);
-    if (name !== "Hips") return;
+    let b = this.moves.get(name);
+    if (!b) this.moves.set(name, (b = { was: new Float64Array(16), now: new Float64Array(16), at: new Float64Array(16), told: false }));
+    for (let i = 0; i < 16; i++) b.now[i] = m[i];
     // (first told where her hips are at rest: what it was made on)
-    if (!this.hips) {
+    if (name === "Hips" && !this.hips) {
       this.hips = new Float64Array(16);
       rigidInverse(m, this.hips);
     }
+    if (!b.told) {
+      b.told = true;
+      b.was.set(b.now);
+      this.place(name, b.now);
+    }
+  }
+  private place(name: string, m: Float64Array) {
+    this.her.bone(name, m);
     const a = this.hips;
+    if (name !== "Hips" || !a) return;
+    // from where it was made to where her hips are, in one
+    const t = new Float64Array(12);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) t[c * 3 + r] = m[r] * a[c * 4] + m[4 + r] * a[c * 4 + 1] + m[8 + r] * a[c * 4 + 2] + (c === 3 ? m[12 + r] : 0);
+    }
     const { made, there } = this;
     for (let i = 0; i < made.length; i += 3) {
       const x = made[i], y = made[i + 1], z = made[i + 2];
-      const lx = a[0] * x + a[4] * y + a[8] * z + a[12], ly = a[1] * x + a[5] * y + a[9] * z + a[13], lz = a[2] * x + a[6] * y + a[10] * z + a[14];
-      there[i] = m[0] * lx + m[4] * ly + m[8] * lz + m[12];
-      there[i + 1] = m[1] * lx + m[5] * ly + m[9] * lz + m[13];
-      there[i + 2] = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+      there[i] = t[0] * x + t[3] * y + t[6] * z + t[9];
+      there[i + 1] = t[1] * x + t[4] * y + t[7] * z + t[10];
+      there[i + 2] = t[2] * x + t[5] * y + t[8] * z + t[11];
+    }
+  }
+  /** Her bones `f` of the way from where they were to where they are. */
+  private between(f: number) {
+    for (const [name, b] of this.moves) {
+      const { was, now, at } = b;
+      if (f >= 1) {
+        this.place(name, now);
+        continue;
+      }
+      for (let i = 0; i < 16; i++) at[i] = was[i] + (now[i] - was[i]) * f;
+      // (a mix of two turns, made a turn again)
+      let l = Math.hypot(at[0], at[1], at[2]) || 1;
+      at[0] /= l; at[1] /= l; at[2] /= l;
+      const d = at[0] * at[4] + at[1] * at[5] + at[2] * at[6];
+      at[4] -= d * at[0]; at[5] -= d * at[1]; at[6] -= d * at[2];
+      l = Math.hypot(at[4], at[5], at[6]) || 1;
+      at[4] /= l; at[5] /= l; at[6] /= l;
+      at[8] = at[1] * at[6] - at[2] * at[5];
+      at[9] = at[2] * at[4] - at[0] * at[6];
+      at[10] = at[0] * at[5] - at[1] * at[4];
+      this.place(name, at);
     }
   }
   /** Where the sewn rows' point `i` is now. */
@@ -154,13 +193,7 @@ export class Cloth {
   /** `dt` seconds on. (The bones and the sewn rows have been told first.) */
   step(dt: number) {
     const sewn = this.to.length;
-    if (!this.settled || dt > 0.4) {
-      // the first picture, or the page was away: the cloth goes where she is, as it hung
-      this.carry();
-      this.settled = true;
-      this.left = 0;
-      return;
-    }
+    if (!this.settled || dt > 0.4) return this.hang();
     const H = this.h;
     this.left += dt;
     let k = Math.floor(this.left / H);
@@ -181,6 +214,7 @@ export class Cloth {
     const there = this.there;
     for (let s = 1; s <= k; s++) {
       const f = s / k;
+      this.between(f);
       p.set(x);
       for (let i = 0; i < sewn; i++) x[i] = this.from[i] + (this.to[i] - this.from[i]) * f;
       for (let i = free; i < n; i++) {
@@ -274,39 +308,21 @@ export class Cloth {
       }
     }
     this.from.set(this.to);
+    for (const b of this.moves.values()) b.was.set(b.now);
   }
 
-  /** The cloth put where her waist is now, hanging as it did (turned and moved with it). */
-  carry() {
-    const { nu, sewn } = this.d;
-    const { x, to } = this;
-    // the turn (about the upright) and move that take the first row from where it was to where it is
-    const m = [0, 0, 0, 0, 0, 0];
-    for (let u = 0; u < nu; u++) for (let c = 0; c < 3; c++) {
-      m[c] += x[u * 3 + c] / nu;
-      m[3 + c] += to[u * 3 + c] / nu;
-    }
-    let s = 0;
-    let k = 0;
-    for (let u = 0; u < nu; u++) {
-      const ax = x[u * 3] - m[0], az = x[u * 3 + 2] - m[2], bx = to[u * 3] - m[3], bz = to[u * 3 + 2] - m[5];
-      s += ax * bz - az * bx;
-      k += ax * bx + az * bz;
-    }
-    const t = Math.atan2(s, k);
-    const co = Math.cos(t);
-    const si = Math.sin(t);
-    for (let i = nu * sewn; i < this.n; i++) {
-      const q = i * 3;
-      const ax = x[q] - m[0], az = x[q + 2] - m[2];
-      x[q] = m[3] + ax * co - az * si;
-      x[q + 1] += m[4] - m[1];
-      x[q + 2] = m[5] + ax * si + az * co;
-    }
-    x.set(to);
-    this.from.set(to);
-    this.p.set(x);
+  /** As it was made, on her hips where they are now, at rest. (Her legs then have to come to where they are a little at a time:
+   *  put straight on her in the middle of a step, a leg would be through it.) */
+  hang() {
+    this.between(1);
+    for (const b of this.moves.values()) b.was.set(b.now);
+    this.x.set(this.there);
+    for (let i = 0; i < this.to.length; i++) this.x[i] = this.to[i];
+    this.from.set(this.to);
+    this.p.set(this.x);
     this.v.fill(0);
+    this.left = 0;
+    this.settled = true;
   }
 }
 

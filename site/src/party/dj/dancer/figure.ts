@@ -290,18 +290,11 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       sheets.push({ drape, mesh, off: l.off });
     }
   }
-  const moveCloth = (dt: number) => {
-    if (!cloth || !file.skirt || !file.sew) return;
+  // its sewn rows go with her waist
+  const sewOn = () => {
     const at = root.position;
-    for (const s of file.shapes!) {
-      _m.copy(bones.get(s.bone)!.matrixWorld);
-      _m.elements[12] -= at.x;
-      _m.elements[13] -= at.y;
-      _m.elements[14] -= at.z;
-      cloth.bone(s.bone, _m.elements);
-    }
-    const n = file.skirt.nu * file.skirt.sewn;
-    const { i: si, w: sw } = file.sew;
+    const n = file.skirt!.nu * file.skirt!.sewn;
+    const { i: si, w: sw } = file.sew!;
     for (let k = 0; k < n; k++) {
       _w.set(0, 0, 0);
       for (let c = 0; c < 4; c++) {
@@ -311,8 +304,44 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
         _v.set(home[k * 3], home[k * 3 + 1], home[k * 3 + 2]).applyMatrix4(inv).applyMatrix4(bone.matrixWorld);
         _w.addScaledVector(_v, w);
       }
-      cloth.sew(k, _w.x - at.x, _w.y - at.y, _w.z - at.z);
+      cloth!.sew(k, _w.x - at.x, _w.y - at.y, _w.z - at.z);
     }
+  };
+  // (new on her, or she was away: it hangs as it does when she stands, then her legs go to where the dance has them)
+  let fresh = true;
+  const body3 = (file.shapes ?? []).map((s) => ({ bone: s.bone, rest: new THREE.Vector3(...file.rest[s.bone]).sub(new THREE.Vector3(...file.rest.Hips)), p: new THREE.Vector3(), q: new THREE.Quaternion() }));
+  const one = new THREE.Vector3(1, 1, 1);
+  const putOn = () => {
+    const at = root.position;
+    for (const s of body3) bones.get(s.bone)!.matrixWorld.decompose(s.p, s.q, _w);
+    const hips = body3.find((s) => s.bone === "Hips")!;
+    const steps = 20;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      for (const s of body3) {
+        _v.copy(s.rest).applyQuaternion(hips.q).add(hips.p).lerp(s.p, t).sub(at);
+        cloth!.bone(s.bone, _m.compose(_v, _q.copy(hips.q).slerp(s.q, t), one).elements);
+      }
+      sewOn();
+      if (k) cloth!.step(1 / 60);
+      else cloth!.hang();
+    }
+  };
+  const moveCloth = (dt: number) => {
+    if (!cloth || !file.skirt || !file.sew) return;
+    const at = root.position;
+    if (fresh || dt > 0.4) {
+      fresh = false;
+      putOn();
+    }
+    for (const s of file.shapes!) {
+      _m.copy(bones.get(s.bone)!.matrixWorld);
+      _m.elements[12] -= at.x;
+      _m.elements[13] -= at.y;
+      _m.elements[14] -= at.z;
+      cloth.bone(s.bone, _m.elements);
+    }
+    sewOn();
     ["LeftHandMiddle1", "RightHandMiddle1"].forEach((b, i) => {
       bones.get(b)!.getWorldPosition(_v).sub(at);
       Object.assign(cloth!.balls[i], { x: _v.x, y: _v.y, z: _v.z });
@@ -429,7 +458,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     easy: () => cloth?.easy(),
     still: () => {
       springs?.reset();
-      cloth?.step(9);
+      fresh = true;
     },
     dispose: () => {
       moves.stop();

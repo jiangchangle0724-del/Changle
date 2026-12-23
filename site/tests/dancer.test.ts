@@ -152,6 +152,29 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
   };
   her.swing(1 / 60);
   const long = hemAt();
+  // is each leg inside her skirt: the skirt's row at the height of a place high on her thigh goes all the way round it
+  const nv = wear.file.skirt!.nv;
+  const inSkirt = () =>
+    ["Left", "Right"].every((q) => {
+      const [up, knee] = [`${q}UpLeg`, `${q}Leg`].map((b) => bones.get(b)!.getWorldPosition(new THREE.Vector3()));
+      const way = knee.sub(up).normalize();
+      // (kicked up to her hip, a thigh is out over the hem of a short skirt)
+      if (way.y > -0.55) return true;
+      const p = up.clone().addScaledVector(way, 0.1);
+      let best = -1;
+      let near = Infinity;
+      for (let j = wear.file.skirt!.sewn; j < nv; j++) {
+        let y = 0;
+        for (let u = 0; u < nu; u++) y += skirt[(j * nu + u) * 3 + 1] / nu;
+        if (Math.abs(y - p.y) < near) [near, best] = [Math.abs(y - p.y), j];
+      }
+      let turn = 0;
+      for (let u = 0; u < nu; u++) {
+        const [a, b] = [u, (u + 1) % nu].map((c) => Math.atan2(skirt[(best * nu + c) * 3] - p.x, skirt[(best * nu + c) * 3 + 2] - p.z));
+        turn += Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      }
+      return Math.abs(turn) > 5;
+    });
   const walks: readonly { id: string; bpm: number; stride?: number }[] = Object.values(WALKS);
   let lastClip: THREE.AnimationClip | null = null;
   for (const d of [...DANCES, ...IDLES, ...walks]) {
@@ -349,6 +372,7 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       let skirtIn = 0;
       let moved = 0;
       let short = 0;
+      let out = 0;
       let seen = 0;
       const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail) }));
       const before = tips.map(() => new THREE.Vector3());
@@ -380,12 +404,14 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
         }
         if (k < fps * 0.5) continue;
         seen++;
+        if (!inSkirt()) out++;
         if (hemAt() < long * 0.45) short++;
       }
       ok(bad === 0, `${at} ${d.id}: her hair and skirt swing, never off to nowhere`);
       ok(moved > tips.length * 10, `${at} ${d.id}: and do move (${moved} moves)`);
       ok(hairIn <= tips.length * fps * secs * 0.01, `${at} ${d.id}: her hair stays out of her (${hairIn} ends in her, ${(hairMost * 1000).toFixed(0)} mm at most)`);
       ok(skirtIn <= skirt.length * 0.03, `${at} ${d.id}: her skirt lies on her, not in her (${skirtIn})`);
+      if (!wear.file.skirt!.cuts) ok(out <= seen * 0.08, `${at} ${d.id}: both her legs stay inside it (${out} of ${seen} looks not)`);
       ok(short <= seen * 0.12, `${at} ${d.id}: and hangs down (ridden up in ${short} of ${seen} looks)`);
     }
     a.stop();

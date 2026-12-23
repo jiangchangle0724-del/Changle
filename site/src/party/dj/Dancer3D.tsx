@@ -479,6 +479,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             turn(head.head, 0.6, nod * 0.6);
           }
           // her hair and skirt follow (by the time that really went by: on a slow screen they'd fall behind her)
+          // (the page was away a while: her clothes put on her again as she is now)
+          if (gap > 400) her!.still();
           her!.swing(Math.min(0.2, gap / 1000));
           // her face (Nov 21; Steve: "表情可以做但要很细致"): a soft smile while she dances, a little more
           // and less over a phrase, fainter standing easy; her brows lift a moment as each new dance
