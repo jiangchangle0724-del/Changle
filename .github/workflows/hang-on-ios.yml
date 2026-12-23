@@ -19,9 +19,9 @@ concurrency:
 jobs:
   look:
     if: github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository
-    # （Intel 的 Mac 没有显卡，这个游戏在上面拍一张要一分多钟；arm 的快）
-    runs-on: macos-latest
-    timeout-minutes: 60
+    # （arm 的 Mac 快，可是要排一两个小时；Intel 的十来分钟就轮到，没有显卡，拍一张要一分多钟，所以只拍最要紧的几张）
+    runs-on: macos-26-intel
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: games/hang-on
@@ -52,8 +52,8 @@ jobs:
       - name: 竖着走一遍
         id: up
         continue-on-error: true
-        timeout-minutes: 24
-        run: node scripts/ios-look.mjs up
+        timeout-minutes: 30
+        run: ONLY=20.01.03.09.12.13 node scripts/ios-look.mjs up
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -65,8 +65,8 @@ jobs:
       - name: 横过来走一遍
         id: side
         continue-on-error: true
-        timeout-minutes: 16
-        run: node scripts/ios-look.mjs side
+        timeout-minutes: 24
+        run: ONLY=20.01.04.09.12.13.30 node scripts/ios-look.mjs side
       - uses: actions/upload-artifact@v6
         if: always()
         with:

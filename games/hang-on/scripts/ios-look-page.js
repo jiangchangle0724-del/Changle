@@ -5,9 +5,13 @@
   const scene = q.get('look');
   if (!scene) return;
   const pre = q.get('as') ?? 'x';
+  /** 只拍这几张（慢的机器上拍一张要一分多钟）；不写就都拍。 */
+  const only = q.get('only')?.split('.') ?? null;
+  const wanted = (name) => !only || only.includes(name.slice(0, 2));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const mark = (name) => fetch(`/hang-on/mark/${encodeURIComponent(name)}`).catch(() => {});
   const shoot = async (name) => {
+    if (!wanted(name)) return;
     await wait(700);
     await mark(`${pre}-${name}`);
     await wait(300);
@@ -47,9 +51,10 @@
       await size();
       await shoot('01-lobby');
       for (const [key, name] of [['#inviteBtn', '02-invite'], ['#levelCard', '04-map'], ['#meBtn', '05-looks'], ['#gachaBtn', '06-prizes'], ['#settingsBtn', '07-settings']]) {
+        if (!wanted(name) && !(key === '#inviteBtn' && wanted('03'))) continue;
         if (!tap(key)) continue;
         await shoot(name);
-        if (key === '#inviteBtn') {
+        if (key === '#inviteBtn' && wanted('03')) {
           tap('#invitePic');
           await until('invitation', () => $('.card-img')?.naturalWidth > 1000, 20000);
           await shoot('03-invitation');
@@ -62,20 +67,22 @@
       tap('#startBtn');
       await until('countdown', () => window.hangOn.phase === 'countdown');
       await wait(500);
-      await mark(`${pre}-08-countdown`);
+      if (wanted('08')) await mark(`${pre}-08-countdown`);
       await until('playing', () => window.hangOn.phase === 'playing');
       await wait(1200);
       await shoot('09-playing');
-      tap('#pauseBtn');
-      await shoot('10-paused');
-      tap('.sheet .key.sun');
-      await wait(600);
+      if (wanted('10')) {
+        tap('#pauseBtn');
+        await shoot('10-paused');
+        tap('.sheet .key.sun');
+        await wait(600);
+      }
       const sim = window.hangOn.sim;
       const g = sim.level.goal;
       sim.teleport(0, g.x + g.w / 2 - 50, g.y + g.h - 34);
       await until('won', () => sim.won);
       await wait(900);
-      await mark(`${pre}-11-won`);
+      if (wanted('11')) await mark(`${pre}-11-won`);
       await until('results', () => window.hangOn.phase === 'results' && !$('#results').hidden);
       await wait(4300);
       await shoot('12-results');

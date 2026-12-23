@@ -22,7 +22,9 @@ const BASE = 'http://127.0.0.1:8791';
 const OUT = 'ios-look';
 const SIDE = process.argv[2] === 'side';
 /** 一趟最多走几分钟：Mac 慢的时候自己停下来，拍到的才交得出去。 */
-const MINUTES = Number(process.env.MINUTES ?? (SIDE ? 14 : 20));
+const MINUTES = Number(process.env.MINUTES ?? (SIDE ? 20 : 26));
+/** 只拍哪几张（ios-look-page.js 里的号，点隔开）；不写就都拍。 */
+const ONLY = process.env.ONLY ?? '';
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
@@ -181,7 +183,7 @@ async function play(scene, as, url, seconds) {
     }
     last = Date.now();
   };
-  await phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
+  await phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}${ONLY ? `&only=${ONLY}` : ''}`);
   // 两次说话之间最多等这么久（拍照的时间不算）
   while (!done && !late() && Date.now() - last < seconds * 1000) await wait(200);
   if (done) return true;
@@ -195,13 +197,13 @@ try {
   if (!SIDE) {
     const cut = phone.film('opening');
     await wait(1500);
-    await play('join', 'up', '/hang-on/pad/', 120);
+    await play('join', 'up', '/hang-on/pad/', 240);
     await cut();
-    await play('tour', 'up', '/hang-on/?fest=none', 120);
+    await play('tour', 'up', '/hang-on/?fest=none', 240);
   } else if (await phone.turn()) {
-    await play('join', 'side', '/hang-on/pad/', 120);
-    await play('tour', 'side', '/hang-on/?fest=none', 120);
-    await play('editor', 'side', '/hang-on/editor/', 120);
+    await play('join', 'side', '/hang-on/pad/', 240);
+    await play('tour', 'side', '/hang-on/?fest=none', 240);
+    await play('editor', 'side', '/hang-on/editor/', 240);
   } else wrong++;
 } finally {
   await phone.quit();
