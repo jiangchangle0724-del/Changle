@@ -28,7 +28,7 @@ SKIP = re.compile(
     r"dj ?版|dj ?何|抖音|女声版|男声版|八音盒|吉他版|originally performed|in the style of|lullaby|8.?bit|workout|オルゴール|カラオケ|カバー|歌っちゃ王", re.I)
 #: names Apple writes another way
 ALIAS = {
-    "伍佰 & china blue": ["wu bai", "伍佰"], "s.h.e": ["s.h.e"], "儿歌": [""], "群星": [""], "p!nk": ["pink", "p!nk"], "beyoncé": ["beyoncé", "beyonce"], "jay-z": ["jay-z", "jaÿ-z"], "girls' generation": ["girls generation", "少女時代", "소녀시대"],
+    "kesha": ["kesha", "ke$ha"], "prince": ["prince"], "伍佰 & china blue": ["wu bai", "伍佰"], "s.h.e": ["s.h.e"], "儿歌": [""], "群星": [""], "p!nk": ["pink", "p!nk"], "beyoncé": ["beyoncé", "beyonce"], "jay-z": ["jay-z", "jaÿ-z"], "girls' generation": ["girls generation", "少女時代", "소녀시대"],
     "(g)i-dle": ["idle"], "bts": ["bts", "防彈少年團", "방탄소년단"], "psy": ["psy", "싸이"], "tvxq!": ["tvxq", "동방신기", "東方神起"], "jung kook": ["jung kook", "정국"], "v": ["v"], "xjapan": ["x japan"],
     "叶倩文": ["叶倩文", "叶蒨文", "sally yeh"], "twins": ["twins"], "陈小春": ["jordan chan", "陳小春", "陈小春"], "mc 张天赋": ["mc", "張天賦"], "庾澄庆": ["harlem yu", "庾澄慶"], "哈林": ["harlem yu", "庾澄慶"], "光良": ["光良", "michael wong"], "买辣椒也用券": ["買辣椒也用券"],
     "小虎队": ["小虎隊"], "f4": ["f4"], "5566": ["5566"], "飞儿乐团": ["f.i.r", "飛兒"], "苏打绿": ["sodagreen", "蘇打綠"], "五月天": ["mayday", "五月天"], "信乐团": ["信樂團", "shin"], "花儿乐队": ["花兒樂隊", "花儿"],
@@ -203,13 +203,15 @@ ids = {r[0] for r in rows}
 have = {}      # record -> ids
 new = {}       # id -> row
 lost = []
-ORDER = ["hits", "ktv", "y2k", "viral", "love", "canto", "gold", "en", "throwback", "kpop", "jpop", "screen", "xmas", "kids", "cny", "vpop"]
+ORDER = ["hits", "ktv", "y2k", "viral", "love", "canto", "gold", "en", "throwback", "kpop", "jpop", "screen", "xmas", "nye", "kids", "cny", "vpop"]
 only = [a for a in sys.argv[1:] if not a.startswith("--")]
+kept = json.load(open(os.path.join(HERE, "records", "ids.json"), encoding="utf-8"))
 for rec in ORDER:
     path = os.path.join(HERE, "records", rec + ".txt")
-    got = have.setdefault(rec, [])
     if only and rec not in only:
+        have[rec] = kept.get(rec, [])  # (asked about one record: the others stay as they are)
         continue
+    got = have.setdefault(rec, [])
     for line in open(path, encoding="utf-8"):
         if ":" in line and not line.startswith("#"):
             a, ts = line.strip().split(":", 1)
