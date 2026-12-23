@@ -127,7 +127,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places });
         if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
         unsure.current = false;
         look(fresh);

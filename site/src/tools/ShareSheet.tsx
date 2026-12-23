@@ -1,5 +1,5 @@
 import { Check, Copy, Download, Share } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import { copyText } from "../games/wheel/copyText";
 import type { Lang } from "../i18n";
@@ -21,8 +21,9 @@ const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) => c
 /**
  * What a tool shows, to send: its picture, and the same in words with the link. A phone that can
  * share a picture opens its own share sheet; in WeChat the picture is held; a computer saves it.
+ * `more`: another way, under those.
  */
-export function ShareSheet({ open, onClose, lang, tool, title, make, text }: { open: boolean; onClose: () => void; lang: Lang; tool: ToolId; title: string; make: () => Promise<HTMLCanvasElement>; text: string }) {
+export function ShareSheet({ open, onClose, lang, tool, title, make, text, more }: { open: boolean; onClose: () => void; lang: Lang; tool: ToolId; title: string; make: () => Promise<HTMLCanvasElement>; text: string; more?: ReactNode }) {
   const zh = lang === "zh";
   /** being made (undefined), couldn't be (null), or made */
   const [made, setMade] = useState<{ file: File; url: string; width: number; height: number } | null | undefined>(undefined);
@@ -103,6 +104,7 @@ export function ShareSheet({ open, onClose, lang, tool, title, make, text }: { o
             <span role="status">{copied ? (zh ? "复制好了" : "Copied") : zh ? "复制文字和链接" : "Copy words and link"}</span>
           </button>
         </div>
+        {more}
       </div>
     </Sheet>
   );

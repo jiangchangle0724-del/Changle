@@ -1,11 +1,12 @@
 // The home page: make a gathering without typing a word. Turn the table to what it's for, put
 // plates on the days (this weekend has them already), and send it to friends. The title can be
-// written over, and a title that names days ("下周六火锅") puts the plates there by itself.
-import { ChevronDown, Pencil, Settings2 } from "lucide-preact";
+// written over, and a title that names days ("下周六火锅") puts the plates there by itself. Whoever
+// comes from the world clock with its cities makes a call between places (engine/call.ts) here.
+import { ChevronDown, Globe, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, vancouverDay } from "../../engine";
-import type { Activity, Day, EventState, Grain, Lang } from "../../engine";
+import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, CALL_ACTIVITIES, callDays, CITY_BY_ID, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, readerOf, readerZone, vancouverDay } from "../../engine";
+import type { Activity, Day, DayPick, EventState, Grain, Lang } from "../../engine";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
 import { tap } from "../carry";
 import { t, type Key } from "../i18n";
@@ -15,7 +16,7 @@ import { Plate } from "./Plate";
 import { Wheel } from "./Wheel";
 
 const WEEK = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["M", "T", "W", "T", "F", "S", "S"] } as const;
-const PICK_WORD = { weekend: "pickWeekend", nextWeekend: "pickNext", weekendAfter: "pickAfter", twoWeeks: "pickTwo" } as const;
+const PICK_WORD = { days: "pickDays", weekend: "pickWeekend", nextWeekend: "pickNext", weekendAfter: "pickAfter", twoWeeks: "pickTwo" } as const;
 /** How far ahead the calendar shows at first, and how much more each time. */
 const AHEAD = 11;
 const MORE = 14;
@@ -23,12 +24,24 @@ const MORE = 14;
 const LOOK = 5;
 
 /** The gathering this one is made again from: a link from an old one's page ("?again=<code>"), as this phone remembers it. */
-function again(): { title: string; crew: Crew | null } | null {
+function again(): { title: string; crew: Crew | null; places?: string[] } | null {
   const code = new URLSearchParams(location.search).get("again");
   if (!code) return null;
   history.replaceState(history.state, "", location.pathname);
   const old = recents().find((r) => r.code === code);
-  return old ? { title: old.title, crew: crews().find((c) => c.code === code) ?? null } : null;
+  return old ? { title: old.title, crew: crews().find((c) => c.code === code) ?? null, places: old.places } : null;
+}
+
+/** What the world clock hands over: its cities, and the time it found when all of them are awake ("?c=vancouver,china&t=20261227T0200Z"). The days start from that one. */
+function fromClock(today: Day): { places: string[]; first: Day } | null {
+  const query = new URLSearchParams(location.search);
+  const places = cleanPlaces(query.get("c")?.split(","));
+  if (places.length === 0) return null;
+  const [, date = "", time = ""] = /^(\d{8})T(\d{4})Z$/.exec(query.get("t") ?? "") ?? [];
+  const at = Date.parse(`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}T${time.slice(0, 2)}:${time.slice(2)}Z`);
+  const first = Number.isNaN(at) ? today : vancouverDay(at);
+  // (an address kept from last week, or one that somebody wrote: from today)
+  return { places, first: first >= today && daysBetween(today, first) < MAX_AHEAD - 7 ? first : today };
 }
 
 /**
@@ -60,7 +73,9 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
 }
 /** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
 function standing(r: Recent, state: EventState | undefined, lang: Lang): { text: string; news: boolean } {
-  const settled = state ? state.settled?.day : r.settled;
+  const set = state?.settled;
+  // (a call's day as it is here: what was kept already is)
+  const settled = !state ? r.settled : set && state.places ? readerOf(state, readerZone(state.places, state.days), lang).dayOf(set.day, set.part, set.from) : set?.day;
   if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
   const n = state?.people.length ?? 0;
   if (!state || n < 2) return { text: t(r.mine ? "recentMine" : "recentAsked"), news: false };
@@ -72,9 +87,13 @@ function standing(r: Recent, state: EventState | undefined, lang: Lang): { text:
 export function Home() {
   const lang = useLang();
   const today = useMemo(() => vancouverDay(Date.now()), []);
-  const picks = useMemo(() => dayPicks(today), [today]);
   const [before] = useState(again);
-  const [activity, setActivity] = useState<Activity>(() => (before ? activityOf(before.title) : "hotpot"));
+  // a call between places: the cities the world clock brought, or the old gathering's
+  const [clock] = useState(() => fromClock(today));
+  const places = clock?.places ?? before?.places ?? null;
+  const picks = useMemo<DayPick[]>(() => (places ? [{ kind: "days", days: callDays(places, clock?.first ?? today) }, ...dayPicks(today).slice(0, 2)] : dayPicks(today)), [today]);
+  const dishes = places ? CALL_ACTIVITIES : ACTIVITIES;
+  const [activity, setActivity] = useState<Activity>(() => (before ? activityOf(before.title) : dishes[0]));
   // the words over the dish's own; null while the dish says it
   const [typed, setTyped] = useState<string | null>(before?.title ?? null);
   const title = typed ?? activityTitle(activity, lang);
@@ -183,10 +202,10 @@ export function Home() {
     tap(null);
     try {
       const key = newKey();
-      const made = await api.create({ title: name, days: [...picked].sort(), grain }, key);
+      const made = await api.create({ title: name, days: [...picked].sort(), grain, ...(places ? { places } : {}) }, key);
       adoptKey(made.code, key);
       keepAdminCode(made.code, made.adminCode);
-      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain, seat: false });
+      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain, seat: false, places: made.state.places });
       track(before || crew ? "again" : "start");
       // the same people as before: their names are the new gathering's list (it can do without)
       if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
@@ -228,8 +247,8 @@ export function Home() {
         </nav>
       )}
       <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
-        <h1 class="home-ask">{t("homeAsk")}</h1>
-        <Wheel at={activity} onPick={onPick} lift={busy} />
+        <h1 class="home-ask">{t(places ? "callAsk" : "homeAsk")}</h1>
+        <Wheel dishes={dishes} at={activity} onPick={onPick} lift={busy} />
         <div class="home-name">
           <label class="what" data-long={long > 30 ? "3" : long > 20 ? "2" : long > 13 ? "1" : undefined}>
             <span class="sr-only">{t("titleLabel")}</span>
@@ -296,15 +315,25 @@ export function Home() {
               {t("moreDays")}
             </button>
           )}
-          <button type="button" class="chip" onClick={() => setMore(true)} data-on={crew || grain === "day" ? "" : undefined}>
-            <Settings2 size={18} strokeWidth={2.2} aria-hidden="true" focusable="false" />
-            {crew ? t("crewOn", { n: crew.names.length }) : grain === "day" ? t("grainDay") : t("moreChoices")}
-          </button>
+          {(!places || crewList.length > 0) && (
+            <button type="button" class="chip" onClick={() => setMore(true)} data-on={crew || grain === "day" ? "" : undefined}>
+              <Settings2 size={18} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+              {crew ? t("crewOn", { n: crew.names.length }) : grain === "day" ? t("grainDay") : t("moreChoices")}
+            </button>
+          )}
         </div>
       </div>
       <div class="home-go">
         {/* how it goes, for someone who hasn't been here before; the others have the room for their days */}
-        {recent.length === 0 && (
+        {places ? (
+          <p class="home-places">
+            <Globe size={18} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+            <span>
+              <b>{placeNames(places, lang)}</b>
+              <small>{t("callOwn")}</small>
+            </span>
+          </p>
+        ) : recent.length === 0 && (
           <ol class="steps" aria-label={t("stepsLabel")}>
             <li aria-current="step">{t("step1")}</li>
             <li>{t("step2")}</li>
@@ -321,13 +350,20 @@ export function Home() {
         </button>
         <p class="fine">{t("footNote")}</p>
       </div>
-      {more && <MoreSheet grain={grain} onGrain={setGrain} crews={crewList} crew={crew} onCrew={setCrew} onClose={() => setMore(false)} />}
+      {more && <MoreSheet call={!!places} grain={grain} onGrain={setGrain} crews={crewList} crew={crew} onCrew={setCrew} onClose={() => setMore(false)} />}
     </form>
   );
 }
 
-/** What most gatherings never need: asking by the whole day, and the same people as last time. */
-function MoreSheet({ grain, onGrain, crews: list, crew, onCrew, onClose }: { grain: Grain; onGrain: (grain: Grain) => void; crews: Crew[]; crew: Crew | null; onCrew: (crew: Crew | null) => void; onClose: () => void }) {
+/** "温哥华、中国、多伦多", and past three of them how many there are. */
+function placeNames(places: readonly string[], lang: Lang): string {
+  const names = places.map((id) => CITY_BY_ID[id][lang]);
+  const few = names.slice(0, names.length > 4 ? 3 : 4).join(lang === "zh" ? "、" : ", ");
+  return names.length > 4 ? t("callPlaces", { names: few, n: names.length }) : few;
+}
+
+/** What most gatherings never need: asking by the whole day (a call is asked by the hour), and the same people as last time. */
+function MoreSheet({ call, grain, onGrain, crews: list, crew, onCrew, onClose }: { call: boolean; grain: Grain; onGrain: (grain: Grain) => void; crews: Crew[]; crew: Crew | null; onCrew: (crew: Crew | null) => void; onClose: () => void }) {
   const lang = useLang();
   return (
     <Sheet
@@ -339,22 +375,26 @@ function MoreSheet({ grain, onGrain, crews: list, crew, onCrew, onClose }: { gra
         </button>
       }
     >
-      <h3 class="list-title" id="grain-label">
-        {t("grainLabel")}
-      </h3>
-      <div class="choice" role="group" aria-labelledby="grain-label">
-        {(
-          [
-            ["periods", "grainPeriods", "grainPeriodsSub"],
-            ["day", "grainDay", "grainDaySub"],
-          ] as const
-        ).map(([value, name, sub]) => (
-          <button key={value} type="button" aria-pressed={grain === value} onClick={() => onGrain(value)}>
-            <b>{t(name)}</b>
-            <small>{t(sub)}</small>
-          </button>
-        ))}
-      </div>
+      {!call && (
+        <>
+          <h3 class="list-title" id="grain-label">
+            {t("grainLabel")}
+          </h3>
+          <div class="choice" role="group" aria-labelledby="grain-label">
+            {(
+              [
+                ["periods", "grainPeriods", "grainPeriodsSub"],
+                ["day", "grainDay", "grainDaySub"],
+              ] as const
+            ).map(([value, name, sub]) => (
+              <button key={value} type="button" aria-pressed={grain === value} onClick={() => onGrain(value)}>
+                <b>{t(name)}</b>
+                <small>{t(sub)}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {list.length > 0 && (
         <>
           <h3 class="list-title" id="crew-label">

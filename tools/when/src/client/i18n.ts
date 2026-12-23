@@ -18,6 +18,7 @@ const STRINGS = {
   titleDaysPick: { zh: "只问标题里那几天", en: "Only the days in the title" },
   daysLabel: { zh: "哪几天", en: "Which days" },
   daysCount: { zh: "选了 {n} 天", en: "{n} days picked" },
+  pickDays: { zh: "这几天", en: "Coming days" },
   pickWeekend: { zh: "这周末", en: "This weekend" },
   pickNext: { zh: "下周末", en: "Next weekend" },
   pickAfter: { zh: "再下个周末", en: "The one after" },
@@ -47,6 +48,10 @@ const STRINGS = {
   recentMore: { zh: "又有 {n} 个人填好了", en: "{n} more answered" },
   recentReady: { zh: "都填好了，去定时间", en: "Ready to set the time" },
   footNote: { zh: "不用登录，60 天后自动删除", en: "No sign-in. Deleted after 60 days." },
+  // a call between places, from the world clock (engine/call.ts)
+  callAsk: { zh: "哪天视频？", en: "When shall we call?" },
+  callPlaces: { zh: "{names}等 {n} 个地方", en: "{names} and more, {n} places" },
+  callOwn: { zh: "每个人看到的，都是自己那边的时间", en: "Everyone sees it in their own time" },
 
   // ---------- a gathering ----------
   loading: { zh: "正在打开", en: "Opening" },
@@ -69,6 +74,11 @@ const STRINGS = {
   askWhen: { zh: "你哪些时候有空？", en: "When are you free?" },
   askProxy: { zh: "{name}哪些时候有空？", en: "When is {name} free?" },
   askHow: { zh: "点一下，或者按着划过去", en: "Tap, or swipe across" },
+  whoseTime: { zh: "都是{time}", en: "All in {time}" },
+  clockTitle: { zh: "看哪里的时间？", en: "Whose clock?" },
+  clockHint: { zh: "每个人打开，看到的都是自己那边的时间。点一个地方，看看那边的人看到什么。", en: "Everyone sees this page in their own time. Pick a place to see it as they do there." },
+  clockNow: { zh: "现在 {when}", en: "{when} now" },
+  clockHere: { zh: "你这里", en: "you're here" },
   brushLabel: { zh: "点一下是什么意思", en: "What a tap means" },
   legendFree: { zh: "有空", en: "Free" },
   legendMaybe: { zh: "尽量来", en: "Will try" },
@@ -383,6 +393,7 @@ const STRINGS = {
   afterTell: { zh: "发到群里", en: "Tell the group" },
   afterEat: { zh: "去哪吃", en: "Where to eat" },
   afterPlay: { zh: "玩什么", en: "What to play" },
+  afterClock: { zh: "各地几点", en: "World clock" },
   calAdd: { zh: "加到日历", en: "Add to calendar" },
   calGoogle: { zh: "用 Google 日历", en: "Use Google Calendar" },
   calFile: { zh: "下载日历文件", en: "Get a calendar file" },

@@ -1,20 +1,23 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
+import { callSaid } from "./call";
 import type { Left } from "./invited";
 import { whenLabel } from "./minutes";
 import { reason, type Tally } from "./rank";
 import { clock, daysRange } from "./slots";
-import type { Day, Lang, Part, Person } from "./types";
+import type { Day, EventState, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
 export type Tone = "plain" | "easy" | "funny";
+/** `call`, in all of these: the gathering, where it is a call between places (call.ts). A time is then said for every one of them. */
+type Call = Pick<EventState, "grain" | "hours" | "places">;
 /** `auto`, with a deadline: the time sets itself then (到点就自动定). */
-export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean };
+export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean; call?: Call };
 export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string; auto?: boolean };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number };
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call };
 
 /**
  * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
@@ -23,7 +26,7 @@ export type ResultWords = { title: string; url: string; day: Day; part: Part; fr
  * is still to fill in, or the host, once nobody who was asked is missing; no one, where the host is
  * the one passing that on. `auto`: the time sets itself once everyone's in, or at the deadline.
  */
-export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string };
+export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string; call?: Call };
 
 type Variants<Words, Said = string> = Record<Lang, Record<Tone, readonly ((words: Words) => Said)[]>>;
 
@@ -86,7 +89,8 @@ const INVITES: Variants<{ dates: string }> = {
 /** The first and last dates are already ordered by the page; deadlines are its own words. */
 export function inviteText(words: InviteWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(INVITES, { dates: dateRange(words.days, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
+  const own = words.call ? (lang === "zh" ? "点开看到的，都是自己那边的时间。" : " You'll see it all in your own time.") : "";
+  return message(words.title, body + own + answerBy(words.deadline, lang, words.auto), words.url, lang);
 }
 
 function missingPeople(names: string[], lang: Lang): string {
@@ -227,7 +231,7 @@ function rollNames(names: readonly string[], lang: Lang): string {
 }
 
 /** Who has filled in, the time that suits the most of them, and what the group does next. */
-export function rollText({ title, url, people, left, best, ask, auto = false, deadline }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
+export function rollText({ title, url, people, left, best, ask, auto = false, deadline, call }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
   const zh = lang === "zh";
   const [over, after] = choose(ask === "rest" ? ROLLS : ROLLS_DONE, people.length, tone, lang, pick);
   const lines = [over, rollNames(people.map((p) => p.name), lang)];
@@ -237,10 +241,12 @@ export function rollText({ title, url, people, left, best, ask, auto = false, de
     else lines.push(`${named ? `Still to answer: ${left.names.join(", ")}` : `${left.n} still to answer`}${auto ? ". The time sets itself once everyone's in" : ""}`);
   }
   if (best) {
-    const when = whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
+    const said = call ? callSaid(call, lang, best.day, best.part, best.meet?.from, best.meet?.to) : null;
+    const when = said?.when ?? whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
     const who = reason(best, people, lang);
     if (zh) lines.push(`${ask === "rest" ? "现在最合适" : "最合适"}：${when}，${who}。`);
     else lines.push(`${ask === "rest" ? "Best so far" : "Best time"}: ${when}. ${who}.`);
+    lines.push(...(said?.others ?? []));
   } else if (ask !== "rest") lines.push(zh ? "这几天还没凑上，得换几天。" : "No time suits enough of us. Other days, then?");
   // the host is asked for a time only where there's one to set
   if (ask === "rest") lines.push(after + answerBy(deadline, lang, auto));
@@ -294,7 +300,9 @@ const RESULTS: Variants<{ when: string; who: string }> = {
   },
 };
 
-function startLine(starts: readonly number[], lang: Lang): string {
+function startLine(starts: readonly number[], lang: Lang, call: boolean): string {
+  // (each of them sees those times by their own clock, on the page)
+  if (call) return lang === "zh" ? "几点开始？点链接，选你可以的。" : "What time to start? Tap the ones that suit you at the link.";
   const times = starts.map((at) => clock(at, lang)).join(lang === "zh" ? "、" : ", ");
   return lang === "zh" ? `几点开始：${times}？点你可以的。` : `What time to start: ${times}? Tap what suits you.`;
 }
@@ -308,10 +316,11 @@ function lateLine(missing: readonly string[], lang: Lang): string {
 
 /** Maybes are separate from the free count, just as on the gathering's page. */
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
-  const body = choose(RESULTS, { when: whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
-  const lines = [body];
+  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to) : null;
+  const body = choose(RESULTS, { when: said?.when ?? whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
+  const lines = [body, ...(said?.others ?? [])];
   if (words.weather) lines.push(forecastLine(words.weather, lang));
-  if (words.starts?.length) lines.push(startLine(words.starts, lang));
+  if (words.starts?.length) lines.push(startLine(words.starts, lang, !!said));
   if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));
   return message(words.title, lines.join("\n"), words.url, lang);
 }

@@ -1,12 +1,13 @@
 // Days, parts of a day, and the slots people answer.
 import { daysBetween, instant, isDay, weekday } from "./time";
-import type { Answer, Answers, Day, Grain, Lang, Part, SlotKey } from "./types";
+import type { Answer, Answers, Day, Grain, Hours, Lang, Part, SlotKey } from "./types";
 
 /** The periods of a day, from midnight on. */
 export const PERIOD_PARTS: readonly Part[] = ["dawn", "morning", "noon", "afternoon", "eve"];
 /** How gatherings made before 2026-11-14 were asked. */
 export const HALF_PARTS: readonly Part[] = ["am", "pm", "eve"];
-export const partsOf = (grain: Grain): readonly Part[] => (grain === "periods" ? PERIOD_PARTS : grain === "half" ? HALF_PARTS : ["day"]);
+/** The parts of a day a gathering asks about; `hours`: a call's, which leaves out the periods it doesn't ask about. */
+export const partsOf = (grain: Grain, hours?: Hours): readonly Part[] => (grain === "periods" ? (hours ? PERIOD_PARTS.filter((part) => hours[part]) : PERIOD_PARTS) : grain === "half" ? HALF_PARTS : ["day"]);
 
 /** The minutes of the day each period covers, counted from midnight: from its start, up to (not including) its end. 晚上 runs to 23:59. */
 export const PERIOD_MINUTES: Readonly<Record<string, readonly [number, number]>> = {
@@ -16,8 +17,8 @@ export const PERIOD_MINUTES: Readonly<Record<string, readonly [number, number]>>
   afternoon: [840, 1080],
   eve: [1080, 1439],
 };
-/** A period's minutes in a gathering asked by the period; null for the half days and the whole day, which have no stated hours. */
-export const partRange = (grain: Grain, part: Part): readonly [number, number] | null => (grain === "periods" ? (PERIOD_MINUTES[part] ?? null) : null);
+/** A period's minutes in a gathering asked by the period (a call asks about only some of them); null for the half days and the whole day, which have no stated hours. */
+export const partRange = (grain: Grain, part: Part, hours?: Hours): readonly [number, number] | null => (grain === "periods" ? (((hours ? hours[part] : PERIOD_MINUTES[part]) as readonly [number, number] | undefined) ?? null) : null);
 
 const two = (n: number): string => String(n).padStart(2, "0");
 /** An hour of the day as each language counts it: 18, 24 in Chinese, 6, 12 in English. */
@@ -62,11 +63,11 @@ export function parseSlot(key: unknown): { day: Day; part: Part } | null {
 }
 
 /** Every slot of a gathering, in the order they're shown: by day, then from the first part of the day to the last. */
-export const slotsOf = (days: readonly Day[], grain: Grain): SlotKey[] => days.flatMap((day) => partsOf(grain).map((part) => slotKey(day, part)));
+export const slotsOf = (days: readonly Day[], grain: Grain, hours?: Hours): SlotKey[] => days.flatMap((day) => partsOf(grain, hours).map((part) => slotKey(day, part)));
 
 /** Whether a slot has gone by: nobody can come to it any more, so it can't be filled in and isn't offered. */
-export function slotOver(day: Day, part: Part, grain: Grain, now: number): boolean {
-  const range = partRange(grain, part);
+export function slotOver(day: Day, part: Part, grain: Grain, now: number, hours?: Hours): boolean {
+  const range = partRange(grain, part, hours);
   const [hour, minute] = part === "day" ? [24, 0] : range ? [0, range[1]] : PART_HOURS[part].end;
   return now >= instant(day, hour, minute);
 }

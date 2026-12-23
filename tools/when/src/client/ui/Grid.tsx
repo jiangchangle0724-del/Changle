@@ -1,12 +1,13 @@
 // The times of a gathering: days across the top, periods down the side, seven days to a band
-// (engine/blocks.ts). Two grids stand on the same frame: the one to fill in, where a tap or a
+// (engine/blocks.ts), in the reader's own days and hours where it's a call between places
+// (engine/lay.ts). Two grids stand on the same frame: the one to fill in, where a tap or a
 // swipe paints with the brush in hand and cells painted side by side run into one, and everyone's,
 // where each cell fills up like a cup with the share of people who are free.
 import type { ComponentChildren, JSX, Ref } from "preact";
 import { Pointer } from "lucide-preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { addDays, allFree, brushed, clockShort, columnsOf, dateLabel, dayLabel, dayNotes, gridBlocks, hoursLabel, parseSlot, partHeading, partHeadingShort, partLabel, partRange, quickSlots, reason, slotKey, slotLabel, spanLabel, weekday, weekdayLabel } from "../../engine";
-import type { Answer, Answers, Block, Day, Grain, Lang, Part, Person, SlotKey, Tally, Times } from "../../engine";
+import { addDays, allFree, brushed, clockShort, columnsOf, dateLabel, dayLabel, dayNotes, hoursSaid, parseSlot, partLabel, reason, VANCOUVER, weekday, weekdayLabel, widest } from "../../engine";
+import type { Answer, Answers, Block, Day, Lang, Lay, Part, Person, Reader, Row, SlotKey, Span, Tally, Times } from "../../engine";
 import { t } from "../i18n";
 import { useRoom, viewHeight } from "../room";
 import { IconCheck, IconStar, still, useLang } from "./common";
@@ -28,39 +29,42 @@ function monthsOf(block: Block, lang: Lang): string {
   return `${a === b ? a : `${a}–${b}`}${lang === "zh" ? "月" : ""}`;
 }
 
-type Place = { day: Day; part: Part; slot: SlotKey; /** where it is: band, column, row */ b: number; c: number; r: number; column: string };
+/** `slot`: which time it is, as it is kept: in a call its day can be another than the one it stands under here. */
+type Place = { slot: SlotKey; part: Part; /** where it is: band, column, row */ b: number; c: number; r: number; column: string };
 type FrameProps = {
-  days: readonly Day[];
-  grain: Grain;
-  parts: readonly Part[];
+  /** how the days and the hours stand, and how a time is said */
+  lay: Lay;
+  say: Reader;
   today: Day;
   class: string;
   /** what stands over a column and beside a row; the plain words when nothing else is given */
   dayAs?: (day: Day, inner: JSX.Element) => JSX.Element | null;
-  partAs?: (part: Part, days: Day[], inner: JSX.Element) => JSX.Element | null;
+  partAs?: (row: Row, slots: SlotKey[], inner: JSX.Element) => JSX.Element | null;
   cell: (at: Place) => JSX.Element;
   children?: ComponentChildren;
   box?: Ref<HTMLDivElement>;
 };
 
 /** The bands with their days, periods and notes; each grid brings its own cells. */
-function Frame({ days, grain, parts, today, class: name, dayAs, partAs, cell, children, box, ...rest }: FrameProps & JSX.HTMLAttributes<HTMLDivElement>) {
+function Frame({ lay, say, today, class: name, dayAs, partAs, cell, children, box, ...rest }: FrameProps & JSX.HTMLAttributes<HTMLDivElement>) {
   const lang = useLang();
-  const blocks = useMemo(() => gridBlocks(days), [days.join()]);
-  // every band is laid out like the first and widest one, so a weekday is one column all the way
-  // down; a narrow track goes between two weeks that stand side by side
+  const { bands, days } = lay;
+  // every band is laid out like the widest one (the first, nearly always), so a weekday is one column
+  // all the way down; a narrow track goes between two weeks that stand side by side
+  const across = widest(bands.map((band) => band.block));
   const tracks: string[] = ["var(--grid-side)"];
   const columns: number[] = [];
-  blocks[0]?.forEach((group, g) => {
+  bands.find((band) => columnsOf(band.block).length === across)?.block.forEach((group, g) => {
     if (g > 0) tracks.push("var(--grid-week)");
     for (const _ of group) columns.push(tracks.push("minmax(0, 1fr)"));
   });
   return (
-    <div ref={box} class={`grid ${name}`} data-cols={columns.length} data-bands={blocks.length > 1 ? "" : undefined} {...rest}>
-      {blocks.map((block, b) => {
+    <div ref={box} class={`grid ${name}`} data-cols={columns.length} data-bands={bands.length > 1 ? "" : undefined} data-call={say.call ? "" : undefined} {...rest}>
+      {bands.map(({ block, rows }, b) => {
         const cols = columnsOf(block);
         const asked = cols.filter((day): day is Day => day !== null);
-        const notes = asked.map((day) => ({ day, notes: dayNotes(day, days, lang) })).filter((x) => x.notes.length > 0);
+        // (B.C.'s holidays: whoever reads it by another place's clock has other ones)
+        const notes = say.tz !== VANCOUVER ? [] : asked.map((day) => ({ day, notes: dayNotes(day, days, lang) })).filter((x) => x.notes.length > 0);
         return (
           <div class="grid-band" key={asked[0]} role="group" aria-label={asked.length > 1 ? t("rangeTo", { from: dayLabel(asked[0], lang), to: dayLabel(asked[asked.length - 1], lang) }) : dayLabel(asked[0], lang)} style={{ gridTemplateColumns: tracks.join(" ") }}>
             <span class="grid-month" aria-hidden="true">
@@ -84,19 +88,25 @@ function Frame({ days, grain, parts, today, class: name, dayAs, partAs, cell, ch
                 </div>
               );
             })}
-            {parts.map((part, r) => {
-              const range = partRange(grain, part);
+            {rows.map((row, r) => {
+              const { part } = row;
+              const { name, under } = say.row(part, row.hours);
               const inner = (
                 <>
-                  <b aria-hidden={partAs ? "true" : undefined}>{part === "day" ? t("wholeDay") : lang === "zh" ? partHeading(part, lang) : partHeadingShort(part, lang)}</b>
-                  {range && <small aria-hidden={partAs ? "true" : undefined}>{hoursLabel(range, lang)}</small>}
+                  <b aria-hidden={partAs ? "true" : undefined}>{part === "day" ? t("wholeDay") : name}</b>
+                  {under && <small aria-hidden={partAs ? "true" : undefined}>{under}</small>}
                 </>
               );
+              const slots = cols.map((day) => day && lay.slotAt(day, part));
               return [
                 <div class="grid-part" key={part}>
-                  {partAs?.(part, asked, inner) ?? <span class="grid-part-in">{inner}</span>}
+                  {partAs?.(
+                    row,
+                    slots.filter((slot): slot is SlotKey => slot !== null),
+                    inner,
+                  ) ?? <span class="grid-part-in">{inner}</span>}
                 </div>,
-                ...cols.map((day, c) => (day ? cell({ day, part, slot: slotKey(day, part), b, c, r, column: String(columns[c]) }) : null)),
+                ...slots.map((slot, c) => slot && cell({ part, slot, b, c, r, column: String(columns[c]) })),
               ];
             })}
             {notes.length > 0 && (
@@ -145,9 +155,9 @@ const nearest = (lines: readonly [number, number][], at: number): number => line
  * still scrolls the page; holding still first paints any way. `over`: a time that has gone by.
  */
 export function FillGrid({
-  days,
-  grain,
-  parts,
+  lay,
+  say,
+  rangeOf,
   today,
   mine,
   times,
@@ -159,9 +169,10 @@ export function FillGrid({
   onStroke,
   onTaught,
 }: {
-  days: readonly Day[];
-  grain: Grain;
-  parts: readonly Part[];
+  lay: Lay;
+  say: Reader;
+  /** the minutes a time stands for; null where it has none */
+  rangeOf: (slot: SlotKey) => Span | null;
   today: Day;
   mine: Answers;
   times: Times;
@@ -176,6 +187,9 @@ export function FillGrid({
   onTaught: () => void;
 }) {
   const lang = useLang();
+  const days = lay.days.join();
+  /** the most rows any band has */
+  const tall = Math.max(...lay.bands.map((band) => band.rows.length));
   const box = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout>>();
@@ -195,9 +209,9 @@ export function FillGrid({
     const button = foot.offsetHeight + parseFloat(getComputedStyle(foot.parentElement!).paddingBottom);
     const top = cell.getBoundingClientRect().top + scrollY;
     // (4 px between the rows, and a little under the last)
-    const fits = Math.floor((viewHeight() - button - 8 - top) / parts.length) - 4;
+    const fits = Math.floor((viewHeight() - button - 8 - top) / tall) - 4;
     if (fits < cell.offsetHeight) el.style.setProperty("--cell", `${Math.max(CELL_LEAST, fits)}px`);
-  }, [room, parts.length, days.join(), grain, lang]);
+  }, [room, tall, days, lang]);
 
   // a finger that is painting doesn't scroll the page: only a listener that may say so can stop it
   useEffect(() => {
@@ -280,26 +294,26 @@ export function FillGrid({
   /** What a cell shows: under the finger what it becomes, otherwise my answer. */
   const answerAt = (slot: SlotKey): Answer | undefined => (covered.has(slot) ? stroke!.answer : mine[slot]);
   /** The part of a cell's time that is mine, from its top to its bottom, 0 to 1; null for all of it. */
-  const spanAt = (slot: SlotKey, part: Part): [number, number] | null => {
-    const [range, given] = [partRange(grain, part), covered.has(slot) ? undefined : times[slot]];
+  const spanAt = (slot: SlotKey): [number, number] | null => {
+    const [range, given] = [rangeOf(slot), covered.has(slot) ? undefined : times[slot]];
     if (!range || !given) return null;
     const whole = range[1] - range[0];
     return [(given[0] - range[0]) / whole, (given[1] - range[0]) / whole];
   };
-  const blocks = useMemo(() => gridBlocks(days), [days.join()]);
   /** Which of its neighbours a painted cell runs into. */
   const joins = ({ slot, b, c, r }: Place): string => {
     const answer = answerAt(slot);
-    const cols = columnsOf(blocks[b]);
+    const { block, rows } = lay.bands[b];
+    const cols = columnsOf(block);
     // a space between two weeks keeps them apart
-    const groups = blocks[b].flatMap((group, g) => group.map(() => g));
+    const groups = block.flatMap((group, g) => group.map(() => g));
     const like = (cc: number, rr: number): boolean => {
-      const [day, part] = [cols[cc], parts[rr]];
-      if (!day || !part || groups[cc] !== groups[c]) return false;
-      const other = slotKey(day, part);
-      return answerAt(other) === answer && !spanAt(other, part);
+      const [day, row] = [cols[cc], rows[rr]];
+      if (!day || !row || groups[cc] !== groups[c]) return false;
+      const other = lay.slotAt(day, row.part);
+      return !!other && answerAt(other) === answer && !spanAt(other);
     };
-    if (!answer || spanAt(slot, parts[r])) return "";
+    if (!answer || spanAt(slot)) return "";
     const [right, below] = [like(c + 1, r), like(c, r + 1)];
     return `${right ? "r" : ""}${like(c - 1, r) ? "l" : ""}${below ? "b" : ""}${like(c, r - 1) ? "t" : ""}${right && below && like(c + 1, r + 1) ? "c" : ""}`;
   };
@@ -315,9 +329,8 @@ export function FillGrid({
 
   return (
     <Frame
-      days={days}
-      grain={grain}
-      parts={parts}
+      lay={lay}
+      say={say}
       today={today}
       class="grid-fill"
       box={box}
@@ -325,7 +338,7 @@ export function FillGrid({
       onContextMenu={(e) => e.preventDefault()}
       data-stroke={stroke ? "" : undefined}
       dayAs={(day, inner) => {
-        const slots = quickSlots({ kind: "day", day }, days, grain);
+        const slots = lay.quick({ kind: "day", day });
         return (
           <button type="button" class="grid-day-in" aria-label={t("quickDay", { day: dayLabel(day, lang) })} aria-pressed={allFree(mine, slots)} onClick={() => fill(slots)}>
             {inner}
@@ -333,22 +346,20 @@ export function FillGrid({
         );
       }}
       partAs={
-        grain === "day"
+        lay.bands[0]?.rows[0]?.part === "day"
           ? undefined
-          : (part, asked, inner) => {
-              const slots = asked.map((day) => slotKey(day, part));
-              return (
-                <button type="button" class="grid-part-in" aria-label={t("quickPart", { part: partLabel(part, lang) })} aria-pressed={allFree(mine, slots)} onClick={() => fill(slots)}>
-                  {inner}
-                </button>
-              );
-            }
+          : ({ part, hours }, slots, inner) => (
+              <button type="button" class="grid-part-in" aria-label={t("quickPart", { part: say.call ? hoursSaid({ from: hours![0], to: hours![1] }, lang) : partLabel(part, lang) })} aria-pressed={allFree(mine, slots)} onClick={() => fill(slots)}>
+                {inner}
+              </button>
+            )
       }
       cell={(at) => {
+        const { day, part } = parseSlot(at.slot)!;
         const answer = answerAt(at.slot);
-        const span = answer ? spanAt(at.slot, at.part) : null;
+        const span = answer ? spanAt(at.slot) : null;
         const given = span ? times[at.slot] : null;
-        const past = over(at.day, at.part);
+        const past = over(day, part);
         const lit = wave?.get(at.slot);
         return (
           <button
@@ -362,20 +373,20 @@ export function FillGrid({
             data-under={covered.has(at.slot) ? "" : undefined}
             disabled={past}
             aria-pressed={answer !== undefined}
-            aria-label={`${slotLabel(at.day, at.part, lang)}${given ? ` ${spanLabel([given[0], given[1]], lang)}` : ""}: ${t(past ? "slotOver" : answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo")}`}
+            aria-label={`${say.full(day, part)}${given ? ` ${say.span(day, [given[0], given[1]])}` : ""}: ${t(past ? "slotOver" : answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo")}`}
             style={{ gridColumn: at.column }}
             onClick={() => performance.now() > noClickUntil.current && onPaint([at.slot], brushed(mine[at.slot], brush))}
           >
             {answer && (
               <i class="paint" data-join={joins(at) || undefined} style={{ ...(span ? { top: `${span[0] * 100}%`, bottom: `${(1 - span[1]) * 100}%` } : {}), ...(lit === undefined ? {} : { animationDelay: `${lit}ms` }) }}>
-                {given ? <small>{given.map((time, i) => <span key={i}>{clockShort(time, lang)}</span>)}</small> : answer === 2 ? <IconCheck size={18} /> : null}
+                {given ? <small>{given.map((time, i) => <span key={i}>{clockShort(((time + say.lead(day, time)) % 1440 + 1440) % 1440, lang)}</span>)}</small> : answer === 2 ? <IconCheck size={18} /> : null}
               </i>
             )}
           </button>
         );
       }}
     >
-      {teach && <Lesson box={box} days={days} onDone={onTaught} />}
+      {teach && <Lesson box={box} days={lay.days} onDone={onTaught} />}
     </Frame>
   );
 }
@@ -464,9 +475,8 @@ function Lesson({ box, days, onDone }: { box: { current: HTMLDivElement | null }
  * best time has a ring. A tap opens who it is; on a computer the mouse resting on one shows it.
  */
 export function HeatGrid({
-  days,
-  grain,
-  parts,
+  lay,
+  say,
   today,
   tallies,
   people,
@@ -477,9 +487,8 @@ export function HeatGrid({
   onOpen,
   onHover,
 }: {
-  days: readonly Day[];
-  grain: Grain;
-  parts: readonly Part[];
+  lay: Lay;
+  say: Reader;
   today: Day;
   tallies: readonly Tally[];
   people: readonly Person[];
@@ -495,9 +504,8 @@ export function HeatGrid({
   const total = people.length;
   return (
     <Frame
-      days={days}
-      grain={grain}
-      parts={parts}
+      lay={lay}
+      say={say}
       today={today}
       class="grid-all"
       cell={(at) => {
@@ -514,8 +522,8 @@ export function HeatGrid({
             data-full={full ? "" : undefined}
             data-best={at.slot === best ? "" : undefined}
             data-set={at.slot === settled ? "" : undefined}
-            data-over={over(at.day, at.part) ? "" : undefined}
-            aria-label={`${slotLabel(at.day, at.part, lang)}: ${reason(x, people, lang)}`}
+            data-over={over(x.day, x.part) ? "" : undefined}
+            aria-label={`${say.full(x.day, x.part)}: ${reason(x, people, lang)}`}
             style={{ gridColumn: at.column }}
             onClick={() => onOpen(at.slot)}
             onMouseEnter={(e) => {
@@ -568,15 +576,19 @@ function Count({ n }: { n: number }) {
 }
 
 /** Days a grid covers, said short, for the line at the bottom while a stroke is going: "周五到周日 · 晚上", "Fri–Sun, evening". */
-export function strokeLabel(slots: readonly SlotKey[], lang: Lang): string {
+export function strokeLabel(slots: readonly SlotKey[], say: Reader): string {
+  const { lang } = say;
   const at = slots.map((slot) => parseSlot(slot)!);
-  const days = [...new Set(at.map((x) => x.day))].sort();
-  const parts = [...new Set(at.map((x) => x.part))];
+  const days = [...new Set(at.map((x) => say.dayOf(x.day, x.part)))].sort();
+  const parts = [...new Map(at.map((x) => [x.part, x])).values()];
   const one = (day: Day) => weekdayLabel(day, lang);
   const run = days.length > 1 && days.every((day, i) => i === 0 || day === addDays(days[i - 1], 1));
   const [first, last] = [one(days[0]), one(days[days.length - 1])];
   const which = days.length === 1 ? first : run ? (lang === "zh" ? `${first}到${last}` : `${first}–${last}`) : lang === "zh" ? `${days.length} 天` : `${days.length} days`;
-  if (parts[0] === "day") return which;
-  const when = parts.length === 1 ? partLabel(parts[0], lang) : lang === "zh" ? `${partLabel(parts[0], lang)}到${partLabel(parts[parts.length - 1], lang)}` : `${partLabel(parts[0], lang)} to ${partLabel(parts[parts.length - 1], lang)}`;
-  return lang === "zh" ? (days.length === 1 && parts.length === 1 ? `${which}${when}` : `${which} ${when}`) : `${which}, ${when}`;
+  if (parts[0].part === "day") return which;
+  // (in a call one row is its hours, and several are what part of the day they are here)
+  if (say.call && parts.length === 1) return `${which} ${say.hoursOf(parts[0].day, parts[0].part)}`;
+  const [from, to] = [say.period(parts[0].day, parts[0].part), say.period(parts[parts.length - 1].day, parts[parts.length - 1].part)];
+  const when = from === to ? from : lang === "zh" ? `${from}到${to}` : `${from} to ${to}`;
+  return lang === "zh" ? (days.length === 1 && from === to ? `${which}${when}` : `${which} ${when}`) : `${which}, ${when}`;
 }

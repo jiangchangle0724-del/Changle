@@ -110,6 +110,29 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* a call between places: whose days and hours these are, and the way to another's */
+.whose {
+  position: relative;
+  grid-column: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.whose::before {
+  content: "";
+  position: absolute;
+  inset: -8px -10px;
+}
+.whose svg {
+  flex: none;
+}
+.whose svg:last-child {
+  color: var(--color-text-2);
+}
 .you {
   grid-column: 2;
   grid-row: 1 / span 2;

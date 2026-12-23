@@ -108,6 +108,15 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* a call between places goes by the hour: the hours in large, and what part of the day they are here
+   under them. Hours with minutes in them (India's) break after the dash */
+.grid[data-call] .grid-part b {
+  font-size: min(var(--text-sm), 3.9vw);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
 .grid-notes {
   display: flex;
   flex-wrap: wrap;

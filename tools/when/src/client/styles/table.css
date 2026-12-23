@@ -209,6 +209,9 @@
   font-size: var(--text-3xl);
   letter-spacing: -0.03em;
 }
+.hero-when[data-long] {
+  font-size: min(var(--text-2xl), 8vw);
+}
 .hero-none {
   padding-top: var(--space-2);
   font-size: var(--text-2xl);
@@ -238,6 +241,53 @@
 .hero-page .wx,
 .hero-page .wx-soon {
   margin-top: 2px;
+}
+/* a call between places: when that is where the others are */
+.hero-there {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  margin-top: 2px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.hero-there span {
+  white-space: nowrap;
+}
+.hero-there b {
+  color: var(--color-text);
+}
+/* the same for all of them, one to a line: on the ticket, and about one time */
+.places {
+  display: grid;
+  align-self: stretch;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--cream);
+  font-size: var(--text-sm);
+}
+.sheet .places {
+  margin-top: 0;
+  background: var(--color-surface);
+}
+.places li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 34px;
+  text-align: start;
+}
+.places li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.places span {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 /* under the words and over the table, where they're seen without scrolling: there is another time beside this one */
 .hero-dots {

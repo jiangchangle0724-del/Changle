@@ -1,0 +1,152 @@
+// A call between places, from the world clock: made here with its cities, filled in in China on the
+// days and hours they have there, and set for everyone. The phones are in different time zones; what
+// the server keeps is the same for all of them.
+import { expect, test, type Page } from "@playwright/test";
+import { addDays, awakeHours, instant, wallAt, weekday, weekdayLabel, type Day } from "../../src/engine";
+import { act, catchCopies, closePhones, copied, day, done, fits, hero, KEY, newKey, on, open, phone, said, savedAs, sheet, sit, slot, stateOf, thumbs, type Plan } from "./helpers";
+
+test.afterEach(async ({ browser }) => {
+  await closePhones(browser);
+});
+
+const CHINA = { timezoneId: "Asia/Shanghai" };
+const HERE = { timezoneId: "America/Vancouver" };
+/** A Wednesday to a Monday, all of them ahead: a weekend in it, and no day on which clocks change matters to China. */
+const days: Day[] = (() => {
+  let from = day(1);
+  while (weekday(from) !== 3) from = addDays(from, 1);
+  return Array.from({ length: 6 }, (_, i) => addDays(from, i));
+})();
+const SAT = days[3];
+
+/** A call with its cities, made the way the home page makes one. */
+async function call(request: Parameters<typeof act>[0], places: string[], people: Record<string, ReturnType<typeof on>> = {}): Promise<Plan> {
+  const host = newKey();
+  const made = await (await request.post("/when/api/events", { headers: { [KEY]: host }, data: { title: "视频聊天", days, grain: "periods", places } })).json();
+  const keys: Record<string, string> = {};
+  for (const [name, answers] of Object.entries(people)) {
+    keys[name] = name === "Steve" ? host : newKey();
+    expect((await request.post(`/when/api/e/${made.code}/me`, { headers: { [KEY]: keys[name] }, data: { name, answers } })).ok()).toBe(true);
+  }
+  return { code: made.code, url: `/when/${made.code}`, adminCode: made.adminCode, days, host, keys };
+}
+const rows = (page: Page) => page.locator(".grid-fill .grid-part b").allInnerTexts();
+/** The days across the top, by their dates. */
+const across = (page: Page) => page.locator(".grid-fill .grid-day").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.head));
+
+test("the world clock hands its cities and a day over; the host sends it, and the words say whose time it is", async ({ browser, request }) => {
+  const page = await phone(browser, HERE);
+  await catchCopies(page);
+  const at = new Date(instant(days[0], 18)).toISOString().slice(0, 16).replace(/[-:]/g, "");
+  await page.goto(`/when/?c=vancouver,china,toronto,atlantis&t=${at}Z`);
+  await expect(page.locator('input[name="title"]')).toHaveValue("视频聊天");
+  await expect(page.locator('.wheel-dish[aria-pressed="true"]')).toHaveAccessibleName("视频聊天");
+  await expect(page.locator(".home-places")).toContainText("温哥华、中国、多伦多");
+  // six days from that one: seven dates for whoever is in China
+  await expect(page.getByRole("button", { name: "这几天" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.locator('.cal-day[aria-pressed="true"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.day))).toEqual(days);
+  await fits(page);
+  await page.getByRole("button", { name: "发给朋友" }).click();
+  await page.waitForURL(/\/when\/[a-z0-9]{8}$/);
+  const code = new URL(page.url()).pathname.split("/").pop()!;
+  await expect(sheet(page)).toContainText("都是自己那边的时间");
+  const state = await stateOf(request, code);
+  expect(state.places).toEqual(["vancouver", "china", "toronto"]);
+  expect(state.hours).toEqual(awakeHours(["vancouver", "china", "toronto"], days));
+});
+
+test("in China it's their own days and hours; what they tap is kept as the same time for everyone", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china"]);
+  const mum = await open(browser, p, undefined, CHINA);
+  await expect(mum.locator(".whose")).toHaveText("都是中国时间");
+  expect((await rows(mum)).map((text) => text.replace(/\u200b/g, ""))).toEqual(["7–9", "9–14", "22–23"]);
+  // the first of them has only its last hour, and the evenings here are the mornings of one day more
+  expect(await across(mum)).toEqual([...days, addDays(days[5], 1)]);
+  // nine to two on their Sunday is Saturday evening here
+  await slot(mum, SAT, "eve").click();
+  await expect(said(mum)).toContainText("周日 9–14 点");
+  // only from ten
+  await mum.getByRole("button", { name: "只有几点到几点？" }).click();
+  await expect(sheet(mum).locator('input[type="time"]').first()).toHaveValue("09:00");
+  await sheet(mum).locator('input[type="time"]').first().fill("10:00");
+  await sheet(mum).locator('input[type="time"]').first().dispatchEvent("change");
+  await expect(sheet(mum).locator(".time-now")).toHaveText("10:00–14:00");
+  await sheet(mum).getByRole("button", { name: "好了" }).click();
+  await thumbs(mum);
+  await fits(mum);
+  await sit(mum, "妈妈");
+  await savedAs(request, p.code, "妈妈", { [`${SAT}:eve`]: 2 });
+  expect((await stateOf(request, p.code)).people[0].times).toEqual({ [`${SAT}:eve`]: [1140, 1380] });
+
+  // the same answer, looked at from here
+  const steve = await open(browser, p, "host", HERE);
+  await expect(steve.locator(".whose")).toHaveText("都是温哥华时间");
+  expect((await rows(steve)).map((text) => text.replace(/\u200b/g, ""))).toEqual(["7–8", "16–18", "18–23"]);
+  expect(await across(steve)).toEqual(days);
+  await slot(steve, SAT, "eve").click();
+  await sit(steve, "Steve");
+  await expect(hero(steve)).toContainText("周六 19–23 点");
+  await expect(hero(steve)).toContainText("中国 周日 10–14 点");
+});
+
+test("the weekend chip and a day's name go by the days they have there", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china"]);
+  const mum = await open(browser, p, undefined, CHINA);
+  await mum.getByRole("button", { name: "周末都行" }).click();
+  await sit(mum, "妈妈");
+  await savedAs(request, p.code, "妈妈", on(days, "afternoon:2-3 eve:2-3 morning:3-4"));
+});
+
+test("reading it by another place's clock changes this page only", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china", "toronto"], { Steve: on(days, "eve:3") });
+  const page = await open(browser, p, undefined, CHINA);
+  await page.locator(".whose").click();
+  await expect(sheet(page).locator('[aria-pressed="true"]')).toContainText("你这里");
+  await sheet(page).getByRole("button", { name: /^多伦多/ }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator(".whose")).toHaveText("都是多伦多时间");
+  const there = wallAt("America/Toronto", instant(days[0], 7));
+  expect((await rows(page))[0].replace(/\u200b/g, "")).toBe(`${there.minutes / 60}–${there.minutes / 60 + 1}`);
+  // opened again it is the phone's own
+  await page.reload();
+  await expect(page.locator(".whose")).toHaveText("都是中国时间");
+});
+
+test("set, everyone has a ticket in their own time, with the others' under it; the start is asked the same way", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver", "china", "toronto"], { Steve: on(days, "eve:3"), 妈妈: on(days, "eve:3 eve:4") });
+  const steve = await open(browser, p, "Steve", HERE);
+  await catchCopies(steve);
+  await steve.reload();
+  await done(steve).click();
+  const ticket = steve.locator(".ticket-card");
+  await expect(ticket).toContainText("周六");
+  const mum = await open(browser, p, "妈妈", CHINA);
+  await expect(mum.locator(".ticket-num")).toHaveText(String(Number(addDays(SAT, 1).slice(8))));
+  await expect(mum.locator(".ticket-side")).toContainText("周日");
+  await expect(mum.locator(".ticket-side")).toContainText("中国时间");
+  await expect(mum.locator(".places")).toContainText("温哥华周六");
+  // nobody goes out to eat; the world clock shows that moment everywhere
+  await expect(mum.getByText("去哪吃")).toHaveCount(0);
+  await expect(mum.getByRole("link", { name: "各地几点" })).toHaveAttribute("href", /^\/tools\/clock\?t=\d{8}T\d{4}Z&c=vancouver,china,toronto$/);
+  await act(request, p, { do: "starts", times: [1080, 1140] });
+  await expect(mum.locator(".starts-times button")).toHaveText(["9:00", "10:00"]);
+  await act(request, p, { do: "start", at: 1140 });
+  await expect(mum.locator(".ticket-side")).toContainText("10:00");
+  await expect(mum.locator(".places")).toContainText("周六 19:00");
+  // what the host tells the group has all of them
+  await steve.getByRole("button", { name: "发到群里" }).click();
+  await sheet(steve).getByRole("button", { name: "复制，发到群里" }).click();
+  await expect.poll(() => copied(steve)).toMatch(new RegExp(`${weekdayLabel(SAT, "zh")} 19:00（温哥华时间）[^]*\\n中国：.*周日 10:00\\n多伦多：.*\\nhttp`));
+  await thumbs(mum);
+  await fits(mum);
+});
+
+test("an ordinary gathering stays in Vancouver's time, whoever opens it", async ({ browser, request }) => {
+  const p = await call(request, ["vancouver"], { Steve: on(days, "eve:3") });
+  const page = await open(browser, p, undefined, CHINA);
+  await expect(page.locator(".whose")).toHaveCount(0);
+  expect(await page.locator(".grid-fill .grid-part").allInnerTexts()).toEqual(["早上\n6–11", "中午\n11–14", "下午\n14–18", "晚上\n18–24"]);
+  expect(await across(page)).toEqual(days);
+  await slot(page, SAT, "eve").click();
+  await expect(said(page)).toContainText("周六晚上");
+});
