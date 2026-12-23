@@ -404,6 +404,8 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
 
   const stretch = stretchOf(plan, page.day);
   const mine = bookings.filter((one) => one.at >= stretch.from && one.at < stretch.until);
+  // (open round the clock: one that began the day before runs on into this one, and its table's row says so)
+  const opens = momentOf(page.day, hoursOn(plan, page.day)?.from ?? 24 * 60);
   const asks = bookings.filter((one) => one.status === "new" && one.end > now);
   const minding = isToday ? mine.filter((one) => one.status === "confirmed" && one.end > now && markOf(one, plan, now) !== null) : [];
 
@@ -705,7 +707,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           </section>
         ))
       ) : view === "time" ? (
-        <Timeline plan={plan} day={page.day} bookings={mine} now={now} groups={groups} onOpen={(code) => onOpen({ what: "booking", code })} onAdd={(kind, place, at) => onOpen({ what: "add", kind: kind ?? undefined, place, at })} />
+        <Timeline plan={plan} day={page.day} bookings={[...bookings.filter((one) => one.at < stretch.from && one.end > opens), ...mine]} now={now} groups={groups} onOpen={(code) => onOpen({ what: "booking", code })} onAdd={(kind, place, at) => onOpen({ what: "add", kind: kind ?? undefined, place, at })} />
       ) : (
         <DayList plan={plan} bookings={mine} notes={page.notes} now={now} money={can(page.rights, "numbers")} onOpen={(code) => onOpen({ what: "booking", code })} />
       )}
@@ -934,8 +936,11 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
   const shown = bookings.filter((one) => standing(one) || one.status === "done");
   const hours = hoursOn(plan, day);
   const start = momentOf(day, 0);
+  const opens = start + (hours?.from ?? 0) * MINUTE;
+  /** Where its block begins: one from the day before, as this day does. */
+  const began = (one: Booking) => (one.at < start ? opens : (one.hereAt ?? one.at));
   const ends = shown.map((one) => (one.status === "done" ? (one.doneAt ?? one.end) : one.status === "here" ? Math.max(one.end, now) : one.end));
-  const first = Math.floor(Math.min(hours ? hours.from / 60 : 24, ...shown.map((one) => (one.at - start) / HOUR)));
+  const first = Math.floor(Math.min(hours ? hours.from / 60 : 24, ...shown.filter((one) => one.at >= start).map((one) => (one.at - start) / HOUR)));
   const last = Math.ceil(Math.max(hours ? hours.to / 60 : 0, ...ends.map((end) => (end - start) / HOUR)));
   const box = useRef<HTMLDivElement>(null);
   const place = (at: number) => (at - start) / HOUR - first;
@@ -979,7 +984,7 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
                   .filter((one) => one.place === n && (room.kind === null || one.kind === room.kind))
                   .map((one) => {
                     const end = ends[shown.indexOf(one)];
-                    const from = one.hereAt ?? one.at;
+                    const from = began(one);
                     return (
                       <button type="button" key={one.code} class="time-block" data-state={one.status === "done" ? "done" : one.status === "here" ? "busy" : markOf(one, plan, now) === "late" || markOf(one, plan, now) === "gone" ? "late" : "soon"} style={{ "--from": place(from), "--long": Math.max(0.25, (end - from) / HOUR) }} onClick={() => onOpen(one.code)}>
                         <strong>{whoOf(one)}</strong>

@@ -769,8 +769,9 @@ has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
 
 A shop may let people book a table, a room, a court or someone's time (T80; Steve, 2026-12-21: a
 friend's billiards hall, 人来了没位置). It says what can be booked (kinds: 中式八球 six at $18 an hour,
-斯诺克 two), when it's open each day of the week (past midnight too: 11:00 to 02:00 is one evening),
-how long a booking may be and by which rules (`BookingPlan` in `src/engine/booking.ts`, kept as JSON
+斯诺克 two), when it's open each day of the week (past midnight too: 11:00 to 02:00 is one evening; at a
+place open round the clock, 00:00 to 24:00, a booking runs over midnight into the next day, each side at its own
+day's price: `lastEnd`, T102), how long a booking may be and by which rules (`BookingPlan` in `src/engine/booking.ts`, kept as JSON
 in `shops.booking`; the bookings in their own table, `migrations/0070_bookings.sql`,
 `src/server/bookings.ts`). Each booking holds one of its kind, so a time is full only once every one
 is taken; the table it's put at is the one that fits best, and the shop may move it. Where every kind

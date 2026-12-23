@@ -846,6 +846,7 @@ const STRINGS = {
   bookFreeNow: { zh: "现在空 {what}", en: "{what} free now" },
   bookFullNow: { zh: "现在满了", en: "Full right now" },
   bookTill: { zh: "营业到 {time}", en: "Open until {time}" },
+  bookRound: { zh: "24 小时营业", en: "Open 24 hours" },
   bookOpens: { zh: "{when} 开门", en: "Opens {when}" },
   bookSoonest: { zh: "最近能约", en: "Next free" },
   bookFreeOf: { zh: "{name}：空 {n}，共 {of}", en: "{name}: {n} of {of} free" },
