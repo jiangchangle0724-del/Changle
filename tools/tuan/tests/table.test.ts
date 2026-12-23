@@ -225,7 +225,7 @@ describe("a code on a table", () => {
     const theirs = await see(slug, `${mark}-pool-2`);
     expect(theirs.data.stay).toMatchObject({ until: null, price: 1800, whole: false });
     expect(theirs.data.now - theirs.data.stay!.since).toBeGreaterThanOrEqual(3_600_000);
-    expect(JSON.stringify(theirs.data)).not.toMatch(/王小明|6045550101|0101/);
+    expect(JSON.stringify(theirs.data)).not.toMatch(/王小明|555[ -]?0101|"0101"/);
     // closed: what it came to, for whoever still has the page open; nothing is left of it for the next ones
     expect(said(await act(code, { do: "done" }))).toBe("ok");
     expect((await see(slug, `${mark}-pool-2`)).data).toMatchObject({ stay: null, over: { minutes: 60, amount: 1800 } });

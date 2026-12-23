@@ -103,7 +103,8 @@ test("a TV on the wall: the free tables, and a number called comes up large and 
   await expect.poll(said).toEqual([["zh-CN", "请2号到前台"], ["en-CA", "Number 2, please come to the front desk"]]);
   // nobody's name, in the page or in what it was sent
   await expect(page.locator("body")).not.toContainText(/周老师|林小姐/);
-  expect(await (await request.get(`/tuan/api/shops/${slug}/screen`)).text()).not.toMatch(/周老师|林小姐|0191|0192/);
+  // (the numbers whole, or alone: a time in milliseconds may well have those four digits in it)
+  expect(await (await request.get(`/tuan/api/shops/${slug}/screen`)).text()).not.toMatch(/周老师|林小姐|555[ -]?019[12]|"019[12]"/);
 
   // both sat down: the code has the side to itself
   await desk(request, first, "seat");
