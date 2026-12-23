@@ -101,7 +101,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   the one that goes steps out of the group onto its line, and into the next group where it lands. That goes
   by the frames that are drawn, not by the clock: a throw is when a slow big screen draws none for a moment.
   (Until 12-22 places went by the teams' order, and on the drawn board everybody was in the new one in a
-  single frame, a quarter of the way across the board. The 3D toys always stepped over, but not in size.)
+  single frame, up to a seventh of the board's width away. The 3D toys always stepped over, but not in size.)
 * **Each city** has a poster built around its rule (Venice floods, Tokyo's trains are packed) and a
   passport stamp whose outline is its region's shape.
 * **Moments are animated**: dice landing, banknotes changing hands, cards coming off their deck, the first-person
