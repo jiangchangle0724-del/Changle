@@ -579,17 +579,17 @@
 .tvsf-page .entry {
   min-height: 450px;
 }
-.tvsf-page .slip .slip-who .entry-word {
+.tvsf-page .sf-slip .sf-slip-who .entry-word {
   font-size: clamp(44px, calc(600px / var(--ems)), 92px);
 }
 .tvsf-page .entry-def {
   font-size: 41px;
   line-height: 1.36;
 }
-.tvsf-page .slip-use {
+.tvsf-page .sf-slip-use {
   font-size: 34px;
 }
-.tvsf-page .slip-use b {
+.tvsf-page .sf-slip-use b {
   padding: 2px 12px;
   border-width: 2px;
 }

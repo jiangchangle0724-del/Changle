@@ -3,6 +3,8 @@ import type { GameMeta } from "../games/registry";
 import { ART, art } from "../lib/art";
 import { audioRunning, haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
+import { hostHat } from "../online/table/season";
+import { nyeNow } from "../router";
 import { useStore } from "../store";
 import { COS, EYE, FRONT, mod, RING, SEATS, SIN, STEP } from "./round";
 
@@ -89,6 +91,7 @@ export const Table = forwardRef<
   const dishes = useRef<(HTMLButtonElement | null)[]>([]);
   const [front, setFront] = useState(first);
   const [mood, setMood] = useState<Mood>("idle");
+  const [wears] = useState(() => hostHat(nyeNow()));
   const [, redraw] = useState(0);
   // lids that are coming off: only these dishes have it lifted, not each one that comes round again
   const fresh = useRef(new Set<string>()).current;
@@ -533,7 +536,12 @@ export const Table = forwardRef<
           </button>
         );
       })}
-      {seated ? hub : <img className="susan-mascot" data-mood={mood} src={art("mascot", mood)} alt="" decoding="sync" draggable={false} />}
+      {seated ? hub : (
+        <span className="susan-mascot" data-mood={mood}>
+          <img src={art("mascot", mood)} alt="" decoding="sync" draggable={false} />
+          {wears && <img className="susan-hat" src={art("guest", `hat-${wears}`)} alt="" draggable={false} />}
+        </span>
+      )}
       {children}
     </div>
   );

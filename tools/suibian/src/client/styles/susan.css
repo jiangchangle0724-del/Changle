@@ -53,6 +53,11 @@
   height: 0;
   transform: rotate(var(--a)) translateY(calc(var(--s) * -0.335));
 }
+/* On the home page's table each dish is a sheet of its own on the white one: it's the only one where dishes are taken
+   away and set down while it turns, and that dish is then all the phone draws again. With one sheet for everything,
+   Safari once drew only that corner and left the rest of the table bare till it stopped (seen in a film of Apple's
+   simulator, 2026-12-22). Not on the others: more sheets make the next screen come slower. */
+.loose .susan-plate { will-change: transform; }
 .plate {
   position: absolute;
   top: calc(var(--s) * -0.1135);

@@ -1,16 +1,24 @@
 import { BookOpenText, Dices } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fits, menu } from "../games/menu";
 import type { GameId, GameMeta } from "../games/registry";
 import { takeOff } from "../lib/flight";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
-import { setLight } from "../lib/motion";
+import { reduced, setLight } from "../lib/motion";
 import { toCount } from "../lib/crowd";
+import { afterTap, Tick } from "../lib/tick";
+import { hostHat } from "../online/table/season";
+import { nyeNow } from "../router";
 import { useStore } from "../store";
 import { Crew } from "./Crew";
 import { dishAtFront, dishLeft } from "./places";
 import { Table, type TableHandle } from "./Table";
 import "./table.css";
+
+// The week of Christmas it snows, a moment after the page is up; without a signal it doesn't, and nothing else changes.
+const Snow = lazy(() =>
+  new Promise((later) => setTimeout(later, 1200)).then(() => import("../season/Snow")).catch(() => ({ default: () => null })),
+);
 
 /**
  * The first thing anyone sees: a table that turns, the game at its front, and one button that starts
@@ -67,6 +75,7 @@ export function Hero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [snowing] = useState(() => hostHat(nyeNow()) === "santa" && !reduced());
   const [intro] = useState(firstVisit);
   const [touched, setTouched] = useState(!intro);
   const seat = (n: number) => {
@@ -86,7 +95,7 @@ export function Hero({
     takeOff(document.querySelector(".susan-dish[data-front] .susan-toy"));
     // (whoever stands here now is who sits down)
     if (!players.length) setCount(count, guess);
-    onStart(g.id, count);
+    afterTap(() => onStart(g.id, count));
   };
   const range = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
 
@@ -94,6 +103,11 @@ export function Hero({
     <section className="hero" aria-label={zh ? "挑一个游戏" : "Pick a game"} style={{ ["--gel" as string]: g.gel }}>
       <div className="hero-light" aria-hidden="true" />
       <Table ref={table} games={games} first={first} lucky={lucky} onFront={onFront} onOpen={onOpen} intro={intro} onTouched={() => setTouched(true)} />
+      {snowing && (
+        <Suspense fallback={null}>
+          <Snow />
+        </Suspense>
+      )}
       <div className={still ? "pick" : "pick is-turning"}>
         {!touched && <span className="pick-hint">{zh ? "左右滑，转一转" : "Swipe to turn the table"}</span>}
         <h2 className="pick-name" key={g.id} aria-live={still ? "polite" : "off"}>
@@ -111,9 +125,11 @@ export function Hero({
           <button type="button" className="pick-side" onClick={() => table.current?.whirl()}>
             <Dices aria-hidden="true" />
             {zh ? "随便转" : "Surprise me"}
+            <Tick />
           </button>
           <button type="button" className="pick-start" onClick={start}>
             {here ? (zh ? "开局" : "Play") : zh ? "怎么开局" : "How to start"}
+            <Tick />
           </button>
           <button type="button" className="pick-side" onClick={() => onOpen(g)}>
             <BookOpenText aria-hidden="true" />

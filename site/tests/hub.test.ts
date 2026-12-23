@@ -1602,16 +1602,26 @@ function fakeStripe(live: boolean) {
 
   // itself at a table (shared/seat.ts): sent along when it's dressed, or on its own for one from before
   const seat = (body: Row, who = ann) => req(hub, "PUT", "/me/toy/seat", body, who.token);
+  /** a JPEG as a canvas writes it, up to where it says how large it is: `rows` of moods, four of 256 in a row, and their shapes under them */
+  const moods = (k: number, rows: number) => {
+    const head = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, ...Buffer.from("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, 0, 0, 4, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    head.writeUInt16BE(rows * 256 * 2, 25);
+    return Buffer.concat([head, Buffer.alloc(4000, k)]).toString("base64");
+  };
+  const last = async () => new Uint8Array((await pic(`/figure/${ann.id}/seat`)).bytes!).at(-1);
   assert.equal((await pic(`/figure/${ann.id}/seat`)).status, 404);
   assert.ok(((await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row).seated === false);
   for (const bad of [{}, { seat: webp }, { seat: jpeg(8, 400) }, { seat: jpeg(8, 400_000) }]) assert.equal((await seat(bad)).status, 400);
-  assert.equal((await seat({ seat: jpeg(8, 4000) }, bob)).status, 404);
-  me = (await seat({ seat: jpeg(8, 4000) })).json.user as Row;
+  assert.equal((await seat({ seat: moods(8, 4) }, bob)).status, 404);
+  // (one with fewer moods than there are now is shown, and her phone is told to draw it again)
+  me = (await seat({ seat: moods(7, 3) })).json.user as Row;
+  assert.ok(me.seated === false && Number(me.fg) > 2_000_000 && (await hub.whoami(ann.token))?.fg === me.fg && (await last()) === 7);
+  me = (await seat({ seat: moods(8, 4) })).json.user as Row;
   assert.ok(me.seated === true && Number(me.fg) > 2_000_000 && (await hub.whoami(ann.token))?.fg === me.fg);
-  assert.equal(await first(`/figure/${ann.id}/seat`), 8);
+  assert.equal(await last(), 8);
   assert.equal((await pic(`/figure/${ann.id}/seat`)).type, "image/jpeg");
-  const redressed = (await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp", seat: jpeg(9, 5000) })).json.user as Row;
-  assert.ok(Number(redressed.fg) === Number(me.fg) + 1 && (await first(`/figure/${ann.id}/seat`)) === 9);
+  const redressed = (await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp", seat: moods(9, 4) })).json.user as Row;
+  assert.ok(Number(redressed.fg) === Number(me.fg) + 1 && redressed.seated === true && (await last()) === 9);
   await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
   assert.ok((await pic(`/figure/${ann.id}/seat`)).status === 404 && (await hub.whoami(ann.token))?.fg === 0);
   ok("it at a table, in every mood: kept with it, and gone with it when another face shows");
