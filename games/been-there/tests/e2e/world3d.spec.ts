@@ -1533,10 +1533,11 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   // its owner. The second throw brings one; but a payment over 4 s old by the time a busy screen gets to it
   // isn't played (ui/Moments.tsx MoneyFx), and on a slow machine it may be a later one.
   const rents = (m: Money) => m.amounts.filter((x) => x.startsWith("+$") && m.amounts.includes(x.replace("+", "−")));
+  let coins: Coins | null = null;
   const paid = async () => {
     const r = await seen(real);
     const d = await seen(drawn);
-    const last = r.coins?.last;
+    const last = (coins = r.coins)?.last;
     return !!last && last.from >= 0 && last.to >= 0 && r.coins!.flying === 0 && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
   };
   let both = false;
@@ -1558,8 +1559,9 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
-  expect(r.coins!.last!.n).toBeGreaterThanOrEqual(4);
-  expect(r.coins!.landed).toBeGreaterThanOrEqual(r.coins!.last!.n);
+  // (those of that rent: by now another payment's may be on their way)
+  expect(coins!.last!.n).toBeGreaterThanOrEqual(4);
+  expect(coins!.landed).toBeGreaterThanOrEqual(coins!.last!.n);
   expect(r.money.notes, "no banknotes over the coins").toBe(0);
   expect(r.money.amounts.some((t) => t.startsWith("−$"))).toBe(true);
   expect(r.money.amounts.some((t) => t.startsWith("+$"))).toBe(true);
