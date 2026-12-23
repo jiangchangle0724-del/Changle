@@ -258,11 +258,12 @@ async function tv(lang: Lang) {
 }
 
 try {
-  for (const lang of ["zh", "en"] as const) {
+  // (side by side: half the time)
+  await Promise.all((["zh", "en"] as const).map(async lang => {
     await phone(lang);
     await dates(lang);
     await tv(lang);
-  }
+  }));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
