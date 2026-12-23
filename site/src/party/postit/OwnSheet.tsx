@@ -155,7 +155,7 @@ function Write({ deck, people, zh, ai, byAi, onWay, family, onChange, onClose }:
     // (as the pad is by now: notes may have come off it meanwhile)
     const d = now.current;
     const more = wordsIn((got ?? []).join("\n"), d.words).slice(0, OWN.words - d.words.length);
-    if (!more.length) return;
+    if (!more.length) return void (got && ai.nothingNew());
     const called = d.name || nameOf(theme);
     setDealt(more);
     setName(called);
