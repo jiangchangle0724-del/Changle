@@ -11,7 +11,7 @@ import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { seatArt, warm, type Mood } from "./rogueArt";
 import { BigCard, LANDED_MS, TURN_MS } from "./rogueBig";
-import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
+import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "./rogueDeck";
 import { HouseContext } from "./rogueCards";
 import { CUP_HOW, cupLine, KingsCup, POUR_MS } from "./rogueCup";
@@ -51,8 +51,8 @@ const RIFFLE_MS = 1050;
 const TELL_MS = 2300;
 const ASK_MS = 1500;
 
-/** A power being used: the camera's freeze and its photo, or a question put to the table. */
-type Using = { power: "camera"; step: "freeze" | "judge" } | { power: "nose"; step: "touch" | "ask" } | { power: "wc" } | { power: "trouble" };
+/** A power being used: the camera opening (`blind`: they'd rather not), the freeze and its photo, or a question put to the table. */
+type Using = { power: "camera"; step: "open" | "freeze" | "judge"; blind?: boolean } | { power: "nose"; step: "touch" | "ask" } | { power: "wc" } | { power: "trouble" };
 
 type Kept = {
   cards: number[];
@@ -461,21 +461,34 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useBackCloses(!!using, () => setUsing(null));
   const busy = !!using || !!card || !!round.round || !!penalty.call || shuffling || pouring;
 
-  // the camera card takes a real photo (rogueCamera.tsx): the phone's camera opens for the freeze, the shutter goes at its end
-  const vf = useViewfinder(using?.power === "camera" && using.step === "freeze");
+  // the camera card takes a real photo (rogueCamera.tsx): the phone's camera opens, the table freezes, the shutter goes at the end of it
+  const filming = using?.power === "camera" && using.step !== "judge" && !using.blind;
+  const vf = useViewfinder(filming);
+  const eye = useEye(vf, filming && using.step === "freeze" && vf.status === "on");
+  const opening = using?.power === "camera" && using.step === "open";
+  useEffect(() => {
+    // (it opens, it can't, or it needn't: now they freeze, and not while the phone is still asking)
+    if (!opening || (filming && canShoot() && vf.status !== "on" && vf.status !== "failed")) return;
+    setUsed((u) => ({ ...u, camera: true }));
+    setUsing((u) => (u?.power === "camera" ? { ...u, step: "freeze" } : u));
+    if (sound) hostSays("freeze", table);
+    haptic(30);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening, filming, vf.status]);
   const [shot, setShot] = useState<Shot | null>(null);
   const shotRef = useRef<Shot | null>(null);
   shotRef.current = shot;
   useEffect(() => () => releaseShot(shotRef.current), []);
   /** The freeze is over: the shutter (the still, if the camera is on), and the holder looks at the photo. */
   const shoot = async () => {
+    const spots = eye();
     const taken = await vf.snap();
     setFlash(Date.now());
     if (sound) playPower("camera");
     haptic(30);
     setShot((old) => {
       releaseShot(old);
-      return taken;
+      return taken && { ...taken, spots };
     });
     setUsing((u) => (u?.power === "camera" ? { power: "camera", step: "judge" } : u));
   };
@@ -483,10 +496,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const use = (power: Power) => {
     if (busy) return;
     if (power === "camera" && !used.camera) {
-      setUsed((u) => ({ ...u, camera: true }));
-      setUsing({ power: "camera", step: "freeze" });
-      if (sound) hostSays("freeze", table);
-      haptic(30);
+      setUsing({ power: "camera", step: "open" });
+      haptic(12);
     } else if (power === "nose" && !used.nose) {
       setUsed((u) => ({ ...u, nose: true }));
       setUsing({ power: "nose", step: "touch" });
@@ -808,8 +819,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         </AnimatePresence>
         <AnimatePresence>
           {using?.power === "camera" && camera && (
-            <motion.div key={using.step} className="interrupt-layer" role="dialog" aria-modal="true" aria-label={zh ? "照相机" : "Camera"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              {using.step === "freeze" ? (
+            <motion.div key={using.step === "judge" ? "judge" : "freeze"} className="interrupt-layer" role="dialog" aria-modal="true" aria-label={zh ? "照相机" : "Camera"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {using.step === "open" ? (
+                <Opening vf={vf} onSkip={() => setUsing({ power: "camera", step: "open", blind: true })} onCancel={() => setUsing(null)} />
+              ) : using.step === "freeze" ? (
                 <div className="interrupt-stage">
                   {/* the camera's picture in the frame while the table holds still; the shutter goes when the seconds run out */}
                   <div className="rg-photo">
@@ -828,11 +841,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                 <div className="interrupt-stage">
                   <div className="rg-photo">
                     <div className="rg-photo-pic">{shot ? <Snapshot shot={shot} /> : <img className="rg-photo-sub" src={seatArt(colorOf(camera.id), "wow")} alt="" />}</div>
-                    <p className="rg-photo-line">{zh ? "谁动了？" : "Who moved?"}</p>
+                    <p className="rg-photo-line">{askOf(shot, zh)}</p>
                   </div>
                   <Faces people={players.filter((p) => p.id !== camera.id)} colorOf={colorOf} onPick={(p) => powerPenalty(p, ROGUE_NOTES.camera)} />
                   <div className="rg-photo-actions">
-                    <button type="button" className="btn btn-ghost" onClick={() => setUsing(null)}>
+                    <button type="button" className={`btn ${shot?.spots?.length === 0 ? "btn-primary" : "btn-ghost"}`} onClick={() => setUsing(null)}>
                       {zh ? "没人动" : "Nobody moved"}
                     </button>
                     {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
@@ -878,7 +891,7 @@ const ONE_PHONE_HOW_BY_ID: Record<string, T> = {
 };
 const ONE_PHONE_HOW: Partial<Record<Power, T>> = {
   buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。", en: "From now on every penalty reminds the table to call the buddy." },
-  camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，手机的摄像头打开，大家定住几秒，咔嚓一下，看照片点出动了的人。", en: "The camera card sits below, good for one shot. Tap it: the phone's camera opens, everyone holds still, click, and the photo tells who moved." },
+  camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，对准大家，镜头一开都定住。咔嚓一下，谁动了，照片上用红笔圈出来，你点他。", en: "The camera card sits below, good for one shot. Tap it and point the phone at everyone: they hold still, click, and whoever moved is ringed in red on the photo. Touch them." },
   nose: { zh: "摸鼻子牌摆在下面，只能用一次。点那张牌，大家都摸鼻子，再点最后一个摸到的。", en: "The nose card sits below, good for one call. Tap it, everyone touches their nose, then touch whoever was last." },
   wc: { zh: "WC 票摆在下面。谁要去厕所，点那张牌，点自己。", en: "The pass sits below. Whoever needs to go taps it and touches themselves." },
   trouble: { zh: "神经病牌摆在下面。谁接了你的话，点那张牌，点他。", en: "The troublemaker card sits below. Tap it and touch whoever answered you." },

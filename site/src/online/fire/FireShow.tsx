@@ -1,17 +1,18 @@
 import { Camera, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
-import { ART, art } from "../../lib/art";
+import { art } from "../../lib/art";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { audioRunning, haptic } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
+import { midnightOf } from "../../shared/dj/midnight";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useRoom, useRoomEvent } from "../RoomContext";
-import { Guest } from "../table/Guest";
-import type { Fire } from "./Fireworks";
+import { Sitter } from "../table/Sitter";
+import { CITY, type Fire } from "./Fireworks";
 import { SAYS } from "./says";
 import { openSky, type Shape, type Sky } from "./sky";
 import { beat, birthday, boom, chord, whistle } from "./sound";
@@ -21,6 +22,7 @@ import "./fire.css";
 const WATER = 0.665;
 /** it lasts this long at least; as long as anyone goes on tapping; and no longer than this */
 const LEAST = 13_000;
+const EVE_LEAST = 24_000;
 const QUIET = 5_000;
 const MOST = 75_000;
 /** a finger can send this many a second */
@@ -49,11 +51,18 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const { room, me, now, act } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
-  const { say, art: toy } = SAYS[fire.say];
+  // the year turning: ten to one, and then its number over the words
+  const [year] = useState(() => (fire.eve ? midnightOf(fire.eve) : null));
+  const from = year ? 10 : 3;
+  const least = year ? EVE_LEAST : LEAST;
+  const say = year?.hello ?? SAYS[fire.say].say;
+  const toy = year?.kind ?? SAYS[fire.say].art;
   // (as they were when it began: somebody dropping out for a second doesn't reshuffle the row)
   const [{ row, back }] = useState(() => lineUp(room?.seats ?? [], fire.pid ?? room?.host ?? "", screen));
   const all = useMemo(() => [...back.left, ...back.right, ...row], [row, back]);
   const one = fire.pid ? row.find((s) => s.id === fire.pid) : undefined;
+  // (what it's for stands in front of whoever it's for; for everyone, of whoever is in the middle)
+  const [middle] = useState(() => one ?? row.find((s) => s.id === room?.host) ?? row[row.length >> 1]);
   const [left, setLeft] = useState(() => Math.ceil((fire.at - now()) / 1000));
   const [step, setStep] = useState<"count" | "on" | "out">("count");
   /** somebody has found out what a tap does (on a TV: anybody at the table) */
@@ -70,6 +79,8 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const heard = useRef(loud);
   heard.current = loud;
   const last = useRef({ spark: 0, mine: 0, flash: 0 });
+  /** the city is here */
+  const [come, setCome] = useState(false);
   /** the fullest the sky has been: their picture, if they want one */
   const kept = useRef<{ full: number; opened: number[]; pic: HTMLCanvasElement | null }>({ full: 0, opened: [], pic: null });
   const [keeping, setKeeping] = useState<"" | "busy" | "failed">("");
@@ -110,9 +121,9 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (step !== "count" || left > 3 || left < 1) return;
+    if (step !== "count" || left > from || left < 1) return;
     haptic(left === 1 ? 24 : 14);
-    if (heard.current && audioRunning()) beat(left);
+    if (heard.current && audioRunning()) beat(Math.min(left, 3));
   }, [left, step]);
 
   useEffect(() => {
@@ -159,7 +170,9 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
 
   useEffect(() => {
     if (step !== "on") return;
-    const began = performance.now();
+    // (by the table's clock: a phone that comes in late is done when the others are)
+    const late = Math.max(0, now() - fire.at);
+    const began = performance.now() - late;
     haptic([40, 60, 90]);
     // the tune comes from one place: the TV, or whoever it's for and the host (from every phone at once it would be mush)
     if (heard.current && audioRunning() && (screen || me === fire.pid || me === room?.host)) fire.say === "birthday" ? birthday() : chord();
@@ -170,19 +183,24 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     const order = wide.map((s, i) => ({ s, i })).sort((a, b) => Math.abs(a.i - mid) - Math.abs(b.i - mid));
     order.forEach(({ s, i }, n) => {
       const x = wide.length < 2 ? 0.5 : 0.12 + (0.76 * i) / (wide.length - 1);
-      ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), n * 170));
+      ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), Math.max(0, n * 170 - late)));
     });
+    // and again, until the sky is full: a table of two has a birthday too, and a year begins once (the same ones on every screen)
+    for (let n = order.length; order.length && n < (year ? 30 : 9); n++) {
+      const { s } = order[n % order.length];
+      ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, n % 6 === 5 ? { size: 1.3 } : {}), Math.max(n * 40, order.length * 170 + (n - order.length) * 230 - late)));
+    }
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
       const t = performance.now();
-      if (t - began < 2600 || t - last.current.spark < 1500 || t - began > LEAST - 1500) return;
+      if (t - began < 2600 || t - last.current.spark < 1500 || t - began > least - 1500) return;
       const s = all[Math.floor(Math.random() * all.length)];
       if (s) send(s.id, 0.14 + Math.random() * 0.72, 0.2 + Math.random() * 0.22);
     }, 850);
     const over = window.setInterval(() => {
       const t = performance.now();
       if (busy.current) return;
-      if ((t - began > LEAST && t - last.current.spark > QUIET) || t - began > MOST) setStep("out");
+      if ((t - began > least && t - last.current.spark > QUIET) || t - began > MOST) setStep("out");
     }, 400);
     return () => {
       ids.forEach((id) => window.clearTimeout(id));
@@ -231,13 +249,14 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   };
   const up = (e: PointerEvent) => void finger.current.delete(e.pointerId);
 
+  const words = say[lang];
   const keep = async () => {
     if (busy.current) return;
     busy.current = true;
     setKeeping("busy");
     try {
       const { shareFire } = await import("./firePoster");
-      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, host: room?.host ?? "", say: fire.say, lang });
+      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, middle, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, year: !!year, words, toy, lang });
       setKeeping("");
     } catch {
       setKeeping("failed");
@@ -247,30 +266,29 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   };
 
   const mine = !!one && one.id === me && !screen;
-  const words = say[lang];
   const gift = <img className="fire-toy" src={art("hero", toy)} alt="" width={640} height={640} draggable={false} />;
   const stand = (s: SeatView) => (
-    <span key={s.id} className={s.id === one?.id ? "is-one" : undefined} data-fire={s.id}>
-      <Guest c={seatColor(s)} hat={s.h} crown={s.id === room?.host} mood={step === "count" ? "wow" : "cheer"} />
-      {s.id === one?.id && gift}
+    <span key={s.id} className={s.id === one?.id ? "is-one" : s.id === middle?.id ? "is-mid" : undefined} data-fire={s.id}>
+      <Sitter seat={s} crown={s.id === room?.host} mood={step === "count" ? "wow" : "cheer"} />
+      {s.id === middle?.id && gift}
     </span>
   );
   return (
     <div className={`fire ${screen ? "is-screen" : ""}`} ref={root} data-step={step} data-read={read || undefined}>
       <div className="fire-night" aria-hidden="true" />
-      <img className="fire-city" src={`${ART}/tv/city.webp`} alt="" width={2160} height={640} draggable={false} />
+      <img className="fire-city" src={CITY} alt="" width={2160} height={640} draggable={false} data-late={!come || undefined} ref={(el) => void (el?.complete && el.naturalWidth && setCome(true))} onLoad={() => setCome(true)} />
       <canvas className="fire-sky" ref={canvas} aria-hidden="true" />
       <div className="fire-light" ref={light} aria-hidden="true" />
-      <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : ""}${words}`}>
+      <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
         {step === "count" ? (
-          left <= 3 && left > 0 && (
+          left <= from && left > 0 && (
             <b key={left} className="fire-count tabular">
               {left}
             </b>
           )
         ) : (
           <>
-            {one && <span className="fire-name">{one.name}</span>}
+            {(one || year) && <span className={year ? "fire-year" : "fire-name"}>{year ? year.word[lang] : one!.name}</span>}
             <strong style={{ ["--em" as string]: zh ? words.length : words.length * 0.78 } as CSSProperties}>{words}</strong>
             {mine && <small>{zh ? "全桌给你放的" : "All of this is for you"}</small>}
             {screen && !calm && <small data-gone={tapped || undefined}>{zh ? "大家点手机，一起放" : "Tap your phones, everyone"}</small>}
@@ -287,7 +305,6 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
         )}
         <div className="fire-row" style={{ ["--n" as string]: row.length } as CSSProperties}>
           {row.map(stand)}
-          {!one && gift}
         </div>
       </div>
       {!screen && (

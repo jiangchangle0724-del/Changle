@@ -338,6 +338,10 @@
     margin: 0;
     padding: 0;
   }
+  /* (no room for another line: ‹ has the next games) */
+  .night-next {
+    display: none;
+  }
   .night-deck .slip {
     gap: var(--space-1);
     min-height: 0;
@@ -358,7 +362,7 @@
   .show .show-row {
     --cols: var(--n) !important;
     --dw: min(calc((100vw - 72px) / var(--n) - 14px), calc((100svh - 200px) * 0.68)) !important;
-    gap: var(--space-3);
+    --across: var(--space-3) !important;
   }
   /* everyone points in from the sides: there is no room over or under the word */
   .countin {
@@ -401,6 +405,10 @@
   }
   .net-screen:has(.sf-net) > .react-dock::before {
     content: none;
+  }
+  /* (at the end the way to the next game stands beside them: right across, there is nothing at the picture's foot) */
+  .net-screen:has(.sf-net) > .react-dock.has-next {
+    margin-inline-start: -16px;
   }
   /* (nobody presses anything while the books open, or with a keyboard over half the screen) */
   .net-screen:has(.sf-phase:is([data-phase="show"], [data-phase="write"])) > .react-dock {

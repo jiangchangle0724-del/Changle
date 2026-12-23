@@ -3496,6 +3496,8 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   if (listed) headers.delete("x-robots-tag");
+  // (装修店铺 on a computer has the shop's page beside its settings, T97: this site alone may frame that one)
+  if (url.searchParams.has("mirror") && url.pathname.startsWith(`${BASE}/s/`)) headers.set("content-security-policy", PAGE_HEADERS["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
   let res = new Response(file.body, { status, headers });
   // (a buyer's page brings its own script and styles: every page's are in the file, marked with the page they're for,
   // and the others' are taken out. "": the usual styles, for the pages every script has)

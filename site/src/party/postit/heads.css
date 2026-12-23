@@ -313,15 +313,6 @@
   top: calc(56px + var(--over) + var(--space-1));
 }
 
-/* the iPhone's one tick (feel.ts): a switch nobody sees */
-.pi-flicker {
-  position: fixed;
-  left: -100px;
-  top: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .heads-stage,
   .heads-score > span,

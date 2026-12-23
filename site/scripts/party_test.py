@@ -287,12 +287,15 @@ def t_superlatives_single(browser):
     pg.wait_for_timeout(1500)
     fans = pg.locator(".aw-fan .aw-back-name").all_inner_texts()
     ok(fans == ["Steve", "Jay", "Kev"], f"one phone: the others in the front row {fans}")
+    # (they come up from under the edge of the screen: that isn't a stage short of room)
+    ok(pg.locator(".aw-winner[data-tight]").count() == 0 and pg.locator(".aw-house-hint").is_visible(), "one phone: room to spare, so the hint is there")
     sup_throw(pg, ".aw-fan", 4)
     ok(pg.locator(".aw-back-n").first.inner_text() == "4" and pg.locator(".aw-thrown").count() > 0, "one phone: Steve throws four things at the stage")
     shot(pg, "sup-win")
     pg.wait_for_timeout(900)
     sup_btn(pg, "Mia 喝一口").click()
     ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and "Mia" in pg.locator(".stamp-layer").inner_text(), "one phone: Mia's sip")
+    ok(pg.locator(".stamp-layer img[src*='/hat-']").count() == 1, "one phone: she keeps her hat on while she drinks")
     clear_stamps([pg])
     ok(until(lambda: "第 2 / 5" in pg.locator(".ui-game-header").inner_text() and pg.locator(".aw-tags").count() == 1, 3000), "one phone: straight on to the second award")
     # a tie: everyone who got as many stands there
@@ -401,8 +404,10 @@ def t_superlatives_secret(browser):
     up = sup_out(pg)
     pg.mouse.up()
     ok(0.05 < up < 0.5 and until(lambda: sup_out(pg) < 0.02, 2500) and pg.locator(".aw-winner").count() == 0, f"secret: a card let go too early slides back ({up:.2f})")
+    award = sup_title(pg)
     sup_pull(pg, lambda: shot(pg, "sup-pull"))
     ok(until(lambda: pg.locator(".aw-env.is-read").count() == 1, 2000) and pg.locator(".aw-winner").count() == 0, "secret: the card is held up to be read")
+    ok(re.sub(r"\s+", "", pg.locator(".aw-slip-award").inner_text()) == award, f"secret: it says what the award is ({award})")
     pg.wait_for_timeout(500)
     shot(pg, "sup-read")
     ok(until(lambda: pg.locator(".aw-winner").count() == 1, 5000) and pg.locator(".aw-win-name").inner_text() == "Mia", "secret: out they come: Mia")
@@ -412,8 +417,22 @@ def t_superlatives_secret(browser):
     for r in range(5):
         if r:
             pg.wait_for_selector(".aw-env")
-            pg.wait_for_timeout(600)
-            sup_btn(pg, "拆开").click()
+            pg.wait_for_timeout(1000)
+            if r == 1:
+                # its seal broken, let go of: the button is gone, a tap on the envelope still opens it
+                pg.mouse.move(x, y)
+                pg.mouse.down()
+                for d in range(1, 6):
+                    pg.mouse.move(x, y - d * 8)
+                    pg.wait_for_timeout(30)
+                pg.wait_for_timeout(120)
+                pg.mouse.up()
+                until(lambda: sup_out(pg) < 0.02, 2500)
+                pg.wait_for_timeout(300)
+                ok(sup_btn(pg, "拆开").count() == 0 and pg.locator(".aw-winner").count() == 0, "secret: teased and let go, with no button to open it")
+                pg.mouse.click(x, y)
+            else:
+                sup_btn(pg, "拆开").click()
             ok(until(lambda: pg.locator(".aw-winner").count() == 1, 9000), f"secret: envelope {r + 1} opens at a tap")
             got = pg.locator(".aw-win-name").inner_text()
             ok(sorted(got.split("、")) == sorted(won[r].split("、")), f"secret: award {r + 1} goes to {got}")

@@ -124,6 +124,12 @@ export async function still(page: Page): Promise<void> {
   });
 }
 
+/** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
+export async function unfold(page: Page, name: string): Promise<void> {
+  const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });
+  if (!(await fold.evaluate((one) => (one as HTMLDetailsElement).open))) await fold.locator("summary").click();
+}
+
 /**
  * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
