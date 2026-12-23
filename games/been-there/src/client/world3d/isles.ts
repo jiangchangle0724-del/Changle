@@ -44,11 +44,14 @@ const LAND = 1;
 const PUFF = { life: 1.5, most: 28, each: 0.055 };
 /** A landmark coming up: its springs, and how long after its plate it, and the flag, start (s). */
 const GROW = { hz: 1.9, damp: 0.36, mark: 0.12, flag: 0.45 };
+/** The islands coming up at the start of a game: how long after the board's there, and one after another (s). */
+const OPEN = { wait: 0.9, each: 0.16 };
 /** A plate that's for sale. */
 const CREAM = "#fff6e4";
 
 interface IslesHead extends Head {
-  /** Every joint's name, in order: land, chest, lid, … `plate-<city>`, `flag-<city>`, `mark-<city>`. */
+  /** Every joint's name, in order: tray, isle0 (the bank's) to isle8, chest, lid, … `plate-<city>`,
+   * `flag-<city>`, `mark-<city>`. */
   joints: string[];
   /** Where each kind of thing's triangles are in the index: [from, how many]. */
   runs: Record<string, [number, number]>;
@@ -80,9 +83,11 @@ export interface IslesOptions {
 }
 
 export interface IslesIn {
-  /** The city of the team on turn (null: it isn't on a city), and the team's colour (by kind). */
-  focus: string | null;
-  team: number | null;
+  /** The team on turn: where its traveler is on its way round the ring (degrees from the top, clockwise),
+   * and its colour (by kind). Null: nobody's turn. */
+  on: { deg: number; kind: number } | null;
+  /** The game has only just begun: the islands come up out of the sea. */
+  fresh?: boolean;
   /** The latest flight: from where to where (city ids), changing `key` for each, the team (its colour:
    * `kind`), and when it takes off (performance.now ms; none, at once). */
   flight: { from: string; to: string; key: string | number; kind: number; at?: number } | null;
@@ -171,6 +176,8 @@ function water(chart: DataTexture, sea: number, clock: { value: number }, rings:
         diffuseColor.rgb = sea;`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.7, foam);")
+      // (seen from low over the table water turns to a mirror, and the lamp in it to a white sheet: not a toy's)
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.22;")
       .replace(
         "#include <normal_fragment_maps>",
         `vec2 slope = vec2(cos(vSea.x * 0.31 + uT * 1.1) * 0.007 + cos(vSea.x * 0.12 - vSea.y * 0.17 + uT * 0.7) * 0.01, cos(vSea.y * 0.37 - uT * 0.9) * 0.007 + cos(vSea.x * 0.15 + vSea.y * 0.11 - uT * 0.8) * 0.01);
@@ -199,6 +206,11 @@ export class Isles {
   private readonly wants: Vector4[] = [];
   private first = true;
   private seen = "";
+  /** Which island the team on turn is by (1 to 8), and each island coming up out of the sea at the start
+   * of a game (`up`, the bank's first: when, by `clock`; null: they were always there). */
+  private near = 0;
+  private up: number | null = null;
+  private readonly risen: Spring[] = [];
   private lid = new Spring(1);
   private jump = new Spring(0);
   private readonly balloon = { x: new Spring(0.5), z: new Spring(-0.4) };
@@ -253,7 +265,7 @@ export class Isles {
 
   private build(geo: BufferGeometry, head: IslesHead, chart: Uint8Array) {
     this.head = head;
-    const [mesh, bones] = this.rig(geo, "land", "mark", head);
+    const [mesh, bones] = this.rig(geo, "tray", "mark", head);
     this.mesh = mesh;
     this.bones = bones;
     mesh.position.y = LAND;
@@ -283,6 +295,7 @@ export class Isles {
     for (let i = 0; i <= head.isles.length; i++) {
       this.rings.push(new Vector4(1, 1, 1, 0));
       this.wants.push(new Vector4(1, 1, 1, 0));
+      this.risen.push(new Spring(1));
     }
     const tex = new DataTexture(chart as Uint8Array<ArrayBuffer>, head.chart, head.chart, RGBAFormat);
     tex.magFilter = tex.minFilter = LinearFilter;
@@ -294,7 +307,7 @@ export class Isles {
     this.root.add(sea);
     // The ring's landmarks, each on its space (facing out to the table's edge; `along`: along the ring).
     if (this.o.ring?.length) {
-      const [marks, at] = this.rig(geo, "park0", "mark", head);
+      const [marks, at] = this.rig(geo, "park", "mark", head);
       for (const b of at) b.scale.setScalar(0);
       let parked = 0;
       for (const s of this.o.ring) {
@@ -409,17 +422,22 @@ export class Isles {
       if (who.getX(v) === j && stuff.getZ(v) > 0.5) at.setXYZ(v, k.r, k.g, k.b);
     }
     at.needsUpdate = true;
-    (this.puffs.material as MeshBasicMaterial).color.copy(this.flight.color).lerp(new Color("#ffffff"), 0.45);
+    (this.puffs.material as MeshBasicMaterial).color.copy(this.flight.color).lerp(new Color("#ffffff"), 0.3);
   }
 
   /**
    * A frame. `yaw`: which way the viewer is from the middle (radians, 0 toward +z); `lamp`: how far the
-   * room's lamp is up (0 by day). True while something in it is moving more than the water does.
+   * room's lamp is up (0 by day); `shown`: the layer shows. True while something in it is moving more than
+   * the water does.
    */
-  update(f: IslesIn, owners: readonly OwnerIn[], now: number, dt: number, yaw: number, lamp: number, still: boolean): boolean {
+  update(f: IslesIn, owners: readonly OwnerIn[], now: number, dt: number, yaw: number, lamp: number, still: boolean, shown = true): boolean {
     if (!this.ready) return false;
     const h = this.head;
     const s = now / 1000;
+    if (this.first && f.fresh && !still) {
+      this.up = OPEN.wait;
+      for (const r of this.risen) r.x = 0;
+    }
     if (!still) this.clock.value += dt;
     this.night.value += (lamp - this.night.value) * (this.first ? 1 : 1 - exp(-dt * 3));
     this.deeds(owners, s);
@@ -437,6 +455,29 @@ export class Isles {
     const face = this.yawAt + this.yaw.x;
     const [fs, fc] = [sin(face), cos(face)];
     let busy = !this.yaw.still(0);
+
+    // The islands: at the start of a game each comes up out of the sea, the bank's first, then round.
+    if (this.up !== null) {
+      busy = true;
+      if (shown) this.up -= dt;
+      let left = false;
+      this.risen.forEach((r, i) => {
+        const on = -this.up! > i * OPEN.each ? 1 : 0;
+        r.step(on, dt, 1.5, 0.42);
+        if (!on || !r.still(1)) left = true;
+      });
+      if (!left) {
+        this.up = null;
+        for (const r of this.risen) r.x = 1;
+      }
+    }
+    this.risen.forEach((r, i) => {
+      const b = this.bones[h.joints.indexOf(`isle${i}`)];
+      const [x, z] = i ? h.isles[i - 1].at : [0, 0];
+      const k = max(1e-4, 0.4 + 0.6 * r.x);
+      b.scale.set(k, max(1e-4, r.x), k);
+      b.position.set(x * (1 - k), min(0, r.x - 1) * 0.1, z * (1 - k));
+    });
 
     for (const c of this.cities.values()) {
       const age = s - c.since;
@@ -461,15 +502,17 @@ export class Isles {
           twist = c.turn * 2 * PI * ease(c.hop);
         }
       }
-      const g = max(0, c.up.x);
+      const isle = this.risen[c.isle].x;
+      const g = max(0, c.up.x) * max(0, isle);
       const y = g + max(-0.3, c.dip.x * 0.25);
       c.mark.scale.set(max(1e-4, g ? 1 + (1 - g) * 0.45 : 0), max(1e-4, y), max(1e-4, g ? 1 + (1 - g) * 0.45 : 0));
       c.mark.position.y = h.ground + 0.02 + lift + c.dip.x * 0.02;
       c.mark.rotation.y = face + twist;
       // (small and low while it's for sale; out to its full size as it's bought)
       const w = 0.76 + 0.24 * min(1.15, g);
-      c.plate.scale.set(w, max(0.2, 0.55 + 0.45 * min(1, g) + c.dip.x * 0.8), w);
-      const q = max(1e-4, c.pole.x);
+      c.plate.scale.set(w * max(1e-4, isle), max(0.2, 0.55 + 0.45 * min(1, g) + c.dip.x * 0.8), w * max(1e-4, isle));
+      c.plate.position.y = h.ground * isle + 0.004;
+      const q = max(1e-4, c.pole.x * isle);
       c.flag.scale.set(min(1, q * 1.4), q, min(1, q * 1.4));
       // (behind it and to the viewer's right)
       c.flag.position.set(c.x + 0.112 * fc - 0.062 * fs, h.ground + 0.02, c.z - 0.112 * fs - 0.062 * fc);
@@ -484,9 +527,10 @@ export class Isles {
     this.jump.step(0, dt, 2.6, 0.3);
     if (!this.lid.still(1) || !this.jump.still(0)) busy = true;
     const hop = max(-0.12, this.jump.x);
-    chest.position.set(0, h.ground + 0.006 + max(0, hop) * 0.22, 0.012);
+    const bank = max(1e-4, this.risen[0].x);
+    chest.position.set(0, h.ground * bank + 0.006 + max(0, hop) * 0.22, 0.012);
     chest.rotation.y = face;
-    const big = 1.12;
+    const big = 1.12 * bank;
     chest.scale.set(big * (1 - hop * 0.3), big * (1 + hop * 0.5), big * (1 - hop * 0.3));
     this.p.set(h.hinge[0], h.hinge[1], h.hinge[2]).multiply(chest.scale).applyAxisAngle(UP, face).add(chest.position);
     lid.position.copy(this.p);
@@ -496,6 +540,7 @@ export class Isles {
     const palms = J("palms");
     palms.position.set(0, h.ground - 0.01, 0);
     palms.rotation.set(0, face, still ? 0 : 0.02 * sin(s * 0.9));
+    palms.scale.setScalar(bank);
 
     // The boats: one in the water round the bank, the other outside the islands.
     const sail = (n: string, r: number, w: number, a0: number, size: number) => {
@@ -522,8 +567,22 @@ export class Isles {
       b.scale.setScalar(size);
     });
     // The balloon, over the water between the bank and the island of the team on turn.
-    const at = f.focus ? this.cities.get(f.focus) : undefined;
-    const isle = at ? h.isles[at.isle - 1].at : null;
+    if (!f.on) this.near = 0;
+    else {
+      // (the nearest to where its traveler is on the ring; halfway between two, the one it had)
+      let best = 1e9;
+      let which = 0;
+      h.isles.forEach(({ at: [x, z] }, i) => {
+        let d = abs((atan2(x, -z) * 180) / PI - f.on!.deg) % 360;
+        d = min(d, 360 - d) - (this.near === i + 1 ? 3 : 0);
+        if (d < best) {
+          best = d;
+          which = i + 1;
+        }
+      });
+      this.near = which;
+    }
+    const isle = this.near ? h.isles[this.near - 1].at : null;
     // (to one side of the way there, or it would hang in front of the chest)
     const ba = isle ? atan2(isle[0], isle[1]) + 0.66 : 2.4;
     const [bx, bz] = [0.76 * sin(ba), 0.76 * cos(ba)];
@@ -540,8 +599,8 @@ export class Isles {
 
     // The ring in the water: round the island of the team on turn, or one that's all a team's own.
     for (let i = 1; i < this.rings.length; i++) {
-      const here = at?.isle === i && f.team !== null;
-      const color = here ? this.o.teams[f.team!] : this.sets[i];
+      const here = this.near === i && !!f.on;
+      const color = here ? this.o.teams[f.on!.kind] : this.sets[i];
       const want = this.wants[i];
       if (color) {
         const c = LOOK.set(color);
@@ -574,10 +633,10 @@ export class Isles {
         const flat = hypot(this.t.x, this.t.z);
         const bank = (fl.a.x - fl.b.x) * (fl.c.z - fl.a.z) - (fl.a.z - fl.b.z) * (fl.c.x - fl.a.x);
         plane.rotation.set(max(-0.5, min(0.5, bank * 1.2)) * sin(e * PI), atan2(-this.t.z, this.t.x), atan2(this.t.y, flat) * 0.7, "YZX");
-        plane.scale.setScalar(1.25 * min(1, u / 0.08, (1 - u) / 0.08));
+        plane.scale.setScalar(1.75 * min(1, u / 0.08, (1 - u) / 0.08));
         if (s - fl.puffed > PUFF.each && u < 0.97) {
           fl.puffed = s;
-          this.p.set(-0.2, 0, 0).applyEuler(plane.rotation).add(plane.position);
+          this.p.set(-0.3, 0.01, 0).applyEuler(plane.rotation).add(plane.position);
           this.smoke.push({ x: this.p.x, y: this.p.y, z: this.p.z, t: 0 });
           if (this.smoke.length > PUFF.most) this.smoke.shift();
         }
@@ -592,7 +651,7 @@ export class Isles {
       this.smoke = this.smoke.filter((p) => p.t < PUFF.life);
       this.smoke.forEach((p, i) => {
         const a = p.t / PUFF.life;
-        const r = 2.6 * min(1, p.t / 0.12) * (1 - a * a);
+        const r = 4.6 * min(1, p.t / 0.12) * (1 - a * a);
         this.m.makeScale(r, r, r).setPosition(p.x * UNIT, LAND + (p.y + 0.03 * a) * UNIT, p.z * UNIT);
         this.puffs.setMatrixAt(i, this.m);
       });
@@ -609,6 +668,8 @@ export class Isles {
     return {
       up: true,
       triangles: this.mesh!.geometry.drawRange.count / 3,
+      near: this.near,
+      risen: this.risen.map((r) => +r.x.toFixed(2)),
       flights: this.flights,
       flying: !!this.flight,
       puffs: this.puffs.count,

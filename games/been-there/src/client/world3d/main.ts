@@ -132,8 +132,8 @@ export interface FrameIn {
   scale: number;
   /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
   mask: string;
-  /** The islands in the middle: the team on turn and its city, the latest flight (isles.ts). */
-  isles?: IslesIn | null;
+  /** For the islands in the middle (isles.ts): the latest flight, and whether the game is a new one. */
+  isles?: Pick<IslesIn, "flight" | "fresh"> | null;
   /** How far through its day the room is (0 to 1: room.ts), the game's time. */
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
@@ -217,7 +217,7 @@ const WARM = { env: 4000, set: Infinity, isles: 6000, asked: 8000, drawn: 2000, 
 /** The toy landmarks are taller than the ones the ring's scale was made for (World3D.tsx LANDMARK). */
 const RING_TOY = 0.8;
 /** The islands with no team on turn. */
-const NOWHERE: IslesIn = { focus: null, team: null, flight: null };
+const NOWHERE: IslesIn = { on: null, flight: null };
 /** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
 const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
@@ -976,7 +976,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
           if (city) isles.hop(city);
         }
       }
-      islesBusy = isles.update(f.isles ?? NOWHERE, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches);
+      // (where the team on turn is on its way round, a move's walk and all)
+      const turn = f.tokens.find((t) => t.now);
+      const at = turn && (travelers.get(turn.seat)?.pos ?? spot.set(turn.x, 0, turn.y));
+      const on = turn && at ? { deg: (Math.atan2(at.x, -at.z) * 180) / Math.PI, kind: turn.kind } : null;
+      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
       // (a landmark coming up blows a little sand about)
       for (const id of isles.born.splice(0)) if (isles.place(id, spot)) sparks.dust(spot.x, spot.z, 34, sand);
     }

@@ -59,6 +59,11 @@ export function loadWorld(): Promise<WorldModule> {
   return loading;
 }
 
+/** How new a game is for the islands in its middle to come up out of the sea as the board shows (ms). */
+const FRESH = 40_000;
+/** (not under a test robot, whose tests look at a board at rest, unless a test asks for it: Board.tsx) */
+const opens = !navigator.webdriver || !!(window as unknown as { __w3dOpening?: boolean }).__w3dOpening;
+
 /** How far out on its space a city's landmark stands (board units), and how big it's drawn: past the end
  * of its name (which reaches about 446 out, read across a space at the side of the board) and just in
  * from its set's sign (475), small enough to stand clear of both. */
@@ -142,7 +147,7 @@ export function World3D({
   scale,
   dance,
   teams,
-  middle,
+  flight,
   startedAt,
   big,
   cheer,
@@ -159,8 +164,8 @@ export function World3D({
   dance: DanceView | null;
   /** The room's teams: whose traveler acts out a reaction. */
   teams: TeamView[];
-  /** The islands in the middle: the team on turn's city, its colour (by kind) and the latest flight. */
-  middle: { focus: string | null; team: number | null; flight: Flight | null };
+  /** The latest flight, for the islands in the middle. */
+  flight: Flight | null;
   /** When the game started (the server's clock): the room's day runs from it (world3d/room.ts). */
   startedAt: number;
   /** The big screen's board: what's read on it is sized for a room. */
@@ -174,8 +179,8 @@ export function World3D({
   /** The islands are there: the flat map steps aside. */
   onMiddle: (on: boolean) => void;
 }) {
-  const middleRef = useRef(middle);
-  middleRef.current = middle;
+  const flightRef = useRef(flight);
+  flightRef.current = flight;
   const startedRef = useRef(startedAt);
   startedRef.current = startedAt;
   const onMiddleRef = useRef(onMiddle);
@@ -476,7 +481,7 @@ export function World3D({
       }
       const on = ready && cam.c.tilt >= 0.05;
       show(on);
-      const mid = middleRef.current;
+      const fl = flightRef.current;
       const ink = printed && stage.print;
       // A turn can move the SVG between calls to viewBoard. The wrapper holds
       // just the extra rotation (ride, opening shot or a two-finger twist).
@@ -511,7 +516,7 @@ export function World3D({
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
-        isles: { focus: mid.focus, team: mid.team, flight: mid.flight && mid.flight.kind !== undefined ? { ...mid.flight, kind: mid.flight.kind } : null },
+        isles: { flight: fl && fl.kind !== undefined ? { ...fl, kind: fl.kind } : null, fresh: opens && sNow - startedRef.current < FRESH },
         day: roomDay(startedRef.current),
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),

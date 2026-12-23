@@ -89,35 +89,34 @@ function hoop(color, R, y, w, h, n, m, o) {
   }
   return { ...part(color, ring(0, y, 0, R, w, 1, 1, h / w), null, 0, o), mesh: { P: new Float32Array(P), N: new Float32Array(N), I: new Uint32Array(I) } };
 }
-function land() {
-  const parts = [];
-  const grove = (trees, col) => {
-    const box = (r, y0, y1) => { const xs = trees.map((t) => t.x), zs = trees.map((t) => t.z); return [min(...xs) - r, y0, min(...zs) - r, max(...xs) + r, y1, max(...zs) + r]; };
-    parts.push(part("#a9704a", uni(0, ...trees.map((t) => at(t.trunk, t.x, t.y, t.z, t.k, t.a))), box(0.14, 0.02, 0.42), 0.0115, { rough: 0.6, err: 0.0028 }));
-    parts.push(part(col, uni(0, ...trees.map((t) => at(t.leaves, t.x, t.y, t.z, t.k, t.a))), box(0.25, 0.05, 0.5), 0.0145, { rough: 0.42, err: 0.0042 }));
-  };
-  ISLES.forEach((isle, i) => {
-    const d = shores[i + 1], put = ground(isle.deg), xs = isle.at.map((p) => p[0]), zs = isle.at.map((p) => p[1]);
-    const b = (y0, y1, m = 0.25) => [min(...xs) - m, y0, min(...zs) - m, max(...xs) + m, y1, max(...zs) + m];
-    parts.push(part("#ffe6b4", beach(d), b(-0.05, 0.075), 0.0175, { rough: 0.6, err: 0.0036 }));
-    parts.push(part(isle.grass, green(d), b(-0.03, 0.105), 0.016, { rough: 0.5, err: 0.003 }));
-    const three = isle.cities.length === 3;
-    // (between the plates, out of the landmarks' way whichever side they're seen from)
-    const spots = three ? [[-0.5, -0.128], [0.5, -0.132], [i % 2 ? -0.5 : 0.5, 0.118]] : [[0, -0.135], [0, 0.112]];
-    grove(spots.map(([u, v], k) => { const t = treeOf(isle.tree, i * 1.7 + k), [x, z] = put(u * APART, v); return { ...t, x, z, y: TOP - 0.012, k: (isle.tree === "palm" ? 0.5 : 0.56) + 0.16 * rnd(i * 5 + k * 7), a: i + k * 2 }; }), treeOf(isle.tree, 1).col);
-    // (a few rocks in the shallows)
-    const rocks = [[-1.75, 0.09, 0.03], [-1.62, 0.135, 0.021], [1.72, -0.1, 0.027]].map(([u, v, r]) => { const k = three ? 1 : 0.62, [x, z] = put(u * APART * k, v); return ell(x, 0.004, z, r, r * 0.86, r * 0.92); });
-    parts.push(part("#c3bdd6", uni(0.01, ...rocks), b(-0.03, 0.05, 0.42), 0.0125, { rough: 0.5, err: 0.003 }));
-  });
-  // the bank's own island, in the middle
-  const B = [-0.42, -0.05, -0.36, 0.42, 0.1, 0.36];
-  parts.push(part("#ffe6b4", beach(BANK), B, 0.0175, { rough: 0.6, err: 0.0036 }));
-  parts.push(part("#58c052", green(BANK), B, 0.016, { rough: 0.5, err: 0.003 }));
-  // the tray it all lies in: a pale lip with a line of gold
-  const R = SEA + 0.03;
-  parts.push(hoop("#fff3dc", R, -0.012, 0.062, 0.053, 160, 9, { rough: 0.28 }), hoop("#f2bd4e", R - 0.052, 0.022, 0.015, 0.015, 160, 6, { rough: 0.26, metal: 0.55 }));
-  return parts;
+/** An island (`i` from 0): its beach, its green, its trees and a few rocks in the shallows. */
+function isle(i) {
+  const isle = ISLES[i], d = shores[i + 1], put = ground(isle.deg), xs = isle.at.map((p) => p[0]), zs = isle.at.map((p) => p[1]);
+  const b = (y0, y1, m = 0.25) => [min(...xs) - m, y0, min(...zs) - m, max(...xs) + m, y1, max(...zs) + m];
+  const three = isle.cities.length === 3;
+  // (between the plates, out of the landmarks' way whichever side they're seen from)
+  const spots = three ? [[-0.5, -0.128], [0.5, -0.132], [i % 2 ? -0.5 : 0.5, 0.118]] : [[0, -0.135], [0, 0.112]];
+  const trees = spots.map(([u, v], k) => { const [x, z] = put(u * APART, v); return { ...treeOf(isle.tree, i * 1.7 + k), x, z, y: TOP - 0.012, k: (isle.tree === "palm" ? 0.5 : 0.56) + 0.16 * rnd(i * 5 + k * 7), a: i + k * 2 }; });
+  const wood = (r, y0, y1) => { const x = trees.map((t) => t.x), z = trees.map((t) => t.z); return [min(...x) - r, y0, min(...z) - r, max(...x) + r, y1, max(...z) + r]; };
+  const rocks = [[-1.75, 0.09, 0.03], [-1.62, 0.135, 0.021], [1.72, -0.1, 0.027]].map(([u, v, r]) => { const k = three ? 1 : 0.62, [x, z] = put(u * APART * k, v); return ell(x, 0.004, z, r, r * 0.86, r * 0.92); });
+  return [
+    part("#ffe6b4", beach(d), b(-0.05, 0.075), 0.0175, { rough: 0.6, err: 0.0036 }),
+    part(isle.grass, green(d), b(-0.03, 0.105), 0.016, { rough: 0.5, err: 0.003 }),
+    part("#a9704a", uni(0, ...trees.map((t) => at(t.trunk, t.x, t.y, t.z, t.k, t.a))), wood(0.14, 0.02, 0.42), 0.0115, { rough: 0.6, err: 0.0028 }),
+    part(trees[0].col, uni(0, ...trees.map((t) => at(t.leaves, t.x, t.y, t.z, t.k, t.a))), wood(0.25, 0.05, 0.5), 0.0145, { rough: 0.42, err: 0.0042 }),
+    part("#c3bdd6", uni(0.01, ...rocks), b(-0.03, 0.05, 0.42), 0.0125, { rough: 0.5, err: 0.003 }),
+  ];
 }
+/** The bank's own island, in the middle. */
+const bankIsle = () => {
+  const B = [-0.42, -0.05, -0.36, 0.42, 0.1, 0.36];
+  return [part("#ffe6b4", beach(BANK), B, 0.0175, { rough: 0.6, err: 0.0036 }), part("#58c052", green(BANK), B, 0.016, { rough: 0.5, err: 0.003 })];
+};
+/** The tray it all lies in: a pale lip with a line of gold. */
+const tray = () => {
+  const R = SEA + 0.03;
+  return [hoop("#fff3dc", R, -0.012, 0.062, 0.053, 128, 7, { rough: 0.28 }), hoop("#f2bd4e", R - 0.052, 0.022, 0.015, 0.015, 128, 5, { rough: 0.26, metal: 0.55 })];
+};
 /** The bank's palms: on a joint of their own, always behind its chest as the viewer sees it. */
 function palms() {
   const T = [[-0.215, -0.09, 1.16, 0], [0.225, -0.075, 0.98, 2.6], [-0.08, -0.205, 0.8, 1.2]].map(([x, z, k, a], i) => ({ ...treeOf("palm", 40 + i), x, z, k, a }));
@@ -174,7 +173,7 @@ function balloon() {
 /** A city's plate: cream while it's for sale, its owner's colour once it's bought (`own`). */
 const plate = () => {
   // (turned round, not netted: its edge is seen)
-  const n = 36, R = [[0, 0.02, 0, 1], [PLATE - 0.01, 0.02, 0, 1], [PLATE - 0.003, 0.017, 0.7, 0.7], [PLATE, 0.01, 1, 0], [PLATE, -0.03, 1, 0]], P = [], N = [], I = [];
+  const n = 30, R = [[0, 0.02, 0, 1], [PLATE - 0.008, 0.02, 0, 1], [PLATE, 0.012, 1, 0.3], [PLATE, -0.03, 1, 0]], P = [], N = [], I = [];
   R.forEach(([r, y, a, b], k) => { for (let i = 0; i < n; i++) { const t = (i / n) * 2 * PI; P.push(r * sin(t), y, r * cos(t)); N.push(a * sin(t), b, a * cos(t)); if (k) { const p = (k - 1) * n + i, q = (k - 1) * n + ((i + 1) % n); if (k > 1) I.push(p, p + n, q); I.push(q, p + n, q + n); } } });
   return [{ ...part("#fff6e4", col(PLATE, -0.03, 0.02, 0.009), null, 0, { rough: 0.3, own: true }), mesh: { P: new Float32Array(P), N: new Float32Array(N), I: new Uint32Array(I) } }];
 };
@@ -191,7 +190,8 @@ const flag = () => [
 const ids = Object.keys(plates);
 const only = process.env.ONLY?.split(",");
 const THINGS = [
-  ["land", land],
+  ["tray", tray],
+  ["isle0", bankIsle], ...ISLES.map((_, i) => [`isle${i + 1}`, () => isle(i)]),
   ["chest", chest], ["lid", lid], ["palms", palms],
   ["boatA", () => boat("#ef4b3f", "#ffb23e", "#ef4b3f")], ["boatB", () => boat("#2f7fe0", "#5cc9f0", "#2f7fe0")],
   ["balloon", balloon],
@@ -210,9 +210,7 @@ const made = new Map();
 let sum = {};
 THINGS.forEach(([name, make], joint) => {
   const kind = name.split("-")[0];
-  if (only && kind !== "mark" && name !== "land") return;
-  if (only && kind === "mark" && !only.includes(name.slice(5))) return;
-  if (only && name === "land") return;
+  if (only && !(kind === "mark" && only.includes(name.slice(5)))) return;
   // (the plates, and the flags, are all the same one)
   const key = kind === "mark" ? name : kind.startsWith("park") ? "plane" : kind;
   if (!made.has(key)) {
@@ -240,9 +238,10 @@ THINGS.forEach(([name, make], joint) => {
   const g = made.get(key), base = V.length / 3;
   for (const [to, from] of [[V, g.V], [N, g.N], [C, g.C], [M, g.M]]) for (const v of from) to.push(v);
   for (let v = 0; v < g.n; v++) { J.push(joint, 0, 0, 0); W.push(255, 0, 0, 0); }
-  (runs[kind] ??= [I.length, 0])[1] += g.I.length;
+  const run = kind.replace(/^isle\d$/, "isle").replace(/^cloud\d$/, "cloud").replace(/^park\d$/, "park");
+  (runs[run] ??= [I.length, 0])[1] += g.I.length;
   for (const i of g.I) I.push(i + base);
-  sum[kind] = (sum[kind] ?? 0) + g.I.length / 3;
+  sum[run] = (sum[run] ?? 0) + g.I.length / 3;
 });
 // the sea's chart: how far each point is from the nearest shore, and whose shore it is
 const G = 128, chart = new Uint8Array(G * G * 4);
