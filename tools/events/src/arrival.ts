@@ -64,6 +64,8 @@ export async function useArrival(steps: StepRunner, db: D1Database, page: Arrive
 
 /** Parts of Eventbrite's organizers read in one hour, at most (the rest: tomorrow's run). */
 const NEW_PARTS = 6;
+/** Rounds of asking whose events are in one hour, at most (src/follows.ts, LEARN_AT_ONCE events each). */
+const ROUNDS = 3;
 
 /** What the hour's look at the organizers to follow did. */
 export interface Followed {
@@ -91,19 +93,24 @@ export async function useFollows(steps: StepRunner & { learn(): Promise<unknown>
   const before = await look();
   const none = { calls: 0, organizers: 0, inWindow: 0 };
   if (!before || (before.seeds >= EVENTBRITE_SEEDS.length + EVENTBRITE_ORGANIZERS.length && !before.waiting)) return none;
-  try {
-    await steps.learn();
-  } catch {
-    // (the token turned down, say: the morning's own step says so in the log)
-    return { ...none, calls: 1 };
+  let [calls, inWindow, after] = [0, 0, before.organizers];
+  while (calls < ROUNDS) {
+    calls++;
+    try {
+      await steps.learn();
+    } catch {
+      // (the token turned down, say: the morning's own step says so in the log)
+      return { ...none, calls };
+    }
+    const now = await look();
+    after = now?.organizers ?? after;
+    if (!now?.waiting) break;
   }
-  const after = (await look())?.organizers ?? 0;
   const learned = after - before.organizers;
   const run = runId ? await db.prepare("SELECT published_at FROM runs WHERE run_id = ?1").bind(runId).first<{ published_at: string | null }>() : null;
-  if (learned <= 0 || !runId || !run?.published_at) return { calls: 1, organizers: Math.max(0, learned), inWindow: 0 };
+  if (learned <= 0 || !runId || !run?.published_at) return { calls, organizers: Math.max(0, learned), inWindow: 0 };
   const per = SOURCE_BY_ID.eventbrite.perStep ?? 1;
   const [first, last] = [Math.floor(before.organizers / per), Math.floor((after - 1) / per)];
-  let [calls, inWindow] = [1, 0];
   for (let part = first; part <= last && part < first + NEW_PARTS; part++) {
     inWindow += (await steps.fetchSource({ runId, source: "eventbrite", part, arrived: true })).log.inWindow;
     calls++;

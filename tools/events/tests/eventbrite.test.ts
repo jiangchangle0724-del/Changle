@@ -86,6 +86,27 @@ describe("Eventbrite: an organizer's events", () => {
     expect(eventbriteOpen(parseEventbrite(page, "eventbrite")).map((e) => e.title)).toEqual(["Chad VanGaalen", "Free Open Mic", "Cancelled Night", "Sold Out Show"]);
   });
 
+  it("a name without what the page is for; no drinks pass for a night listed as itself, no fetish night", () => {
+    const named = (text: string, i: number) => ({ ...page.events[0], id: `50000000000${i}`, name: { text } });
+    const names = [
+      "COFFIN CLUB NYE @ The Astoria! *TICKETS*",
+      "RESTRICTED ~ Jan 22 Open House Party ~ FREE TICKET",
+      "Tickets, Please!",
+      "Girls Night Out Saturday Guest List! Good for FREE Cover until 11PM",
+      "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!",
+      "SIN CITY FETISH NIGHT",
+      "Nightshift: Queer + Kinky Club Night",
+      "Kinky Boots",
+    ];
+    expect(eventbriteOpen(parseEventbrite({ events: names.map(named) }, "eventbrite")).map((e) => e.title)).toEqual([
+      "COFFIN CLUB NYE @ The Astoria!",
+      "RESTRICTED ~ Jan 22 Open House Party",
+      "Tickets, Please!",
+      "Girls Night Out Saturday Guest List! Good for FREE Cover until 11PM",
+      "Kinky Boots",
+    ]);
+  });
+
   it("asks for an organizer's live events, the soonest first, with the token (never logged)", () => {
     const src = SOURCE_BY_ID.eventbrite;
     expect(src.request(0, { EVENTBRITE_TOKEN: "abc" }, { runId: RUN, fromMs: 0, toMs: 0 }, "71504829")).toBe(
@@ -119,10 +140,12 @@ describe("the organizers followed (src/follows.ts)", () => {
         { event_id: FIRST[2], organization_id: "700", organizer_id: "", name: "Org null", error: null },
       ]),
     );
-    // the next hour, the rest; then nothing new to learn
-    calls = eventbrite({});
-    await learnOrganizers(withToken);
-    expect(calls.length).toBe(Math.max(0, FIRST.length - LEARN_AT_ONCE));
+    // the next rounds, the rest; then nothing new to learn
+    for (let left = FIRST.length - LEARN_AT_ONCE; left > 0; left -= LEARN_AT_ONCE) {
+      calls = eventbrite({});
+      await learnOrganizers(withToken);
+      expect(calls.length).toBe(Math.min(LEARN_AT_ONCE, left));
+    }
     calls = eventbrite({});
     await learnOrganizers(withToken);
     expect(calls).toEqual([]);
@@ -137,8 +160,7 @@ describe("the organizers followed (src/follows.ts)", () => {
 
   it("an event let in from a submission adds its organizer, last in line; two events of one organizer, one list", async () => {
     eventbrite({ [FIRST[0]]: "999" });
-    await learnOrganizers(withToken, Date.parse("2026-12-23T08:00:00Z"));
-    await learnOrganizers(withToken, Date.parse("2026-12-23T09:00:00Z"));
+    for (let hour = 0; hour * LEARN_AT_ONCE < FIRST.length; hour++) await learnOrganizers(withToken, Date.parse("2026-12-23T01:00:00Z") + hour * 3_600_000);
     const before = await followedOrganizers(withToken);
     await followEvent(env.DB, "2000000000001", "submission");
     await followEvent(env.DB, "2000000000002", "submission");
@@ -249,6 +271,14 @@ describe("a new organizer to follow, during the day (src/arrival.ts)", () => {
     expect(await useFollows(steps, env.DB, RUN)).toEqual({ calls: 2, organizers: 1, inWindow: 4 });
     // its own part, the third
     expect(calls).toEqual(["/v3/events/2000000000001/", "/v3/organizers/222/events/"]);
+  });
+
+  it("many at once (seeds new in the code): some rounds in the hour, none left waiting", async () => {
+    await env.DB.prepare("INSERT INTO runs (run_id, triggers, steps, started_at) VALUES (?1, 1, 30, ?2)").bind(RUN, "2026-11-26T14:00:00.000Z").run();
+    const calls = eventbrite({ [FIRST[0]]: "111", [FIRST[LEARN_AT_ONCE]]: "222", [FIRST.at(-1)!]: "333" });
+    const rounds = Math.min(3, Math.ceil(FIRST.length / LEARN_AT_ONCE));
+    expect(await useFollows(steps, env.DB, RUN)).toEqual({ calls: rounds, organizers: 3 + KNOWN.length, inWindow: 0 });
+    expect(calls.length).toBe(Math.min(FIRST.length, 3 * LEARN_AT_ONCE));
   });
 
   it("while the morning's run goes on, only learned: the run reads it", async () => {

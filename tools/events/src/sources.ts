@@ -851,7 +851,7 @@ export function sfuOpen(events: NormalizedEvent[]): NormalizedEvent[] {
 
 /** A Meetup group's event that anyone can walk into: in person, round Vancouver, not a lesson booked one to one. */
 export function meetupOpen(events: NormalizedEvent[]): NormalizedEvent[] {
-  return here(events).filter((e) => !/\b(private lessons?|1 ?on ?1 [\w ]*lessons?)\b/i.test(e.title));
+  return here(events).filter((e) => !/\b(private lessons?|1 ?on ?1 [\w ]*lessons?)\b/i.test(e.title) && !NOT_FOR_EVERYONE.test(e.title));
 }
 
 /** Not something to walk into: a ceremony, an info session, a recruiter's table, a meeting. */
@@ -890,7 +890,7 @@ const SP_NOT_EVENTS =
  */
 export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
-    if (e.online || !e.place || SP_NOT_EVENTS.test(e.title)) return false;
+    if (e.online || !e.place || SP_NOT_EVENTS.test(e.title) || NOT_FOR_EVERYONE.test(e.title)) return false;
     if (SP_STUDENTS.test(e.organizer ?? "") || SP_CAMPUS.test(e.place.postalCode ?? "")) return false;
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
@@ -900,10 +900,15 @@ export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
 /** A ticket for those who'd have a table there, not for those who come: "Employer Registration", "Exhibitor and Sponsor Registration". */
 const EB_NOT_VISITORS = /\b(exhibitors?|sponsors?|vendors?|employers?)( and (exhibitors?|sponsors?|vendors?))? (registration|tickets?|applications?|booths?|sign-?ups?)\b|\bregistration for (exhibitors|employers|vendors|sponsors)\b|^sponsor\b/i;
 
-/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come. */
+/** A ticket with drinks for a night that has its own listing: "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!". */
+const EB_PASS = /\bparty pass\b/i;
+/** A sex or fetish night. The list is for everyone, children and the weekly pictures included. ("Kinky Boots" is a musical.) */
+const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky?(?! boots))\b/i;
+
+/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come, whoever they are. */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
-    if (e.online || !e.place || EB_NOT_VISITORS.test(e.title)) return false;
+    if (e.online || !e.place || EB_NOT_VISITORS.test(e.title) || EB_PASS.test(e.title) || NOT_FOR_EVERYONE.test(e.title)) return false;
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
   });

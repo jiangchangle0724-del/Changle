@@ -66,6 +66,38 @@ export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
   { event: "2004828932305", who: "Startup Ascent (startup and AI networking)" },
   { event: "2006270099876", who: "Careerin Tech Society (meet tech companies)" },
   { event: "2006340730133", who: "CDM Summit (free meetups for marketers)" },
+  // the same night, a second look: plays in Mandarin, dancing in Richmond
+  { event: "1993585890063", who: "温哥华话剧团 Vancouver Mandarin Drama Society (原创话剧)" },
+  { event: "2004567043990", who: "Stage 4th Society (中文话剧, 剧本朗读, The Post at 750)" },
+  { event: "2004697478122", who: "VSSDC 温哥华社交歌舞 (social dances, Crystal Ballroom, Richmond)" },
+  // music, shows, nights out
+  { event: "2003940393662", who: "Infidels Jazz (Hero's Welcome, The American, China Cloud)" },
+  { event: "2004604857090", who: "Time Out Market Vancouver (trivia, live music, Oakridge)" },
+  { event: "2005050893196", who: "The Parlour Magic Show (The Show Cellar, Davie St)" },
+  { event: "1981368251778", who: "Seeing Funny Comedy (Thursday open mic, Granville St)" },
+  { event: "1997636269858", who: "The Real Drag Brunch (Taylight, Smithe St)" },
+  { event: "2005326736250", who: "Numbers Cabaret (Davie St)" },
+  { event: "2006628047507", who: "The Park Pub (English Bay)" },
+  { event: "2002978895796", who: "ORLOVE (Daft Disko, house and disco parties)" },
+  { event: "2004804299628", who: "VancouverCruises.com (dinner and party cruises)" },
+  { event: "1998650859523", who: "Federico's Supper Club (Commercial Dr)" },
+  // things to make and play
+  { event: "2003575537367", who: "Pot Spot Studio (pottery workshops, Chinatown)" },
+  { event: "2003943993429", who: "CoFunction (sip and paint, Triumph St)" },
+  { event: "1993577337482", who: "Reactor_ (anime paint nights, Arbutus)" },
+  { event: "1689513754119", who: "Chorus Studio (karaoke nights, pop choirs, Scotia St)" },
+  { event: "599666959017", who: "PoCo Arts Council (open studio, writers' group, Port Coquitlam)" },
+  { event: "2005488553249", who: "AMJ Productions (free game nights, Lipont Place, Richmond)" },
+  { event: "2004936340566", who: "Collector Town (trading card shows, Burnaby)" },
+  { event: "2005318910844", who: "POCKITCLUB (Pokémon and collectibles markets, Richmond)" },
+  { event: "2005904683907", who: "Berry Entertaining Markets (craft markets, Richmond)" },
+  // meeting people, and work
+  { event: "2006656518665", who: "FunNights (singles' cocktails, Yaletown)" },
+  { event: "2005601522142", who: "Active Vancouver (speed dating, Marpole)" },
+  { event: "2006019339846", who: "Flare Events (speed dating by age, breweries)" },
+  { event: "2003914641637", who: "Sum of Five (tech and finance networking, downtown)" },
+  { event: "2005646901874", who: "CIM Vancouver (mining talks and socials)" },
+  { event: "2005907641754", who: "Vancouver Police Department (recruiting information sessions)" },
 ];
 
 /**
@@ -77,6 +109,10 @@ export const EVENTBRITE_ORGANIZERS: { organizer: string; who: string }[] = [
   { organizer: "13345579670", who: "Momentous Comedy (improv, Revue Stage on Granville Island)" },
   { organizer: "10492676166", who: "Vancouver Latin Fever (salsa and bachata, Mangos, Red Room)" },
   { organizer: "14971995440", who: "Everything Wine (tastings, Vancouver, North Van, Surrey, Langley)" },
+  { organizer: "121839834188", who: "QCo Production (香港歌手演唱会, Michael J. Fox Theatre)" },
+  { organizer: "45014067113", who: "Il Centro, Italian Cultural Centre (cooking classes, parties, Slocan St)" },
+  { organizer: "8122534504", who: "Cabana Nightclub (Granville St)" },
+  { organizer: "34446832667", who: "Afrobeach (Afrobeats and dancehall, Granville St)" },
 ];
 
 const API = "https://www.eventbriteapi.com/v3";

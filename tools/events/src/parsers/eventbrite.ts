@@ -87,6 +87,9 @@ function pricesOf(ev: EbEvent): { priceMin: number | null; priceMax: number | nu
   return paid.length ? { priceMin: Math.min(...paid), priceMax: Math.max(...paid), isFree: false } : { priceMin: null, priceMax: null, isFree: null };
 }
 
+/** "COFFIN CLUB NYE @ The Astoria! *TICKETS*", "Open House Party ~ FREE TICKET": what the page is for, not the event's name. */
+const bare = (title: string) => title.replace(/\s*[*~|–—-]\s*(?:(?:get|buy|free|online|advance)\s+)?tickets?\s*[*~!]*\s*$/i, "").trim() || title;
+
 /**
  * Every event on a page that's public and has a date: not an unlisted one (for whoever has the
  * link), not a series itself (its dates are events of their own), not a draft. More than half of a
@@ -96,7 +99,8 @@ export function parseEventbrite(page: EbPage, source: string): NormalizedEvent[]
   const out: NormalizedEvent[] = [];
   let unreadable = 0;
   for (const ev of page.events) {
-    const title = str(ev?.name?.text);
+    const name = str(ev?.name?.text);
+    const title = name && bare(name);
     const startMs = ev?.start?.utc ? Date.parse(ev.start.utc) : NaN;
     if (!ev || !str(ev.id) || !title || !Number.isFinite(startMs)) {
       unreadable++;
