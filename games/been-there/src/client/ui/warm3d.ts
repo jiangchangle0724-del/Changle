@@ -1,5 +1,6 @@
 // The 3D table's files, fetched while people are still getting ready (the lobby), so the table is there
-// when the game starts and not a few seconds after: its code, the islands in its middle and the travelers. Only where this screen will draw it; quietly,
+// when the game starts and not a few seconds after: its code, the islands in its middle and the travelers.
+// Only where this screen will draw it; quietly,
 // after what the page itself needs.
 import { file } from "../base";
 import { CHARACTERS } from "../art/characters";
