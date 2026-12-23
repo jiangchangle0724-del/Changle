@@ -224,7 +224,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     haptic(10);
     if (next.phase !== "peek") {
       warmVerdict();
-      warmPicture();
+      warmPicture(players.map((p) => p.name));
     }
   };
 

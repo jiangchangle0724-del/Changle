@@ -24,6 +24,7 @@ import type { Entry, Expense, Item, Ledger, Transfer } from "./core";
 import { dayName, money } from "./format";
 import { DETAILS, NAME_MAX, NOTE_MAX, PAY_MAX, afterEdit, tidy, type Detail } from "./ops";
 import { CATEGORY_WORD, WORLD_WORD } from "./lines";
+import { isWorld } from "./worlds";
 import { say, type Word } from "./words";
 
 /** How the record says an expense's business, place or what paid it changed, or was taken off. */
@@ -182,7 +183,8 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         break;
       }
       case "world": {
-        lines.push(line(c.world === null ? say(lang, "historyWorldOff") : say(lang, "historyWorld", { world: say(lang, WORLD_WORD[c.world]) })));
+        // (one added since this page was opened: it has no name here)
+        lines.push(line(c.world === null ? say(lang, "historyWorldOff") : say(lang, "historyWorld", { world: say(lang, isWorld(c.world) ? WORLD_WORD[c.world] : "historyWorldNew") })));
         break;
       }
       case "claim": {

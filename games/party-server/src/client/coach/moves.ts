@@ -4,7 +4,7 @@
 // on it (claps, punches, arms flung up), "snap" ones get there early and hold.
 //
 // The moves are mirrored for the room (pose.ts): "step to the screen's left" is the players' left.
-import { AKIMBO, APART, AT_SHOULDERS, CLAP, DOWN, GUARD, OPEN_LOW, OPEN_MID, P, UP, add, both, elbows, palms, type MoveAnim } from "./kit";
+import { AKIMBO, APART, AT_SHOULDERS, CLAP, DOWN, GUARD, OPEN_LOW, OPEN_MID, P, UP, add, both, clapAt, elbows, palms, type MoveAnim } from "./kit";
 import { BASE, groove, keys, over, type Part, type Pose, type V3 } from "./pose";
 import { PARTY_ANIMS } from "./partymoves";
 import { NY_ANIMS } from "./newyearmoves";
@@ -119,9 +119,9 @@ A["side-step-touch"] = {
   pose: keys(BASE, 4, [
     // count 1: the screen-left foot steps out; 2: the other touches beside it (and a clap there)
     [0, { fL: { x: -0.21 }, fR: { x: 0.21 }, px: -0.07, hR: [0.0, -0.26, 0.28], hL: [-0.38, -0.3, 0.16], cYaw: -0.08 }, "snap"],
-    [1, P(palms(-1, 0, 0), { fL: { x: -0.21 }, fR: { x: -0.09 }, px: -0.15, hR: [-0.12, -0.15, 0.3], hL: [-0.19, -0.15, 0.3], eR: [0.7, -0.7, -0.3], eL: [-0.7, -0.7, -0.3], cYaw: -0.16 }), "hit"],
+    [1, P(clapAt(-0.05, -0.12, 0.29), { fL: { x: -0.21 }, fR: { x: -0.09 }, px: -0.15, cYaw: -0.12 }), "hit"],
     [2, { fL: { x: -0.21 }, fR: { x: 0.21 }, px: 0.07, hR: [0.38, -0.3, 0.16], hL: [0.0, -0.26, 0.28], cYaw: 0.08 }, "snap"],
-    [3, P(palms(-1, 0, 0), { fL: { x: 0.09 }, fR: { x: 0.21 }, px: 0.15, hR: [0.19, -0.15, 0.3], hL: [0.12, -0.15, 0.3], eR: [0.7, -0.7, -0.3], eL: [-0.7, -0.7, -0.3], cYaw: 0.16 }), "hit"],
+    [3, P(clapAt(0.05, -0.12, 0.29), { fL: { x: 0.09 }, fR: { x: 0.21 }, px: 0.15, cYaw: 0.12 }), "hit"],
   ]),
 };
 

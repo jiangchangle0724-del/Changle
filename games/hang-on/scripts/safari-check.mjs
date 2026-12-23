@@ -133,6 +133,18 @@ async function walk(device, full, lang = 'zh') {
   await p.waitForFunction(() => hangOn.phase === 'playing', null, { timeout: 40000 });
   await p.waitForTimeout(700);
   await see('玩的时候');
+  // 顶上那一条装满：几分钟、三个红包、摔了十几次，绳子不能压在牌子上（12-22 Steve 的截图里摔了几次看不见）
+  const top = await p.evaluate(async () => {
+    const s = hangOn.sim;
+    s.time = 226.7;
+    s.players.forEach((q) => (q.deaths = 17));
+    await new Promise((ok) => setTimeout(ok, 400));
+    // 竖着拿的时候画面是转过来的，照这一条自己的左右量
+    const falls = document.querySelector('.hud3 .falls');
+    const rope = document.querySelector('.hud3 .trail');
+    return { falls: falls.offsetLeft + falls.offsetWidth, wide: falls.offsetWidth, env: document.querySelectorAll('.hud3 .env > *').length, rope: rope.offsetLeft, end: rope.offsetLeft + rope.offsetWidth, emote: document.getElementById('emoteBtn').offsetLeft };
+  });
+  check(`${who}：顶上那一条装满了也不叠`, top.wide > 40 && top.env === 3 && top.rope - 12 >= top.falls && top.end + 13 <= top.emote, JSON.stringify(top));
   await tap('#pauseBtn');
   await see('暂停');
   await tap('.sheet .key.sun', 300);

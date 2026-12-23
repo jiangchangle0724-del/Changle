@@ -52,6 +52,9 @@ const STRINGS = {
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
+  /** changle.ca's front page */
+  hall: { zh: "大厅", en: "Home" },
+  toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
   switchLang: { zh: "English", en: "中文" },
   close: { zh: "关闭", en: "Close" },
   loading: { zh: "正在打开", en: "Opening" },
@@ -418,7 +421,7 @@ const STRINGS = {
   reviewThanks: { zh: "谢谢你的评价", en: "Thanks for your review" },
   rowBack: { zh: "往回看", en: "Back" },
   rowOn: { zh: "看后面的", en: "More" },
-  tabHome: { zh: "首页", en: "Home" },
+  tabHome: { zh: "首页", en: "Shops" },
   tabCart: { zh: "购物车", en: "Cart" },
   tabMe: { zh: "我的", en: "Me" },
   tabsLabel: { zh: "主菜单", en: "Main" },

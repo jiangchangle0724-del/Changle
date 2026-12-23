@@ -24,7 +24,7 @@ export interface NetStats {
   behind: number;
   /** the line's own share of that, to say (a phone slow at its pictures takes the frames in late too, and that's no word on its line) */
   ms: number;
-  /** it has been slow for a while */
+  /** it has been slow for a while (never of a page that's slow at its pictures itself: its pongs wait their turn as well) */
   slow: boolean;
 }
 
@@ -32,8 +32,10 @@ export const NO_LINE: NetStats = { trip: 0, late: 0, behind: 0, ms: 0, slow: fal
 /** a page that draws fewer pictures a second than this is what's slow, not its line */
 const DRAWS_WELL = 30;
 
-/** how good a line is, in a word: quick (as good as playing by yourself), fine, or slow */
-export const lineWord = (ms: number): "lineGood" | "lineFair" | "lineBad" => (ms <= 90 ? "lineGood" : ms <= SLOW_MS ? "lineFair" : "lineBad");
+export type Grade = "good" | "fair" | "bad";
+/** how good a line is: quick (as good as playing by yourself), fine, or slow; and how a phone keeps up with its pictures (one saving power is held at 30) */
+export const gradeLine = (ms: number): Grade => (ms <= 90 ? "good" : ms <= SLOW_MS ? "fair" : "bad");
+export const gradePictures = (fps: number): Grade => (fps >= 45 ? "good" : fps >= 25 ? "fair" : "bad");
 
 const at = (sorted: readonly number[], share: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] : 0);
 
@@ -60,9 +62,10 @@ export class LineKeeper {
     const sorted = [...this.late].sort((a, b) => a - b);
     this.usual = at(sorted, 0.5);
     const behind = trip > 0 ? Math.round(trip + this.usual) : 0;
-    const ms = fps && fps < DRAWS_WELL ? Math.round(trip) : behind;
+    const struggling = fps > 0 && fps < DRAWS_WELL;
+    const ms = struggling ? Math.round(trip) : behind;
     // (every tenth frame this much later than the quickest is a bad line too, however short its trip)
-    const worst = ms === behind && trip > 0 ? Math.max(behind, trip + at(sorted, 0.9)) : ms;
+    const worst = struggling || !trip ? 0 : Math.max(behind, trip + at(sorted, 0.9));
     const slow = this.stats.slow ? worst > WELL_MS : worst > SLOW_MS;
     if (slow === this.stats.slow) this.since = null;
     else if (this.since?.slow !== slow) this.since = { slow, at: now };

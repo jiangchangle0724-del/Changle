@@ -60,6 +60,9 @@
  *   npx tsx scripts/split_check.ts monthly  每月的账 (smart.ts, monthlyDue): last month's rent asked for on its day, taken to
  *                                           记一笔 as it was and saved, the next one asked for, left for this month; at 320
  *                                           in English; axe
+ *   npx tsx scripts/split_check.ts count    what is counted of all this (lib/track.ts): a ledger started, another, a
+ *                                           friend's phone in it for the first time, who they are, all square; once each,
+ *                                           and nothing about whose
  *   npx tsx scripts/split_check.ts say      一句话 at the ledger's foot (SayIt.tsx): the row it will be under the words,
  *                                           recorded from there and taken back, several at once, 改一改, another
  *                                           currency, shut in one step, Enter on a phone and on a computer, and over
@@ -115,7 +118,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5030,6 +5033,15 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
   ok(true, "撤销 on the toast takes it back");
 
+  // a name by itself is who paid, in one line too
+  await way.click();
+  await field.fill("晚饭 186 阿甲");
+  ok((await rows()).join().startsWith("晚饭 阿甲付 · 3 人平分"), `a name right after the sum: ${(await rows()).join()}`);
+  await field.fill("打车 24 我");
+  ok((await rows()).join().startsWith("打车 你付"), `我, and nothing more: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
@@ -5258,6 +5270,63 @@ async function monthing() {
     ok(!(await line.count()), "and it stays away on this phone");
     await a.close();
   }
+}
+
+// ---------- count: how far people get ----------
+/** Steve's back office counts how far people get in 两清 (2026-12-23): made, opened by a friend, in, all square. Totals only: what is sent says the step and the tool, never a ledger, a name or a phone. */
+async function counting() {
+  if (!local) {
+    console.log("count: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const sent: string[] = [];
+  /** a phone that doesn't say a script drives it (one that does isn't counted), whose counts end here */
+  const counted = async () => {
+    const c = await phone(390, 664, "zh");
+    await c.addInitScript({ content: `Object.defineProperty(navigator, "webdriver", { get: () => false });` });
+    await c.route("**/api/ev", (route) => {
+      const said = route.request().postDataJSON() as Record<string, string>;
+      if (said.e !== "visit") sent.push(`${said.e} ${said.i} ${said.m}`);
+      ok(Object.keys(said).sort().join() === "e,i,m,s" && Object.values(said).every((v) => /^[a-z-]{1,16}$/.test(v)), `counted: ${JSON.stringify(said)}, nothing else`);
+      return route.fulfill({ status: 204 });
+    });
+    return c;
+  };
+  const a = await counted();
+  const pa = await open(a, true);
+  await start(pa, "数一数", ["阿甲"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  ok(sent.splice(0).join() === "start split -", "a first ledger: made");
+  await spend(pa, "90");
+  const { server, key } = (await keptBy(pa)).held[0];
+  const link = `${base}/split/${server.id}#k=${key}`;
+  await pa.goto(`${base}/split`);
+  await start(pa, "又一本", ["阿乙"]);
+  ok(sent.splice(0).join() === "again split -", "a second one on the same phone: again");
+  // a friend, on a phone of their own
+  const b = await counted();
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("button", { name: re("阿甲") }).first().waitFor();
+  ok(sent.splice(0).join() === "open split net", "a friend taps the link: opened");
+  await pb.reload();
+  await pb.getByRole("button", { name: re("阿甲") }).first().click();
+  await button(pb, "addExpense").waitFor();
+  ok(sent.splice(0).join() === "fill split net", "says which one they are: in (and the page opened again counts nothing)");
+  await pb.goto(link);
+  await button(pb, "addExpense").waitFor();
+  ok(!sent.splice(0).length, "the link tapped once more: nothing, they are in");
+  // the last transfer marked: all square
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-rows").first().locator(".split-row", { hasNotText: t("paid") }).first().click();
+  await marking(pb).click();
+  await closed(pb);
+  await pb.locator(".split-square").waitFor();
+  await pb.waitForTimeout(600);
+  ok(sent.splice(0).join() === "set split -", "the last one paid: all square");
+  await a.close();
+  await b.close();
 }
 
 // ---------- moment: 两清时刻 ----------
@@ -8391,6 +8460,7 @@ if (what === "all" || what === "items") await upToAFinger(itemizing);
 if (what === "all" || what === "sentence") await upToAFinger(sentencing);
 if (what === "all" || what === "say") await upToAFinger(sayingIt);
 if (what === "all" || what === "monthly") await upToAFinger(monthing);
+if (what === "all" || what === "count") await counting();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "next") await upToAFinger(nexting);

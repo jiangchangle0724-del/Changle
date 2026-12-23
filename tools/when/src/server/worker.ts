@@ -17,8 +17,9 @@ import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/id
 import { vancouverDay } from "../engine/time";
 import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
-import { EventRoom, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { EventRoom, KEEP_MS, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
+import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { keptKey, withKey } from "./phone";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -47,10 +48,10 @@ async function sha256(text: string): Promise<string> {
 }
 const adminHash = (salt: string, code: string) => sha256(`${salt}:${code}`);
 
-/** The phone's key, fingerprinted; null when it sent none or one that isn't a key. */
-async function keyOf(req: Request): Promise<string | null> {
+/** The phone's key; null when it sent none or one that isn't a key. */
+function keyOf(req: Request): string | null {
   const key = req.headers.get(KEY_HEADER) ?? "";
-  return KEY_RE.test(key) ? sha256(key) : null;
+  return KEY_RE.test(key) ? key : null;
 }
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
@@ -112,24 +113,24 @@ function fromHere(req: Request, url: URL): boolean {
   return URL.canParse(from) && new URL(from).origin === url.origin && ours(new URL(from).pathname);
 }
 
-/** `about`: the gathering the page is about. */
-async function page(req: Request, env: Env, url: URL, about: EventState | null, status: number): Promise<Response> {
+/** `given`: the gathering the page is about, and what the phone opening it is to it, where that's known. */
+async function page(req: Request, env: Env, url: URL, given: Given | null, status: number): Promise<Response> {
   const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), { headers: req.headers }));
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   const res = new Response(file.body, { status: file.ok ? status : file.status, headers });
   const near = fromHere(req, url);
-  if (!about && !near) return res;
+  if (!given && !near) return res;
   const out = new HTMLRewriter();
   if (near) out.on("script[src]", { element: (el) => void el.setAttribute("blocking", "render") });
-  if (!about) return out.transform(res);
+  if (!given) return out.transform(res);
   // Someone opening it gets the gathering with the page (src/client/given.ts). A chat making its
   // link preview gets only what the link says: nobody's name or times are in it.
   if (req.headers.get("sec-fetch-dest") === "document") {
-    const text = JSON.stringify(about).replace(/</g, "\\u003c");
+    const text = JSON.stringify(given).replace(/</g, "\\u003c");
     out.on("#app", { element: (el) => void el.before(`<script type="application/json" id="${GIVEN}">${text}</script>`, { html: true }) });
   }
-  const card = linkCard(about);
+  const card = linkCard(given.state);
   const say = (content: string) => ({ element: (el: Element) => void el.setAttribute("content", content) });
   return out
     .on("title", { element: (el) => void el.setInnerContent(card.title) })
@@ -183,8 +184,11 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
 
   if (parts.length === 0) return page(req, env, url, null, 200);
   if (parts.length === 1 && CODE_RE.test(parts[0])) {
-    const about = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).look();
-    const res = await page(req, env, url, about, about ? 200 : 404);
+    const stub = env.EVENTS.get(env.EVENTS.idFromName(parts[0]));
+    const kept = keptKey(req);
+    const snap: Snapshot | null = kept ? await stub.snapshot(await sha256(kept)) : null;
+    const state: EventState | null = kept ? (snap?.state ?? null) : await stub.look();
+    const res = await page(req, env, url, state && { state, ...(snap?.host || snap?.me ? { host: snap.host, me: snap.me } : {}) }, state ? 200 : 404);
     // friends' plans are for whoever has the link: a search engine that comes across one leaves it out
     res.headers.set("x-robots-tag", "noindex");
     return res;
@@ -192,10 +196,11 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts[0] !== "api") return fileOf(env.ASSETS, req);
 
   // ---------- the API ----------
-  const keyHash = await keyOf(req);
+  const key = keyOf(req);
+  const keyHash = key && (await sha256(key));
 
   if (parts.length === 2 && parts[1] === "events" && req.method === "POST") {
-    if (!keyHash) return refuse("key", 400);
+    if (!key || !keyHash) return refuse("key", 400);
     const input = await body(req);
     if (!input) return refuse("bad", 400);
     if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
@@ -206,7 +211,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     for (let tries = 0; tries < 5; tries++) {
       const code = makeCode(rand);
       const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
-      if (made.ok) return json({ code, adminCode, state: made.state } satisfies Created, 201);
+      if (made.ok) return withKey(json({ code, adminCode, state: made.state } satisfies Created, 201), key, code, made.state.expiresAt, req);
       if (made.error !== "exists") return failed(made);
     }
     return refuse("bad", 500);
@@ -215,12 +220,20 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 2 && parts[1] === "weather" && req.method === "GET") return weather(env, ctx);
 
   if (parts[1] !== "e" || !CODE_RE.test(parts[2] ?? "")) return refuse("notfound", 404);
-  const stub = env.EVENTS.get(env.EVENTS.idFromName(parts[2]));
+  const code = parts[2];
+  const stub = env.EVENTS.get(env.EVENTS.idFromName(code));
   const what = parts[3];
+  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. */
+  const known = (res: Response, until: number) => (key && keptKey(req) !== key ? withKey(res, key, code, until, req) : res);
 
   if (parts.length === 3 && req.method === "GET") {
-    const snap = await stub.snapshot(keyHash);
-    return snap ? json(snap satisfies Snapshot) : refuse("notfound", 404);
+    const snap: Snapshot | null = await stub.snapshot(keyHash);
+    if (!snap) return refuse("notfound", 404);
+    if (snap.host || snap.me) return known(json(snap), snap.state.expiresAt);
+    // nobody the gathering knows, by the key it has now: maybe by the one it had
+    const kept = keptKey(req);
+    const was: Snapshot | null = kept && kept !== key ? await stub.snapshot(await sha256(kept)) : null;
+    return json(was && (was.host || was.me) ? ({ ...was, key: kept! } satisfies Snapshot) : snap);
   }
   if (parts.length === 4 && what === "ws" && req.method === "GET") {
     if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
@@ -250,7 +263,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
 
   if (what === "me") {
     const saved = await stub.saveMine(keyHash, input);
-    return saved.ok ? json({ id: saved.id, state: saved.state } satisfies Saved) : failed(saved);
+    return saved.ok ? known(json({ id: saved.id, state: saved.state } satisfies Saved), saved.state.expiresAt) : failed(saved);
   }
   if (what === "start") {
     const voted = await stub.vote(keyHash, input.starts);
@@ -261,11 +274,11 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     return done.ok ? json({ state: done.state, ...(done.id ? { id: done.id } : {}) } satisfies Hosted) : failed(done);
   }
   if (what === "claim") {
-    const code = typeof input.adminCode === "string" ? input.adminCode.trim() : "";
-    if (!ADMIN_RE.test(code)) return refuse("wrong", 403);
+    const typed = typeof input.adminCode === "string" ? input.adminCode.trim() : "";
+    if (!ADMIN_RE.test(typed)) return refuse("wrong", 403);
     if (!(await allowed(req, env, "claim", CLAIMS_PER_DAY))) return refuse("limit", 429);
-    const claimed = await stub.claim(keyHash, code);
-    return claimed.ok ? json({ host: true } satisfies Claimed) : failed(claimed);
+    const claimed = await stub.claim(keyHash, typed);
+    return claimed.ok ? known(json({ host: true } satisfies Claimed), Date.now() + KEEP_MS) : failed(claimed);
   }
   return refuse("notfound", 404);
 }

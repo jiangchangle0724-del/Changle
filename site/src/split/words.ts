@@ -519,6 +519,7 @@ export const W = {
   historyHub: { zh: "改成都转给{who}", en: "Set everyone to settle up with {who}" },
   historyHubOff: { zh: "改回最少几笔转账", en: "Back to the fewest transfers" },
   historyWorld: { zh: "小世界换成了{world}", en: "Changed the little world to {world}" },
+  historyWorldNew: { zh: "新的", en: "a new one" },
   historyWorldOff: { zh: "小世界改回跟着名字走", en: "The little world follows the name again" },
   worldTable: { zh: "团子", en: "Dumpling" },
   worldDinner: { zh: "聚餐", en: "Dinner" },
@@ -1199,10 +1200,17 @@ export const SENTENCE_SAYS = {
   punctuation: ["逗号", "句号", "comma", "full stop"],
   /** someone, then one of these: they paid (先, 已经 may come between) */
   paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  /** the same, with nothing more after it (小王请; 小王请假 isn't) */
+  paidAtEnd: ["请"],
   selfTreat: ["我请客", "我 请客"],
   paidBetween: ["先", "已经", "already"],
   /** one of these, then someone: they paid */
   paidBefore: ["paid by"],
+  /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
+  notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
+  /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */
+  meAlone: ["我"],
+  meAtAnEnd: ["me"],
   /** "on me", "dinner on Steve": at the end of a part of the sentence */
   paidOn: ["on"],
   /** everyone it could be for */
