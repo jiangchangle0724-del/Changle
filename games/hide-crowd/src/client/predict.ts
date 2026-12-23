@@ -12,7 +12,7 @@
 // never cut in two: the same push over two half steps lands somewhere else), and only the step still
 // under way goes by the stick as it is now. (A second opinion on this from GPT, 2026-12-12: see the
 // brief.)
-import { ARENA, INPUT_STALE_MS, normalizeVector, PLAYER_ACCELERATION, PLAYER_BRAKING, SIMULATION_STEP_MS, steerVelocity } from "../engine";
+import { ARENA, BUMP, CHARACTER_COLLISION_DIAMETER, ELBOW_ROOM, INPUT_STALE_MS, LEAN_MOST, leanAway, normalizeVector, PLAYER_ACCELERATION, PLAYER_BRAKING, SIMULATION_STEP_MS, steerVelocity } from "../engine";
 import { wallNow } from "./now";
 
 type Vec = { x: number; y: number };
@@ -90,23 +90,80 @@ export interface Body {
 }
 
 /**
+ * Who else is in the frame (all of it, this body's own place in it left out): walking through people, the
+ * room leans a body away from whoever's close and stops it at whoever's in its way. Left out of what this
+ * phone worked out for itself, it walked on into them, and every frame put it back: twenty small tugs a
+ * second, the longer the line the bigger (Steve, 2026-12-22: "多人联机玩起来还是会有延迟").
+ */
+export interface Crowd {
+  bodies: readonly (Body & { o?: 1 })[];
+  me: number;
+}
+
+/** How the others would lean this body away, `seconds` on from their frame (engine crowdSeparationVelocity). */
+function lean(x: number, y: number, crowd: Crowd, seconds: number): Vec {
+  let ax = 0;
+  let ay = 0;
+  for (let index = 0; index < crowd.bodies.length; index++) {
+    const other = crowd.bodies[index];
+    if (index === crowd.me || other.o) continue;
+    const dx = x - other.x - other.vx * seconds;
+    const dy = y - other.y - other.vy * seconds;
+    if (Math.abs(dx) >= ELBOW_ROOM || Math.abs(dy) >= ELBOW_ROOM) continue;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= ELBOW_ROOM || distance < 0.0001) continue;
+    const force = leanAway(distance) / distance;
+    ax += dx * force;
+    ay += dy * force;
+  }
+  const length = Math.hypot(ax, ay);
+  return length > LEAN_MOST ? { x: (ax / length) * LEAN_MOST, y: (ay / length) * LEAN_MOST } : { x: ax, y: ay };
+}
+
+/** Bumping into someone, as the room has it: half the overlap back, and what's left of the speed into them gone (engine resolveCrowdCollisions). */
+function bump(body: Body, crowd: Crowd, seconds: number): void {
+  for (let index = 0; index < crowd.bodies.length; index++) {
+    const other = crowd.bodies[index];
+    if (index === crowd.me || other.o) continue;
+    const dx = body.x - other.x - other.vx * seconds;
+    const dy = body.y - other.y - other.vy * seconds;
+    if (Math.abs(dx) >= CHARACTER_COLLISION_DIAMETER || Math.abs(dy) >= CHARACTER_COLLISION_DIAMETER) continue;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= CHARACTER_COLLISION_DIAMETER || distance < 0.0001) continue;
+    const nx = dx / distance;
+    const ny = dy / distance;
+    const back = (CHARACTER_COLLISION_DIAMETER - distance) / 2;
+    body.x += nx * back;
+    body.y += ny * back;
+    const closing = (body.vx - other.vx) * nx + (body.vy - other.vy) * ny;
+    if (closing < 0) {
+      body.vx -= nx * closing * BUMP;
+      body.vy -= ny * closing * BUMP;
+    }
+  }
+}
+
+/**
  * This phone's body on from a frame of it. `from` is the moment, on this phone's clock, up to which
  * the frame's body had been steered by the stick (when the frame was made, less a round trip: what
  * was sent after that, the room hadn't used yet); `to` is now. Whole steps go by what had been sent
  * as each ended; the one under way, by the stick as it is. Never more than AHEAD_MS on from `from`,
  * however long the next frame takes (and no further for a stick moved meanwhile: the body waits).
- * `edge`: how far up the floor anyone can go, as the round is played (engine topOf).
+ * `edge`: how far up the floor anyone can go, as the round is played (engine topOf). `off`: a frame of a
+ * punch, made this long after the room's last step on the beat: the next step is that much shorter.
+ * `crowd`: everyone in the frame, each walking on as they were.
  */
-export function ahead(body: Body, from: number, to: number, top: number, drift: Vec, edge: number = ARENA.marginY): Body {
+export function ahead(body: Body, from: number, to: number, top: number, drift: Vec, edge: number = ARENA.marginY, off = 0, crowd?: Crowd): Body {
   let { x, y, vx, vy } = body;
   const end = Math.min(to, from + AHEAD_MS);
   const limit = top + Math.abs(drift.x);
-  for (let time = from; time < end - 0.5; time += SIMULATION_STEP_MS) {
-    const whole = time + SIMULATION_STEP_MS <= end + 0.5;
-    const step = whole ? SIMULATION_STEP_MS : end - time;
+  for (let time = from, beat = from - off + SIMULATION_STEP_MS; time < end - 0.5; time = beat, beat += SIMULATION_STEP_MS) {
+    const whole = beat <= end + 0.5;
+    const step = (whole ? beat : end) - time;
     // (a stick pushed past its rim counts as at the rim, as the room counts it)
-    const stick = normalizeVector(whole ? sentBy(time + SIMULATION_STEP_MS) : held);
-    const desired = { x: stick.x * top + drift.x, y: stick.y * top + drift.y };
+    const stick = normalizeVector(whole ? sentBy(beat) : held);
+    const away = crowd ? lean(x, y, crowd, (time - from) / 1000) : ZERO;
+    const desired = { x: stick.x * top + drift.x + away.x, y: stick.y * top + drift.y + away.y };
     const speed = Math.hypot(desired.x, desired.y);
     if (speed > limit) {
       desired.x *= limit / speed;
@@ -122,6 +179,13 @@ export function ahead(body: Body, from: number, to: number, top: number, drift: 
     y = Math.max(edge, Math.min(ARENA.height - ARENA.marginY, nextY));
     if (x !== nextX) vx = 0;
     if (y !== nextY) vy = 0;
+    if (crowd) {
+      const at = { x, y, vx, vy };
+      bump(at, crowd, (time + step - from) / 1000);
+      ({ vx, vy } = at);
+      x = Math.max(Math.min(ARENA.marginX, x), Math.min(Math.max(ARENA.width - ARENA.marginX, x), at.x));
+      y = Math.max(edge, Math.min(ARENA.height - ARENA.marginY, at.y));
+    }
   }
   return { x, y, vx, vy };
 }
@@ -170,11 +234,11 @@ const BOTTOM = ARENA.height - ARENA.marginY;
  * sides already (engine EXIT_PAST): it goes on out of the picture, where every body used to be held
  * at the floor's edge, walking on the spot until it was gone (a second opinion from GPT, 2026-12-12).
  */
-export function drawn(body: Body, mine: boolean, still: boolean, madeAt: number, now: number, lead: number, top: number, drift: Vec, edge: number = ARENA.marginY): Drawn {
+export function drawn(body: Body, mine: boolean, still: boolean, madeAt: number, now: number, lead: number, top: number, drift: Vec, edge: number = ARENA.marginY, off = 0, crowd?: Crowd): Drawn {
   if (still) return { x: body.x, y: body.y, vx: body.vx, vy: body.vy, cx: 0, cy: 0 };
   if (mine) {
     const from = madeAt - Math.max(0, lead);
-    const on = ahead(body, from, now, top, drift, edge);
+    const on = ahead(body, from, now, top, drift, edge, off, crowd);
     const going = now < from + AHEAD_MS;
     return { ...on, cx: going ? on.vx : 0, cy: going ? on.vy : 0 };
   }

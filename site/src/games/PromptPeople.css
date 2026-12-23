@@ -111,6 +111,19 @@
 .pd-one.is-star .pd-one-face {
   scale: 1.14;
 }
+/* 全家版's little act: they're on stage, in the light */
+.pd-one.is-stage .pd-one-face {
+  translate: 0 -6px;
+  scale: 1.26;
+}
+.pd-one.is-stage .pd-one-face.is-guest::before {
+  background: radial-gradient(closest-side, var(--gel-honey), transparent);
+  opacity: 0.85;
+  translate: 0 5px;
+}
+.pd-one.is-stage .pd-one-name {
+  color: var(--gel-honey);
+}
 .pd-one.is-out .pd-one-face > .avatar {
   opacity: 0.45;
 }

@@ -1159,35 +1159,66 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   mesh's colours) is made at the start for the same reason.
 * **Without WebGL** (an old phone, a lost GPU context) the flat arena draws the same crowd from
   above with plain elements. `?flat=1` asks for it on purpose (the browser tests use it).
-* **The server sends each phone a small frame 20 times a second** (positions rounded to
-  hundredths): about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate).
-* **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with
-  several phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by
-  when the room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two
-  seconds; when that quickest frame drops out, the reading slips 10 ms a second, never in one go),
-  not when it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a
-  late frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
-  further on (`ahead`): the room's own 50 ms steps replayed on the room's beat, each by the stick
-  this phone had sent by the step's end (a stick the room stopped hearing for 250 ms let go, as the
-  room lets it go), and only the step under way by the stick as it is; at most 350 ms on from the
-  frame, then the body waits for the next. It starts, stops and turns with the thumb, not a round
-  trip later, and lands where the room will have it (in the tests, within 0.06 of the floor's 100
-  units, where it was within 0.12). The picture carries every body on at its speed between frames
+* **The server sends each phone a small frame 20 times a second** (positions rounded to hundredths):
+  about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate). A punch gets a
+  step and a frame of its own as it begins and as it lands (`nextPunch`, `off` on the frame):
+  waiting for the next step cost it up to 50 ms, twice. In a round nothing else is said between two
+  steps: every frame is the whole picture, and one sent in between shows everyone where the last
+  step left them (the room's own watchdog did that every five seconds).
+* **A punch lands on the phone that threw it 160 ms after the press, near or far** (Steve,
+  2026-12-22: 「多人联机玩起来还是会有延迟」; before, 200 to 250 ms at home and over 300 on mobile data). Each
+  phone knows how late it sees the room (`line.ts`: its round trip, and how late frames usually are
+  on top) and says so now and then (`line`); the room gives its punches that much of their wind-up
+  back, all but the last 40 ms (`WINDUP_LEAST_MS`: a line of 120 ms is made up for whole), and
+  throws them from where that phone draws its own body, a trip ahead (`asItsPhoneHasIt`), so a quick
+  turn and a punch hit as surely from far away. 木头人's stare waits as much longer. **None of it gives
+  anyone away**: a passer-by's punch, a computer's and a distraction's begin anywhere between two
+  steps too, and wind up as long as one of the phones here (`asFromAPhone`); in the theatre's drill,
+  where the whole crowd punches at once, a player's waits for the beat with it. (A test plays ten
+  rounds and checks that on the big screen no kind of punch can be told from another by when it
+  begins or how long it winds up.)
+* **On the phone, nothing of your own waits** (`moves.ts`): a press winds the fist up, sounds,
+  starts the button's ring and puts on your 团子's fierce face in the next picture; the fist flies out
+  and comes back by the phone's own clock; blending in shows at once. The room's word goes where it
+  knows better (knocked down first, a punch turned down), and a wind-up a line brought late isn't
+  played twice. A press up to 220 ms before the punch is ready again is kept and thrown the moment
+  it is. The stick goes out at once as it's pushed, let go of or turned sharply (`stick.ts`), the
+  rest of a thumb's wandering 20 times a second. Someone else's fist whose blow lands before its
+  wind-up is through catches up in a picture or two (`people.ts`).
+* **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
+  the clock with its milliseconds, and in the menu, always, how the line is and what to try. A phone
+  that draws fewer than 30 pictures a second isn't blamed on its line.
+* **Rooms live near their players**: a Durable Object stays where it was first asked for, so some
+  codes were 60 ms further from Vancouver than others (`roomOf` in `src/server/worker.ts`).
+* **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with several
+  phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by when the
+  room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two seconds;
+  when that quickest frame drops out, the reading slips 10 ms a second, never in one go), not when
+  it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a late
+  frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
+  further on (`ahead`): the room's own 50 ms steps replayed on the room's beat (a punch's own frame
+  says how far into a step it was made), each by the stick this phone had sent by the step's end (a
+  stick the room stopped hearing for 250 ms let go, as the room lets it go), and only the step under
+  way by the stick as it is; at most 350 ms on from the frame, then the body waits for the next. It
+  starts, stops and turns with the thumb, not a round trip later, and lands where the room will have
+  it (in the tests, within 0.06 of the floor's 100 units, where it was within 0.12). It feels the
+  crowd as it goes, as in the room (2026-12-22: `lean`, `bump`): left out, it walked on into whoever
+  was in its way and every frame put it back, twenty small tugs a second, the longer the line the
+  bigger. (Worked out over six rounds of walking through people: a third of what it was off, and
+  half of what it was put back.) The picture carries every body on at its speed between frames
   (never past where it's drawn: a body that stops at a wall isn't carried on into it) and eases only
   what the next frame corrects, so a body walking steadily is drawn where it is, not an easing's
-  length behind; after a long gap (back from the background) everyone is put straight where
-  they are. A passer-by walking off at a round's end goes on past the floor's side, out of the
-  picture (it was held at the edge, walking on the spot). The line (`net.ts`): one ping at a time
-  every 2 s (answered by the room without waking it, `setWebSocketAutoResponse`), the round trip the
-  quickest of the last six and measured afresh on every new line; an open line that brings nothing
-  for 6.5 s while the page is shown is given up and opened again (timed on the page's own clock, so
-  a device clock put forward drops nothing); the room's no (4004) is final.
-  The stick counts as sent only when it went out, and goes out again when the line is back; any
-  tilt of it is resent every 150 ms; the controls come up and go with it let go. A punch winds up on
-  its own phone at once only when the room will take it (ready, not knocked down, the line up), and
-  the room's frames take over when they come. `?fps=1` shows the round trip and how late the latest
-  frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before
-  and on the change; the brief has what was taken and what wasn't).
+  length behind; after a long gap (back from the background) everyone is put straight where they
+  are. A passer-by walking off at a round's end goes on past the floor's side, out of the picture
+  (it was held at the edge, walking on the spot). The line (`net.ts`): one ping at a time every 2 s
+  (answered by the room without waking it, `setWebSocketAutoResponse`), the round trip the quickest
+  of the last six and measured afresh on every new line; an open line that brings nothing for 6.5 s
+  while the page is shown is given up and opened again (timed on the page's own clock, so a device
+  clock put forward drops nothing); the room's no (4004) is final. The stick counts as sent only
+  when it went out, and goes out again when the line is back; any tilt of it is resent every 150 ms;
+  the controls come up and go with it let go. `?fps=1` shows the round trip and how late the latest
+  frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before and on
+  the change; the brief has what was taken and what wasn't).
 
 ## What a design change has to keep
 

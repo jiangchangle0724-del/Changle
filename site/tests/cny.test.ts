@@ -19,7 +19,7 @@ if (shots) await mkdir(shots, { recursive: true });
 const browser = await chromium.launch();
 const errors: string[] = [];
 type Lang = "zh" | "en";
-const slugs = ["draw-and-guess", "undercover", "post-it", "in-all-seriousness", "name-that-tune", "freeze-dance"];
+const slugs = ["draw-and-guess", "undercover", "never-have-i-ever", "post-it", "name-that-tune", "freeze-dance"];
 const until = { zh: "距离羊年还有", en: "Until the Year of the Goat" };
 const happy = { zh: "羊年大吉", en: "Happy Lunar New Year" };
 

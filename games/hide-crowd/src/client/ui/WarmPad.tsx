@@ -8,6 +8,7 @@ import type { ClientMsg } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t } from "../i18n";
 import { wallNow } from "../now";
+import { SOON_MS, turned } from "../stick";
 import { buzz, sfx } from "../sound";
 import { clauses, Icon } from "./chrome";
 import { push } from "./Controls";
@@ -42,8 +43,9 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
   const sent = useRef({ v: ZERO, at: 0 });
   const timers = useRef({ mood: 0, said: 0 });
 
+  const rounded = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
   const say = (always: boolean) => {
-    const v = { x: Math.round(now.current.x * 20) / 20, y: Math.round(now.current.y * 20) / 20 };
+    const v = rounded(now.current);
     const last = sent.current;
     const changed = v.x !== last.v.x || v.y !== last.v.y;
     if (!changed && !(always && (v.x || v.y) && wallNow() - last.at >= KEEPALIVE_MS)) return;
@@ -52,8 +54,9 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
   const move = (next: Vec) => {
     now.current = next;
     if (next.x || next.y) setUsed(true);
-    // (the first of a push goes out at once; from then on the clock below says it)
-    if (wallNow() - sent.current.at >= SAY_EVERY_MS || (!next.x && !next.y)) say(false);
+    // (a push, a turn and letting go are said at once; the rest of a thumb's wandering, by the clock below)
+    const since = wallNow() - sent.current.at;
+    if (since >= SAY_EVERY_MS || (!next.x && !next.y) || (since >= SOON_MS && turned(sent.current.v, rounded(next)))) say(false);
   };
   const drag = (event: PointerEvent) => {
     const box = stick.current!.getBoundingClientRect();

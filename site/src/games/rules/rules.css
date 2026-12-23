@@ -184,6 +184,8 @@
   .rs-photo { animation: rs-near calc(10 * var(--dur-emphasis)) var(--ease-out) both; }
   .rs-photo.is-late { animation: rs-near calc(10 * var(--dur-emphasis)) var(--ease-out) both, rs-fade var(--dur-emphasis) var(--ease-out); }
   .rs-say.is-on { animation: rs-fade var(--dur-enter) var(--ease-out); }
+  .is-first .rs-scene,
+  .is-first .rs-say { animation: none; }
   .rs-step span { transition: width var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out); }
   .rs-spin { animation: rs-spin calc(6 * var(--dur-emphasis)) linear infinite; }
   .rs-flip { animation: rs-flip calc(6 * var(--dur-emphasis)) ease-in-out infinite; }

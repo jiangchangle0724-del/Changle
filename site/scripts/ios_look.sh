@@ -2,6 +2,7 @@
 # The built site in Apple's iPhone simulator (macOS with Xcode only; .github/workflows/ios-look.yml runs it).
 # Usage: bash scripts/ios_look.sh [path ...]     pictures land in ios-look/
 # ONLY="freeze" bash scripts/ios_look.sh         just the scenes that begin with these words (ios_scenes.mjs)
+# SLOW=4 bash scripts/ios_look.sh                four times as long for each scene (an Intel Mac)
 set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
@@ -64,7 +65,7 @@ if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
   while IFS=$'\t' read -r name page seconds film <&3; do
     if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
-    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep "$seconds"
+    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep $((seconds * ${SLOW:-1}))
     xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
     if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
   done 3< "$OUT/scenes.tsv"

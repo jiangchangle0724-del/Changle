@@ -8,19 +8,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BIKE_CLEAR, DRILL_GO_MS, DRILL_MS, MATCH_MS, SIMULATION_STEP_MS } from "../src/engine";
 import type { ClientMsg, RoomView, ServerMsg } from "../src/room/protocol";
+import { pageClock } from "./page";
 
 const START = 1_700_000_000_000;
-let now = START;
-let tick: (() => void) | null = null;
-(globalThis as { window?: unknown }).window = {
-  setInterval: (fn: () => void) => {
-    tick = fn;
-    return 1;
-  },
-  clearInterval: () => {}
-};
-Date.now = () => now;
+const page = pageClock(START);
+(globalThis as { window?: unknown }).window = page.window;
+Date.now = () => page.now;
 const { openPractice } = await import("../src/client/practice");
+/** on by one of the room's steps */
+const step = () => {
+  page.pass(SIMULATION_STEP_MS);
+  page.beat();
+};
 
 function dice(seed: number) {
   let a = seed;
@@ -40,7 +39,7 @@ function rounds(count: number, play: Player) {
   for (let round = 0; round < count; round++) {
     Math.random = dice(round * 7_919 + 13);
     // (each round at its own fixed hour, whatever ran before: the numbers are the same every run)
-    now = START + (round + 1) * 600_000;
+    page.now = START + (round + 1) * 600_000;
     let view: RoomView | null = null;
     const connection = openPractice("en", "Me", (message: ServerMsg) => {
       if (message.t === "view") view = message.view;
@@ -50,16 +49,16 @@ function rounds(count: number, play: Player) {
       connection.send({ t: "vote", arena: "plaza" });
       connection.send({ t: "start" });
     }
-    const begin = now;
+    const begin = page.now;
     for (let step = 0; step < (MATCH_MS + 5_000) / SIMULATION_STEP_MS; step++) {
-      now += SIMULATION_STEP_MS;
+      page.pass(SIMULATION_STEP_MS);
       const move = play(step, view);
       if (move) connection.send(move);
-      tick!();
+      page.beat();
       if ((view as RoomView | null)?.game?.phase === "over") break;
     }
     const me = (view as RoomView | null)?.players.find((player) => player.you);
-    out.push({ seconds: (now - begin) / 1000, spotted: me?.tagged ?? 0 });
+    out.push({ seconds: (page.now - begin) / 1000, spotted: me?.tagged ?? 0 });
     connection.close();
   }
   return out;
@@ -79,10 +78,7 @@ test("practice waits on the picker until a place is picked, plays there, and goe
   const connection = openPractice("en", "Me", (message: ServerMsg) => {
     if (message.t === "view") view = message.view;
   }, () => {});
-  for (let step = 0; step < 20; step++) {
-    now += SIMULATION_STEP_MS;
-    tick!();
-  }
+  for (let count = 0; count < 20; count++) step();
   assert.equal((view as RoomView | null)?.phase, "lobby");
   // (the gauntlet comes first; the rivals come in with a round)
   assert.equal((view as RoomView | null)?.settings.play, "gauntlet");
@@ -90,16 +86,12 @@ test("practice waits on the picker until a place is picked, plays there, and goe
   connection.send({ t: "play", play: "classic" });
   connection.send({ t: "vote", arena: "market" });
   connection.send({ t: "start" });
-  now += SIMULATION_STEP_MS;
-  tick!();
+  step();
   assert.equal((view as RoomView | null)?.players.length, 4);
   assert.equal((view as RoomView | null)?.game?.arena, "market");
   assert.equal((view as RoomView | null)?.game?.phase, "playing");
   // the round runs to its end; Pick another arena goes back to the picker, the place just played marked
-  for (let step = 0; step < (MATCH_MS + 5_000) / SIMULATION_STEP_MS && (view as RoomView | null)?.game?.phase !== "over"; step++) {
-    now += SIMULATION_STEP_MS;
-    tick!();
-  }
+  for (let count = 0; count < (MATCH_MS + 5_000) / SIMULATION_STEP_MS && (view as RoomView | null)?.game?.phase !== "over"; count++) step();
   assert.equal((view as RoomView | null)?.game?.phase, "over");
   connection.send({ t: "lobby" });
   assert.equal((view as RoomView | null)?.phase, "lobby");

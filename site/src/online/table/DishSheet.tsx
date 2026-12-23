@@ -15,7 +15,7 @@ import { Sitter } from "./Sitter";
  * (`children`). Nothing is picked by looking (Steve, 2026-12-22: 「点一下任何游戏都会先弹出游戏描述，然后再可以选定」).
  */
 export default function DishSheet({ game, onClose, played, fans, children }: { game: GameMeta | null; onClose: () => void; /** it has been played tonight */ played: boolean; /** who would like it, by name */ fans: { seat: SeatView; name: string }[]; children: ReactNode }) {
-  const { tr, lang, ui } = useStore();
+  const { tr, lang, ui, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   // (it keeps its picture and its name while it slides away)
@@ -24,7 +24,7 @@ export default function DishSheet({ game, onClose, played, fans, children }: { g
   const g = last.current;
   if (!g) return null;
   const frames = FRAMES[g.id];
-  const how = (custom && HOW[g.id].custom) || HOW[g.id].how;
+  const how = (family && HOW[g.id].family) || (custom && HOW[g.id].custom) || HOW[g.id].how;
   const min = ONLINE_MIN[g.id];
   return (
     <Sheet

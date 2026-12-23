@@ -153,6 +153,8 @@ const JOG_FULL = 3.4;
 /** the punch's fist is furthest out this far into its clip (s): it gets there when the rules land the punch */
 const PUNCH_REACH = 0.26;
 const PUNCH_RATE = PUNCH_REACH / (PUNCH_WINDUP_MS / 1000);
+/** a fist whose blow has landed before its wind-up was through catches up this many times faster: a picture or two */
+const HURRY = 4;
 /** a punch's fist grows as it goes out (seen from across a room, a toy's hand is small), and the body goes with it (scene units) */
 const FIST = 0.85;
 const LUNGE = 0.34;
@@ -481,6 +483,8 @@ export class Person {
   /** how far the fist is out (0 to 1), and which hand it is */
   private punched = 0;
   private punchAt = -Infinity;
+  /** how far its fist is behind the rules' word that the blow has landed (ms) */
+  private hurry = 0;
   private reached: number = 0;
   private readonly seed: number;
   /** this body's height against the crowd's (0.94 to 1.06), the same on every screen */
@@ -632,7 +636,10 @@ export class Person {
       }
       // the fist going out: the body snaps up a little
       if (pose === "punch") this.squash("snap", now);
-      if (pose === "windup" || (pose === "punch" && this.pose !== "windup")) this.punchAt = pose === "windup" ? now : now - PUNCH_WINDUP_MS;
+      if (pose === "windup" || (pose === "punch" && this.pose !== "windup")) this.punchAt = now;
+      // (a phone's punch gets its line's trip back out of its wind-up, engine WINDUP_LEAST_MS: it can land
+      // well before the arm would have been out)
+      this.hurry = pose === "punch" ? Math.max(0, PUNCH_WINDUP_MS - (now - this.punchAt)) : 0;
       // a foul (the puncher, stopped mid-punch): the punch bounces back, then the body stands its ground
       // until the rules let it go; anyone else stunned was tagged
       const fouled = kind === "foul" && (this.pose === "windup" || this.pose === "punch");
@@ -701,6 +708,12 @@ export class Person {
     if (this.onPhone !== this.idle) this.onPhone.setEffectiveWeight(phone);
     this.held?.setEffectiveWeight(holding * legs);
     this.gesture(now, pose, mood, eats);
+    if (this.hurry > 0) {
+      const gain = Math.min(this.hurry, step * 1000 * HURRY);
+      this.hurry -= gain;
+      this.punchAt -= gain;
+      this.punch.time += (gain / 1000) * PUNCH_RATE;
+    }
     this.mixer.update(step);
     if (this.head && pose !== "stunned") this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, CHIN_UP));
     this.punchOut(now, step);

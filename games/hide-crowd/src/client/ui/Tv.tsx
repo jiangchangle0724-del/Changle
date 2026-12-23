@@ -54,7 +54,8 @@ import { openPlayground, type Guest, type Playground } from "../playground";
 import { DEMO_ROUND_MS, openDemo } from "../practice";
 import { reducedNow } from "../prefs";
 import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
-import type { Listen, NetStats, Session } from "./Room";
+import type { NetStats } from "../line";
+import type { Listen, Session } from "./Room";
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;

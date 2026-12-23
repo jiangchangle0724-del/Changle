@@ -21,3 +21,13 @@ export const performance = {
   ],
   zero: { zh: "全身而退", en: "Got away clean" },
 };
+
+/** 我从来没有's 全家版, where what's counted is the fingers folded, for things they have done */
+export const stories = {
+  podium: [
+    { zh: "故事大王", en: "Most stories to tell" },
+    { zh: "见多识广", en: "Been there, done that" },
+    { zh: "也有故事", en: "A story or two" },
+  ],
+  zero: { zh: "一根没弯", en: "Not one finger down" },
+};
