@@ -133,3 +133,4 @@
   - 哪个聊天改卡片上的东西（`GameModes.tsx` 的 `Modes`、`RuleStrip`、`GameSheet` 的 `CardNames`、`Landing`）都行，网页里那张跟着变；只要画的时候不直接碰 `window`、`document`（放进 effect 里）。`tests/visual/cards.spec.ts` 会比两张是不是一样。
   - 有自己网页的地址（两清、三个工具、跨年、春节、按场合挑）把自己要用的文件跟首页的一起下，不再等首页起来再要：两清快 14%，工具快 20–26%，其余 11–12%（`scripts/postbuild.ts` 的 `early`）。
   - 英文卡片上「4 to 15 players · 15 min」折行时那个点不再跑到第二行开头。
+- 2026-12-22 每天自动巡查线上（`site/scripts/patrol.mjs`，凌晨 3:41 在 GitHub 上跑，2 分多钟）：地图里的每一页、每个游戏真的开一局的第一屏、没人链过去的几页，中英文各一遍，看有没有出错、少文件、空白、比手机宽；再看 Cloudflare 上每个部分最近一次出包成没成（失败时线上只是停在上一版，以前没人知道）。有问题开一个 issue 提到 Steve（GitHub 会发邮件给他），同样的问题不重复说，修好自己关掉。写好那天走了一遍：138 页都好。
