@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { GROUPS, STYLES, type Shape } from "../../engine";
 import type { RoomView, TeamView } from "../../room/protocol";
 import { en as enName, zh as zhName } from "../art/logo.json";
-import { CHARACTERS, CharacterArt, type Mood } from "../art/characters";
-import { file } from "../base";
-import { world3dWanted } from "./want3d";
+import { CHARACTERS, CharacterArt, MOOD_CELL, type Mood } from "../art/characters";
+import { file, served } from "../base";
 import { getLang, money, other, t, tx, type Key } from "../i18n";
 import { getState, serverNow } from "../store";
 import { shakeState, watchShake } from "../controls";
@@ -104,13 +103,10 @@ export function teamLabel(team: TeamView | undefined): string {
 
 export const seatName = (v: RoomView, seat: number) => teamLabel(teamOf(v, seat));
 
-/** Where each mood sits in a traveler's strip of portraits (scripts/toys/portraits.ts). */
-const PORTRAIT_CELL: Record<Mood, number> = { idle: 0, happy: 1, shock: 2, sad: 3, curious: 4, smug: 5 };
-
-/** A team's token character, small, for chips and lists: with the 3D board on, its traveler's portrait
- * in that mood (a big happy one has a picture of its own); else the drawn character. */
+/** A team's token character, small, for chips and lists: its traveler's portrait in that mood (a big happy
+ * one has a picture of its own); drawn, on a page without the game's files. */
 export function TeamFace({ color, size = 26, mood }: { color: number; size?: number; mood?: Mood }) {
-  if (world3dWanted()) {
+  if (served) {
     const key = CHARACTERS[((color % CHARACTERS.length) + CHARACTERS.length) % CHARACTERS.length].key;
     const hero = size > 56 && mood === "happy";
     return (
@@ -121,7 +117,7 @@ export function TeamFace({ color, size = 26, mood }: { color: number; size?: num
           "--size": `${size}px`,
           "--team": TEAM_COLORS[color],
           "--pic": `url(${file(`3d/portrait-${key}${hero ? "-hero" : ""}.webp`)})`,
-          "--cell": PORTRAIT_CELL[mood ?? "idle"] ?? 0,
+          "--cell": MOOD_CELL[mood ?? "idle"] ?? 0,
         }}
       />
     );

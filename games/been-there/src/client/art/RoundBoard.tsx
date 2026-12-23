@@ -5,17 +5,19 @@
 // instead. Labels, markers and tokens stay upright while it turns. A move (ui/Ride.tsx) drives the
 // table through `rig`: it turns it, moves a camera over it and leans it back.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BOARD, CITY_AT, GROUPS, type WorldId } from "../../engine";
 import { perSpace } from "../../room/beats";
-import { CharacterArt, type Mood } from "./characters";
+import { CHARACTERS, CharacterArt, type Mood } from "./characters";
+import { bringAll } from "./flat";
 import { CityGlyph, SpaceGlyph } from "./icons";
-import { RouteMap, type Flight } from "./RouteMap";
+import { RouteMap, type Flight, type Held } from "./RouteMap";
 import { MapLife } from "./MapLife";
-import { useSatMap } from "./SatMap";
 import { shapePath } from "./shapes";
 import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
 import { turnStep } from "./turn";
+import { Up, standOf, standTf } from "./up";
+import { file, served } from "../base";
 import { stage } from "../ui/stage3d";
 
 export interface SpaceMark {
@@ -112,14 +114,15 @@ export const xy = (deg: number, r: number): [number, number] => [r * Math.sin((d
 /** Where the tokens stand: just inside the ring of spaces. */
 export const TOKEN_R = RT;
 
-/** How big a token is drawn (board units per unit of its drawing): on a phone or a laptop (a little
- * bigger than on the flat board: the lean draws the ring a little smaller, its far side most), and on
- * the big screen, whose board is twice as wide. The drawing is 120 across and stands on (60, 70). */
-export const TOKEN_SCALE = { phone: 0.88, tv: 0.62 };
+/** How big a token is drawn (board units per unit of its drawing): on a phone or a laptop, and on the big
+ * screen, whose board is twice as wide. The drawing is 120 across and stands on (60, 70). */
+export const TOKEN_SCALE = { phone: 0.88, tv: 0.78 };
 const ART_X = 60;
 const ART_Y = 70;
 /** How wide the characters are drawn, of their 120. */
 const ART_W = 92;
+/** How big the 3D board's toys are beside these (world3d/main.ts): they stand on the same spots. */
+export const TOY_SCALE = { phone: 0.92, tv: 1.17 };
 
 export interface Slot {
   /** Degrees round the ring from the space's middle. */
@@ -130,21 +133,89 @@ export interface Slot {
   k: number;
 }
 
+/** How the teams on one space stand, by how many they are: how big (of one alone), and where each is, in
+ * widths of a toy that big: along the ring from the space's middle, and in from the ring. Two one behind the
+ * other, both in line with their space; more in two rows, as for a photograph. */
+const GROUP: { k: number; at: [number, number][] }[] = [
+  { k: 1, at: [[0, 0]] },
+  { k: 0.88, at: [[0, 0], [0, 1.25]] },
+  { k: 0.76, at: [[-0.47, 0], [0.47, 0.1], [0, 1.3]] },
+  { k: 0.72, at: [[-0.5, 0], [0.5, 0.1], [-0.5, 1.3], [0.5, 1.4]] },
+  { k: 0.68, at: [[-1, 0], [0, 0], [1, 0], [-0.5, 1.2], [0.5, 1.2]] },
+  { k: 0.66, at: [[-1.05, 0], [0, 0], [1.05, 0], [-1.05, 1.35], [0, 1.35], [1.05, 1.35]] },
+];
+
 /**
- * Where each of `n` tokens on one space stands: in pairs side by side, each pair further in toward the
- * middle of the board, and smaller the more there are, so every character stays whole and none hides
- * another (up to six: every team on one city).
+ * Where each of `n` tokens on one space stands, `scale` being how big they are (up to six: every team on one
+ * city, as every game begins). From wherever the table is seen each face shows (tests/slots.test.ts), and as
+ * few as it takes stray from their own space. The big screen's toys are big for its board: they shrink a
+ * little more.
  */
 export function slots(n: number, scale: number): Slot[] {
-  const k = n <= 1 ? 1 : n === 2 ? 0.92 : n <= 4 ? 0.85 : 0.76;
+  const group = GROUP[Math.max(1, Math.min(n, GROUP.length)) - 1];
+  const k = n <= 1 ? 1 : group.k * Math.sqrt(Math.min(1, TOY_SCALE.phone / scale));
   const w = ART_W * scale * k;
-  return Array.from({ length: n }, (_, i) => {
-    const row = Math.floor(i / 2);
-    const alone = n - row * 2 === 1;
-    const along = alone ? 0 : ((i % 2) - 0.5) * 1.04 * w;
-    const ring = RT - row * 0.84 * w;
-    return { fan: (along / ring) * (180 / Math.PI), ring, k };
+  return group.at.map(([along, inward]) => {
+    const ring = Math.max(ROOM.inner, RT - inward * w);
+    return { fan: ((along * w) / ring) * (180 / Math.PI), ring, k };
   });
+}
+
+/** How near two of them may stand (of a toy's width), and how far aside one steps for that (board units):
+ * along the ring no further than the edge of its own space, and inward as far as the islands' tray. */
+const ROOM = { near: 1.08, aside: 24, inner: 205 };
+
+export interface Spot extends Slot {
+  x: number;
+  y: number;
+}
+
+/**
+ * Where everybody stands: each on its own space (`slots`), and, where another team stands close by on the next
+ * one, a little aside from it, so that neither hides the other. Always the same for the same places.
+ */
+export function standing(list: readonly { seat: number; at: number }[], scale: number): Map<number, Spot> {
+  const bySpace = new Map<number, number[]>();
+  for (const t of list) bySpace.set(t.at, [...(bySpace.get(t.at) ?? []), t.seat]);
+  const all = [...bySpace].flatMap(([at, seats]) =>
+    slots(seats.length, scale).map((s, i) => {
+      const a = ((angleOf(at) + s.fan) * Math.PI) / 180;
+      return { seat: seats[i], at, k: s.k, a, home: { a, r: s.ring }, r: s.ring };
+    }),
+  );
+  const xyOf = (o: { a: number; r: number }): [number, number] => [o.r * Math.sin(o.a), -o.r * Math.cos(o.a)];
+  for (let round = 0; round < 40; round++) {
+    let moved = 0;
+    for (const [i, p] of all.entries())
+      for (const q of all.slice(i + 1)) {
+        const [px, py] = xyOf(p);
+        const [qx, qy] = xyOf(q);
+        const want = ROOM.near * ART_W * scale * ((p.k + q.k) / 2);
+        const d = Math.hypot(qx - px, qy - py) || 1;
+        if (d >= want) continue;
+        const by = (want - d) / 2;
+        moved += by;
+        // (each steps back along the line between them, and the second a little inward as well: of three in a
+        // row the middle one has nowhere else to go)
+        for (const [o, s, inward] of [[p, -1, 0.15], [q, 1, 0.45]] as const) {
+          const [x, y] = xyOf(o);
+          const nx = x + (s * by * (qx - px)) / d - by * inward * Math.sin(o.a);
+          const ny = y + (s * by * (qy - py)) / d + by * inward * Math.cos(o.a);
+          o.r = Math.max(ROOM.inner, Math.min(RT, Math.hypot(nx, ny)));
+          const turn = Math.atan2(nx, -ny) - o.home.a;
+          const most = ROOM.aside / RT;
+          o.a = o.home.a + Math.max(-most, Math.min(most, Math.atan2(Math.sin(turn), Math.cos(turn))));
+        }
+      }
+    if (moved < 0.5) break;
+  }
+  return new Map(
+    all.map((o) => {
+      const [x, y] = xyOf(o);
+      const fan = ((((o.a * 180) / Math.PI - angleOf(o.at)) % 360) + 540) % 360 - 180;
+      return [o.seat, { x, y, fan, ring: o.r, k: o.k }];
+    }),
+  );
 }
 
 function wedge(at: number, ro = RO) {
@@ -867,28 +938,6 @@ const TURN_ACCEL = 300;
 const FADE_PAST = 60;
 const FADE_MS = 500;
 
-/** How much taller what stands on a board leaning back `lean` degrees is drawn, so it shows its own
- * height: the lean shortens everything on the board by its cosine. */
-export const standOf = (lean: number) => (lean > 0.05 ? 1 / Math.cos((lean * Math.PI) / 180) : 1);
-const standTf = (k: number) => (k > 1.0005 ? ` scale(1 ${k.toFixed(4)})` : "");
-
-/** Something that stays upright while the table turns; `stand` (its height, `standOf`): something that
- * stands up off the board (a token, a building, a sign) rather than printed on it. */
-function Up({ x, y, rot, children, extra, stand }: { x: number; y: number; rot: number; children: ComponentChildren; extra?: Record<string, string | number>; stand?: number }) {
-  return (
-    <g
-      data-up=""
-      data-x={x.toFixed(1)}
-      data-y={y.toFixed(1)}
-      data-stand={stand ? "" : undefined}
-      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-rot})${stand ? standTf(stand) : ""}`}
-      {...extra}
-    >
-      {children}
-    </g>
-  );
-}
-
 export function RoundBoard({
   marks,
   tokens,
@@ -905,7 +954,9 @@ export function RoundBoard({
   walks,
   turn,
   tokenScale = TOKEN_SCALE.phone,
-  sat,
+  toyScale = tokenScale,
+  pictures = true,
+  ahead,
   fx,
   worldFx,
   worldMark,
@@ -926,8 +977,10 @@ export function RoundBoard({
   active?: number;
   /** The seat whose turn it is: its token hops (not the others sharing its space). */
   turn?: number;
-  /** How big the tokens are (TOKEN_SCALE). */
+  /** How big the tokens are (TOKEN_SCALE), and what stands where they do: the 3D board's toys, if it's on
+   * its way or up (TOY_SCALE). */
   tokenScale?: number;
+  toyScale?: number;
   flight?: Flight | null;
   onPick?: (at: number) => void;
   reduced?: boolean;
@@ -945,9 +998,12 @@ export function RoundBoard({
    * they move in step with the thrower's ride; and where the walk ends when the token was sent on from
    * there (`via`: to Immigration), to fly straight on from there once it's walked it. */
   walks?: Record<number, { start: number; per: number; via?: number }>;
-  /** The real world in the middle (art/SatMap.ts), under the board: on a phone or a laptop, and on the big
-   * screen when its globe can't be shown. */
-  sat?: boolean;
+  /** Its pictures: the islands in the middle, the toys on their spaces. Not while nobody sees it (the 3D
+   * board on its way, behind a curtain): nothing is fetched for it then. */
+  pictures?: boolean;
+  /** This board is the one that stays (no 3D one is on its way): what may still come up in the game is
+   * brought in ahead. */
+  ahead?: boolean;
   /** Stamps for a moment on a space (`BoardFx`). */
   fx?: BoardFx[];
   /** A world event as it comes (`WorldFx`; not with reduced motion), and the city one in force has struck (`WorldMark`). */
@@ -975,11 +1031,19 @@ export function RoundBoard({
   visited?: string[];
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const satRef = useRef<HTMLCanvasElement>(null);
+  // (the islands, a picture under the board, a layer of its own: turning it doesn't draw it again)
+  const mapRef = useRef<HTMLImageElement>(null);
+  const [mapOn, setMapOn] = useState(false);
+  const map = served && pictures;
+  // (once the islands are in: the faces the toys may pull and the landmarks that may go up)
+  const cast = ahead && map && mapOn ? [...new Set(tokens.map((tk) => CHARACTERS[tk.kind % CHARACTERS.length].key))].sort().join() : "";
+  useEffect(() => {
+    if (!cast) return;
+    const soon = setTimeout(() => void bringAll(cast.split(",")), 1500);
+    return () => clearTimeout(soon);
+  }, [cast]);
   const ridingRef = useRef(false);
   ridingRef.current = riding !== undefined && riding !== null;
-  // (painted once its pictures are in, never while a move plays: the board draws the map until then)
-  const satOn = useSatMap(satRef, !!sat, () => ridingRef.current);
   // (life on the map, turning with it: MapLife)
   const lifeRef = useRef<HTMLDivElement>(null);
   const cam = useRef<SVGGElement>(null);
@@ -999,8 +1063,8 @@ export function RoundBoard({
     if (!g) return;
     g.setAttribute("transform", `rotate(${r.toFixed(2)})`);
     if (stage.print && stage.print.svg === svgRef.current) stage.print.drawn = r;
-    // (the world under the board turns with the table, and the life on it)
-    if (satRef.current) satRef.current.style.transform = `rotate(${r.toFixed(2)}deg)`;
+    // (the islands under the board turn with the table, and the life on them)
+    if (mapRef.current) mapRef.current.style.transform = `rotate(${r.toFixed(2)}deg)`;
     if (lifeRef.current) lifeRef.current.style.transform = `rotate(${r.toFixed(2)}deg)`;
     upright(r, near);
   };
@@ -1097,7 +1161,7 @@ export function RoundBoard({
         }
         const o = p < 1 ? Math.abs(2 * p - 1).toFixed(3) : "";
         if (svg) svg.style.opacity = o;
-        if (satRef.current) satRef.current.style.opacity = o;
+        if (mapRef.current) mapRef.current.style.opacity = o;
         if (lifeRef.current) lifeRef.current.style.opacity = o;
         if (p < 1) raf = requestAnimationFrame(step);
       };
@@ -1105,7 +1169,7 @@ export function RoundBoard({
       return () => {
         cancelAnimationFrame(raf);
         if (svg) svg.style.opacity = "";
-        if (satRef.current) satRef.current.style.opacity = "";
+        if (mapRef.current) mapRef.current.style.opacity = "";
         if (lifeRef.current) lifeRef.current.style.opacity = "";
         if (!turned) apply(start + delta);
       };
@@ -1135,7 +1199,15 @@ export function RoundBoard({
   const straightRef = useRef(straight);
   straightRef.current = straight;
   const posKey = tokens.map((t) => `${t.seat}:${t.at}`).join(",");
+  const spots = standing(tokens, toyScale);
+  const stood = useRef(spots);
   useLayoutEffect(() => {
+    // (where each stood that now goes: a move picks it up there, ui/Ride.tsx)
+    for (const tk of tokens) {
+      const was = stood.current.get(tk.seat);
+      if (was && shown.current.get(tk.seat) !== tk.at) stage.stood.set(tk.seat, { x: was.x, y: was.y });
+    }
+    stood.current = spots;
     const g = ref.current;
     const moves: { seat: number; from: number; delta: number; el: SVGGElement; fan: number; ring: number; start: number; per: number; pressed: number; straight: boolean }[] = [];
     for (const tk of tokens) {
@@ -1374,15 +1446,21 @@ export function RoundBoard({
   const r = rot.current;
   const label = labelTurn.current;
   const stand = standOf(lean);
-  const bySpace = new Map<number, TokenMark[]>();
-  for (const t of tokens) bySpace.set(t.at, [...(bySpace.get(t.at) ?? []), t]);
+  const held: Record<string, Held> = {};
+  marks.forEach((m, at) => {
+    const city = m?.owner && CITY_AT[at];
+    if (city) held[city.id] = { color: m!.owner!.color, down: !!m!.mortgaged };
+  });
+  // (how near the viewer a spot of the board is, the table where it comes to rest)
+  const lies = focusAt - angleOf(focus);
+  const nearness = ({ x, y }: Spot) => x * Math.sin((lies * Math.PI) / 180) + y * Math.cos((lies * Math.PI) / 180);
 
   return (
     <>
-    {/* (the satellite map, under the board: it shows through the middle once it's painted) */}
-    {sat && <canvas ref={satRef} class={`satmap${satOn ? " on" : ""}`} width={1} height={1} style={{ transform: `rotate(${r.toFixed(2)}deg)` }} aria-hidden="true" />}
-    {/* (planes between the cities been to, and lit windows: over the real world, under the board) */}
-    {sat && satOn && (
+    {/* (the islands, under the board: they show through its middle once they're in) */}
+    {map && <img ref={mapRef} class={`islesmap${mapOn ? " on" : ""}`} src={file("flat/isles.webp")} onLoad={() => setMapOn(true)} style={{ transform: `rotate(${r.toFixed(2)}deg)` }} alt="" aria-hidden="true" />}
+    {/* (planes between the cities been to, and lit windows: over the islands, under the board) */}
+    {map && mapOn && (
       <MapLife
         layer={lifeRef}
         visited={visited ?? []}
@@ -1394,7 +1472,7 @@ export function RoundBoard({
     )}
     <svg
       ref={svgRef}
-      class={`${cls ?? "roundboard"}${riding !== undefined && riding !== null ? " riding" : ""}${satOn ? " sat-on" : ""}`}
+      class={`${cls ?? "roundboard"}${riding !== undefined && riding !== null ? " riding" : ""}${map && mapOn ? " map-on" : ""}`}
       viewBox="-500 -500 1000 1000"
       overflow="visible"
       role="img"
@@ -1407,10 +1485,10 @@ export function RoundBoard({
       <path class="board-shadow" d={ring(RO + 24, RO - 40)} transform={`translate(0 ${lean ? 26 : 14})`} fill="url(#rb-shadow)" fill-rule="evenodd" aria-hidden="true" />
       <path class="board-edge" d={ring(RO + 8, RMAP - 2)} transform={`translate(0 ${lean ? EDGE.lean : EDGE.flat})`} fill="url(#rb-edge)" fill-rule="evenodd" aria-hidden="true" />
       <circle class="rim" r={RO + 8} fill="var(--board-rim)" />
-      {/* (round the big screen's globe, which stands where the flat map is: styles.css .globe-on) */}
+      {/* (the same as a ring, its middle open to the islands under the board, once they're in) */}
       <path class="rim-ring" d={`M${-RO - 8} 0a${RO + 8} ${RO + 8} 0 1 0 ${2 * (RO + 8)} 0a${RO + 8} ${RO + 8} 0 1 0 ${-2 * (RO + 8)} 0M${-RMAP + 2} 0a${RMAP - 2} ${RMAP - 2} 0 1 0 ${2 * (RMAP - 2)} 0a${RMAP - 2} ${RMAP - 2} 0 1 0 ${-2 * (RMAP - 2)} 0Z`} fill="var(--board-rim)" fill-rule="evenodd" />
       <g ref={ref} transform={`rotate(${r})`}>
-        <RouteMap r={RMAP} flight={flight} reduced={reduced} turned={() => rot.current} />
+        <RouteMap r={RMAP} flight={flight} held={held} reduced={reduced} turned={() => rot.current} rot={r} lies={lies} stand={stand} pictures={pictures} />
         {BOARD.map((sp, at) => {
           const city = CITY_AT[at];
           const group = city ? GROUPS.find((g) => g.id === city.group)! : null;
@@ -1542,43 +1620,39 @@ export function RoundBoard({
             </g>
           ))}
         {/* (one list, keyed by seat: a token that moves to another space keeps its drawing, which walks) */}
-        {[...bySpace.entries()].flatMap(([at, list]) => {
-          const place = slots(list.length, tokenScale);
-          return (
-            list
-              .map((tk, i) => ({ tk, slot: place[i] }))
-              // (the rows further in first: the pair on the ring stands in front of them)
-              .sort((a, b) => a.slot.ring - b.slot.ring)
-              .map(({ tk, slot }) => {
-                const s = tokenScale * slot.k;
-                const [x, y] = xy(angleOf(at) + slot.fan, slot.ring);
-                const now = (turn === undefined ? at === active : tk.seat === turn) && tk.mood !== "sad";
-                return (
-                  <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
-                    <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
-                      <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
-                      <g class="hop">
-                        <g transform={`translate(${(-ART_X * s).toFixed(1)} ${(-ART_Y * s).toFixed(1)}) scale(${s.toFixed(3)})`}>
-                          {/* A new mood plays its reaction once (a new animation name restarts it): a jump for
-                              good news, a shake for a bill… */}
-                          <g class={`react r-${tk.mood ?? "idle"}`}>
-                            <CharacterArt kind={tk.kind} mood={tk.mood} />
-                          </g>
-                        </g>
-                        {/* Sharing a space: the team's letter at its shoulder, as on the cities it owns. */}
-                        {list.length > 1 && tk.badge && (
-                          <g class="tk-badge" transform={`translate(${(40 * s).toFixed(1)} ${(-46 * s).toFixed(1)})`}>
-                            <circle r="15" fill={tk.badge.color} stroke="var(--board-paper)" stroke-width="2.5" />
-                            <path class="owner" d={OWNER_PATH[tk.badge.letter]} transform="scale(0.88)" />
-                          </g>
-                        )}
+        {tokens
+          .map((tk) => ({ tk, slot: spots.get(tk.seat)! }))
+          // (the nearer to the viewer, the further in front)
+          .sort((a, b) => nearness(a.slot) - nearness(b.slot))
+          .map(({ tk, slot }) => {
+            const { x, y } = slot;
+            const s = tokenScale * slot.k;
+            const now = (turn === undefined ? tk.at === active : tk.seat === turn) && tk.mood !== "sad";
+            const shared = tokens.some((o) => o.at === tk.at && o.seat !== tk.seat);
+            return (
+              <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
+                <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
+                  <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
+                  <g class="hop">
+                    <g transform={`translate(${(-ART_X * s).toFixed(1)} ${(-ART_Y * s).toFixed(1)}) scale(${s.toFixed(3)})`}>
+                      {/* A new mood plays its reaction once (a new animation name restarts it): a jump for
+                          good news, a shake for a bill… */}
+                      <g class={`react r-${tk.mood ?? "idle"}`}>
+                        <CharacterArt kind={tk.kind} mood={tk.mood} />
                       </g>
                     </g>
-                  </Up>
-                );
-              })
-          );
-        })}
+                    {/* Sharing a space: the team's letter at its shoulder, as on the cities it owns. */}
+                    {shared && tk.badge && (
+                      <g class="tk-badge" transform={`translate(${(40 * s).toFixed(1)} ${(-46 * s).toFixed(1)})`}>
+                        <circle r="15" fill={tk.badge.color} stroke="var(--board-paper)" stroke-width="2.5" />
+                        <path class="owner" d={OWNER_PATH[tk.badge.letter]} transform="scale(0.88)" />
+                      </g>
+                    )}
+                  </g>
+                </g>
+              </Up>
+            );
+          })}
         {/* (a team gone broke: its token tips over where it stood, and fades) */}
         {!reduced &&
           fallen?.map((f) => {

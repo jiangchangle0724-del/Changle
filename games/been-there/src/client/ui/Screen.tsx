@@ -8,7 +8,7 @@ import { money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWakeLock } from "../wake";
-import { Board, latestFlight, moodOf, reducedMotion } from "./Board";
+import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
 import { PlacePic } from "./AskParts";
 import { Departures } from "./Departures";
@@ -212,7 +212,7 @@ function TvGame({ v }: { v: RoomView }) {
     return (
       <main class="screen over big finale">
         <div class="tv-board" key="board">
-          <Board v={v} big globe finale={g.s.winner ?? 0} />
+          <Board v={v} big finale={g.s.winner ?? 0} />
         </div>
         {/* (the teams' place along the top, kept: the table stays the size it was) */}
         <div class="tv-top" data-hud="top" aria-hidden="true" />
@@ -226,7 +226,6 @@ function TvGame({ v }: { v: RoomView }) {
         <Board
           v={v}
           big
-          globe
           center={TvCenter({ v, card: onTable ? null : card, idle })}
           over={
             <>
@@ -372,8 +371,9 @@ function useScreenSounds(v: RoomView, move: RidePlan | null) {
       if (wait > 30) timers.current.push(window.setTimeout(play, wait));
       else play();
     };
-    const flight = latestFlight(v);
-    if (flight && fresh.some((f) => f.id === flight.key)) at(rideEnd(move), sfx.flight);
+    // (the plane, as it takes off for its island: a moment after the stamp)
+    const flight = flightToFly(v);
+    if (flight && fresh.some((f) => f.id === flight.key)) at(serverNow() + (flight.at ?? 0) - performance.now(), sfx.flight);
     if (fresh.some((f) => f.t === "game" && f.e.t === "news" && f.e.on)) sfx.news();
     if (fresh.some((f) => f.t === "game" && f.e.t === "turn")) sfx.turn();
     if (fresh.some((f) => f.t === "party" || f.t === "timeup")) sfx.alert();
