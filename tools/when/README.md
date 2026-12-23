@@ -52,6 +52,20 @@ sends it with each request in `x-when-key`. The server keeps only the key's SHA-
   another phone", or with the 6-digit admin code there. Five wrong codes in a row and that gathering
   takes none for an hour; one network may try 20 a day across all gatherings, and make 30 a day.
 
+### A phone that has lost what it kept
+
+Safari clears whatever a page's own scripts have kept after seven days of use without a visit
+([webkit.org/tracking-prevention](https://webkit.org/tracking-prevention/)), and a gathering is often
+further off than that: its host would come back a stranger to it, and so would everyone who answered.
+A cookie a server set is left alone. So a phone the gathering knows is given its key back as one
+(`src/server/phone.ts`): out of reach of any script on the page, sent to that gathering's page and API and
+nowhere else, good until the gathering is deleted. Nobody gets one for only looking.
+
+- The page a browser opens then says what that phone is to the gathering (`Given`, its row and whether it
+  is the host's), so it is right from the first frame. The phone's own memory goes first where it has any.
+- Its next request comes with a key the gathering has never seen, and gets the old one back
+  (`Snapshot`, `key`), which the phone keeps again and uses from then on.
+
 ### Another phone, the same row (换手机也能改)
 
 Someone who filled in on one phone, or in WeChat, carries on with the same row on another phone or in

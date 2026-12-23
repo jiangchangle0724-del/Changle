@@ -105,11 +105,12 @@ export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
   cv.height = H;
   const c = cv.getContext("2d")!;
   const heavy = (px: number) => `900 ${px}px ${body}`;
-  // (the phones' Chinese face stops at semibold: an outline in the same color makes up the weight)
+  // (Apple's Chinese face stops at semibold: a thin outline in the same color makes up the weight, as in show.css)
+  const apple = typeof CSS !== "undefined" && CSS.supports("font", "-apple-system-body");
   const say = (text: string, x: number, y: number, px: number) => {
     c.fillText(text, x, y);
-    if (!HAN.test(text)) return;
-    c.lineWidth = px * 0.026;
+    if (!apple || !HAN.test(text)) return;
+    c.lineWidth = px * 0.014;
     c.lineJoin = "round";
     c.strokeStyle = c.fillStyle;
     c.strokeText(text, x, y);

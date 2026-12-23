@@ -13,7 +13,7 @@
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
  * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px], ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
+ * ["scroll", px], ["gaps", ms] (when the page stood still from here on), ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
  * report), ["tilt", [from, to], ms, face] (the phone rolled over to its right by so many degrees, its screen
  * `face` degrees from lying on its back, 75 if not said: made-up sensors, allowed at once). `drive`: a script of
  * the game's own instead (ios_look/), for one that takes more than that.
@@ -61,7 +61,7 @@ function punch(phase, tally = [], last = false) {
   const four = people(4);
   const ask = (zh, en, by, answers, counts) => ({ prompt: { zh, en }, authors: by.map((i) => `p${i}`), answers, counts });
   const first = [
-    ask("老板凌晨两点发来的消息", "A message from your boss at 2 a.m.", [0, 1], ["在吗", "我也想辞职"], [0, 2]),
+    ask("老板说「我们是一家人」，你回", "\"We're a family here,\" says the boss. You say", [0, 1], ["收到", "那遗产怎么分"], [0, 2]),
     ask("老王的衣柜里藏着什么", "What 老王 keeps hidden in the closet", [1, 3], ["另一个老王", "我丢的那把伞"], [1, 1]),
     ask("史上最敷衍的拜年短信", "The laziest New Year's text ever sent", [3, 2], ["同上", "收到请回复"], [2, 0]),
     ask("给月亮写一句差评", "A one-star review of the moon", [2, 0], ["晚上太亮，白天又不来", "图片仅供参考"], [1, 1]),
@@ -339,8 +339,8 @@ const scenes = [
     path: "/wish",
     players: 0,
     wishes: true,
-    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
-    seconds: 29,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["fps", "out"], ["wait", 1400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["gaps", 4600], ["click", ".write-send button"], ["wait", 4800], ["click", ".wish-after-close"], ["wait", 1500], ["report"]],
+    seconds: 30,
     film: true,
   },
   // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
@@ -442,6 +442,32 @@ const driver = async () => {
     }
     if (what === "until") {
       if (!(await find(a))) return;
+      continue;
+    }
+    // from here on, for so long and while the rest goes on: when no frame came for a tenth of a second or more, when no
+    // timer did (then the page itself was busy, not only its drawing), and when it stepped back in the history
+    if (what === "gaps") {
+      const t0 = performance.now();
+      const at = () => Math.round(performance.now() - t0);
+      const said = [];
+      for (const how of ["back", "go"]) {
+        const real = history[how].bind(history);
+        history[how] = (...n) => (said.push(`${how}() ${at()}`), real(...n));
+      }
+      addEventListener("popstate", () => said.push(`popstate ${at()}`));
+      const watch = (name, again) => {
+        let last = at();
+        const look = () => {
+          const now = at();
+          if (now - last > 100) said.push(`${name} ${last}-${now}`);
+          last = now;
+          if (now < a) again(look);
+        };
+        again(look);
+      };
+      watch("no frame", requestAnimationFrame);
+      watch("no timer", (f) => setTimeout(f, 10));
+      setTimeout(() => notes.push(`gaps (ms): ${said.join(", ") || "none"}`), a + 50);
       continue;
     }
     if (what === "camera") {

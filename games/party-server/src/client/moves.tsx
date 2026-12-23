@@ -9,6 +9,7 @@ import { SONGS, songById, songMoves } from "../shared/songs";
 import { themeOf } from "../shared/themes";
 import { songOfMove } from "./coach/style";
 import { el, getLang, pageClock, setLang, tr } from "./common";
+import { Hall } from "./hall";
 import { cover } from "./phone/pictures";
 import type { Show } from "./stage/show";
 import { loadStage } from "./stage/load";
@@ -66,7 +67,8 @@ function Room() {
   return (
     <div class="room" style={{ "--a": t.a, "--b": t.b, "--n": t.neon, "--c": t.a } as JSX.CSSProperties}>
       <header class="top">
-        <h1 class="brand">{tr("练动作", "Learn the moves")}</h1>
+        <Hall />
+        <h1 class="brand">{tr("练动作", "Practice")}</h1>
         <a class="chip" href="/party">{tr("一起跳", "Dance Along")}</a>
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>

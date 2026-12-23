@@ -1,4 +1,4 @@
-import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../../../data/punchline";
+import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, withName } from "../../../data/punchline";
 import type { T } from "../../../i18n";
 import type { PenaltyKind, PunchMatch, PunchView } from "../../protocol";
 import {
@@ -199,11 +199,15 @@ function startRound(s: S, api: Api) {
     const n = writers.length;
     // about one prompt in three is about somebody at the table who isn't writing it
     const about = new Set(named ? api.shuffle(range(n)).slice(0, namedOf(n)) : []);
-    const prompt = () => (packs.length ? dealFitting(s, "deck", PUNCH_PROMPTS.length, (c) => packs.includes(PUNCH_PROMPTS[c].in), api) : deal(s, "deck", PUNCH_PROMPTS.length, 1, api)[0]);
+    const from = (picked: readonly string[]) => dealFitting(s, "deck", PUNCH_PROMPTS.length, (c) => picked.includes(PUNCH_PROMPTS[c].in), api);
+    // (at Christmas, or over the Lunar New Year, one of the round's is about that, while there are any left)
+    const season = packs.length ? null : seasonPack(api.now);
+    const festive = season && s.deck?.some((c) => PUNCH_PROMPTS[c]?.in === season) ? api.shuffle(range(n).filter((k) => !about.has(k)))[0] : -1;
+    const prompt = (k: number) => (packs.length ? from(packs) : k === festive ? from([season!]) : deal(s, "deck", PUNCH_PROMPTS.length, 1, api)[0]);
     s.matches = range(n).map((k) => {
       const pair = [writers[k], writers[(k + 1) % n]];
       const who = about.has(k) ? subject(s, pair, api) : "";
-      const { zh, en } = who ? withName(PUNCH_NAMED[deal(s, "namedDeck", PUNCH_NAMED.length, 1, api)[0]], who) : PUNCH_PROMPTS[prompt()];
+      const { zh, en } = who ? withName(PUNCH_NAMED[deal(s, "namedDeck", PUNCH_NAMED.length, 1, api)[0]], who) : PUNCH_PROMPTS[prompt(k)];
       return blankMatch({ zh, en }, pair, api);
     });
     setPhase(s, "write", say ? SAY_TITLE_MS : WRITE_MS, "write", api);

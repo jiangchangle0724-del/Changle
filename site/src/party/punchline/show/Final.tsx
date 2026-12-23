@@ -10,6 +10,7 @@ import { FINAL_BEATS, finalSortAt, presentBeats, readMs } from "../../../shared/
 import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
 import { fit, roomy, TRY, type Box } from "./fit";
+import { plain } from "./words";
 import { lower, raise } from "./hands";
 import { Bubble, Glove, joined, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
@@ -144,7 +145,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       ask.style.width = "auto";
       ask.style.whiteSpace = "";
       ask.style.maxWidth = `${tv ? 1080 : w - 64}px`;
-      const main = ask.textContent ?? "";
+      const main = plain(ask.textContent ?? "");
       ask.style.fontSize = `${tv ? (main.length > 40 ? 40 : 54) : desk ? 34 : wide ? 20 : main.length > 34 ? 17 : 21}px`;
     }
     const bubbleTop = tv ? 22 : box.top + (wide ? 0 : 2);

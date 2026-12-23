@@ -8,7 +8,7 @@ import type { PunchView } from "../../../shared/protocol";
 import { SAY_TITLE_MS } from "../../../shared/punchline";
 import { cue, useCountdown, usePhaseTimeline } from "./clock";
 import { hemOf, type Box } from "./fit";
-import { pic, type Lang, type StageProps, type Tx } from "./pieces";
+import { Line, pic, type Lang, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
 /** How long the round's name has the stage to itself (seconds). The first one says how it goes, and comes up behind the table's own curtain (online/table/Serve.tsx): it stays a little longer. */
@@ -190,7 +190,7 @@ export function Host({ lang, at, now }: { lang: Lang; at: number; now: () => num
   return (
     <div className="pn-tip" ref={ref}>
       <img src={art("mascot", n % 2 ? "wave" : "wow")} alt="" draggable={false} />
-      <p>{lang === "zh" ? tip.zh : tip.en}</p>
+      <Line as="p" text={lang === "zh" ? tip.zh : tip.en} />
     </div>
   );
 }

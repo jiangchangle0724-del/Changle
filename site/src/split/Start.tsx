@@ -5,7 +5,7 @@
  * have shared ledgers with are a tap away (familiar.ts), and anyone can come in by the link later and
  * say their own name. The currency is the one most ledgers settle in until it is changed.
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronRight, Import } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
@@ -26,6 +26,7 @@ import { currencyName } from "./format";
 import { justStarted, pickFriends } from "./invites";
 import { enterGoesTo } from "./keys";
 import { Known } from "./Known";
+import { MoveIn } from "./MoveIn";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { keepInSight, useKeyboardUp } from "./parts";
 import { markOf, TONES } from "./people";
@@ -42,10 +43,19 @@ import type { World } from "./worlds";
 /** A friend's face in the chips of the others: the size of a small chip's face (src/ui/RosterChip.css, .ui-roster-sm). */
 const FACE = 32;
 
-/** Starting one, from the list or from the example: the button's press, and the sheet it opens. Nobody needs to be signed in. */
+/** Starting one, from the list or from the example: the button's press, and the sheet it opens (a group on Splitwise moves in from there, with a sheet of its own). Nobody needs to be signed in. */
 export function useStartLedger(lang: Lang) {
-  const [starting, setStarting] = useState(false);
-  return { start: () => setStarting(true), sheet: <StartLedger open={starting} onClose={() => setStarting(false)} lang={lang} /> };
+  const [sheet, setSheet] = useState<"start" | "move" | null>(null);
+  const close = () => setSheet(null);
+  return {
+    start: () => setSheet("start"),
+    sheet: (
+      <>
+        <StartLedger open={sheet === "start"} onClose={close} onMoveIn={() => setSheet("move")} lang={lang} />
+        <MoveIn open={sheet === "move"} onClose={close} lang={lang} />
+      </>
+    ),
+  };
 }
 
 /** One of the others in a ledger being started: a name typed, or a friend on changle.ca picked (by their name there). */
@@ -56,7 +66,7 @@ type Other = { name: string; friend?: Person };
  * friends on changle.ca picked, who get an invitation as it starts), and the currency it settles in.
  * Once started, the ledger comes up with its invitation open, for everyone else.
  */
-function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => void; lang: Lang }) {
+function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose: () => void; onMoveIn: () => void; lang: Lang }) {
   const { me: user } = useAccount();
   const [name, setName] = useState("");
   /** the world picked, whatever the name says; none: the one the name asks for */
@@ -254,6 +264,12 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
             </div>
           )}
         </div>
+        {/* (a group that has been on Splitwise until now: it needn't start from nothing) */}
+        <button type="button" className="split-field split-menu-row" onClick={onMoveIn}>
+          <Import aria-hidden="true" />
+          <strong>{say(lang, "moveIn")}</strong>
+          <ChevronRight aria-hidden="true" />
+        </button>
       </div>
     </Sheet>
   );

@@ -103,12 +103,26 @@ instead, `site/src/party/dj/`.)
   whose song, what the coach does, the beat, the players, how much of each side the words take) it
   puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
   the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
-  camera. `dancer.ts` is a body: one model for the coach and all sixteen players
-  (`assets/dancer/dancer.gz`, 0.45 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
-  it), faces drawn on the head, clothes and hats per song (`dress.ts`, `print.ts`), arms and legs
-  reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
-  the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
-  photographs the coach's own poses for the card of moves.
+  camera. The coach is one of two teachers, 小乐 and 小常, whoever the song suits (`outfits.ts`: which
+  suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.3 to 0.45
+  MB, made by `art/coach/`; `suit.ts` reads it), fetched when a song wants it and kept while the next
+  few play (`wardrobe.ts`). `teacher.ts` is what they're made of (skin, hair that shines along its
+  locks, cloth, satin, denim, knit, metal; `face.ts` draws the face), `body.ts` the skeleton that takes
+  a pose, `fingers.ts` and `hands.ts` the hands, `solve.ts` what keeps hands, arms and legs out of
+  each other, the head and the body (below). The glowing hand is the one to follow. The players are
+  one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
+  `art/` in Blender; `pack.ts` reads it), their arms kept out of their big heads by the same solver.
+  `troupe.ts` is the players: each one's 团子 in their colour, moving as hard as their phone does.
+  `stickers.ts` photographs the coach's own poses for the card of moves.
+- **Nothing goes through anything** (`solve.ts`): a move says where the wrists and feet should be; every
+  frame the arms look for the nearest way to do it with the elbow turned aside, then the hand moved
+  out, then the wrist bent along what it touches, against capsules of the trunk, the head (and its
+  hat), the legs, a skirt and the other arm; palms that clap meet skin to skin, a hand laid on a hip
+  lies on it, crossed feet go one in front of the other. It starts afresh from the pose each time, so
+  the same moment always looks the same. `tests/touch.test.ts` dances every move of every song in
+  that song's own clothes, an eighth of a beat at a time: nothing more than 2 cm into anything, no
+  arm that jumps, and the clap's palms together. A new move that fails it says where: give crossed
+  hands different depths, or say which way the fingers point (`hand()`, `clapAt()` in `coach/kit.ts`).
   It starts without holding the page up (`Show.warm`): every shader it will ever want, a firework's and
   the lanterns' too, is started on before the first picture and waited for while the page goes on
   (`World.prime`; `scripts/shaders-check.cjs` checks that none is made later), and the light everything
@@ -204,8 +218,8 @@ instead, `site/src/party/dj/`.)
   beats of the floor's streak, a boom with the fireworks, a fanfare for the results.
 - **How the coach moves** (`src/client/coach/`): each move of the library is a loop of key frames on
   the beat (`moves.ts`: hands and feet as positions, the way a teacher says it; `pose.ts`: the pose,
-  blending, the bounce on every beat; `style.ts`: faces and clothes per song), read by the
-  stage's dancer and by the camera mode's judge (`sizes.ts`). It's everyone's mirror:
+  blending, the bounce on every beat; `style.ts`: faces and how big, per song), read by the
+  stage's teachers and by the camera mode's judge (`sizes.ts`). It's everyone's mirror:
   what it does on the screen's left, the players do on their left. (`crowd.ts` draws the
   flat fallback's small dancers and the move card's figures there; `rig.ts`, `stage.ts`, `lights.ts`
   and `replay.ts` are the coach of before 2026-12-22, no longer built into any page.)
@@ -311,8 +325,8 @@ instead, `site/src/party/dj/`.)
 - **The stars each song has had** on this phone are on its cover, kept in its own storage and nowhere
   else (`phone/best.ts`); the results say 新纪录 when they beat it, and one phone by itself counts them
   all at the top.
-- **The pictures** are the stage's own dancer, photographed: `node scripts/covers.cjs [ids…]` (software
-  3D in Chromium, a few minutes) draws `assets/covers/<song>.webp` and the 16 players' portraits,
+- **The pictures** are the stage's own dancers, photographed: `node scripts/covers.cjs [ids…]` (software
+  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 16 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
   give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
 - **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later
@@ -425,10 +439,19 @@ visit). On anything but a Mac the same scenes play in Playwright's WebKit (`npx 
 webkit`), Safari's engine without the iPhone around it: two minutes, where the queue for GitHub's Macs can
 be an hour.
 
-The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
-Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into
-`assets/dancer/dancer.gz` in about 6 minutes; run it only after changing something in `art/`, then
-redraw the pictures (`node scripts/covers.cjs`).
+Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pillow scikit-image numba`).
+
+* **The teachers** (`art/coach/`): shapes written as distances (`figure.py` the two of them, `hand.py`,
+  `hair.py` lock by lock, `clothes.py`, `hats.py`, `shoes.py`), turned into a mesh, simplified
+  (`thin.mjs`: `npm install --no-save meshoptimizer` here first), settled back on the shape, given their light in
+  the folds, hung on 64 bones (`rig.py`) and packed (`suit.py`). `art/coach/all.sh [suits…]` makes
+  them, two at a time, about half a minute each (`PYTHON=` for the Python to use); `build.py` lists
+  who wears what. A new song: a suit there is, in other colours, in `src/client/stage/outfits.ts`, or
+  a new one in `build.py`.
+* **The players** (`art/*.py`, Blender): `python art/pack.py` models, rigs, dresses and packs them all
+  into `assets/dancer/dancer.gz` in about 6 minutes.
+
+After either, `npm test`, then redraw the pictures (`node scripts/covers.cjs`, `node scripts/share.cjs`).
 
 ## Live
 
