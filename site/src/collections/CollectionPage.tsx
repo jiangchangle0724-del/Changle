@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { COLLECTIONS } from "../games/collections";
+import { kindFor } from "../games/menu";
 import { isNewGame } from "../games/registry";
 import { setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
@@ -41,7 +42,7 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
             name={game.name}
             lang={lang}
             art={game.id}
-            category={game.category}
+            category={kindFor(game, id === "family")}
             players={{ min: game.minPlayers, max: game.maxPlayers }}
             minutes={game.minutes}
             drinking={game.drinking && !isCustom && id !== "family"}

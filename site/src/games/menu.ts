@@ -3,6 +3,9 @@ import { GAME_BY_ID, GAMES, type GameId, type GameMeta } from "./registry";
 /** Every game there is a dish for: with the family at the table, none that is for drinking (one with an edition for the family isn't, then). */
 export const onTheTable = (family: boolean) => GAMES.filter((g) => g.ready && !g.hidden && (!family || g.category !== "drink" || g.family));
 
+/** What kind its tile says it is: with the family nothing is for drinking, and an edition for them goes with the games for the head. */
+export const kindFor = (g: GameMeta, family: boolean): GameMeta["category"] => (family && g.category === "drink" ? "brain" : g.category);
+
 /** playable on one phone by this many people */
 export const fits = (g: GameMeta, n: number) => n >= (g.solo?.min ?? g.minPlayers) && n <= g.maxPlayers;
 
