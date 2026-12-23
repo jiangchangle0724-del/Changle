@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, billText, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
@@ -16,6 +16,7 @@ import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
 import { TABLE_R, VIEW } from "../seats";
 import { passed, track } from "../track";
+import { canLeave, saidOf, useBill } from "./Bill";
 import { AnswerSeg, CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
 import { still, Toast, TopBar, useLang, useMedia } from "./common";
 import { AllTimes, Everyone } from "./Everyone";
@@ -38,10 +39,11 @@ type Open =
   | { kind: "slot"; slot: SlotKey }
   | { kind: "time"; slot: SlotKey }
   | { kind: "person"; id: string }
-  | { kind: "come"; start?: number }
+  | { kind: "come"; start?: number; bill?: boolean }
   | { kind: "moveAsk"; key: string; here: string; there: string }
-  | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" }
-  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
+  | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" | "bill" }
+  | { kind: "qr"; link: string }
+  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
   | null;
 
 /** 坐满就自动定: whoever was the last one in is seen sitting down before the time sets itself. */
@@ -139,13 +141,24 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       setStuck(false);
       if (open?.kind !== "come" && open?.kind !== "name") return;
       setOpen(null);
-      if (open.kind === "come") (open.start !== undefined && void g.vote([open.start]), toTicket());
+      if (open.kind === "come") (open.start !== undefined && void g.vote([open.start]), open.bill ? setSplitting(true) : toTicket());
       else if (!wide) go("all");
     },
     moveAsk: (ask) => setOpen({ kind: "moveAsk", ...ask }),
   });
   const { state } = g;
   const forecast = useForecast(state?.days);
+  const view = state ? viewOf(g, forecast, lang, Date.now()) : null;
+  const bill = useBill(code, g, view);
+  /** the ticket counts me among those who are coming */
+  const coming = !!g.me && !!view?.coming.some((p) => p.id === g.me!.id);
+  // 算账, tapped by someone the ticket didn't count yet: it takes everyone who was there along, so off they go once it does
+  const [splitting, setSplitting] = useState(false);
+  useEffect(() => {
+    if (!splitting || !coming) return;
+    setSplitting(false);
+    if (!bill.start(g.me!.id)) say("failed");
+  }, [splitting, coming]);
   // the rows this phone fills in itself: a new one can come in over the live line before the answer
   // that says it's mine, and is known by its name until then
   const own = [g.me?.id, g.proxy?.id, ...(g.me || !g.name.trim() ? [] : (state?.people ?? []).filter((p) => sameName(p.name, g.name)).map((p) => p.id))];
@@ -258,6 +271,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (asked.current === false && asking && showTicket && !g.host && scrollY > 200) say("startLive", undefined, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
     asked.current = asking;
   }, [state === undefined, asking]);
+  // and so is anyone, when somebody has said what it came to (算账)
+  const billed = state?.ledger;
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const by = billed && billed.by !== g.me?.id && state.people.find((p) => p.id === billed.by)?.name;
+    if (said.current === "" && by && showTicket && scrollY > 200) say("billLive", { name: by }, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
+    said.current = billed?.id ?? "";
+  }, [state === undefined, billed?.id]);
   // the page behind everything: cream, or the table's amber under a ticket
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-set", showTicket);
@@ -280,7 +302,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         </div>
       </div>
     );
-  if (!state || ticket === null)
+  if (!state || !view || ticket === null)
     // the page's shape while it opens, as Crab Fit and Rallly show theirs: the table, where this phone
     // has a seat at it (people sit down a moment later), or the grid someone new fills in
     return (
@@ -326,7 +348,6 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       </div>
     );
 
-  const view = viewOf(g, forecast, lang, Date.now());
   const { people } = view;
   const late = state.deadline !== null && Date.now() >= state.deadline;
   /** The deadline as the group messages say it, while it is still ahead. */
@@ -337,9 +358,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   /** the names someone new can tap: whoever was asked and has no row yet (mine too, until it's saved) */
   const unsaid = missing(state.invited, state.people);
 
-  /** the ticket counts me among those who are coming */
   const who = view.settledTally && counted(view.settledTally);
-  const coming = !!g.me && !!who && (who.yes.includes(g.me.id) || who.maybe.includes(g.me.id));
 
   /** Set a time: at the stretch that suits the most, by the period, when that's narrower than the whole of it. */
   const settle = async (x: Tally) => {
@@ -411,8 +430,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (slot === view.settledSlot) delete times[slot];
     g.put(next, times);
   };
-  /** 我也来, off the ticket: someone it doesn't count yet can make it. With the start time they tapped, if that's how they came. */
-  const come = async (as: string, start?: number) => {
+  /** 我也来, off the ticket: someone it doesn't count yet can make it. With the start time they tapped, if that's how they came; or on their way to 算账. */
+  const come = async (as: string, { start, bill }: { start?: number; bill?: boolean } = {}) => {
     const before = saidSo.current;
     setBusy(true);
     answerSlot(view.settledSlot!, 2);
@@ -429,13 +448,21 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setStuck(false);
     setOpen(null);
     if (start !== undefined) void g.vote([start]);
-    toTicket();
+    if (bill) setSplitting(true);
+    else toTicket();
   };
-  const comeOrName = (start?: number) => {
+  const comeOrName = (how: { start?: number; bill?: boolean }) => {
     const as = g.me?.name ?? g.name.trim();
-    if (as) void come(as, start);
-    else setOpen({ kind: "come", start });
+    if (as) void come(as, how);
+    else setOpen({ kind: "come", ...how });
   };
+  /** 算账, with everyone who was there; and into the ledger, once there is one. Both are another page. */
+  const splitBill = () => (!canLeave() ? say("billOffline") : !coming ? comeOrName({ bill: true }) : bill.start(g.me!.id) || say("failed"));
+  const openBook = (view?: "settle") => (canLeave() ? void bill.open(view).catch(() => say("failed")) : say("billOffline"));
+  /** the link that goes along: this one's own, unless its ticket can't let everyone in to the bill */
+  const sending = (what: string) => (what === "bill" && bill.slip?.invite) || link;
+  /** the bill is what the group is told, from when there is one until everyone has paid */
+  const news = view.begun && !!bill.slip?.sum?.n && !bill.slip.sum.clear ? "bill" : "result";
   /** My own answer to a time, on its sheet; not while I fill in for someone, or once it's gone by. */
   const mineAt = (slot: SlotKey) => {
     const { day, part } = parseSlot(slot)!;
@@ -527,7 +554,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     </>
   );
   const table = showTicket ? (
-    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} onCome={comeOrName} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: "result" })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })}>
+    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} bill={bill.slip} onCome={(start) => comeOrName({ start })} onBill={splitBill} onBook={openBook} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: news })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })}>
       <div class="set-more">
         <div class="set-more-top">
           {!wide && !view.done && (
@@ -630,7 +657,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === "come" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} stuck={stuck} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
+      {open?.kind === "come" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} stuck={stuck} onName={(as) => void come(as, open)} onClose={() => setOpen(null)} />}
       {open?.kind === "name" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} stuck={stuck} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
       {open?.kind === "me" && g.me && (
         <NameSheet first={false} name={g.me.name} waiting={[]} tone={toneNext} busy={busy} onName={(as) => (setOpen(null), void g.nameMe(as))} onClose={() => setOpen(null)} onMove={() => setOpen({ kind: "move" })} />
@@ -658,21 +685,23 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           title={t(open.what === "made" ? "madeTitle" : open.what === "nudge" ? "wordsNudgeTitle" : open.what === "invite" ? "wordsInviteTitle" : "afterTell")}
           lead={open.what === "made" ? t("madeLine") : undefined}
           name={state.title}
-          link={link}
-          whole={open.what === "roll"}
+          link={sending(open.what)}
+          whole={open.what === "roll" || open.what === "bill"}
           write={(tone, inLang, pick) => {
-            const url = passed(link, "friend");
+            const url = passed(sending(open.what), "friend");
             if (open.what === "roll") {
               // what I've tapped without a name yet isn't anyone's answer: the best time that counts it isn't the group's
               const best = view.answered === people.length ? (view.top[0] ?? null) : null;
               return rollText({ title: state.title, url, people: view.named, left: { names: view.waiting, n: view.left }, best, ask: !view.allIn ? "rest" : g.host ? null : "host", auto: state.auto, deadline: answerBy(inLang) }, tone, inLang, pick);
             }
+            if (open.what === "bill" && bill.slip?.sum) return billText({ title: state.title, url, ...saidOf(bill.slip, inLang) }, tone, inLang, pick);
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
             if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
           }}
-          onPicture={() => setOpen({ kind: "picture" })}
-          onQr={() => setOpen({ kind: "qr" })}
+          // (its picture says when, and who's coming: that is over)
+          onPicture={open.what === "bill" ? undefined : () => setOpen({ kind: "picture" })}
+          onQr={() => setOpen({ kind: "qr", link: sending(open.what) })}
           onClose={() => setOpen(null)}
         />
       )}
@@ -691,7 +720,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === "qr" && <QrSheet link={link} activity={view.activity} onClose={() => setOpen(null)} />}
+      {open?.kind === "qr" && <QrSheet link={open.link} activity={view.activity} onClose={() => setOpen(null)} />}
       {open?.kind === "manage" && <ManageSheet state={state} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
       {open?.kind === "admin" && <AdminSheet code={code} onClose={() => setOpen(null)} />}
       {open?.kind === "person" && state.people.some((p) => p.id === open.id) && (

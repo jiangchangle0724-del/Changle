@@ -13,6 +13,7 @@
  * What goes back, to 约时间's server, is tables.ts. Nothing here touches the screen or the network, and
  * 约时间's pages use this file as it is, so the two can't disagree on it. Tests: tests/split-table.test.ts.
  */
+import type { Lang } from "../i18n";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { NAME_MAX, tidy } from "./ops";
 
@@ -34,10 +35,12 @@ export type Table = {
   me: string;
   /** the ledger on its ticket can't be opened any more (deleted, or under another key since): this one is to stand there instead */
   instead?: boolean;
+  /** what the ticket was being read in: 两清 goes on in it */
+  lang?: Lang;
 };
 
 /** `view`: 结清 first, for someone who comes to pay. */
-export type Seat = { ledger: string; me: string; view?: "settle" };
+export type Seat = { ledger: string; me: string; view?: "settle"; lang?: Lang };
 
 const TABLE = "changle.split.table";
 const SEAT = "changle.split.seat";
@@ -52,6 +55,8 @@ const KEY = /^[A-Za-z0-9_-]{43}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isText = (x: unknown): x is string => typeof x === "string";
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
+const spoken = (x: unknown): { lang?: Lang } => (x === "zh" || x === "en" ? { lang: x } : {});
 
 /** Something for the next page; false where the browser keeps nothing. */
 function hand(as: string, what: object, now: number): boolean {
@@ -111,14 +116,14 @@ export function tableHere(now = Date.now()): Table | null {
   const people = (t.people as unknown[]).flatMap((p) => (isRecord(p) && isText(p.id) && ID.test(p.id) && isText(p.name) ? [{ id: p.id, name: p.name }] : []));
   const me = people.find((p) => p.id === t.me);
   if (!me) return null;
-  return { code: t.code, key: t.key, name: t.name, day: t.day, me: me.id, people: apart([me, ...people.filter((p) => p !== me)]).slice(0, MAX_MEMBERS), ...(t.instead === true ? { instead: true } : {}) };
+  return { code: t.code, key: t.key, name: t.name, day: t.day, me: me.id, people: apart([me, ...people.filter((p) => p !== me)]).slice(0, MAX_MEMBERS), ...(t.instead === true ? { instead: true } : {}), ...spoken(t.lang) };
 }
 
 export const handSeat = (seat: Seat, now = Date.now()): boolean => hand(SEAT, seat, now);
 /** Whose seat to open this ledger at, and which of its views first; null when nobody said. */
 export function seatHere(ledger: string, now = Date.now()): Seat | null {
   const s = read(SEAT, now);
-  return s && s.ledger === ledger && isText(s.me) && ID.test(s.me) ? { ledger, me: s.me, ...(s.view === "settle" ? { view: "settle" as const } : {}) } : null;
+  return s && s.ledger === ledger && isText(s.me) && ID.test(s.me) ? { ledger, me: s.me, ...(s.view === "settle" ? { view: "settle" as const } : {}), ...spoken(s.lang) } : null;
 }
 
 /**
