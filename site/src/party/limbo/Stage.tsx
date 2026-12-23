@@ -5,7 +5,7 @@ import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
 import { hourAt, hourOf, showAt } from "./hours";
 import type { Sway } from "./parts";
-import { wants3d } from "./scene3d/gl";
+import { stageIs, wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
 import { squeak } from "./music";
 import { MASCOT, SKY, type ShotName } from "./scene3d/shots";
@@ -91,6 +91,7 @@ export function LimboStage({
 }) {
   /** in 3D; or the same stage drawn flat, where there is no graphics chip or it is too slow; or, with neither, the sky and the word */
   const [how, setHow] = useState<"3d" | "drawn" | "none">(() => (wants3d() ? "3d" : "drawn"));
+  useEffect(() => stageIs(how), [how]);
   const [up, setUp] = useState(false);
   const { lang } = useStore();
   const zh = lang === "zh";

@@ -37,7 +37,7 @@ import { readMesh, vinyl, type Head } from "./toy";
 const { abs, atan2, cos, exp, hypot, max, min, PI, round, sin } = Math;
 
 /** The file's units to the board's; how high the water lies, and the land it washes. */
-const UNIT = 106;
+export const UNIT = 106;
 const WATER = 2.2;
 const LAND = 1;
 /** How long the airliner's puffs last (s), and how many there can be. */
@@ -408,8 +408,9 @@ export class Isles {
     const y = this.head.ground + 0.24;
     const far = hypot(b.x - a.x, b.z - a.z);
     const c = new Vector3((a.x + b.x) / 2, y + 0.42 + 0.3 * far, (a.z + b.z) / 2);
-    // (never through the palms of the bank's island: a little to a side of the middle)
-    if (hypot(c.x, c.z) < 0.4) c.addScaledVector(new Vector3(-(b.z - a.z), 0, b.x - a.x).normalize(), 0.5);
+    // (never over the palms of the bank's island: round them, on the side it would pass them)
+    const side = new Vector3(-(b.z - a.z), 0, b.x - a.x).normalize();
+    if (hypot(c.x, c.z) < 0.4) c.addScaledVector(side, c.x * side.x + c.z * side.z < 0 ? -0.5 : 0.5);
     this.flight = { a: new Vector3(a.x, y, a.z), b: new Vector3(b.x, y, b.z), c, start: f.at ?? now, color: new Color(this.o.teams[f.kind] ?? "#ffffff"), puffed: 0 };
     this.flights++;
     const at = this.mesh!.geometry.getAttribute("paint") as BufferAttribute;

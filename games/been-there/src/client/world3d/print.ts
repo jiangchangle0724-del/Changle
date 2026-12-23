@@ -125,7 +125,7 @@ function surface(size: number) {
  * printed, as on a sailor's chart. Deep blue, darker toward the spaces, its depths in thin wandering lines,
  * a compass's points and degrees round the sea, and little waves.
  */
-function paintChart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement) {
+export function paintChart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement) {
   // (board units: the spaces begin at 342; the toy sea's lip ends at 205)
   const OUT = 340;
   const IN = 205;

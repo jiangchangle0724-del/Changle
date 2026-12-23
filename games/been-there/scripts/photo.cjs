@@ -5,13 +5,18 @@
 // needs only the built game served on this computer (npm run dev). It works on a machine with no graphics
 // card too, slowly: it steps the page's clock and draws only the last frame sharp.
 //   npx tsx scripts/photo.cjs tall|wide out.png [ms into the opening shot]
+// BARE=1: the table with nothing on it but its own things, as it lies between moves, out of focus: what's
+// behind the board where there's no 3D (media/flat/room-tall.webp and room-wide.webp).
+//   BARE=1 npx tsx scripts/photo.cjs tall|wide src/client/media/flat/room-tall.webp
+const fs = require("node:fs");
 const { chromium } = require("@playwright/test");
 const [, , shape = "tall", out = "table.png", at = "2500"] = process.argv;
+const BARE = process.env.BARE === "1";
 // (shot on a bigger screen and cropped, so the travelers stand clear of the lobby's card: in the tall one's
 // upper third, in the wide one's left half)
-const VIEW = JSON.parse(process.env.VIEW || "null") || { tall: { width: 600, height: 1200 }, wide: { width: 1480, height: 720 } }[shape];
-const CROP = JSON.parse(process.env.CROP || "null") || { tall: { x: 50, y: 440, width: 430, height: 752 }, wide: { x: 409, y: 50, width: 1040, height: 585 } }[shape];
-const SHARP = Number(process.env.SHARP) || (shape === "tall" ? 2 : 1.54);
+const VIEW = JSON.parse(process.env.VIEW || "null") || (BARE ? { tall: { width: 390, height: 844 }, wide: { width: 1280, height: 720 } } : { tall: { width: 600, height: 1200 }, wide: { width: 1480, height: 720 } })[shape];
+const CROP = JSON.parse(process.env.CROP || "null") || (BARE ? { x: 0, y: 0, ...VIEW } : null) || { tall: { x: 50, y: 440, width: 430, height: 752 }, wide: { x: 409, y: 50, width: 1040, height: 585 } }[shape];
+const SHARP = Number(process.env.SHARP) || (BARE ? 1 : shape === "tall" ? 2 : 1.54);
 // Where the six stand (the first is this phone's own, at the left), and who has bought what.
 const STAND = [0, 38, 36, 34, 32, 30];
 const OWNS = [[1, 3, 21, 23], [39, 37, 6, 8], [11, 13, 14], [31, 32, 34], [26, 27, 29], [16, 18, 19, 9]];
@@ -26,14 +31,15 @@ const OWNS = [[1, 3, 21, 23], [39, 37, 6, 8], [11, 13, 14], [31, 32, 34], [26, 2
 
   const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] });
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SHARP, isMobile: true, hasTouch: true, locale: "zh-CN" });
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((bare) => {
     localStorage.setItem("bt.muted", "1");
     localStorage.setItem("bt.w3d", "1");
     localStorage.setItem("bt.w3d.keep", "1");
-    window.__w3dOpening = true;
+    window.__w3dOpening = !bare;
+    window.__w3dDebug = bare;
     window.__w3dDay = 0.1;
     window.__w3dSharp = 0.4;
-  });
+  }, BARE);
   const page = await ctx.newPage();
   await page.clock.install({ time: now });
   let socket = null;
@@ -72,9 +78,33 @@ const OWNS = [[1, 3, 21, 23], [39, 37, 6, 8], [11, 13, 14], [31, 32, 34], [26, 2
   await page.addStyleTag({ content: ".game > :not(.stage), .game::before, .game::after, .ride, .curtain, .map-size, .react-pick, .map-hint, .reactions, .toasts { visibility: hidden !important; opacity: 0 !important; }" });
   for (let t = 0; t < Number(at); t += 40) await go(40);
   await page.evaluate((s) => (window.__w3dSharp = s), SHARP);
+  if (BARE)
+    await page.evaluate(() => {
+      const { scene, room } = window.__w3dScene;
+      scene.traverse((o) => o.isLight || o.layers.set(1));
+      room.traverse((o) => o.layers.set(0));
+    });
   await go(16);
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: out, clip: CROP });
+  const shot = await page.screenshot({ path: BARE ? undefined : out, clip: CROP });
+  if (BARE) {
+    const url = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement("canvas");
+      const k = 320 / Math.max(img.width, img.height);
+      [c.width, c.height] = [Math.round(img.width * k), Math.round(img.height * k)];
+      const g = c.getContext("2d");
+      g.filter = "blur(3px)";
+      // (a little over the edge, where the blur would let nothing in)
+      g.drawImage(img, -6, -6, c.width + 12, c.height + 12);
+      return c.toDataURL("image/webp", 0.8);
+    }, `data:image/png;base64,${shot.toString("base64")}`);
+    fs.writeFileSync(out, Buffer.from(url.split(",")[1], "base64"));
+    if (process.env.RAW) fs.writeFileSync(process.env.RAW, shot);
+    console.log(out, (fs.statSync(out).size / 1024).toFixed(1), "KB");
+  }
   await browser.close();
 })().catch((e) => {
   console.error("failed:", e.message.split("\n")[0]);
