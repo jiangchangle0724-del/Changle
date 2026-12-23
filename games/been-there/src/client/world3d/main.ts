@@ -4,7 +4,8 @@
 // while the phone's map is dragged and zoomed, and on a ride. On it: each team's traveler, a vinyl toy
 // (toy.ts, media/3d/*.toy) with the team's own thing (camera, neck pillow, flag, backpack, suitcase,
 // globe), on a base of the team's colour; they bound from space to space, face the table between
-// moves, wave when their turn comes and react to what happens to them (the moods the 2D tokens play).
+// moves, wave when their turn comes and react to what happens to them (the moods the 2D tokens play). In
+// the board's middle, a toy sea and its islands, where the cities the teams buy go up (isles.ts).
 // Real light and soft shadows fall on the board under them.
 import {
   ACESFilmicToneMapping,
@@ -41,7 +42,7 @@ import { PLANT_MS, bank, dip, patch, pitch, settle, swell, turn } from "./gait";
 import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
 import { loadToy, Toy, type Act, type Base, type ToyKit, type Who } from "./toy";
 import { landmarkTown } from "./landmarks";
-import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
+import { Isles, type IslesIn, type IslesOptions } from "./isles";
 import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn, type FreePart } from "./cards";
 import { Sparks } from "./sparks";
@@ -131,8 +132,8 @@ export interface FrameIn {
   scale: number;
   /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
   mask: string;
-  /** The globe in the middle: the team on turn's city, the latest flight, the table's rest (globe.ts). */
-  globe?: GlobeIn | null;
+  /** The islands in the middle: the team on turn and its city, the latest flight (isles.ts). */
+  isles?: IslesIn | null;
   /** How far through its day the room is (0 to 1: room.ts), the game's time. */
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
@@ -185,8 +186,8 @@ export interface WorldOptions {
     scale?: number;
     along?: boolean;
   }[];
-  /** The real world as a globe in the board's middle, where its flat map is (a phone's: globe.ts). */
-  globe?: GlobeOptions;
+  /** The toy sea and its islands in the board's middle, where the page's flat map is (isles.ts). */
+  isles?: Omit<IslesOptions, "ring">;
   /** The step of `QUALITY` to start at (this visit found it slow before: ui/World3D.tsx). */
   quality?: number;
   /** The room the board sits in (room.ts): a wooden table under it, the window's sun and the lamp.
@@ -212,7 +213,11 @@ export interface WorldApi {
  * card to finish its first frame (`drawn`), before going on anyway; and how long the pictures still to
  * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). How
  * much of a frame it spends asking, sending pictures and looking into programs: warm.ts `sliceFor`. */
-const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, grace: 300 };
+const WARM = { env: 4000, set: Infinity, isles: 6000, asked: 8000, drawn: 2000, grace: 300 };
+/** The toy landmarks are taller than the ones the ring's scale was made for (World3D.tsx LANDMARK). */
+const RING_TOY = 0.8;
+/** The islands with no team on turn. */
+const NOWHERE: IslesIn = { focus: null, team: null, flight: null };
 /** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
 const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
@@ -701,25 +706,27 @@ export function mountWorld(o: WorldOptions): WorldApi {
   }
   let look = "";
   const spot = new Vector3();
+  /** How far the room's lamp is up now, and the islands' sand. */
+  let lampNow = 0;
+  const sand = new Color("#ffe9bd");
 
   const town = new Town(scene);
   // (the street lamps round the ring, lit when the room's lamp is: night.ts)
   const lamps = new Lamps(scene);
-  // (each city's landmark on its space: static, built once)
-  if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
-  const globe = o.globe
-    ? new Globe(o.globe, COLORS, renderer.capabilities.getMaxAnisotropy(), (t) => {
-        // (each picture goes to the graphics card as it arrives, a task of its own, not all of them in
-        // the frame the globe first shows in)
-        try {
-          if (!disposed) renderer.initTexture(t);
-        } catch {
-          // (then with its first frame, as before)
-        }
-      })
-    : null;
-  if (globe) scene.add(globe.root);
-  let globeBusy = false;
+  // The islands in the middle, and each city's landmark on its space, out of the same file (isles.ts).
+  // (without it: the landmarks as they were before it, built here)
+  const isles = o.isles ? new Isles({ ...o.isles, ring: o.landmarks?.map((l) => ({ ...l, scale: (l.scale ?? 1) * RING_TOY })) }) : null;
+  if (isles) scene.add(isles.root, isles.ring);
+  let landmarks = false;
+  const oldLandmarks = () => {
+    landmarks = true;
+    if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
+  };
+  if (!isles) oldLandmarks();
+  let islesBusy = false;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  /** The cities whose rent is being paid now (their landmarks in the middle have jumped). */
+  const renting = new Set<number>();
   // The dice: real ones, thrown onto the board (dice.ts).
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
@@ -864,7 +871,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const busy =
         camNow !== camWas ||
         !!f.ride ||
-        globeBusy ||
+        islesBusy ||
         dice.leaving ||
         dice.moving ||
         !!f.draw ||
@@ -944,6 +951,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000);
       // (the board's own lights answer the room's: its street lamps, its windows, its pins' heads)
       lamps.update(r.lamp, dt);
+      lampNow = r.lamp;
       town.night(r.lamp);
       pins.night(r.lamp);
       rim.intensity = 1.5 * (0.35 + 0.65 * Math.min(1, r.sun / 2));
@@ -958,7 +966,20 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
         (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0, dark: +r.dark.toFixed(3), leak: +r.leak.toFixed(3), lamps: lamps.wave.count, beside: [10, 20, 30].map((i) => { const b = lampAt(i + 0.2); spot.set(b.x, 1, b.y).project(camera); return [+(spot.x / 2 + 0.5).toFixed(4), +(0.5 - spot.y / 2).toFixed(4)]; }) };
     }
-    globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
+    if (isles?.failed && !landmarks) oldLandmarks();
+    if (isles?.ready) {
+      for (const b of f.buildings) {
+        if (!b.rent) renting.delete(b.at);
+        else if (!renting.has(b.at)) {
+          renting.add(b.at);
+          const city = o.isles!.cityAt(b.at);
+          if (city) isles.hop(city);
+        }
+      }
+      islesBusy = isles.update(f.isles ?? NOWHERE, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches);
+      // (a landmark coming up blows a little sand about)
+      for (const id of isles.born.splice(0)) if (isles.place(id, spot)) sparks.dust(spot.x, spot.z, 34, sand);
+    }
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
     const holder = !f.dice && f.hand ? (f.tokens.find((t) => t.seat === f.hand!.seat) ?? null) : null;
@@ -1162,7 +1183,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     town.update(f.buildings, now, dt);
     // (money changing hands: each payment the page plays crosses the board as coins at the same moment,
-    // from the payer's chest to the receiver's; the bank is the globe in the middle)
+    // from the payer's chest to the receiver's; the bank is the treasure chest in the middle)
     for (const pay of f.pays ?? []) {
       if (paid.has(pay.id) || now < pay.at) continue;
       paid.add(pay.id);
@@ -1172,7 +1193,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         (seat: number): End =>
         (out) => {
           const tr = seat >= 0 ? travelers.get(seat) : undefined;
-          return tr ? out.set(tr.root.position.x, tr.root.position.y + 0.95 * tr.root.scale.x, tr.root.position.z) : out.set(0, globe ? 150 : 12, 0);
+          return tr ? out.set(tr.root.position.x, tr.root.position.y + 0.95 * tr.root.scale.x, tr.root.position.z) : isles ? isles.bank(out) : out.set(0, 12, 0);
         };
       const payer = pay.from >= 0 ? travelers.get(pay.from) : undefined;
       const payee = pay.to >= 0 ? travelers.get(pay.to) : undefined;
@@ -1180,11 +1201,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const tall = (payer ?? payee)?.root.scale.x ?? UNITS_PER_M;
       const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
         if (!last) return;
+        if (pay.to < 0) isles?.paid();
         // (the last one in: a glint where it lands, and whoever was paid is glad of it)
         sparks.pin(at.x, at.z, gold, "coin");
         if (payee && !payee.owed) payee.owed = "cheer";
       });
       if (!n) continue;
+      if (pay.from < 0) isles?.paid();
       lastPay = { from: pay.from, to: pay.to, n };
       if (payer && payee) payer.pays = { x: payee.pos.x, z: payee.pos.z, until: clock + ((n - 1) * GAP_S + 0.35) * 1000 };
     }
@@ -1226,6 +1249,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       if (stage === "set") {
         if (!f.tokens.length || !f.tokens.every((t) => travelers.has(t.seat))) return;
+        // (the islands' file too, so they're there from the first; not for long)
+        if (isles && !isles.ready && !isles.failed && clock - staged < WARM.isles) return;
         if (!asking) {
           // (the scene's own programs, a few things' at a time, and then its shadows')
           asking = true;
@@ -1343,9 +1368,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dQuality: number }).__w3dQuality = level;
-    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && globe)
-      (window as unknown as { __w3dGlobe: unknown }).__w3dGlobe =
-        globe.debug(now);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && isles)
+      (window as unknown as { __w3dIsles: unknown }).__w3dIsles = isles.debug();
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dTown: unknown }).__w3dTown = [
         ...town.lots,

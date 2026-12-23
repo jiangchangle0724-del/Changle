@@ -39,12 +39,12 @@ export interface ToyKit {
 }
 
 type Rows = "pos" | "nor" | "col" | "mat" | "bone" | "pull" | "idx" | "face";
-interface Head {
+export interface Head {
   v: number;
   i: number;
   /** The top of it, hat and all. */
   top: number;
-  at: Record<Rows, [number, number]>;
+  at: Record<string, [number, number]>;
 }
 
 export async function loadToy(url: string): Promise<ToyKit> {
@@ -54,15 +54,21 @@ export async function loadToy(url: string): Promise<ToyKit> {
 }
 
 export async function readToy(buf: ArrayBuffer, sheet?: Texture): Promise<ToyKit> {
+  const { geo, row } = await readMesh(buf);
+  return { geo, sheet: sheet ?? (await picture(row("face"))) };
+}
+
+/** The mesh in a file, what its first line says (`H`: more than a toy's), and the rest of its rows. */
+export async function readMesh<H extends Head = Head>(buf: ArrayBuffer) {
   await MeshoptDecoder.ready;
   const view = new DataView(buf);
   if (view.getUint32(0, false) !== 0x42545431) throw new Error("not a toy");
   const len = view.getUint32(4, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len))) as Head;
-  const row = (k: Rows) => new Uint8Array(buf, 8 + len + head.at[k][0], head.at[k][1]);
-  const rows = (k: Rows, size: number) => {
-    const out = new Uint8Array(head.v * size);
-    MeshoptDecoder.decodeVertexBuffer(out, head.v, size, row(k));
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len))) as H;
+  const row = (k: string) => new Uint8Array(buf, 8 + len + head.at[k][0], head.at[k][1]);
+  const rows = (k: Rows | string, size: number, count = head.v) => {
+    const out = new Uint8Array(count * size);
+    MeshoptDecoder.decodeVertexBuffer(out, count, size, row(k));
     return out;
   };
   const geo = new BufferGeometry();
@@ -83,7 +89,7 @@ export async function readToy(buf: ArrayBuffer, sheet?: Texture): Promise<ToyKit
   MeshoptDecoder.decodeIndexBuffer(idx, head.i, 4, row("idx"));
   geo.setIndex(new BufferAttribute(head.v < 65536 ? new Uint16Array(new Uint32Array(idx.buffer)) : new Uint32Array(idx.buffer), 1));
   geo.computeBoundingSphere();
-  return { geo, sheet: sheet ?? (await picture(row("face"))) };
+  return { geo, head, row, rows };
 }
 
 /** A picture out of a file's bytes, for the graphics card. */
@@ -99,34 +105,41 @@ async function picture(bytes: Uint8Array): Promise<Texture> {
 }
 
 /**
- * The vinyl: one material for the whole toy, its colour, its shine and how open each point is to the room
- * carried by the points themselves, the face laid on the front of the head from its sheet. A little light
- * round its edges, as lacquer catches, keeps it off the board behind it.
+ * The vinyl: one material for everything cast in it, its colour, its shine and how open each point is to
+ * the room carried by the points themselves. A little light round its edges, as lacquer catches, keeps it
+ * off the board behind it. A traveler's has its `face`, laid on the front of the head from its sheet; the
+ * things in the middle of the board (isles.ts) have lights in them instead, up as `night` falls (0 to 1).
  */
-function vinyl(sheet: Texture, cell: { value: Vector2 }): MeshStandardMaterial {
+export function vinyl(face: { sheet: Texture; cell: { value: Vector2 } } | null, night: { value: number } = { value: 0 }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 1 });
   m.envMapIntensity = 0.9;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uSheet = { value: sheet };
-    s.uniforms.uCell = cell;
+    if (face) {
+      s.uniforms.uSheet = { value: face.sheet };
+      s.uniforms.uCell = face.cell;
+    } else s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 paint;\nattribute vec4 stuff;\nvarying vec4 vPaint;\nvarying vec3 vStuff;\nvarying vec2 vAt;")
+      .replace("#include <common>", "#include <common>\nattribute vec4 paint;\nattribute vec4 stuff;\nvarying vec4 vPaint;\nvarying vec4 vStuff;\nvarying vec2 vAt;")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         vPaint = vec4(pow(paint.rgb, vec3(2.2)), paint.a);
-        vStuff = stuff.xyz;
+        vStuff = stuff;
         vAt = vec2(position.x / ${SHEET.w.toFixed(3)} + 0.5, 0.5 - (position.y - ${SHEET.y.toFixed(3)}) / ${SHEET.w.toFixed(3)});`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uSheet;\nuniform vec2 uCell;\nvarying vec4 vPaint;\nvarying vec3 vStuff;\nvarying vec2 vAt;")
+      .replace("#include <common>", `#include <common>\n${face ? "uniform sampler2D uSheet;\nuniform vec2 uCell;" : "uniform float uNight;"}\nvarying vec4 vPaint;\nvarying vec4 vStuff;\nvarying vec2 vAt;`)
       .replace(
         "#include <color_fragment>",
         `vec3 coat = vPaint.rgb;
-        vec2 fq = clamp(vAt, 0.004, 0.996);
+        ${
+          face
+            ? `vec2 fq = clamp(vAt, 0.004, 0.996);
         vec3 fc = texture2D(uSheet, (uCell + fq) / vec2(${SHEET.cols}.0, ${SHEET.rows}.0)).rgb;
         vec2 fe = smoothstep(vec2(0.0), vec2(0.05), vAt) * smoothstep(vec2(0.0), vec2(0.05), 1.0 - vAt);
-        coat = mix(coat, fc, step(0.5, vStuff.z) * fe.x * fe.y);
+        coat = mix(coat, fc, step(0.5, vStuff.z) * fe.x * fe.y);`
+            : ""
+        }
         float open = vPaint.a;
         diffuseColor.rgb = coat * mix(vec3(0.46, 0.34, 0.4), vec3(0.94), open);`,
       )
@@ -136,13 +149,14 @@ function vinyl(sheet: Texture, cell: { value: Vector2 }): MeshStandardMaterial {
         "#include <opaque_fragment>",
         `float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
         outgoingLight += coat * (0.05 + 0.42 * edge) * open + vec3(0.05, 0.06, 0.09) * edge * open;
+        ${face ? "" : "outgoingLight += coat * vStuff.w * uNight * 1.7;"}
         #include <opaque_fragment>`,
       );
   };
   // (every toy's is the same program)
-  m.customProgramCacheKey = () => "toy";
+  m.customProgramCacheKey = () => (face ? "toy" : "toy-lit");
   // (found there by what sends the pictures to the graphics card ahead of time: warm.ts `pictures`)
-  (m as unknown as { sheet: Texture }).sheet = sheet;
+  if (face) (m as unknown as { sheet: Texture }).sheet = face.sheet;
   return m;
 }
 
@@ -740,7 +754,7 @@ export class Toy {
     this.free = CARRY[who].full ? 1 : -1;
     this.rig.root.updateMatrixWorld(true);
     const skeleton = new Skeleton(this.rig.bones);
-    this.mesh = new SkinnedMesh(kit.geo, vinyl(kit.sheet, this.cell));
+    this.mesh = new SkinnedMesh(kit.geo, vinyl({ sheet: kit.sheet, cell: this.cell }));
     this.mesh.bind(skeleton, new Matrix4());
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;

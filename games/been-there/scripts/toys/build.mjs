@@ -129,11 +129,12 @@ function make(who) {
   return { mesh: { P, N, C, M, J, W, I }, top, report };
 }
 
-/** One mesh, meshopt-coded, behind a line of JSON that says where each row of it is. */
-function pack({ P, N, C, M, J, W, I }) {
+/** One mesh, meshopt-coded, behind a line of JSON that says where each row of it is (`kept`: its points
+ * and triangles are in order already). */
+export function packMesh({ P, N, C, M, J, W, I }, kept = false) {
   const n = P.length / 3;
   const idx = new Uint32Array(I);
-  const [map, count] = MeshoptEncoder.reorderMesh(idx, true, true);
+  const [map, count] = kept ? [Uint32Array.from({ length: n }, (_, v) => v), n] : MeshoptEncoder.reorderMesh(idx, true, true);
   const put = (A, src, size, f) => {
     const o = new A(count * size);
     for (let v = 0; v < n; v++) if (map[v] < count) f(o, map[v] * size, v);
@@ -177,7 +178,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (only.length && !only.includes(who.key)) continue;
     const t = performance.now();
     const { mesh, top, report } = make(who);
-    const p = pack(mesh);
+    const p = packMesh(mesh);
     const buf = file({ v: p.v, i: p.i, top: Math.round(top * 1000) / 1000, skin: who.paint.skin }, p.rows);
     writeFileSync(join(OUT, `${who.key}.toy`), buf);
     console.log(`${who.key.padEnd(7)} ${p.i / 3} triangles, ${p.v} points, ${Math.round(buf.length / 1024)} KB, ${top.toFixed(2)} tall, ${Math.round(performance.now() - t)} ms\n        ${report.join("  ")}`);

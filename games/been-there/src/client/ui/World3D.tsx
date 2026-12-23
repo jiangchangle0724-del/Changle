@@ -18,10 +18,9 @@ import type { OwnerIn } from "../world3d/pins";
 import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
-import { BOARD, CITIES, CITY_AT } from "../../engine";
-import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
-import { COORDS } from "../art/geo";
-import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
+import { BOARD, CITY_AT } from "../../engine";
+import { lightDevice } from "../art/satellite";
+import { FLY_MS, type Flight } from "../art/RouteMap";
 import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
@@ -143,13 +142,13 @@ export function World3D({
   scale,
   dance,
   teams,
-  globe,
+  middle,
   startedAt,
   big,
   cheer,
   onShown,
   onGone,
-  onGlobe,
+  onMiddle,
 }: {
   wrap: RefObject<HTMLDivElement>;
   pan: RefObject<HTMLDivElement>;
@@ -160,8 +159,8 @@ export function World3D({
   dance: DanceView | null;
   /** The room's teams: whose traveler acts out a reaction. */
   teams: TeamView[];
-  /** The globe in the middle: the team on turn's city and the latest flight. Null: no globe. */
-  globe: { focus: string | null; flight: Flight | null; glows: { city: string; hotel: boolean }[]; visited: string[] } | null;
+  /** The islands in the middle: the team on turn's city, its colour (by kind) and the latest flight. */
+  middle: { focus: string | null; team: number | null; flight: Flight | null };
   /** When the game started (the server's clock): the room's day runs from it (world3d/room.ts). */
   startedAt: number;
   /** The big screen's board: what's read on it is sized for a room. */
@@ -172,15 +171,15 @@ export function World3D({
   onShown: (on: boolean) => void;
   /** The layer won't be coming after all (its files didn't arrive, the screen is too slow for it). */
   onGone?: () => void;
-  /** The globe has come up: the flat map steps aside. */
-  onGlobe: (on: boolean) => void;
+  /** The islands are there: the flat map steps aside. */
+  onMiddle: (on: boolean) => void;
 }) {
-  const globeRef = useRef(globe);
-  globeRef.current = globe;
+  const middleRef = useRef(middle);
+  middleRef.current = middle;
   const startedRef = useRef(startedAt);
   startedRef.current = startedAt;
-  const onGlobeRef = useRef(onGlobe);
-  onGlobeRef.current = onGlobe;
+  const onMiddleRef = useRef(onMiddle);
+  onMiddleRef.current = onMiddle;
   const danceRef = useRef(dance);
   danceRef.current = dance;
   const teamsRef = useRef(teams);
@@ -194,7 +193,7 @@ export function World3D({
   shownRef.current = onShown;
   const goneRef = useRef(onGone);
   goneRef.current = onGone;
-  // Board also sets the wrapper's class (on-ride, zoom, globe) on a render.
+  // Board also sets the wrapper's class (on-ride, zoom, isles3d) on a render.
   useLayoutEffect(() => {
     if (stage.print && stage.print.svg === rig.current?.svg) wrap.current?.classList.add("printed");
   });
@@ -477,8 +476,7 @@ export function World3D({
       }
       const on = ready && cam.c.tilt >= 0.05;
       show(on);
-      const gl = globeRef.current;
-      const r = rig.current;
+      const mid = middleRef.current;
       const ink = printed && stage.print;
       // A turn can move the SVG between calls to viewBoard. The wrapper holds
       // just the extra rotation (ride, opening shot or a two-finger twist).
@@ -495,7 +493,7 @@ export function World3D({
               flash: parseFloat(el.style.getPropertyValue("--flash")), start: aimStarts.get(el)!,
             };
           }),
-          globe: box.classList.contains("globe3d"),
+          middle: box.classList.contains("isles3d"),
         } : undefined,
         size: cam.size,
         lens: CAM.lens,
@@ -513,17 +511,7 @@ export function World3D({
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
-        globe:
-          gl && r
-            ? {
-                focus: gl.focus,
-                flight: gl.flight && gl.flight.kind !== undefined ? { ...gl.flight, kind: gl.flight.kind } : null,
-                rest: r.focusRotation(),
-                lean: r.lean,
-                glows: gl.glows,
-                visited: gl.visited,
-              }
-            : null,
+        isles: { focus: mid.focus, team: mid.team, flight: mid.flight && mid.flight.kind !== undefined ? { ...mid.flight, kind: mid.flight.kind } : null },
         day: roomDay(startedRef.current),
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
@@ -543,7 +531,7 @@ export function World3D({
       show(false);
       cv.style.display = "none";
       goneRef.current?.();
-      onGlobeRef.current(false);
+      onMiddleRef.current(false);
       stage.room = null;
       stage.diceAt = null;
     };
@@ -619,23 +607,15 @@ export function World3D({
               },
             };
           })(),
-          // (the real world as a globe in the middle: the big screen's pictures, the cities in their
-          // regions' colours with the board's ink round them)
-          globe: globeRef.current
-            ? {
-                day: mapUrl(MAP_FILES.globe[2048][0]),
-                night: mapUrl(MAP_FILES.globe[2048][1]),
-                cities: Object.fromEntries(CITIES.filter((c) => COORDS[c.id]).map((c) => [c.id, COORDS[c.id]])),
-                dots: Object.fromEntries(CITIES.map((c) => [c.id, GROUP_DOT[c.group]])),
-                paper: cssVar("--board-ink", "#f1e6cf"),
-                ring: cssVar("--globe-ring", "#c4a061"),
-                sunAt: sunNow,
-                dusk: DUSK,
-                flyMs: FLY_MS,
-                light: lightDevice(),
-                onUp: () => onGlobeRef.current(true),
-              }
-            : undefined,
+          // (the toy sea and its islands in the middle)
+          isles: {
+            url: file("3d/isles.toy"),
+            cityAt: (at) => CITY_AT[at]?.id,
+            teams: TEAM_COLORS,
+            flyMs: FLY_MS,
+            light: lightDevice(),
+            onUp: () => onMiddleRef.current(true),
+          },
           // (the room: a wooden table under the board, its window's sun and its lamp; what a move's
           // camera sees far off, the wall and the window's glow on it, is the page's to paint: a ride
           // asks the stage for them, ui/Ride.tsx)

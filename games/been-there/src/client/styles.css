@@ -1253,10 +1253,10 @@ button.trivia-opt:active {
 .boardwrap.w3d.printed .roundboard .aim-glow {
   animation: none;
 }
-.boardwrap.w3d.printed:not(.globe3d):not(.globe-on) .roundboard .routemap {
+.boardwrap.w3d.printed:not(.isles3d):not(.globe-on) .roundboard .routemap {
   visibility: visible;
 }
-.boardwrap.w3d.printed:is(.globe3d, .globe-on):not(.on-ride) .board-pan,
+.boardwrap.w3d.printed:is(.isles3d, .globe-on):not(.on-ride) .board-pan,
 .boardwrap.w3d.printed .board-cam:not(.board-under) {
   z-index: 1;
 }
@@ -1305,18 +1305,18 @@ button.trivia-opt:active {
     radial-gradient(70% 42% at 32% 34%, var(--room-glow, #2b2754), transparent 78%),
     linear-gradient(color-mix(in oklab, var(--room-wall, #16143a) 82%, #000), var(--room-wall, #16143a) 46%, color-mix(in oklab, var(--room-wall, #16143a) 70%, #000));
 }
-/* The 3D board's globe has come up in the middle (world3d/globe.ts): the flat map under it, its
-   flights and its little planes step aside, the board's dark middle round it. */
-.boardwrap.w3d.globe3d .roundboard .routemap,
-.boardwrap.w3d.globe3d .satmap,
-.boardwrap.w3d.globe3d .map-life {
+/* The 3D board's islands are there in the middle (world3d/isles.ts): the flat map under them, its
+   flights and its little planes step aside. */
+.boardwrap.w3d.isles3d .roundboard .routemap,
+.boardwrap.w3d.isles3d .satmap,
+.boardwrap.w3d.isles3d .map-life {
   visibility: hidden;
 }
 /* (the board's own dark middle, not a hole to the map under it: on a move the room would show through) */
-.boardwrap.w3d.globe3d .roundboard.sat-on .rim {
+.boardwrap.w3d.isles3d .roundboard.sat-on .rim {
   display: inline;
 }
-.boardwrap.w3d.globe3d .roundboard.sat-on .rim-ring {
+.boardwrap.w3d.isles3d .roundboard.sat-on .rim-ring {
   display: none;
 }
 /* The map's size: a round button in the board's top right corner, clear of the round board at its
