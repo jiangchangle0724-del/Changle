@@ -4,7 +4,7 @@ const LONG = 900;
 const LEAST = 5;
 /** the first ones after a rest say more about what else the phone was doing */
 const SETTLE = 3;
-/** how much slower than the screen itself is too slow, how much is so at once, and how little is as good as none */
+/** how many times as long as the screen itself takes is too slow when it goes on, too slow at once, and no trouble at all */
 const SLOW = 1.4;
 const CRAWL = 2.3;
 const EASY = 1.12;
