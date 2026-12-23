@@ -73,7 +73,8 @@ with sync_playwright() as p:
     guests[0].screenshot(path=f"{OUT}/2-guest-lobby.png")
 
     # pick Seven Eight Nine on the board (tile 8), then start it
-    host.locator('.lobby .tile[data-tile="8"]').click()
+    host.locator('.lobby [data-tile="8"]').click()
+    host.locator(".dish-do .btn-primary").click()
     host.wait_for_timeout(900)
     host.locator(".lobby-actions .btn-primary").click()
     in_game = all(until(lambda g=g: "七八九" in g.locator(".topbar-title").inner_text()) for g in everyone)
@@ -123,9 +124,9 @@ with sync_playwright() as p:
 
     # everyone leaves; the last one out closes the table
     for g in reversed(everyone):
-        g.locator(".topbar .icon-btn").first.click()
+        g.locator(".topbar .ui-hall").click()
         g.wait_for_timeout(400)
-        g.get_by_role("button", name="离开这桌").last.click()
+        g.locator(".sheet").get_by_role("button", name="回大厅").click()
         g.wait_for_timeout(600)
     ok(all("/t/" not in g.url for g in everyone), "every phone left the table")
 

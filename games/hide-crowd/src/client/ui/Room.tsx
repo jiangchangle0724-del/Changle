@@ -28,6 +28,7 @@ import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
 import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
+import { countPictures, LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
 import { Rules } from "./Rules";
 
 export interface Session {
@@ -42,8 +43,10 @@ export interface Session {
   receivedAt: number;
   /** server clock minus this device's */
   offset: number;
-  /** the line to the room: its quickest round trip lately, and how late the latest frames came (ms) */
+  /** the line to the room: its quickest round trip lately, how late frames come, and whether it's a slow one (line.ts) */
   net: NetStats;
+  /** what to tell the room of its line now, if it's time to (line.ts) */
+  word: LineKeeper["word"];
   /** false when it couldn't go out (the line is down) */
   send: (message: ClientMsg) => boolean;
   /** what the room says besides its views, as it comes (the lobby's warm-up); returns how to stop listening */
@@ -51,14 +54,6 @@ export interface Session {
 }
 
 export type Listen = (hear: (message: ServerMsg) => void) => () => void;
-
-export interface NetStats {
-  trip: number;
-  late: number;
-}
-
-/** how late the latest frames came is shown (?fps=1) over this many */
-const FRAMES_KEPT = 20;
 
 function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void) => RoomConnection, key: string): Session {
   const [generation, setGeneration] = useState(0);
@@ -69,7 +64,9 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const offset = useRef(0);
   const awaiting = useRef(false);
   const connection = useRef<RoomConnection | null>(null);
-  const late = useRef<number[]>([]);
+  /** how this device's line to the room is (line.ts) */
+  const line = useRef(new LineKeeper());
+  const [net, setNet] = useState<NetStats>(NO_LINE);
   const listeners = useRef(new Set<(message: ServerMsg) => void>());
   useEffect(() => {
     const clock = newFrameClock();
@@ -86,7 +83,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
       hiddenAt = document.hidden ? wallNow() : null;
     };
     document.addEventListener("visibilitychange", visibility);
-    late.current = [];
+    line.current.reset();
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
@@ -103,8 +100,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         // clock as the quickest frames tell it, so the crowd moves on evenly: clock.ts)
         const madeAt = placeFrame(clock, message.view.now, now);
         offset.current = clock.offset ?? 0;
-        late.current.push(now - madeAt);
-        if (late.current.length > FRAMES_KEPT) late.current.shift();
+        setNet(line.current.frame(now - madeAt, connection.current?.roundTrip?.() ?? 0, now, picturesASecond()));
         noteHats(message.view.players);
         const { game } = message.view;
         const events = game && visibleEvents(game.events, gap || asleep());
@@ -118,7 +114,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         // (a new line to the room: the old one's trip says nothing about this one's)
         if (next === "online") {
           resetFrameClock(clock);
-          late.current = [];
+          line.current.reset();
         }
         // Opening the socket does not make the last picture current.
         if (next === "offline") {
@@ -142,8 +138,19 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     listeners.current.add(hear);
     return () => void listeners.current.delete(hear);
   }, []);
-  const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
-  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, send, listen };
+  const word = useCallback((now: number, round: number, fps: number) => line.current.word(now, round, fps), []);
+  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, word, send, listen };
+}
+
+/** In a round, the room is told how this phone's line is: at its start, and when it changes (line.ts). */
+function useLineTold({ view, status, word, send }: Session): void {
+  const playing = status === "online" && view?.phase === "playing" && !!view.game?.me;
+  useEffect(() => (playing ? countPictures() : undefined), [playing]);
+  useEffect(() => {
+    if (!playing || !view) return;
+    const said = word(wallNow(), view.round, picturesASecond());
+    if (said) send({ t: "line", ...said });
+  }, [playing, view]);
 }
 
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
@@ -286,6 +293,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
 }
 
 function PhoneInRoom(props: Omit<Parameters<typeof PhoneRoom>[0], "wardrobe">) {
+  useLineTold(props.session);
   return <PhoneRoom {...props} wardrobe={useWardrobe(props.session)} />;
 }
 
@@ -474,6 +482,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         fullscreen={fullscreen.available ? fullscreen : undefined}
         homeScreen={home.wanted}
         screenHref={view && !solo ? screenUrl(view.code, table) : null}
+        line={solo || session.status !== "online" ? 0 : session.net.ms}
         leave={
           view
             ? {

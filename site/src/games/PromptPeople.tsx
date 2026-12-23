@@ -16,8 +16,8 @@ const acrossShort = (n: number) => (n <= 8 ? n : Math.ceil(n / 2));
 /** Their faces are as big as the row lets them be. */
 const faceSize = (n: number) => (n <= 4 ? 56 : n <= 5 ? 52 : n <= 6 ? 44 : n <= 10 ? 38 : n <= 12 ? 36 : 32);
 const faceShort = (n: number) => (n <= 6 ? 42 : n <= 8 ? 34 : 32);
-/** (`tight`, online: there are two big buttons under them as well) */
-const faceNet = (n: number) => (n <= 6 ? faceSize(n) : n <= 8 ? 40 : 35);
+/** (`tight`, online: there are two big buttons under them as well; in 谁最有可能 a row of whoever picked them, under each) */
+const faceNet = (n: number, voters: boolean) => (n <= 6 ? faceSize(n) : n <= 8 && !voters ? 40 : 35);
 
 /**
  * Everyone at the table, under the card all night: whoever they are on the home page and in the lobby (骰子团子
@@ -37,6 +37,7 @@ export function PromptPeople({
   fingers,
   lost,
   custom,
+  family = false,
   calling,
   lang,
   onTap,
@@ -47,6 +48,7 @@ export function PromptPeople({
   flipping = false,
   turned = people.length,
   glad = [],
+  stage = [],
   voters,
   photo,
   stand,
@@ -69,6 +71,8 @@ export function PromptPeople({
   lost: Record<string, number>;
   /** the table's own penalty instead of drinking */
   custom: boolean;
+  /** a family table: it costs a finger, so there's nothing in anyone's hand */
+  family?: boolean;
   /** the count has just reached zero: now tap */
   calling: boolean;
   lang: Lang;
@@ -76,6 +80,8 @@ export function PromptPeople({
   onTap?: (id: string) => void;
   /** the gold card: whoever has something to be happy about */
   glad?: readonly string[];
+  /** 全家版's little act: whoever is on stage */
+  stage?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
   face?: (id: string, size: number) => ReactNode;
   /** online: their own photo, when they have one */
@@ -102,12 +108,13 @@ export function PromptPeople({
     for (const c of hues.split(",")) if (c) new Image().src = art("guest", `arm-${c}`);
   }, [hues]);
   if (!n) return null;
-  const size = tight ? faceNet(n) : faceSize(n);
+  const size = tight ? faceNet(n, !!voters) : faceSize(n);
   const settled = gain > 0 || !!lit;
   /** How they take it. */
   const moodOf = (id: string, i: number): Mood => {
     if (i >= turned) return "idle";
     if (id === named) return "sleep";
+    if (stage.length) return stage.includes(id) ? "cheer" : "happy";
     if (fingers && fingersLeft(fingers, lost, id) === 0) return "squeeze";
     if (cups.includes(id) && settled) return id === star ? "wow" : "squeeze";
     if (picked.includes(id) && !settled) return "wow";
@@ -127,7 +134,8 @@ export function PromptPeople({
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const sits = p.id === named;
-        const left = fingersLeft(fingers, lost, p.id);
+        // (online: their finger folds as their face turns over; before that it would give them away)
+        const left = fingersLeft(fingers, lost, p.id) + (fingers && i >= turned && cups.includes(p.id) ? 1 : 0);
         const sips = drinks[p.id] ?? 0;
         const cup = cups.includes(p.id);
         const back = !sits && (star ? p.id !== star : lit ? !lit.includes(p.id) : false);
@@ -138,7 +146,7 @@ export function PromptPeople({
           <button
             key={p.id}
             type="button"
-            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}`}
+            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}`}
             style={{ "--i": i } as CSSProperties}
             aria-pressed={onTap && !sits ? on : undefined}
             aria-disabled={!onTap || sits || undefined}
@@ -148,13 +156,13 @@ export function PromptPeople({
           >
             <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
               {own ?? stand(p.id, moodOf(p.id, i))}
-              {cup && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
+              {cup && !family && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">
                   <Check strokeWidth={4} />
                 </span>
               )}
-              {fingers > 0 ? (
+              {stage.includes(p.id) ? null : fingers > 0 ? (
                 <span key={left} className={`pd-one-hand${left <= 1 ? " is-last" : ""}`}>
                   <img src={prop(`hand-${Math.min(5, left)}`)} alt="" width={288} height={288} draggable={false} />
                   <b className="tabular">{left}</b>

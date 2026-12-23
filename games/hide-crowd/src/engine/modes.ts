@@ -24,6 +24,7 @@ import {
   addEvent,
   asPasserBy,
   gettingReady,
+  givenBack,
   idHash,
   momentAt,
   seeded,
@@ -276,8 +277,8 @@ export function modeOver(state: MatchState): void {
 }
 
 /** A player's punch on another player, in the other modes. */
-export function modePunch(state: MatchState, attacker: Character, target: Character, now: number): void {
-  const by = { x: Math.cos(attacker.facing), y: Math.sin(attacker.facing) };
+export function modePunch(state: MatchState, attacker: Character, target: Character, now: number, facing = attacker.facing): void {
+  const by = { x: Math.cos(facing), y: Math.sin(facing) };
   const hunter = attacker.ownerId!;
   const hunted = target.ownerId!;
   const hot = state.hot;
@@ -430,10 +431,11 @@ export function modeAfter(state: MatchState, inputs: Record<string, Vector>, ela
   const statues = state.statues;
   if (!statues) return;
   const beat = statueBeat(state.seed, state.startedAt, now, statues.quick);
-  const watched = beat.phase === "stop" && now >= beat.since + STOP_GRACE_MS;
   for (const body of state.characters) {
     if (body.kind !== "player" || !body.ownerId || !onFeet(body, now)) continue;
     const owner = body.ownerId;
+    // (a phone far away sees it turn late, and its stick lets go late here: it gets as much longer)
+    const watched = beat.phase === "stop" && now >= beat.since + STOP_GRACE_MS + givenBack(state.behind?.[owner]);
     const stick = inputs[owner];
     if (watched && ((stick && Math.hypot(stick.x, stick.y) > 0.15) || body.attackResolveAt !== null)) {
       // seen moving: back to the start

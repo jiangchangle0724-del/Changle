@@ -36,7 +36,7 @@ import { isCounted, type Standing, type UseResult } from "../src/shared/member";
 import { tableIn } from "../src/shared/calls";
 import { checkToy, type Toy } from "../src/shared/toy";
 import { hideToy, keepToy, seatToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
-import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
+import { doorsFrom, isDoor, STANDING, type Doors } from "../src/shared/doors";
 import { GIFT_AFTER, isAge, isBirthday, isBirthMonth, monthNow } from "../src/shared/profile";
 
 /** The tables (Room objects), reached by code: the hub asks one to let someone go, or to close. */
@@ -1194,9 +1194,9 @@ export class Hub extends DurableObject<HubEnv> {
   }
   private doorsNow(): Doors {
     try {
-      return doorsFrom(JSON.parse(String(this.one(`SELECT v FROM meta WHERE k = 'doors'`)?.v ?? "{}")));
+      return doorsFrom({ ...STANDING, ...(JSON.parse(String(this.one(`SELECT v FROM meta WHERE k = 'doors'`)?.v ?? "{}")) as Partial<Doors>) });
     } catch {
-      return doorsFrom({});
+      return STANDING;
     }
   }
 

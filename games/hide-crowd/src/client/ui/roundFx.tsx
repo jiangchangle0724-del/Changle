@@ -122,19 +122,20 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
     }
   }, [game.events]);
 
-  // a punch thrown: your own (a phone), or anyone's (the big screen sees them all anyway), one whoosh
-  // however many at once (the drill's whole crowd has its own, in the count's sound)
+  // a punch thrown, on the big screen: anyone's (it sees them all anyway), one whoosh however many at once
+  // (the drill's whole crowd has its own, in the count's sound). A phone's own is heard as it's pressed (Play)
   const poses = useRef<string[]>([]);
   const moment = game.moment?.kind ?? null;
   useEffect(() => {
+    if (!screen) return;
     let thrown = false;
     game.avatars.forEach((avatar, index) => {
       const before = poses.current[index];
-      if (avatar.p === "windup" && before !== "windup" && before !== undefined && (avatar.me || (screen && moment !== "drill"))) thrown = true;
+      if (avatar.p === "windup" && before !== "windup" && before !== undefined && moment !== "drill") thrown = true;
       poses.current[index] = avatar.p;
     });
     if (thrown) sfx.whoosh();
-  }, [game.avatars]);
+  }, [game.avatars, screen]);
 
   // the ferry horn, the bike's bell, the busker, the lights going out, the gong, the stage's count, the
   // follow spot, the firecrackers, the fireworks

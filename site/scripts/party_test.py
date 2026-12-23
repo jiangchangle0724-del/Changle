@@ -121,9 +121,23 @@ def seat_table(browser, names, lang="zh", loud=False):
     return host, guests, code
 
 
+def settled(host, still=1.6):
+    """Back from a finished game the table turns itself to the next one after a moment (下一道, Lobby.tsx), and a tap on
+    its button while it turns is no tap: wait until it has shown the same game for this many seconds."""
+    seen, since = None, time.time()
+    while time.time() - since < still:
+        now = (room(host)["front"], host.locator(".lobby-pick.is-turning").count())
+        if now != seen:
+            seen, since = now, time.time()
+        time.sleep(0.1)
+
+
 def start_game(host, everyone, gid):
+    if room(host).get("night"):
+        settled(host)
     if room(host)["front"] != GAME_INDEX[gid]:
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
+        host.locator(".dish-do .btn-primary").click()  # 就玩这个, on its card
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
     # (.is-short: 还差 1 人，叫人来, while the table turns past a game that needs more people)
@@ -684,9 +698,9 @@ def t_superlatives_online(browser):
     nxt = sup_btn(host, "下一个奖")
     ok(until(lambda: nxt.count() == 1 and nxt.is_enabled(), 4000), "the stamp landed: the host can move on")
     # the winner leaves the table during the reveal: still the winner, by name, on the others' phones
-    guests[1].locator(".topbar .icon-btn").first.click()
+    guests[1].locator(".topbar .ui-hall").click()
     guests[1].wait_for_timeout(400)
-    guests[1].get_by_role("button", name="离开这桌").last.click()
+    guests[1].locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: len(room(host)["seats"]) == 3, 6000), "Jay left the table")
     host.wait_for_timeout(500)
     ok(host.locator(".aw-win-name").inner_text() == "Jay" and "?" not in host.locator(".aw-winner").inner_text(), "the stage still names Jay, no question marks")
@@ -1302,6 +1316,15 @@ def t_postit_ai(browser):
     shot(pg, "pi-ai-dealt")
     pg.get_by_role("button", name="好了，30 个词").click()
     ok(until(lambda: pg.get_by_role("radio", name="港片 (30 个词)").get_attribute("aria-checked") == "true"), "it stands on the shelf, to be played")
+    # more for the same pad, on another day: it is told what it wrote, and says so when nothing new comes
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("button", name="改一改").click()
+    pg.get_by_role("button", name="AI 写", exact=True).click()
+    pg.locator(".pi-own-says.is-themes button").first.click()
+    go.click()
+    ok(until(lambda: "都是这本里有的" in pg.locator(".pi-own-says").inner_text()) and down.count() == 30, "nothing new came, and it says so")
+    ok(len(asked) == 2 and len(asked[1]["had"]) == 30, "it was told what it had written, though the page is new")
     errors([pg])
     pg.context.close()
     pg = phone(browser, "ai-guest", players=PLAYERS[:3])
@@ -2288,6 +2311,17 @@ def t_limbo_upright(browser):
     shot(pg, "lb-upright")
     ok(lie(390, 844, "portraitPrimary", 90)["turned"] == "", "a screen that says 90 while it stands upright isn't turned")
     ok(lie(844, 390, "landscapePrimary", 90)["turned"] == "ccw" and lie(390, 844, "portraitPrimary", 0)["turned"] == "", "and stood up again, it's as it was")
+    # a sheet over a game under way lies the same way as the page, laid out for a phone held upright
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=9000)
+    lie(844, 390, "landscapePrimary", 90)
+    pg.locator(".ui-hall").first.click()
+    pg.wait_for_selector("dialog[open] .game-tally-actions", timeout=5000)
+    pg.wait_for_timeout(600)
+    r = pg.evaluate("() => { const b = [...document.querySelectorAll('dialog[open] .game-tally-actions > button')].map((x) => x.getBoundingClientRect()); const on = b.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); return { n: b.length, on, main: Math.round(b.at(-1).height) }; }")
+    ok(r["n"] == 3 and r["on"] and r["main"] > 320, f"the tally lies with it, its three ways on all on the screen and the main one right across ({r})")
+    shot(pg, "lb-upright-tally")
     ok(not pg._errs, f"no page errors {pg._errs[:2]}")
     pg.context.close()
 

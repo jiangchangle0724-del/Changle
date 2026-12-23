@@ -33,11 +33,11 @@ export function NightSheet({ open, onClose, night, seats }: { open: boolean; onC
   };
   return (
     <Sheet open={open} onClose={onClose} title={zh ? "今晚战绩" : "Tonight"} gel="#ffcf6b">
-      <div className="night">
+      <div className="tally-night">
         <p className="hint">{zh ? `玩了 ${night.games.length} 局，${nightLength(night, lang)}` : `${night.games.length} ${night.games.length === 1 ? "game" : "games"}, ${nightLength(night, lang)}`}</p>
-        <ul className="night-awards">
+        <ul className="tally-night-awards">
           {awards.map((a) => (
-            <li key={a.key} className={`night-award is-${a.key}`}>
+            <li key={a.key} className={`tally-night-award is-${a.key}`}>
               <Sitter seat={asSeat(a.who[0])} crown={a.key === "winner"} mood={a.mood} />
               <span>
                 <small>{a.title[lang]}</small>
@@ -47,7 +47,7 @@ export function NightSheet({ open, onClose, night, seats }: { open: boolean; onC
             </li>
           ))}
         </ul>
-        <table className="night-table">
+        <table className="tally-night-table">
           <thead>
             <tr>
               <th scope="col">{zh ? "谁" : "Who"}</th>
@@ -60,7 +60,7 @@ export function NightSheet({ open, onClose, night, seats }: { open: boolean; onC
             {people.map((p) => (
               <tr key={p.id}>
                 <th scope="row">
-                  <span className="night-who">
+                  <span className="tally-night-who">
                     <Sitter seat={asSeat(p)} />
                     <b>{p.name}</b>
                   </span>
@@ -72,7 +72,7 @@ export function NightSheet({ open, onClose, night, seats }: { open: boolean; onC
             ))}
           </tbody>
         </table>
-        <ul className="night-games" aria-label={zh ? "玩过的" : "Games played"}>
+        <ul className="tally-night-games" aria-label={zh ? "玩过的" : "Games played"}>
           {night.games.slice(-12).map((g, i) => (
             <li key={i}>
               <Art name={g.g} />

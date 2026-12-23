@@ -13,7 +13,7 @@ export function cnyClock(now: Date) {
 
 // Resolve the menu only on the seasonal routes, never when checking the home date.
 export function dinnerGames(games = GAME_BY_ID) {
-  const ids: GameId[] = ["draw", "undercover", "postit", "straightface", "tune", "freeze"];
+  const ids: GameId[] = ["draw", "undercover", "prompts", "postit", "tune", "freeze"];
   return ids.map((id) => games[id]).filter((game) => game.family && game.ready && !game.hidden);
 }
 
@@ -33,6 +33,7 @@ export const cny = {
   open: { zh: "点一下，拆个红包", en: "Tap to open a red envelope" },
   keep: { zh: "收好", en: "Got it" },
   games: { zh: "年夜饭玩这几个", en: "Games for the family dinner" },
+  dance: { zh: "恭喜发财、好运来、拜新年，一家人跟着跳", en: "Five New Year songs the whole family can dance to" },
   family: {
     zh: "从这里开的游戏会打开全家模式（设置里可以关）",
     en: "Games opened here turn on Family mode (you can turn it off in Settings)",

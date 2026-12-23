@@ -10,8 +10,9 @@
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
 //   anything else              → the game's files (dist/client/hide)
 //
-// Each room is one Durable Object. While a round is on it moves the crowd 20 times a second in
-// memory and sends every screen the new frame; it stores the room only when something worth keeping
+// Each room is one Durable Object, near its players (roomOf). While a round is on it moves the crowd 20 times
+// a second in memory and sends every screen the new frame, and a punch has a step and a frame of its own
+// as it begins and as it lands (`plan`); it stores the room only when something worth keeping
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
 // a write per frame. An alarm every few seconds keeps the round going if the object was restarted.
 import { DurableObject } from "cloudflare:workers";
@@ -35,6 +36,27 @@ export interface Env {
 interface Attachment {
   id: string;
   role: Role;
+}
+
+/**
+ * Where the rooms live. A Durable Object stays for good where it was first asked for, and the 9,000 codes
+ * come round again: a room whose code a test in another part of the world had tried first was 60 ms further
+ * from everyone here (2026-12-22: one code answered in 38 ms, the next in 100). So a room is made by whoever
+ * opens it if that's in the west of North America, and asked for there otherwise; and by new names (`near:`),
+ * to leave the old places behind.
+ */
+const FAR_WEST = -105;
+function roomOf(env: Env, req: Request, code: string) {
+  const at = req.cf as { continent?: string; longitude?: string } | undefined;
+  const here = at?.continent === "NA" && Number(at.longitude) < FAR_WEST;
+  return env.ROOMS.get(env.ROOMS.idFromName(`near:${code}`), here ? undefined : { locationHint: "wnam" });
+}
+/** The room someone comes to: that one, or one opened before the names changed, where it is (they're all gone three hours after 2026-12-23: then this can go). */
+async function roomWith(env: Env, req: Request, code: string) {
+  const near = roomOf(env, req, code);
+  if (await near.here()) return near;
+  const before = env.ROOMS.get(env.ROOMS.idFromName(code));
+  return (await before.here()) ? before : near;
 }
 
 const BASE = "/hide";
@@ -111,14 +133,14 @@ async function answer(req: Request, env: Env, parts: string[]): Promise<Response
     }
     for (let attempt = 0; attempt < 40; attempt++) {
       const code = roomCode();
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      const stub = roomOf(env, req, code);
       if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty, play }, test)) return json({ code });
     }
     return json({ error: "busy" }, 503);
   }
 
   if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
-    const stub = env.ROOMS.get(env.ROOMS.idFromName(parts[2]));
+    const stub = await roomWith(env, req, parts[2]);
     if (parts.length === 3 && req.method === "GET") return json(await stub.info());
     if (parts[3] === "ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
@@ -131,6 +153,9 @@ async function answer(req: Request, env: Env, parts: string[]): Promise<Response
 export class HideRoom extends DurableObject<Env> {
   private room: Room | null = null;
   private loop: ReturnType<typeof setInterval> | null = null;
+  /** the round's last step on the beat, and the timer for a punch that begins or lands before the next one */
+  private beatAt = 0;
+  private between: ReturnType<typeof setTimeout> | null = null;
   private readonly pace = new Pace(BURST, PER_SECOND);
   /** the phones' keys to their seats: an id alone (everyone in the room is sent it) opens none */
   private readonly keys: SeatKeys;
@@ -164,6 +189,11 @@ export class HideRoom extends DurableObject<Env> {
     await this.keys.forget();
     await this.commit();
     return true;
+  }
+
+  /** whether there's a room here to come to */
+  async here(): Promise<boolean> {
+    return !!this.room && !this.room.expired(Date.now());
   }
 
   async info() {
@@ -211,18 +241,18 @@ export class HideRoom extends DurableObject<Env> {
     }
     const wasPlaying = this.room.playing;
     this.room.handle(attachment.id, message, Date.now());
-    // a held stick: the next frame carries it
-    if (message.t === "move") return;
+    // a held stick: the next frame carries it (and a phone's word on its line is only for the room)
+    if (message.t === "move" || message.t === "line") return;
     // the lobby's warm-up: said on to the big screen (or back to the two phones), nothing else changes
     if (message.t === "warm" || message.t === "warmPunch" || message.t === "bonk") {
       this.sayOn();
       return;
     }
     if (this.room.playing && !wasPlaying) this.startLoop();
-    // during a round the frames carry everything (punches too); the rest is said now
-    if (this.room.playing && (message.t === "punch" || message.t === "blend")) {
-      if (this.room.takeDirty()) await this.store();
-      return;
+    // a punch is seen to begin at once, and to land when it's due
+    if (this.room.takeNews()) {
+      this.broadcast();
+      this.plan();
     }
     await this.commit();
   }
@@ -258,6 +288,7 @@ export class HideRoom extends DurableObject<Env> {
     room.goOn(now);
     if (room.playing && !this.loop) this.startLoop();
     await this.commit();
+    await this.arm();
   }
 
   private drop(socket: WebSocket): void {
@@ -276,20 +307,53 @@ export class HideRoom extends DurableObject<Env> {
 
   private stopLoop(): void {
     if (this.loop) clearInterval(this.loop);
-    this.loop = null;
+    if (this.between !== null) clearTimeout(this.between);
+    this.loop = this.between = null;
   }
 
-  /** One frame of the round: move the crowd, show everyone. */
+  /** The beat: a step of the round, 20 times a second. */
   private async tick(): Promise<void> {
-    const room = this.room;
-    if (!room || !room.playing) {
+    if (!this.room?.playing) {
       this.stopLoop();
       return;
     }
-    room.advance(Date.now());
+    this.beatAt = Date.now();
+    await this.step(this.beatAt, true);
+  }
+
+  /** One frame of the round: move the crowd, show everyone. */
+  private async step(now: number, beat = false): Promise<void> {
+    const room = this.room;
+    if (!room?.playing) return;
+    room.advance(now, beat);
     this.broadcast();
-    if (!room.playing) this.stopLoop();
+    if (room.playing) this.plan();
+    else {
+      this.stopLoop();
+      this.note(room);
+    }
     if (room.takeDirty()) await this.store();
+  }
+
+  /**
+   * A punch that begins or lands before the round's next step gets a step and a frame of its own, right then:
+   * waiting for the beat cost it up to 50 ms, 25 on average. (The beat itself goes on, on its own timer.)
+   */
+  private plan(): void {
+    if (this.between !== null) clearTimeout(this.between);
+    this.between = null;
+    const at = this.room?.nextPunch() ?? null;
+    if (at === null || !this.loop || at >= this.beatAt + SIMULATION_STEP_MS) return;
+    this.between = setTimeout(() => {
+      this.between = null;
+      void this.step(Math.max(at, Date.now()));
+    }, Math.max(0, at - Date.now()));
+  }
+
+  /** How the phones' lines were in the round just over, for the Worker's log: numbers only, never whose or which room. */
+  private note(room: Room): void {
+    const lines = room.roundLines();
+    if (lines.length) console.log(JSON.stringify({ round: "lines", phones: lines.length, lines }));
   }
 
   /** What the room says on to some of its screens at once (Room.takeRelays). */
@@ -313,7 +377,9 @@ export class HideRoom extends DurableObject<Env> {
   private broadcast(): void {
     const room = this.room;
     if (!room) return;
-    const now = Date.now();
+    // (a frame says when its bodies were there: what's said between two steps, someone coming in say, shows
+    // them as the last step left them, and used to put everyone back by as much)
+    const now = room.playing ? Math.min(Date.now(), room.st.game?.lastTickAt ?? Infinity) : Date.now();
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = socket.deserializeAttachment() as Attachment | null;
       if (!attachment) continue;
@@ -327,8 +393,13 @@ export class HideRoom extends DurableObject<Env> {
 
   private async store(): Promise<void> {
     if (!this.room) return;
-    await this.ctx.storage.put(ROOM_KEY, this.room.st);
+    await this.put(this.room);
     await this.arm();
+  }
+
+  /** (in a round the frames don't wait for the disk to say it has it: a round is no bank account) */
+  private async put(room: Room): Promise<void> {
+    await this.ctx.storage.put(ROOM_KEY, room.st, { allowUnconfirmed: room.playing });
   }
 
   /** The next wake-up: a watchdog while a round is on, a host to hand over, or the room's expiry. */
@@ -341,15 +412,21 @@ export class HideRoom extends DurableObject<Env> {
     if (check !== null) at = Math.min(at, check + 50);
     const current = await this.ctx.storage.getAlarm();
     // (setting an alarm is a write: only when it moves)
-    if (current === null || Math.abs(current - at) > 1_000 && (at < current || !room.playing)) await this.ctx.storage.setAlarm(at);
+    if (current === null || Math.abs(current - at) > 1_000 && (at < current || !room.playing)) await this.ctx.storage.setAlarm(at, { allowUnconfirmed: room.playing });
   }
 
-  /** Store what changed, tell everyone, and set the next wake-up. */
+  /**
+   * Store what changed, tell everyone, and set the next wake-up. (In a round the next frame tells them, within
+   * 50 ms: each is the whole picture. One sent between two steps shows everyone where the last step left
+   * them: the watchdog's, every five seconds, put the whole crowd back by up to a step.)
+   */
   private async commit(): Promise<void> {
     const room = this.room;
     if (!room) return;
-    if (room.takeDirty()) await this.ctx.storage.put(ROOM_KEY, room.st);
-    this.broadcast();
-    await this.arm();
+    const told = room.playing && !!this.loop;
+    const changed = room.takeDirty();
+    if (changed) await this.put(room);
+    if (!told) this.broadcast();
+    if (changed || !told) await this.arm();
   }
 }

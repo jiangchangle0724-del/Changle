@@ -53,7 +53,7 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
-import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
+import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
@@ -2423,6 +2423,9 @@ seed = 906_974_505;
 ucTest("prompts: never + likely", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "prompts" });
+  // (none of the cards that name somebody: they sit it out, and who that is changes with the cards there are)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: plain("never"), likely: plain("likely") } });
   t.g("p0", "draw");
   t.g("p0", "ans", { yes: true });
   t.g("p1", "ans", { yes: false });
@@ -2829,6 +2832,103 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
+});
+ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const theirs = (m: "never" | "likely") => PROMPT_CARDS[m].filter((c) => !c.off && PROMPT_FAMILY_ALL.includes(promptCatAt(c, PROMPT_FAMILY_ALL)));
+  // the cards: plenty for a whole evening, and nothing in them that isn't for a child or a grandmother
+  const grown = /酒|醉|干杯|前任|暗恋|表白|亲吻|接吻|约会|分手|初恋|恋爱|对象|裸|避孕|夜店|蹦迪|抽烟|赌(?!气)|辣妹/;
+  const grownEn = /\b(drunk|tipsy|hungover|beer|wine|booze|shots|ex|exes|crush|kissed|dat(ed|ing)|hook\w*|naked|sex\w*|bar|nightclub|smok\w*|gambl\w*)\b/i;
+  for (const m of ["never", "likely"] as const) {
+    const list = theirs(m);
+    ok(list.length >= 150, `${m}: ${list.length} cards for the family`);
+    for (const k of PROMPT_FAMILY) {
+      const n = list.filter((c) => promptCatAt(c, PROMPT_FAMILY_ALL) === k.id).length;
+      ok(n >= 15, `${m} ${k.zh}: ${n} cards`);
+    }
+    const bad = list.filter((c) => c.cat === "spicy" || c.cat === "love" || grown.test(c.zh) || grownEn.test(c.en));
+    ok(!bad.length, `${m}: nothing for grown-ups only (${bad.map((c) => `${c.zh} / ${c.en}`).join("; ")})`);
+    ok(PROMPT_CARDS[m].every((c) => !c.fam || (!c.off && PROMPT_FAMILY_ALL.includes(c.fam) && !PROMPT_FAMILY_ALL.includes(c.cat))), `${m}: a friends' card that's also the family's says where it belongs`);
+    // and the friends' table still deals none of the family's own
+    ok(PROMPT_CARDS[m].filter((c) => PROMPT_FAMILY_ALL.includes(c.cat)).every((c) => !PROMPT_MILD.includes(promptCatAt(c, PROMPT_MILD))), `${m}: the family's own cards stay there`);
+  }
+  ok(PROMPT_SHOWS.length >= 15 && new Set(PROMPT_SHOWS.map((x) => x.zh)).size === PROMPT_SHOWS.length && PROMPT_SHOWS.every((x) => x.zh && x.en && !grown.test(x.zh) && !grownEn.test(x.en)), `${PROMPT_SHOWS.length} little acts, all different, none for grown-ups only`);
+  ok(promptIsFamily(PROMPT_FAMILY_ALL) && promptIsFamily(["kid"]) && !promptIsFamily(PROMPT_MILD) && !promptIsFamily([]), "a family table is one with the family's 分类");
+
+  // ---------- a room ----------
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  ok(!v().family && v().fingers === 0, "a room starts as the friends' game");
+  t.g("p1", "packs", { packs: PROMPT_FAMILY_ALL });
+  ok(!v().family, "only the host makes it the family's");
+  t.g("p0", "packs", { packs: [...PROMPT_FAMILY_ALL, "spicy", "love"] });
+  ok(v().family === true && v().packs?.join() === PROMPT_FAMILY_ALL.join() && v().fingers === 5, "the family's 分类 only, five fingers each");
+  t.g("p0", "fingers", { n: 0 });
+  ok(v().fingers === 5, "a family table always counts fingers");
+  // (the same people answer all game: none of the cards that name somebody)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: plain("never"), likely: plain("likely") } });
+  const paid = t.pens().length;
+  const seen = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    t.g(v().reader, "draw");
+    ok(!!v().card?.cat && PROMPT_FAMILY_ALL.includes(v().card!.cat!) && !v().twist, "a card of the family's, without a twist");
+    seen.add(v().card!.zh);
+    for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" || (id === "p2" && i < 2) });
+    if (i < 4) ok(v().result?.act === undefined && v().lost?.p1 === i + 1, `card ${i + 1}: a finger down, nobody on stage yet`);
+    if (i < 4) t.g("p0", "next");
+  }
+  ok(seen.size === 5, "five different cards");
+  const act = v().result?.act;
+  ok(v().result?.out?.join() === "p1" && !!act && PROMPT_SHOWS.some((x) => x.zh === act.zh), "the last finger: called on stage, with a little act to do");
+  t.advance(9000);
+  ok(t.pens().length === paid, "and nobody was told to drink all game");
+  t.g("p2", "act");
+  ok(v().result?.act?.zh === act!.zh, "换一个 isn't for whoever is watching");
+  t.g("p1", "act");
+  const second = v().result?.act?.zh;
+  t.g("p0", "act");
+  ok(second !== act!.zh && v().result?.act?.zh !== second, "it is for whoever is on stage, and for the host");
+  t.g("p0", "next");
+  ok(!Object.keys(v().lost ?? {}).length && !Object.keys(v().tally ?? {}).length && v().fingers === 5 && v().family === true, "再来一局: everyone's fingers back up, still the family's");
+  // 谁最有可能 too
+  t.g("p0", "mode", { mode: "likely" });
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "vote", { target: id === "p2" ? "p3" : "p2" });
+  t.advance(9000);
+  ok(v().result?.top?.join() === "p2" && v().lost?.p2 === 1 && t.pens().length === paid, "谁最有可能: the table's pick folds a finger, and that's all");
+  // the table's own penalty is what the last finger costs
+  t.act("p0", { a: "penalty", text: "洗碗" });
+  Object.assign(t.eng.d.game!.s as object, { lost: { p3: 4 } });
+  t.g("p0", "next");
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "vote", { target: id === "p3" ? "p2" : "p3" });
+  ok(v().result?.out?.join() === "p3" && v().result?.act === null, "a table with a penalty of its own: that is the act");
+  t.g("p3", "act");
+  ok(v().result?.act === null, "and there's no other to pick");
+  // one 分类 is still a family table; back to the friends' and nothing of it is left
+  t.g("p0", "packs", { packs: ["feast"] });
+  ok(v().family === true && v().packs?.join() === "feast", "one of its 分类 alone");
+  t.g("p0", "packs", { packs: PROMPT_MILD });
+  ok(!v().family && v().fingers === 0 && v().phase === "draw" && !Object.keys(v().lost ?? {}).length, "back to the friends' game: a new one, not counting");
+  t.g(v().reader, "draw");
+  ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "with the friends' cards");
+
+  // ---------- one phone ----------
+  const { lay, turn, tap, pay, stage, crown, again } = promptsTable;
+  const house = { packs: PROMPT_FAMILY_ALL, fingers: 5 as const, twists: false, players: ["a", "b", "c"] };
+  let one = turn(lay("never", house, { never: PROMPT_CARDS.never.map((_, i) => i), likely: [] }, { never: [], likely: [] }), house);
+  for (let i = 0; i < 60; i++) {
+    ok(PROMPT_FAMILY_ALL.includes(one.up.card!.cat), "one phone: the card says which of the family's 分类 it is");
+    one = turn({ ...one, picked: [] }, house);
+  }
+  const last = pay(tap({ ...one, up: { ...one.up, who: null }, lost: { b: 4 }, out: [] }, "b"), house);
+  const up = stage(last, PROMPT_SHOWS[3]);
+  ok(last.out.join() === "b" && up.up.kind === "show" && up.up.card?.zh === PROMPT_SHOWS[3].zh && up.out.join() === "b" && up.next.at === last.next.at, "the last finger: the stage comes up over the next card");
+  const gold = crown(up);
+  const anew = again(gold, house);
+  ok(gold.up.kind === "titles" && gold.up.key > up.up.key && gold.next.at === last.next.at && !anew.out.length && !Object.keys(anew.lost).length && anew.up.kind === "card", "then the titles, then a new game with that card");
 });
 // (these hand the dice back; the tests after them were written with the dice standing here)
 seed = 1_100_125_852;
@@ -11368,7 +11468,20 @@ test("dj: songs from the phones (Steve on Nov 13: \"要允许所有玩家都可�
   advance(DECK.gridGapMs);
   sc("crate", { songs: [row("sben1", "Ben Song", "p2"), row("scat1", "Cat One", "p3"), row("scat2", "Cat Two", "p3"), row("sx", "Stranger", "p9"), ["srude", "傻逼 Song", "fuck band", 120, 200, "p2"]] });
   ok(deck().reqs.at(-1)!.text === "** Song" && deck().reqs.at(-1)!.artist === "**** band", `a rude file name, starred (${deck().reqs.at(-1)!.text} · ${deck().reqs.at(-1)!.artist})`);
-  // the big screen opened again: its files are gone, so is the song playing and the ones waiting
+  // (Dec 22: a video, its picture on the TV: the phones know, and it plays to its end, past 12 minutes)
+  advance(DECK.gridGapMs);
+  sc("crate", { songs: [["svid", "Birthday wish", "", 120, 20 * 60, "p2", 1], row("sben1", "Ben Song", "p2")] });
+  ok(deck().reqs.at(-1)!.local === "svid" && deck().reqs.at(-1)!.video === true && !deck().reqs.some((r) => r.local === "sben1" && r.video), "a video a phone sent: on the 歌单 as one");
+  for (let i = 0; i < 6 && deck().song?.local !== "svid"; i++) {
+    if (deck().song) sc("songdone", { id: deck().song!.id });
+    land();
+  }
+  ok(deck().song?.local === "svid" && deck().song?.video === true, "its turn: a video on the big screen");
+  advance(15 * 60_000);
+  ok(deck().song?.local === "svid", "a long one isn't cut at 12 minutes");
+  advance(6 * 60_000);
+  ok(deck().song?.local !== "svid", "but it doesn't stay on forever");
+  // the big screen opened again without them: the song playing ends, so do the ones waiting
   advance(DECK.gridGapMs);
   sc("crate", { songs: [] });
   ok(deck().song === null && !deck().reqs.some((r) => r.local) && deck().up?.local === undefined, "the big screen without them: the song playing ends, the waiting ones go");

@@ -232,7 +232,8 @@ line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description 
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
 with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
 to the browser, when 走势 is shown. The weather outside 世界时间's windows is the rooms server's `/api/sky?c=<city ids>`
-(`site/worker/sky.ts`): MET Norway's forecast, asked for by its rules and kept at the edge, named wherever it shows. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+(`site/worker/sky.ts`): MET Norway's forecast, asked for by its rules and kept at the edge, named wherever it shows; 到此一游's
+server asks there for its 22 cities too (玩什么 asks MET itself: `tools/events/src/weather.ts`). Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 
@@ -263,7 +264,8 @@ back to one address, 随便's (`/eat/auth/callback`), whose Worker holds the key
 the rooms server (the `SignIn` entrypoint, `site/worker/signIn.ts`), and `/signin` gets a code good once
 (`site/worker/googleIn.ts`). An app sends someone to sign in with `/signin?next=<its page>`: a page of
 changle.ca, never another site. The tools whose doors Steve can shut (后台 → 进门先登录) are in
-`site/src/shared/doors.ts`; which are shut now: `GET https://rooms.changle.ca/api/doors`. Each tool's front
+`site/src/shared/doors.ts`, with how they stand until he turns one (随便's is shut since 2026-12-22); which are shut
+now: `GET https://rooms.changle.ca/api/doors`. Each tool's front
 page asks as it opens (`site/src/lib/door.ts`), and a link somebody shared never does. A new account
 gives a nickname, an age and a gender (`src/shared/profile.ts`; both can be 不想说), and a birthday if they
 like, told once.

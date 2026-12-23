@@ -2,6 +2,7 @@
 # The built site in Apple's iPhone simulator (macOS with Xcode only; .github/workflows/ios-look.yml runs it).
 # Usage: bash scripts/ios_look.sh [path ...]     pictures land in ios-look/
 # ONLY="freeze" bash scripts/ios_look.sh         just the scenes that begin with these words (ios_scenes.mjs)
+# SLOW=4 bash scripts/ios_look.sh                four times as long for each scene (an Intel Mac)
 set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
@@ -31,18 +32,19 @@ PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/Preference
 defaults write "$PREFS/.GlobalPreferences" AppleLanguages -array zh-Hans-CA en-CA
 defaults write "$PREFS/.GlobalPreferences" AppleLocale -string zh_CA
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+if ! xcrun simctl spawn "$ID" defaults read "Apple Global Domain" AppleLanguages | grep -q zh-Hans; then
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
+  xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+fi
 echo "up after $SECONDS s"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4173/
 
 # Safari's first start shows its own welcome; get that over with on a blank page
 xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 25
-# An iPhone just started looks through itself for minutes, and everything on it crawls meanwhile: wait for quiet.
-for i in $(seq 1 50); do
-  load=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); echo "$SECONDS s: load $load"
-  [ "$load" -lt 5 ] && break; sleep 12
-done
-xcrun simctl io "$ID" screenshot "$OUT/quiet.png" > /dev/null 2>&1
+# (iOS 27 is busy with itself for its first minutes on these machines, and a page takes a quarter of a minute to draw)
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]; then xcrun simctl openurl "$ID" "http://127.0.0.1:4173/"; sleep 300; fi
 if [ -z "${ONLY:-}" ]; then
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3
@@ -63,7 +65,7 @@ if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
   while IFS=$'\t' read -r name page seconds film <&3; do
     if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
-    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep "$seconds"
+    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep $((seconds * ${SLOW:-1}))
     xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
     if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
   done 3< "$OUT/scenes.tsv"

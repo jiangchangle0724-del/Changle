@@ -75,7 +75,10 @@ export type GameMeta = {
    * stage gel above stays the game's own light): drink 喝酒局, brain 动脑, body 动身体, online 线上
    */
   category: Exclude<Category, "tool">;
-  /** Explicit all-ages badge. Family mode also keeps other non-drinking games on the board. */
+  /**
+   * Explicit all-ages badge. Family mode also keeps other non-drinking games on the board, and of the
+   * drinking ones those that have an edition for the family (我从来没有's 全家版).
+   */
   family?: true;
   /** how long a round usually takes, in minutes (on its card) */
   minutes: number;
@@ -132,7 +135,7 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8a6b",
     category: "online",
-    minutes: 45,
+    minutes: 40,
     ready: true,
     newUntil: "2026-12-01",
     // (its own page has its own people, computer teams among them: nobody to seat here first)
@@ -196,7 +199,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
+    solo: { min: 0, hint: t("举到额头上，大家给提示", "Phone to forehead, the room gives clues") },
   },
   {
     id: "limbo",
@@ -215,9 +218,11 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "prompts",
+    family: true,
     slug: "never-have-i-ever",
     name: t("我从来没有", "Never Have I Ever"),
-    blurb: t("做过的喝，谁最有可能", "Done it? Drink. Plus Most Likely To."),
+    // (a drink for friends, a finger for the family: it says neither)
+    blurb: t("做过的认罚，谁最有可能", "Done it? Pay up. Plus Most Likely To."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#4be38f",
@@ -412,7 +417,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "dance-along",
     name: t("一起跳", "Dance Along"),
-    blurb: t("跟着电视一起跳，手机听拍子", "Dance with the TV. Your phone keeps the beat."),
+    blurb: t("跟着老师一起跳，一台手机就行", "Dance with the coach. One phone will do."),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#8f7bff",

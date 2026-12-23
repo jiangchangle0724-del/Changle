@@ -37,6 +37,7 @@ export async function startPlay(stage: Stage, frame: HTMLElement, level: Level, 
   const make = async (): Promise<Sim> => {
     const s = await w.createSim({ ...level, id: 'custom-test' }, 1, { mode: 'climb' });
     s.live = true;
+    s.loosen();
     return s;
   };
   let sim = await make();

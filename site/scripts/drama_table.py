@@ -72,7 +72,14 @@ def turn_card(pg):
     clear_stamps([pg], wait=False)
     pg.locator(".dm-card-back").click()
     pg.wait_for_timeout(1000)
-    return pg.locator(".dm-card-front").inner_text()
+    words = pg.locator(".dm-card-front").inner_text()
+    # (on one phone the paper has another side: how to play it)
+    if pg.locator(".dm-card-front.is-side0").count():
+        press(pg, 200)
+        until(lambda: pg.locator(".dm-card-front.is-side1").count() == 1, 3000)
+        pg.wait_for_timeout(900)
+        words += "\n" + pg.locator(".dm-card-front").inner_text()
+    return words
 
 
 def hold(pg, ms=1700):

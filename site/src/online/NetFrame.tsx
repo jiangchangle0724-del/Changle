@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleHelp, Eye, Tv, Users } from "lucide-react";
+import { CircleHelp, Eye, Tv, Users } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../games/registry";
 import { setLight } from "../lib/motion";
@@ -21,6 +21,7 @@ import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
 import { TvSheet } from "./TvSheet";
 import { SoundNudge } from "../components/SoundNudge";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
 
@@ -105,9 +106,7 @@ export function NetFrame({
       >
         <header className="topbar topbar-fit">
           <div className="topbar-side">
-            <button className="icon-btn" onClick={() => setLeaveOpen(true)} aria-label={ui("leaveTable")}>
-              <ChevronLeft size={22} />
-            </button>
+            <HallButton lang={lang} onClick={() => setLeaveOpen(true)} />
             {/* each phone's own language, in reach mid-game (Steve 2026-11-23) */}
             <LangSwitch lang={lang} onSwitch={() => setLang(lang === "zh" ? "en" : "zh")} />
           </div>
@@ -143,8 +142,8 @@ export function NetFrame({
                   ? "旁观中：这局你不参加，画面可以投到电视上"
                   : "Watching: you sit this one out. Mirror this screen to a TV"}
             </span>
-            <button type="button" className="link-btn" onClick={() => act({ a: "watch", on: false })}>
-              {lang === "zh" ? "上桌" : "Play"}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", on: false })}>
+              {lang === "zh" ? "变回玩家" : "Play instead"}
             </button>
           </div>
         )}

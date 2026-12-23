@@ -57,6 +57,18 @@ function play(b: Bus, h: { hard: number; on: "bowl" | "die"; x: number }, when: 
 
 let flying: GainNode | null = null;
 let pouring: { level(x: number): void; stop(): void } | null = null;
+let running: (() => void) | null = null;
+
+/** Two seconds of noise, to go round and round. */
+function hiss(c: BaseAudioContext) {
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  return src;
+}
 
 export const diceSfx = {
   /** The whole throw, from `at` on the page's clock: a phone that joins late hears only what is still to come. */
@@ -152,13 +164,7 @@ export const diceSfx = {
     const b = bus();
     if (!b) return;
     const { c } = b;
-    const len = c.sampleRate * 2;
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
+    const src = hiss(c);
     // the air left in the glass rings, higher as there is less of it; and the splash itself
     const ring = c.createBiquadFilter();
     ring.type = "bandpass";
@@ -242,6 +248,43 @@ export const diceSfx = {
     burst(b, { at: 0.08, dur: 0.08, decay: 0.9, type: "highpass", f: 3000, q: 0.5, peak: 0.12 * vol, wet: 0.2 });
     tone(b, { f: 740, f2: 190, glide: 0.62, type: "triangle", at: 0.05, peak: 0.2 * vol, attack: 0.01, decay: 0.7, wet: 0.2 });
     for (let i = 0; i < 7; i++) tone(b, { f: 900 + Math.random() * 900, f2: 420, glide: 0.05, at: 0.5 + i * 0.11 + Math.random() * 0.05, peak: 0.05 * vol, attack: 0.002, decay: 0.06, wet: 0.3 });
+  },
+  /** Tipped, it runs out over the edge of the glass: a soft stream under the gulps, for as long as it does. */
+  run(on: boolean, vol = 1) {
+    if (!on) return running?.();
+    if (running) return;
+    const b = bus();
+    if (!b) return;
+    const { c } = b;
+    const src = hiss(c);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(0.2 * vol, c.currentTime + 0.12);
+    const wobble = c.createGain();
+    for (const [f, k] of [[780, 1], [2300, 0.3]] as const) {
+      const band = c.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = f;
+      band.Q.value = 1.6;
+      const m = c.createGain();
+      m.gain.value = k;
+      src.connect(band).connect(m).connect(wobble);
+    }
+    // (over a lip it comes in little rushes)
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 6.3;
+    const deep = c.createGain();
+    deep.gain.value = 0.4;
+    lfo.connect(deep).connect(wobble.gain);
+    wobble.connect(g).connect(voice(b, 0.08));
+    src.start();
+    lfo.start();
+    running = () => {
+      running = null;
+      g.gain.setTargetAtTime(0, c.currentTime, 0.06);
+      src.stop(c.currentTime + 0.5);
+      lfo.stop(c.currentTime + 0.5);
+    };
   },
   /** A mouthful. */
   gulp(last: boolean, vol = 1) {

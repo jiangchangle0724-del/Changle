@@ -12,12 +12,13 @@ import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
 import { pickNext } from "../src/shared/dj/autonext";
-import { listIdOf, listLinkOf, neList, neSongs, qqSongs, spSongs } from "../src/shared/dj/playlists";
+import { listIdOf, listLinkOf, neList, neSongs, qqSongs, sharedSong, spSongs, thingOf } from "../src/shared/dj/playlists";
 import { otherList } from "../worker/playlists";
 import { posterOf } from "../src/party/dj/poster";
 import { SHARED_BY } from "../src/shared/dj/types";
 import type { DjView } from "../src/shared/protocol";
-import { decodePiece, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
+import { outgrown, SHELF } from "../src/party/dj/local/shelf";
+import { decodeGot, decodePiece, encodeGot, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
 import { eqDb, filterOf, GATE_STEPS } from "../src/party/dj/speaker/mixer";
 import { line } from "../src/lib/music";
 import { pcm16ToFloat } from "../src/party/dj/speaker/pcm";
@@ -1126,11 +1127,27 @@ await test("songwire: a song file in pieces, every piece checked; the rooms serv
   ok(bad({ id: "abc123xyz", i: 0, n: 2, size: 1000, name: "a.mp3", type: "" }), "a count of pieces that doesn't match the size: no");
   ok(bad({ id: "abc123xyz", i: 1, n: 1, size: 1000, name: "a.mp3", type: "" }), "a piece past the last: no");
   ok(bad({ id: "AB", i: 0, n: 1, size: 1000, name: "a.mp3", type: "" }) && bad({ id: "abc123xyz", i: 0, n: 1, size: 1000, name: "", type: "" }), "a bad id, no name: no");
-  ok(bad({ id: "abc123xyz", i: 0, n: Math.ceil((SONG_BYTES + 1) / PIECE_BYTES), size: SONG_BYTES + 1, name: "a.mp3", type: "" }), "a file over 30 MB: no");
+  ok(bad({ id: "abc123xyz", i: 0, n: Math.ceil((SONG_BYTES + 1) / PIECE_BYTES), size: SONG_BYTES + 1, name: "a.mp3", type: "" }), "a file over 200 MB: no");
   const junk = new Uint8Array(pieces[0]);
   junk[0] = 0x58;
   ok(decodePiece(junk.buffer) === null && decodePiece(new ArrayBuffer(4)) === null, "not a piece at all: no");
   ok(fileNumber("abc123xyz") === parseInt("abc123xy", 36) && Number.isSafeInteger(fileNumber("zzzzzzzzzzzz")), "a file's number for the word back");
+  // (Dec 22, videos: the big screen says how much of a file it has; the phone never runs far ahead)
+  const got = decodeGot(encodeGot({ id: "abc123xyz", got: 12, by: "p1" }));
+  ok(got?.id === "abc123xyz" && got.got === 12 && got.by === "p1", "how much of it the big screen has, and whose it is");
+  ok(decodePiece(encodeGot({ id: "abc123xyz", got: 1 })) === null && decodeGot(pieces[0]) === null, "neither read as the other");
+  ok(decodeGot(encodeGot({ id: "X", got: 1 })) === null && decodeGot(encodeGot({ id: "abc123xyz", got: -1 })) === null && decodeGot(new ArrayBuffer(9)) === null, "junk: no");
+});
+
+await test("the TV's shelf (Steve on Dec 22: his MP4 was gone after the page opened again): what's kept, and what goes", () => {
+  const day = 86_400_000;
+  const now = 100 * day;
+  const f = (id: string, daysAgo: number, mb: number) => ({ id, at: now - daysAgo * day, size: mb * 1024 * 1024 });
+  ok(outgrown([f("a", 0, 100), f("b", 6, 100)], now).length === 0, "a week of them stays");
+  ok(outgrown([f("a", 0, 1), f("b", 8, 1)], now).join() === "b", "older than a week: gone");
+  ok(outgrown([f("old", 3, 1500), f("mid", 2, 1500), f("new", 1, 1500)], now).join() === "old", "over 3 GB: the oldest goes");
+  ok(outgrown([f("huge", 0, 4000)], now).length === 0, "never the one just put there");
+  ok(outgrown(Array.from({ length: SHELF.files + 2 }, (_, i) => f(`n${i}`, i / 100, 1)), now).join() === `n${SHELF.files},n${SHELF.files + 1}`, "over 200 files: the oldest");
 });
 
 await test("youtube: a song's tempo for the floor: what to look its video up by, the catalogue's track that's it, a tempo to dance to (Steve on Nov 12: the robots dance to the music)", () => {
@@ -1645,6 +1662,54 @@ await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos
   ok(d.body?.quota === true, "the key's day used up: says so");
   const e = await ask("not a list!", "k", fine);
   ok(e.status === 400 && e.asked.length === 0, "not a playlist's id: nothing asked");
+});
+
+await test("one song shared from another app (Steve on Dec 22: 网易云的歌单可以粘贴，但是单曲不能播放): its name in the share text, its own link, an album's, and the rooms server's word on each", async () => {
+  const is = (text: string, t: string, a: string) => {
+    const s = sharedSong(text);
+    ok(s?.t === t && s.a === a, `${text.slice(0, 40)} → ${JSON.stringify(s)}`);
+  };
+  // (the first is the very text Steve pasted)
+  is("分享 Groove Coverage的单曲《She》: https://163cn.tv/aBcD12e (来自@网易云音乐)", "She", "Groove Coverage");
+  is("分享周杰伦的单曲《晴天》https://y.music.163.com/m/song?id=186016&userid=1 (@网易云音乐)", "晴天", "周杰伦");
+  is("分享陈奕迅/王菲的单曲《因为爱情》: https://163cn.tv/x1 (来自@网易云音乐)", "因为爱情", "陈奕迅/王菲");
+  is("周杰伦《晴天》 https://c6.y.qq.com/base/fcgi-bin/u?__=AbCd @QQ音乐", "晴天", "周杰伦");
+  is("《晴天》 周杰伦 https://c6.y.qq.com/base/fcgi-bin/u?__=AbCd @QQ音乐", "晴天", "周杰伦");
+  is("分享张学友的歌曲《吻别 (Live)》https://t1.kugou.com/abc (来自@酷狗音乐)", "吻别 (Live)", "张学友");
+  is("《海屿你》@汽水音乐 https://qishui.douyin.com/s/iABC/", "海屿你", "");
+  is("Share Groove Coverage's single “She”: https://163cn.tv/aBcD12e (@NetEase Cloud Music)", "She", "Groove Coverage");
+  for (const other of ["分享Steve创建的歌单「派对」: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享Steve的歌单《派对》: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享周杰伦的专辑《叶惠美》: https://163cn.tv/abc12XY (来自@网易云音乐)", "https://163cn.tv/abc12XY", "《晴天》 周杰伦", "晴天"]) ok(sharedSong(other) === null, `not one song: ${other}`);
+  const at = (from: "ne" | "qq" | "sp" | "am", link: string) => {
+    const x = thingOf(from, link);
+    return x ? `${x.kind} ${x.id}` : "";
+  };
+  ok(at("ne", "https://y.music.163.com/m/song?id=186016&userid=1&dlt=0846") === "song 186016" && at("ne", "https://music.163.com/#/song?id=186016") === "song 186016" && at("ne", "https://music.163.com/album?id=18905") === "album 18905", "网易云's song and album pages");
+  ok(at("qq", "https://i.y.qq.com/v8/playsong.html?ADTAG=cbshare&songid=97773&songmid=0039MnYb0qxYhV") === "song 0039MnYb0qxYhV" && at("qq", "https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV") === "song 0039MnYb0qxYhV" && at("qq", "https://y.qq.com/n/ryqq/albumDetail/000MkMni19ClKG") === "album 000MkMni19ClKG", "QQ 音乐's");
+  ok(at("sp", "https://open.spotify.com/intl-zh/track/4uLU6hMCjMI75M1A2tKUQC?si=x") === "song 4uLU6hMCjMI75M1A2tKUQC" && listLinkOf("spotify:track:4uLU6hMCjMI75M1A2tKUQC")?.url === "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", "Spotify's");
+  ok(at("am", "https://music.apple.com/ca/album/with-or-without-you/1443155637?i=1443155853") === "song 1443155853" && at("am", "https://music.apple.com/ca/song/with-or-without-you/1443155853") === "song 1443155853" && at("am", "https://music.apple.com/ca/album/the-joshua-tree/1443155637") === "album 1443155637" && at("am", "https://music.apple.com/ca/playlist/x/pl.u-abc") === "", "Apple Music's");
+  ok(ytIdOf("看这个 https://youtu.be/dQw4w9WgXcQ?si=x 好听") === "dQw4w9WgXcQ" && ytListOf("https://www.youtube.com/playlist?list=PLabcdefghijkl 我的歌单") === "PLabcdefghijkl", "a YouTube link with words round it");
+  const g = globalThis as unknown as { caches?: unknown };
+  const realCaches = g.caches;
+  const real = globalThis.fetch;
+  g.caches = { default: { match: async () => undefined, put: async () => undefined } };
+  const ask = async (link: string, answer: (u: URL) => Response) => {
+    globalThis.fetch = (async (u: string) => answer(new URL(String(u)))) as typeof fetch;
+    const res = await otherList(new URL(`https://rooms.changle.ca/api/yt/other?url=${encodeURIComponent(link)}`), { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+    return JSON.stringify(await res.json());
+  };
+  try {
+    const ne = await ask("https://163cn.tv/aBcD12e", (u) => (u.hostname === "163cn.tv" ? new Response(null, { status: 302, headers: { Location: "https://y.music.163.com/m/song?id=36990266&userid=1" } }) : Response.json({ songs: [{ id: 36990266, name: "She", ar: [{ name: "Groove Coverage" }] }] })));
+    ok(ne === '{"from":"ne","one":{"t":"She","a":"Groove Coverage"}}', `网易云's short link to a song: ${ne}`);
+    const qq = await ask("https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV", () => Response.json({ code: 0, data: [{ name: "晴天", title: "晴天", singer: [{ name: "周杰伦" }] }] }));
+    ok(qq === '{"from":"qq","one":{"t":"晴天","a":"周杰伦"}}', `QQ 音乐's: ${qq}`);
+    const am = await ask("https://music.apple.com/ca/album/the-joshua-tree/1443155637", () => Response.json({ results: [{ wrapperType: "collection", collectionName: "The Joshua Tree" }, { wrapperType: "track", kind: "song", trackName: "One Tree Hill", artistName: "U2" }] }));
+    ok(am === '{"from":"am","name":"The Joshua Tree","songs":[{"t":"One Tree Hill","a":"U2"}]}', `Apple Music's album: ${am}`);
+    const gone = await ask("https://music.163.com/song?id=9999", () => Response.json({ songs: [] }));
+    ok(gone === '{"error":"none"}', `a song that's gone: ${gone}`);
+  } finally {
+    globalThis.fetch = real;
+    g.caches = realCaches;
+  }
 });
 
 await test("导入歌单 from 网易云, QQ 音乐 and Spotify (Steve on Dec 2): the link in a share text, the playlist's id, its songs from each app's answer, and the rooms server's /yt/other against stand-ins", async () => {

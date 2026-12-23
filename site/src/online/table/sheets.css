@@ -143,11 +143,14 @@
   width: 21px;
   height: 21px;
 }
-/* the quieter way out, under the two buttons (GameExitSheet) */
-.exit-leave {
-  display: flex;
-  gap: var(--space-2);
-  margin: var(--space-4) auto 0;
+/* the way home, under the two buttons (GameExitSheet): who it takes along said beside it */
+.exit-hall {
+  margin-top: var(--space-3);
+}
+.exit-hall small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 /* 投到电视 (TvSheet.tsx): the two ways */
 .cast {

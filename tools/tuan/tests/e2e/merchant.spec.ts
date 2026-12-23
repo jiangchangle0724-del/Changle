@@ -15,7 +15,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, whole, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -2790,7 +2790,7 @@ test("AI 写小红书: write, edit, restore the template and keep edits when bus
   const page = await phone(browser, { session: SESSION.leader });
   await catchCopies(page);
   await page.route("**/tuan/api/my", async route => {
-    const response = await route.fetch();
+    const response = await whole(route);
     await route.fulfill({ response, json: { ...await response.json(), ai: true } });
   });
   const post = {

@@ -101,6 +101,7 @@ def online(browser):
         pg.goto(BASE + path, wait_until="networkidle")
         screens.append(pg)
     host.locator(".lobby .ui-tile", has_text="猜歌名").first.click()
+    host.locator(".dish-do .btn-primary").click()
     # (the table turns to it, and only then can it be started)
     T.until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text="猜歌名").count(), 8000)
     host.locator(".lobby-actions .btn-primary:not([disabled])").click()

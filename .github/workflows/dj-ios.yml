@@ -1,10 +1,9 @@
-# 两清 in a real iPhone's Safari, before it ships: put the label `ios-split` on a pull request, and in Apple's iPhone
-# simulator a finger starts a ledger, types on the phone's own keyboard, slides a row aside, pulls a sheet down and
-# pushes an amount across (tools/split/scripts/ios/finger/Finger.swift: that is where to add to it). The run's summary
-# says where every field and button was and whether the finger reached it; its artifact has a picture of every step,
-# a film, and what the pages said (`gh run download`). Free on a public repository, on a Mac every chat waits for.
-# Nothing here blocks a merge.
-name: split ios
+# 打碟's phone page in a real iPhone's Safari, and opened from its home screen: put the label `ios-dj` on a pull request,
+# and in Apple's iPhone simulator a finger sits down at a table, types, scrolls, asks for songs, changes tabs and opens
+# the sheets (site/scripts/ios_dj/finger/Finger.swift: that is where to add to it). The run's summary says where the
+# player and the sheets were each time and what the page itself thought; its artifact has a picture of every step and a
+# film (`gh run download`). Free on a public repository, on a Mac every chat waits for. Nothing here blocks a merge.
+name: dj ios
 
 on:
   pull_request:
@@ -15,15 +14,14 @@ permissions:
   issues: write
   pull-requests: write
 
-# (by label too: several labels put on at once are several runs, and the others must not stop this one)
 concurrency:
-  group: split-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: dj-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   # built on Linux, as Cloudflare does: a Mac's disk doesn't tell split/photos.ts from split/Photos.tsx
   build:
-    if: github.event.label.name == 'ios-split' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.label.name == 'ios-dj' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -32,7 +30,7 @@ jobs:
     steps:
       - name: Take the label off, so putting it on again runs this again
         working-directory: .
-        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-split" || true
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-dj" || true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -48,9 +46,11 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_ROOMS_URL: ws://127.0.0.1:8787
       - uses: actions/upload-artifact@v4
         with:
-          name: split-ios-dist-${{ github.run_id }}
+          name: dj-ios-dist-${{ github.run_id }}
           path: site/dist/
           retention-days: 1
 
@@ -58,7 +58,10 @@ jobs:
     needs: build
     # (not an Intel one: with no graphics chip a page like this takes minutes to draw)
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v5
         with:
@@ -68,17 +71,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tools/split/package-lock.json
+          cache-dependency-path: site/package-lock.json
       - run: npm ci
-        working-directory: tools/split
       - uses: actions/download-artifact@v4
         with:
-          name: split-ios-dist-${{ github.run_id }}
+          name: dj-ios-dist-${{ github.run_id }}
           path: site/dist/
-      - run: bash tools/split/scripts/ios/run.sh split-ios
+      - run: bash scripts/ios_dj/run.sh dj-ios
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: split-ios-${{ github.run_id }}
-          path: split-ios/
+          name: dj-ios-${{ github.run_id }}
+          path: site/dj-ios/
           retention-days: 14

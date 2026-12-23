@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, storeOf, unfold } from "./help.ts";
+import { as, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, storeOf, unfold, whole } from "./help.ts";
 
 test.afterEach(putAway);
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
@@ -144,7 +144,7 @@ test("12 · reuse a cover, review late suggestions, undo safely and ignore a rem
   expect((await request.post(path, { headers, data: { name: shop.name, pay: "Cash", look: { cover } } })).ok()).toBe(true);
   const page = await phone(browser, merchant);
   await page.route("**/tuan/api/my", async route => {
-    const response = await route.fetch();
+    const response = await whole(route);
     await route.fulfill({ json: { ...await response.json(), ai: true } });
   });
   await page.goto(`/tuan/my/new/${shop.slug}`);

@@ -929,36 +929,6 @@ html.watch-mode body {
 .watch-note svg {
   flex: none;
 }
-/* three side by side: the crowded size */
-.watch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: var(--tap-crowded);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
-  box-shadow: var(--shadow-flat);
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: 800;
-  cursor: pointer;
-}
-.watch-btn.is-icon {
-  padding: 0;
-}
-.watch-btn.is-main {
-  background: var(--color-text);
-  color: var(--color-bg);
-  box-shadow: none;
-}
-.watch-btn:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 3px;
-}
 /* under the note, until the first tap */
 .watch-gate {
   position: absolute;

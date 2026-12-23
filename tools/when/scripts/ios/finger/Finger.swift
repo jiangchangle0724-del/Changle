@@ -38,12 +38,20 @@ final class Finger: XCTestCase {
 
   // ---------- what it does ----------
 
+  /// Safari has something to say about its own buttons the first time it's used, over the page, and the next touch
+  /// only puts that away: once, the first two go to the top of the page, where they do nothing.
+  static var greeted = false
   func open(_ address: URL, until thing: @autoclosure () -> XCUIElement) throws {
     for _ in 1...2 {
       safari.launch()
       safari.open(address)
       // (and whatever comes in with the page has settled)
-      if thing().waitForExistence(timeout: 90) { sleep(3); return }
+      if thing().waitForExistence(timeout: 90) {
+        sleep(Self.greeted ? 3 : 25)
+        if !Self.greeted { for _ in 1...2 { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap(); sleep(2) } }
+        Self.greeted = true
+        return
+      }
       picture("didn't open")
       safari.terminate()
     }
@@ -54,38 +62,45 @@ final class Finger: XCTestCase {
     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: .default, thenHoldForDuration: 0)
   }
   func middle(_ thing: XCUIElement) -> XCUICoordinate { thing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
-  func labelled(_ words: String) -> XCUIElementQuery { page.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)) }
+  /// A button that can be on or off (`aria-pressed`) is a switch to the iPhone: the dishes, the shortcuts, the times.
+  func times(_ words: String) -> XCUIElementQuery { page.switches.matching(NSPredicate(format: "label CONTAINS %@", words)) }
+  /// The keyboard, once it's up. (The first one after the phone was started takes a slow Mac more than a minute.)
+  func keysUp() -> Bool {
+    let up = keys.waitForExistence(timeout: 150)
+    sleep(3)
+    return up
+  }
 
   /// A friend who was sent the link: a sentence, their name on the keyboard, the phone on its side, a seat.
-  func testFriend() throws {
-    let evenings = page.buttons["晚上都行"]
+  func test2Friend() throws {
+    let evenings = page.switches["晚上都行"]
     try open(gathering, until: evenings)
     picture("1 the link opened")
 
     page.buttons["说一句"].firstMatch.tap()
     let sentence = page.textViews.firstMatch
     XCTAssert(sentence.waitForExistence(timeout: 10))
-    sleep(3)
     let fill = page.buttons["就这样填"]
+    say("2 a sentence, as it opens", "the keyboard comes by itself", "", keysUp())
     look("2 a sentence, as it opens", [("field", sentence), ("button", fill)])
-    if !keys.exists { sentence.tap(); sleep(3) }
+    if !keys.exists { sentence.tap(); _ = keysUp() }
     sentence.typeText("周末都行")
     sleep(2)
     look("3 a sentence, typed", [("field", sentence), ("button", fill)])
     fill.tap()
     sleep(3)
-    say("4 filled in", "times marked", "\(labelled(": 有空").count)", labelled(": 有空").count > 0)
+    say("4 filled in", "times marked", "\(times(": 有空").count)", times(": 有空").count > 0)
     picture("4 filled in")
 
     page.buttons["填好了"].tap()
     let name = page.textFields.firstMatch
     XCTAssert(name.waitForExistence(timeout: 10))
-    sleep(3)
     let sit = page.buttons["入座"]
+    say("5 who are you, as it opens", "the keyboard comes by itself", "", keysUp())
     look("5 who are you, as it opens", [("field", name), ("button", sit)])
     if !keys.exists {
       name.tap()
-      sleep(3)
+      _ = keysUp()
       look("6 who are you, the field tapped", [("field", name), ("button", sit)])
     }
     name.typeText("小北")
@@ -106,7 +121,7 @@ final class Finger: XCTestCase {
   }
 
   /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb.
-  func testHost() throws {
+  func test1Host() throws {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
     try open(home, until: send)
@@ -115,7 +130,7 @@ final class Finger: XCTestCase {
     picture("1 the first page")
 
     // the turntable follows, and another dish comes to the front
-    let table = page.buttons[first].firstMatch
+    let table = page.switches[first].firstMatch
     if table.exists { drag(middle(table), -110, 0) } else { say("2 the turntable", "the dish in front", "no \(first)", false) }
     sleep(3)
     let second = name.value as? String ?? "–"
@@ -123,8 +138,8 @@ final class Finger: XCTestCase {
     picture("2 the turntable dragged")
 
     name.tap()
-    sleep(3)
-    look("3 its name, tapped", [("field", name), ("button", send)])
+    say("3 its name, tapped", "the keyboard comes", "", keysUp())
+    look("3 its name, tapped", [("field", name)])
     name.typeText("局")
     sleep(1)
     picture("3 its name, typed")
@@ -133,29 +148,28 @@ final class Finger: XCTestCase {
     look("4 the keys put away", [("field", name), ("button", send)])
 
     send.tap()
-    let copy = page.buttons["复制，发到群里"]
-    XCTAssert(copy.waitForExistence(timeout: 40))
-    sleep(3)
-    look("5 the sheet to send it with", [("button", copy)])
-    // the sheet goes with the finger
     let title = page.staticTexts["桌子摆好了"].firstMatch
+    XCTAssert(title.waitForExistence(timeout: 60))
+    sleep(3)
+    look("5 the sheet to send it with", [("button", send)])
+    // the sheet goes with the finger
     if title.exists { drag(middle(title), 0, 330) }
     sleep(3)
-    say("6 the sheet dragged down", "gone", copy.exists ? "no" : "yes", !copy.exists)
+    say("6 the sheet dragged down", "gone", title.exists ? "no" : "yes", !title.exists)
     picture("6 the sheet dragged down")
 
     // a thumb across the evenings fills them; up the page it only scrolls
-    let empty = labelled("晚上: 没空")
+    let empty = times("晚上: 没空")
     let many = empty.count
     if many > 1 { drag(middle(empty.element(boundBy: 0)), empty.element(boundBy: many - 1).frame.midX - empty.element(boundBy: 0).frame.midX, 0) }
     sleep(2)
-    let full = labelled("晚上: 有空").count
+    let full = times("晚上: 有空").count
     say("7 a thumb across the evenings", "marked", "\(full) of \(many)", many > 1 && full == many)
     picture("7 a thumb across the evenings")
-    let before = labelled(": 有空").count
+    let before = times(": 有空").count
     page.swipeUp()
     sleep(2)
-    say("8 a swipe up the page", "marked by it", "\(labelled(": 有空").count - before)", labelled(": 有空").count == before)
+    say("8 a swipe up the page", "marked by it", "\(times(": 有空").count - before)", times(": 有空").count == before)
     picture("8 a swipe up the page")
   }
 }

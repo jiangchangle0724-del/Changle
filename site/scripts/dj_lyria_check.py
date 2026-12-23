@@ -90,9 +90,9 @@ with sync_playwright() as p:
     b = booth(tv)
     ok(b["source"] == "lyria" and b["s"]["state"] == "playing" and b["s"]["stalls"] - before <= 1, f"the music carries on (stalls {b['s']['stalls'] - before})")
 
-    ph.locator(".topbar-side .icon-btn").first.click()
+    ph.locator(".topbar .ui-hall").click()
     ph.wait_for_timeout(500)
-    for name in ("I'm leaving the table", "Leave the table"):
+    for name in ("Home", "回大厅"):
         btn = ph.get_by_role("dialog").get_by_role("button", name=name)
         if btn.count():
             btn.click()

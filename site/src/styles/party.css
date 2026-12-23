@@ -239,20 +239,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.confetti {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  pointer-events: none;
-}
-.confetti i {
-  position: absolute;
-  width: 8px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--c);
-  opacity: 0;
-}
 
 /* ---------- punchline ---------- */
 .pl {
