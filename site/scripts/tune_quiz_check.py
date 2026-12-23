@@ -632,6 +632,7 @@ def seat_table(browser, names, script=None):
 def start_tune(host, everyone):
     if (view(host) or {}).get("id") != "tune":
         host.locator(".lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune")).first.click()
+        host.locator(".dish-do .btn-primary").click()
         # (the table turns to it, and only then can it be started)
         until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text=re.compile("猜歌名|Name That Tune")).count(), 8000)
         host.locator(".lobby-actions .btn-primary:not([disabled])").click()

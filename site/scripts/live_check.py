@@ -73,7 +73,8 @@ with sync_playwright() as p:
     guests[0].screenshot(path=f"{OUT}/2-guest-lobby.png")
 
     # pick Seven Eight Nine on the board (tile 8), then start it
-    host.locator('.lobby .tile[data-tile="8"]').click()
+    host.locator('.lobby [data-tile="8"]').click()
+    host.locator(".dish-do .btn-primary").click()
     host.wait_for_timeout(900)
     host.locator(".lobby-actions .btn-primary").click()
     in_game = all(until(lambda g=g: "七八九" in g.locator(".topbar-title").inner_text()) for g in everyone)

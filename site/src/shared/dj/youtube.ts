@@ -9,9 +9,12 @@ export type YtHit = { id: string; t: string; a: string; s?: number };
 /** A YouTube video id: 11 of letters, digits, - and _. */
 export const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
+/** The link in what was pasted: all of it, or the first one with words round it (an app's share text). */
+const linkIn = (text: string) => /https?:\/\/[^\s"'<>，。、）)】]+/i.exec(text)?.[0] ?? text.trim();
+
 /** The video id in a YouTube link (watch, youtu.be, shorts, embed, music.youtube.com), or null. */
 export function ytIdOf(text: string): string | null {
-  const s = text.trim();
+  const s = linkIn(text);
   if (YT_ID.test(s)) return null;
   let u: URL;
   try {
@@ -41,7 +44,7 @@ export const YT_LIST = /^[A-Za-z0-9_-]{12,64}$/;
  * nobody else can read it).
  */
 export function ytListOf(text: string): string | null {
-  const s = text.trim();
+  const s = linkIn(text);
   let u: URL;
   try {
     u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);

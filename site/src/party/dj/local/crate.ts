@@ -4,16 +4,24 @@
  * ID3, an M4A's iTunes tags) or, without them, from its file name ("Artist - Title.mp3").
  */
 import { CRATE_MAX } from "../../../shared/dj/types";
-import { analyzeSong } from "./beats";
+import { analyzeSong, type SongBeat } from "./beats";
 import type { LocalSong } from "./LocalDj";
 
 export { CRATE_MAX };
 
-/** The sound files a browser can usually play, by their ending. */
-export const SONG_FILES = /\.(mp3|m4a|aac|mp4|wav|wave|aif|aiff|flac|ogg|oga|opus|webm)$/i;
+/** The files a browser can usually play, by their ending: sound, and videos. */
+export const SONG_FILES = /\.(mp3|m4a|aac|mp4|m4v|mov|mkv|wav|wave|aif|aiff|flac|ogg|oga|opus|webm)$/i;
+const VIDEO_FILES = /\.(mp4|m4v|mov|mkv|webm)$/i;
+/** Could this file have a picture? (An .mp4 may be sound alone: its own player says, readVideo.) */
+export const maybeVideo = (f: { name: string; type: string }) => f.type.startsWith("video/") || (!f.type.startsWith("audio/") && VIDEO_FILES.test(f.name));
 /** how long a song may be */
 export const SONG_MIN_S = 45;
 export const SONG_MAX_S = 15 * 60;
+/** a video may be a short one (a birthday wish), or a long one */
+export const VIDEO_MIN_S = 5;
+export const VIDEO_MAX_S = 30 * 60;
+/** a video's sound is listened to for its beat up to this size (all of it is unpacked in memory for that) */
+const HEAR_BYTES = 90 * 1024 * 1024;
 /** the sample rate songs are listened to at (the beat needs no more) */
 const LISTEN_RATE = 22050;
 
@@ -126,9 +134,64 @@ export function tagsOf(bytes: Uint8Array, fileName: string): { title: string; ar
 
 /* ------------------------------------------------------------------ reading a file */
 
-/** One of the host's files, named and listened to; or why not. */
+/** How long a video is and whether it has a picture this browser can draw; null when it can't play it at all. */
+async function videoOf(file: File): Promise<{ seconds: number; picture: boolean } | null> {
+  const el = document.createElement("video");
+  const url = URL.createObjectURL(file);
+  el.preload = "auto";
+  el.muted = true;
+  el.playsInline = true;
+  try {
+    return await new Promise((ok) => {
+      const over = window.setTimeout(() => ok(null), 20_000);
+      const say = (x: { seconds: number; picture: boolean } | null) => {
+        window.clearTimeout(over);
+        ok(x);
+      };
+      el.onerror = () => say(null);
+      // (its first picture drawn, not only its size read: a kind it can't unpack fails between the two)
+      el.onloadeddata = () => say({ seconds: Number.isFinite(el.duration) ? el.duration : 0, picture: el.videoWidth > 0 });
+      el.src = url;
+      el.load();
+    });
+  } finally {
+    el.removeAttribute("src");
+    el.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** The beat of a file's sound, or null when it can't be heard. */
+async function hear(file: File): Promise<{ beat: SongBeat; seconds: number } | null> {
+  try {
+    const buf = await new OfflineAudioContext(1, 1, LISTEN_RATE).decodeAudioData(await file.arrayBuffer());
+    const mono = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const ch = buf.getChannelData(c);
+      for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / buf.numberOfChannels;
+    }
+    const beat = analyzeSong(mono, LISTEN_RATE);
+    return beat ? { beat, seconds: buf.duration } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One of the host's files, named and listened to; or why not. A video keeps its picture (Dec 22). */
 export async function readSong(file: File, id: string): Promise<LocalSong | NotAdded> {
-  if (!SONG_FILES.test(file.name) && !file.type.startsWith("audio/")) return "kind";
+  if (!SONG_FILES.test(file.name) && !file.type.startsWith("audio/") && !file.type.startsWith("video/")) return "kind";
+  if (maybeVideo(file)) {
+    const seen = await videoOf(file);
+    if (seen?.picture) {
+      if (seen.seconds && seen.seconds < VIDEO_MIN_S) return "short";
+      if (seen.seconds > VIDEO_MAX_S) return "long";
+      const heard = file.size <= HEAR_BYTES ? await hear(file) : null;
+      const seconds = seen.seconds || heard?.seconds || 0;
+      const names = tagsOf(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()), file.name);
+      return { id, title: names.title, artist: names.artist, file, video: true, beat: heard?.beat ?? { bpm: 120, first: 0, down: 0, cue: 0, end: seconds, sure: 0 }, seconds };
+    }
+    // (no picture this browser can draw, an iPhone's own kind on an old computer say: its sound, if it can be heard)
+  }
   let bytes: ArrayBuffer;
   try {
     bytes = await file.arrayBuffer();

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
 import { hasSongs, moodsOn, singersOf, songsOf, type MoodKey } from "../../../shared/dj/moods";
-import { listLinkOf } from "../../../shared/dj/playlists";
+import { listLinkOf, sharedSong, type NamedSong } from "../../../shared/dj/playlists";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
 import type { DjSong } from "../../../data/djSongs";
@@ -199,6 +199,15 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
         }
       : undefined;
 
+  // (one song shared from another app: looked for by its name, like any other; its link plays nothing here.
+  // Steve, Dec 22: "单曲不能播放")
+  const byName = (s: NamedSong) => setQ(`${s.t} ${s.a}`.trim());
+  const put = (text: string) => {
+    const s = d.local ? null : ytIdOf(text) ? null : sharedSong(text);
+    if (s) byName(s);
+    else setQ(text);
+  };
+
   const link = ytIdOf(typed);
   const list: ListSource | null = useMemo(() => {
     if (d.local) return null;
@@ -258,7 +267,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     box.current?.focus();
     navigator.clipboard
       ?.readText?.()
-      .then((t) => t && setQ(t.trim()))
+      .then((t) => t && put(t.trim()))
       .catch(() => {});
   };
 
@@ -299,7 +308,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
           onBlur={() => setFocused(false)}
           onChange={(e) => {
             open();
-            setQ(e.target.value);
+            put(e.target.value);
           }}
           disabled={ask.ended}
         />
@@ -354,6 +363,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                 else g("import", { from: p.from, names: p.names.map((x) => [x.t, x.a]) });
                 setQ("");
               }}
+              one={byName}
               cancel={() => setQ("")}
             />
           ) : (
@@ -464,8 +474,8 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
             <button type="button" className="djr-way" onClick={paste}>
               <ListPlus size={22} aria-hidden="true" />
               <span>
-                {zh ? "导入歌单" : "Bring a playlist"}
-                <small>{zh ? "贴网易云、QQ 音乐、Spotify 或 YouTube 的歌单链接" : "Paste a link from Spotify, YouTube, NetEase or QQ Music"}</small>
+                {zh ? "粘贴歌曲或歌单链接" : "Paste a song or a playlist"}
+                <small>{zh ? "网易云、QQ 音乐、Spotify、Apple Music、YouTube 都行" : "From Spotify, Apple Music, YouTube, NetEase or QQ Music"}</small>
               </span>
             </button>
             {!shared && <SendSongs v={v} zh={zh} />}
