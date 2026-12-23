@@ -79,6 +79,57 @@ describe('涨潮集装箱速攀（Steve 12-22 的截图）', () => {
   });
 });
 
+describe('胳膊穿过台子（Steve 12-22 的第二张截图，后厨那关，摇杆松着）', () => {
+  // 25 px 厚的铁台子，右头顶着墙；人站在上面，右胳膊直直穿过台子，手在下面
+  const level: Level = {
+    id: 'through-test',
+    world: 'kitchen',
+    w: 1600,
+    h: 900,
+    spawn: { x: 460, y: 376 },
+    goal: { x: 1400, y: 100, w: 100, h: 100 },
+    rects: [
+      { x: 300, y: 400, w: 240, h: 25, material: 'metal' },
+      { x: 540, y: 0, w: 40, h: 900, material: 'metal' },
+      { x: 0, y: 800, w: 540, h: 100, kind: 'ground' },
+    ],
+    deathY: 1000,
+  };
+  const ways = { 松着: [0, 0], 往上: [0, -1], 往下: [0, 1], 往左: [-1, 0], 往右: [1, 0], 往左上: [-0.7, -0.7] } as const;
+  const through = async (loose: boolean, ax: number, ay: number): Promise<number> => {
+    const s = await createSim(level, 1);
+    s.live = true;
+    if (loose) s.loosen();
+    s.teleport(0, 460, 376, { hands: [{ x: 415, y: 385 }, { x: 508, y: 440 }] });
+    let last = 0;
+    for (let i = 0; i < 1.5 / dt; i++) {
+      s.setInput(0, { ax, ay, gl: false, gr: false });
+      s.step(dt);
+      if (s.players[0]!.arms[1].hand.y > 425) last = i * dt;
+    }
+    s.destroy();
+    return last;
+  };
+  test('负对照：不打开的话，松着、怎么推都穿在里头', async () => {
+    for (const [ax, ay] of Object.values(ways)) expect(await through(false, ax, ay)).toBeGreaterThan(1.4);
+  });
+  test('松着、往哪推，五分之一秒里都出来', async () => {
+    const took = Object.fromEntries(await Promise.all(Object.entries(ways).map(async ([name, [ax, ay]]) => [name, await through(true, ax, ay)] as const)));
+    for (const [name, t] of Object.entries(took)) expect(t, name).toBeLessThan(0.2);
+  });
+
+  test('抓着台子的底、人已经翻到上面（就是这么穿进去的）：抓着不动它，一松手就回到台子上', async () => {
+    const s = await real(level);
+    s.teleport(0, 460, 376, { hands: [{ x: 415, y: 385 }, { x: 500, y: 436 }] });
+    const p = s.players[0]!;
+    push(s, 0.6, { ax: 0, ay: 0, gr: true });
+    expect(p.arms[1].grip, '抓着台子的底').toBeTruthy();
+    expect(p.arms[1].hand.y, '手在台子的下沿').toBeGreaterThan(418);
+    push(s, 0.25, { ax: 0, ay: 0 });
+    for (const a of p.arms) expect(a.hand.y).toBeLessThan(402);
+  });
+});
+
 describe('每一关', () => {
   test('出生的时候手都不在墙里，谁也没被弹飞', async () => {
     const all = [...LEVELS, ...MULTI_LEVELS, ...TEAM_LEVELS, ...FEST_LEVELS, ...ARENAS, ...GOLD_ARENAS];
