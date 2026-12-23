@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { eventReport } from "../worker/events";
+import { Handoff } from "../worker/handoff";
 import { Hub } from "../worker/hub";
 import { allowance } from "../worker/membership";
 import { Tool } from "../worker/tool";
@@ -32,6 +33,7 @@ await ready!;
 const door = new Tool({} as never, { ...env, HUB: { idFromName: () => "hub", get: () => hub } } as never);
 
 const spent = () => Number((db.prepare("SELECT SUM(micro_usd) AS n FROM ai_spend").get() as { n: number | null }).n ?? 0);
+const written = () => Number((db.prepare("SELECT SUM(n) AS n FROM ai_daily").get() as { n: number | null }).n ?? 0);
 const counted = () => db.prepare("SELECT e, i, m, s, n FROM events ORDER BY e, i").all().map((r) => ({ ...r }));
 
 type Sent = { url: string; headers: Headers; body: Record<string, unknown> };
@@ -53,18 +55,71 @@ try {
   {
     const req = async (path: string, body: unknown, token = "") => (await hub.call({ method: "POST", path, body, token, device: "phone-0001", ip: "192.0.2.9" })).json as Record<string, string>;
     const email = "ann@example.test";
-    const { dev } = await req("/auth/code", { email, lang: "en" });
-    const { ticket } = await req("/auth/verify", { email, code: dev });
+    const verify = async () => req("/auth/verify", { email, code: (await req("/auth/code", { email, lang: "en" })).dev });
+    const { ticket } = await verify();
     const { token } = await req("/auth/signup", { ticket, name: "Ann", phone: "+1 604 555 0199", city: "Vancouver", gender: "private", bio: "", agree: true, adult: true });
     assert.ok(token);
-    assert.deepEqual(await door.aiOpen("phone-0"), { off: "limit" });
-    assert.deepEqual(await door.aiOpen("phone-0", "not-a-session"), { off: "limit" });
+    const id = String((db.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: string }).id);
+    for (const nobody of ["phone-0", ""]) assert.deepEqual(await door.aiOpen(nobody), { off: "limit" });
     assert.deepEqual(await door.aiOpen("phone-0", token), { off: "limit" });
+    assert.deepEqual(await door.aiOpen("phone-0", "not-a-session-not-a-session"), { off: "signin" });
+
+    // from an address of its own, where the sign-in never goes: a code brought back, traded for a pass
+    const nonce = "tea-house_nonce-0123456789";
+    const bring = async () => (await req("/handoff", { aud: "jian", nonce }, token)).code;
+    assert.deepEqual(await door.aiPass(await bring(), nonce, "jian"), { off: "limit" });
+
     db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) SELECT id, 'life', NULL, 0, 'admin', '', '' FROM users WHERE email = ?").run(email);
     const hers = await door.aiOpen("phone-0", token);
     assert.ok("turn" in hers);
     assert.deepEqual(await door.aiClose(hers.turn, [], true), { left: null });
     console.log("ok   Only a member's sign-in opens it: a phone alone, or an account that isn't a member's, gets the way to membership.");
+
+    const code = await bring();
+    assert.deepEqual(await door.aiPass(code, "somebody-elses_nonce-0123", "jian"), { off: "signin" });
+    assert.deepEqual(await door.aiPass(code, nonce, "jian"), { off: "signin" });
+    const got = await door.aiPass(await bring(), nonce, "jian");
+    assert.ok("pass" in got);
+    const told: unknown[] = [got];
+    for (let i = 0; i < 2; i++) {
+      const again = await door.aiOpen("", got.pass);
+      assert.ok("turn" in again);
+      const closed = await door.aiClose(again.turn, [], true);
+      assert.deepEqual(closed, { left: null });
+      told.push(again, closed);
+    }
+    console.log("ok   A member's code is traded, once and by the browser it was made for, for a pass that opens it all day.");
+    assert.equal(await new Handoff({} as never, { HUB: { idFromName: () => "hub", get: () => hub } } as never).redeem(await bring(), "jian"), null);
+    assert.ok(id && !JSON.stringify(told).includes(id));
+    console.log("ok   The tool is never told whose it is, not even at the door where MoneyLens learns it.");
+
+    assert.equal((await hub.call({ method: "GET", path: "/me", body: {}, token: got.pass, device: "phone-0001", ip: "192.0.2.9" })).status, 401);
+    assert.deepEqual(await hub.aiSceneOpen({ token: got.pass, device: "phone-0001" }), { off: "limit" });
+    console.log("ok   A pass is no sign-in: anywhere but at this door it is nobody's.");
+
+    db.prepare("DELETE FROM members").run();
+    assert.deepEqual(await door.aiOpen("", got.pass), { off: "limit" });
+    db.prepare("UPDATE users SET banned = 1").run();
+    assert.deepEqual(await door.aiOpen("", got.pass), { off: "signin" });
+    db.prepare("UPDATE users SET banned = 0").run();
+    await req("/auth/logout", {}, token);
+    assert.deepEqual(await door.aiOpen("", got.pass), { off: "signin" });
+    console.log("ok   It opens nothing once the membership is over, the account is stopped, or it has signed out.");
+
+    // two phones: the second signs the first one out while something is being written for its pass
+    db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) VALUES (?, 'life', NULL, 0, 'admin', '', '')").run(id);
+    const [first, second] = [(await verify()).token, (await verify()).token];
+    const pass = await door.aiPass((await req("/handoff", { aud: "jian", nonce }, first)).code, nonce, "jian");
+    assert.ok("pass" in pass);
+    const open = await door.aiOpen("", pass.pass);
+    assert.ok("turn" in open);
+    assert.equal((await hub.call({ method: "POST", path: "/me/sessions/others", body: {}, token: second, device: "phone-0002", ip: "192.0.2.9" })).status, 200);
+    assert.deepEqual(await door.aiOpen("", pass.pass), { off: "signin" });
+    const before = [spent(), written()];
+    assert.deepEqual(await door.aiClose(open.turn, [usage], true), { off: "error" });
+    assert.deepEqual([spent() - before[0], written() - before[1]], [300, 0]);
+    db.prepare("DELETE FROM ai_spend").run();
+    console.log("ok   退出其他手机 ends the passes too; what was being written then is paid for all the same.");
   }
 
   // (from here on three free ones a day, to see them counted)

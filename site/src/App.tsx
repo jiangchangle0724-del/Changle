@@ -258,7 +258,7 @@ function Shell() {
 }
 
 /** (pages whose way back is the hall's own button, while they load too) */
-const HALLS = new Set<Route["kind"]>(["tool", "finance", "collection", "split", "nye", "cny"]);
+const HALLS = new Set<Route["kind"]>(["tool", "finance", "jian", "collection", "split", "nye", "cny"]);
 const CopyEditor = lazy(() => import("./account/CopyEditor").then((m) => ({ default: m.CopyEditor })));
 /** The master account's long-press editing of the site's words (account/CopyEditor.tsx). */
 function CopyEditing() {

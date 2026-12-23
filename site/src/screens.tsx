@@ -53,6 +53,8 @@ const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
 const CollectionPage = lazy(() => import("./collections/CollectionPage"));
 // 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
 const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
+// and 见山's (/tools/jian): the way in for a member who wants Claude to write there
+const Jian = lazy(() => import("./tools/Jian").then((m) => ({ default: m.Jian })));
 // the seasonal pages
 const Nye = lazy(() => import("./season/Nye"));
 const NyeTv = lazy(() => import("./season/NyeTv"));
@@ -79,6 +81,7 @@ export function Screen({ route }: { route: Route }) {
   if (route.kind === "tool") return <ToolPage key={route.id} id={route.id} q={route.q} />;
   if (route.kind === "collection") return <CollectionPage id={route.id} />;
   if (route.kind === "finance") return <Finance handoff={route.handoff} />;
+  if (route.kind === "jian") return <Jian handoff={route.handoff} />;
   if (route.kind === "cny") return <Cny tv={route.tv} />;
   if (route.kind === "nye") return route.tv ? <NyeTv /> : <Nye />;
   if (route.kind === "game") {
