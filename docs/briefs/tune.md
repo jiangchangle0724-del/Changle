@@ -92,7 +92,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (PR_NUMBER)
+- 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (#2202)
 - 2026-12-22 猜歌名: a phone on its side shows the whole record and everyone's points, and another game at the end (#2070)
 - 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3 (#2142)
 - 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV (#1984)
