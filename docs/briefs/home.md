@@ -139,3 +139,11 @@
   - 首页自己的链接一直在发老图（深蓝底一个小标志）。新图 `og/default.jpg` 早就画好了，但出包时先找 .png，旁边那张老的 `default.png` 被拿走了。现在先找 .jpg；工具页、按场合挑也跟着换了。
   - 还在用老平面标志的五个游戏换成自己的 3D 画面：谁是卧底（`scripts/art/undercover_how.py`）、到此一游、神回复、七八九、打碟（`scripts/art/link_pictures.py`）。
   - 谁是卧底和神回复卡片上「怎么玩」的三张也换成它们自己的舞台（`undercover_how.py`、`punchline_how.py`；第一篇小红书就发谁是卧底）。最后两个还是线条图标的也换了：藏在人群里用它自己的摄影棚（`games/hide-crowd/tools/studio/card.mjs`），一起跳用它自己的舞台（`scripts/art/dance_how.py`），22 个游戏的 66 张里没有一张是线条图标了；一起跳的三句话改成现在的样子（投到电视或者一台手机、老师先教、跳完亮星星）。
+- 2026-12-22 用 iPhone 的引擎再看一遍（`@playwright/test` 的 webkit，和 Safari、微信里的是同一个）：
+  - 跨年夜和除夕当天，倒数的大金字在 iPhone 上少了两个冒号，每过一秒最后一位还空一下：Safari 不给「会动的、半透明的」子元素上金色（`background-clip: text`）。现在每个数字自己上色（`nye.css`）；以后写渐变字，字里面有东西要动的，也要一个一个上色。春节页那排数字也缩到两串鞭炮中间。
+  - 手机横着拿，首页「几个人」那一行下面被切掉 4 像素，小手机上「左右滑，转一转」压在顶栏底下。现在整行都在，提示放到桌沿上（`table.css`，`phones.spec.ts` 加了三种横着的手机）。
+  - 开了「减弱动态效果」的 iPhone，真心话大冒险的瓶子和桌子可能是空的：那时候画布只画一次，Safari 的引擎有时晚一拍才显示。现在停下来的那一下多画一次（`TruthTable.tsx`）。
+  - 给各个对话留了一个工具：`site/scripts/two-engines.mjs`，同一页用 Chrome 和 iPhone 的引擎各拍一张并排放，差得多的排在前面（怎么用在 site/README.md）。
+  - 量过不用管的：Linux 上的 webkit 不画 CSS 的透视（首页桌沿的灯看着是错的），画布总晚一拍。这两样是那台机器的毛病，真 iPhone 上没有，别照着它改。
+  - 每天的自动巡查现在走两遍，安卓的浏览器一遍、iPhone 的引擎一遍（`scripts/patrol.mjs`，工作流多装一个 webkit）。
+  - 比对截图用满四个核（`playwright.config.ts`，本来两个），春节检查两种语言一起跑：每次少等一分多钟。

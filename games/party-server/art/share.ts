@@ -22,8 +22,8 @@ const LOOKS = (q.get("looks") ?? "3,8,1,6,10,5").split(",").map(Number);
   Object.assign(show, { pace: () => {}, timed: () => {} });
   const host = document.getElementById("stage")!;
   show.attach(host);
-  const id = q.get("move") ?? "raise-arms";
-  const at = Number(q.get("at") ?? 2);
+  const id = q.get("move") ?? "side-wave";
+  const at = Number(q.get("at") ?? 5);
   const t = themeOf(SONG);
   document.documentElement.style.setProperty("--n", t.neon);
   // (three seconds of the dance before the picture: everybody has landed and is moving with it)

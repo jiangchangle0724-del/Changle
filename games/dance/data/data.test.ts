@@ -12,7 +12,7 @@ const seconds = (routine: Routine) => routine.sections.reduce((sum, section) => 
 function routineAtBpm(difficulty: Difficulty, bpm: number): Routine {
   return {
     ...freshLibrary().routines[0]!, difficulty, bpm,
-    sections: Array.from({ length: Math.round(bpm / 4) }, () => ({ move: 'clap-2x', repeat: 1 })),
+    sections: Array.from({ length: Math.round(bpm / 4) }, () => ({ move: 'hand-jive-1', repeat: 1 })),
   };
 }
 
@@ -21,12 +21,12 @@ describe('shipped dance library', () => {
     expect(() => freshLibrary()).not.toThrow();
   });
 
-  it('contains 20 unique moves split into 8 easy, 7 medium and 5 hard', () => {
+  it('contains 35 unique moves split into 11 easy, 10 medium and 14 hard; those for the arms alone can be sat through', () => {
     const { moves } = freshLibrary();
-    expect(moves).toHaveLength(20);
-    expect(new Set(moves.map(move => move.id)).size).toBe(20);
-    expect(['easy', 'medium', 'hard'].map(difficulty => moves.filter(move => move.difficulty === difficulty).length)).toEqual([8, 7, 5]);
-    expect(moves.filter(move => move.difficulty === 'easy').every(move => move.seated_ok && move.body === 'arms')).toBe(true);
+    expect(moves).toHaveLength(35);
+    expect(new Set(moves.map(move => move.id)).size).toBe(35);
+    expect(['easy', 'medium', 'hard'].map(difficulty => moves.filter(move => move.difficulty === difficulty).length)).toEqual([11, 10, 14]);
+    expect(moves.every(move => move.seated_ok === (move.body === 'arms'))).toBe(true);
   });
 
   it('includes familiar Plaza dance and Kemusan moves by their Chinese names', () => {
@@ -49,12 +49,13 @@ describe('shipped dance library', () => {
     const routine = routineSchema.parse(data);
     expect(seconds(routine)).toBeGreaterThanOrEqual(110);
     expect(seconds(routine)).toBeLessThanOrEqual(130);
-    const count = new Set(routine.sections.map(section => section.move)).size;
-    if (routine.difficulty === 'easy') expect(count).toBe(4);
-    if (routine.difficulty === 'medium') expect(count).toBeGreaterThanOrEqual(6);
-    if (routine.difficulty === 'medium') expect(count).toBeLessThanOrEqual(8);
-    if (routine.difficulty === 'hard') expect(count).toBeGreaterThanOrEqual(10);
-    expect(routine.sections.every(section => section.repeat === { easy: 4, medium: 2, hard: 1 }[routine.difficulty])).toBe(true);
+    // few enough to learn, and each comes round at least three times
+    const eights = new Map<string, number>();
+    for (const section of routine.sections) eights.set(section.move, (eights.get(section.move) ?? 0) + section.repeat);
+    expect(eights.size).toBe({ easy: 4, medium: 6, hard: 8 }[routine.difficulty]);
+    expect(Math.min(...eights.values())).toBeGreaterThanOrEqual(3);
+    // danced in phrases: 4 or 8 eights to one, and the first time round slower to change
+    expect(routine.sections.every(section => section.repeat <= 2)).toBe(true);
   });
 
   it('uses every move and selects gentle seated moves for warmup/cooldown', () => {
@@ -74,25 +75,21 @@ describe('shipped dance library', () => {
     const { moves, routines } = freshLibrary();
     const popEasy = routines.find(routine => routine.id === 'pop-easy')!;
     expect(popEasy.warmup).toBe('shoulder-roll');
-    expect(popEasy.sections[0]!.move).toBe('side-wave');
+    expect(popEasy.sections[0]!.move).toBe('hand-jive-1');
     expect(popEasy.sections.every(section => moves.find(move => move.id === section.move)?.seated_ok)).toBe(true);
     for (const routine of routines) {
       expect(routine.sections.some(section => section.move === 'shoulder-roll')).toBe(false);
       expect(routine.cooldown).not.toBe('shoulder-roll');
     }
   });
-
-  it('gives clap-2x two pairs of energy peaks across the eight beats', () => {
-    expect(movesData.find(move => move.id === 'clap-2x')!.template).toEqual([0.6, 0.6, 0, 0, 0.6, 0.6, 0, 0]);
-  });
 });
 
 describe('move validation rejects malformed assets and motion templates', () => {
   it.each([
-    ['id', 'Clap-2x'], ['id', 'clap_2x'], ['id', '-clap'], ['id', 'clap--2x'],
+    ['id', 'Shoulder-roll'], ['id', 'shoulder_roll'], ['id', '-roll'], ['id', 'shoulder--roll'],
     ['name_zh', ' '], ['name_en', ''], ['difficulty', 'expert'], ['beats', 4],
     ['body', 'legs'], ['seated_ok', 'true'], ['seated_ok', false],
-    ['icon', 'other.png'], ['icon', '../clap-2x.png'], ['clip', 'other.glb'], ['clip', 'clap-2x.GLB'],
+    ['icon', 'other.png'], ['icon', '../shoulder-roll.png'], ['clip', 'other.glb'], ['clip', 'shoulder-roll.GLB'],
     ['template', Array(7).fill(0)], ['template', Array(9).fill(0)],
     ['template', [-0.1, 0, 0, 0, 0, 0, 0, 0]], ['template', [1.1, 0, 0, 0, 0, 0, 0, 0]],
     ['template', [NaN, 0, 0, 0, 0, 0, 0, 0]], ['template', [Infinity, 0, 0, 0, 0, 0, 0, 0]],
@@ -106,7 +103,7 @@ describe('move validation rejects malformed assets and motion templates', () => 
   });
 
   it('rejects missing and unknown fields', () => {
-    expect(moveSchema.safeParse({ id: 'clap-2x' }).success).toBe(false);
+    expect(moveSchema.safeParse({ id: 'shoulder-roll' }).success).toBe(false);
     expect(moveSchema.safeParse({ ...movesData[0], extra: true }).success).toBe(false);
   });
 
@@ -136,7 +133,7 @@ describe('routine validation', () => {
 
   it.each([[21, false], [22, true], [26, true], [27, false]] as const)('checks duration at %i eight-beat groups / 96 BPM', (groups, valid) => {
     const routine = routineAtBpm('easy', 96);
-    routine.sections = Array.from({ length: groups }, () => ({ move: 'clap-2x', repeat: 1 }));
+    routine.sections = Array.from({ length: groups }, () => ({ move: 'hand-jive-1', repeat: 1 }));
     expect(routineSchema.safeParse(routine).success).toBe(valid);
   });
 
@@ -148,7 +145,7 @@ describe('routine validation', () => {
 
   it.each([1, 4])('accepts repeat boundary %s when duration remains valid', repeat => {
     const routine = routineAtBpm('easy', 96);
-    routine.sections = Array.from({ length: 24 / repeat }, () => ({ move: 'clap-2x', repeat }));
+    routine.sections = Array.from({ length: 24 / repeat }, () => ({ move: 'hand-jive-1', repeat }));
     expect(routineSchema.safeParse(routine).success).toBe(true);
   });
 
@@ -192,30 +189,30 @@ describe('cross-file reference validation', () => {
   });
 
   it.each(referenceCases)('rejects harder moves in easy and medium %s references', field => {
-    for (const [index, id] of [[0, 'side-step-touch'], [2, 'kemusan-hand-twirl']] as const) {
+    for (const [index, id] of [[0, 'grapevine'], [2, 'kemusan-hand-twirl']] as const) {
       const library = freshLibrary();
       setReference(library.routines[index]!, field, id);
       expect(librarySchema.safeParse(library).success).toBe(false);
     }
   });
 
-  it.each(referenceCases)('rejects non-seated moves in easy %s references', field => {
+  it.each(referenceCases)('rejects moves with steps in the chair dance %s references', field => {
     const library = freshLibrary();
-    library.moves[0]!.seated_ok = false;
-    setReference(library.routines[0]!, field, library.moves[0]!.id);
+    const chair = library.routines.find(routine => routine.id === 'pop-easy')!;
+    setReference(chair, field, 'side-step-touch');
     expect(librarySchema.safeParse(library).success).toBe(false);
   });
 
   it('accepts same-level and lower-level scored section references', () => {
     const library = freshLibrary();
-    setReference(library.routines[0]!, 'section', 'clap-2x');
+    setReference(library.routines[0]!, 'section', 'hand-jive-1');
     setReference(library.routines[2]!, 'section', 'side-step-touch');
     setReference(library.routines[4]!, 'section', 'kemusan-hand-twirl');
     expect(librarySchema.safeParse(library).success).toBe(true);
   });
 
   it.each(['warmup', 'cooldown'] as const)('rejects non-easy %s even within the routine difficulty and with seated support', field => {
-    for (const [index, id] of [[2, 'side-step-touch'], [4, 'side-step-touch'], [4, 'kemusan-hand-twirl']] as const) {
+    for (const [index, id] of [[2, 'grapevine'], [4, 'grapevine'], [4, 'kemusan-hand-twirl']] as const) {
       const library = freshLibrary();
       library.moves.find(move => move.id === id)!.seated_ok = true;
       setReference(library.routines[index]!, field, id);

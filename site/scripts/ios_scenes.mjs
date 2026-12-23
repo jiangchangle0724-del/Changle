@@ -17,6 +17,7 @@
  * report), ["tilt", [from, to], ms, face] (the phone rolled over to its right by so many degrees, its screen
  * `face` degrees from lying on its back, 75 if not said: made-up sensors, allowed at once). `drive`: a script of
  * the game's own instead (ios_look/), for one that takes more than that.
+ * `clock`: what time it is on the phone as the scene opens, as its own clock would say it ("2026-12-31T23:59:50").
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
@@ -163,6 +164,12 @@ const SERIOUS = "/g/in-all-seriousness/play";
 const wordUp = [["wait", 2600], ["click", main]];
 
 const scenes = [
+  // the front door and a shared game's card; New Year's Eve and the lunar one on the evening itself, and midnight
+  { name: "front-door", path: "/", players: 5, seconds: 9 },
+  { name: "front-card", path: "/g/undercover", players: 0, seconds: 7 },
+  { name: "nye-evening", path: "/nye", players: 5, clock: "2026-12-31T21:10:20", seconds: 8 },
+  { name: "nye-midnight", path: "/nye", players: 5, clock: "2026-12-31T23:59:46", seconds: 24, film: true },
+  { name: "cny-evening", path: "/cny", players: 5, clock: "2027-02-05T21:10:20", seconds: 8 },
   // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
   { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
   // the same people, fireworks over them, everybody tapping at once (online/fire); this phone taps too
@@ -550,6 +557,19 @@ const DRIVES = readdirSync(new URL("ios_look/", import.meta.url)).flatMap((f) =>
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
+  // (an evening that isn't tonight)
+  const ahead = Number(sessionStorage.getItem("ios.clock"));
+  const Real = Date;
+  if (ahead)
+    window.Date = class extends Real {
+      constructor(...x) {
+        if (x.length) super(...x);
+        else super(Real.now() + ahead);
+      }
+      static now() {
+        return Real.now() + ahead;
+      }
+    };
   const said = (window.iosErrors = []);
   const keep = (x) => said.length < 12 && said.push(String(x?.stack ?? x).slice(0, 300));
   addEventListener("error", (e) => keep(e.error ?? e.message));
@@ -598,6 +618,8 @@ for (const s of scenes.filter((s) => (only.length ? only.some((x) => s.name.star
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
+    if (SCENE.clock) sessionStorage.setItem("ios.clock", String(new Date(SCENE.clock) - Date.now()));
+    else sessionStorage.removeItem("ios.clock");
     if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
     else sessionStorage.removeItem("ios.wishes");
     for (const [k, v] of [["ios.api", SCENE.api], ["ios.live", SCENE.live]]) v ? sessionStorage.setItem(k, JSON.stringify(v)) : sessionStorage.removeItem(k);
@@ -608,6 +630,6 @@ for (const s of scenes.filter((s) => (only.length ? only.some((x) => s.name.star
     }
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, api: s.api ? ANSWERS : undefined, live: s.live, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, clock: s.clock, wishes: s.wishes, api: s.api ? ANSWERS : undefined, live: s.live, me: s.member ? MEMBER : undefined, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

@@ -50,6 +50,16 @@ for (const { width, height, isMobile, lang } of sizes)
     expect(first.wide || app.wide, 'no wider than the screen').toBe(false);
   });
 
+test('nothing of it is seen before its words are', async ({ browser }) => {
+  // (a phone may draw the page before it runs the script that puts them there: here none ever runs)
+  const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
+  const page = await context.newPage();
+  await open(page, '/wish', true);
+  await expect(page.locator('#shell .pick-start')).toHaveCount(1);
+  for (const part of ['.pick-start', '.jar-mascot', '.dock']) await expect(page.locator(`#shell ${part}`)).toBeHidden();
+  await context.close();
+});
+
 test('a tap on its button before the app is there is done once it is', async ({ page }) => {
   let come = () => {};
   const waits = new Promise<void>(on => (come = on));

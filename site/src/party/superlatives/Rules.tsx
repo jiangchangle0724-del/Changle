@@ -45,6 +45,11 @@ export function Rules({ zh, custom, net = false }: { zh: boolean; custom: Return
           ? `想换题库或玩法，${net ? "主人" : ""}随时点灯牌下面的「换题库」${net ? "" : "，或者右上角的 ⋯"}。拍完合照也能换了再来几个。`
           : `For other titles, or another way to play, ${net ? "the host taps" : "tap"} Packs under the sign at any time${net ? "" : ", or the ⋯ at the top"}. You can switch after the photo too, before a few more.`}
       </p>
+      <p>
+        {zh
+          ? `不用颁完也能收场：两个奖中间${net ? "主人" : ""}点「收场」，马上拍大合照。`
+          : `You don't have to give every award: between two of them ${net ? "the host taps" : "tap"} Wrap up, and the group photo is next.`}
+      </p>
     </>
   );
 }

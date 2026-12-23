@@ -2,7 +2,7 @@
 // beat of a full streak); behind the coach a round neon gate that dances like an equaliser; beams from
 // above, and the song's own weather in its own colours. Everything keeps the beat it's told. The
 // dancers (dancer.ts) are lit by the same few lights the site's toys are.
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Points, Quaternion, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type Texture } from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, type MeshDepthMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Points, Quaternion, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type Texture } from "three";
 import { HOUSE, type Theme, type Weather } from "../../shared/themes";
 import { envScene } from "./light";
 
@@ -555,12 +555,14 @@ void main() {
     if (this.key.castShadow) {
       const seen = new Set<Material>();
       for (const one of this.cast.children) {
-        if (!(one instanceof SkinnedMesh) || !one.customDepthMaterial || seen.has(one.customDepthMaterial)) continue;
+        if (!(one instanceof Mesh) || !one.customDepthMaterial || seen.has(one.customDepthMaterial)) continue;
         seen.add(one.customDepthMaterial);
-        const dark = new SkinnedMesh(one.geometry, one.customDepthMaterial);
-        dark.bind(one.skeleton, one.bindMatrix);
-        // (three draws a shadow with the far sides)
-        one.customDepthMaterial.side = BackSide;
+        const dark = one instanceof SkinnedMesh ? new SkinnedMesh(one.geometry, one.customDepthMaterial) : new Mesh(one.geometry, one.customDepthMaterial);
+        if (dark instanceof SkinnedMesh) dark.bind((one as SkinnedMesh).skeleton, (one as SkinnedMesh).bindMatrix);
+        // (three draws a shadow with the far sides, a cloth's with both; and with the picture on it, if it has one)
+        const lit = one.material as MeshStandardMaterial;
+        one.customDepthMaterial.side = lit.side === DoubleSide ? DoubleSide : BackSide;
+        (one.customDepthMaterial as MeshDepthMaterial).map = lit.map;
         r.setRenderTarget(this.mirror);
         r.compile(dark, camera, scene);
         r.setRenderTarget(null);
