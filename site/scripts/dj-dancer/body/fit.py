@@ -57,8 +57,10 @@ def fit(girth=.93,arm=.80,leg=.835,**k):
         for _ in range(22): A=A+(L@A-A)*k_*.6
     A=(A/np.maximum(A.sum(1,keepdims=True),1e-9)).astype(np.float32)
     JJ={n:((M[n]@np.r_[J[n][0],1])[:3],(M[n]@np.r_[J[n][1],1])[:3]) for n in nm}
-    return dict(v=X,uv=uv,q=q,qt=ft[g=='body'],A=A,nm=nm,J=JJ,par=par,T=T,L=L)
+    # her throat, collarbones and shoulders finer, then carved
+    from throat import finer,carve; c=X[q].mean(1); X,q,A=finer(X,q,A,(c[:,1]>1.27)&~((c[:,1]>1.50)&(np.abs(c[:,0])<.12))); from neck import tri,normals,closest; t=tri(q); X0=X; X,_,sunk=carve(X0,normals(X0,t),lambda L: closest(L,X0,t)[0])
+    return dict(v=X,v0=X0,sunk=sunk,q=q,A=A,nm=nm,J=JJ,par=par,T=T)
 if __name__=='__main__':
     B=fit(); v=B['v'][np.unique(B['q'])]; print('box',v.min(0).round(3),v.max(0).round(3)); 
     for n in ('LeftHand','LeftHandIndex1','LeftHandIndex3','LeftHandThumb3','LeftToeBase'): print(n,B['J'][n][0].round(3),B['J'][n][1].round(3))
-    np.savez_compressed(W/'fit.npz',v=B['v'],uv=B['uv'],q=B['q'],qt=B['qt'],A=B['A'],nm=B['nm'],JH=np.array([B['J'][n][0] for n in B['nm']]),JT=np.array([B['J'][n][1] for n in B['nm']]))
+    np.savez_compressed(W/'fit.npz',v=B['v'],v0=B['v0'],sunk=B['sunk'],q=B['q'],A=B['A'],nm=B['nm'],JH=np.array([B['J'][n][0] for n in B['nm']]),JT=np.array([B['J'][n][1] for n in B['nm']]))

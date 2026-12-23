@@ -11,11 +11,11 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Cloth, Drape, type SkirtData } from "./cloth";
-import { COLOURS, FIG_DIR, figFile } from "./dances";
+import { COLOURS, FIG_DIR, figFile, MADE } from "./dances";
 import { danceMoves, fetchZipped, type Her } from "./her";
 import { easeShoulders, makeRolls } from "./limbs";
-import { Solid, type Shape } from "./solid";
-import { makeSprings, type SpringData } from "./springs";
+import { Field, type FieldFile, type Shape } from "./solid";
+import { makeSprings, type HairJoint, type Round } from "./springs";
 import { hair as hairStuff, hairShadow, stuff, type Maps, type SkinDials } from "./stuff";
 
 type Squeezed = { b: [number, number]; s: number; bits: 8 | 16; wide: number; lo: number[]; k: number[] };
@@ -29,8 +29,8 @@ export type FigFile = {
   parts: Record<string, PartFile>;
   tone?: V3;
   eye?: { L: V3; R: V3; r: number };
-  /** her hair's chains, and the round shapes on her it's kept off */
-  hair?: { chains: { name: string; at: V3; tail: V3; near: number }[][]; off: SpringData["colliders"]; on: Shape[] };
+  /** her hair's locks, and what of her it's kept off */
+  hair?: { chains: HairJoint[][]; off: Record<string, Round>; on: FieldFile };
   skirt?: SkirtData;
   sew?: { i: number[]; w: number[] };
   shapes?: Shape[];
@@ -145,7 +145,7 @@ function herself(): Promise<Self> {
   self ??= (async () => {
     const load = new THREE.TextureLoader();
     const names = Object.keys(PICTURES) as (keyof Maps)[];
-    const [raw, ...pics] = await Promise.all([fetchZipped(`${FIG_DIR}/person.fig.gz`), ...names.map((n) => load.loadAsync(`${FIG_DIR}/${n}.webp`))]);
+    const [raw, ...pics] = await Promise.all([fetchZipped(figFile("person")), ...names.map((n) => load.loadAsync(`${FIG_DIR}/${n}.webp?v=${MADE}`))]);
     names.forEach((n, i) => {
       pics[i].colorSpace = PICTURES[n] ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       pics[i].anisotropy = 8;
@@ -357,13 +357,8 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   };
   const home = file.skirt ? file.skirt.at.slice(0, file.skirt.nu * file.skirt.sewn * 3).map((x) => x / 1000) : [];
 
-  const springs = makeSprings(
-    chains.length
-      ? { colliders: me.fig.file.hair!.off, groups: [{ name: "hair", bones: chains.flatMap((c) => c.map((b, j) => ({ name: b.name, tail: b.tail, near: b.near, k: 1.5 - j * 0.17 }))), stiffness: 0.85, gravity: 0.34, drag: 0.24, hit: 0.004, max: 0.75, colliders: Object.keys(me.fig.file.hair!.off) }] }
-      : undefined,
-    bones,
-    chains.length ? new Solid(me.fig.file.hair!.on) : undefined,
-  );
+  const locks = me.fig.file.hair;
+  const springs = locks ? makeSprings(locks.chains, locks.off, bones, file.rest, new Field(locks.on)) : null;
   // (she's kept in her canvas's middle while the dance takes her about: her hair feels where the dance takes her)
   const was = root.position.clone();
   const moves = danceMoves(body, bones.get("Hips")!.position.clone(), (d) => easeShoulders(d, file.rest));
@@ -406,7 +401,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   // when she smiles, which narrows them)
   let lids = 0;
   let glance = 0;
-  let wide = 0.1;
+  let wide = 0.02;
   const setLids = () => {
     const l = Math.max(lids, glance);
     const v = l - wide * Math.max(0, 1 - l * 3);
@@ -436,7 +431,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       say("soft", soft);
       say("smile", big);
       say("cheek", smile * 0.16);
-      wide = 0.1 + 0.08 * smile;
+      wide = 0.02 + 0.04 * smile;
       say("browUp", brows);
       dials.smile.value = big;
     },

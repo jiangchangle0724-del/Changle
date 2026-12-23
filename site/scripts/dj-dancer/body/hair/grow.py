@@ -30,7 +30,7 @@ def lie(x,y,front):
 def sdf(p):
     dd,i=tree.query(p,k=6); w=1/(dd+.05)**2; w/=w.sum(1,keepdims=True); n=(Sn[i]*w[...,None]).sum(1); n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9; return ((p[:,None]-S[i])*Sn[i]).sum(2).__mul__(w).sum(1),n
 # (Steve on Dec 22: "中国网红长相": long, big soft waves from her cheekbones down, a quarter of it forward over each shoulder)
-WAVE=2.35; LONG=13.; PART=1.3; CROWN=np.array([PART,13.4,-3.2]); CZ=-.6; A0,ASPLIT=np.radians(50),np.radians(76)
+WAVE=2.1; LONG=16.5; PART=1.3; CROWN=np.array([PART,13.4,-3.2]); CZ=-.6; A0,ASPLIT=np.radians(50),np.radians(82)
 RAZ=np.radians([0,49,60,75,90,110,130,155,180]); RR=np.array([8.45,8.45,8.62,9.05,9.35,9.15,8.70,8.35,8.20])
 def scalp_mask():
     """per triangle: how much it's scalp (from the photo's own hairline, and the nape)"""
@@ -49,7 +49,7 @@ def grow(P,N,n_step=64,L=None,seed=0,lift=1.,az=None,loose=1.,ends=1.):
             if goal is not None:
                 # where it hangs: a ring round the head, its own place on it; from the shoulders down, on her chest or her back
                 a,q=goal; rr=np.interp(a,RAZ,RR)*(1+.075*ss(-x[:,1],-4.,4.)-.05*ss(-x[:,1],4.,12.)*ss(a,.9,1.6))+h*1.05; x1=side*rr*np.sin(a); z1=CZ+rr*np.cos(a); f_=a<ASPLIT
-                x2=np.where(f_,side*(5.3+3.9*q+.4*h),side*(10.2*np.sin(np.clip((np.pi-a)*.92,-.2,np.pi/2))+.3*h)); z2=np.where(f_,lie(x2,x[:,1]-1.,True)+.5+.5*h,lie(x2,x[:,1]-1.,False)-.5-.6*h); k2=np.where(f_,ss(-x[:,1],4.5,12.),ss(-x[:,1],5.0,14.)); xt=x1+(x2-x1)*k2; zt=z1+(z2-z1)*k2; free=1-ss(-x[:,1],20,27)
+                x2=np.where(f_,side*(5.0+5.2*q+.4*h),side*(10.2*np.sin(np.clip((np.pi-a)*.92,-.2,np.pi/2))+.3*h)); z2=np.where(f_,lie(x2,x[:,1]-1.,True)+.5+.5*h,lie(x2,x[:,1]-1.,False)-.5-.6*h); k2=np.where(f_,ss(-x[:,1],4.5,12.),ss(-x[:,1],5.0,14.)); xt=x1+(x2-x1)*k2; zt=z1+(z2-z1)*k2; free=1-ss(-x[:,1],20,27)
                 g=hang*free; flow[:,0]+=np.clip((xt-x[:,0])*.55,-1.1,1.1)*g; flow[:,2]+=np.clip((zt-x[:,2])*.55,-1.1,1.1)*g
             tan=flow-n*np.clip((flow*n).sum(1),None,0)[:,None]*(D<want+.4)[:,None]
             turn=.26+.10*hang; dirn=dirn*(1-turn)[:,None]+tan/np.linalg.norm(tan,axis=1,keepdims=True)*turn[:,None]; miss=want-D; push=np.where(miss>0,np.clip(miss,0,1.2)*.42,np.clip(miss,-1.5,0)*.22*(1-low)); dirn+=n*push[:,None]; dirn/=np.linalg.norm(dirn,axis=1,keepdims=True)
@@ -60,11 +60,11 @@ def grow(P,N,n_step=64,L=None,seed=0,lift=1.,az=None,loose=1.,ends=1.):
         _,a=run(); a0=a.copy()
         # evenly round the ring on each side: in the order they arrive, spread from beside her cheek to the middle of her back
         for s_ in (-1,1):
-            k=np.where(side==s_)[0]; o=k[np.argsort(a[k]+r.normal(0,.05,len(k)))]; u=(np.arange(len(k))+.5)/max(len(k),1); a[o]=np.interp(u,[0,.13,.31,.62,1.],[A0,np.radians(63),ASPLIT,np.radians(126),np.pi*1.035])
+            k=np.where(side==s_)[0]; o=k[np.argsort(a[k]+r.normal(0,.05,len(k)))]; u=(np.arange(len(k))+.5)/max(len(k),1); a[o]=np.interp(u,[0,.14,.36,.65,1.],[A0,np.radians(63),ASPLIT,np.radians(126),np.pi*1.035])
         a=np.where(behind>.5,.75*a+.25*np.clip(a0,A0,np.pi),a)
     else: a=az
     # what comes forward ends over her bust; all the rest goes down her back
-    L=np.where(a<ASPLIT,np.minimum(L,r.uniform(37,46,m)),L); step=L/n_step
+    L=np.where(a<ASPLIT,np.minimum(L,r.uniform(45,55,m)),L); step=L/n_step
     q=np.clip((a-A0)/(ASPLIT-A0),0,1); G,_=run((a,q))
     # combed: each lock even along its length (its root stays)
     g2=gaussian_filter1d(G,2.2,axis=1,mode='nearest'); k_=ss(np.arange(n_step+1.),0,5)[None,:,None]; G=G*(1-k_)+g2*k_
