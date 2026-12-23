@@ -25,6 +25,7 @@ import { liftChairs, moverAt, pendulumAt, spinnerAngle, ventColumn, ventState, w
 import type { SimView } from './view';
 import { bedOf, drawPot, drawSpikes } from './hazards';
 import type { Paint } from './paints';
+import { Rails } from './rails';
 import { beamOf, glow, materialOf, mix, OUTLINE, INK, paintFill, sinkInto, textures, hex, WORLD_MATERIAL, type MaterialStyle, type Palette, type Textures, worldOf, type WorldId } from './art';
 
 const rr = (g: Graphics, r: Rect, rad: number): Graphics => g.roundRect(r.x, r.y, r.w, r.h, Math.min(rad, r.h / 2, r.w / 2));
@@ -41,6 +42,8 @@ export class Terrain {
   /** 要命的东西会动的那一层：冒泡、冒烟、电火花。 */
   private readonly hazardFx = new Graphics();
   private readonly moverC: Container[] = [];
+  /** 会动的台子走哪条路、什么时候来（rails.ts）。 */
+  private readonly rails: Rails;
   private readonly hiddenG: { index: number; g: Graphics }[] = [];
   private readonly spinnerC: Container[] = [];
   /** 踩板门：每块踏板的按钮（按下去换画法），每扇门一个容器（每帧挪）。 */
@@ -75,7 +78,8 @@ export class Terrain {
     private readonly reduced = false,
   ) {
     this.tex = textures();
-    this.view.addChild(this.floatG, this.goal, this.ground, this.lamps, this.flag);
+    this.rails = new Rails(level);
+    this.view.addChild(this.floatG, this.rails.view, this.goal, this.ground, this.lamps, this.flag);
     // 坐不住的场地没有终点和旗子
     if (!level.arena) this.drawGoal();
     let crumbleK = 0;
@@ -103,13 +107,15 @@ export class Terrain {
       this.timed.push({ c: g, until: r.until ?? Infinity, base: () => ({ x: 0, y: 0 }), ...(r.crumble !== undefined ? { k: crumbleK++ } : {}) });
     }
     // 会动的平台：在自己的原点上画好，每帧整块挪过去（贴图跟着走）
-    for (const m of level.movers ?? []) {
+    for (const [i, m] of (level.movers ?? []).entries()) {
       const c = new Container();
       const g = new Graphics();
       const local = { ...m, x: 0, y: 0 };
       if (m.deadly) this.hazard(g, { ...local, kind: m.hazard ?? 'spike' });
       else if (m.kind !== 'gull') this.platform(g, local);
       c.addChild(g);
+      const plate = this.rails.plate(i);
+      if (plate) c.addChild(plate);
       this.view.addChild(c);
       this.moverC.push(c);
       if (m.until !== undefined) this.timed.push({ c, until: m.until, base: () => ({ x: c.x, y: c.y }) });
@@ -315,6 +321,7 @@ export class Terrain {
       this.drawFlame(sg.flame, s.w, this.t * 9 + i, k);
     });
     // 会动的平台、会转的杆子：和物理同一套算法，按 sim.time 摆
+    this.rails.update(sim.time);
     (this.level.movers ?? []).forEach((m, i) => {
       const at = moverAt(m, sim.time);
       const c = this.moverC[i];
