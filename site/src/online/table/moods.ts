@@ -1,6 +1,7 @@
 /** The pictures of people's own 公仔 at a table (shared/seat.ts), as the page and the night's poster draw them. */
 import { API } from "../../config";
 import { SEAT, SEAT_MOODS, type SeatMood } from "../../shared/seat";
+import { plain } from "./mood";
 
 /** A 公仔's moods, see-through behind, and how far down its picture the top of its head is (a crown sits there). */
 export type Moods = { sheet: HTMLCanvasElement; top: number };
@@ -62,7 +63,9 @@ export function moodsOf(uid: string, v: number) {
 /** One mood of it, `size` wide with its top left corner at (x, y). */
 export function drawMood(g: CanvasRenderingContext2D, m: Moods, mood: SeatMood, x: number, y: number, size: number) {
   const cell = m.sheet.width / SEAT.cols;
-  const i = SEAT_MOODS.indexOf(mood);
+  let i = SEAT_MOODS.indexOf(mood);
+  // (drawn before there were as many)
+  if (Math.floor(i / SEAT.cols) * cell >= m.sheet.height) i = SEAT_MOODS.indexOf(mood === "blink" ? mood : plain(mood));
   // (a hair inside its own cell, or the one above shows along the top)
   g.drawImage(m.sheet, (i % SEAT.cols) * cell + 1, Math.floor(i / SEAT.cols) * cell + 1, cell - 2, cell - 2, x, y, size, size);
 }

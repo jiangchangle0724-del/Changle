@@ -12,7 +12,7 @@ import { useStore } from "../../store";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import type { Fire } from "./Fireworks";
-import { SAYS } from "./says";
+import { crowdDoes, SAYS } from "./says";
 import { openSky, type Shape, type Sky } from "./sky";
 import { beat, birthday, boom, chord, whistle } from "./sound";
 import "./fire.css";
@@ -251,7 +251,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const gift = <img className="fire-toy" src={art("hero", toy)} alt="" width={640} height={640} draggable={false} />;
   const stand = (s: SeatView) => (
     <span key={s.id} className={s.id === one?.id ? "is-one" : undefined} data-fire={s.id}>
-      <Sitter seat={s} crown={s.id === room?.host} mood={step === "count" ? "wow" : "cheer"} />
+      <Sitter seat={s} crown={s.id === room?.host} mood={step === "count" ? "wow" : crowdDoes(fire.say)} />
       {s.id === one?.id && gift}
     </span>
   );

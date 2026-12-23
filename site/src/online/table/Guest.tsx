@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "../../lib/art";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
-import { FACE, TUCKED, type Mood } from "./mood";
+import { FACE, plain, TUCKED, type Mood } from "./mood";
 import "./guest.css";
 
 export { FACE, TUCKED, type Mood } from "./mood";
@@ -51,7 +51,8 @@ const Layer = ({ name, className, later, onLoad }: { name: string; className?: s
  * Someone at the table: 骰子团子 in their colour (docs/ART.md, guest). The body, the face, the hat and the
  * arms are pictures drawn in the same place under the same light, laid over one another. As big as its box.
  */
-export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", className = "", later }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean }) {
+export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", className = "", later }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean }) {
+  const mood = plain(felt);
   const arms = ARMS[mood];
   const body = useHere(`body-${c}`);
   const face = useHere(`face-${FACE[mood]}`);
