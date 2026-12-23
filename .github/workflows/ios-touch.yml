@@ -3,13 +3,20 @@
 # on (site/scripts/ios_touch.mjs; each game's own script is in site/scripts/ios_touch/, that is where to add
 # yours). `ios-look` photographs what a page can open by itself; this one does what only a finger can: start
 # the sound, press what is really on top, play a whole game. A line "ios-touch: tune" in the pull request's
-# text plays just that one. What it found is the run's log; pictures and films are its artifact
-# (`gh run download`). Free on a public repository. Nothing here blocks a merge.
+# text plays just that one. What is already on main can be played too, without a pull request, at an hour
+# when a Mac is free: `gh workflow run ios-touch.yml -f only=tune`. What it found is the run's log; pictures
+# and films are its artifact (`gh run download`). Free on a public repository. Nothing here blocks a merge.
 name: ios touch
 
 on:
   pull_request:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "which game (a script in site/scripts/ios_touch/); empty: all of them"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -17,13 +24,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ios-touch-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ios-touch-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.only }}
   cancel-in-progress: true
 
 jobs:
   # built on Linux, as Cloudflare does (see ios-look.yml)
   build:
-    if: github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -31,6 +38,7 @@ jobs:
         working-directory: site
     steps:
       - name: Take the label off, so putting it on again runs this again
+        if: github.event_name == 'pull_request'
         working-directory: .
         run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-touch" || true
         env:
@@ -39,7 +47,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -66,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -80,10 +88,12 @@ jobs:
           path: site/dist/
       - run: sudo safaridriver --enable
       - run: |
-          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-touch: *//p' | head -1 | tr -cd 'a-z0-9 -')
+          [ -n "$ASKED" ] || ASKED=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-touch: *//p' | head -1)
+          ONLY=$(printf '%s\n' "$ASKED" | tr -cd 'a-z0-9 -')
           node scripts/ios_touch.mjs $ONLY
         env:
           TEXT: ${{ github.event.pull_request.body }}
+          ASKED: ${{ inputs.only }}
       - if: always()
         run: cp -R ~/Library/Logs/com.apple.WebDriver ios-touch/driver-logs 2>/dev/null || true
       - uses: actions/upload-artifact@v4

@@ -437,6 +437,61 @@ def people(browser):
     pg.context.close()
 
 
+def table_on_its_side(pages, tag):
+    """Online, a phone on its side with Safari's bar out: every title inside its pad, everyone's points on the screen, and no button over the line."""
+    was = [g.viewport_size for g in pages]
+    for w, h in ((844, 340), (667, 331)):
+        for g in pages:
+            g.set_viewport_size({"width": w, "height": h})
+        pages[0].wait_for_timeout(450)
+        for g in pages:
+            bad = g.evaluate("""() => { const box = (e) => e.getBoundingClientRect(), out = [];
+              for (const p of document.querySelectorAll('.fo-one')) { const t = p.querySelector('.fo-words'); if (t && (box(t).top < box(p).top || box(t).bottom > box(p).bottom)) out.push('title out of its pad: ' + t.innerText.replace(/\\n/g, ' ')) }
+              const low = Math.max(...[...document.querySelectorAll('.nt-one b')].map((e) => box(e).bottom)); if (low > innerHeight) out.push(`points at ${Math.round(low)} of ${innerHeight}`);
+              const says = document.createRange(); says.selectNodeContents(document.querySelector('.tb-line')); const s = box(says), b = document.querySelector('.nt-next, .nt-skip');
+              if (b) { const x = box(b); if (s.right > x.left && s.left < x.right && s.bottom > x.top && s.top < x.bottom) out.push('a button over the line'); if (x.bottom > innerHeight) out.push('the button is off the screen') }
+              return out }""")
+            ok(not bad, f"[{tag}] {w}×{h} on its side, {g._name}: everything in its place {bad[:4]}")
+    for g, size in zip(pages, was):
+        g.set_viewport_size(size)
+    pages[0].wait_for_timeout(300)
+
+
+def record_whole(pg, tag):
+    """On its side, and on a computer: nothing of the screen lies over the record player (its lower third was under the buttons' ground until 2026-12-22)."""
+    was = pg.viewport_size
+    for w, h in ((844, 390), (667, 331), (1280, 800)):
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.wait_for_timeout(500)
+        over = pg.evaluate("""() => { const d = document.querySelector('.tb-deck'), b = d.getBoundingClientRect(), out = [];
+          for (const y of [0.3, 0.6, 0.8, 0.95]) for (const x of [0.35, 0.5, 0.65]) { const p = [b.left + b.width * x, Math.min(innerHeight - 3, b.top + b.height * y)]; const el = document.elementsFromPoint(...p).find((e) => e.closest('.game-foot, .game-body > .tb')); if (el && !d.contains(el)) out.push(el.className); } return out }""")
+        ok(not over, f"[{tag}] {w}×{h}: the whole record is in sight {over[:3]}")
+    pg.set_viewport_size(was)
+    pg.wait_for_timeout(400)
+
+
+def on_its_side(pg, tag):
+    """The end on a phone lying on its side: who won, whole, between the bar and the buttons, and it stays while the songs go by."""
+    was = pg.viewport_size
+    for w, h in ((844, 390), (667, 331)):
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.wait_for_timeout(500)
+        look = """() => { const r = (s) => { const b = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()); return [Math.min(...b.map((x) => x.top)), Math.max(...b.map((x) => x.bottom))].map(Math.round) };
+          const act = r('.tb-acts .btn, .nt-acts .btn'), names = r('.fin-step > span'), line = r('.fin-line'), step = r('.fin-step');
+          const under = document.elementFromPoint(innerWidth * 0.75, innerHeight - 2); return { act, names, line, step, songs: r('.fin-songs')[0], under: !!under?.closest('.fin') } }"""
+        first = pg.evaluate(look)
+        pg.evaluate("document.querySelector('.fin-foot, .fin-songs li:last-child').scrollIntoView({ block: 'end' })")
+        pg.mouse.move(w * 0.75, h * 0.5)
+        pg.mouse.wheel(0, 3000)
+        pg.wait_for_timeout(500)
+        last = pg.evaluate(look)
+        shot(pg, f"{tag}-end-side-{w}")
+        ok(all(x["line"][0] >= 40 and x["names"][1] <= x["step"][1] and x["step"][1] <= x["act"][0] and x["act"][1] <= h and not x["under"] for x in (first, last)), f"[{tag}] {w}×{h} on its side: who won is whole above the buttons, before and after the songs go by ({first}, {last})")
+        ok(last["songs"] < first["songs"], f"[{tag}] {w}×{h}: and the songs do go by")
+    pg.set_viewport_size(was)
+    pg.wait_for_timeout(500)
+
+
 def race(browser):
     """One phone in the middle of the table, everyone's own 团子 their buzzer."""
     pg = open_shelf(browser, "race", players=CREW, total=5)
@@ -449,6 +504,13 @@ def race(browser):
     ok(at_step(pg) == "answer" and line().startswith("Steve"), f"[race] two hands at once: the first one has it ({line()})")
     pg.locator(".fo-one").nth(0).dispatch_event("click")
     ok(at_step(pg) == "answer", "[race] a hand still on its way down picks nothing")
+    # turned while the arm stands still: what the song is worth stays on the needle
+    was = pg.viewport_size
+    pg.set_viewport_size({"width": 844, "height": 390})
+    pg.wait_for_timeout(350)
+    off = pg.evaluate("() => { const a = document.querySelector('.tt-tag b').getBoundingClientRect(), d = document.querySelector('.tb-deck').getBoundingClientRect(); return [(a.left + a.width / 2 - d.left) / d.width, (a.top - d.top) / d.height].map((x) => Math.round(x * 100)) }")
+    ok(60 < off[0] < 100 and 40 < off[1] < 100, f"[race] the phone turned mid-question: the price is still on the needle ({off}% of the player)")
+    pg.set_viewport_size(was)
     pg.wait_for_timeout(700)
     pg.locator(".fo-one").nth((right_at(pg) + 1) % 4).click()
     ok(until(lambda: pg.locator(".stamp-foot button").count() > 0, 5000) is not None, "[race] wrong: a sip")
@@ -476,6 +538,7 @@ def race(browser):
     pg.locator(".fo-one").nth(right_at(pg)).click()
     ok(step(pg, "reveal", 5000) is not None and "Jay" in line() and "+" in line(), f"[race] right: the points are theirs ({line()})")
     shot(pg, "race-reveal")
+    record_whole(pg, "race")
     ok(step(pg, "play", 14000) is not None and kept(pg)["table"]["round"] == was["table"]["round"] + 1, "[race] the next song comes by itself")
     h = pg.locator(".tb-hold")
     h.dispatch_event("pointerdown")
@@ -499,6 +562,13 @@ def race(browser):
     ok(until(lambda: pg.locator(".fin-podium li").count() == 4, 8000) is not None and "Mia" in pg.locator(".fin-line").inner_text(), f"[race] the end: {pg.locator('.fin-line').inner_text()}")
     shot(pg, "race-end")
     ok(until(lambda: pg.locator(".stamp-layer").count() > 0, 8000) is not None, "[race] then last place's two sips")
+    clear_stamps([pg])
+    on_its_side(pg, "race")
+    names = lambda: [x["name"] for x in json.loads(pg.evaluate("localStorage.getItem('lazysusan.settings.v1')"))["players"]]
+    crew, dishes = names(), pg.locator(".fin-foot .next-up-dish")
+    ok(dishes.count() == 4, f"[race] under it: three more games and all of them ({dishes.all_inner_texts()})")
+    dishes.first.click()
+    ok(until(lambda: "/g/name-that-tune" not in pg.url and pg.url.endswith("/play"), 8000) is not None and names() == crew, f"[race] a tap goes straight on to it, with the same people ({path_of(pg.url)})")
     errs = errors_of([pg])
     ok(not errs, f"[race] no console or page errors {errs[:4]}")
     pg.context.close()
@@ -644,6 +714,8 @@ def online(browser):
                 break
             n = v["round"]
             titles_up(everyone)
+            if n == 2:
+                table_on_its_side([host, guests[0]], f"online {mode}, the song")
             host.wait_for_timeout(rng.choice([200, 800, 2500, 5000]))
             for g in everyone:
                 pick_title(g)
@@ -653,6 +725,8 @@ def online(browser):
             host.wait_for_timeout(rng.choice([1800, 2600]))
             if n == 3:
                 shot(guests[0], f"online-{mode}-reveal")
+            if n == 2:
+                table_on_its_side([host, guests[0]], f"online {mode}, the answer")
             v = view(guests[0])
             tags = [t.strip() for t in guests[0].locator(".nt-tag").all_inner_texts()]
             ok(sum(t.startswith("+") for t in tags) == len(v["right"]) and sum(t == "喝" for t in tags) == len(everyone) - len(v["right"]), f"[online {mode}] song {n}: points for who got it, a sip for the rest ({tags})")
@@ -667,6 +741,10 @@ def online(browser):
         host.wait_for_timeout(4200)
         clear_stamps(everyone)
         shot(guests[0], f"online-{mode}-end")
+        ok(host.locator(".fin-foot .next-dish").count() == 1 and guests[0].locator(".fin-foot").count() == 0, f"[online {mode}] the host has the way on to another game")
+        if mode == "songs":
+            on_its_side(host, "online-host")
+            on_its_side(guests[0], "online-guest")
         mem.report()
         if mode == "songs":
             put_on_again = host.locator(".nt-acts .btn-primary")
