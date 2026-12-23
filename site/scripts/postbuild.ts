@@ -7,7 +7,7 @@
  * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
  * folders that hold only files each have one of their own: see "Missing files" below.)
  *
- * A share picture is used when there is one: public/og/<slug>.png or .jpg, else public/og/default.png.
+ * A share picture is used when there is one: public/og/<slug>.jpg or .png, else public/og/default.jpg.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -26,6 +26,7 @@ import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
 import { type Built, filesOf, openings, withOpening } from "./openings";
+import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -35,7 +36,7 @@ const html = readFileSync(join(dist, "index.html"), "utf8");
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const picture = (name: string) => {
-  const file = [`${name}.png`, `${name}.jpg`].find((f) => existsSync(join(root, "public/og", f)));
+  const file = [`${name}.jpg`, `${name}.png`].find((f) => existsSync(join(root, "public/og", f)));
   return file ? `${SITE}/og/${file}` : null;
 };
 
@@ -126,8 +127,6 @@ const TOOL_FILES: Record<ToolId, string> = { currency: "Currency", clock: "World
 for (const id of toolIds) {
   write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }));
 }
-// 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects)
-write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
 const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
@@ -182,6 +181,22 @@ write(
     opening.tv,
   ),
 );
+// 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects), with its first picture in it: openingWish.ts
+const wishOpening = openingWish(html, built);
+write(
+  "wish.html",
+  withOpening(
+    page({
+      title: `许愿罐 The Wish Jar · ${NAME}`,
+      description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.",
+      path: "/wish",
+      image: picture("wish") ?? picture("default"),
+      head: wishOpening.head,
+    }),
+    wishOpening,
+    WISH_LIGHT,
+  ),
+);
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default"), head: early("screens", "Finance") }));
 // 见山's (/tools/jian: only the way in from jian.changle.ca, for a member who wants Claude to write; nothing for a search engine)
@@ -216,9 +231,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html and the cards themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)

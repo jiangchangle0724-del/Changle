@@ -379,7 +379,7 @@ export class Dancer {
 
   /** Into a pose; `dt` seconds since the last (0: a still picture, everything in place at once). */
   frame(p: Pose, dt: number) {
-    this.bones.apply(p, dt);
+    this.bones.apply(p, dt, [this.hands.R, this.hands.L]);
     this.secs += dt;
     // features come and go with a pop
     const k = dt > 0 ? 1 - Math.exp(-dt / 0.035) : 1;

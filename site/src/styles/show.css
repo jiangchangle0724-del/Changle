@@ -9,6 +9,15 @@
   --pn-a: #e765f0;
   --pn-b: #31b9ff;
   --pn-ink: #0e0c22;
+  /* what the big Chinese type needs to look as black as the Latin beside it: nothing where the system's face goes that far (Noto, on Android) */
+  --pn-heft: 0em;
+}
+/* (Apple's stops at semibold: a thin outline makes up the weight, and leaves 想 and 赢 their openings) */
+@supports (font: -apple-system-body) {
+  .pn,
+  .pn-stage {
+    --pn-heft: 0.014em;
+  }
 }
 .pn-stage {
   position: fixed;
@@ -320,11 +329,10 @@ button.pn-band:focus-visible {
   text-align: center;
   text-wrap: balance;
 }
-/* (the phones' Chinese face stops at semibold: the outline makes up the weight) */
 .pn-say-text:lang(zh) {
   line-height: 1.2;
   letter-spacing: 0;
-  -webkit-text-stroke: 0.028em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-say-text.is-blank {
   opacity: 0.6;
@@ -338,8 +346,11 @@ button.pn-band:focus-visible {
 .pn-whole {
   white-space: nowrap;
 }
-.pn-soft {
+.pn-soft,
+.pn-glued {
   overflow-wrap: anywhere;
+}
+.pn-soft {
   word-break: keep-all;
 }
 
@@ -560,6 +571,9 @@ button.pn-band:focus-visible {
   max-width: none;
   height: auto;
 }
+.pn-duel[data-short="1"] .pn-vs {
+  width: 76px;
+}
 .is-tv .pn-vs {
   width: 250px;
 }
@@ -773,7 +787,7 @@ button.pn-row:active .pn-row-fill::after {
 .pn-row-text > span:lang(zh) {
   line-height: 1.2;
   letter-spacing: 0;
-  -webkit-text-stroke: 0.024em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-row-text > .is-blank {
   opacity: 0.6;
@@ -1500,7 +1514,7 @@ button.pn-row:active .pn-row-fill::after {
   text-wrap: balance;
 }
 .pn-won-name:lang(zh) {
-  -webkit-text-stroke: 0.02em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-won-score {
   color: var(--gel-amber);
@@ -1588,6 +1602,7 @@ button.pn-row:active .pn-row-fill::after {
   font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1.3;
+  text-wrap: balance;
 }
 .pn-best-kicker b {
   padding: 3px 12px;
@@ -1604,7 +1619,7 @@ button.pn-row:active .pn-row-fill::after {
 }
 .pn-best-line:lang(zh) {
   line-height: 1.2;
-  -webkit-text-stroke: 0.024em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-best-by {
   display: flex;
@@ -2306,7 +2321,7 @@ button.pn-row:active .pn-row-fill::after {
   overflow-wrap: anywhere;
 }
 .pn-front-name:lang(zh) {
-  -webkit-text-stroke: 0.02em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-front-note {
   margin: 0;
@@ -2536,7 +2551,7 @@ span.pn-pad-toy {
   text-wrap: balance;
 }
 .pn-pad-line:lang(zh) {
-  -webkit-text-stroke: 0.018em currentColor;
+  -webkit-text-stroke: var(--pn-heft) currentColor;
 }
 .pn-pad-small {
   max-width: 30ch;

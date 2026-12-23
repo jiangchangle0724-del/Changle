@@ -2,17 +2,18 @@
 // (troupe.ts), the camera that watches, and the moves' stickers. The page says once a frame what the
 // moment is (lobby, a title, a dance, the results) and gets back where each name goes. A device that
 // can't keep up is given less to draw, step by step, before it's given up on.
-import { Vector3, type Texture } from "three";
+import { Vector3, type Material, type Texture } from "three";
 import { poseOf, type Doing } from "../coach/moves";
 import { exaggerate, mix, type Pose } from "../coach/pose";
 import { faceOf, styleOf } from "../coach/style";
 import { themeOf } from "../../shared/themes";
-import { Dancer, type FaceName } from "./dancer";
-import { costumeOf } from "./dress";
-import { handsOf } from "./hands";
+import { Dancer } from "./dancer";
+import { playerDress } from "./dress";
+import { gripsOf } from "./hands";
 import type { Pack } from "./pack";
-import { printOf } from "./print";
 import { Stickers } from "./stickers";
+import type { FaceName, Teacher } from "./teacher";
+import type { Wardrobe } from "./wardrobe";
 import type { Line } from "./places";
 import { Troupe, type PlayerNow } from "./troupe";
 import { World } from "./world";
@@ -76,7 +77,8 @@ interface View {
 
 export class Show {
   readonly world: World;
-  readonly coach: Dancer;
+  /** whoever teaches this song, dressed for it */
+  coach: Teacher;
   readonly troupe: Troupe;
   readonly stickers: Stickers;
   /** given up on this device: even the least there is comes too slowly */
@@ -100,26 +102,42 @@ export class Show {
   private gaps: number[] = [];
   private readonly v = new Vector3();
 
+  /** (the practice dances' own suit has to be in the wardrobe already) */
   constructor(
-    pack: Pack,
+    private readonly pack: Pack,
+    private readonly wardrobe: Wardrobe,
     private readonly reduced: boolean,
     env: Texture | null = null,
   ) {
     this.world = new World(reduced, env);
-    this.coach = new Dancer(pack);
+    this.coach = wardrobe.dressed(null)!;
     this.world.cast.add(this.coach.mesh);
     this.troupe = new Troupe(pack, this.world, reduced);
-    this.stickers = new Stickers(this.world.renderer, pack, this.world.scene.environment);
+    this.stickers = new Stickers(this.world.renderer, wardrobe, this.world.scene.environment);
   }
 
   /** Everything there is to get ready before the first picture, waited for without holding the page up (World.prime). */
   async warm() {
-    this.putOn(null);
+    // a teacher and a player, there only to be got ready: a shader goes with the last thing that uses it,
+    // so theirs are kept, whoever comes and goes
+    const player = new Dancer(this.pack, { small: true, build: { head: 1.3 } });
+    player.wear(playerDress(0));
+    const spare = [this.wardrobe.dressed(null)!, player];
+    for (const s of spare) this.world.cast.add(s.mesh);
     this.world.prime();
     this.stickers.prime();
+    for (const s of spare) {
+      this.world.cast.remove(s.mesh);
+      s.mesh.geometry.dispose();
+      s.mesh.skeleton.dispose();
+      this.kept.push(s.mesh.material as Material);
+      if (s.mesh.customDepthMaterial) this.kept.push(s.mesh.customDepthMaterial);
+    }
     const from = performance.now();
     while (!this.world.primed && performance.now() - from < 8000) await new Promise((ok) => setTimeout(ok, 12));
   }
+
+  private readonly kept: Material[] = [];
 
   attach(host: HTMLElement) {
     this.host = host;
@@ -138,6 +156,16 @@ export class Show {
   /** Dress for this song, turning round once with the turntable (or at once, the first time). */
   private costume(song: string | null) {
     if (song === (this.change ? this.change.to : this.song)) return;
+    // (its suit is on its way: a moment more in this one)
+    if (!this.wardrobe.has(song)) {
+      if (this.asked !== song) {
+        this.asked = song;
+        this.wardrobe.want(song);
+        this.world.setTheme(themeOf(song), this.fresh);
+      }
+      if (this.song !== undefined) return;
+      song = null;
+    }
     if (this.song === undefined || this.reduced) {
       this.song = song;
       this.putOn(song);
@@ -149,9 +177,22 @@ export class Show {
     this.world.setTheme(themeOf(song));
   }
 
+  private asked: string | null | undefined;
+
+  /** Whoever teaches this song, where the last one stood. */
   private putOn(song: string | null) {
-    const d = costumeOf(song);
-    this.coach.wear({ ...d, print: printOf(d.marked) });
+    const next = this.wardrobe.dressed(song);
+    if (!next) return;
+    const was = this.coach;
+    next.mesh.position.copy(was.mesh.position);
+    next.mesh.rotation.copy(was.mesh.rotation);
+    next.mesh.scale.copy(was.mesh.scale);
+    next.mesh.visible = was.mesh.visible;
+    next.mesh.castShadow = was.mesh.castShadow;
+    this.world.cast.remove(was.mesh);
+    this.world.cast.add(next.mesh);
+    was.dispose();
+    this.coach = next;
   }
 
   /** Where the camera should be for this moment, on this shape of screen. */
@@ -161,16 +202,16 @@ export class Show {
     if (m.heights) {
       const { top, bottom } = m.heights;
       const free = Math.max(0.2, 1 - top - bottom);
-      const need = m.scene === "lobby" ? 2.2 : 2.36;
+      const need = m.scene === "lobby" ? 2.1 : 2.28;
       const tall = Math.max(need / free, 1.74 / asp);
       return { tall, y: need / 2 - 0.1 + tall * (0.5 - bottom - free / 2), eye: 1.5, pan: 0 };
     }
     if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
     const narrow = asp < 1.5;
     const v: View =
-      m.scene === "lobby" ? { tall: narrow ? 3.7 : 3.25, y: narrow ? 1.22 : 1.04, eye: 1.62, pan: 0 }
+      m.scene === "lobby" ? { tall: narrow ? 3.4 : 2.9, y: narrow ? 1.18 : 1.02, eye: 1.62, pan: 0 }
       : m.scene === "results" ? { tall: narrow ? 4.1 : 3.62, y: narrow ? 1.42 : 1.34, eye: 1.62, pan: 0 }
-      : { tall: narrow ? 3.7 : 3.08, y: narrow ? 1.28 : 1.04, eye: 1.72, pan: 0 };
+      : { tall: narrow ? 3.3 : 2.66, y: narrow ? 1.24 : 1.06, eye: 1.66, pan: 0 };
     const [left, right] = m.sides;
     if (m.scene === "lobby" || m.scene === "results") v.pan = (left - right) / 2;
     else {
@@ -208,8 +249,8 @@ export class Show {
     const v = { ...this.view };
     // a new song: close on its costume first, then back to where the whole dance fits
     const close = m.scene === "title" && !this.reduced && !m.heights ? 1 - ease((this.secs - this.titleAt - 0.7) / 1.5) : 0;
-    v.tall = v.tall + (1.62 - v.tall) * close;
-    v.y = v.y + (1.36 - v.y) * close;
+    v.tall = v.tall + (1.16 - v.tall) * close;
+    v.y = v.y + (1.40 - v.y) * close;
     const frac = m.beat - Math.floor(m.beat);
     const kick = this.reduced ? 0 : Math.exp(-frac * 5) * m.on;
     v.tall *= 1 - 0.007 * kick - (m.gold && !this.reduced ? 0.035 * Math.exp(-frac * 2.5) : 0);
@@ -277,7 +318,7 @@ export class Show {
     pose = exaggerate(pose, m.doing.kind === "idle" ? 1 : st.big);
     const face: FaceName = m.doing.kind === "move" ? (faceOf(m.doing.id, m.p) ?? st.face) : m.scene === "title" ? st.face : m.doing.kind === "idle" ? "smile" : "laugh";
     this.coach.setFace(face);
-    this.coach.setHands(...handsOf(m.doing, m.p));
+    this.coach.setHands(...gripsOf(m.doing, m.p));
     void dt;
     return pose;
   }
@@ -361,6 +402,7 @@ export class Show {
     this.stickers.dispose();
     this.troupe.dispose();
     this.coach.dispose();
+    for (const m of this.kept) m.dispose();
     this.world.dispose();
   }
 }

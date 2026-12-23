@@ -87,7 +87,7 @@ export function Home({
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
       idle(() => live && load && void load().then(() => next(rest), () => next(rest)));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([loadScreens, loadModes, loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, loadModes, loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => loadScreens().then((m) => m.loadMe())]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);

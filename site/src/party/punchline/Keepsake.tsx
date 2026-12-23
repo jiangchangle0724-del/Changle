@@ -11,7 +11,7 @@ import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import type { Poster } from "./poster";
 import type { Who } from "./show/Stage";
-import { joined } from "./show/pieces";
+import { joined, Line } from "./show/pieces";
 
 /**
  * 存海报: the night's best line as a picture to send to the group chat, and the next best ones a tap away.
@@ -129,7 +129,7 @@ export function Keepsake({ v, who }: { v: PunchView; who: Who }) {
                 if (words[at]?.trim()) void make(at);
               }}
             >
-              <span>{zh ? lines[at].prompt.zh : lines[at].prompt.en}</span>
+              <Line as="span" text={zh ? lines[at].prompt.zh : lines[at].prompt.en} />
               <label htmlFor="pn-recall">{zh ? `${who(lines[at].by).name}那句是怎么说的？` : `What did ${who(lines[at].by).name} say?`}</label>
               <textarea
                 id="pn-recall"

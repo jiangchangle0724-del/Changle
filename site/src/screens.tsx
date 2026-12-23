@@ -34,7 +34,12 @@ const LastCardStart = lazy(() => import("./party/lastcard/Start").then((m) => ({
 const DjTestPage = lazy(() => import("./party/dj/TestPage").then((m) => ({ default: m.DjTestPage })));
 const ShowPreview = import.meta.env.DEV ? lazy(() => import("./party/punchline/show/Preview").then((m) => ({ default: m.ShowPreview }))) : null;
 // accounts: profile, someone else's page, chat
-const MePage = lazy(() => import("./account/MePage").then((m) => ({ default: m.MePage })));
+// (asked for ahead by the home page, home/Home.tsx: from here, or it would carry the names of that page's files too)
+export const loadMe = () => import("./account/MePage");
+const MePage = lazy(() => loadMe().then((m) => ({ default: m.MePage })));
+/** The big screen and an online table, which App.tsx draws itself: here for the same reason. */
+export const loadTv = () => import("./tv/TvApp");
+export const loadTable = () => import("./online/OnlineRoom");
 const UserPage = lazy(() => import("./account/UserPage").then((m) => ({ default: m.UserPage })));
 const ChatPage = lazy(() => import("./account/ChatPage").then((m) => ({ default: m.ChatPage })));
 const AdminPage = lazy(() => import("./account/AdminPage").then((m) => ({ default: m.AdminPage })));

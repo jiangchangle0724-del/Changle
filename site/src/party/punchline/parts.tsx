@@ -272,7 +272,7 @@ export function Sent({ asks, drafts, color, onEdit }: { asks: Ask[]; drafts: Rec
     <ul className="pn-sent" style={{ ["--c" as string]: color } as React.CSSProperties}>
       {asks.map((a) => (
         <li key={a.k}>
-          <span>{zh ? a.prompt.zh : a.prompt.en}</span>
+          <Line as="span" text={zh ? a.prompt.zh : a.prompt.en} />
           <button type="button" onClick={() => onEdit(a.k)} aria-label={zh ? `改：${drafts[a.k]?.text ?? ""}` : `Change: ${drafts[a.k]?.text ?? ""}`}>
             <b>{drafts[a.k]?.text}</b>
             <Pencil size={15} strokeWidth={2.6} aria-hidden="true" />
