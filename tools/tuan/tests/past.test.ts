@@ -82,30 +82,30 @@ async function hall(more: Partial<BookingPlan> = {}, demo = false): Promise<stri
 const slot = (later = 0) => Math.ceil((Date.now() + 5 * MIN) / (30 * MIN)) * 30 * MIN + later * 30 * MIN;
 const book = (slug: string, name: string, phone: string, at = slot()) => call<BookingPage>("POST", `/shops/${slug}/bookings`, { key: key(), kind: "pool", at, minutes: 60, people: 2, name, phone });
 const act = (code: string, move: object) => call<BoardMoved>("POST", `/my/bookings/${code}`, move, SESSION.leader);
-const board = async (slug: string, session: string = SESSION.leader) => (await call<BoardPage>("GET", `/my/shops/${slug}/bookings`, undefined, session)).data;
+/** The board of the day a booking is on (late in the evening the next one is often tomorrow's), or today's. */
+const board = async (slug: string, session: string = SESSION.leader, see = "") => (await call<BoardPage>("GET", `/my/shops/${slug}/bookings${see && `?see=${see}`}`, undefined, session)).data;
 const longAgo = (code: string, ms: number) => env.DB.prepare("UPDATE bookings SET at = at - ?2, end_at = end_at - ?2, here_at = here_at - ?2, done_at = done_at - ?2 WHERE code = ?1").bind(code, ms).run();
 
 describe("who has been before", () => {
   it("is on the board beside whoever is still to come: how often they came, when last, and how often they didn't", async () => {
     const slug = await hall();
-    const first = (await book(slug, "王小明", "604-555-0101")).data.booking.code;
+    const { code: first, at: then } = (await book(slug, "王小明", "604-555-0101")).data.booking;
     expect((await board(slug)).past).toEqual({ [first]: { came: 0, last: null, missed: 0 } });
     // they come, and go
     expect(said(await act(first, { do: "here" }))).toBe("ok");
     expect((await board(slug)).past[first]).toEqual({ came: 0, last: null, missed: 0 });
     expect(said(await act(first, { do: "done" }))).toBe("ok");
     const second = (await book(slug, "小明", "(604) 555-0101", slot(4))).data.booking.code;
-    const { past, bookings } = await board(slug);
-    expect(past).toEqual({ [second]: { came: 1, last: bookings.find((one) => one.code === first)!.at, missed: 0 } });
+    expect((await board(slug, SESSION.leader, second)).past).toEqual({ [second]: { came: 1, last: then, missed: 0 } });
     // the next time they book and don't come; somebody else's number has none of it
     expect(said(await act(second, { do: "noshow" }))).toBe("ok");
     const third = (await book(slug, "王小明", "6045550101", slot(8))).data.booking.code;
     const other = (await book(slug, "李阿姨", "604-555-0102", slot(8))).data.booking.code;
-    expect((await board(slug)).past).toMatchObject({ [third]: { came: 1, missed: 1 }, [other]: { came: 0, missed: 0 } });
+    expect((await board(slug, SESSION.leader, third)).past).toMatchObject({ [third]: { came: 1, missed: 1 }, [other]: { came: 0, missed: 0 } });
     // (someone who may work the board and not see customers: how often, and nobody's name)
     const helped = await call<HelpersPage>("POST", `/my/shops/${slug}/helpers`, { do: "add", email: "helper@example.com", rights: ["handle"] }, SESSION.leader);
     expect(said(helped)).toBe("ok");
-    const theirs = await board(slug, SESSION.helper);
+    const theirs = await board(slug, SESSION.helper, third);
     expect(theirs.past[third]).toMatchObject({ came: 1, missed: 1 });
     expect(JSON.stringify(theirs)).not.toMatch(/王小明|6045550101/);
   });
@@ -121,10 +121,11 @@ describe("who has been before", () => {
     await longAgo(came, PAST_MS - 86_400_000);
     const next = await book(slug, "王小明", "604-555-0101", slot(6));
     expect(next.data.booking.status).toBe("new");
-    expect((await board(slug)).past[next.data.booking.code]).toMatchObject({ came: 1, missed: 1 });
+    const on = next.data.booking.code;
+    expect((await board(slug, SESSION.leader, on)).past[on]).toMatchObject({ came: 1, missed: 1 });
     await longAgo(missed, 2 * 86_400_000);
     await longAgo(came, 2 * 86_400_000);
-    expect((await board(slug)).past[next.data.booking.code]).toEqual({ came: 0, last: null, missed: 0 });
+    expect((await board(slug, SESSION.leader, on)).past[on]).toEqual({ came: 0, last: null, missed: 0 });
   });
 
   it("has the shop asked about whoever didn't come, where it wants to be; the rest are booked at once", async () => {

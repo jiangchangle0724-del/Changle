@@ -213,7 +213,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
+  padding: 4px 0 var(--space-4); /* (room at the top for the ring round the chosen one) */
 }
 .crate-grid button {
   position: relative;
