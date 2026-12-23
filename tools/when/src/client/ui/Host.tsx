@@ -2,8 +2,8 @@
 // someone, and running the gathering from another phone. Each opens a sheet of its own.
 import { CalendarX2, ChevronRight, HandHelping, KeyRound, ListChecks, Smartphone, UsersRound } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { addDays, clock, dayLabel, deadlineAt, deadlineDays, deadlineLabel, deadlinePicks, INVITED_MAX, sameName, splitNames, vancouverDay, vancouverMinutes, weekdayLabel, withNames } from "../../engine";
-import type { Day, EventState, Person } from "../../engine";
+import { addDays, clock, dayLabel, deadlineAt, deadlineDays, deadlinePicks, INVITED_MAX, sameName, splitNames, wallAt, weekdayLabel, withNames } from "../../engine";
+import type { Day, EventState, Person, Reader } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { adminCodeOf, api, ApiFail, type Crew } from "../api";
 import { t, type Key } from "../i18n";
@@ -13,7 +13,7 @@ import { field, minutesOf } from "./Times";
 
 const icon = { size: 22, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: EventState; late: boolean; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
+export function ManageSheet({ state, say, late, onAct, onOpen, onClose }: { state: EventState; say: Reader; late: boolean; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
   const lang = useLang();
   const names = state.invited.join(lang === "zh" ? "、" : ", ");
   return (
@@ -34,7 +34,7 @@ export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: Ev
             <CalendarX2 {...icon} />
             <span>
               <b>{t("deadlineTitle")}</b>
-              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: deadlineLabel(state.deadline, lang) }) : deadlineLabel(state.deadline, lang)}</small>
+              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: say.moment(state.deadline) }) : say.moment(state.deadline)}</small>
             </span>
             <ChevronRight {...icon} />
           </button>
@@ -265,17 +265,19 @@ export function SeatsSheet({ seats, answered, onSet, onNames, onClose }: { seats
 }
 
 /** When to answer by: one of the evenings coming up, with one tap; or any day and time up to the last day asked about. */
-export function DeadlineSheet({ state, onSet, onClear, onClose }: { state: EventState; onSet: (at: number) => void; onClear: () => void; onClose: () => void }) {
+export function DeadlineSheet({ state, say, onSet, onClear, onClose }: { state: EventState; say: Reader; onSet: (at: number) => void; onClear: () => void; onClose: () => void }) {
   const lang = useLang();
   const now = Date.now();
-  const today = vancouverDay(now);
-  const picks = deadlinePicks(now, state.days);
-  const days = deadlineDays(today, state.days);
+  const today = say.today(now);
+  // (in a call: the days as they are by the host's own clock)
+  const asked = state.days.map((d) => say.dayOf(d, "eve", 18 * 60));
+  const picks = deadlinePicks(now, asked, say.tz);
+  const days = deadlineDays(today, asked);
   const set = state.deadline !== null && state.deadline > now ? state.deadline : null;
   const [own, setOwn] = useState(picks.length === 0 || (set !== null && picks.every((pick) => pick.at !== set)));
   // the deadline there is, while it's ahead; otherwise the first evening offered
-  const [[day, minutes], setPick] = useState<[Day, number]>(() => (set !== null ? [vancouverDay(set), vancouverMinutes(set)] : [picks[0]?.day ?? days[days.length - 1], picks[0]?.minutes ?? 20 * 60]));
-  const at = deadlineAt(day, minutes);
+  const [[day, minutes], setPick] = useState<[Day, number]>(() => (set !== null ? [wallAt(say.tz, set).day, wallAt(say.tz, set).minutes] : [picks[0]?.day ?? days[days.length - 1], picks[0]?.minutes ?? 20 * 60]));
+  const at = deadlineAt(day, minutes, say.tz);
   const past = at <= now;
   const typed = (event: Event) => {
     const next = minutesOf((event.currentTarget as HTMLInputElement).value);

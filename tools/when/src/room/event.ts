@@ -6,6 +6,7 @@
 // room never keeps a key, only its SHA-256 fingerprint. A row can be changed only with the key it
 // was made with. The phone that made the gathering is its host; another phone becomes one by
 // giving the 6-digit admin code.
+import { awakeHours, cleanPlaces } from "../engine/call";
 import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
 import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
@@ -98,14 +99,16 @@ export class EventRoom {
     return this.meta?.title ?? null;
   }
 
-  /** Make the gathering. `today` is the Vancouver day at `now`. */
-  create(input: { code: string; title: unknown; days: unknown; grain: unknown; hostHash: string; adminHash: string; adminSalt: string; now: number; today: Day }): Ok | Fail {
+  /** Make the gathering. `today` is the Vancouver day at `now`; `places`: a call between these (engine/call.ts). */
+  create(input: { code: string; title: unknown; days: unknown; grain: unknown; places?: unknown; hostHash: string; adminHash: string; adminSalt: string; now: number; today: Day }): Ok | Fail {
     if (this.meta) return fail("exists");
     const title = cleanText(input.title, TITLE_MAX);
     const days = cleanDays(input.days, input.today);
     // "half" is still taken from a page opened before the periods came in (2026-11-14)
     const grain: Grain | null = input.grain === "periods" || input.grain === "day" || input.grain === "half" ? input.grain : null;
     if (!title || !days || !grain) return fail("bad");
+    // the hours when everyone in those places is awake are worked out once, here, so every phone asks about the same ones
+    const places = grain === "periods" ? cleanPlaces(input.places) : [];
     this.meta = {
       code: input.code,
       title,
@@ -117,6 +120,7 @@ export class EventRoom {
       invited: [],
       minPeople: 1,
       settled: null,
+      ...(places.length > 0 ? { places, hours: awakeHours(places, days) } : {}),
       v: 1,
       hosts: [input.hostHash],
       admin: { hash: input.adminHash, salt: input.adminSalt, fails: 0, lockedUntil: 0 },
@@ -173,8 +177,8 @@ export class EventRoom {
     if (!meta) return fail("gone");
     const name = cleanText(input.name, NAME_MAX);
     if (!name) return fail("name");
-    const answers = cleanAnswers(input.answers, new Set(slotsOf(meta.days, meta.grain)));
-    const times = cleanTimes(input.times, answers, meta.grain);
+    const answers = cleanAnswers(input.answers, new Set(slotsOf(meta.days, meta.grain, meta.hours)));
+    const times = cleanTimes(input.times, answers, meta.grain, meta.hours);
     const mine = this.rowOf(input.keyHash);
     if (typeof input.id === "string" && this.rows.has(input.id) && input.id !== mine) return fail("forbidden");
     let row = mine ? this.rows.get(mine)! : null;
@@ -207,10 +211,10 @@ export class EventRoom {
     let made: string | undefined;
     switch (action?.do) {
       case "settle": {
-        const at = slotsOf(meta.days, meta.grain).indexOf(action.slot);
+        const at = slotsOf(meta.days, meta.grain, meta.hours).indexOf(action.slot);
         if (at < 0) return fail("bad");
         const { day, part } = parseSlot(action.slot)!;
-        const range = partRange(meta.grain, part);
+        const range = partRange(meta.grain, part, meta.hours);
         if (!range || (action.from === undefined && action.to === undefined)) {
           meta.settled = { day, part, at: now };
           this.stopAsking();
@@ -232,7 +236,7 @@ export class EventRoom {
         this.stopAsking();
         break;
       case "starts": {
-        const times = cleanStarts(action.times, startWindow(meta.grain, meta.settled));
+        const times = cleanStarts(action.times, startWindow(meta.grain, meta.settled, meta.hours));
         if (!times) return fail("bad");
         meta.starts = times;
         // a vote for a time still asked about stands
@@ -240,7 +244,7 @@ export class EventRoom {
         break;
       }
       case "start": {
-        if (!meta.settled || !startFits(action.at, startWindow(meta.grain, meta.settled))) return fail("bad");
+        if (!meta.settled || !startFits(action.at, startWindow(meta.grain, meta.settled, meta.hours))) return fail("bad");
         // within a time set to the minute it moves the start; on a whole period it says when it starts
         meta.settled = { ...meta.settled, from: action.at };
         this.stopAsking();
@@ -291,8 +295,8 @@ export class EventRoom {
         // a row no phone holds the key to: only a host changes it, and a host changes no other row
         const name = cleanText(action.name, NAME_MAX);
         if (!name) return fail("name");
-        const answers = cleanAnswers(action.answers, new Set(slotsOf(meta.days, meta.grain)));
-        const times = cleanTimes(action.times, answers, meta.grain);
+        const answers = cleanAnswers(action.answers, new Set(slotsOf(meta.days, meta.grain, meta.hours)));
+        const times = cleanTimes(action.times, answers, meta.grain, meta.hours);
         let row: Row;
         if (action.id === undefined) {
           if (this.rows.size >= MAX_PEOPLE) return fail("full");

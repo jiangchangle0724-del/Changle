@@ -24,7 +24,7 @@ concurrency:
 jobs:
   patrol:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: site
@@ -36,7 +36,10 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps chromium
+      # (Safari's engine wants a good many of Ubuntu's packages, and some nights its servers take longer than a quarter
+      # of an hour, as on 2026-12-23: then that day's round is in Android's browser alone, and the log says so)
+      - run: timeout 12m npx playwright install --with-deps webkit || true
       - name: Walk the live site, and open, update or close the issue
         run: node scripts/patrol.mjs --issue
         env:

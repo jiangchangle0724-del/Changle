@@ -16,7 +16,7 @@ import { Clauses } from "./wish/Clauses";
 import { Jar, type JarHandle } from "./wish/Jar";
 import type { JarStar } from "./wish/jar/stage";
 import { wishSfx } from "./wish/notes";
-import { claimWishes, fetchWishes, flyStar, seenNews, sendVote, shareWish, sorry, takeOut, tellMe } from "./wish/send";
+import { came, claimWishes, fetchWishes, flyStar, seenNews, sendVote, shareWish, sorry, takeOut, tellMe } from "./wish/send";
 import { Slip, WantButton } from "./wish/Slip";
 import { fill, goTo, paper, said, title, W, whose } from "./wish/words";
 import "../styles/wish.css";
@@ -246,6 +246,7 @@ function Wishes({ first }: { first?: number }) {
     if (!first || !wishes || arrived.current) return;
     arrived.current = true;
     const w = wishes.find((x) => x.id === first && !x.hidden);
+    if (w && !w.mine) came();
     if (!w) {
       toast(W.notHere[lang]);
       readdress("/wish");

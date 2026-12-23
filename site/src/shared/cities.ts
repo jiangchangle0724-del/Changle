@@ -1,6 +1,8 @@
 /**
  * The world clock's cities: where they are, and what they're called. The rooms server asks for their
  * weather by the same table (worker/sky.ts), so it lives here, among what both of them build from.
+ * 约时间 is built on its own and keeps a copy of the names and zones, for the votes that start from the
+ * clock (tools/when/src/engine/cities.ts): a city added here goes in there too, and its tests say so.
  */
 
 /**

@@ -1,9 +1,10 @@
 // A time within one period, to the minute (Steve, 2026-11-14): a line for the period with a handle
 // at each end to drag, and the two times to type. Used for my own answer to a slot, and by a host
-// for the time that was set.
+// for the time that was set. What is kept is Vancouver's minutes; a call between places shows and
+// takes them by the reader's own clock (`lead`: what to add to have that).
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
-import { clock, clock24, hourLabel, MIN_SPAN, spanLabel, type Span } from "../../engine";
+import { clock24, hourLabel, MIN_SPAN, type Day, type Reader, type Span } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
@@ -32,17 +33,24 @@ export function moveEnd(span: Span, range: Span, end: number, push: boolean): Sp
   return push ? [Math.max(range[0], to - MIN_SPAN), to] : [span[0], span[0] + MIN_SPAN];
 }
 
-/** The hours marked under the line: every hour, or every other one in a long period. */
-const ticks = (range: Span): number[] => {
+/** Minutes on the clock face: past midnight they start again. */
+const wrap = (minutes: number): number => ((minutes % 1440) + 1440) % 1440;
+
+/** The hours marked under the line: every hour of the reader's clock, or every other one in a long period. */
+const ticks = (range: Span, lead: number): number[] => {
   const hours = (range[1] - range[0]) / 60;
   const step = hours > 5 ? 2 : 1;
   const out: number[] = [];
-  for (let h = Math.ceil(range[0] / 60); h * 60 <= range[1] + 1; h += step) out.push(Math.min(h * 60, range[1]));
+  for (let h = Math.ceil((range[0] + lead) / 60); h * 60 - lead <= range[1] + 1; h += step) out.push(Math.min(h * 60 - lead, range[1]));
   return out;
 };
 
-export function Timeline({ range, span, onSpan, disabled }: { range: Span; span: Span; onSpan: (span: Span) => void; disabled?: boolean }) {
+/** `say` and `day`: how this day's times are said to whoever holds the phone. */
+type Line = { say: Reader; day: Day; range: Span; span: Span; onSpan: (span: Span) => void; disabled?: boolean };
+
+export function Timeline({ say, day, range, span, onSpan, disabled }: Line) {
   const lang = useLang();
+  const lead = say.lead(day, range[0]);
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef<"from" | "to" | null>(null);
   // the latest, for the pointer moves between renders
@@ -97,7 +105,7 @@ export function Timeline({ range, span, onSpan, disabled }: { range: Span; span:
         aria-valuemin={end === "from" ? range[0] : span[0] + MIN_SPAN}
         aria-valuemax={end === "from" ? span[1] - MIN_SPAN : range[1]}
         aria-valuenow={value}
-        aria-valuetext={clock(value, lang)}
+        aria-valuetext={say.clock(day, value)}
         aria-disabled={disabled || undefined}
         style={{ "--at": at(value) }}
         onKeyDown={key(end)}
@@ -114,9 +122,9 @@ export function Timeline({ range, span, onSpan, disabled }: { range: Span; span:
         {handle("to")}
       </div>
       <div class="timeline-ticks" aria-hidden="true">
-        {ticks(range).map((minutes) => (
+        {ticks(range, lead).map((minutes) => (
           <span key={minutes} style={{ "--at": at(minutes) }}>
-            {hourLabel(Math.round(minutes / 60), lang)}
+            {hourLabel(Math.round(((minutes + lead) % 1440 || 1440) / 60), lang)}
           </span>
         ))}
       </div>
@@ -125,25 +133,31 @@ export function Timeline({ range, span, onSpan, disabled }: { range: Span; span:
 }
 
 /** The two times, to type: "从 19:30 到 22:00". */
-export function TimeFields({ range, span, onSpan, disabled }: { range: Span; span: Span; onSpan: (span: Span) => void; disabled?: boolean }) {
+export function TimeFields({ say, day, range, span, onSpan, disabled }: Line) {
   useLang();
+  const lead = say.lead(day, range[0]);
+  const here = (minutes: number) => field(wrap(minutes + lead));
+  // (over midnight there, a field can't be told where it starts and ends)
+  const bounds = (from: number, to: number) => (wrap(from + lead) <= wrap(to + lead) ? { min: here(from), max: here(to) } : {});
   const typed = (end: "from" | "to") => (event: Event) => {
-    const minutes = minutesOf((event.currentTarget as HTMLInputElement).value);
-    if (minutes === null) return;
+    const there = minutesOf((event.currentTarget as HTMLInputElement).value);
+    if (there === null) return;
+    // the time of this day that the clock here reads that at, the one nearest the period
+    const minutes = lead === 0 ? there : wrap(there - lead - range[0] + 720) + range[0] - 720;
     onSpan(end === "from" ? moveStart(span, range, minutes, true) : moveEnd(span, range, minutes, true));
   };
   return (
     <div class="time-fields">
       <label class="field">
         <span class="field-label">{t("timeFrom")}</span>
-        <input type="time" step={60} min={field(range[0])} max={field(range[1] - MIN_SPAN)} value={field(span[0])} disabled={disabled} onChange={typed("from")} />
+        <input type="time" step={60} {...bounds(range[0], range[1] - MIN_SPAN)} value={here(span[0])} disabled={disabled} onChange={typed("from")} />
       </label>
       <span class="time-dash" aria-hidden="true">
         –
       </span>
       <label class="field">
         <span class="field-label">{t("timeTo")}</span>
-        <input type="time" step={60} min={field(range[0] + MIN_SPAN)} max={field(range[1])} value={field(span[1])} disabled={disabled} onChange={typed("to")} />
+        <input type="time" step={60} {...bounds(range[0] + MIN_SPAN, range[1])} value={here(span[1])} disabled={disabled} onChange={typed("to")} />
       </label>
     </div>
   );
@@ -153,6 +167,8 @@ export function TimeFields({ range, span, onSpan, disabled }: { range: Span; spa
 export function TimeSheet({
   title,
   hint,
+  say,
+  day,
   range,
   span,
   onSpan,
@@ -164,26 +180,22 @@ export function TimeSheet({
 }: {
   title: string;
   hint?: string;
-  range: Span;
-  span: Span;
-  onSpan: (span: Span) => void;
-  disabled?: boolean;
   top?: ComponentChildren;
   bottom?: ComponentChildren;
   footer: ComponentChildren;
   onClose: () => void;
-}) {
-  const lang = useLang();
+} & Line) {
+  useLang();
   const whole = span[0] === range[0] && span[1] === range[1];
   return (
     <Sheet title={title} onClose={onClose} footer={footer}>
       {top}
-      <p class="hint">{hint ?? t("timeHint", { range: spanLabel(range, lang) })}</p>
-      <TimeFields range={range} span={span} onSpan={onSpan} disabled={disabled} />
-      <Timeline range={range} span={span} onSpan={onSpan} disabled={disabled} />
+      <p class="hint">{hint ?? t("timeHint", { range: say.span(day, range) })}</p>
+      <TimeFields say={say} day={day} range={range} span={span} onSpan={onSpan} disabled={disabled} />
+      <Timeline say={say} day={day} range={range} span={span} onSpan={onSpan} disabled={disabled} />
       <div class="row-between time-foot">
         <output class="time-now" aria-live="polite">
-          {disabled ? "" : spanLabel(span, lang)}
+          {disabled ? "" : say.span(day, span)}
         </output>
         {!whole && !disabled && (
           <button type="button" class="link-btn" onClick={() => onSpan(range)}>

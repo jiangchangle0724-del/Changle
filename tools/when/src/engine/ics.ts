@@ -16,6 +16,8 @@ export type CalendarEntry = {
   /** The minutes of the day it runs, when the time was set to the minute (a gathering asked by the period); `from` alone: it starts then. */
   from?: number;
   to?: number;
+  /** In a call between places (call.ts): the hours its period was asked about. */
+  hours?: number[];
 };
 
 const address = (entry: CalendarEntry): string => `https://changle.ca/when/${entry.code}`;
@@ -29,6 +31,11 @@ function range(entry: CalendarEntry): { start: string; end: string; allDay: bool
   }
   if (entry.from !== undefined && entry.to !== undefined) {
     return { start: utc(instant(entry.day, 0, entry.from)), end: utc(instant(entry.day, 0, entry.to)), allDay: false };
+  }
+  // a call: the hours it was asked about, or an hour from when it starts
+  if (entry.hours) {
+    const [from, to] = entry.from !== undefined ? [entry.from, entry.from + 60] : entry.hours;
+    return { start: utc(instant(entry.day, 0, from)), end: utc(instant(entry.day, 0, to)), allDay: false };
   }
   const hours = PART_HOURS[entry.part];
   // starting at a set time (几点开始): until the period's usual end, and two hours at least

@@ -1,8 +1,8 @@
 // The sheets about answers: who can make one time, how a sentence reads as times, what another
 // gathering can lend, and the card that follows the mouse on a computer.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { applyReading, atTime, dateLabel, heardLine, partLabel, readSentence, reason, slotLabel, spanLabel, weekdayLabel } from "../../engine";
-import type { Answer, Answers, EventState, Lang, Person, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
+import { applyReading, atTime, dateLabel, heardLine, parseSlot, readSentence, reason, weekdayLabel } from "../../engine";
+import type { Answer, Answers, Person, Reader, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
 import { api, ApiFail, forget, type Recent } from "../api";
 import { t } from "../i18n";
 import { initialOf } from "../people";
@@ -10,12 +10,12 @@ import { IconCheck, IconClose, IconStar, IconWave, Keep, Sheet, useLang } from "
 import { Face } from "./Faces";
 import { RoundTable } from "./Table";
 import { TimeSheet } from "./Times";
-import { dateAndHours, shortWhen, type View } from "./view";
+import type { View } from "./view";
 import { WeatherLine } from "./Weather";
 
 /** People as chips, each with the part of the time they gave when it isn't all of it. */
 function Names({ ids, view, slot }: { ids: readonly string[]; view: View; slot: SlotKey }) {
-  const lang = useLang();
+  useLang();
   return (
     <ul class="names">
       {ids.map((id) => {
@@ -27,7 +27,7 @@ function Names({ ids, view, slot }: { ids: readonly string[]; view: View; slot: 
               <Face name={p.name || t("youShort")} tone={view.tones.get(id) ?? 0} size={28} />
               {p.name || t("youShort")}
               {p.must && <IconStar />}
-              {given && <small class="nowrap">{spanLabel([given[0], given[1]], lang)}</small>}
+              {given && <small class="nowrap">{view.say.span(parseSlot(slot)!.day, [given[0], given[1]])}</small>}
             </li>
           )
         );
@@ -56,14 +56,16 @@ export function AnswerSeg({ answer, label, onAnswer }: { answer: Answer | undefi
  */
 export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; mine?: { answer: Answer | undefined; onAnswer: (answer: Answer | undefined) => void }; onPick: () => void; onClose: () => void }) {
   const lang = useLang();
+  const { say } = view;
   const x = view.tallyOf(slot);
   const settled = slot === view.settledSlot;
   const guests = view.guestsAt(x);
-  const label = `${slotLabel(x.day, x.part, lang)}: ${reason(x, view.people, lang)}`;
+  const label = `${say.full(x.day, x.part)}: ${reason(x, view.people, lang)}`;
+  const elsewhere = say.call ? say.elsewhere(x.day, x.part) : [];
   return (
     <Sheet
-      title={shortWhen(x.day, x.part, lang)}
-      sub={dateAndHours(view, x.day, x.part, lang)}
+      title={say.short(x.day, x.part)}
+      sub={say.under(x.day, x.part)}
       onClose={onClose}
       footer={
         host && !settled && !view.over(x.day, x.part) && x.yes.length + x.maybe.length > 0 ? (
@@ -74,6 +76,7 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
       }
     >
       <WeatherLine as="p" weather={weather} />
+      {elsewhere.length > 0 && <PlaceTimes at={elsewhere} />}
       {x.out && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
       <RoundTable class="table-small" guests={guests} mine={view.mine} exact={view.known} activity={view.activity} label={label} />
       {mine && (
@@ -84,7 +87,7 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
       )}
       {x.meet && (
         <p class="slot-meet">
-          <Keep text={t("timeMeet", { span: spanLabel([x.meet.from, x.meet.to], lang) })} />
+          <Keep text={t("timeMeet", { span: say.span(x.day, [x.meet.from, x.meet.to]) })} />
           <small>{reason(x, view.people, lang)}</small>
         </p>
       )}
@@ -126,31 +129,48 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
   );
 }
 
+/** When it is in a call's other places, one to a line. */
+export function PlaceTimes({ at }: { at: readonly { name: string; when: string }[] }) {
+  return (
+    <ul class="places">
+      {at.map(({ name, when }) => (
+        <li key={name}>
+          <b>{name}</b>
+          <span>{when}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A host adjusts the time that was set, to the minute, seeing who is free for all of it. */
-export function SetTimeSheet({ tl, state, people, range, onSet, onClose }: { tl: Tally; state: EventState; people: readonly Person[]; range: Span; onSet: (span: Span) => void; onClose: () => void }) {
+export function SetTimeSheet({ tl, view, range, onSet, onClose }: { tl: Tally; view: View; range: Span; onSet: (span: Span) => void; onClose: () => void }) {
   const lang = useLang();
+  const { state, people, say } = view;
   const settled = state.settled!;
   const [span, setSpan] = useState<Span>([settled.from ?? range[0], settled.to ?? range[1]]);
   return (
     <TimeSheet
       title={t("setTime")}
-      hint={t("setTimeHint", { range: spanLabel(range, lang) })}
+      hint={t("setTimeHint", { range: say.span(settled.day, range) })}
+      say={say}
+      day={settled.day}
       range={range}
       span={span}
       onSpan={setSpan}
       top={
         <>
-          <p class="set-time-day">{slotLabel(settled.day, settled.part, lang)}</p>
+          <p class="set-time-day">{say.full(settled.day, settled.part)}</p>
           {tl.meet && (
             <p class="hint">
-              <Keep text={t("timeMeet", { span: spanLabel([tl.meet.from, tl.meet.to], lang) })} />
+              <Keep text={t("timeMeet", { span: say.span(settled.day, [tl.meet.from, tl.meet.to]) })} />
             </p>
           )}
         </>
       }
       bottom={
         <p class="hint" aria-live="polite">
-          {t("setTimeCount", { why: reason(atTime(tl, people, state.grain, span[0], span[1]), people, lang) })}
+          {t("setTimeCount", { why: reason(atTime(tl, people, state.grain, span[0], span[1], state.hours), people, lang) })}
         </p>
       }
       footer={
@@ -169,14 +189,16 @@ export function SetTimeSheet({ tl, state, people, range, onSet, onClose }: { tl:
  * tooltip). It takes no pointer and no screen reader: the cell's own label says the same, and a tap
  * opens the full list. Below the cell, or above it near the bottom of the window.
  */
-export function HoverCard({ at, tally, people, lang }: { at: { x: number; top: number; bottom: number }; tally: Tally | undefined; people: readonly Person[]; lang: Lang }) {
+export function HoverCard({ at, tally, people, say }: { at: { x: number; top: number; bottom: number }; tally: Tally | undefined; people: readonly Person[]; say: Reader }) {
   if (!tally) return null;
+  const { lang } = say;
+  const day = say.dayOf(tally.day, tally.part);
   const above = at.bottom > innerHeight * 0.66;
   const x = Math.min(Math.max(at.x, 140), innerWidth - 140);
   return (
     <div class="hover-card" aria-hidden="true" data-above={above ? "" : undefined} style={above ? { left: `${x}px`, bottom: `${innerHeight - at.top + 8}px` } : { left: `${x}px`, top: `${at.bottom + 8}px` }}>
       <b>
-        {weekdayLabel(tally.day, lang)} {tally.part === "day" ? "" : partLabel(tally.part, lang)} <small>{dateLabel(tally.day, lang)}</small>
+        {weekdayLabel(day, lang)} {tally.part === "day" ? "" : say.call ? say.hoursOf(tally.day, tally.part) : say.period(tally.day, tally.part)} <small>{dateLabel(day, lang)}</small>
       </b>
       <span>{reason(tally, people, lang)}</span>
       {people.length > 0 && (

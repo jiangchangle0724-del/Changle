@@ -4,9 +4,9 @@
 // screen the first two stand side by side, and the table changes as you paint. What the server
 // knows and what's still to be saved is in ../gathering.ts; every sheet opens from here.
 import type { RefObject } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, billText, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
@@ -18,6 +18,7 @@ import { TABLE_R, VIEW } from "../seats";
 import { passed, track } from "../track";
 import { canLeave, saidOf, useBill } from "./Bill";
 import { AnswerSeg, CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
+import { ClockSheet } from "./Clock";
 import { still, Toast, TopBar, useLang, useMedia } from "./common";
 import { AllTimes, Everyone } from "./Everyone";
 import { Fill } from "./Fill";
@@ -43,7 +44,7 @@ type Open =
   | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" | "bill" }
   | { kind: "qr"; link: string }
-  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
+  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" | "clock" }
   | null;
 
 /** 坐满就自动定: whoever was the last one in is seen sitting down before the time sets itself. */
@@ -130,7 +131,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     first: (state, mine) => {
       // someone coming back to look, a time already set, or days that have all gone by: the table first
       const now = Date.now();
-      if (state.settled || mine || slotsOf(state.days, state.grain).every((slot) => (({ day, part }) => slotOver(day, part, state.grain, now))(parseSlot(slot)!))) setStage("all");
+      if (state.settled || mine || slotsOf(state.days, state.grain, state.hours).every((slot) => (({ day, part }) => slotOver(day, part, state.grain, now, state.hours))(parseSlot(slot)!))) setStage("all");
     },
     // whichever way it was saved: a name given now, or known from before
     joined: () => {
@@ -147,8 +148,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     moveAsk: (ask) => setOpen({ kind: "moveAsk", ...ask }),
   });
   const { state } = g;
-  const forecast = useForecast(state?.days);
-  const view = state ? viewOf(g, forecast, lang, Date.now()) : null;
+  // whose clock a call between places is read by: this phone's own, or another place's once someone has asked for that
+  const [clockAt, setClockAt] = useState<string | null>(null);
+  const own = useMemo(() => (state?.places ? readerZone(state.places, state.days) : VANCOUVER), [state?.places?.join(), state?.days.join()]);
+  const zone = clockAt ?? own;
+  // (nobody goes out for a call)
+  const forecast = useForecast(state?.places ? undefined : state?.days);
+  const view = state ? viewOf(g, forecast, lang, Date.now(), zone) : null;
   const bill = useBill(code, g, view);
   /** the ticket counts me among those who are coming */
   const coming = !!g.me && !!view?.coming.some((p) => p.id === g.me!.id);
@@ -161,10 +167,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   }, [splitting, coming]);
   // the rows this phone fills in itself: a new one can come in over the live line before the answer
   // that says it's mine, and is known by its name until then
-  const own = [g.me?.id, g.proxy?.id, ...(g.me || !g.name.trim() ? [] : (state?.people ?? []).filter((p) => sameName(p.name, g.name)).map((p) => p.id))];
-  const pings = usePings(state, own);
+  const rows = [g.me?.id, g.proxy?.id, ...(g.me || !g.name.trim() ? [] : (state?.people ?? []).filter((p) => sameName(p.name, g.name)).map((p) => p.id))];
+  const pings = usePings(state, rows);
   // one of the others has just filled in: the table's line says so for a moment
-  const done = useFinished(state?.people, own);
+  const done = useFinished(state?.people, rows);
   /** which of the best three the table shows */
   const [at, setAt] = useState(0);
   /** whose times the grid counts; nobody picked: everyone's */
@@ -203,7 +209,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   }, [state === undefined]);
   // what this phone has seen of it: the first page says what's new since
   useEffect(() => {
-    if (state) looked(code, state.people.length, state.settled?.day);
+    if (state) looked(code, state.people.length, setDay(state));
   }, [state?.people.length, state?.settled?.day]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
@@ -235,7 +241,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (last) track("set");
     if (stage === "fill" && !wide && !last) {
       setTicket(true);
-      return say("liveSet", { when: whenLabel(day, part, lang, from, to) }, { label: t("liveSee"), run: () => (setToast(null), go("all")) }, 8000);
+      return say("liveSet", { when: readerOf(state, zone, lang).full(day, part, from, to) }, { label: t("liveSee"), run: () => (setToast(null), go("all")) }, 8000);
     }
     let on = true;
     const seen = last || (state.auto && !busy) ? SEEN_MS : 0;
@@ -351,7 +357,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const { people } = view;
   const late = state.deadline !== null && Date.now() >= state.deadline;
   /** The deadline as the group messages say it, while it is still ahead. */
-  const answerBy = (inLang: Lang) => (state.deadline !== null && !late ? deadlineLabel(state.deadline, inLang) : undefined);
+  const answerBy = (inLang: Lang) => (state.deadline === null || late ? undefined : state.places ? callDeadline(state.places, state.deadline, inLang) : deadlineLabel(state.deadline, inLang));
+  /** a call between places, for the words that are passed on: they say the time in every one of them */
+  const call = state.places ? state : undefined;
   // other gatherings this phone has opened, asked the same way, with days in common: what it filled in there can come over
   const others = recents().filter((r) => r.code !== code && r.grain === state.grain && !!r.days?.some((day) => state.days.includes(day)));
   const toneNext = state.people.length;
@@ -374,7 +382,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const offerAuto = (what: Said, label: Key, then: Said) => say(...what, { label: t(label), run: () => void g.act({ do: "edit", auto: true }).then((ok) => (ok ? say(...then) : setToast(null))) }, 8000);
   const answersBy = async (at: number) => {
     setOpen(null);
-    const when = deadlineSoon(at, Date.now(), lang);
+    const when = view.say.soon(at, Date.now());
     if (!(await g.act({ do: "edit", deadline: at }))) return;
     if (state.settled || view.ready) return say("deadlineSet", { when });
     if (state.auto) return say("deadlineSets", { when });
@@ -531,6 +539,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       onSay={() => setOpen({ kind: "say" })}
       onCopy={() => setOpen({ kind: "copy" })}
       onTime={(slot) => setOpen({ kind: "time", slot })}
+      onClock={() => setOpen({ kind: "clock" })}
     />
   );
   const rest = (
@@ -602,7 +611,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const settledTally = view.settledTally;
   const settledWeather = state.settled && view.weatherOf(state.settled.day, state.settled.part, state.settled.from, state.settled.to);
   const pictureOf = () => (state.settled && settledTally ? resultPicture(state, settledTally, view, link, lang, settledWeather) : invitePicture(state, view, link, lang));
-  const window = startWindow(state.grain, state.settled);
+  const window = startWindow(state.grain, state.settled, state.hours);
   // the title is up in the bar on everyone's screen, and on mine where there's little height
   const inBar = !wide && !showTicket && (stage === "fill" || g.proxy ? tight : true);
   const tally = (slot: SlotKey) => view.tallyOf(slot);
@@ -625,12 +634,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {open?.kind === "time" && view.rangeOf(open.slot) && (
         <TimeSheet
-          title={slotLabel(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part, lang)}
+          title={view.say.full(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part)}
+          say={view.say}
+          day={parseSlot(open.slot)!.day}
           range={view.rangeOf(open.slot)!}
           span={mySpan(open.slot, view.rangeOf(open.slot)!)}
           onSpan={(span) => spanSlot(open.slot, span)}
           disabled={g.mine[open.slot] === undefined}
-          top={<AnswerSeg answer={g.mine[open.slot]} label={slotLabel(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part, lang)} onAnswer={(answer) => answerSlot(open.slot, answer)} />}
+          top={<AnswerSeg answer={g.mine[open.slot]} label={view.say.full(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part)} onAnswer={(answer) => answerSlot(open.slot, answer)} />}
           bottom={
             g.mine[open.slot] !== undefined &&
             Object.keys(g.mine).some((key) => key !== open.slot && parseSlot(key)?.part === parseSlot(open.slot)!.part) && (
@@ -650,8 +661,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       {open?.kind === "setTime" && state.settled && view.settledSlot && view.rangeOf(view.settledSlot) && (
         <SetTimeSheet
           tl={tally(view.settledSlot)}
-          state={state}
-          people={people}
+          view={view}
           range={view.rangeOf(view.settledSlot)!}
           onSet={(span) => change({ do: "settle", slot: view.settledSlot!, from: span[0], to: span[1] })}
           onClose={() => setOpen(null)}
@@ -668,7 +678,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       {open?.kind === "copy" && (
         <CopySheet
           others={others}
-          slots={slotsOf(state.days, state.grain).filter((slot) => !view.over(parseSlot(slot)!.day, parseSlot(slot)!.part))}
+          slots={slotsOf(state.days, state.grain, state.hours).filter((slot) => !view.over(parseSlot(slot)!.day, parseSlot(slot)!.part))}
           onCopy={(from) => {
             const times = { ...g.myTimes };
             for (const slot of Object.keys(from.answers)) {
@@ -686,18 +696,19 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           lead={open.what === "made" ? t("madeLine") : undefined}
           name={state.title}
           link={sending(open.what)}
-          whole={open.what === "roll" || open.what === "bill"}
+          // (of a call's result the words are the point: they have the time in every place)
+          whole={open.what === "roll" || open.what === "bill" || (open.what === "result" && !!call)}
           write={(tone, inLang, pick) => {
             const url = passed(sending(open.what), "friend");
             if (open.what === "roll") {
               // what I've tapped without a name yet isn't anyone's answer: the best time that counts it isn't the group's
               const best = view.answered === people.length ? (view.top[0] ?? null) : null;
-              return rollText({ title: state.title, url, people: view.named, left: { names: view.waiting, n: view.left }, best, ask: !view.allIn ? "rest" : g.host ? null : "host", auto: state.auto, deadline: answerBy(inLang) }, tone, inLang, pick);
+              return rollText({ title: state.title, url, people: view.named, left: { names: view.waiting, n: view.left }, best, ask: !view.allIn ? "rest" : g.host ? null : "host", auto: state.auto, deadline: answerBy(inLang), call }, tone, inLang, pick);
             }
             if (open.what === "bill" && bill.slip?.sum) return billText({ title: state.title, url, ...saidOf(bill.slip, inLang) }, tone, inLang, pick);
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left }), tone, inLang, pick);
-            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
+            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left, call }), tone, inLang, pick);
+            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto, call }, tone, inLang, pick);
           }}
           // (its picture says when, and who's coming: that is over)
           onPicture={open.what === "bill" ? undefined : () => setOpen({ kind: "picture" })}
@@ -712,8 +723,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           alt={
             state.settled && settledTally
               ? settledWeather
-                ? t("picAltResultWx", { title: state.title, when: whenLabel(state.settled.day, state.settled.part, lang, state.settled.from, state.settled.to), who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
-                : t("picAltResult", { title: state.title, when: whenLabel(state.settled.day, state.settled.part, lang, state.settled.from, state.settled.to), who: reason(settledTally, people, lang) })
+                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
+                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang) })
               : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) })
           }
           file={`when-${state.code}-${state.settled ? "result" : "invite"}.jpg`}
@@ -721,7 +732,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         />
       )}
       {open?.kind === "qr" && <QrSheet link={open.link} activity={view.activity} onClose={() => setOpen(null)} />}
-      {open?.kind === "manage" && <ManageSheet state={state} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
+      {open?.kind === "manage" && <ManageSheet state={state} say={view.say} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
       {open?.kind === "admin" && <AdminSheet code={code} onClose={() => setOpen(null)} />}
       {open?.kind === "person" && state.people.some((p) => p.id === open.id) && (
         <PersonSheet
@@ -738,10 +749,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => void whoComes({ invited: list })} onSeats={() => setOpen({ kind: "seats" })} onClose={() => setOpen(null)} />}
       {open?.kind === "seats" && <SeatsSheet seats={state.seats} answered={view.answered} onSet={(n) => void whoComes({ seats: n })} onNames={() => setOpen({ kind: "invited" })} onClose={() => setOpen(null)} />}
       {open?.kind === "deadline" && (
-        <DeadlineSheet state={state} onSet={(at) => void answersBy(at)} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
+        <DeadlineSheet state={state} say={view.say} onSet={(at) => void answersBy(at)} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
       )}
       {open?.kind === "starts" && window && (
         <StartSheet
+          time={(minutes) => view.say.clock(state.settled!.day, minutes)}
           window={window}
           asked={state.starts}
           onSend={(times) => change({ do: "starts", times }, () => say("startAsked", undefined, { label: t("afterTell"), run: () => (setToast(null), setOpen({ kind: "share", what: "result" })) }, 8000))}
@@ -749,6 +761,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === "clock" && <ClockSheet state={state} own={own} at={zone} onPick={(tz) => (setClockAt(tz), setOpen(null))} onClose={() => setOpen(null)} />}
       <Toast text={toast?.text ?? null} action={toast?.go} low={showTicket && !wide && (coming || view.over(state.settled!.day, state.settled!.part))} />
     </div>
   );
