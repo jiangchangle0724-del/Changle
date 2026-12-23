@@ -132,7 +132,7 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8a6b",
     category: "online",
-    minutes: 45,
+    minutes: 40,
     ready: true,
     newUntil: "2026-12-01",
     // (its own page has its own people, computer teams among them: nobody to seat here first)
@@ -196,7 +196,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
+    solo: { min: 0, hint: t("举到额头上，大家给提示", "Phone to forehead, the room gives clues") },
   },
   {
     id: "limbo",
@@ -412,7 +412,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "dance-along",
     name: t("一起跳", "Dance Along"),
-    blurb: t("跟着电视一起跳，手机听拍子", "Dance with the TV. Your phone keeps the beat."),
+    blurb: t("跟着老师一起跳，一台手机就行", "Dance with the coach. One phone will do."),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#8f7bff",

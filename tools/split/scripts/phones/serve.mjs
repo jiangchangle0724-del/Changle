@@ -1,4 +1,4 @@
-// The built site and 两清's server behind one address, for Safari on a Mac's simulated iPhone (run.sh).
+// The built site and 两清's server behind one address, for a phone's own browser (iphone.sh, android.sh).
 //   node serve.mjs PORT SERVER_PORT DIST LOG
 // Every page gets a small script of ours first (SAID, below). It tells this one what only the page knows, a line of
 // LOG each: an error, and how much of the phone Safari leaves the page as its bars and the keyboard come and go. And

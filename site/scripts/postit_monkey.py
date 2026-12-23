@@ -208,7 +208,7 @@ def one(browser, seed, seconds):
 
 # what gets a game online on: tapped more often than the rest
 ON = re.compile("随机|Pick|就是它|That's it|不对|Wrong|是|Yes|No|我要猜|I know|再来|again|撕|好|Nice|不等|换人|Pass")
-OUT_OF_IT = ("回到", "返回", "Back", "EN", "中", "English", "离开", "Leave")
+OUT_OF_IT = ("回到", "返回", "大厅", "Back", "Home", "EN", "中", "English", "离开", "Leave")
 
 
 def table(browser, seed, seconds):
@@ -235,6 +235,7 @@ def table(browser, seed, seconds):
     tv = phone(browser, w=1280, h=720, touch=False)
     tv.goto(BASE + f"tv/{code}", wait_until="domcontentloaded")
     host.locator(".lobby [data-tile]", has=host.locator("[src*='postit']")).first.click()
+    host.locator(".dish-do .btn-primary").click()
     time.sleep(0.9)
     host.locator(".lobby-actions .btn-primary").click()
     until(lambda: all(g.locator(".pi").count() and not g.locator(".serve").count() for g in phones))

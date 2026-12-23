@@ -5,7 +5,7 @@ import { useRoom, useRoomEvent, useTicker } from "../../online/RoomContext";
 import { playersOf } from "../../online/players";
 import { BOIL } from "../../shared/dj/boil";
 import { ENERGY } from "../../shared/dj/curve";
-import { decodePiece } from "../../shared/dj/songwire";
+import { decodePiece, encodeGot } from "../../shared/dj/songwire";
 import { SONG_SENT, type DjPhase } from "../../shared/dj/types";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -34,6 +34,7 @@ import { PosterCard } from "./Poster";
 import { useAutoNext } from "./autonext";
 import { useFindVideo } from "./find";
 import { PhoneSong } from "./PhoneSong";
+import { PhoneVideo } from "./PhoneVideo";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
 import "../../styles/dj-remote.css";
@@ -85,7 +86,7 @@ export default function TvDj({ v }: { v: DjView }) {
   const want = v.mine && booth.crate.length ? "local" : booth.source === "local" ? "fake" : booth.source;
   // songs a player sends from their phone (songwire.ts; anyone at the table since Nov 13): put back
   // together here, listened to like this computer's own, and the phone told how it went
-  const { onBytes } = useRoom();
+  const { onBytes, sendBytes } = useRoom();
   const take = booth.takeSongPiece;
   // 照片墙 (Dec 2): a photo comes in pieces the same way: kept on this page, on the wall, counted
   const wall = usePhotos();
@@ -100,27 +101,37 @@ export default function TvDj({ v }: { v: DjView }) {
           if (photo) g("photo", { by: photo.by });
           return;
         }
-        take(piece, (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }));
+        take(
+          piece,
+          (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }),
+          // (how much of it is here, so the phone sends no faster than this line takes it)
+          (by, id, got) => void sendBytes(encodeGot({ by, id, got })),
+        );
       }),
-    [onBytes, take, takePhoto, g],
+    [onBytes, sendBytes, take, takePhoto, g],
   );
   // the host's songs on this computer, by name, for the room (said again until it has them all)
   const crateN = useRef(v.crateN);
   crateN.current = v.crateN;
   const crateKey = booth.crate.map((s) => s.id).join(",");
+  // (the files kept from before this page opened first: till they're back nobody's told there are none,
+  // or the songs from them would leave the 歌单)
+  const { restore, restored } = booth;
+  useEffect(() => restore(code), [restore, code]);
   useEffect(() => {
+    if (!restored) return;
     const list = booth.crate;
     // (none on this computer, the page opened again or the host cleared them: the room's names
     // for them go too, they couldn't be played, and the host's phone sees none)
     if (!list.length && crateN.current === 0) return;
-    const send = () => g("crate", { songs: list.map((s) => [s.id, s.title, s.artist, Math.round(s.beat.bpm * 10) / 10, Math.round(s.seconds), s.by ?? ""]) });
+    const send = () => g("crate", { songs: list.map((s) => [s.id, s.title, s.artist, Math.round(s.beat.bpm * 10) / 10, Math.round(s.seconds), s.by ?? "", s.video ? 1 : 0]) });
     send();
     const id = window.setInterval(() => {
       if (crateN.current !== list.length) send();
     }, 3000);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crateKey, g]);
+  }, [crateKey, restored, g]);
   const { speaker, dj } = booth;
   // the sound board (Steve's own sounds, Nov 13): in this page's own sound, the files fetched ahead
   // once the music's on
@@ -239,7 +250,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // can't), counted from the song's start, whether or not this page's own sound is running
   const song = booth.status === "on" && v.deck?.song ? v.deck.song : null;
   // (its video over the whole TV: the floor out of sight, the dancer over it)
-  const covered = !!v.full && !!v.deck?.song?.yt;
+  const film = !!v.deck?.song?.video;
+  const covered = !!v.full && (!!v.deck?.song?.yt || film);
   const yt = song?.yt ?? null;
   const [tempo, setTempo] = useState<{ yt: string; bpm: number | null } | null>(null);
   useEffect(() => {
@@ -378,11 +390,18 @@ export default function TvDj({ v }: { v: DjView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counting, near?.left]);
   useFloorLoop(root, clock, levelNow, fires, slowNow, boiling);
+  // (a song whose file isn't on this computer after all: the next one comes on)
+  const lost = live && booth.restored && v.deck?.song?.local && !booth.crate.some((c) => c.id === v.deck!.song!.local) ? v.deck.song.id : null;
+  useEffect(() => {
+    if (lost) g("songdone", { id: lost });
+  }, [lost, g]);
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
   const scene = live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
   const roomy = scene === "idle" && v.phase !== "end";
   const tools = useTools();
+  // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
+  const [mutedFilm, setMutedFilm] = useState<string | null>(null);
   const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
 
   return (
@@ -426,7 +445,7 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
-      {scene === "song" && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
+      {scene === "song" && !film && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
       {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
       {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
 
@@ -469,7 +488,9 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}
-      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {/* a video a phone sent, with its picture */}
+      {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
       {/* 甩表情 and 全场沸腾 (Dec 21) */}
       {v.phase !== "end" && <TossLayer v={v} zh={zh} nameOf={nameOf} fires={fires} light={light} covered={covered} onBoil={onBoil} />}

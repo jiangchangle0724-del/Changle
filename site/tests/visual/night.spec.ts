@@ -6,11 +6,11 @@ test('after a game, another is one tap away with the same people', async ({ page
   }, players);
   await page.goto('/');
   await page.goto('/g/rogue-thirteen/play');
-  // (the game itself, not its shape while its files are on the way: ‹ on that goes straight home)
+  // (the game itself, not its shape while its files are on the way: 大厅 on that goes straight home)
   await page.locator('.game-body').waitFor();
   await page.locator('.game-screen header button').first().click();
   const next = page.locator('dialog[open] .next-up-dish');
-  await expect(next).toHaveText(['谁是卧底', '林波舞', '真心话大冒险', '全部游戏']);
+  await expect(next).toHaveText(['谁是卧底', '林波舞', '真心话大冒险']);
   // all of it, and the buttons under it, is on the screen
   const last = (await page.getByRole('button', { name: '继续这局' }).boundingBox())!;
   expect(last.y + last.height).toBeLessThanOrEqual(page.viewportSize()!.height);

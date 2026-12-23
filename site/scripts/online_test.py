@@ -86,7 +86,7 @@ with sync_playwright() as p:
     assert amy.locator(".reveal-card").count() == 1, "reveal should show on a guest phone"
 
     # back to the table, then Never Have I Ever with hands on separate phones
-    host.locator(".topbar .icon-btn").first.click(); host.wait_for_timeout(1200)
+    host.locator(".topbar .ui-hall").click(); host.wait_for_timeout(1200)
     print("amy after host back:", amy.evaluate("location.hash"))
     host.get_by_role("button", name="菜单").click(); host.wait_for_timeout(500)
     host.locator(".menu-item").nth(5).click(); host.wait_for_timeout(1500)
@@ -103,7 +103,7 @@ with sync_playwright() as p:
     assert ben.locator(".stamp-layer").count() == 0
 
     # dice: it's the host's turn first (seat 0); then amy's
-    host.locator(".topbar .icon-btn").first.click(); host.wait_for_timeout(800)
+    host.locator(".topbar .ui-hall").click(); host.wait_for_timeout(800)
     host.get_by_role("button", name="菜单").click(); host.wait_for_timeout(500)
     host.locator(".menu-item").nth(6).click(); host.wait_for_timeout(1500)
     host.get_by_role("button", name="掷骰子").click(); host.wait_for_timeout(1600)

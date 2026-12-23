@@ -13,7 +13,10 @@
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
  * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px]. `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * ["scroll", px], ["back"] (the phone's own back button), ["at", selector] (where it is on the screen, for the
+ * report), ["tilt", [from, to], ms, face] (the phone rolled over to its right by so many degrees, its screen
+ * `face` degrees from lying on its back, 75 if not said: made-up sensors, allowed at once). `drive`: a script of
+ * the game's own instead (ios_look/), for one that takes more than that.
  * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
  * (ios_look/wishes.js).
  *
@@ -98,6 +101,13 @@ function euchre(more = {}) {
 const hearts = { phase: "play", trump: "H", maker: 1, upcard: null, bids: [], tricks: [1, 0] };
 const card = ["click", ".eu-key[data-ok]", 0]; // any card that may be played
 
+/** 林波舞 at somebody's turn (party/limbo/Limbo.tsx `Kept`, version 1) */
+function limbo() {
+  const p = people(4);
+  const data = { mode: "classic", level: 0, bar: { kind: "classic", hold: 0, side: 0, swing: 0, period: 0, moveMs: 0 }, alive: p.map((x) => x.id), passed: [], failed: [], best: {}, phase: { k: "ready", i: 0 }, target: 30, locks: {}, pending: null };
+  return { "changle.game.limbo": { v: 1, at: "now", table: p.map((x) => `${x.id}:${x.name}`).join("|"), data } };
+}
+
 const main = ".game-actions .btn-primary";
 const stamp = ".stamp-layer .stamp-foot button";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
@@ -163,6 +173,15 @@ const scenes = [
   { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
   { name: "dice-own", ...dice, penalty: "做 5 个深蹲", store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", pot: 5 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  {
+    // the phone is the glass: allowed to feel how it is held, tipped over, and drunk to the last drop
+    name: "dice-tilt-film",
+    ...dice,
+    store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.88 }),
+    steps: [goOn, live, ["wait", 900], ["click", ".who:not([disabled])", 1], ["until", ".dc-tilt"], ["wait", 1500], ["click", ".dc-tilt"], ["tilt", [0, 0], 1300], ["tilt", [0, 66], 1300], ["tilt", [66, 97], 1500], ["tilt", [97, 97], 2200], ["tilt", [97, 0], 700], ["tilt", [0, -24], 700], ["tilt", [-24, 24], 1200], ["tilt", [24, 0], 700], ["report"]],
+    seconds: 24,
+    film: true,
+  },
   {
     // poured too much, drunk to the bottom, and thrown again by hand
     name: "dice-film",
@@ -354,6 +373,11 @@ const scenes = [
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
+  // 大厅 from a game under way: the tally it opens, the same from the phone's back, and that twice is the hall. In
+  // 林波舞, over its 3D floor, where Steve's iPhone once dimmed the page and showed no sheet (2026-12-22)
+  { name: "hall-tally", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["click", ".game-screen header button", 0], ["wait", 2500], ["at", "dialog[open]"], ["report"]], seconds: 16, film: true },
+  { name: "hall-back", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["back"], ["wait", 2500], ["at", "dialog[open]"], ["report"]], seconds: 16 },
+  { name: "hall-back-twice", path: "/g/limbo/play", players: 4, store: limbo(), steps: [goOn, ["wait", 3500], ["back"], ["wait", 900], ["back"], ["wait", 3000], ["at", "dialog[open]"], ["report"]], seconds: 18 },
   // 公仔, 我的, a chat's stickers, a friend's call, a table of 公仔, signing in and up
   ...ACCOUNT,
 ];
@@ -384,6 +408,7 @@ const driver = async () => {
     else Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia } });
   }
   const notes = [];
+  if (steps.some((s) => s[0] === "tilt")) for (const C of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) if (C) C.requestPermission = async () => "granted";
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
   const find = async (sel, i = 0) => {
@@ -404,6 +429,17 @@ const driver = async () => {
       window.scrollTo(0, a);
       continue;
     }
+    // the phone's own back button
+    if (what === "back") {
+      history.back();
+      continue;
+    }
+    if (what === "at") {
+      const [el, vv] = [document.querySelector(a), window.visualViewport];
+      const r = el?.getBoundingClientRect();
+      notes.push(`${location.pathname}  ${a}: ${r ? `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} opacity ${getComputedStyle(el).opacity}` : "none"}; scrolled ${Math.round(scrollY)}, seen ${Math.round(vv.pageTop)}+${Math.round(vv.height)}`);
+      continue;
+    }
     if (what === "until") {
       if (!(await find(a))) return;
       continue;
@@ -416,6 +452,21 @@ const driver = async () => {
       const t = performance.now();
       while (performance.now() - t < 45000 && ![...document.querySelectorAll(a)].some((el) => el.textContent.includes(b))) await sleep(100);
       notes.push(`${a} ${((performance.now() - t) / 1000).toFixed(1)}s`);
+      continue;
+    }
+    if (what === "tilt") {
+      const f = ((more ?? 75) * Math.PI) / 180;
+      const t = performance.now();
+      let frames = 0;
+      for (let k = 0; k < 1; frames++) {
+        await new Promise(requestAnimationFrame);
+        k = Math.min(1, (performance.now() - t) / b);
+        const r = ((a[0] + (a[1] - a[0]) * k * k * (3 - 2 * k)) * Math.PI) / 180;
+        const [x, y, z] = [-Math.sin(r) * Math.sin(f), Math.cos(r) * Math.sin(f), Math.cos(f)];
+        const way = z < 0 ? -1 : 1;
+        dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: 0, beta: (Math.atan2(y, way * Math.hypot(x, z)) * 180) / Math.PI, gamma: (Math.atan2(-x * way, Math.abs(z)) * 180) / Math.PI }));
+      }
+      notes.push(`tilt ${a.join(" to ")}: ${Math.round((frames * 1000) / (performance.now() - t))} fps`);
       continue;
     }
     if (what === "fps") {

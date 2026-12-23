@@ -1180,7 +1180,7 @@ function Roster({ page }: { page: OfferPage }) {
       </ol>
       {!all && page.roster.length > shown.length && (
         <button type="button" class="link-btn" onClick={() => setAll(true)}>
-          {t("rosterMore", { n: page.roster.length })}
+          {t(page.orders > page.roster.length ? "rosterLast" : "rosterMore", { n: page.roster.length })}
         </button>
       )}
     </>

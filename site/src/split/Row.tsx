@@ -1,0 +1,70 @@
+/** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
+import { Paperclip } from "lucide-react";
+import type { Lang } from "../i18n";
+import type { Entry, Expense, Ledger } from "./core";
+import { money, signedMoney } from "./format";
+import { rowPart } from "./glance";
+import { categoryOf } from "./kinds";
+import { calledOf, CATEGORY_WORD, extrasText, paidBy, sharedHow } from "./lines";
+import { KindMark } from "./parts";
+import { paidInOf } from "./rates";
+import { say } from "./words";
+
+/** What an expense's row (or a payment's) says at its end: the sum, and what it leaves you owed or owing. */
+export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me: string | undefined; lang: Lang }) {
+  const part = rowPart(e, ledger, me);
+  const refund = e.kind === "expense" && e.refund;
+  const paid = e.kind === "expense" && paidInOf(e, ledger);
+  const tone = part?.word === "rowLent" ? "is-owed"
+    : part?.word === "rowBorrowed" ? "is-owing"
+    : part?.word === "rowOwn" || part?.word === "rowNone" ? "is-quiet" : "";
+  return (
+    <span className="split-row-value">
+      <span className="split-row-amount">
+        {refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
+        {signedMoney(refund ? -e.amount : e.amount, ledger.currency, lang)}
+        {paid && <small>{signedMoney(refund ? -paid.amount : paid.amount, paid.currency, lang)}</small>}
+      </span>
+      {part && (
+        <span className={`split-row-part ${tone}`}>
+          {part.word === "rowLent" || part.word === "rowBorrowed" ? say(lang, part.word, { amount: money(part.amount, ledger.currency, lang) }) : say(lang, part.word)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** All an expense's row says. `day`: the day it was spent, where no heading over it says so (SayIt.tsx). */
+export function ExpenseRow({ e, ledger, me, lang, day }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang; day?: string }) {
+  const extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang);
+  const kind = categoryOf(e);
+  return (
+    <>
+      {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}
+      <KindMark key={kind} kind={kind} />
+      <span className="split-row-text">
+        {/* (what it was for; with no note, where: the business its receipt named; or its kind) */}
+        <span className="split-row-title">
+          <strong className={calledOf(e, lang) ? undefined : "is-quiet"}>{calledOf(e, lang) ?? say(lang, "noNote")}</strong>
+          {/* with receipt photos: a clip, which opening the expense shows */}
+          {!!e.files?.length && (
+            <>
+              <Paperclip aria-hidden="true" />
+              <span className="ui-visually-hidden"> {say(lang, "photoMark")}</span>
+            </>
+          )}
+        </span>
+        <span>
+          {day && <>{day} · </>}
+          {paidBy(e, ledger, me, lang)}
+          {!e.items && <> · {sharedHow(e, ledger, me, lang)}</>}
+          <span className="ui-visually-hidden"> · {say(lang, CATEGORY_WORD[kind])}</span>
+        </span>
+        {e.items && <span className="split-row-status">{sharedHow(e, ledger, me, lang)}</span>}
+        {/* the tip and tax its receipt said, in the currency it was paid in */}
+        {extras && <span className="split-row-extras">{extras}</span>}
+      </span>
+      <RowValue e={e} ledger={ledger} me={me} lang={lang} />
+    </>
+  );
+}

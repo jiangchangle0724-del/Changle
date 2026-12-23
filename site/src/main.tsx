@@ -56,7 +56,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 // the owner's edits to the site's words (lib/copy.ts), in a file of their own beside the first download
 import("./lib/copy").then((m) => m.startCopy()).catch(() => {});
 
-// Capture the landing address before the router tidies it. Load the counter, and what tells of trouble, after paint.
+// Capture the landing address before the router tidies it. Load the counter, what tells of trouble, and what puts
+// an iPhone's screen right after its keyboard (lib/unstick.ts), after paint.
 const landing = location.href;
 requestAnimationFrame(() => setTimeout(() => import("./lib/oopsSend").then((m) => m.begin(landing)).catch(() => {})));
 

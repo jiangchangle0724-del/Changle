@@ -181,10 +181,10 @@
   padding-top: 338px;
   text-align: center;
 }
-/* (one of a row with the round buttons, .tv-controls: by day there may be a snowy mountain behind it) */
+/* (in the corner, the round buttons beside it, .tv-controls: by day there may be a snowy mountain behind it) */
 .tv-side .tv-wordmark {
   position: absolute;
-  right: 198px;
+  right: 0;
   top: 32px;
   align-items: center;
   height: 56px;
@@ -241,9 +241,10 @@
 }
 /* a table that is open already: only before anyone has sat down at this one */
 .tv-other {
+  zoom: var(--press, 1);
   position: absolute;
-  left: 40px;
-  bottom: 34px;
+  left: calc(40px / var(--press, 1));
+  bottom: calc(34px / var(--press, 1));
 }
 .tv-other .tv-link {
   min-height: 56px;
@@ -258,6 +259,10 @@
   padding: 20px 22px;
   border-radius: 30px;
   background: color-mix(in oklab, var(--color-bg) 90%, transparent);
+}
+/* (it reaches the line under the table, which waits) */
+.tv-lobby:has(.tv-other .tv-join) > :is(.tv-gate, .tv-cue) {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -57,7 +57,7 @@ export function Sheet({
   if (open) keptArt.current = art;
 
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
-  // on it doesn't scroll the page away underneath (ui/screenAnchor)
+  // on it doesn't scroll the page away underneath; on Android it does over the keyboard (ui/screenAnchor)
   useScreenAnchor(back, mounted, false, ".sheet-body");
 
   // a finger drags it down from its top, or from anywhere on it that isn't scrolled down
@@ -98,10 +98,15 @@ export function Sheet({
     }
   }, [open, mounted]);
 
+  /** when it came up: the second tap of a double tap on what opened it lands on the page behind, and isn't "close" */
+  const upSince = useRef(0);
   useLayoutEffect(() => {
     if (!mounted || !open || !card.current) return;
+    upSince.current = performance.now();
     // (opened again while a throw was still carrying it out: what the drag left on it comes off, as when a dialog closes)
     card.current.dispatchEvent(new Event("close"));
+    // a shared card is on the screen before the app is (scripts/cards.ts): this one takes its place as it stands
+    if (document.getElementById("shell")) return;
     play(back.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
     play(card.current, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 550, easing: EASE.settle });
   }, [mounted, open]);
@@ -158,7 +163,7 @@ export function Sheet({
   if (!mounted) return null;
   return createPortal(
     // only a tap on the backdrop itself closes: taps inside the sheet go on to the page (links stay in-page)
-    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && requestClose()}>
+    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && performance.now() - upSince.current > 600 && requestClose()}>
       <div
         ref={card}
         role="dialog"

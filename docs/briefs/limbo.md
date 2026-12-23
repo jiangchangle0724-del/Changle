@@ -22,7 +22,7 @@
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/limbo.ts`（每种杆子要什么、跟着动的杆的路线 `barAngleAt`、派对怎么抽）
 - 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是三张图的说明、一句话的要求、规则页的字；`Modes.tsx` 是选玩法（按钮上面一行，点开是单子）；`replay.ts` 是结束的回放；`tip.ts` 是歪手机时画面跟着转；`Keepsake.tsx` 是结束的「视频 / 海报」（`useKeepsake`：按钮和弹层），`poster.ts` 画海报，`film/` 做回放视频（`script.ts` 剧本：放哪几段、每一刻是什么，全在拍子上；`film.ts` 另开一个舞台一帧一帧走、写成 MP4；`paint.ts` 天空、巨字、条纹、片尾；`sound.ts` 配乐和音效；`can.ts` 这台手机能不能做），`sky.ts` 是海报和视频共用的天空；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
-- 只支持竖屏：`site/src/party/limbo/portrait.ts`（真的横着、又是手机才转回来：有的屏幕竖着也说自己转了 90°；`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
+- 只支持竖屏：`site/src/party/limbo/portrait.ts`（真的横着、又是手机才转回来：有的屏幕竖着也说自己转了 90°；转回来以后手机横屏的布局都要让开，写成 `:where(html:not([data-turned]))`，小结的三个按钮、「下一道」和视频的高度 12-22 晚上补上了；`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
 - 舞台：`Stage.tsx`（`LimboStage`：后面是网页画的天空、太阳、水面和一个巨字 `Backdrop.tsx`，颜色按杆的角度从日落走到极光 `hours.ts`；前面是一张透明画布。手指在空着的那块拖就转镜头，点人就点到人）和 `scene3d/`：`world.ts` 管舞台上发生的一切（谁在哪、横杆、过杆慢动作、撞杆、水花、皇冠、灯光、镜头用哪个），`shots.ts` + `director.ts` 是镜头（永远放平，地平线在屏幕的哪里由 `SKY` 定，比人头略高，所以巨字永远不被挡），`places.ts` 是站位（合影、围观、冠军台），`figure.ts` 是人的骨架和姿势（`leaning(deg, side)`、`barHeight(deg)`、过杆 `planPass`、摔倒），`shapes.ts` 身体、衣服、十种发型，`faces.ts` 八种表情，`looks.ts` 每个人的颜色和发型，`crew.ts` 一次画完所有人，`water.ts` 会倒映的水面，`stands.ts` 立柱和发光横杆，`bits.ts` 彩纸、水珠、天灯，`tags.ts` 名字，`float.ts` 吉祥物，`painter.ts` 没有显卡或者太慢时用普通画布画同一个舞台（同样的人、动作、镜头、倒影），`gl.ts` 决定用哪种、多清楚。
@@ -157,7 +157,7 @@
 - 2026-11-26 晚 Steve 四个人玩完的反馈，三条：
   - 「跟着动的杆子并没有跟着动进行同步」：量角器上目标在 8° 到 20° 之间摆，3D 的横杆却几乎不动。原因是 `barHeight(deg)` 原来是「仰到这个角度时身体最高点的高度」，小角度时余弦很平，8° 到 20° 横杆只下来 4 厘米。现在横杆高度是一条自己的曲线（站直的头顶到完全放平，按 (deg/90)^1.25 往下），第一杆的摆动变成 13 厘米，看得见了；小人的膝盖按横杆高度反算要弯多少（`crouchFor`），身体最高点还是正好在横杆上，像真的林波舞一样蹲着过。电视同一个舞台，一起改了。
   - 「只支持竖屏，手机怎么转都是影响游戏内的动作不会影响屏幕方向」：歪着过的时候手机一歪，iPhone 就把页面转成横屏。网页锁不了方向（iPhone Safari 没有这个 API，安卓要全屏），所以做成「手机转了，页面转回来」：`portrait.ts` 读 `screen.orientation.angle`（90 是顶朝左、逆时针，270 或 -90 是顶朝右），body 画成竖屏大小（宽 100dvh、高 100vw）再 rotate 回去，html 上 `overflow: hidden` 让 body 自己滚（否则 body 的 overflow 会传给视口，sticky 的底栏贴错地方）；安全区的变量跟着换边。传感器读的是手机自己的坐标，游戏逻辑本来就不受影响。只在手机上（短边小于 600），平板不转。查到的坑：全站按视口宽高写的样式都会错判（横屏布局 landscape.css、GameShell.css，桌面布局 GameHeader.css 和 components.css 的 720px、GameHeader.tsx 的 720px 判断、ScreenHints 的「横过来」提示、party.css 自己的矮屏规则），都在 `data-turned` 时让开了。无头浏览器模拟两个方向都截了图，和竖屏一模一样。
-  - 「MiniMax 我已经充钱了，英语提示就好」：workflow 加了 `only` 输入（默认 en），`voice.ts` 一种语言没有录音就放英语的（`clipsFor` 退到 `recorded(b, "en")`）。2026-11-27 跑了 `only=en`（run 45958791361，#882 合并）：`public/sounds/limbo/en/` 六句，`English_Graceful_Lady`，每句 0.9 到 1.4 秒，平均 -15 dB、峰值 -2 dB。无头浏览器里中英文界面都听到了 `__limboSaid` 的 down 和 on；提示音照旧，`limbo-coach` 测试有录音时也过。
+  - 「MiniMax 我已经充钱了，英语提示就好」：workflow 加了 `only` 输入（默认 en），`voice.ts` 一种语言没有录音就放英语的（`RECORDED` 写着哪些语言录了；原来先去问中文的，每局白要六个不存在的文件，英语晚一步才来，2026-12-22 改）。2026-11-27 跑了 `only=en`（run 45958791361，#882 合并）：`public/sounds/limbo/en/` 六句，`English_Graceful_Lady`，每句 0.9 到 1.4 秒，平均 -15 dB、峰值 -2 dB。无头浏览器里中英文界面都听到了 `__limboSaid` 的 down 和 on；提示音照旧，`limbo-coach` 测试有录音时也过。
 
 ## 还剩什么
 
@@ -172,7 +172,7 @@
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
 - 大改版要 Steve 真机看（2026-12-21）：①免点开局：读完翻过来贴胸口，3 秒内开始倒数吗？会不会还在看就开始（会就把 `measure.ts` 的 `CHEST_MS` 调大）；②iPhone 上流不流畅、烫不烫（跟不上会自己降清晰度、去倒影、换平面画的那版）；③朋友隔两三米看不看得清巨字和颜色；④第一杆倒数 6.5 秒（联机）够不够把手机放好。
 - 回放视频要 Steve 真机看：iPhone 上做一段要多久、烫不烫；「发给朋友」能不能进微信、存进相册；相册和微信里有没有声音。
-- 大改版以后想接着做的（2026-12-22 报给 Steve 了，①已经做了，见「定过的事」）：②中文解说（要花 MiniMax 的余额，先问）；③给身体硬的人放宽几度（点小人的时候选）；④跟着动的杆严一点（现在站在中间不动也能过：杆上下 20°，允许差 12°）；⑤每天一根同样的杆，跟别人比（要服务器，改产品方向，先问）。
+- 大改版以后想接着做的（2026-12-22 报给 Steve 了，①已经做了，见「定过的事」）：②中文解说（要花 MiniMax 的余额，先问；教练那六句录好以后把 zh 加进 `voice.ts` 的 `RECORDED`）；③给身体硬的人放宽几度（点小人的时候选）；④跟着动的杆严一点（现在站在中间不动也能过：杆上下 20°，允许差 12°）；⑤每天一根同样的杆，跟别人比（要服务器，改产品方向，先问）。
 - 海报要 Steve 真机看：iPhone 上「发给朋友」能不能直接进微信，微信里长按能不能存。
 - `watch_test.py limbo` 盲仰最后一条「正好」偶尔红（2026-12-10 两遍里红了一遍）：假手机摆到目标 30°，电视却写「仰了 29°（少 1°）」，看着像滤波的读数还没走到 30° 就锁了（没往下查）。这次没碰盲仰，重跑就过；要治本就让脚本等读数稳了再不动，或者断言放宽到差 1° 以内。
 - 3D 的测试只在无头浏览器里用软件画过（`limbo3d_check.py`），帧率看不出来；draw call 和三角形数在上面「定过的事」里。
@@ -207,6 +207,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 林波舞：手机横过来时，小结和视频的弹层按竖屏排（#2191）
+- 2026-12-22 林波舞：中文局不再先去要六个不存在的录音（#2170）
 - 2026-12-22 林波舞：精彩回放存成竖屏视频，发群、发小红书（#2090）
 - 2026-12-22 林波舞：站在深杆后面的人，圣诞帽不再被压扁（#2071）
 - 2026-12-22 林波舞：吉祥物的帽子不再晚一帧，合影里挥手不扫旁边人的脸（#1974）
@@ -261,4 +263,5 @@
 - 2026-11-20 Steve 在手机上把两个 MiniMax secrets 加好了（GroupID 在 MiniMax 的 Teams 页，GID 那串），录音 workflow 跑到 MiniMax 被拒：账户没余额（1008）。等他充值。
 - 2026-11-19 上午 Steve 投屏到车机试了：电视还是画的平面小人，手机是 3D，「不同步动画」。电视换成同一个舞台，并且把每部手机的实时角度发到桌上，大家的人都按真角度仰。
 - 2026-12-21 Steve 换了新模型，要求完整扫描、大升级、「见过世面的最惊艳的产品」，并且要告诉他下一步怎样更好。扫描、设计、单机、联机、电视、没有显卡时的画法一次做完（#1835）。
-- 2026-12-22 下午 Steve：「继续」（答的是「要我接着做第 1 条，把回放存成竖屏视频吗？」）。做了 #2090。中间改过主意的地方：声音原来一次渲染完整段，电脑上要 20 秒，改成四个小节各算一次再拼；镜头原来只在强拍切，三段的片子到 20 秒，改成每一拍都能切，18 秒；过杆的慢动作按拍子调快慢，让人从杆下出来那一下正好踩在拍子上（`world.ts` 的 `slowly`）。样片发给 Steve 看了。
+- 2026-12-22 下午 Steve：「继续」（答的是「要我接着做第 1 条，把回放存成竖屏视频吗？」）。做了 #2090。中间改过主意的地方：声音原来一次渲染完整段，电脑上要 20 秒，改成四个小节各算一次再拼；镜头原来只在强拍切，三段的片子到 20 秒，改成每一拍都能切，18 秒；过杆的慢动作按拍子调快慢，让人从杆下出来那一下正好踩在拍子上（`world.ts` 的 `slowly`）。样片发给 Steve 看了。晚上 7:30 上线，在真网站上中英文各玩一局、做一段、放一遍、存下来都好；iPhone 那个内核（WebKit 26.6，云端）在真网站上也做成了。苹果模拟器排了三次都没轮到机器（GitHub 说 macOS 满了），所以真 iPhone 上多快、烫不烫还没人见过。
+- 2026-12-22 Steve 在另一个对话里报的（截图就是林波舞）：点返回，屏幕暗下来，却没有弹层，也没有东西可点。大厅那个对话修了（#2168）：iPhone 上弹层进场的动画放着的时候，`translate` 不算数，弹层停在屏幕下面。视频的弹层用的是同一个 `ui/Sheet`，合在一起试过：竖着、横过来，Chromium 和 WebKit 都在屏幕上。

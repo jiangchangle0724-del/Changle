@@ -1,12 +1,12 @@
 """七八九, walked through: one phone, everyone's phones at once, and the big screen.
 
-    python3 scripts/dice_check.py [http://127.0.0.1:5173/] [--3d] [one] [online] [custom] [leave]
+    python3 scripts/dice_check.py [http://127.0.0.1:5173/] [--3d] [one] [online] [custom] [leave] [tilt]
 
 Needs the site and the rooms server running locally (HANDOFF.md, "Run the site locally"). Pictures go to
-$SHOTS (or ./shots). The check's browser draws in software, so it looks at the still picture of the
+$SHOTS (or the system's temporary folder: never here, where they would be committed). The check's browser draws in software, so it looks at the still picture of the
 table; --3d draws the real one, slowly.
 """
-import json, os, sys, time
+import math, os, sys, tempfile
 
 FLAGS = [a for a in sys.argv[1:] if a.startswith("--")]
 ONLY = [a for a in sys.argv[1:] if not a.startswith(("--", "http"))]
@@ -17,7 +17,7 @@ from party_test import ok, phone, room, until, view
 from playwright.sync_api import sync_playwright
 
 DEEP = "--3d" in FLAGS
-OUT = os.environ.get("SHOTS", os.path.join(os.getcwd(), "shots"))
+OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dice-check"))
 os.makedirs(OUT, exist_ok=True)
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if DEEP else []
 BASE = P.BASE
@@ -27,7 +27,7 @@ def shot(pg, name):
     pg.screenshot(path=f"{OUT}/{name}.png")
 
 
-def held(pg, sel, ms):
+def hold(pg, sel, ms):
     """A thumb on the button for `ms`."""
     b = pg.locator(sel).bounding_box()
     pg.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
@@ -153,9 +153,9 @@ def t_leave(browser):
     if v["turn"] != order[1]:
         return ok(True, "leave: never 小雨's turn this time")
     heir = order[2] if v["dir"] == 1 else order[0]
-    guests[0].locator(".topbar .icon-btn").first.click()
+    guests[0].locator(".topbar .ui-hall").click()
     guests[0].wait_for_timeout(500)
-    guests[0].get_by_role("button", name="离开这桌").last.click()
+    guests[0].locator(".sheet").get_by_role("button", name="回大厅").click()
     ok(until(lambda: view(host)["turn"] == heir, 9000), "leave: the dice go to whoever was next")
     ok(until(lambda: view(host).get("phase") == "roll"), "leave: and the game goes on")
 
@@ -165,7 +165,8 @@ def t_custom(browser):
     players = [host, *guests]
     host.locator(".table-btn").first.click()
     host.wait_for_timeout(500)
-    field = host.locator("form input[maxlength='24']").first
+    host.get_by_role("radio", name="自己写").click()
+    field = host.locator(".ts-penalty input[maxlength='24']").first
     field.fill("做 5 个深蹲")
     field.press("Enter")
     ok(until(lambda: room(host).get("penalty") == "做 5 个深蹲", 4000), "custom: the table has a penalty of its own")
@@ -177,6 +178,68 @@ def t_custom(browser):
         round_of(host, players, seen, custom=True, tag="custom: ")
         if r > 4 and seen & {"eight", "nine", "ones"} and "seven" in seen:
             break
+    P.errors(players)
+
+
+def held(pg, roll, face=75):
+    """The phone's sensors say: rolled over by `roll` degrees to its right, the screen `face` degrees from lying on its back."""
+    r, f = math.radians(roll), math.radians(face)
+    x, y, z = -math.sin(r) * math.sin(f), math.cos(r) * math.sin(f), math.cos(f)
+    way = -1 if z < 0 else 1
+    pg.evaluate("([b, g]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g }))", [math.degrees(math.atan2(y, way * math.hypot(x, z))), math.degrees(math.atan2(-x * way, abs(z)))])
+
+
+def t_tilt(browser):
+    """The phone is the glass: whoever drinks tips it, and it goes down on everyone's screens as they do."""
+    host, guests, code = P.seat_table(browser, ["Steve", "小雨", "Ben"])
+    players = [host, *guests]
+    P.start_game(host, players, "dice")
+    glass = lambda g: g.evaluate("(({ level, drinking, left, up }) => ({ level, drinking, left, tip: Math.round((Math.atan2(-up.x, up.y) * 180) / Math.PI) }))(window.__dice.look)")
+    for _ in range(30):
+        until(lambda: any(g.locator(".dc-throw:not([aria-disabled])").count() for g in players), 9000)
+        turn = by_pid(players, view(host)["turn"])
+        turn.locator(".dc-throw").click()
+        until(lambda: view(host)["phase"] != "roll")
+        now = view(host)
+        if now["outcome"] == "seven":
+            until(lambda: turn.locator(".dc-hold").count(), 6000)
+            hold(turn, ".dc-hold", 900)
+        if now["outcome"] == "ones":
+            until(lambda: turn.locator(".who:not([disabled])").count(), 6000)
+            turn.locator(".who:not([disabled])").first.click()
+        if until(lambda: any(g.locator(".dc-drink").count() for g in players) or view(host)["phase"] == "roll", 9000) and any(g.locator(".dc-drink").count() for g in players):
+            break
+    drinker = next((g for g in players if g.locator(".dc-drink").count()), None)
+    ok(drinker is not None, "tilt: somebody has to drink")
+    if not drinker:
+        return
+    other = next(g for g in players if g is not drinker)
+    drinker.wait_for_timeout(900)
+    # (a phone asks first, from a tap)
+    drinker.evaluate("for (const C of [DeviceOrientationEvent, DeviceMotionEvent]) C.requestPermission = async () => 'granted'")
+    drinker.locator(".dc-tilt").click()
+    for _ in range(6):
+        drinker.wait_for_timeout(100)
+        held(drinker, 0)
+    ok(until(lambda: drinker.locator(".dc-how").count(), 3000), "tilt: allowed, it says how")
+    before = glass(drinker)
+    ok(before["drinking"] == "wait" and before["left"] >= 1, f"tilt: upright, nothing is lost ({before})")
+    seen = False
+    for roll in [*range(0, 96, 6), *[95] * 40]:
+        held(drinker, roll)
+        drinker.wait_for_timeout(90)
+        if roll == 72:
+            theirs = glass(other)
+            seen = abs(theirs["tip"] - 72) < 20
+            shot(drinker, "tilt-mine")
+            shot(other, "tilt-theirs")
+        if not drinker.locator(".stamp-layer").count() or glass(drinker)["drinking"] == "done":
+            break
+    ok(seen, f"tilt: the others see it tipped ({theirs})")
+    ok(until(lambda: glass(drinker)["drinking"] in ("done", None), 3000), "tilt: tipped over, it is empty")
+    ok(until(lambda: view(host)["phase"] == "roll", 6000), "tilt: and on it goes")
+    ok(by_pid(players, view(host)["turn"]) is drinker, "tilt: with them")
+    ok(until(lambda: glass(other)["drinking"] is None and not other.locator(".stamp-layer").count(), 4000), "tilt: the others are back at the table")
     P.errors(players)
 
 
@@ -196,7 +259,7 @@ def t_one(browser):
         seen.add(o)
         if o == "seven":
             until(lambda: pg.locator(".dc-hold").count())
-            held(pg, ".dc-hold", 300)
+            hold(pg, ".dc-hold", 300)
         elif o == "ones":
             pg.locator(".who:not([disabled])").first.click()
         if until(lambda: pg.locator(".dc-drink").count() or pg.locator('.dc[data-phase="roll"]').count(), 9000) and pg.locator(".dc-drink").count():
@@ -217,7 +280,7 @@ def t_one(browser):
     ok(not pg._errs, f"one: no page errors {pg._errs[:3]}")
 
 
-TESTS = {"one": t_one, "online": t_online, "custom": t_custom, "leave": t_leave}
+TESTS = {"one": t_one, "online": t_online, "custom": t_custom, "leave": t_leave, "tilt": t_tilt}
 if __name__ == "__main__":
     with sync_playwright() as p:
         for name, fn in TESTS.items():

@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import { useCallback, useInsertionEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { Tick } from "../lib/tick";
+import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import type { FxState } from "./fx";
 import { isCode, type Code, type Rates } from "./money";
@@ -113,11 +114,13 @@ export function UnitPrice({
   return (
     <div className="screen tool-page ui-category-tool shop" data-mode={mode} lang={lang === "zh" ? "zh-CN" : "en"}>
       <header className="shop-bar">
-        {onBack ? (
-          <button type="button" className="shop-back" aria-label={say(lang, "back")} onClick={within ? within.home : onBack}>
+        {within && onBack ? (
+          <button type="button" className="shop-back" aria-label={say(lang, "back")} onClick={within.home}>
             <ChevronLeft aria-hidden="true" />
             <Tick />
           </button>
+        ) : onBack ? (
+          <HallButton lang={lang} onClick={onBack} />
         ) : (
           <span className="shop-brand">changle.ca</span>
         )}

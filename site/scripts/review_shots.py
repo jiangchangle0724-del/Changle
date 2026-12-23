@@ -96,8 +96,8 @@ with sync_playwright() as p:
     end_game(host, everyone)
     # prompts: answering
     start_game(host, everyone, "prompts")
-    by_pid(everyone, view(host)["reader"]).locator(".pn-foot .btn").first.click(); time.sleep(0.9)
-    guests[2].locator(".pn-answer.is-yes, .pn-foot").first.click(); time.sleep(0.5)
+    by_pid(everyone, view(host)["reader"]).locator(".pdn-foot .btn").first.click(); time.sleep(0.9)
+    guests[2].locator(".pdn-answer.is-yes, .pdn-foot").first.click(); time.sleep(0.5)
     keep(guests[2], "mobile-prompts-answer.png")
     end_game(host, everyone)
     # rogue: grab

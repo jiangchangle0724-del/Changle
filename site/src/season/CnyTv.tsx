@@ -41,7 +41,7 @@ export default function CnyTv() {
     <Fit outside={<FullScreen />}>
       <main className="nye-tv cny-tv">
         <h1 className="ui-visually-hidden">{tr(cny.tv)}</h1>
-        <CnyStreet tv crew={ANYONE.slice(0, 6)} grand={year.happy && year.left > -300} hold={!year.happy && year.left <= 90}>
+        <CnyStreet tv crew={ANYONE.slice(0, 6)} grand={year.happy && year.left > -300} soon={!year.happy && year.left === 1} hold={!year.happy && year.left <= 90}>
           <div className="tv-head"><Wordmark /></div>
           <CnyClock {...year} />
           {!solo && <Scan />}

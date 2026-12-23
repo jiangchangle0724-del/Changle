@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, NOW, players } from './fixtures';
 import { axeKnown } from './axe-known';
+import { restyled } from './restyled';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
@@ -18,7 +19,7 @@ const HIDE: Record<string, string[]> = { 'never-have-i-ever': ['.pd-layer.is-nex
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with; `at`: an hour of its own */
-type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; at?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; at?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' | 'dish' };
 const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
@@ -74,7 +75,10 @@ const screens: TableScreen[] = [
   { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
   { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
   { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
-  { name: 'table-night', path: '/t/HHHH', ready: '.night', seat: '小明', action: 'night' },
+  // a game's card at the table: the host picks it there, anyone else says they'd like it
+  { name: 'table-dish', path: '/t/HHHH', ready: '.dish-card .rule-strip', seat: '小明', action: 'dish' },
+  { name: 'table-dish-guest', path: '/t/GGGG', ready: '.dish-card .rule-strip', seat: '小雨', lang: 'en', action: 'dish' },
+  { name: 'table-night', path: '/t/HHHH', ready: '.tally-night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
 ];
@@ -122,6 +126,7 @@ for (const screen of screens) {
     if (screen.action === 'dress') await page.locator('.rt-tag.is-me').click();
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
+    if (screen.action === 'dish') await page.locator('.lobby-all .board-cell button', { hasText: /国王游戏/ }).click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
     if (screen.action === 'price-convert') await page.locator('.shop-modes button').last().tap();
     if (screen.action === 'price-deal' || screen.action === 'price-first') {
@@ -177,7 +182,9 @@ for (const screen of screens) {
     // Soft assertion ensures a failed accessibility audit still captures the visual diff.
     expect.soft(unexpected, `${screen.name}: untriaged serious/critical axe violations`).toEqual([]);
     if (screen.hide) await page.addStyleTag({ content: `${screen.hide.join(', ')} { visibility: hidden !important; }` });
-    await expect(page).toHaveScreenshot(`${screen.name}.png`);
+    await expect.soft(page).toHaveScreenshot(`${screen.name}.png`);
+    // the same with every other stylesheet of the site loaded too, as on the phone of someone who has been everywhere
+    if (!screen.path.startsWith('/ui-preview')) expect(await restyled(page), `${screen.name}: restyled by another part of the site`).toEqual([]);
   });
   });
 }

@@ -12,7 +12,7 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -476,8 +476,13 @@ export async function restoreSession(): Promise<void> {
 
 // Bind tab answers to this sign-in without copying a bearer token into session storage.
 const pending = new Map<string, Promise<unknown>>();
+/** 没变就不重读 (T104): each path's last whole answer, with the count of changes at its shops it's as of (`lookAgain`). */
+const wholes = new Map<string, { rev: string; at: number; answer: object }>();
+/** …and how long it's good for while nothing changes, for what the server works out from the clock (which tables are free now: the screen on the wall says little else); a group buy's orders have none of that. */
+const wholeMs = (path: string): number => (path.startsWith("/my/offers/") ? 30 : path.endsWith("/screen") ? 1 : 2) * 60_000;
 
 function clearAnswers(prefix = "") {
+  for (const path of wholes.keys()) if (path.startsWith(prefix)) wholes.delete(path);
   for (const path of pending.keys()) if (path.startsWith(prefix)) pending.delete(path);
   forgetAnswers(prefix);
 }
@@ -503,14 +508,30 @@ export async function prepareMerchant() {
   });
 }
 
+/**
+ * 没变就不重读 (T104): a page that looks again and again sends the count of changes its last answer came with, and is told
+ * only that nothing has changed since; whoever asked gets the whole answer either way, with the time it is now.
+ * `whole`: told of an answer that did come whole.
+ */
+export async function lookAgain<T>(path: string, signedIn = false, whole: (answer: T) => void = () => {}): Promise<T> {
+  const token = session();
+  const had = wholes.get(path);
+  const said = await ask<T | Same>(path, { signedIn, since: had && Date.now() - had.at < wholeMs(path) ? had.rev : undefined });
+  if (had && typeof said === "object" && said !== null && "same" in said) return { ...had.answer, now: said.now } as T;
+  const answer = said as T & { rev?: unknown };
+  if (typeof answer?.rev === "string" && token === session()) wholes.set(path, { rev: answer.rev, at: Date.now(), answer });
+  whole(answer);
+  return answer;
+}
+
 /** Pointer down and mount share one request. A write detaches older reads before they can refill the cache. */
 export function merchant<T>(path: string, fresh = false): Promise<T> {
   const underway = pending.get(path);
   if (!fresh && underway) return underway as Promise<T>;
   const token = session();
-  const request = ask<T>(path, { signedIn: true }).then((answer) => {
+  // (one that's the same is kept already)
+  const request = lookAgain<T>(path, true, (answer) => {
     if (pending.get(path) === request && token && token === session()) keep(path, answer);
-    return answer;
   }).finally(() => {
     if (pending.get(path) === request) pending.delete(path);
   });
@@ -518,7 +539,7 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
-export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; signal?: AbortSignal; kept?: () => void } = {}): Promise<T> {
+export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
   let res: Response;
@@ -531,6 +552,7 @@ export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body
         ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
         // (a merchant's own pages only: a buyer's requests never carry it)
         ...(init.signedIn ? { authorization: `Bearer ${session()}` } : {}),
+        ...(init.since ? { [SINCE_HEADER]: init.since } : {}),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });

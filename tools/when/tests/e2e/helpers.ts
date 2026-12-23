@@ -169,15 +169,16 @@ export const closePhones = (browser: Browser) => Promise.all(browser.contexts().
 
 /** Nothing on the page is wider than the phone. */
 export const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-/** Every button in view can be pressed with a thumb: 44 high or more. */
+/** Every button in view can be pressed with a thumb: 44 high or more (one just let go of is, a moment later). */
 export async function thumbs(page: Page) {
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll("button, a[href]")]
-      .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
-      .map((el) => ({ el, box: el.getBoundingClientRect(), round: ["::before", "::after"].map((it) => getComputedStyle(el, it)) }))
-      // a small mark may have a larger place to tap round it
-      .filter(({ box, round }) => box.height > 0 && box.height < 43.5 && !round.some((hit) => hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
-      .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
-  );
-  expect(small).toEqual([]);
+  const small = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("button, a[href]")]
+        .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
+        .map((el) => ({ el, box: el.getBoundingClientRect(), round: ["::before", "::after"].map((it) => getComputedStyle(el, it)) }))
+        // a small mark may have a larger place to tap round it
+        .filter(({ box, round }) => box.height > 0 && box.height < 43.5 && !round.some((hit) => hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
+        .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
+    );
+  await expect.poll(small).toEqual([]);
 }

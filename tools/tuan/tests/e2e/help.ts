@@ -1,7 +1,7 @@
 // What the phone-in-a-browser tests share: a shop and a group buy made through the API (as the
 // owner's panel and a merchant's own pages do), the merchant's own view of it, a phone of its own
 // (a browser context: its own storage), and catching what a page copies.
-import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
 import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
@@ -12,6 +12,15 @@ export const WECHAT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 export const ORDER_URL = /\/tuan\/o\/[2-9A-HJKMNP-Z]{6}$/;
 export const as = (session: string) => ({ authorization: `Bearer ${session}` });
 export const word = () => Math.random().toString(36).slice(2, 10).replace(/[^a-z]/g, "x");
+
+/**
+ * What an address answers, all of it, for a test that changes it on the way: a merchant's page that looks again asks
+ * only whether anything has changed since (T104, src/client/api.ts `lookAgain`), and is told no more than that.
+ */
+export function whole(route: Route): Promise<APIResponse> {
+  const { "x-since": _, ...headers } = route.request().headers();
+  return route.fetch({ headers });
+}
 
 /** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top. The leader's account runs the shop. */
 export async function start(request: APIRequestContext, more: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
