@@ -327,6 +327,32 @@ a {
 .topbar-right {
   justify-content: flex-end;
 }
+/* the way back to changle.ca's front page: the house and its word */
+.hall-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .hall-btn {
+    justify-content: center;
+    width: var(--tap);
+    padding: 0;
+  }
+  .hall-btn > span {
+    display: none;
+  }
+}
 .topbar-title {
   min-width: 0;
   text-align: center;

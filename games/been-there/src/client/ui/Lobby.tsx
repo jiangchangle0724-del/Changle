@@ -13,7 +13,7 @@ import { prefs } from "../prefs";
 import { send, update } from "../store";
 import { FaceRing } from "./Hud";
 import { HowTo } from "./HowTo";
-import { RobotIcon, ShareIcon } from "./icons";
+import { HouseIcon, RobotIcon, ShareIcon } from "./icons";
 import { WatchTv } from "./Settings";
 import { Switch } from "./Switch";
 import { warmTable } from "./warm3d";
@@ -93,10 +93,12 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
           <Btn kind="ghost" class="back-table" onClick={() => backToTable(table)}>
             ‹ {t("backToTable")}
           </Btn>
-        ) : demo && onChangle() ? (
-          <Btn kind="ghost" class="back-table" onClick={() => location.assign("/")}>
-            ‹ {t("backToSite")}
-          </Btn>
+        ) : onChangle() ? (
+          // (Steve, 2026-12-22: the same house and word as every game and tool; site/src/ui/HallButton.tsx)
+          <a class="btn ghost hall" href="/" aria-label={t("toHall")}>
+            <HouseIcon size={20} />
+            {t("hall")}
+          </a>
         ) : (
           <span />
         )}

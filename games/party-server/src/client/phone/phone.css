@@ -131,6 +131,25 @@ img {
 .chip.is-round {
   padding: 0;
 }
+/* the way back to changle.ca's front page: the house and its word */
+.chip.hall {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .chip.hall {
+    justify-content: center;
+    padding: 0;
+  }
+  .chip.hall > span {
+    display: none;
+  }
+}
 .btn {
   display: grid;
   place-content: center;

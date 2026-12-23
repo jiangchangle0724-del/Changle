@@ -8,6 +8,8 @@ import { other, t, type Key } from "../i18n";
 /** Line icons, 24 x 24, stroked (drawn for this game). */
 const ICONS = {
   back: "M15 5l-7 7 7 7",
+  // the way back to changle.ca's front page (lucide's house, as on the site)
+  house: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   help: "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17h.01",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
@@ -101,11 +103,21 @@ export function IconButton(props: { icon: IconName; label: string; onClick: () =
   );
 }
 
-/** The game's top bar: back on the left, the bilingual title in the middle, the extras on the right. */
-export function TopBar(props: { onBack?: () => void; backLabel?: string; right?: ComponentChildren; center?: ComponentChildren }) {
+/** changle.ca's front page: the same house and word at the top left of every game and tool there (Steve, 2026-12-22; site/src/ui/HallButton.tsx). */
+export function Hall() {
+  return (
+    <a class="hall-btn" href="/" aria-label={t("toHall")}>
+      <Icon name="house" size={20} />
+      <span>{t("hall")}</span>
+    </a>
+  );
+}
+
+/** The game's top bar: one step back on the left (`hall`: the way out of the game instead), the bilingual title in the middle, the extras on the right. */
+export function TopBar(props: { hall?: boolean; onBack?: () => void; backLabel?: string; right?: ComponentChildren; center?: ComponentChildren }) {
   return (
     <header class="topbar">
-      <div class="topbar-side">{props.onBack && <IconButton icon="back" label={props.backLabel ?? t("back")} onClick={props.onBack} />}</div>
+      <div class="topbar-side">{props.hall ? <Hall /> : props.onBack && <IconButton icon="back" label={props.backLabel ?? t("back")} onClick={props.onBack} />}</div>
       <div class="topbar-title">{props.center ?? <BiTitle k="title" />}</div>
       <div class="topbar-side topbar-right">{props.right}</div>
     </header>

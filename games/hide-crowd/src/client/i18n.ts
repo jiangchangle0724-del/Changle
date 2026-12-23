@@ -368,6 +368,8 @@ const S = {
   menu: ["更多", "More"],
   close: ["关闭", "Close"],
   back: ["返回", "Back"],
+  hall: ["大厅", "Home"],
+  toHall: ["回大厅", "Back to changle.ca's home page"],
   language: ["English", "中文"],
   languageName: ["语言", "Language"],
   reduceMotion: ["减弱动效", "Reduce motion"],
