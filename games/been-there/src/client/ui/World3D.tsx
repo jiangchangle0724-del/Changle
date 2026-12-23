@@ -63,6 +63,17 @@ export function loadWorld(): Promise<WorldModule> {
 const FRESH = 40_000;
 /** (not under a test robot, whose tests look at a board at rest, unless a test asks for it: Board.tsx) */
 const opens = !navigator.webdriver || !!(window as unknown as { __w3dOpening?: boolean }).__w3dOpening;
+/** Whether the islands come up now: a new game, and this tab hasn't shown it yet. */
+function risesNow(startedAt: number): boolean {
+  if (!opens || !startedAt || serverNow() - startedAt > FRESH) return false;
+  try {
+    if (sessionStorage.getItem("bt.isles") === String(startedAt)) return false;
+    sessionStorage.setItem("bt.isles", String(startedAt));
+  } catch {
+    // (private mode: they may come up again on a reload)
+  }
+  return true;
+}
 
 /** How far out on its space a city's landmark stands (board units), and how big it's drawn: past the end
  * of its name (which reaches about 446 out, read across a space at the side of the board) and just in
@@ -516,7 +527,7 @@ export function World3D({
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
-        isles: { flight: fl && fl.kind !== undefined ? { ...fl, kind: fl.kind } : null, fresh: opens && sNow - startedRef.current < FRESH },
+        isles: { flight: fl && fl.kind !== undefined ? { ...fl, kind: fl.kind } : null, fresh },
         day: roomDay(startedRef.current),
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
@@ -540,6 +551,7 @@ export function World3D({
       stage.room = null;
       stage.diceAt = null;
     };
+    const fresh = risesNow(startedRef.current);
     const start = () => loadWorld()
       .then((mod) => {
         if (gone) return;

@@ -448,7 +448,7 @@ test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的�
   expect(q.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，中间的小岛上这三座城的地标也立着；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -477,8 +477,6 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       [8, 1, 5],
     ])
       Object.assign(d[at], { owner, houses, mort: false });
-    // (and it has been to Cairo, Istanbul and Dubai: the globe's planes fly between them)
-    st.game.s.ps[0].stamps = ["cairo", "istanbul", "dubai"];
     localStorage.setItem("bt.demo.room", JSON.stringify(st));
   });
   await p.page.reload();
@@ -486,11 +484,13 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
     timeout: 45_000,
   });
-  // On the globe in the middle, the three cities built on glow; now and then a little airliner flies
-  // between two of the cities been to.
-  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { glows: number; ambients: number } }).__w3dGlobe ?? null);
-  await expect.poll(async () => (await globe())?.glows, { timeout: 30_000 }).toBe(3);
-  await expect.poll(async () => (await globe())?.ambients, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
+  // On the islands in the middle, the landmarks of the three cities that are somebody's stand; the rest are for sale.
+  const standing = () =>
+    p.page.evaluate(() => {
+      const isles = (window as unknown as { __w3dIsles?: { cities?: Record<string, { color: string | null; up: number }> } }).__w3dIsles;
+      return Object.entries(isles?.cities ?? {}).filter(([, c]) => c.color && c.up === 1).map(([id]) => id).sort();
+    });
+  await expect.poll(standing, { timeout: 30_000 }).toEqual(["cairo", "capetown", "mexicocity"]);
   // The 2D buildings step aside; the town has the same ones standing.
   await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
   const town = () =>
@@ -588,10 +588,10 @@ test("两个手指：捏合放大缩小地图（停在最近的一档），转�
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘中间的地球：升起来，平面地图让开；有队飞去别的地区，飞机沿大圆航线飞、地球跟着转；关掉 3D，平面地图回来", async ({ browser }) => {
+test("立体棋盘中间的小岛：平面地图让开；买下一座城，它的地标从岛上长出来、底座换成主人的颜色；走到哪座岛边上哪座岛亮；有队飞去别的地区，小飞机从一座岛飞到另一座；关掉 3D，平面地图回来", async ({ browser }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
-  const p = await newPhone(browser, "地球", { ...iphone, locale: "zh-CN" });
+  const p = await newPhone(browser, "小岛", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
     try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
@@ -601,37 +601,43 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   });
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
-  // Up out of the board once its pictures are in; the flat map, its flights and its planes step aside.
-  await expect(p.page.locator(".boardwrap.w3d.globe3d")).toBeVisible({ timeout: 60_000 });
-  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean; clouds: boolean; drift: number } }).__w3dGlobe ?? null);
-  await expect.poll(async () => (await globe())?.risen, { timeout: 15_000 }).toBe(true);
-  // Clouds gather over it once they're drawn, and drift round the world.
-  await expect.poll(async () => (await globe())?.clouds, { timeout: 45_000 }).toBe(true);
-  const drift = (await globe())!.drift;
-  await expect.poll(async () => (await globe())!.drift, { timeout: 30_000 }).toBeGreaterThan(drift);
+  // There with the board; the flat map, its flights and its planes step aside. Every city is for sale.
+  await expect(p.page.locator(".boardwrap.w3d.isles3d")).toBeVisible({ timeout: 60_000 });
+  type Isles = { up: boolean; near: number; rings: number[]; flying: boolean; flights: number; cities: Record<string, { color: string | null; up: number; flag: number; isle: number }> };
+  const isles = () => p.page.evaluate(() => (window as unknown as { __w3dIsles?: Isles }).__w3dIsles ?? null);
+  await expect.poll(async () => Object.values((await isles())?.cities ?? {}).filter((c) => !c.color && !c.up).length, { timeout: 15_000 }).toBe(22);
   expect(await p.page.locator(".roundboard .routemap").evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
-  // Played on (buying nothing) till a team flies to another region: the airliner flies it. (Noted in
-  // the page as it happens: a flight is a few seconds, and a slow machine's looks are further apart.)
+  // Our first throw is 4 + 5, Rio. Bought, its landmark comes up on its region's island, in our colour,
+  // and our flag after it; and that island has our ring in the water round it while we're there.
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await isles())?.cities.rio.color; ) if (!(await tap(p))) await p.page.waitForTimeout(100);
+  await expect.poll(async () => { const c = (await isles())!.cities.rio; return [c.up, c.flag]; }, { timeout: 20_000 }).toEqual([1, 1]);
+  const rio = (await isles())!.cities.rio;
+  expect(rio.color).toBe(await p.page.evaluate(() => document.querySelector('.roundboard .sp[data-at="9"] .om circle')?.getAttribute("fill")));
+  // Played on (buying nothing) till a team flies to another region: a little airliner flies from island
+  // to island. (Noted in the page as it happens: a flight is a few seconds, and a slow machine's looks
+  // are further apart. So are the islands the teams on turn are by.)
   await p.page.evaluate(() => {
-    const w = window as unknown as { __w3dGlobe?: { flying: boolean; plane: boolean }; __flew?: boolean };
+    const w = window as unknown as { __w3dIsles?: Isles; __flew?: boolean; __near?: number[] };
+    w.__near = [];
     const look = () => {
-      if (w.__w3dGlobe?.flying && w.__w3dGlobe.plane) w.__flew = true;
+      const g = w.__w3dIsles;
+      if (g?.flying) w.__flew = true;
+      if (g?.near && g.rings[g.near] > 0.5 && !w.__near!.includes(g.near)) w.__near!.push(g.near);
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
-  let flew = false;
-  for (const end = Date.now() + 150_000; Date.now() < end && !flew; ) {
-    if (await p.page.evaluate(() => !!(window as unknown as { __flew?: boolean }).__flew)) flew = true;
-    else if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
-  }
-  expect(flew, `a flight flown on the globe (${JSON.stringify(await globe())})`).toBe(true);
-  await expect.poll(async () => (await globe())?.flying, { timeout: 15_000 }).toBe(false);
+  const seen = () => p.page.evaluate(() => { const w = window as unknown as { __flew?: boolean; __near: number[] }; return { flew: !!w.__flew, near: w.__near.length }; });
+  let last = await seen();
+  for (const end = Date.now() + 150_000; Date.now() < end && !(last.flew && last.near > 1); last = await seen()) if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  expect(last.flew, `a flight between the islands (${JSON.stringify(await isles()).slice(0, 300)})`).toBe(true);
+  expect(last.near, "the island a team is by lights up, one and then another").toBeGreaterThan(1);
+  await expect.poll(async () => (await isles())?.flying, { timeout: 15_000 }).toBe(false);
   // Off in the settings: the flat map is back.
   await openMenu(p);
   await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
-  await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });
+  await expect(p.page.locator(".boardwrap.isles3d")).toHaveCount(0, { timeout: 10_000 });
   await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
   expect(p.errors).toEqual([]);
 });
@@ -1122,11 +1128,9 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   // What the first throw shows (the dice, their sum's sign, the walls the ride looks at) has its
   // drawing programs made as the board comes up, none as it's thrown: the browser makes one the first
   // time it's drawn and the page waits for it, a tenth of a second and more for the three a throw used
-  // to make. Counted from when the middle of the board is up too (the globe's pictures come in after
-  // the board, and its clouds are drawn a few rows a frame).
-  await expect
-    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
-    .toBe(true);
+  // to make. Counted from when the middle of the board is there too (the islands' file may come after
+  // the board).
+  await expect.poll(() => p.page.evaluate(() => !!(window as unknown as { __w3dIsles?: { up: boolean } }).__w3dIsles?.up), { timeout: 45_000 }).toBe(true);
   const made = () => p.page.evaluate(() => (window as unknown as { __made: number }).__made);
   const madeBefore = await made();
   expect(madeBefore, "the layer's programs are counted").toBeGreaterThan(10);
@@ -1622,9 +1626,7 @@ test("开场不卡：浏览器能在一边建画图程序的时候，立体棋�
   // The first throw makes none (they were all asked for as the board came up, the shadows' too), so
   // uses none early either. Counted from when the middle of the board is up, as in the dice's test.
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
-  await expect
-    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
-    .toBe(true);
+  await expect.poll(() => p.page.evaluate(() => !!(window as unknown as { __w3dIsles?: { up: boolean } }).__w3dIsles?.up), { timeout: 45_000 }).toBe(true);
   const before = await aside();
   await p.page.locator(ROLL).click();
   await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 30_000, message: "the dice are thrown" }).toBe(2);
@@ -1672,6 +1674,9 @@ test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子�
   await expect.poll(async () => (await round()).slice(-1)[0], { timeout: 30_000 }).toBe(0);
   const rested = await view();
   expect(rested).not.toBe("");
+  // (and by then the islands in its middle have come up out of the sea, one after another)
+  const risen = () => p.page.evaluate(() => (window as unknown as { __w3dIsles?: { risen: number[] } }).__w3dIsles?.risen ?? []);
+  await expect.poll(risen, { timeout: 30_000 }).toEqual(Array(9).fill(1));
   // The same game again (the page reloaded): no opening shot, and the board rests as it did.
   await p.page.reload();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });

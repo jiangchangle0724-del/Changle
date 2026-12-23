@@ -29,3 +29,20 @@ node scripts/toys/look.cjs src/client/media/3d /tmp/look.png \
 
 What each can do, and how, is in `src/client/world3d/toy.ts`. After a change of looks, take the table's
 photographs again too: `scripts/photo.cjs` and `scripts/share.cjs`.
+
+# The islands and the landmarks (src/client/media/3d/isles.toy)
+
+What stands in the board's middle and on its ring, out of the same blocks, in one file:
+
+* `isles.mjs`: the sea's chart, the islands and what lives there (the bank's chest, boats, a balloon, clouds,
+  plates, flags). Where each region's island lies is at the top (`ISLES`).
+* `marks.mjs`: the 22 cities' landmarks and the airliner, a dozen lines each. How big each stands: `SIZE`.
+* `sheet.ts`, `sheet.cjs`: contact sheets, to judge them by.
+
+```
+node scripts/toys/isles.mjs                       # writes src/client/media/3d/isles.toy (5 s)
+ONLY=paris,rio OUT=/tmp/some.toy node scripts/toys/isles.mjs
+node scripts/toys/sheet.cjs /tmp/some.toy /tmp/sheet.png '{"names":["mark-paris","mark-rio"],"cols":2,"size":460,"pitch":35}'
+```
+
+What moves, and when, is in `src/client/world3d/isles.ts`.
