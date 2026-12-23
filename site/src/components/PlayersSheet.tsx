@@ -5,6 +5,7 @@ import { seatNumber } from "../lib/people";
 import { forgetRegulars, regulars, remember, type Regular } from "../lib/regulars";
 import { LONGEST, moved, welcomed, without, written } from "../lib/roster";
 import { sfx } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { SEAT_COLORS } from "../shared/looks";
 import { useStore } from "../store";
 import { Sheet } from "./Sheet";
@@ -129,10 +130,12 @@ export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => 
             <div className="who-count" data-small={tall < 0.7 || undefined} role="group" aria-label={zh ? "今晚几个人" : "How many of us"}>
               <button type="button" onClick={() => count(players.length - 1)} disabled={players.length <= 1} aria-label={zh ? "少一个人" : "One fewer"}>
                 <Minus size={20} aria-hidden="true" />
+                <Tick />
               </button>
               <output>{howMany(lang, players.length)}</output>
               <button type="button" onClick={() => count(players.length + 1)} disabled={players.length >= MOST} aria-label={zh ? "多一个人" : "One more"}>
                 <Plus size={20} aria-hidden="true" />
+                <Tick />
               </button>
             </div>
           }

@@ -4912,6 +4912,42 @@ async function sentencing() {
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   ok((await pa.locator("#split-list .split-row", { hasText: "晚饭" }).count()) === 1 && (await pa.locator(".split-standing").innerText()).includes("$93"), "saved as any other: its row, and I owe 阿甲 $93 (half of $186)");
+  // the ledger's own way in, 一句话 at its foot: 记一笔 comes with the sheet up
+  const way = pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") });
+  /** On the ledger, with nothing open over it and no entry of anything's left on the history. */
+  const onLedger = async () => {
+    await way.waitFor();
+    await closed(pa);
+    await pa.waitForTimeout(300);
+    return !(await pa.locator(".split-keys").count()) && !(await pa.evaluate("history.state?.sheet"));
+  };
+  await way.click();
+  await field.waitFor();
+  ok(await field.evaluate((e) => e === document.activeElement), "一句话 at the ledger's foot opens ready to type into");
+  await field.pressSequentially("打车 24 阿乙付的", { delay: 15 });
+  await sheet.getByRole("button", { name: t("sentenceFill") }).click();
+  await closed(pa);
+  await pa.waitForTimeout(400);
+  ok((await pa.locator(".split-add-amount output").allTextContents()).join() === "$24" && (await pa.locator(".split-fields .split-field strong").first().innerText()) === "阿乙", "填上 there fills in 记一笔, which stays to be looked over: $24, 阿乙 paid");
+  await button(pa, "done").click();
+  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
+  ok(await onLedger(), "saved: its row on the ledger, and nothing left open");
+  await way.click();
+  await field.waitFor();
+  await pa.keyboard.press("Escape");
+  ok(await onLedger(), "shut with nothing filled in, it leads back to the ledger, in one step");
+  await way.click();
+  await field.waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "and so does the phone's own back");
+  await way.click();
+  await field.waitFor();
+  await field.pressSequentially("停车 6", { delay: 15 });
+  await field.press("Enter");
+  await closed(pa);
+  await pa.locator(".split-keys").waitFor();
+  await pa.goBack();
+  ok(await onLedger(), "filled in and not saved, the phone's back leaves 记一笔 for the ledger");
   // in English, on the narrowest phone, and paid in yen
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {

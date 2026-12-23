@@ -50,9 +50,12 @@ export async function portraits(stage: ToyStage, toy: Toy, color: string) {
   return { full: await blob(full.c, "image/jpeg", 0.88), round: await blob(round.c, "image/jpeg", 0.88), cut, seat: await seat(stage) };
 }
 /** It at a table, in every mood (shared/seat.ts). */
-const seat = (stage: ToyStage) => blob(seatPicture(stage.seated(), "#2b2550"), "image/jpeg", 0.78);
+const seat = async (stage: ToyStage) => {
+  await stage.readyProps();
+  return blob(seatPicture(stage.seated(), "#2b2550"), "image/jpeg", 0.78);
+};
 
-/** For a toy saved before there was a picture of it at a table: drawn and sent up now. */
+/** For a toy whose picture at a table is missing, or has fewer moods than there are now: drawn and sent up now. */
 export async function seatNow(stage: ToyStage): Promise<SelfUser> {
   return (await api<{ user: SelfUser }>("/me/toy/seat", { method: "PUT", body: { seat: await blobToB64(await seat(stage)) } })).user;
 }

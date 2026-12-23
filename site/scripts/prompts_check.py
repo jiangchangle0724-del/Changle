@@ -5,6 +5,7 @@ which the tidy scripts had walked past (docs/briefs/prompts.md).
 usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664] [reduced]
        python3 scripts/prompts_check.py [base_url] table [seed] [steps] [phones]
        python3 scripts/prompts_check.py [base_url] fit
+       python3 scripts/prompts_check.py [base_url] flick
   play   one phone: faces, throws, the button, the last card back, the settings, a reload, the other language.
          Every ten steps the card lies straight, the page is as wide as the phone and the button leads on
   table  the same online: answers, the host's settings, cards of their own, a reload, a phone without signal
@@ -12,6 +13,8 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
   fit    every card in both languages, with and without a twist's flag, on a dozen screens, and the ones that
          name somebody with short names and long: nothing past an edge or under the tag, no character left alone
          on a line. Run it after adding cards or changing how they are printed
+  flick  quick flicks and slow drags on a phone that draws four frames a second, twelve, and as many as it likes:
+         every flick throws the card, no slow short drag does (src/lib/trail.ts)
 CHROME=/path/to/chrome for a browser other than Playwright's own.
 """
 import json, os, random, re, sys, time
@@ -270,7 +273,7 @@ def table(browser):
             sizes = [g.evaluate("Math.max(document.scrollingElement.scrollWidth, innerWidth)") for g in everyone]
             if set(sizes) != {390}:
                 wrong("a page is wider than its phone", sizes, did[-20:])
-    errs = [(g._name, e[:200]) for g in everyone for e in g._errs if not re.search("WebSocket|ERR_|Failed to load|sessionStorage|vibrate", e)]
+    errs = [(g._name, e[:200]) for g in everyone for e in g._errs if not re.search("WebSocket|ERR_|Failed to load|(local|session)Storage' property|vibrate", e)]  # (the blank page of somebody who left has no storage)
     if errs:
         wrong("page errors", errs[:3])
     print(f"table {code}, seed {SEED}, {STEPS} steps, {many} phones: card {view(host)['n']}, {bad} wrong")
@@ -328,7 +331,7 @@ MEASURE = """async ({ lang, names }) => {
 
 
 def fit(browser):
-    screens = [(390, 664, 6), (390, 664, 15), (390, 753, 5), (375, 548, 6), (375, 548, 15), (360, 600, 5), (320, 568, 6), (402, 714, 6), (430, 800, 4), (844, 390, 6), (667, 375, 12), (820, 1180, 6)]
+    screens = [(390, 664, 6), (390, 664, 8), (390, 664, 12), (390, 664, 15), (390, 753, 5), (375, 548, 6), (375, 548, 15), (360, 600, 5), (320, 568, 6), (402, 714, 6), (430, 800, 4), (844, 390, 6), (667, 375, 12), (820, 1180, 6)]
     for w, h, n in screens:
         for lang in ("zh", "en"):
             pg = alone(browser, n, w, h, lang)
@@ -339,9 +342,28 @@ def fit(browser):
             pg.context.close()
 
 
+def flick(browser):
+    count = "() => Number((document.querySelector('header').innerText.match(/第 (\\d+) 张/) || [0, 0])[1])"
+    for busy in (240, 80, 0):
+        pg = alone(browser, 5, 390, 664)
+        cdp = pg.context.new_cdp_session(pg)
+        pg.evaluate("ms => { if (ms) setInterval(() => { for (const end = performance.now() + ms; performance.now() < end; ); }, ms + 8) }", busy)
+        for far, fast, goes in ((-140, 2000, True), (-70, 1200, True), (-45, 900, True), (60, 1000, True), (-30, 150, False), (-60, 200, False)):
+            went = 0
+            for _ in range(4):
+                was = pg.evaluate(count)
+                cdp.send("Input.synthesizeScrollGesture", {"x": 200, "y": 230, "xDistance": far, "yDistance": 4, "speed": fast, "gestureSourceType": "touch", "preventFling": False})
+                pg.wait_for_timeout(1300)
+                went += pg.evaluate(count) != was
+            print(f"a frame every {busy or 16} ms, {far}px at {fast}px/s: {went} of 4 went", flush=True)
+            if went != (4 if goes else 0):
+                wrong(f"should have been {4 if goes else 0}")
+        pg.context.close()
+
+
 with sync_playwright() as p:
     chrome = os.environ.get("CHROME")
     b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
-    {"play": play, "table": table, "fit": fit}[WHAT](b)
+    {"play": play, "table": table, "fit": fit, "flick": flick}[WHAT](b)
     b.close()
 sys.exit(1 if bad else 0)

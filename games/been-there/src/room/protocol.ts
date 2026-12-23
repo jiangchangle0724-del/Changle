@@ -43,13 +43,13 @@ export const TIMING = {
   triviaFirst: 4 * 60_000,
   /**
    * …which comes up this long after the landing, once every screen has played the move and its stamp
-   * (ui/ridePlan.ts: 4.2 s at the most), so the question never says where a token is going to land.
+   * (beats.ts: 5.9 s at the most), so the question never says where a token is going to land.
    * After a team's first visit to the city it waits for `landing` instead: the landing scene plays first.
    * What the landing asks of the table comes first too (a purchase, an auction, a vote, Rio's dance):
    * after one the waiting teams had a part in, the question leaves them this long again to see how
    * it came out. And one that had to wait never comes up sooner than this after a team's throw.
    */
-  triviaLand: 4_500,
+  triviaLand: 6_000,
   /** Waiting players' quiz: time to answer. */
   trivia: 12_000,
   /** …then the answer and its source stay up this long. */
@@ -79,7 +79,7 @@ export const TIMING = {
    * A throw's ride and a first visit's landing scene play on the team's phone for up to this long
    * (ui/ridePlan.ts, ui/Touchdown.tsx): the turn clock starts after them.
    */
-  landing: 10_000,
+  landing: 11_500,
   /** A team whose phones have all dropped off is played by the computer after this. */
   takeover: 15_000,
   /** Open trade offers expire. */
