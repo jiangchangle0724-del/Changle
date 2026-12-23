@@ -219,8 +219,9 @@ function LobbyTable() {
       );
     }
     const short = Math.max(0, ONLINE_MIN[id] - players.length);
-    // it's the one on the table already: on with it
-    if (id === front && still)
+    // it's the one on the table already, and on this phone's too (a table opened from a game's card may still be
+    // turning to it, and 开始 starts what is up here): on with it
+    if (id === front && id === game.id && still)
       return short ? (
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); frame.openInvite(); }}>
           <UserPlus size={19} aria-hidden="true" />

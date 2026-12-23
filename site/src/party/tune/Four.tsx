@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
+import { afterTap, Tick } from "../../lib/tick";
 import { useStore } from "../../store";
 import type { QuizChoice } from "./parts";
 import "../../ui/base.css";
@@ -18,6 +19,16 @@ export function Four({ choices, tried = [], right = null, mine = null, disabled 
   const { lang } = useStore();
   const zh = lang === "zh";
   const done = right !== null;
+  // (two fingers in the same instant are one answer)
+  const going = useRef(false);
+  const tap = (id: number) => {
+    if (going.current) return;
+    going.current = true;
+    afterTap(() => {
+      going.current = false;
+      onPick?.(id);
+    });
+  };
   return (
     <div className={`fo ${done ? "is-done" : ""} ${small ? "is-small" : ""} ${blank ? "is-blank" : ""}`} role="group" aria-label={zh ? "四个歌名" : "Four titles"}>
       {(blank && !choices.length ? BLANK : choices).map((c, i) => {
@@ -30,7 +41,7 @@ export function Four({ choices, tried = [], right = null, mine = null, disabled 
             <span className="fo-letter">{LETTERS[i]}</span>
           </span>
         ) : (
-          <button key={c.id} type="button" className={`fo-one ${is}`} style={{ ["--hue" as string]: HUES[i], ["--n" as string]: i } as CSSProperties} disabled={disabled || done || missed || mine !== null} aria-pressed={mine === c.id || undefined} onClick={() => onPick?.(c.id)}>
+          <button key={c.id} type="button" className={`fo-one ${is}`} style={{ ["--hue" as string]: HUES[i], ["--n" as string]: i } as CSSProperties} disabled={disabled || done || missed || mine !== null} aria-pressed={mine === c.id || undefined} onClick={() => tap(c.id)}>
             <span className="fo-letter" aria-hidden="true">
               {is === "is-right" ? <Check size={20} strokeWidth={3.4} /> : is === "is-wrong" ? <X size={20} strokeWidth={3.4} /> : LETTERS[i]}
             </span>
@@ -40,6 +51,7 @@ export function Four({ choices, tried = [], right = null, mine = null, disabled 
             </span>
             {is === "is-right" && <span className="ui-visually-hidden">{zh ? "对了" : "Right"}</span>}
             {is === "is-wrong" && <span className="ui-visually-hidden">{zh ? "不是这首" : "Not this one"}</span>}
+            <Tick />
           </button>
         );
       })}

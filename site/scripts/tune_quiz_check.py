@@ -10,7 +10,9 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
 `people`     how many, and who: one tap for the count, the same dumplings all the way from the home page's
              list to the pads, and the site's own sheet for names and hats comes up where it can be touched.
 `race`       one phone, everyone's buzzer: two hands at once, a wrong answer sits the song out, time runs
-             out, a reload carries on, the record turned by hand.
+             out, a reload carries on, the record turned by hand; the phone on its side, the screen kept on,
+             the last screen and another game from there.
+`iphone`     what an iPhone feels: each tap that should tick flips its hidden switch.
 `online`     a table of three phones where everyone picks, songs then the music box, memory sampled.
 `buzz`       the same table in a race: who's first, a miss is out and everyone else's buzzer stays live.
 `stress`     a phone locks mid-song and wakes up, a player walks off and another sits down, answers and
@@ -31,7 +33,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race` and `daily` work against a production build too (`vite preview`).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -214,8 +216,8 @@ def renderers_mb():
     return round(total / 2**20)
 
 
-def phone(browser, name, players=None, lang="zh"):
-    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="zh-CN")
+def phone(browser, name, players=None, lang="zh", **more):
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="zh-CN", **more)
     ctx.route("https://audio-ssl.itunes.apple.com/**", serve_preview)
     # no charts today: every song is in songs.ts
     ctx.route("https://itunes.apple.com/**", lambda r: r.fulfill(status=200, body='{"feed": {}}', headers={"content-type": "application/json", "access-control-allow-origin": "*"}))
@@ -585,6 +587,49 @@ def race(browser):
     ok(until(lambda: "/g/name-that-tune" not in pg.url and pg.url.endswith("/play"), 8000) is not None and names() == crew, f"[race] a tap goes straight on to it, with the same people ({path_of(pg.url)})")
     errs = errors_of([pg])
     ok(not errs, f"[race] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+
+
+def iphone(browser):
+    """What an iPhone feels, as far as it shows without one: every tap that should tick flips a hidden switch
+    (lib/tick.tsx), once the finger is up, and the game goes on just as it does elsewhere."""
+    pg = phone(browser, "iphone", players=CREW, user_agent=IPHONE)
+    pg.add_init_script("""localStorage.setItem('changle.tune.how', JSON.stringify({ level: 'easy', total: 5 }));
+      if (!('switch' in HTMLInputElement.prototype)) Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, configurable: true });
+      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);""")
+    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: pg.locator(".shf").count() > 0, 10000)
+    pg.wait_for_timeout(700)
+    ticks = lambda: pg.evaluate("__ticks.splice(0)")
+    pg.locator(".shf-crowd").tap()
+    pg.wait_for_timeout(700)
+    ticks()
+    pg.locator(".wh-one").nth(3).tap()
+    pg.wait_for_timeout(200)
+    ok(ticks() == ["wh-one"], "[iphone] a seat ticks")
+    pg.locator(".wh-foot button").last.tap()
+    pg.wait_for_timeout(700)
+    main_button(pg).tap()
+    step(pg, "play")
+    pg.wait_for_timeout(600)
+    for n in range(2):
+        ticks()
+        pg.locator(".bz-pad").nth(n).tap()
+        ok(at_step(pg) == "answer" and pg.locator(".fo-one").count() == 4, "[iphone] slapped: the song stops, the four titles are there")
+        pg.wait_for_timeout(700)
+        ok(ticks() == ["bz-pad"] and pg.locator(".bz-pad").count() == 0, "[iphone] the pad ticked as the finger lifted, then made room for the titles")
+        pg.locator(".fo-one").nth(right_at(pg)).tap()
+        ok(until(lambda: at_step(pg) in ("right", "reveal"), 2000) is not None and ticks() == ["fo-one"], "[iphone] a title ticks, and is the answer")
+        step(pg, "reveal", 5000)
+        pg.wait_for_timeout(700)
+        pg.locator(".tb-next").tap()
+        ok(step(pg, "play", 8000) is not None and ticks()[:1] == ["btn"], "[iphone] 下一首 ticks, and the next song is on")
+        pg.wait_for_timeout(500)
+    errs = errors_of([pg])
+    ok(not errs, f"[iphone] no console or page errors {errs[:4]}")
     pg.context.close()
 
 
@@ -1324,6 +1369,7 @@ ALL = {
     "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
     "people": [people],
     "race": [race],
+    "iphone": [iphone],
     "online": [online],
     "buzz": [buzz],
     "stress": [stress],

@@ -45,7 +45,7 @@
 .wh-one .guest-zzz {
   display: none;
 }
-.wh-one > span:last-child {
+.wh-one > span:last-of-type {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

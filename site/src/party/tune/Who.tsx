@@ -4,6 +4,7 @@ import type { Lang } from "../../i18n";
 import { MOST, toCount, type Person } from "../../lib/crowd";
 import { remember } from "../../lib/regulars";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
@@ -92,6 +93,7 @@ export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean
             <button key={i} type="button" role="radio" aria-checked={n === i + 1} aria-label={zh ? `${i + 1} 个人` : `${i + 1} people`} className={`wh-one ${i < n ? "is-in" : ""}`} onClick={() => set(i + 1)}>
               <Buddy look={looks.get(p.id)!} mood={i < n ? "easy" : "out"} i={i} small />
               <span>{n > 1 && i < n ? p.name : i + 1}</span>
+              <Tick />
             </button>
           ))}
         </div>
