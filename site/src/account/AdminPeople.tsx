@@ -88,7 +88,7 @@ export function AdminPeople({ o, reload }: { o: Overview | null; reload: () => P
     });
 
   const when = (at: number) => new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
-  const gameName = (g: string) => (isGameId(g) ? GAME_BY_ID[g].name[lang] : zh ? "大厅" : "Lobby");
+  const gameName = (g: string) => (isGameId(g) ? GAME_BY_ID[g].name[lang] : zh ? "桌上" : "At the table");
   /** where they are now, or when they were last here */
   const whereabouts = (p: Person) =>
     p.where ? `${gameName(p.where.game)} · ${p.where.code}` : p.online ? (zh ? "在逛网站" : "Browsing") : p.seen ? (zh ? `${ago(p.seen, lang)}来过` : `Here ${ago(p.seen, lang)}`) : "";

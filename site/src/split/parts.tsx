@@ -8,6 +8,7 @@ import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
+import { HallButton } from "../ui/HallButton";
 import type { Decimals, Ledger } from "./core";
 import { money } from "./format";
 import type { Key } from "./input";
@@ -32,12 +33,12 @@ export function Sentences({ text, lang }: { text: string; lang: Lang }) {
   );
 }
 
-/** The top bar: the way back (or ✕ on a screen that closes), the title in the middle, one or two buttons on the right. */
-export function Bar({ title, onBack, close, right, lang }: { title: ReactNode; onBack: () => void; close?: boolean; right?: ReactNode; lang: Lang }) {
+/** The top bar: the way back (or ✕ on a screen that closes, or `hall` on the first page: back to the hall), the title in the middle, one or two buttons on the right. */
+export function Bar({ title, onBack, close, hall, right, lang }: { title: ReactNode; onBack: () => void; close?: boolean; hall?: boolean; right?: ReactNode; lang: Lang }) {
   return (
     <header className="split-bar">
       <div className="split-bar-side">
-        <Button tone="icon" icon={close ? X : ChevronLeft} label={say(lang, close ? "close" : "back")} onClick={onBack} />
+        {hall ? <HallButton lang={lang} onClick={onBack} /> : <Button tone="icon" icon={close ? X : ChevronLeft} label={say(lang, close ? "close" : "back")} onClick={onBack} />}
       </div>
       <h1 className="split-bar-title">{title}</h1>
       <div className="split-bar-side split-bar-right">{right}</div>

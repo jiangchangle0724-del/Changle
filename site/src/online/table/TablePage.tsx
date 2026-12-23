@@ -3,6 +3,7 @@ import { TopBar } from "../../components/TopBar";
 import { setLight } from "../../lib/motion";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { HallButton } from "../../ui/HallButton";
 import { LangSwitch } from "../../ui/LangSwitch";
 import { dishes } from "./menu";
 import { RoundTable } from "./RoundTable";
@@ -22,7 +23,7 @@ export function TablePage({ code, onBack, seats = NOBODY, host = "", ghost, you,
   useEffect(() => setLight(games[0].gel, 0.6), [games]);
   return (
     <div className="screen net-screen lobby-screen door" style={{ ["--gel" as string]: games[0].gel }}>
-      <TopBar onBack={onBack} left={<LangSwitch lang={lang} onSwitch={() => setLang(lang === "zh" ? "en" : "zh")} />} />
+      <TopBar lead={<HallButton lang={lang} onClick={onBack} />} right={<LangSwitch lang={lang} onSwitch={() => setLang(lang === "zh" ? "en" : "zh")} />} />
       <div className="lobby">
         <div className={`lobby-scene ${quiet ? "is-quiet" : ""}`} inert>
           <div className="lobby-light" aria-hidden="true" />

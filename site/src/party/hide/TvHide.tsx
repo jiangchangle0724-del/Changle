@@ -21,7 +21,7 @@ export function TvHide({ v, table, Notice }: { v: HideView; table: string; Notic
   }, [v.code, table]);
   if (!v.code) return <Notice title={zh ? "藏在人群里：主人的手机正在开局" : "Hide in the Crowd: the host's phone is opening the game"} spinning />;
   if (state === "going") return <Notice title={zh ? "正在打开藏在人群里…" : "Opening Hide in the Crowd…"} spinning />;
-  if (state === "over") return <Notice title={zh ? "这局玩完了，等主人回到大厅" : "That game is over. The host takes everyone back to the lobby"} />;
+  if (state === "over") return <Notice title={zh ? "这局玩完了，等主人带大家回到桌上" : "That game is over. The host takes everyone back to the table"} />;
   return (
     <Notice title={zh ? "藏在人群里还在进行" : "Hide in the Crowd is still on"}>
       <button

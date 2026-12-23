@@ -155,8 +155,21 @@
 }
 
 /* the tally ‹ opens once a game is under way: who paid the most, everyone's count, three ways on */
+/* what there is to say, and next to it the poster of it (only once there is something) */
+.game-tally-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.game-tally-top .ui-button {
+  flex: none;
+  padding-inline: var(--space-4);
+}
 .game-tally-headline {
-  margin: 0 0 var(--space-4);
+  margin: 0;
+  min-width: 0;
   font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
 }
@@ -221,11 +234,12 @@
 .game-tally-actions > .next-up {
   margin-bottom: var(--space-1);
 }
+/* (not on a page 林波舞 has turned back upright: it's as narrow as a phone there) */
 @media (orientation: landscape) and (max-height: 520px) {
-  .game-tally-actions {
+  :where(html:not([data-turned])) .game-tally-actions {
     grid-template-columns: 1fr 1fr 1.4fr;
   }
-  .game-tally-actions > :last-child {
+  :where(html:not([data-turned])) .game-tally-actions > :last-child {
     grid-column: auto;
   }
 }

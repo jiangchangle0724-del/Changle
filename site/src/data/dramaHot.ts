@@ -220,7 +220,7 @@ export const HOT_SCENES: DramaScene[] = [
     roles: [
       role(t("市场部经理", "The marketing manager"), t("已婚，老婆今晚也在年会上", "Married; his wife is at the party tonight"), t("你上周五确实在那家酒店，是去竞争对手那里面试", "You were at that hotel last Friday, interviewing with a competitor")),
       role(t("实习生", "The intern"), t("才来三个月，人见人爱", "Three months in, everybody's favourite"), t("你简历上的名校是编的", "The fancy university on your résumé is made up")),
-      role(t("财务派来的同事", "The colleague from Accounts"), t("管报销，所有发票都要经她的手", "Handles expenses; every receipt goes through her"), t("你一直在偷偷报销自己的美甲", "You've been expensing your manicures")),
+      role(t("财务派来的同事", "The colleague from Accounts"), t("管报销，所有发票都要经她的手", "Handles expenses; no receipt gets past Accounts"), t("你一直在偷偷报销自己的美甲", "You've been expensing your manicures")),
       role(t("设计师", "The designer"), t("说上周五在家改稿改到天亮", "Says they were up all Friday night finishing designs"), t("你上周五在那家酒店楼下的酒吧相亲，相亲对象是老板的女儿", "Last Friday you were on a blind date in that hotel's bar. With the boss's daughter")),
     ],
     culprit: t("上周五开房的人", "The one who checked in last Friday"),

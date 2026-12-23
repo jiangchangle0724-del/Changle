@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight, House, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -141,8 +141,8 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
               onLeave();
             }}
           >
-            <LogOut size={16} />
-            {ui("leaveTable")}
+            <House size={18} aria-hidden="true" />
+            {zh ? "回大厅（离开这桌）" : "Home (leave the table)"}
           </button>
         </div>
         <p className="hint ts-foot">
@@ -212,8 +212,8 @@ function Penalty({ open }: { open: boolean }) {
 }
 
 /**
- * Back, from inside a game. For the host it ends the game and the whole table goes back to the
- * lobby to pick the next one (nobody leaves the table); leaving the table is the quieter choice.
+ * 大厅 at the top left, from inside a game. For the host it ends the game and the whole table goes back to the
+ * table to pick the next one (nobody leaves it); going home alone is the quieter choice.
  * Anyone else is asked whether they want to leave the table, and told the host can end the game.
  */
 export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClose: () => void; onLeave: () => void }) {
@@ -222,17 +222,17 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
   const zh = lang === "zh";
   if (!isHost)
     return (
-      <Sheet open={open} onClose={onClose} title={ui("leaveTable")}>
+      <Sheet open={open} onClose={onClose} title={zh ? "回大厅？" : "Go home?"}>
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-          {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap the arrow at the top left: everyone goes back to the table together."}
+          {ui("leaveConfirm")} {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap Home at the top left: everyone goes back to the table together."}
         </p>
         <div className="row" style={{ gap: 10 }}>
+          <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
+            <House size={18} aria-hidden="true" />
+            {zh ? "回大厅" : "Home"}
+          </button>
           <button type="button" className="btn btn-primary btn-block" onClick={onClose}>
             {ui("stay")}
-          </button>
-          <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
-            <LogOut size={16} />
-            {ui("leaveTable")}
           </button>
         </div>
       </Sheet>
@@ -257,24 +257,26 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
           {zh ? "回到桌上" : "To the table"}
         </button>
       </div>
-      <button type="button" className="link-btn exit-leave" onClick={onLeave}>
-        <LogOut size={14} aria-hidden="true" /> {zh ? "我要离开这桌" : "I'm leaving the table"}
+      <button type="button" className="btn btn-ghost btn-block exit-hall" onClick={onLeave}>
+        <House size={18} aria-hidden="true" />
+        {zh ? "回大厅" : "Home"}
+        <small>{zh ? "只有你离开这桌" : "Only you leave the table"}</small>
       </button>
     </Sheet>
   );
 }
 
 export function LeaveSheet({ open, onClose, onLeave }: { open: boolean; onClose: () => void; onLeave: () => void }) {
-  const { ui } = useStore();
+  const { ui, lang } = useStore();
   return (
-    <Sheet open={open} onClose={onClose} title={ui("leaveTable")}>
+    <Sheet open={open} onClose={onClose} title={lang === "zh" ? "回大厅？" : "Go home?"}>
       <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
         {ui("leaveConfirm")}
       </p>
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
-          <LogOut size={16} />
-          {ui("leaveTable")}
+          <House size={18} aria-hidden="true" />
+          {lang === "zh" ? "回大厅" : "Home"}
         </button>
         <button type="button" className="btn btn-primary btn-block" onClick={onClose}>
           {ui("stay")}

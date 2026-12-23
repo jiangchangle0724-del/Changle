@@ -3,7 +3,10 @@ an actor's own (with something to slip in under it), nobody scrolls in the middl
 climbs over the stage's feet and then the words get smaller (src/party/drama/oneLook.ts). Run it after
 writing lines (src/data/dramaScripts*.ts). Against the local dev servers (site/README.md).
 
-usage: python3 scripts/drama_lines_check.py [base_url] [zh|en ...] [one|own]
+`cards`: and every role's card, as the culprit and not, is whole above the button (both of its sides on
+one phone). Only on the smallest phones may a few long ones in English still scroll.
+
+usage: python3 scripts/drama_lines_check.py [base_url] [zh|en ...] [one|own|cards ...]
 """
 import collections, os, sys
 from playwright.sync_api import sync_playwright
@@ -41,6 +44,80 @@ EACH = """async ([lang, own]) => {
   });
   return out;
 }"""
+
+
+# every role's card, put on this one: as the culprit and not
+CARDS = """async (lang) => {
+  const { SCENES } = await import('/src/data/drama.ts');
+  const { SCRIPTS } = await import('/src/data/dramaScripts.ts');
+  const { INNOCENT } = await import('/src/data/dramaScriptIds.ts');
+  const card = document.querySelector('.dm-card-front'), all = (s) => [...card.querySelectorAll(s)];
+  const role = card.querySelector('.dm-card-role'), brief = card.querySelector('.dm-card-brief'), secret = all('.dm-card-secret > p'), play = card.querySelector('.dm-card-play'), slips = all('.dm-card-extras > p:not(.dm-card-label)');
+  // (what's bold in a paragraph is its label, and stays)
+  const say = (el, t) => el.replaceChildren(...[...el.children].filter((c) => c.matches('strong, b, .dm-minimask')), document.createTextNode(t));
+  const key = () => document.querySelector('.dm-dock .btn, .game-actions .btn').getBoundingClientRect().top;
+  const zh = lang === 'zh', out = [];
+  for (const s of SCENES) if (s.roles.length > 1) s.roles.forEach((r, j) => { for (const bad of [true, false]) {
+    say(role, r.name[lang]);
+    role.classList.toggle('is-long', zh ? r.name.zh.length > 6 : r.name.en.length > 14);
+    if (brief) say(brief, r.brief[lang]);
+    if (secret.length) {
+      if (bad) say(secret[0], zh ? `你就是「${s.culprit.zh}」` : `You are ${s.culprit.en.replace(/^The /, 'the ')}`);
+      else say(secret[0], zh ? '你是好人，但有个小秘密' : "Innocent, with a secret");
+      say(secret[1], (bad ? s.culpritCard : r.alibi)[lang]);
+    }
+    if (play) say(play, SCRIPTS[s.id].roles[j].trait[lang]);
+    slips.forEach((x, i) => say(x, (bad ? SCRIPTS[s.id].culprit : INNOCENT)[i][lang]));
+    window.dispatchEvent(new Event('resize'));
+    out.push({ at: `${s.id}, ${r.name[lang]}${bad ? ' (did it)' : ''}`, under: Math.round(card.closest('.dm-cardwrap').getBoundingClientRect().top + card.offsetHeight + scrollY - key()), smaller: Number(card.dataset.tight || 0) });
+  } });
+  return out;
+}"""
+
+
+def whole(pg, lang, where, spare=0.0):
+    """`spare`: how many may still be too long on the smallest screens (on their own phone those get a second side)."""
+    for w, h in SIZES:
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.wait_for_timeout(400)
+        got = pg.evaluate(CARDS, lang)
+        over = sorted((x for x in got if x["under"] > 0), key=lambda x: -x["under"])
+        n = collections.Counter(x["smaller"] for x in got)
+        most = len(got) * max(spare if h < 600 else 0, 0.02 if w < 360 else 0) if lang == "en" else 0
+        ok(len(over) <= most, f"{where}, {lang}, {w}x{h}: {len(got) - len(over)} of {len(got)} cards whole above the button{' (' + over[0]['at'] + ': ' + str(over[0]['under']) + ')' if over else ''}; sizes {dict(sorted(n.items()))}")
+
+
+def the_cards(b, lang):
+    pg = one_phone(b, 6, lang, name=f"cards-{lang}")
+    press(pg)
+    past_lots(pg)
+    pg.wait_for_timeout(600)
+    if pg.locator(".dm-story").count():
+        press(pg)
+        pg.wait_for_timeout(700)
+    pg.locator(".dm-card-back").click()
+    pg.wait_for_timeout(1000)
+    whole(pg, lang, "one phone, the first side")
+    press(pg)
+    pg.wait_for_timeout(1000)
+    ok(pg.locator(".dm-card-front.is-side1").count() == 1, "the paper turns over")
+    whole(pg, lang, "one phone, the other side")
+    pg.locator(".dm-card-over").click()
+    ok(until(lambda: pg.locator(".dm-card-front.is-side0").count() == 1, 3000), "and back, for another look at the secret")
+    errors([pg])
+    pg.context.close()
+    tv, phones = table(b, 6, lang)
+    press(phones[0])
+    past_lots(phones[0])
+    phones[0].wait_for_timeout(600)
+    actors, _ = sides(phones)
+    mine = next((a for a in actors if a is not phones[0]), actors[0])
+    turn_card(mine)
+    mine.wait_for_timeout(600)
+    whole(mine, lang, "an actor's own phone", 0.16)
+    errors([tv, *phones])
+    for x in [tv, *phones]:
+        x.context.close()
 
 
 def good(cond, msg):
@@ -107,12 +184,14 @@ def on_their_own(b, lang):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    parts = [a for a in sys.argv[1:] if a in ("one", "own")] or ["one", "own"]
+    parts = [a for a in sys.argv[1:] if a in ("one", "own", "cards")] or ["one", "own", "cards"]
     for lang in [a for a in sys.argv[1:] if a in ("zh", "en")] or ["zh", "en"]:
         if "one" in parts:
             on_one_phone(b, lang)
         if "own" in parts:
             on_their_own(b, lang)
+        if "cards" in parts:
+            the_cards(b, lang)
     b.close()
 print(f"\n{len(fails)} failure(s)" if fails else "\nall good")
 sys.exit(1 if fails else 0)
