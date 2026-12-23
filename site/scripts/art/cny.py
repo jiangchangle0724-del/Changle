@@ -3,6 +3,7 @@
 
     python cny.py street            public/art/v1/cny/street.webp (2160 x 1080; the sky is left out)
     python cny.py cracker packet    one firecracker from four sides, a red envelope from four
+    python cny.py open              the envelope somebody caught, open, with the card half out of it (the page writes on both)
     python cny.py --draft street    small and quick, into scripts/art/out only
 
 The gate is the toys' own, not a survey of the one on Pender Street: three bays, red columns on stone, painted beams,
@@ -372,7 +373,37 @@ def draw_packet():
     one(f"{OUT}/cny-packet.png", make, 4, 112, 144, 2.2, 3).save(f"{ART}/packet.webp", "WEBP", quality=84, alpha_quality=90, method=6)
 
 
+def draw_open():
+    """the envelope, open: a cream card for the wish, the red pocket for what to do at the table. 600 x 660 is 6 x 6.6 units; .cny-slip in season/cny.css knows where both are"""
+    k = 0.3; top = 3.05; up = top - 3.3   # (so that the middle of the picture is at 0)
+    def arc(x0, z0, x1, z1, dip, n=14): return [(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n + dip * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    def corner(cx, cz, r, a0, n=6): return [(cx + r * math.cos(math.radians(a0 + 90 * i / n)), cz + r * math.sin(math.radians(a0 + 90 * i / n))) for i in range(n + 1)]
+    def flat(pts, depth, bevel, y, m): return shape([(x * k, (z - up) * k) for x, z in pts], depth * k, bevel * k, (0, y * k, 0), (90, 0, 0), m)
+    def line(pts, y, r, m): tube([(x * k, y * k, (z - up) * k) for x, z in pts], r * k, m)
+    def make(i):
+        # (matt, so that what the page writes on them can be read)
+        paper = mat("paper", "#d2142a", rough=0.66, coat=0.08); gold = mat("gilt", GOLD, rough=0.22, metal=0.75, coat=0.7, sss=0, emit=0.14); inner = mat("inner", "#a80d22", rough=0.6, coat=0.1); cream = mat("cream", "#fff3da", rough=0.85, coat=0, sss=0, emit=0.16)
+        w, low, lip = 2.7, -3.3, 0.22
+        # the flap, up behind the card, and the back of the pocket
+        flat(arc(-w, lip, w, lip, 0) + [(w, 0.5)] + arc(1.95, 1.72, -1.95, 1.72, 0.16) + [(-w, 0.5)], 0.06, 0.03, 0.34, inner)
+        line([(w, 0.42), (w - 0.02, 0.52)] + arc(1.95, 1.72, -1.95, 1.72, 0.16) + [(-w + 0.02, 0.52), (-w, 0.42)], 0.25, 0.032, gold)
+        # the card
+        cw, ch = 2.42, 2.9
+        rim = lambda e: corner(cw - 0.2 - e, ch - 0.2 - e, 0.2, 0) + corner(-cw + 0.2 + e, ch - 0.2 - e, 0.2, 90)
+        flat(rim(0) + [(-cw, -1.2), (cw, -1.2)], 0.08, 0.02, 0.12, cream)
+        line([(cw - 0.14, -0.6)] + rim(0.14) + [(-cw + 0.14, -0.6)], 0.0, 0.022, gold)
+        # the pocket: its lip dips in the middle, its corners are round, its edge is gilt
+        front = corner(w - 0.24, low + 0.24, 0.24, 270) + [(w, lip)] + arc(w, lip, -w, lip, -0.42)[1:-1] + [(-w, lip)] + corner(-w + 0.24, low + 0.24, 0.24, 180)
+        flat(front, 0.16, 0.05, -0.12, paper)
+        line(arc(w, lip, -w, lip, -0.42), -0.31, 0.036, gold)
+        line([(w - 0.17, -0.35)] + [(x, z) for x, z in reversed(corner(w - 0.4, low + 0.4, 0.23, 270))] + list(reversed(corner(-w + 0.4, low + 0.4, 0.23, 180))) + [(-w + 0.17, -0.35)], -0.30, 0.018, gold)
+        # the seal
+        cyl(0.50 * k, 0.12 * k, (0, -0.36 * k, (-0.16 - up) * k), (90, 0, 0), b=0.03 * k, m=gold, v=64); torus(0.42 * k, 0.018 * k, (0, -0.43 * k, (-0.16 - up) * k), (90, 0, 0), m=gold)
+        zh("福", 0.62 * k, 0.006, (0, -0.44 * k, (-0.16 - up) * k), mat("ink", "#c1142a", rough=0.4, coat=0.4), b=0.003)
+    one(f"{OUT}/cny-open.png", make, 1, 600, 660, 6.6 * k, 1 if draft else 2).save(f"{OUT if draft else ART}/open.webp", "WEBP", quality=88, alpha_quality=92, method=6)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); os.makedirs(ART, exist_ok=True)
     for name in [a for a in sys.argv[1:] if not a.startswith("--")] or ["street"]:
-        t = time.time(); {"street": draw_street, "cracker": draw_cracker, "packet": draw_packet}[name](); print("drew", name, round(time.time() - t), "s", flush=True)
+        t = time.time(); {"street": draw_street, "cracker": draw_cracker, "packet": draw_packet, "open": draw_open}[name](); print("drew", name, round(time.time() - t), "s", flush=True)

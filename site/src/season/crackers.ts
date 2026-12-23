@@ -8,12 +8,15 @@ import { art as picture } from "./cnyArt";
  * 3D toys of the site's own (scripts/art/cny.py); this only throws them about.
  */
 export type Street = {
-  /** a finger came down here, in the canvas's own CSS px */
+  /** a finger came down here, in the canvas's own CSS px: an envelope is caught, or else a string is lit */
   tap: (x: number, y: number) => "lit" | "caught" | null;
   /** a finger went by with this speed (px a second): what hangs there swings */
   push: (x: number, y: number, vx: number) => void;
-  /** light the next one that hangs, or all */
-  light: (all?: boolean) => boolean;
+  /** light the one nearest to `x` that still hangs, or all of them */
+  light: (x?: number | "all") => boolean;
+  /** catch the envelope that is furthest down */
+  take: () => boolean;
+  /** let envelopes fall */
   rain: (n: number) => void;
   resize: () => void;
   stop: () => void;
@@ -23,18 +26,27 @@ export type StreetOptions = {
   at: number[];
   /** how far down they reach, as a share of the height */
   reach: number;
+  /** px of bare rope at the top: what stands there is not covered */
+  bare: number;
   /** where the pavement begins, as a share of the height: paper lies from here down */
   ground: number;
+  /** a machine to go easy on */
   light?: boolean;
+  /** with less motion: they hang there, and that is all */
+  still?: boolean;
   sound: () => boolean;
+  onLit?: () => void;
+  onBang?: () => void;
   /** a string has burnt to its end */
   onSpent?: () => void;
+  /** an envelope was caught, here */
+  onCaught?: (x: number, y: number) => void;
 };
 
 const KNOTS = 15;
 const G = 2300;
 const STEP = 1 / 120;
-const PAPER = ["#e0192f", "#c1142a", "#f0374a", "#a90f22", "#ffc24a"];
+const PAPER = ["#ff3b4e", "#e0192f", "#c8152c", "#ff6a76", "#ffc24a"];
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 type Knot = { x: number; y: number; px: number; py: number };
@@ -43,10 +55,10 @@ type Rope = { x: number; knots: Knot[]; crackers: Cracker[]; state: "hangs" | "f
 type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; pale: boolean };
 type Scrap = { x: number; y: number; vx: number; vy: number; turn: number; spin: number; w: number; h: number; color: string; lands: number; flutter: number };
 type Puff = { x: number; y: number; age: number; size: number };
-type Flash = { x: number; y: number; age: number; size: number };
+type Flash = { x: number; y: number; age: number; size: number; far?: boolean };
 type Packet = { x: number; y: number; vy: number; sway: number; phase: number; spin: number; size: number; caught: number };
 
-/** a dry crack with a little chest to it; one after another, never two on top of each other */
+/** a dry crack with a little chest to it; one after another, never two on top of each other. `near`: 1 for the one a finger lit, less when the whole street goes */
 let cracked = 0;
 function crack(near: number) {
   const b = bus();
@@ -80,15 +92,15 @@ function blob(stops: [number, string][]) {
   return c;
 }
 
-export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
+/** `floor`: a canvas of its own for the paper that lies there, behind the people who stand on it. */
+export function hang(canvas: HTMLCanvasElement, floor: HTMLCanvasElement, o: StreetOptions): Street {
   const c = canvas.getContext("2d")!;
+  const f = floor.getContext("2d")!;
   const cracker = picture("cracker");
   const packet = picture("packet");
   const fire = blob([[0, "#fffbe8"], [0.16, "#ffe49a"], [0.4, "#ff9a3466"], [1, "#ff5a2000"]]);
+  const warm = blob([[0, "#ffd9a0"], [0.3, "#ff9a5466"], [1, "#ff5a2000"]]);
   const cloud = blob([[0, "#cfc4e833"], [0.55, "#b9acd81c"], [1, "#b9acd800"]]);
-  // what has fallen stays: it is drawn once, on a floor of its own
-  const floor = document.createElement("canvas");
-  const f = floor.getContext("2d")!;
   let lies = 0;
   let w = 1;
   let h = 1;
@@ -109,7 +121,10 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
     return {
       x,
       lift,
-      knots: Array.from({ length: KNOTS }, (_, i) => ({ x: x * w, y: (i - lift * KNOTS) * gap, px: x * w, py: (i - lift * KNOTS) * gap })),
+      knots: Array.from({ length: KNOTS }, (_, i) => {
+        const y = (i ? o.bare + i * gap : -6) - lift * h * o.reach;
+        return { x: x * w, y, px: x * w, py: y };
+      }),
       // two at every knot, one to each side, and three at the end of the rope
       crackers: Array.from({ length: (KNOTS - 1) * 2 + 1 }, (_, i) => {
         const knot = Math.min(KNOTS - 1, 1 + (i >> 1));
@@ -131,17 +146,19 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    gap = (h * o.reach) / (KNOTS - 1);
+    gap = (h * o.reach - o.bare) / (KNOTS - 1);
     // (the paper that lies there stays, unless the street itself has another shape now)
-    if (was !== w || !floor.width) {
-      floor.width = canvas.width;
-      floor.height = Math.max(1, Math.round(h * (1 - o.ground) * dpr));
-      f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const [fw, fh] = [canvas.width, Math.max(1, Math.round(h * (1 - o.ground) * dpr))];
+    if (floor.width !== fw || floor.height !== fh) {
+      floor.width = fw;
+      floor.height = fh;
       lies = 0;
+    }
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (was !== w)
       ropes.forEach((r, i) => {
         if (r.state === "hangs") ropes[i] = fresh(r.x, 0);
       });
-    }
   };
 
   /** the knot a cracker hangs from, which way it points, and where its middle is */
@@ -159,6 +176,8 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
     k.gone = true;
     const at = place(r, k);
     flashes.push({ x: at.x, y: at.y, age: 0, size: gap * rand(4.2, 6.4) });
+    // (and the whole street in its light, for a moment)
+    if (r.left % 2) flashes.push({ x: at.x, y: at.y, age: 0.02, size: gap * rand(20, 30), far: true });
     puffs.push({ x: at.x, y: at.y, age: 0, size: gap * rand(1.6, 2.6) });
     const n = o.light ? 6 : 10;
     for (let i = 0; i < n; i++) {
@@ -166,18 +185,19 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
       const v = rand(160, 620);
       sparks.push({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: rand(0.14, 0.42), pale: i % 3 === 0 });
     }
-    for (let i = 0; i < (o.light ? 5 : 8); i++) {
+    for (let i = 0; i < (o.light ? 6 : 10); i++) {
       const a = rand(-Math.PI, 0.3);
-      const v = rand(60, 330);
-      scraps.push({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, turn: rand(0, 6), spin: rand(-9, 9), w: rand(3, 7.5), h: rand(2.4, 4.6), color: PAPER[Math.floor(Math.random() ** 1.6 * PAPER.length)], lands: h * rand(o.ground + 0.02, 0.985), flutter: rand(0, 6) });
+      const v = rand(60, 380);
+      scraps.push({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, turn: rand(0, 6), spin: rand(-9, 9), w: rand(4, 10), h: rand(3, 6.5), color: PAPER[Math.floor(Math.random() ** 1.6 * PAPER.length)], lands: h * rand(o.ground + 0.02, 0.985), flutter: rand(0, 6) });
     }
-    // the rest of the string jumps
+    // the rest of the string jumps: the end of it the most, away from the bang
     for (let i = 1; i < KNOTS; i++) {
-      const near = Math.max(0, 1 - Math.abs(i - k.knot) / 5);
-      r.knots[i].px -= rand(-1, 1) * near * gap * 0.62 - (r.knots[i].x - at.x) * 0.02 * near;
-      r.knots[i].py += rand(0, 1) * near * gap * 0.26;
+      const near = Math.max(0, 1 - Math.abs(i - k.knot) / 4);
+      r.knots[i].px -= (rand(-1, 1) * 0.2 - k.side * 0.05) * near * gap;
+      r.knots[i].py += rand(0, 1) * near * gap * 0.12;
     }
-    if (o.sound()) crack(rand(0.7, 1));
+    if (o.sound()) crack(rand(0.7, 1) / Math.max(1, ropes.filter((r) => r.state === "burns").length));
+    o.onBang?.();
   };
 
   const start = (r: Rope) => {
@@ -186,6 +206,7 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
     r.next = 0.38;
     r.left = r.crackers.length;
     if (o.sound()) hiss();
+    o.onLit?.();
     return true;
   };
 
@@ -195,15 +216,16 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
       const r = ropes[i];
       // a new one is let down, a burnt one is drawn up
       if (r.state === "spent") r.lift += dt * (0.6 + r.lift * 3);
-      else r.lift = Math.max(0, r.lift - dt * (0.35 + r.lift * 2.4));
-      if (r.state === "spent" && r.lift > 1.7) ropes[i] = fresh(r.x, 1.25);
+      else r.lift = Math.max(0, r.lift - dt * Math.min(1.5, 0.3 + r.lift * 2.4));
+      if (r.state === "spent" && r.lift > 1.7) ropes[i] = fresh(r.x, 1.4);
       const top = r.knots[0];
       top.x = r.x * w;
       top.y = -r.lift * h * o.reach - 6;
       const wind = Math.sin(clock * 0.8 + i * 1.9) * 46 + Math.sin(clock * 2.1 + i) * 20;
       for (let j = 1; j < KNOTS; j++) {
         const k = r.knots[j];
-        const [vx, vy] = [(k.x - k.px) * 0.994, (k.y - k.py) * 0.994];
+        const drag = r.state === "burns" ? 0.984 : 0.994;
+        const [vx, vy] = [(k.x - k.px) * drag, (k.y - k.py) * drag];
         k.px = k.x;
         k.py = k.y;
         k.x += vx + wind * (j / KNOTS) * dt * dt;
@@ -214,7 +236,7 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
           const [a, b] = [r.knots[j - 1], r.knots[j]];
           const [dx, dy] = [b.x - a.x, b.y - a.y];
           const d = Math.hypot(dx, dy) || 1;
-          const off = (d - gap) / d;
+          const off = (d - (j === 1 ? o.bare + gap + 6 : gap)) / d;
           const share = j === 1 ? 1 : 0.5;
           if (j > 1) {
             a.x += dx * off * 0.5;
@@ -243,29 +265,28 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
   };
 
   const paper = (s: Scrap) => {
-    if (lies > 900) {
+    if (lies > 1500) {
       // (older paper is trodden into the street)
       f.save();
       f.globalCompositeOperation = "destination-out";
       f.globalAlpha = 0.12;
       f.fillRect(0, 0, w, h);
       f.restore();
-      lies = 760;
+      lies = 1250;
     }
     lies++;
     f.save();
     f.translate(s.x, s.lands - h * o.ground);
     f.rotate(s.turn * 0.25);
     f.fillStyle = s.color;
-    f.globalAlpha = 0.94;
-    // (it lies flat, seen from standing height)
-    f.fillRect(-s.w / 2, -s.h * 0.22, s.w, s.h * 0.55);
+    // (it lies flat, seen from standing height: larger the nearer it is)
+    const near = 0.75 + (0.7 * (s.lands / h - o.ground)) / (1 - o.ground);
+    f.fillRect((-s.w / 2) * near, -s.h * 0.25 * near, s.w * near, s.h * 0.5 * near);
     f.restore();
   };
 
   const draw = (dt: number) => {
     c.clearRect(0, 0, w, h);
-    c.drawImage(floor, 0, h * o.ground, w, floor.height / dpr);
     // smoke behind, then what hangs, then the light
     puffs = puffs.filter((p) => (p.age += dt) < 1.5);
     for (const p of puffs) {
@@ -281,7 +302,9 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
       c.lineWidth = Math.max(1.2, gap * 0.08);
       c.lineJoin = "round";
       c.beginPath();
-      r.knots.forEach((k, i) => (i ? c.lineTo(k.x, k.y) : c.moveTo(k.x, k.y)));
+      // (the rope burns with them)
+      const last = r.state === "burns" ? Math.max(1, ...r.crackers.map((k) => (k.gone ? 0 : k.knot))) : r.state === "spent" ? 1 : KNOTS - 1;
+      for (let i = 0; i <= last; i++) c.lineTo(r.knots[i].x, r.knots[i].y);
       c.stroke();
       if (!cracker.complete || !cracker.naturalWidth) continue;
       const each = cracker.naturalWidth / 4;
@@ -301,8 +324,8 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
     for (const p of flashes) {
       const t = p.age / 0.13;
       const s = p.size * (0.7 + 0.5 * t);
-      c.globalAlpha = 1 - t * t;
-      c.drawImage(fire, p.x - s / 2, p.y - s / 2, s, s);
+      c.globalAlpha = (1 - t * t) * (p.far ? 0.16 : 1);
+      c.drawImage(p.far ? warm : fire, p.x - s / 2, p.y - s / 2, s, s);
     }
     sparks = sparks.filter((s) => (s.age += dt) < s.life);
     c.lineCap = "round";
@@ -379,35 +402,42 @@ export function hang(canvas: HTMLCanvasElement, o: StreetOptions): Street {
   // (it hangs still from the first picture on)
   for (let i = 0; i < 160; i++) move(STEP);
   clock = 0;
-  raf = requestAnimationFrame(frame);
+  if (o.still) {
+    if (cracker.complete) draw(0);
+    else cracker.addEventListener("load", () => draw(0), { once: true });
+  } else raf = requestAnimationFrame(frame);
 
-  const near = (r: Rope, x: number, y: number, within: number) => r.lift < 0.3 && r.knots.some((k) => Math.hypot(k.x - x, k.y - y) < within);
+  const at = (p: Packet) => p.x + Math.sin(p.phase * 0.9) * p.sway;
+  const take = (p?: Packet) => {
+    if (!p) return false;
+    p.caught = 0.001;
+    if (o.sound()) rustle();
+    o.onCaught?.(at(p), p.y);
+    return true;
+  };
+  const light = (x?: number | "all") => {
+    const ready = ropes.filter((r) => r.state === "hangs" && r.lift < 0.02);
+    if (typeof x === "number") ready.sort((a, b) => Math.abs(a.x * w - x) - Math.abs(b.x * w - x));
+    return (x === "all" ? ready : ready.slice(0, 1)).map(start).some(Boolean);
+  };
   return {
-    tap: (x, y) => {
-      const p = packets.find((p) => !p.caught && Math.hypot(p.x + Math.sin(p.phase * 0.9) * p.sway - x, p.y - y) < p.size * 0.85);
-      if (p) {
-        p.caught = 0.001;
-        if (o.sound()) rustle();
-        return "caught";
-      }
-      const r = ropes.find((r) => near(r, x, y, Math.max(44, gap * 2.4)));
-      return r && start(r) ? "lit" : null;
-    },
+    // (an envelope goes first, and is easy to catch; anywhere else is the nearest string)
+    tap: (x, y) => (take(packets.find((p) => !p.caught && Math.hypot(at(p) - x, p.y - y) < Math.max(40, p.size * 0.9))) ? "caught" : light(x) ? "lit" : null),
     push: (x, y, vx) => {
       for (const r of ropes)
         r.knots.forEach((k, i) => {
           if (i && Math.abs(k.y - y) < gap * 2.5 && Math.abs(k.x - x) < Math.max(30, gap * 1.8)) k.px -= Math.max(-14, Math.min(14, vx * 0.006));
         });
     },
-    light: (all) => {
-      const ready = ropes.filter((r) => r.state === "hangs" && r.lift < 0.02);
-      const some = all ? ready : ready.slice(0, 1);
-      return some.map(start).some(Boolean);
-    },
+    light,
+    take: () => take(packets.filter((p) => !p.caught && p.y > 0).sort((a, b) => b.y - a.y)[0]),
     rain: (n) => {
       for (let i = 0; i < n; i++) packets.push({ x: w * rand(0.12, 0.88), y: -rand(30, 60 + n * 26), vy: rand(95, 165), sway: rand(6, 26), phase: rand(0, 6), spin: rand(1.6, 3.2), size: Math.min(74, Math.max(48, h * 0.11)), caught: 0 });
     },
-    resize,
+    resize: () => {
+      resize();
+      if (o.still) draw(0);
+    },
     stop: () => cancelAnimationFrame(raf),
   };
 }
