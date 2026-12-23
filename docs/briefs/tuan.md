@@ -412,7 +412,8 @@ A2 剩下的（方案的过关标准：一位不懂技术的商家，不用教�
 
 ## 交给别的对话
 
-- 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：温村好物的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /tuan/ 首页先去 changle.ca/signin，登录完回来（`main.tsx` 最后几行，`site/src/lib/door.ts`）；店铺、团购、订单的链接照样直接进，不登录也能下单。要不要「先逛，下单和收藏才登录」，等 Steve 定。
+- 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：温村好物的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /tuan/ 首页先去 changle.ca/signin，登录完回来（`main.tsx` 最后几行，`site/src/lib/door.ts`）；店铺、团购、订单的链接照样直接进。
+- 全站设计来说一声（2026-12-22 18:37 Steve 定的「先逛，下单时再登录」）：**下单要先登录 changle.ca**。结算那一屏没登录就先显示「登录一下，就能下单」（`ui/Offer.tsx` 的 `SignFirst`），登录完回到原来的购物车；服务器也查（`worker.ts` 的 `buyerOf`，401 `signin`）。开关在站长后台「进门先登录」（`site/src/shared/doors.ts` 的 `order`），关掉就和以前一样。订单记着账号（`orders.account`，迁移 0079，店家看不到），换了手机登录就在「我的」里（`POST /tuan/api/orders/account`）；删账号会解开（`Internal.accountGone`）。买家的登录走 `x-account` 这个头，不走 `authorization`（那个是商家后台的）。首页那句「不用注册」都改掉了。预约、排号、桌码、定制没加，照旧不用登录。测试：`tests/account.test.ts`、`tests/e2e/account.spec.ts`；别的测试里这个开关是关着的。收藏还在手机上，没跟账号走，要不要做由你们看。
 - 全站设计来说一声（2026-12-22）：站长后台加了锁（通行密钥）。`GET /api/me` 多了 `user.owner`（这是站长的账号），`user.master` 是「而且这部手机上开着权限」：锁着的手机上 `owner: true`、`master: false`。你们认站长照旧用 `master`；锁着时商家后台的「今天」和「站长」显示一行「去打开」（`My.tsx` 的 `OwnerLocked`）。你们自己的登录表单还是老的 `POST /api/auth/verify`，照样能用；新账号的注册最好引去 `/signin?next=<你们的页>`，那里有 Google 和年龄、性别。
 - 请「平台 · 首页与上线」知道（2026-11-26，Steve 定的）：跟一单的页面改成亮色了（白底黑字，像 Uber Eats）。只改了 `tools/tuan/src/client/styles.css` 里语义颜色的对应，`tokens.css` 还是主站那份；AGENTS.md 的「Night colors only」和 `docs/DESIGN.md` 开头各加了一句说明这个例外。主站工具页上跟一单的卡片没动。
 - 请下面这几个对话照做（Steve 2026-11-14 定的，全站一样）：全站都跟手机的语言走；在微信里打开（浏览器的 UA 里有 `MicroMessenger`）默认中文；用户自己选过的照选的。跟一单的做法是一行（`tools/tuan/src/client/i18n.ts` 的 `inWeChat`），测试在 `tools/tuan/tests/e2e/flow.spec.ts`（「in WeChat it starts in Chinese」）。各自要改的地方：

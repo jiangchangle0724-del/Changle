@@ -17,6 +17,8 @@
 //   GET /go/s/<slug>,…   a saved list (想去) as a page, to send to a friend (src/hub.ts renderPlan)
 //   GET /go/e/<slug>     one event's own page, what a shared link opens; /go/e/<slug>,….ics its calendar
 //                        file, or the saved list's (src/share.ts, src/hub.ts)
+//   POST /go/api/saved   what someone signed in keeps (想去): what changed on this phone, answered with the
+//                        account's list (src/wallet.ts)
 //   GET /go/preview      what's published, day by day: unlisted and not indexed, to check the run
 //   POST /go/api/handoff the libraries' pages, from the GitHub job (signed in by GitHub; src/handoff.ts): kept for
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
@@ -47,6 +49,7 @@ import { LEAFLET_CSS, LEAFLET_JS, LEAFLET_VERSION } from "./vendor/leaflet";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
 import { decide, listSubmissions, posterOf, receive } from "./submit";
 import { vanParts, windowOf } from "./time";
+import { forgetWallet, wallet } from "./wallet";
 import type { Published } from "./types";
 
 /** The run's steps, each called through the loopback binding as a request of its own. */
@@ -62,6 +65,16 @@ export class Steps extends WorkerEntrypoint<Env> {
   }
   locate(args: { venues: VenueRow[] }) {
     return locateStep(this.env.DB, args.venues);
+  }
+}
+
+/**
+ * What only the rooms server reaches, through a Service Binding to this entrypoint (no address of changle.ca leads
+ * here): a changle.ca account is deleted, and what it kept goes with it.
+ */
+export class Internal extends WorkerEntrypoint<Env> {
+  async accountGone(account: unknown): Promise<{ saved: number }> {
+    return { saved: await forgetWallet(this.env.DB, account) };
   }
 }
 
@@ -305,6 +318,10 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // check reads the status here (scripts/health.ts). Nothing else is served on it.
   if (url.hostname.endsWith(".workers.dev") && path !== "/go/api/status") return json({ error: "not found" }, 404);
   if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
+  if (path === "/go/api/saved" && req.method === "POST") {
+    const r = await wallet(req, env, (await smallBody(req, 150_000)) as Record<string, unknown> | null);
+    return json(r.body, r.status);
+  }
   if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
   if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
   // The bare address moves to /go/ (12 December 2026). Cloudflare sends "changle.ca/go?…" to the

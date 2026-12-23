@@ -4,6 +4,7 @@
 // under the session's fingerprint, so a merchant working through their orders asks once.
 import { sha256 } from "./gate";
 import { SLUG_RE } from "../engine/ids";
+import { ACCOUNT_HEADER } from "../api";
 
 export interface Who {
   id: string;
@@ -41,6 +42,28 @@ export function tokenOf(req: Request): string | null {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   return TOKEN_RE.test(token) ? token : null;
+}
+/** A buyer's session, or null. */
+export function buyerToken(req: Request): string | null {
+  const token = (req.headers.get(ACCOUNT_HEADER) ?? "").trim();
+  return TOKEN_RE.test(token) && !lookSlug(token) ? token : null;
+}
+
+let door: { at: number; shut: boolean } | null = null;
+/**
+ * 下单先登录 (Steve, 2026-12-22): does an order need a changle.ca account? The owner turns it in the site's back office
+ * (site/src/shared/doors.ts, `order`). Its answer is kept for a minute; without one it's as it last was, and before
+ * the first one, no: a rooms server that doesn't answer never costs a shop an order.
+ */
+export async function orderDoor(env: Pick<Env, "ROOMS">, now = Date.now()): Promise<boolean> {
+  if (door && now - door.at < 60_000) return door.shut;
+  try {
+    const res = await env.ROOMS.fetch("https://rooms.changle.ca/api/doors");
+    if (res.ok) door = { at: now, shut: (await res.json<{ order?: unknown } | null>())?.order === true };
+  } catch {
+    // as it last was
+  }
+  return door?.shut ?? false;
 }
 
 /** `mayAsk`: whether this network may still have the rooms server asked today (sessions that turn out to be nobody's are counted). */

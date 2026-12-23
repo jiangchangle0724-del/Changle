@@ -1,5 +1,5 @@
 // Cloudflare settings for 跟一单 · Count Me In: its own Worker, one of changle.ca's tools, answering at
-// changle.ca/tuan. Merchants post a group buy, buyers order from the link without signing in, and the
+// changle.ca/tuan. Merchants post a group buy, buyers order from the link, and the
 // money goes straight from buyer to merchant: the site only carries the orders.
 // It runs on Cloudflare's free plan. No secrets: mail goes out through the rooms server, which has the key.
 {

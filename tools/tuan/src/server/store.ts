@@ -1131,6 +1131,31 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
   }
 }
 
+/** 下单先登录: an order is found again from any phone signed in to the account it was placed from. */
+export async function keepAccount(db: D1Database, code: string, account: string): Promise<void> {
+  await db.prepare("UPDATE orders SET account = ?2 WHERE code = ?1").bind(code, account).run();
+}
+/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
+export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
+  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
+}
+/** An account deleted: its orders are no account's. Returns how many there were. */
+export async function forgetAccount(db: D1Database, account: string): Promise<number> {
+  return (await db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account).run()).meta.changes;
+}
+/** The orders placed from an account, newest first, with what a phone keeps of each. */
+export async function ordersOfAccount(db: D1Database, account: string, max: number): Promise<{ code: string; phone: string; offerId: string; title: string; shop: string; at: number }[]> {
+  const found = await db
+    .prepare(
+      `SELECT o.code, o.phone, o.offer_id AS offerId, f.title, s.name AS shop, o.created_at AS at
+       FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE o.account = ?1 ORDER BY o.created_at DESC LIMIT ?2`,
+    )
+    .bind(account, max)
+    .all<{ code: string; phone: string; offerId: string; title: string; shop: string; at: number }>();
+  return found.results;
+}
+
 /** Put a buyer's changes in place of what the order held. False when the order changed in the meantime, or something ran out. */
 export async function replaceOrder(db: D1Database, order: Order, taken: Taken, limits: OrderLimits, now: number, slotCap = 0, giftId: string | null = null, book: OfferBook): Promise<boolean> {
   if (taken.kept) slotCap = 0;

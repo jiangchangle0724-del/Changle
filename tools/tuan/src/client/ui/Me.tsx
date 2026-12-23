@@ -9,7 +9,8 @@ import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, Sta
 import { BASE } from "../../base";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
-import { allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews } from "../api";
+import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews } from "../api";
+import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
@@ -51,7 +52,20 @@ export function warmMe() {
 /** The orders before that 我的 lists at first; the rest at a tap. */
 const PAST_SHOWN = 5;
 
+/** 我的. Signed in to changle.ca (下单先登录), the orders its account placed from another phone join this one's. */
 export function Me() {
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (signedIn())
+      accountOrders().then(
+        (got) => { if (keepAccountOrders(got.orders)) setRound(1); },
+        () => undefined,
+      );
+  }, []);
+  return <MePage key={round} />;
+}
+
+function MePage() {
   useLang();
   useTitle(t("tabMe"));
   const [input] = useState(inputs);
@@ -228,7 +242,8 @@ export function Me() {
       <TopBar at="me" />
       <section class="me-head">
         <h1>{t("tabMe")}</h1>
-        <p class="hint">{t("meHint")}</p>
+        <p class="hint">{t(signedIn() ? "meIn" : "meHint")}</p>
+        {!signedIn() && <a class="btn btn-quiet btn-sm" href={signInAt(`${BASE}/me`)}>{t("meSignIn")}</a>}
       </section>
       {savedFirst && saved}
       <MyNumbers />

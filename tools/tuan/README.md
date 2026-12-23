@@ -7,7 +7,7 @@ Shopify and Uber Eats are; group buys are one of the things a shop may run. What
 written for the group buys, which work as before.
 
 It began as group buys for Greater Vancouver's home kitchens, group-buy leaders and farms. A merchant posts a group buy and drops its link in their
-WeChat group; buyers order from the link without signing in; the merchant gets the orders, a sheet
+WeChat group; buyers order from the link (signed in to changle.ca since 2026-12-22, while the owner's switch asks for it: 下单先登录, below); the merchant gets the orders, a sheet
 of what to get ready and a sheet of what goes where. The money goes from buyer to merchant
 directly (e-Transfer, WeChat, cash): the site carries the orders and never touches the money.
 
@@ -61,6 +61,16 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>/custom` | What a shop makes to order, what it asks about each, and by which days and terms. |
 | `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
+
+**下单先登录** (Steve, 2026-12-22: 先逛，下单时再登录). Everything can be looked at and put in the cart by anyone; a link
+from a friend opens as before. Checkout asks for a changle.ca sign-in first (`SignFirst` in `ui/Offer.tsx`, in checkout's
+place: `/signin?next=/tuan/t/<group buy>?go=checkout`, and back to the cart as it was), and the server refuses an order
+without one (`buyerOf` in `src/server/worker.ts`, 401 `signin`). The owner turns it on and off in changle.ca's back office
+(后台 → 进门先登录, `order` in `site/src/shared/doors.ts`); a rooms server that doesn't answer never costs a shop an order.
+The sign-in goes in a header of its own (`x-account`), the order keeps the account's id (`orders.account`, never shown to
+the shop), and 我的 on any phone signed in to that account has its orders (`POST /tuan/api/orders/account`; the ones a phone
+held before it signed in join them). An account deleted at changle.ca unties them (`Internal.accountGone`). Bookings, a
+place in a line, a table's code and custom orders ask nobody to sign in.
 
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
 language it last chose here (`tuan.lang`); else in Chinese inside WeChat, whatever the phone's

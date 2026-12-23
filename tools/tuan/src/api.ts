@@ -40,6 +40,11 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/**
+ * 下单先登录 (Steve, 2026-12-22): the buyer's changle.ca sign-in rides in this header with an order, and as this phone
+ * asks for the orders of its account. (Not in `authorization`: that says a merchant's own page is asking.)
+ */
+export const ACCOUNT_HEADER = "x-account";
 /** 没变就不重读 (T104): a merchant's page asks again with the count of changes its last answer came with (`rev`)... */
 export const SINCE_HEADER = "x-since";
 /** ...and is told only this while nothing at its shops has changed since: it still has the rest. */
@@ -642,6 +647,11 @@ export interface MinePage {
   gifts: GiftView[];
   /** 我的勋章 (src/engine/badges.ts): what the numbers of these orders have done at real shops (not examples), each badge with how far to its next */
   badges: Badge<BuyerBadgeId>[];
+}
+
+/** The orders placed from an account, for a phone signed in to it to keep as its own: newest first. */
+export interface AccountOrders {
+  orders: { code: string; tail: string; offerId: string; title: string; shop: string; at: number }[];
 }
 
 /** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */

@@ -38,6 +38,7 @@
 //   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
+//   POST /tuan/api/orders/account             the orders of the account signed in on this phone (x-account), for it to keep with its own; its own ({ orders: [{ code, tail }] }) that are nobody's yet join them
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/foryou                     为你推荐: goods this phone may like ({ orders: [{ code, tail }], shops: [slug], goods: [{ offerId, itemId }] })
@@ -81,6 +82,7 @@
 // Merchant posts:
 //   POST /tuan/api/my/shops/<slug>/ai/xhs     write a Xiaohongshu post from the sheet and its template
 //   GET, POST /tuan/api/my/shops/<slug>/words what the shop wrote, in the other language: its list, and its own wording for one (T82)
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readAnnouncement } from "../engine/announce";
@@ -90,7 +92,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AccountOrders, type ApiError, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -160,6 +162,9 @@ import {
   insertOffer, readMeals, readPacks, readTaxed,
   offerByKey,
   insertOrder,
+  keepAccount,
+  claimOrders,
+  forgetAccount,
   isMember,
   keepPhoto,
   loadBook,
@@ -175,6 +180,7 @@ import {
   orderByCode,
   orderByKey,
   ordersOf,
+  ordersOfAccount,
   ownersSince,
   replaceOrder,
   resendApplication,
@@ -288,7 +294,7 @@ import {
   permitsToCheck,
   shopFactsOf,
 } from "./store";
-import { lookSlug, tokenOf, whoIs, type Who } from "./who";
+import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
@@ -1007,6 +1013,9 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const initial = await publicBook(db, offerId);
   // 示例店 (T72): anyone may order there to see how it goes; nobody is told, and the shop's own people place its samples
   const sample = !!initial?.shop.demo && (await ownPeople(req, env, ctx, initial.shop.id, now));
+  // 下单先登录 (Steve, 2026-12-22): whose account it's placed from
+  const account = await buyerOf(req, env, ctx, now);
+  if (account instanceof Response) return account;
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);
   if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
@@ -1062,6 +1071,8 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
     const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book, sample);
     if (inserted) {
+      // (its account's too, to be found from any phone signed in to it; without that it's still an order)
+      if (account) await keepAccount(db, code, account).catch((e) => console.error("tuan account", code, e));
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
       const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => console.error("tuan notice", e));
@@ -1079,6 +1090,46 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
   }
   return refuse("busy");
+}
+
+/**
+ * The account an order is placed from (its id), or null: nobody is signed in on this phone, and the owner lets
+ * them order so. A sign-in that's no longer good, or none, is refused only while an order asks for one.
+ */
+async function buyerOf(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<string | null | Response> {
+  const token = buyerToken(req);
+  if (token) {
+    const network = `signin:${await networkOf(req)}`;
+    const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
+    if (asked.ok) return asked.who.id;
+    // (the rooms server not answering never costs a shop an order)
+    if (asked.error === "down") return null;
+    if (asked.error === "signin") await bump(env.DB, network, now);
+  }
+  return (await orderDoor(env)) ? refuse("signin") : null;
+}
+
+/**
+ * The orders placed from the account signed in on this phone, for the phone to keep with its own. The ones it holds
+ * already (each with its last four) that are nobody's yet, placed before it signed in, become the account's too.
+ */
+async function seeAccountOrders(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Response> {
+  const token = buyerToken(req);
+  if (!token) return refuse("signin");
+  const network = `signin:${await networkOf(req)}`;
+  const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
+  if (!asked.ok) {
+    if (asked.error === "signin") await bump(env.DB, network, now);
+    return refuse(asked.error);
+  }
+  const input = await body(req, REVIEW_BODY_MAX);
+  const mine = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
+  if (!mine || mine.length > MINE_MAX) return refuse("bad");
+  const held = mine.length ? await ordersHeld(req, env.DB, mine, now) : [];
+  if (held instanceof Response) return held;
+  if (held.length) await claimOrders(env.DB, held.map((card) => card.code), asked.who.id);
+  const orders = await ordersOfAccount(env.DB, asked.who.id, MINE_MAX);
+  return json({ orders: orders.map(({ phone, ...order }) => ({ ...order, tail: tailOf(phone) })) } satisfies AccountOrders);
 }
 
 /** The most a code check's body may be. */
@@ -4026,6 +4077,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
+  if (n === 2 && a === "orders" && b === "account" && post) return seeAccountOrders(req, env, ctx, now);
   if (n === 1 && a === "foryou" && post) return seeForYou(req, db, now);
   if (n === 2 && a === "orders" && b === "push" && post) return minePush(req, env, now);
   // a button pressed on a merchant's notification (src/client/sw.js): what its pass allows
@@ -4241,6 +4293,20 @@ function apiRoute([, area, resource, , action]: string[]): string {
   if (["admin", "coupons", "goods", "my", "offers", "orders", "owner", "push", "reviews", "shops"].includes(area)) return `/api/${area}/*`;
   return "/api/*";
 }
+
+/**
+ * What only the rooms server reaches, through a Service Binding to this entrypoint (no address of changle.ca leads here):
+ * a changle.ca account is deleted. Its orders stay with their shops, for their books, and are nobody's account's any more.
+ */
+export class Internal extends WorkerEntrypoint<Env> {
+  async accountGone(account: unknown): Promise<{ orders: number }> {
+    if (typeof account !== "string" || !ACCOUNT_RE.test(account)) return { orders: 0 };
+    await ensureSchema(this.env.DB);
+    return { orders: await forgetAccount(this.env.DB, account) };
+  }
+}
+/** An account's id, as the rooms server makes them (site/worker/hub.ts). */
+const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 
 export default {
   // (ctx is optional for the tests, which call fetch without one)

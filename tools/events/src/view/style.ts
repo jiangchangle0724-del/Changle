@@ -398,7 +398,7 @@ dialog.sheet::backdrop{background:none}
 .stub-b b{font-weight:750;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.stub-b small{color:var(--ink-2);font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stub-b i{color:var(--bad-ink);font-weight:700;font-size:var(--text-sm)}
 .stub .rm{position:absolute;right:4px;top:50%;margin-top:-22px;display:grid;place-items:center;width:var(--tap);height:var(--tap);color:var(--ink-3);font-size:18px}
 .mine-acts{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 4px;background:linear-gradient(transparent,var(--bg) 14px)}.mine-acts .btn{margin:0;padding:0 10px}.mine-acts .btn.main{grid-column:1/-1;background:var(--gel-amber);color:var(--night);min-height:54px;font-size:var(--text-md)}
-.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine b{color:var(--ink);font-size:var(--text-lg)}
+.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine :is(b,h2){color:var(--ink);font-size:var(--text-lg);font-weight:800}
 
 /* the die */
 .roll{display:grid;justify-items:center;text-align:center;padding:26px 16px 8px}

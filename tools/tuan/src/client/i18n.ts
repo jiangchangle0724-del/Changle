@@ -44,7 +44,7 @@ const STRINGS = {
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
-  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you." },
+  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。登录下单时，订单还会记着是哪个 changle.ca 账号下的，换了手机才找得到；店家看不到这个账号。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you. An order placed while signed in also keeps which changle.ca account it's from, so you can find it on another phone. The shop doesn't see that account." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
@@ -89,7 +89,7 @@ const STRINGS = {
   limit: { zh: "这个网络今天试得太多了，明天再来", en: "Too many tries from this network today. Come back tomorrow." },
 
   // ---------- home ----------
-  homeLine: { zh: "点开就能下单，不用注册。", en: "Open a shop and order. No sign-up." },
+  homeLine: { zh: "点开就能下单，钱直接付给店家。", en: "Open one, order, and pay the shop directly." },
   homeWhen: { zh: "哪天取？", en: "Which day?" },
   dayAny: { zh: "都行", en: "Any" },
   // a group buy's ticket on home: a word over each fact on its stub
@@ -423,7 +423,9 @@ const STRINGS = {
   tabMe: { zh: "我的", en: "Me" },
   tabsLabel: { zh: "主菜单", en: "Main" },
   cartsN: { zh: "，{n} 个购物车里有东西", en: ", {n} with something in" },
-  meHint: { zh: "订单和收藏都存在这台手机上，不用注册。", en: "Your orders and saved shops are kept on this phone: no account needed." },
+  meHint: { zh: "订单和收藏存在这台手机上。", en: "Your orders and saved shops are kept on this phone." },
+  meIn: { zh: "登录着：换了手机，登录就看得到订单。收藏存在这台手机上。", en: "Signed in: your orders follow you to another phone. Saved shops stay on this one." },
+  meSignIn: { zh: "登录，换了手机也看得到订单", en: "Sign in to see your orders on any phone" },
   meNone: { zh: "这台手机上还没有订单。", en: "No orders from this phone yet." },
   meGoing: { zh: "进行中的订单", en: "Orders under way" },
   homeMineAll: { zh: "全部 {n} 单", en: "All {n}" },
@@ -529,6 +531,10 @@ const STRINGS = {
   checkoutEmpty: { zh: "购物车还是空的", en: "Your cart is empty" },
   checkoutBrowse: { zh: "挑商品", en: "Browse goods" },
   checkoutTitle: { zh: "确认订单", en: "Check out" },
+  // 下单先登录 (Steve, 2026-12-22)
+  signFirst: { zh: "登录一下，就能下单", en: "Sign in to order" },
+  signFirstWhy: { zh: "这台手机只用登录一次。购物车里的 {n} 件都留着，以后换了手机也找得到订单。", en: "Just once on this phone. Your {n} item(s) stay in the cart, and your orders follow you to a new phone." },
+  signFirstGo: { zh: "登录或注册", en: "Sign in or sign up" },
   changeTitle: { zh: "改订单 {code}", en: "Change order {code}" },
   leaveAsIs: { zh: "不改了，回到订单", en: "Leave it as it is" },
   back: { zh: "返回", en: "Back" },

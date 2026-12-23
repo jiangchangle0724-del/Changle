@@ -7488,6 +7488,11 @@ html:has(.page-grouped) {
 .empty-art {
   align-self: center;
 }
+/* (what stands under a picture stands in the middle, as it does) */
+.empty:has(> .empty-art) {
+  align-items: center;
+  text-align: center;
+}
 .empty-art-ground {
   fill: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
 }
