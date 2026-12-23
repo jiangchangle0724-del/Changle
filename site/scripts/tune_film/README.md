@@ -1,6 +1,6 @@
 # Pictures and a film of 猜歌名, for a post
 
-Made for the 小红书 post of 2026-12-27 (the words are in the Project's `claude/name-that-tune-2026-12.md`). Four pictures
+Made for the 小红书 post of 2026-12-28 (the words are in the Project's `claude/name-that-tune-2026-12.md`). Four pictures
 (3:4, 1080 × 1440) and an upright film (1080 × 1920, 60 pictures a second, 18 s) with the game's own sound. All of it is the
 real game on the local site, so it can be made again for another season. Nothing here is part of the site.
 
