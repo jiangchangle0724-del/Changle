@@ -9,6 +9,9 @@ name: superlatives voices
 # `npx tsx scripts/superlatives_voices.ts --list` still misses, and commit them.
 
 on:
+  # (this branch only: the file isn't on main yet, and only main's can be run by hand)
+  push:
+    branches: ["voices/superlatives-*"]
   workflow_dispatch:
     inputs:
       what:
@@ -54,7 +57,7 @@ jobs:
         env:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
-          WHAT: ${{ inputs.what }}
+          WHAT: ${{ inputs.what || 'missing' }}
           ONLY: ${{ inputs.only }}
           NAMES: ${{ inputs.names }}
           ZH_VOICE: ${{ inputs.zh_voice }}
