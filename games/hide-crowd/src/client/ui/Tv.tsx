@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { ARENAS, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState, type Mode } from "../../engine";
 import type { EventView, GameView, Play, RoomView } from "../../room/protocol";
-import { BASE, joinUrl, onChangle } from "../base";
+import { BASE, joinUrl, onChangle, playHere } from "../base";
 import { currentLang, other, t } from "../i18n";
 import { Arena, preloadArena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
@@ -27,6 +27,7 @@ import { Qr } from "./Qr";
 import { Ready, useReady } from "./Ready";
 import { inRound, MoreTitles, NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, Victory } from "./Result";
 import { Seats } from "./Seats";
+import { TvWays } from "./TvWays";
 import {
   arenaEvents,
   CalloutBanner,
@@ -589,12 +590,14 @@ export function TvPage(props: { reconnecting: boolean; online: boolean; generati
             {notice ?? t("connecting")}
           </p>
         </Stage>
+        <TvWays lang={currentLang()} people={false} started={false} onPlay={table ? () => playHere("", table) : undefined} />
       </main>
     );
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
       {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} online={props.online} send={props.send} listen={props.listen} />}
       {reconnecting && <p class="conn-banner is-floating" role="status">{t("reconnecting")}</p>}
+      <TvWays lang={currentLang()} people={view.players.some((player) => player.online)} started={view.phase !== "lobby"} onPlay={() => playHere(view.code, table)} />
     </main>
   );
 }
