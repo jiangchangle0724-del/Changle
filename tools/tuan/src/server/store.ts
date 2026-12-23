@@ -639,6 +639,29 @@ export async function deskOrdersOf(db: D1Database, shopId: string, since: number
   };
 }
 
+/**
+ * 送货路线 (T115): what a shop is still to bring to people's doors (agreed, not mailed, not there yet), and these of its
+ * orders whatever became of them; the earliest first. With each group buy's name and whether its goods are in; and where the
+ * shop has things picked up, as it wrote it, its own goods' first: where a round is likely to start.
+ */
+export async function toBring(db: D1Database, shopId: string, also: readonly string[], since: number, limit: number): Promise<{ orders: Order[]; offers: Map<string, { title: string; here: boolean }>; from: { name: string; address: string }[]; fresh: number }> {
+  const codes = `SELECT o.code FROM offers f JOIN orders o ON o.offer_id = f.id AND o.how = 'delivery' AND o.status = 'confirmed' AND o.picked_at IS NULL LEFT JOIN delivery_rules d ON d.id = o.rule_id
+    WHERE f.shop_id = ?1 AND COALESCE(json_extract(o.agreement, '$.rule.kind'), d.kind, 'area') != 'post'`;
+  const [orders, offers, points, fresh] = await db.batch<Row>([
+    db.prepare(`SELECT ${ORDER_COLS} FROM orders WHERE code IN (${codes} UNION SELECT value FROM json_each(?2)) ORDER BY COALESCE(slot_at, created_at), created_at LIMIT ?3`).bind(shopId, JSON.stringify(also), limit),
+    db.prepare("SELECT id, kind, title, arrived_at FROM offers WHERE shop_id = ?").bind(shopId),
+    db.prepare("SELECT p.name, p.address, p.door FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC, p.pos LIMIT 20").bind(shopId),
+    // (those of the last weeks nobody has said yes to: the page leads to them)
+    db.prepare("SELECT COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id AND o.created_at >= ?2 LEFT JOIN delivery_rules d ON d.id = o.rule_id WHERE f.shop_id = ?1 AND o.how = 'delivery' AND o.status = 'new' AND COALESCE(d.kind, 'area') != 'post'").bind(shopId, since),
+  ]);
+  return {
+    orders: withLines(orders.results, orders.results.length ? await linesOf(db, orders.results.map((row) => text(row.code))) : []),
+    offers: new Map(offers.results.map((row) => [text(row.id), { title: row.kind === "store" ? "" : text(row.title), here: row.kind === "store" || typeof row.arrived_at === "number" }])),
+    from: points.results.flatMap((row) => [text(row.door), text(row.address)].filter(Boolean).map((address) => ({ name: text(row.name), address }))),
+    fresh: num(fresh.results[0]?.n),
+  };
+}
+
 /** 销售报表: a shop's orders since `since` added up a Vancouver day (UTC-7) and a way of getting them at a time, as src/engine/report.ts takes them. */
 export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
   const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
@@ -1192,7 +1215,12 @@ export async function claimOrders(db: D1Database, codes: string[], account: stri
 /** An account deleted: its orders are no account's. Returns how many there were. */
 export async function forgetAccount(db: D1Database, account: string): Promise<number> {
   // (热门 15: what it put up stays its shop's, and says nobody's name)
-  const [orders] = await db.batch([db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account), db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account)]);
+  // (送货路线: a round stays its shop's, and is nobody's account's)
+  const [orders] = await db.batch([
+    db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
+    db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE runs SET account = '' WHERE account = ?1").bind(account),
+  ]);
   return orders.meta.changes;
 }
 /** The orders placed from an account, newest first, with what a phone keeps of each. */

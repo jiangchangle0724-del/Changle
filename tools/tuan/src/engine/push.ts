@@ -177,6 +177,14 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
 }
 
+/** 送货路线 (T115): it's on its way (`ahead`: the doors before theirs); theirs is the next; it's there. */
+export function runMessage(event: "out" | "next" | "there", lang: PushLang, one: { code: string; shop: string; ahead: number }): PushMessage {
+  const zh = lang === "zh";
+  const t = event === "there" ? (zh ? "送到了" : "Delivered") : event === "next" || !one.ahead ? (zh ? "出发了，下一家就是你" : "On its way: you're next") : zh ? "出发送货了" : "Out for delivery";
+  const b = event === "out" && one.ahead ? (zh ? `前面还有 ${one.ahead} 家` : one.ahead === 1 ? "1 stop before you" : `${one.ahead} stops before you`) : "";
+  return { t, b: [one.shop, b].filter(Boolean).join(" · "), u: `/tuan/o/${one.code}`, g: `order-${one.code}` };
+}
+
 /** 评价提醒: an order in their hands a few hours: "这一单怎么样？", the shop and the group buy; a tap opens its review. */
 export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
   const zh = lang === "zh";

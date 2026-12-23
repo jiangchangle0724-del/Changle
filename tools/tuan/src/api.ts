@@ -27,6 +27,8 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Place } from "./engine/route";
+import type { Run } from "./engine/run";
 import type { Spot } from "./engine/top";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
@@ -706,6 +708,8 @@ export interface MineCard {
   open: boolean;
   /** 预约时间: the time booked, or null */
   slot?: { at: number; end: number } | null;
+  /** 送货路线 (T115): it's on its way: the doors the driver has been to, and those before this one */
+  run?: { gone: number; ahead: number };
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -804,8 +808,53 @@ export interface DeskPage {
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
   orders: DeskOrder[];
+  /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it */
+  runs?: { who: string; gone: number; of: number; mine: boolean }[];
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
+/** 送货路线 (T115): something to bring to somebody's door, as whoever drives needs it. */
+export interface RunOrder {
+  code: string;
+  offerId: string;
+  seq: number;
+  rev: number;
+  /** "" for someone who may not see it (店员账号): a driver needs the door and the number */
+  name: string;
+  phone: string;
+  address: string;
+  /** what its buyer wrote with it, and the shop's word for where it goes */
+  note: string;
+  area: string;
+  slotAt: number | null;
+  slotEnd: number | null;
+  /** cents due; `weigh`: something in it is still to be weighed */
+  due: number;
+  weigh: boolean;
+  paidAt: number | null;
+  pickedAt: number | null;
+  gone: boolean;
+  /** its group buy's goods are in (the shop's own always are) */
+  here: boolean;
+  lines: { name: string; unit: Unit; qty: number }[];
+}
+export interface RunPage {
+  name: string;
+  /** what's to be brought, the earliest first; and what's in the round this account drives, whatever became of it */
+  orders: RunOrder[];
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  /** about where the shop is, for a round to start from: its own pickup point's */
+  from: (Place & { name: string }) | null;
+  /** the round this account drives, on now or just over */
+  run: Run | null;
+  /** the shop's others that are on now */
+  others: { who: string; gone: number; of: number; codes: string[] }[];
+  /** deliveries nobody has confirmed yet: not among them */
+  fresh: number;
   rights: readonly Right[];
   now: number;
 }
@@ -1232,6 +1281,8 @@ export interface OrderPage {
     away?: Away | null;
   };
   point: PickupPoint | null;
+  /** 送货路线 (T115): it's on its way: how many doors the driver has been to, and how many are still before this one */
+  run?: { gone: number; ahead: number };
   /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   rule: DeliveryRule | null;
