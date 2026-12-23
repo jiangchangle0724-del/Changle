@@ -55,6 +55,7 @@ export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onF
     if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
     const still = reduced();
     s.rain = still ? 0 : 1;
+    if (still) s.idle = 0;
     s.show = 0;
     const n = latest.current.signs.length;
     const on = Array.from({ length: n }, (): number => (still ? -1e6 : 0));

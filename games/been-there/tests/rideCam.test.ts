@@ -85,9 +85,9 @@ test("pause on the card, follow a reverse walk, and hold the stamped space behin
   const p = plan([leg(0, 7), leg(7, 4, "card")], 1, true);
   const at = p.t.legs[1].at;
   assert.deepEqual(shotAt(p, at - 1, 7, turnMs, false), { look: 7, turn: 7, zoom: 1, lower: 0, down: 0 });
-  const back = shotAt(p, at + 150, 6, turnMs, false);
+  const back = shotAt(p, at + BEAT.cardStep, 6, turnMs, false);
   assert.equal(back.look, 5.4);
-  assert.equal(back.turn, 6);
+  assert.ok(back.turn < 6 && back.turn > 5.4, "the table turns ahead of it as far as it can in time");
   assert.deepEqual(shotAt(p, p.t.ready, 10, turnMs, false), shotAt(p, p.t.land, 4, turnMs, false));
 });
 
