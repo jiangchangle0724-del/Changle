@@ -117,6 +117,10 @@ final class Finger: XCTestCase {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
     try open(home, until: send)
+    // Safari has something to say about its own buttons the first time it's used, over the page, and the next
+    // touch only puts that away: it goes on words that do nothing
+    sleep(20)
+    for _ in 1...2 { page.staticTexts["约大家做什么？"].firstMatch.tap(); sleep(2) }
     let name = page.textFields.firstMatch
     let first = name.value as? String ?? "–"
     picture("1 the first page")

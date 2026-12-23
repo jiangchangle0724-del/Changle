@@ -40,7 +40,7 @@ test("flicked on a slow phone, it goes as far as on a quick one, and the title s
     await expect.poll(still, { timeout: 20_000 }).toBe(true);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const [title, dish] = was.split("|");
-    const at = ACTIVITIES.findIndex((activity) => (activityTitle(activity, "zh") || "自己写一个") === dish);
+    const at = ACTIVITIES.findIndex((activity) => (activityTitle(activity, "zh") || "自己写") === dish);
     expect(title).toBe(activityTitle(ACTIVITIES[at], "zh"));
     return at;
   };

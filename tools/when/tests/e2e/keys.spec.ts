@@ -160,7 +160,8 @@ test("a phone on its side: the field and its button side by side over the keyboa
   const page = await typing(browser, p, { width: 844, height: 340 });
   await slot(page, days[0], "eve").click();
   await done(page).click();
-  for (const covers of [0, 200]) {
+  // (255: an iPhone's, with Safari's bar over the page)
+  for (const covers of [0, 200, 255]) {
     await keyboard(page, covers);
     for (const part of [field(page), go(page)]) await within(part, 0, 340 - covers);
   }
