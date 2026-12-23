@@ -44,6 +44,7 @@ import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NA
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
 import { MORE_SCRIPTS as DRAMA_MORE_SCRIPTS } from "../src/data/dramaScripts2";
+import { SPICY_SCRIPTS as DRAMA_SPICY_SCRIPTS } from "../src/data/dramaScripts3";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
@@ -55,6 +56,7 @@ import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
+import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
@@ -2592,6 +2594,17 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
     duo = turn(duo, two);
     ok(!hasWho(duo.up.card), "two players: no 点名卡");
   }
+});
+
+ucTest("prompts: how fast a card is let go, on a phone that hears the finger once in a while", () => {
+  const at = (x: number, t: number) => ({ x, y: 0, t });
+  const near = (v: number, want: number) => Math.abs(v - want) < 1;
+  ok(near(speedOf([at(200, 0), at(170, 16), at(140, 33), at(110, 50), at(80, 66)]).x, -1818), "a flick heard every frame");
+  ok(near(speedOf([at(200, 0), at(130, 60)]).x, -1167), "one that nothing was heard of between down and up");
+  ok(near(speedOf([at(200, 0), at(132, 58), at(130, 60)]).x, -1167), "one heard a moment before it ended");
+  ok(near(speedOf([at(200, 0), at(100, 80), at(100, 700)]).x, 0), "a finger that stopped first");
+  ok(near(speedOf([at(200, 0), at(300, 200), at(290, 260), at(230, 320)]).x, -1000), "one that turned round: where it was going at the end");
+  ok(speedOf([at(200, 0)]).x === 0 && speedOf([at(200, 5), at(150, 5)]).x === 0, "nothing to go by");
 });
 
 ucTest("prompts online (12-22): the named one's name on the stamp, one tap to the next card, 加料卡, and the table's own cards", () => {
@@ -6699,9 +6712,10 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
   const ids = Object.keys(DRAMA_SCRIPTS);
   ok([...DRAMA_SCRIPTED].sort().join() === [...ids].sort().join(), "dramaScriptIds.ts lists the scenes with lines, no more and no fewer");
   ok(ids.length >= 10, `${ids.length} scenes have a 新手 script`);
-  // since Dec 22: a 新手 table that hasn't asked for spicy never has to make it up
-  const bare = DRAMA_SCENES.filter((x) => x.level === "all" && !(x.id in DRAMA_SCRIPTS)).map((x) => x.id);
-  ok(!bare.length, `every scene for everyone comes with its lines (${bare.join(", ")})`);
+  // since Dec 22: a 新手 table never has to make it up, whatever it plays
+  const bare = DRAMA_SCENES.filter((x) => !(x.id in DRAMA_SCRIPTS)).map((x) => x.id);
+  ok(!bare.length, `every scene in the game comes with its lines (${bare.join(", ")})`);
+  ok(Object.keys(DRAMA_SPICY_SCRIPTS).every((id) => DRAMA_SCENES.find((x) => x.id === id)?.level === "spicy"), "the third book is the spicy one");
   ok(DRAMA_INNOCENT.length === 2 && DRAMA_INNOCENT.every((x) => fine(x, 60)), "and two things for everyone innocent, in both languages");
   for (const id of ids) {
     const sc = DRAMA_SCENES.find((x) => x.id === id);
@@ -6719,10 +6733,11 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
     const names = sp.roles.slice(0, min).flatMap((r) => [r.trait, ...r.steps.flatMap((st) => [st.say, st.ask])]).map((x) => x.zh);
     ok(maybe.every((n) => names.every((line) => !line.includes(n))), `${id}: the roles always on stage never name one that may not be`);
     // whoever a question calls by name hears it, whether everyone is on stage or only some
-    if (id in DRAMA_MORE_SCRIPTS && sc.roles.length > 2) {
+    if ((id in DRAMA_MORE_SCRIPTS || id in DRAMA_SPICY_SCRIPTS) && sc.roles.length > 2) {
       const cast = sc.roles.map((r, i) => ({ pid: `r${i}`, role: r.name })) as V<"drama">["cast"];
-      const lost = sp.roles.flatMap((r, i) => r.steps.slice(0, 3).filter((st) => [Math.max(min, i + 1), cast.length].some((n) => !dramaAskedOf(st.ask, cast.slice(0, n), `r${i}`))).map((st) => st.ask.zh));
+      const lost = sp.roles.flatMap((r, i) => r.steps.slice(0, 3).filter((st) => st.to === undefined && [Math.max(min, i + 1), cast.length].some((n) => !dramaAskedOf(st.ask, cast.slice(0, n), `r${i}`))).map((st) => st.ask.zh));
       ok(!lost.length, `${id}: each question in the first three steps finds the person it's for (${lost.join(" / ")})`);
+      ok(sp.roles.every((r, i) => r.steps.every((st) => st.to === undefined || (st.to !== i && st.to < Math.max(min, i + 1)))), `${id}: a question given a place goes to someone else, who is on whenever it's asked`);
     }
   }
 });

@@ -23,7 +23,7 @@
   - 三边共用：`Deck.tsx`（唱片机）、`Buzzers.tsx`（团子和抢答器）、`looks.ts`（谁什么颜色、戴什么）、`Four.tsx`（四个歌名）、`Bloom.tsx`（揭晓）、`Finale.tsx`（颁奖台和歌单）、`How.tsx`（怎么玩：按钮上面那一行，和别的游戏同一个样子）、`Share.tsx` 和 `poster.ts`（海报）
   - 选歌和朋友的挑战：`parts.tsx`（自己调一张）、`SingerSheet.tsx`、`ChallengeParts.tsx`，样式在 `parts.css`；分享是 `Share.tsx`（微信里不能存图也不能分享，只留「发挑战」，图长按就能存）
   - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
-- 唱片：`site/src/data/records.ts`（23 张，名字、颜色、放什么）。16 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
+- 唱片：`site/src/data/records.ts`（24 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。17 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
 - 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
   卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
@@ -33,7 +33,7 @@
 ## 加歌、改唱片
 
 1. 在 `site/scripts/records/<唱片>.txt` 写「歌手: 歌名 | 歌名」。
-2. `python3 scripts/song_records.py <唱片>` 去 Apple 找（一分钟约 20 首，找不到的会列出来），再加 `--write` 写进歌单。
+2. `python3 scripts/song_records.py <唱片>` 去 Apple 找（一分钟约 20 首，找不到的会列出来；别的唱片不动），再加 `--write` 写进歌单。新加的老歌看一眼年份：Apple 写的是专辑的年份，揭晓时会显示出来，拿不准就不放。
 3. `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`，然后 `npx tsx tests/tune.test.ts`。
 
 ## 测试
@@ -50,7 +50,7 @@
 - 2026-11-05 Steve 定：继续用 Apple 试听，揭晓和歌单附 Apple Music 的链接。LICENSES.md 记着 Apple 的条款是用试听推广卖歌，他知道，照用。
 - 2026-12-21 Steve 要大升级（「我希望这是你见过世面的最惊艳的产品」），自己判断，做完再汇报。那次定的：
   - 一打开就能玩：唱片架停在「人人会唱」（英文手机是 Pop Hits），两下就开始。以前设置页有 36 个以上的按钮。
-  - 歌要是一桌人都听过的。以前从一万首里随机抽，48 次里只有四分之一大家认识；现在 16 张唱片一共两千多首，都是挑过的。想要整个歌库，还有「自己调一张」「歌手专场」「今日全球榜」。
+  - 歌要是一桌人都听过的。以前从一万首里随机抽，48 次里只有四分之一大家认识；现在 17 张唱片一共两千多首，都是挑过的。想要整个歌库，还有「自己调一张」「歌手专场」「今日全球榜」。
   - 抢答不要裁判：拍自己的团子就停歌，点歌名就知道对错。
   - 难度只有三档：轻松（写歌手）、难（只写歌名，常常四首都是同一个歌手的）、一秒猜歌（一秒、三秒、一直放）。
   - 今日唱片：每天五首，所有人一样，一个人答，一天一次，记连续几天。日子按手机的当地时间，不存到服务器。
@@ -86,6 +86,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3 (#2142)
 - 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV (#1984)
 - 2026-11-20 tune: a challenge sent from a phone that didn't win names the winner (#719)
 - 2026-11-20 tune: an online game can be sent on as a challenge; the check runs in WebKit too (#714)

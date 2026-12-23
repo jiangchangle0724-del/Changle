@@ -181,9 +181,9 @@ write(
   "cny.html",
   page({
     title: `年夜饭游戏包 · Lunar New Year games · ${NAME}`,
-    description: "年夜饭玩这几个，在电视上倒数，迎接羊年。Games for the family dinner. Count down to the Year of the Goat on the TV.",
+    description: "点一下，放一挂鞭炮，接住红包看看写了什么。年夜饭的游戏已经挑好，零点在电视上一起倒数。Light the firecrackers, catch a red envelope, pick games for the family dinner, and count down together on the TV.",
     path: "/cny",
-    image: picture("default"),
+    image: picture("cny"), // (scripts/cny_og.mjs)
   }),
 );
 const collectionPaths = COLLECTIONS.map(({ id, seo }) => {

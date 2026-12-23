@@ -2,6 +2,7 @@ import type { T } from "../i18n";
 import { SCENES } from "./drama";
 import { hasScript } from "./dramaScriptIds";
 import { MORE_SCRIPTS } from "./dramaScripts2";
+import { SPICY_SCRIPTS } from "./dramaScripts3";
 
 /**
  * 戏精大赏 · 新手台词本 (Steve on Nov 26: "看完之后根本不知道怎么去演"). On a 新手 table every actor
@@ -2229,28 +2230,28 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("客客气气不停介绍点心来历，越解释嘴越快越容易说漏嘴", "Over-explain the regional sweets with extreme politeness, nearly slipping up every line."),
         s(t("各位辛苦了，伴手礼按人头算好一人一个的，怎么三点钟就见底空盒了！", "Everyone, I counted one omiyage sweet per desk, how is the box empty at three o'clock?!"), t("爱吃甜食的经理，茶水间离您办公室最近，上午您进去泡过三次茶吧？", "Manager, your desk faces the break room and you walked in three times before lunch!")),
-        s(t("我十点拿了自己那块抹茶味！老字号买的……袋子印着车站名纯属袋子通用，绝没多玩一天！", "I took my matcha piece at ten! Bought at the historic shop... that station logo on the bag is generic, zero extra day off!"), t("爱吃甜食的经理，您嘴上说戒糖半年，拉开抽屉怎么全是巧克力包装纸？", "Manager, for someone who quit sugar, why does your top drawer rattle with candy wrappers?")),
+        s(t("我十点拿了我那块，抹茶的！老字号买的！袋子上的车站名……别看袋子！", "I had my matcha one at ten! From the historic shop! The station logo... never mind the bag!"), t("爱吃甜食的经理，您嘴上说戒糖半年，拉开抽屉怎么全是巧克力包装纸？", "Manager, for someone who quit sugar, why does your top drawer rattle with candy wrappers?")),
         s(t("（从公文包掏出第二盒呆住）这盒是专门留给部长的……谁把封条撕开先抠走一块了！", "(pulling box two from bag, freezing) Wait, this box was sealed for the department head... who opened it already?!"), t("实习生，我公文包一直搁在复印机旁边，刚才就你在那儿鼓捣半天吧？", "Intern, my bag sat right beside the copier while you printed reports! Explain!")),
         s(t("下次出差回来我改发独立包装写上全名，亲手递到各位办公桌上！", "Next business trip I'm labelling every single cookie with permanent marker!"), t("大家摸着良心说，刚才是谁怀疑厂家少装了一个、替自己多吃找借口的？", "Hands on hearts: who tried blaming factory packaging for being one sweet short?")),
       ),
       r(
         t("嘴上反复发誓自己彻底戒糖了，眼珠子却像磁铁一样粘在点心盒上", "Insist loudly that you quit sugar months ago while staring longingly at the sweet box."),
         s(t("你们都清楚我早戒糖控碳水了！不过少了一个……那点心外皮酥不酥呀？", "Everyone knows I quit sugar cold turkey! Still, tragic... were they the flaky custard ones?"), t("实习生，新人头一回见办公室伴手礼，该不会当成免费下午茶抓了一把吧？", "Intern, rookies miss office omiyage rules all the time. Did you grab a handful?")),
-        s(t("我中午十二点路过只闻了闻香气，一块都没拿！（死死抵住抽屉）抽屉里锁的是……订书钉，绝不是私藏甜食！", "At noon I merely admired the wrapper! (blocking desk drawer) My locked drawer is full of... staples, zero emergency snacks!"), t("出差回来的同事，你说去京都出差三天，盒子背面生产厂址怎么印着东京车站？", "Traveller, if you were in meetings all week, why does the receipt say Friday afternoon station kiosk?")),
+        s(t("我中午路过，就闻了闻！（挡住抽屉）抽屉里是……订书钉！草莓味的！", "I only walked past and had a sniff! (blocks the drawer) In there? Just... staples! Strawberry ones!"), t("出差回来的同事，你说去京都出差三天，盒子背面生产厂址怎么印着东京车站？", "Traveller, if you were in meetings all week, why does the receipt say Friday afternoon station kiosk?")),
         s(t("连孝敬部长的专供礼盒都被人撬开了？！（咽口水）里面红豆栗子馅看着确实诱人啊！", "Somebody raided the boss's private box too?! (swallowing hard) Look at that glossy chestnut glaze though!"), t("出差回来的同事，包一直在你脚边放着，不会是你自己在车上没忍住先拆了吧？", "Traveller, that bag rode home on your lap. Sure you didn't sneak one on the train?")),
         s(t("下次分伴手礼建议锁进经理室保险柜，我替大家严格执行控糖监督！", "Next time lock the sweets in my office so I can... supervise distribution strictly!"), t("老实招来，刚才是谁一口吞太快没尝出味儿、顺手又摸了第二个的？", "Own up right now: who inhaled piece one so fast they went back for an instant replay?")),
       ),
       r(
         t("瞪大无辜双眼语速飞快，不管谁说话先鞠躬连喊三声对不起", "Wide-eyed and fast-talking, bowing and blurting “So sorry!” before every sentence."),
         s(t("对不起对不起对不起！我真不知道伴手礼只能拿一个……但我今天发誓没多拿！", "So sorry, terribly sorry! Nobody told me omiyage is strictly one each... though I swear I only took one!"), t("出差回来的同事，一盒整整齐齐十二格，会不会你记错部门人数少算了一位？", "Coworker, are you positive you counted every desk right before setting the box out?")),
-        s(t("我下午一点半拿了块草莓味的！（心虚缩手）就像上周洗全组咖啡杯……杯子花纹我绝对没给大家配混！", "I took one strawberry piece at one-thirty! (fidgeting) Just like washing everyone's mugs last week... nobody's mug got swapped!"), t("爱吃甜食的经理，既然您一口没碰，您键盘空格键缝里那点金黄色酥皮渣是哪来的？", "Manager, if you didn't take even one, why are golden pastry crumbs wedged in your keyboard?")),
+        s(t("我一点半拿了块草莓的！就一块！跟杯子一样，一个都没……弄混！", "I took one strawberry piece at one-thirty! Just the one! And I never mixed up a single... mug!"), t("爱吃甜食的经理，既然您一口没碰，您键盘空格键缝里那点金黄色酥皮渣是哪来的？", "Manager, if you didn't take even one, why are golden pastry crumbs wedged in your keyboard?")),
         s(t("对不起！部长那盒真不是我拆的，我连部长长什么样都只见过照片！", "So sorry! I didn't touch the boss's box, I'm terrified of even walking past his door!"), t("爱吃甜食的经理，刚才一拿出第二盒，您怎么连里面是栗子馅都一眼叫出来了？", "Manager, how'd you know the boss's box was chestnut-filled before the lid even came all the way off?!")),
         s(t("下次伴手礼放张签到打勾表，拿一个签一个名，新人绝对守规矩！", "Next time tape a sign-out sheet beside the box so nobody gets blamed twice!"), t("你们看清楚，刚才谁嘴硬说「我只拿了一个」的时候眼神直往垃圾桶瞟？", "Check the bin: who crumpled two foil wrappers into one ball so nobody would count?")),
       ),
       r(
         t("双手扶着扫把笑眯眯慢声细语，工作服两边大口袋鼓得圆滚滚", "Lean warmly on your broom speaking slowly, both apron pockets suspiciously bulging."),
         s(t("哎呀大家下午好，我三点整才推清洁车进来，桌上的纸盒我可没留神。", "Good afternoon, dears. I only wheeled my broom in at three sharp, never noticed the box."), t("爱吃甜食的经理，两点五十我倒走廊废纸篓时，怎么见您从茶水间擦着嘴出来？", "Manager sir, at ten to three didn't you breeze out of the break room brushing your tie?")),
-        s(t("两点半我还在楼下擦电梯！（捂鼓口袋）兜里全是抹布，茶水间仙贝可没顺手给孙子带！", "At two-thirty I was mopping reception! (patting pockets) Just spare dusters in my apron, not break-room crackers for my grandson!"), t("实习生，茶水间架子上王前辈的柴犬杯怎么盖着李科长的杯盖，上周你洗串了吧？", "Intern dear, how come three people in this office have been drinking from each other's mugs all week?")),
+        s(t("两点半我在楼下擦电梯！（捂口袋）兜里是抹布！脆的……抹布！", "At two-thirty I was mopping reception! (covers pockets) These are dusters! Crunchy... dusters!"), t("实习生，茶水间架子上王前辈的柴犬杯怎么盖着李科长的杯盖，上周你洗串了吧？", "Intern dear, how come three people in this office have been drinking from each other's mugs all week?")),
         s(t("哟，包里这盒也少了一角？看来咱们楼里藏着个专挑好点心下手的小馋猫呀。", "Oh my, a corner missing from the boss's box too? Somebody here really knows good pastry!"), t("出差回来的同事，你多歇那天去车站临时买礼盒时，封口胶带贴紧了没？", "Traveller dear, when you grabbed those boxes at the station counter, were both seals tight?")),
         s(t("依阿姨看，下次买大袋散装米果最省心，抓多抓少大家和和气气！", "Next trip bring a giant tub of rice crackers, plenty for everyone and zero counting!"), t("打扫卫生最看细节，刚才谁怀疑盒子本来只装了十一个来糊弄大家的？", "A cleaner notices everything: who tried claiming a twelve-pack came with eleven from the factory?")),
       ),
@@ -2773,8 +2774,9 @@ export const SCRIPTS: Record<string, SceneScript> = {
     ],
   },
 
-  // the second book: dramaScripts2.ts
+  // the second book and the third: dramaScripts2.ts, dramaScripts3.ts
   ...MORE_SCRIPTS,
+  ...SPICY_SCRIPTS,
 };
 
 /** One role's script in a scene (found by the role's Chinese name, the same on every phone). */

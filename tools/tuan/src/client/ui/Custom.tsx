@@ -25,7 +25,7 @@ import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { Calendar } from "./Calendar";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { fromText } from "./CustomCard";
 import { MadeTrack, PickPictures, readyAll, Talk, Wanted, type Ready } from "./CustomTalk";
@@ -68,7 +68,7 @@ export function CustomView({ slug, query }: { slug: string; query: URLSearchPara
   useEffect(() => void load(), [slug]);
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
           <div class="empty">
@@ -150,6 +150,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const wide = useWide();
   const el = useRef<HTMLFormElement>(null);
   // (the same request sent again, its answer lost on the way, is one request; one that was changed is another)
   const sent = useRef<{ json: string; key: string } | null>(null);
@@ -255,8 +256,28 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
 
   const today = vancouverDay(page.now);
   const dayText = form.day ? `${slotDayWords(form.day, today).top} ${slotDayWords(form.day, today).date}` : "";
+  // (on a computer it's under what happens next, beside the rest: T99)
+  const foot = (
+    <>
+      {problems.form && (
+        <p class="problem center" role="alert">
+          {problems.form}
+        </p>
+      )}
+
+      <div class="dock">
+        <p class="dock-when">
+          <strong>{from !== null ? t("cfAbout", { m: plainDollars(from) }) : t("cfAboutAsk")}</strong>
+          {dayText && <span>{dayText}</span>}
+        </p>
+        <button type="submit" class="btn btn-primary btn-block" disabled={!!busy || reading || none} aria-busy={!!busy}>
+          {busy ?? t("cfSend")}
+        </button>
+      </div>
+    </>
+  );
   return (
-    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={el}>
+    <form class="page page-with-dock page-grouped page-room page-form" onSubmit={submit} noValidate ref={el}>
       <header class="bar">
         <a class="bar-back" href={`${BASE}/s/${shop.slug}`} data-back="">
           <IconBack />
@@ -485,24 +506,11 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
           <p class="hint">{t("cfNoPay")}</p>
           {plan.note && <Lines class="hint" text={plan.note} />}
           <Translated of={[shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note]), ...kind.asks.flatMap((ask) => [ask.name, ...ask.choices.map((choice) => choice.name)])]} />
+          {wide && foot}
         </section>
       </div>
 
-      {problems.form && (
-        <p class="problem center" role="alert">
-          {problems.form}
-        </p>
-      )}
-
-      <div class="dock">
-        <p class="dock-when">
-          <strong>{from !== null ? t("cfAbout", { m: plainDollars(from) }) : t("cfAboutAsk")}</strong>
-          {dayText && <span>{dayText}</span>}
-        </p>
-        <button type="submit" class="btn btn-primary btn-block" disabled={!!busy || reading || none} aria-busy={!!busy}>
-          {busy ?? t("cfSend")}
-        </button>
-      </div>
+      {!wide && foot}
     </form>
   );
 }
@@ -584,7 +592,7 @@ export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boole
 
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={tail && !problem ? "" : undefined}>
+      <div class="page page-grouped page-room page-mid" data-waiting={tail && !problem ? "" : undefined}>
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -665,7 +673,7 @@ export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boole
           </a>
         </div>
       )}
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         <section class="hero receipt-head">
           {fresh && custom.status === "new" && (

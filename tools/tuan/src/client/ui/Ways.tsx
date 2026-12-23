@@ -1,7 +1,7 @@
 // How the goods get to the buyer: every pickup point, delivery area and way by post, with their terms,
 // in the sheet the pickup slip opens (Slip.tsx); and home's choice of a day, an area and a way.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
-import { cloneElement } from "preact";
+
 import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
@@ -297,15 +297,15 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
 
 /** Keep the original good-cell, including its price, offer badges and cart controls. */
 export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch; filtered: boolean }) {
-  const cell = Good(props);
-  if (!pickup) return cell;
+  if (!pickup) return Good(props);
   const { closesAt } = pickup;
   const now = Date.now();
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
   // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask)
-  return cloneElement(cell, {}, cell.props.children,
-    pickup.slot && <p class="hint good-when">{t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` })}</p>,
-    soon && <p class="hint good-when">{t("orderBefore", { when: `${day} ${clockOf(closesAt)}` })}</p>,
-  );
+  const when = [
+    pickup.slot && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` }),
+    soon && t("orderBefore", { when: `${day} ${clockOf(closesAt)}` }),
+  ].filter((line): line is string => !!line);
+  return Good({ ...props, when });
 }

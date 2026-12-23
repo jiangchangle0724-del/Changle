@@ -5,7 +5,7 @@ import { ART, art } from "../../lib/art";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
-import { TUCKED } from "../table/Guest";
+import { TUCKED, type Mood } from "../table/Guest";
 import { load } from "../../games/posterKit";
 import { sharePicture } from "../table/nightPoster";
 import { minisOf, sitter } from "../table/sitterPicture";
@@ -21,7 +21,7 @@ const SHORE = 1000;
 export type Kept = { pic: HTMLCanvasElement; water: number };
 
 /** This table's fireworks as a picture: their own sky, over the city, with everyone under it. */
-export async function drawFire({ kept, row, back, one, middle, host, top, year, words, toy: held, lang }: {
+export async function drawFire({ kept, row, back, one, middle, host, top, year, words, toy: held, crowd, lang }: {
   kept: Kept | null;
   /** as they stood on the phone */
   row: SeatView[];
@@ -37,6 +37,8 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   words: string;
   /** what stands with them */
   toy: string;
+  /** what everyone is doing (says.ts, crowdDoes) */
+  crowd: Mood;
   lang: Lang;
 }) {
   const behind = [...back.left, ...back.right];
@@ -146,7 +148,7 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   const front = row.filter((s) => s.id !== one?.id);
   const size = behind.length ? 206 : 230;
   const fore = places(at, front.length - at, size);
-  const stand = (s: SeatView, x: number, y: number, wide = size) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), "cheer", s.id === host, x, y, wide, "softly");
+  const stand = (s: SeatView, x: number, y: number, wide = size) => sitter(c, pic, { c: seatColor(s), h: s.h }, minis.get(s.id), crowd, s.id === host, x, y, wide, "softly");
   const farther = places(back.left.length, back.right.length, size).xs;
   behind.forEach((s, i) => stand(s, farther[i], ground - size * 0.56));
   front.forEach((s, i) => s.id !== middle?.id && stand(s, fore.xs[i], ground));

@@ -3,6 +3,7 @@
 // reduced motion it isn't drawn (the numbers, the cards and the log still say everything).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BOARD, JOURNEY_CARDS, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
+import { footMs } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Dice } from "../art/dice";
 import { BUZZ, buzz } from "../controls";
@@ -470,13 +471,13 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
     if (reducedMotion()) return;
     // Back from a dropped connection, the payments missed meanwhile don't all fly at once.
     const fresh = news.filter((f) => serverNow() - f.at < 4000);
-    // Wait for the token to walk the short way round (RoundBoard: 220 ms + 120 ms a space, at most 1.8 s).
+    // Wait for the token to walk the short way round (RoundBoard, at a ride's own pace).
     let walk = 0;
     for (const f of fresh) {
       if (f.t !== "game" || f.e.t !== "move") continue;
       const n = BOARD.length;
       const d = (((f.e.to - f.e.from) % n) + n) % n;
-      walk = Math.max(walk, Math.min(1800, 220 + 120 * Math.min(d, n - d)));
+      walk = Math.max(walk, footMs(Math.min(d, n - d)));
     }
     const moves = phone
       ? []

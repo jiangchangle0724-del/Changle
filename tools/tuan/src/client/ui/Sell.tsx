@@ -95,7 +95,7 @@ export function Sell() {
   }, []);
 
   return (
-    <div class="page sell" onClickCapture={event => {
+    <div class="page page-room sell" onClickCapture={event => {
       if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY)
         track({ kind: "sell", page: "sell", what: "open" });
     }}>
