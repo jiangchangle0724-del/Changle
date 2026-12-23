@@ -18,7 +18,7 @@ const OUT = 'ios-look';
 const LOG = process.env.LOG ?? 'wrangler.log';
 const SIDE = process.argv[2] === 'side';
 /** 一趟最多走几分钟：Mac 慢的时候自己停下来，拍到的才交得出去。 */
-const MINUTES = Number(process.env.MINUTES ?? 12);
+const MINUTES = Number(process.env.MINUTES ?? (SIDE ? 14 : 20));
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
@@ -47,6 +47,20 @@ function newest() {
   return found.sort((a, b) => a.v - b.v || a.name.localeCompare(b.name, 'en', { numeric: true })).at(-1);
 }
 
+/** 打开一个网址。刚开机的手机忙，头几次会说「超时」：等一等再开。 */
+async function openUrl(udid, url) {
+  for (let k = 1; ; k++) {
+    try {
+      simctl('openurl', udid, url);
+      return;
+    } catch (e) {
+      if (k === 12) throw e;
+      say(`打不开（第 ${k} 次），等十秒再试`);
+      await wait(10_000);
+    }
+  }
+}
+
 async function iphone() {
   const d = newest();
   say(d.name, d.v, d.state);
@@ -60,7 +74,7 @@ async function iphone() {
       say(String(e).split('\n')[0]);
     }
     // Safari 头一次打开有欢迎页，拿一张没关系的图先过掉
-    simctl('openurl', d.udid, `${BASE}/hang-on/icon.svg`);
+    await openUrl(d.udid, `${BASE}/hang-on/icon.svg`);
     await wait(25000);
     // 刚开机的手机要忙好几分钟
     for (let k = 0; k < 15; k++) {
@@ -71,7 +85,7 @@ async function iphone() {
     say('不忙了');
   }
   return {
-    open: (url) => void simctl('openurl', d.udid, url),
+    open: (url) => openUrl(d.udid, url),
     shot: (name) => void simctl('io', d.udid, 'screenshot', `${OUT}/${name}.png`),
     film: (name) => {
       const f = spawn('xcrun', ['simctl', 'io', d.udid, 'recordVideo', '--codec', 'h264', '--force', `${OUT}/${name}.mp4`], { stdio: 'ignore' });
@@ -101,7 +115,7 @@ async function standIn() {
   const b = await webkit.launch();
   const p = await (await b.newContext({ ...devices[SIDE ? 'iPhone 15 Pro landscape' : 'iPhone 15 Pro'], locale: 'zh-CN' })).newPage();
   return {
-    open: (url) => void p.goto(url).catch(() => {}),
+    open: async (url) => void p.goto(url).catch(() => {}),
     shot: (name) => p.screenshot({ path: `${OUT}/${name}.png` }),
     film: () => async () => {},
     turn: async () => true,
@@ -121,7 +135,7 @@ let wrong = 0;
 /** 走一个场景，从开头到结尾：每说一次就拍一张。 */
 async function play(scene, as, url, seconds) {
   say(`${as} · ${scene}…`);
-  phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
+  await phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
   for (const end = Date.now() + seconds * 1000; Date.now() < end && !late(); await wait(100)) {
     newMarks();
     while (marks.length) {
