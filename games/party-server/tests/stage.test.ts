@@ -1,16 +1,20 @@
-// The TV's stage: the dancer's file opens, everybody's clothes are in it, every song has its colours,
-// its moves for the lobby and its cover, and everyone's place on the stage. Run: npm test
+// The TV's stage: the dancers' files open (the teachers' suits, the players' 团子), everything anybody
+// wears is in them and has its colour, every song has its colours, its moves for the lobby and its
+// cover, and everyone's place on the stage. Run: npm test
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import { Group } from "three";
 import { moveAnim, poseOf } from "../src/client/coach/moves";
 import { over } from "../src/client/coach/pose";
 import { Bones } from "../src/client/stage/bones";
-import { costumeOf, costumed, everyLook, playerDress } from "../src/client/stage/dress";
-import { HAND_SHAPES, handedMoves, handsOf } from "../src/client/stage/hands";
+import { everyLook, playerDress } from "../src/client/stage/dress";
+import { GRIPS } from "../src/client/stage/fingers";
+import { HAND_SHAPES, gripsOf, handedMoves, handsOf } from "../src/client/stage/hands";
+import { OUTFITS, TRACKSUIT, outfitOf, suits } from "../src/client/stage/outfits";
 import { unpack } from "../src/client/stage/pack";
 import { bow, rows, wings } from "../src/client/stage/places";
+import { unpackSuit } from "../src/client/stage/suit";
 import { LOBBY_BEAT_MS, demoAt, demoOrder } from "../src/client/tv/demo";
 import { LOOKS } from "../src/shared/looks";
 import { COVERED, signatureOf } from "../src/shared/signature";
@@ -36,11 +40,27 @@ describe("the dancer's file", () => {
     assert.ok(points > 20_000 && points < 60_000, `${points} points`);
   });
 
-  it("holds everything the costumes and the players wear", () => {
+  it("holds everything the players wear", () => {
     const has = (piece: string) => pack.groups.has(piece.split("@")[0]!);
-    for (const s of SONGS) for (const w of costumeOf(s.id).wear) assert.ok(has(w), `${s.id}: ${w}`);
     for (const d of everyLook()) for (const w of d.wear) assert.ok(has(w), w);
     for (const h of HAND_SHAPES) assert.ok([...pack.groups.keys()].some((g) => g.includes(h)), `a ${h} hand`);
+  });
+});
+
+describe("the teachers' suits", () => {
+  const open = new Map(suits().map((n) => [n, unpackSuit(new Uint8Array(readFileSync(file(`assets/coach/${n}.gz`))))]));
+  it("are all there, open, and none are left over", () => {
+    assert.deepEqual(readdirSync(file("assets/coach")).sort(), suits().map((n) => `${n}.gz`).sort());
+    for (const [n, s] of open) {
+      const points = s.position.length / 3;
+      assert.ok(points > 20_000 && points < 45_000, `${n}: ${points} points`);
+      assert.ok(s.index.length % 3 === 0 && s.index.every((i) => i < points), `${n}: a corner that isn't there`);
+      assert.ok(s.joints.length >= 50 && s.bones.every((b) => b < s.joints.length), `${n}: a bone that isn't there`);
+    }
+  });
+  it("and every song has a colour for each thing its suit is made of", () => {
+    for (const [song, o] of [[null, TRACKSUIT], ...Object.entries(OUTFITS)] as const)
+      for (const slot of open.get(o.suit)!.slots) assert.ok(o.dye[slot], `${song ?? "practice"} (${o.suit}): no colour for ${slot}`);
   });
 });
 
@@ -69,7 +89,8 @@ describe("the dancer's bones", () => {
 
 describe("each song's own look", () => {
   it("has a costume and colours", () => {
-    assert.deepEqual([...costumed()].sort(), SONGS.map((s) => s.id).sort());
+    assert.deepEqual(Object.keys(OUTFITS).sort(), SONGS.map((s) => s.id).sort());
+    assert.equal(outfitOf(null), TRACKSUIT);
     assert.deepEqual([...themed()].sort(), SONGS.map((s) => s.id).sort());
     assert.equal(themeOf(null), HOUSE);
   });
@@ -93,7 +114,10 @@ describe("each song's own look", () => {
   });
 
   it("the hands are given for moves there are", () => {
-    for (const m of handedMoves()) assert.ok(moveAnim(m), m);
+    for (const m of handedMoves()) {
+      assert.ok(moveAnim(m), m);
+      for (let p = 0; p < 8; p++) for (const g of gripsOf({ kind: "move", id: m }, p)) assert.ok(GRIPS[g], `${m}: ${g}`);
+    }
     assert.deepEqual(handsOf({ kind: "invite" }, 0), ["point", "fist"]);
   });
 });

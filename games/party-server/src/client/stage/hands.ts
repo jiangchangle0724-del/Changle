@@ -1,16 +1,20 @@
-// What the hands do in each move: open, a fist, a pointing finger, a thumb up, two fingers. The poses
-// (coach/*moves.ts) say where a hand is and which way its palm faces; this says its shape, for both
-// hands or each, and by the count when it changes in the middle of a move. Unlisted: open.
+// What the hands do in each move: open, flat for a clap, a fist, a pointing finger, a thumb up, two
+// fingers, holding a hip. The poses (coach/*moves.ts) say where a hand is and which way its palm faces;
+// this says its shape, for both hands or each, and by the count when it changes in the middle of a move.
+// Unlisted: open. The teachers have fingers for all of them (fingers.ts); a player's 团子, five mittens.
 import type { Doing } from "../coach/moves";
+import type { Grip } from "./fingers";
 
 export type HandShape = "open" | "fist" | "point" | "thumb" | "vee";
 export const HAND_SHAPES: readonly HandShape[] = ["open", "fist", "point", "thumb", "vee"];
+const MITTEN: Record<Grip, HandShape> = { heart: "open", open: "open", flat: "open", easy: "open", hold: "fist", fist: "fist", point: "point", thumb: "thumb", vee: "vee" };
 
-type Pair = HandShape | [R: HandShape, L: HandShape];
+type Pair = Grip | [R: Grip, L: Grip];
 const HANDS: Record<string, Pair | [count: number, Pair][]> = {
-  "march-clap": "open",
+  "clap-2x": "flat",
+  "march-clap": "flat",
   "cross-step": "fist",
-  "heel-tap": "fist",
+  "heel-tap": "hold",
   "side-lunge-punch": "fist",
   "horse-ride": "fist",
   "horse-lasso": "fist",
@@ -19,8 +23,13 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "gangnam-bounce": "fist",
   "hey-point": "point",
   "gangnam-pose": ["vee", "fist"],
-  "macarena-arms": [[1, "open"], [5, "fist"]],
-  "macarena-hips": "fist",
+  "macarena-arms": [[1, "flat"], [5, ["easy", "flat"]], [6, "easy"]],
+  "macarena-hips": [[1, "easy"], [8, "flat"]],
+  "gee-shiver": "easy",
+  "ny-circle": [[1, "open"], [7, "easy"]],
+  "aini-heart": "heart",
+  "zx-travel-clap": "flat",
+  "apt-headphones": [[1, "open"], [4, "flat"], [6, "hold"]],
   "kms-bow": ["fist", "open"],
   "zx-swing": "fist",
   "zx-oath": "fist",
@@ -63,14 +72,16 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "ny-toast": "fist",
 };
 
-/** The two hands at a beat position (p: 0 is count 1). */
-export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
-  if (d.kind === "invite") return ["point", "fist"];
+/** The two hands at a beat position (p: 0 is count 1), as a teacher makes them. */
+export function gripsOf(d: Doing, p: number): [Grip, Grip] {
+  if (d.kind === "invite") return ["open", "hold"];
+  if (d.kind === "idle") return ["easy", "easy"];
+  if (d.kind === "clap") return ["flat", "flat"];
   const h = d.kind === "move" ? HANDS[d.id] : d.kind === "cheer" ? "vee" : undefined;
   if (!h) return ["open", "open"];
   let pair: Pair = "open";
   if (typeof h === "string") pair = h;
-  else if (typeof h[0] === "string") pair = h as [HandShape, HandShape];
+  else if (typeof h[0] === "string") pair = h as [Grip, Grip];
   else {
     // (it starts to change a little before its count, to be there on it)
     const count = ((((p + 0.2) % 8) + 8) % 8) + 1;
@@ -79,6 +90,12 @@ export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
     for (const [from, v] of list) if (count >= from) pair = v;
   }
   return typeof pair === "string" ? [pair, pair] : pair;
+}
+/** And as a 团子 does. */
+export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
+  if (d.kind === "invite") return ["point", "fist"];
+  const [r, l] = gripsOf(d, p);
+  return [MITTEN[r], MITTEN[l]];
 }
 /** The moves listed (for the tests). */
 export const handedMoves = (): string[] => Object.keys(HANDS);

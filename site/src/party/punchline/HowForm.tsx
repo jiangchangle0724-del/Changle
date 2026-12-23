@@ -1,11 +1,15 @@
-import { PACKS, type Pack } from "../../data/punchline";
+import { PACKS, seasonPack, type Pack } from "../../data/punchline";
 import { Choice, Several, Toggle, Ways } from "../../games/Setup";
+import { nyeNow } from "../../router";
 import type { How } from "../../shared/punchline";
 import { useStore } from "../../store";
 
 /** What this game can be set to: the same questions on one phone and at an online table (`net`: everybody has a phone of their own). */
 export function HowForm({ how, onChange, net = false }: { how: How; onChange: (c: Partial<How>) => void; net?: boolean }) {
   const zh = useStore().lang === "zh";
+  // (what the night is for comes first)
+  const season = seasonPack(nyeNow().getTime());
+  const packs = [...PACKS].sort((a, b) => Number(b.id === season) - Number(a.id === season));
   return (
     <>
       <Ways<"write" | "say">
@@ -25,7 +29,7 @@ export function HowForm({ how, onChange, net = false }: { how: How; onChange: (c
         label={zh ? "题目" : "Prompts"}
         note={zh ? "不选就是什么都有。" : "Pick none for a bit of everything."}
         picked={how.packs}
-        options={PACKS.map((p) => ({ value: p.id, label: zh ? p.name.zh : p.name.en }))}
+        options={packs.map((p) => ({ value: p.id, label: zh ? p.name.zh : p.name.en }))}
         onToggle={(id) => onChange({ packs: how.packs.includes(id) ? how.packs.filter((x) => x !== id) : [...how.packs, id] })}
       />
       <Choice<2 | 3>

@@ -8,6 +8,7 @@
 //   GET  /party/r/CODE                    the QR code's link: the phone page with the code filled in
 //   /party/screen, /party/join            the pages (dist/client/party, built by scripts/build.mjs)
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from "../../../../site/worker/guard";
 import { CODE_ALPHABET, CODE_RE, type ClientMsg, type ServerMsg } from "../shared/protocol";
 import { makeCode, Session, validPlayerId, type From, type Out, type SessionData } from "./session";
@@ -250,10 +251,10 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** The pages, and the QR code's link to a phone's. */
+/** The pages, and the QR code's link to a phone's. A file that isn't there (yet) isn't kept as missing. */
 function page(req: Request, env: Env, path: string): Response | Promise<Response> {
   const r = /^\/party\/r\/([A-Za-z0-9]{4})\/?$/.exec(path);
-  return r ? Response.redirect(new URL(`/party/join?code=${r[1]!.toUpperCase()}`, req.url).toString(), 302) : env.ASSETS.fetch(req);
+  return r ? Response.redirect(new URL(`/party/join?code=${r[1]!.toUpperCase()}`, req.url).toString(), 302) : fileOf(env.ASSETS, req);
 }
 
 /** Everything under /party/api. */
