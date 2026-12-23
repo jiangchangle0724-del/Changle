@@ -77,7 +77,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`). |
 | `src/api.ts` | What a phone and the server say to each other: every shape, every error code. |
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
-| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else. |
+| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
 | `src/server/who.ts` | Who is signed in: asks the rooms server (below). |
 | `src/server/words.ts`, `src/server/claude.ts` | What shops wrote, in the other language: asked for, kept, and sent with every answer to a buyer; and every question to Claude. |
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
@@ -1093,7 +1093,42 @@ page says it from 3, rounded too. It counts the orders that stand at its shop wi
 name (an option of it too) from any of the shop's group buys (`soldCounts` in
 `src/server/store.ts`, `ordered` on a good and an item; an item's `sold`, how much of it went, stays
 the merchant's). A shop's page says how many of its buyers came back, once it has 10 buyers (phone
-numbers with an order that stands): "33% 的顾客回头买过" (`repeatOf`, `repeatShare`, `again`).
+numbers with an order that stands): "33% 的顾客回头买过" (`repeatOf`, `repeatShare`, `again`). Both
+are kept, not counted each time (单子再多也不慢, below): to the order up to 300 orders, a few hours
+old at the most in a shop with thousands.
+
+## 单子再多也不慢
+
+D1's free plan reads five million rows a day and writes a hundred thousand, for all of changle.ca
+together, and since 2026-09-01 a query past that fails. A page that adds up a shop's orders reads
+every one of them each time it's opened, and a hall's board, asking every fifteen seconds, read
+every booking the hall ever had. So nothing that's opened or asked again all day reads what came
+before (T104, 2026-12-22, `migrations/0077_tallies.sql`):
+
+* **Counts are kept as things change**, by triggers in the database, so no code can forget one: how
+  many orders a group buy has and what they come to (`offer_tally`), a shop's stars and reviews
+  (`review_tally`). A trigger's own writes count in D1's `meta.changes`: test it with `> 0`, never
+  `=== 1`, and count what was deleted with `RETURNING`.
+* **What takes the whole past is worked out once and kept** (`shop_facts`, `src/server/past.ts`):
+  已售, 回头客, what sells best this month. It's worked out again when something in it has changed,
+  and in a shop with more than 300 orders no more often than every two seconds for each of them.
+* **没变就不重读**: `shop_revs` counts every change at a shop. A merchant's page that looks again
+  sends the count its last answer came with (`x-since`), and while it's the same it's told only that
+  (`{ same: true }`): three rows instead of hundreds. The whole of it is read again after two
+  minutes anyway, for what goes by the clock. `onlyNew` in `worker.ts`, `lookAgain` in
+  `src/client/api.ts`. Something new that such a page shows, kept in a table of its own, needs a
+  trigger of its own.
+* **Indexes of only what matters now**: bookings that stand, orders still to be paid or handed over,
+  not yet told of, with a code. SQLite takes such an index only when the query says its condition
+  word for word; where it might choose another, the query names it (`INDEXED BY`).
+* A group buy's public list has its latest hundred orders, with the count of all of them.
+
+`tests/rows.test.ts` puts five months of orders and bookings behind a store and a hall and fails when
+an address reads more than it may; `tests/holds.ts`, in every test that changes a shop's data, checks
+that the kept counts are what counting again gives and that no change goes uncounted. The pages opened
+now and then (顾客, 销售报表, 收款对账, 发券, the owner's 增长) still read each order a few times.
+
+Once 0077 is in, the code from before it can't come back: it tests `meta.changes` for exactly 1.
 
 ## 商家发券
 

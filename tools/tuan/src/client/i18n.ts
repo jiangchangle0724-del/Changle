@@ -267,6 +267,7 @@ const STRINGS = {
   rosterRow: { zh: "{n} 件", en: "{n} item(s)" },
   rosterAnon: { zh: "一位买家", en: "A buyer" },
   rosterMore: { zh: "展开全部 {n} 单", en: "Show all {n}" },
+  rosterLast: { zh: "看最近 {n} 单", en: "Show the last {n}" },
   contact: { zh: "联系商家", en: "Contact" },
   howToPay: { zh: "怎么付款", en: "How to pay" },
   permit: { zh: "许可", en: "Permit" },

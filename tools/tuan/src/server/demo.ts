@@ -87,7 +87,7 @@ export async function clearDemoVisits(db: D1Database, now: number): Promise<numb
     db.prepare(`DELETE FROM order_steps WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
     db.prepare(`DELETE FROM order_items WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
     // (anything else that hangs on it goes with it: ON DELETE CASCADE)
-    // (how many by what comes back: `changes` counts what triggers write too)
+    // (how many by what comes back: `changes` counts what the triggers wrote too, 0077_tallies.sql)
     db.prepare(`DELETE FROM orders WHERE code IN (${old}) RETURNING code`).bind(now - VISITS_KEPT),
   ]);
   return done[3].results.length;
