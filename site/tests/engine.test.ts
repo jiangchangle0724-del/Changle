@@ -3182,6 +3182,84 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const table = (config: Record<string, unknown> = {}) => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "superlatives" });
+    t.g("p0", "config", config);
+    const see = (pid = "p0") => t.view<V<"superlatives">>(pid);
+    const cups = () => Object.values(see().awards).flat().length;
+    const vote = (...who: string[]) => who.forEach((pid) => t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot }));
+    const all = ["p0", "p1", "p2", "p3"];
+    const award = () => (vote(...all), t.g("p0", "open"), t.g("p0", "toast"));
+    return { ...t, see, cups, vote, all, award };
+  };
+  let t = table();
+  ok(nothing(t.g("p0", "photo")), "nothing to photograph at the setup");
+  t.g("p0", "start");
+  t.vote("p1");
+  ok(nothing(t.g("p0", "photo")) && t.see().phase === "vote", "nor before anybody has an award");
+  t.g("p0", "next");
+  t.vote("p0", "p2", "p3");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  const first = t.see().title.zh;
+  ok(nothing(t.g("p1", "photo")) && t.see().phase === "reveal", "only the host calls it");
+  // between two awards
+  let drunk = t.pens().length;
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.see("p3").awards.p2?.[0].zh === first && t.cups() === 1, "after the first award: the photograph, one of one");
+  ok(t.see("p3").nods.p2 === 3 && t.see().stampAt === clock + 15_000 && t.pens().length === drunk, "with everything the last titles are worked out from, and the toast still to come");
+  ok(nothing(t.g("p0", "photo")), "once");
+  t.advance(15_100);
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "the toast lands on it");
+  // on from there, and again in the middle of a vote: the title nobody has won goes
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "vote" && t.see().round === 2 && t.see().total === 6, "five more after it");
+  const dropped = t.see().title.zh;
+  t.vote("p1", "p3");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.cups() === 1, "two votes in: that award is nobody's");
+  t.advance(50_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 1, "and the ballot's clock running out changes nothing");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().round === 2 && t.see().title.zh !== dropped, "the next one is another title, with its number");
+  // everybody has voted, the card is still in its envelope: theirs all the same
+  t.vote(...t.all);
+  ok(t.see().phase === "open", "the envelope");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 2 && t.see().total === 2 && t.see().awards.p2?.length === 2 && t.see().nods.p2 === 6 && t.see().hits.p1 === 2, "opened for the photograph, its votes counted");
+  t.advance(17_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 2, "and it isn't given twice by the envelope's clock");
+  // the winner has only just come up: their sip doesn't land on the photograph
+  t.g("p0", "more", { n: 5 });
+  t.vote(...t.all);
+  t.g("p0", "open");
+  drunk = t.pens().length;
+  t.g("p0", "photo");
+  t.advance(9100);
+  ok(t.see().round === 3 && t.cups() === 3 && t.pens().length === drunk, "nobody's sip lands on it");
+  t.g("p0", "toast");
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "only the whole table's");
+
+  // paranoia: a title nobody has been named for goes; one that is on a shelf stays, and comes out
+  t = table({ mode: "whisper" });
+  t.g("p0", "start");
+  ok(nothing(t.g("p0", "photo")), "paranoia: nobody named yet");
+  t.g("p0", "name", { target: "p1" });
+  t.g("p0", "photo");
+  ok(t.see("p3").phase === "ceremony" && t.see("p3").round === 1 && t.see("p3").awards.p1?.[0].by === "p0" && t.see("p3").awards.p1[0].zh !== "？？？", "paranoia: named, still wondering: everybody reads it on the photograph");
+  t.advance(46_000);
+  ok(t.see().phase === "ceremony", "paranoia: their clock is off");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "ask" && t.see().asker === "p1" && t.see().round === 2, "paranoia: on from there");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.cups() === 1, "paranoia: in the middle of reading one");
+  t.advance(61_000);
+  ok(t.see().phase === "ceremony", "paranoia: nobody is handed a title any more");
+}));
+
 test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
   const a = (zh: string, n: number) => ({ zh, en: zh, n });
   const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
