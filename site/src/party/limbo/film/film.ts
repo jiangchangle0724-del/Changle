@@ -54,6 +54,8 @@ const FREE_CLOSE = { x: PHONE / 2, y: 316, w: PHONE, h: 470 };
 const CLOSE_S = 1.5;
 
 class TooSlow extends Error {}
+/** The phone went off to do something else half way, and took the graphics with it: worth another go. */
+class Interrupted extends Error {}
 /** This browser writes no kind of video: trying again won't help. */
 class NoFilms extends Error {
   name = "NoFilms";
@@ -139,7 +141,6 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   const stop = css.getPropertyValue("--stop").trim() || "#ff4d6d";
   const painter = makePainter(on, k, { zh: reel.zh, gel: reel.gel, ...type });
   const people = document.createElement("canvas");
-  // (the phone went off to do something else, and took the graphics with it)
   let lost = false;
   people.addEventListener("webglcontextlost", () => (lost = true));
   const heard: Heard[] = [];
@@ -154,7 +155,7 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   if (band) output.addAudioTrack(band);
   const check = () => {
     if (signal.aborted) throw new DOMException("called off", "AbortError");
-    if (lost) throw new Error("interrupted");
+    if (lost) throw new Interrupted();
   };
   try {
     view(FREE);
@@ -206,7 +207,8 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
     }
     picture.close();
     if (band) {
-      const mix = await filmSound(script, reel, heard);
+      // (a film without its sound is better than none)
+      const mix = await filmSound(script, reel, heard).catch(() => hush(script.total));
       check();
       await band.add(mix);
       band.close();
@@ -228,15 +230,29 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   }
 }
 
+const RATE = 48_000;
+const hush = (secs: number) => new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(secs * RATE), sampleRate: RATE });
+
 /** How this phone writes sound a chat will play (AAC): by itself, or with an encoder brought along for it; or not at all. */
 async function soundOf(): Promise<AudioCodec | null> {
-  const { canEncodeAudio, Quality } = await import("mediabunny");
-  const as = { numberOfChannels: 2, sampleRate: 48_000, quality: new Quality({ bitrate: 160_000 }) };
+  const { AudioBufferSource, BufferTarget, canEncodeAudio, Mp4OutputFormat, Output, Quality } = await import("mediabunny");
+  const quality = new Quality({ bitrate: 160_000 });
+  // (it says it can; a tenth of a second of silence shows whether it does, before a whole film is made for it)
+  const writes = async () => {
+    if (!(await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: RATE, quality }))) return false;
+    const out = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
+    const band = new AudioBufferSource({ codec: "aac", quality });
+    out.addAudioTrack(band);
+    await out.start();
+    await band.add(hush(0.1));
+    await out.finalize();
+    return (out.target.buffer?.byteLength ?? 0) > 200;
+  };
   try {
-    if (await canEncodeAudio("aac", as)) return "aac";
+    if (await writes().catch(() => false)) return "aac";
     const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
     registerAacEncoder();
-    return (await canEncodeAudio("aac", as)) ? "aac" : null;
+    return (await writes()) ? "aac" : null;
   } catch {
     return null;
   }
@@ -259,7 +275,8 @@ export async function makeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting)
     try {
       return await shoot(reel, script, on, size, codec, sound, type, last, work);
     } catch (e) {
-      if (last || !(e instanceof TooSlow)) throw e;
+      // (too slow at that size, or it said it could write one that big and couldn't)
+      if (last || how.signal.aborted || e instanceof Interrupted) throw e;
     }
   }
   throw new NoFilms();
