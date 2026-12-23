@@ -168,7 +168,15 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
             const to = decks.findIndex((d) => placeOf(d) === g);
             if (to >= 0) goTo(to);
           }}
-          items={places.map((g) => ({ key: g.id, label: g.name[lang] }))}
+          items={places.map((g) => ({
+            key: g.id,
+            label: (
+              <>
+                {g.name[lang]}
+                <Tick />
+              </>
+            ),
+          }))}
         />
       </div>
       <div className="pi-shelf-row side-picture">

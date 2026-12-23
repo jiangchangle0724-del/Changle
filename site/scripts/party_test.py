@@ -1308,7 +1308,7 @@ def t_postit_single(browser):
 
 
 def t_postit_phone(browser):
-    """What only a real iPhone gets: the site's cards about turning it and about its toolbar stay away from a browser that a script drives."""
+    """What only a real iPhone gets: the site's cards about turning it and about its toolbar (they stay away from a browser that a script drives), and the tick under a finger."""
     ctx = browser.new_context(
         viewport={"width": 402, "height": 700}, screen={"width": 402, "height": 874}, device_scale_factor=2, has_touch=True, is_mobile=True,
         user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
@@ -1316,14 +1316,17 @@ def t_postit_phone(browser):
     pg = ctx.new_page()
     slow.ease(pg)
     settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
-    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     pg._errs, pg._name = [], "iphone"
+    # (how much of the least covered of these buttons its tick lies over, in hundredths)
+    ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
     pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
     card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
     # a long way along the shelf, and turned before it gets there
     middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
     pg.get_by_role("radio", name="世界").click()
@@ -1351,6 +1354,7 @@ def t_postit_phone(browser):
     pg.keyboard.press("ArrowDown")
     pg.wait_for_timeout(500)
     pg.get_by_role("button", name="暂停").click()
+    ok(ticks(".heads-paused .ui-button") > 95, "and the whole of a button")
     pg.get_by_role("button", name="这轮到这儿").click()
     pg.wait_for_selector(".pi-haul", timeout=8000)
     pg.wait_for_timeout(600)
