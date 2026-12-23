@@ -36,7 +36,7 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, syncLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine } from "./lines";
 import { nextPayer } from "./next";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -52,7 +52,7 @@ import { SayItSheet } from "./SayIt";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
-import { settleTime, soloExpenses } from "./smart";
+import { monthlyDue, settleTime, soloExpenses, titleOf } from "./smart";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
@@ -202,6 +202,7 @@ export function LedgerPage({ id }: { id: string }) {
   // who pays whom: worked out again only when the ledger itself has changed
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
   const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
+  const monthly = useMonthly(ledger, id);
   const steps = useFirstSteps(id, held, hasExpenses, view === "settle");
   // the ledger's little world lights the room, and gives the page its colour
   const world = ledger && worldOf(ledger);
@@ -386,9 +387,14 @@ export function LedgerPage({ id }: { id: string }) {
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
-          {!locked && hasExpenses && (
-            <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
-          )}
+          {/* (one of the two at a time: a bill to record is no time to settle) */}
+          {!locked &&
+            hasExpenses &&
+            (monthly.bill ? (
+              <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(like) => openEntry(null, undefined, like)} onLeave={monthly.leave} />
+            ) : (
+              <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
+            ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
           <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
           {steps.show && !locked && (
@@ -615,6 +621,44 @@ function SoloNudge({ ledger, me, lang }: { ledger: Ledger; me: string | undefine
       <p>{alone.length === 1 ? say(lang, "soloOnlyOne") : say(lang, "soloOnly", { n: alone.length })}</p>
       <Button size="sm" tone="quiet" onClick={share}>{say(lang, "soloShare")}</Button>
       <Button tone="icon" icon={X} label={say(lang, "close")} onClick={leave} />
+    </div>
+  );
+}
+
+/** The first bill that is due again (smart.ts, monthlyDue) and wasn't left for this month on this phone. */
+function useMonthly(ledger: Ledger | undefined, id: string) {
+  const key = `changle.split.monthly.${id}`;
+  // (each by its name, with the day it was due when it was left: its next month asks again)
+  const [left, setLeft] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+    } catch {
+      return {};
+    }
+  });
+  const today = localDay(Date.now());
+  const bill = useMemo(() => (ledger ? monthlyDue(ledger, today) : []), [ledger, today]).find((b) => left[titleOf(b.last).toLowerCase()] !== b.due);
+  const leave = () => {
+    if (!bill) return;
+    const next = { ...left, [titleOf(bill.last).toLowerCase()]: bill.due };
+    setLeft(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // This visit only, on a phone that can't keep it.
+    }
+  };
+  return { bill, leave };
+}
+
+/** 每月的账: the rent and its like, come round again. 记上 takes it to 记一笔 as it was last time, spent today, to be looked over. */
+function MonthlyNudge({ bill, ledger, lang, onAdd, onLeave }: { bill: { last: Expense }; ledger: Ledger; lang: Lang; onAdd: (like: string) => void; onLeave: () => void }) {
+  const { last } = bill;
+  return (
+    <div className="split-settle-nudge">
+      <p>{say(lang, "monthlyDue", { name: titleOf(last), day: dayLabel(spentOn(last), localDay(Date.now()), lang), amount: money(last.amount, ledger.currency, lang) })}</p>
+      <Button size="sm" tone="quiet" onClick={() => onAdd(last.id)}>{say(lang, "monthlyAdd")}</Button>
+      <Button tone="icon" icon={X} label={say(lang, "close")} onClick={onLeave} />
     </div>
   );
 }

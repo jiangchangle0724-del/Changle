@@ -4,8 +4,9 @@ import type { Category } from "./categories";
 import { expensesOf, itemPortions, portions, settlement, type Expense, type Ledger } from "./core";
 import { amountOf, draftProblem, mostPaid, payersOf, splitOf, type Draft } from "./draft";
 import { decimalsOf } from "./format";
+import { spentOn } from "./lines";
 import { categoryOf } from "./kinds";
-import { CURRENCY_PLACES, say } from "./words";
+import { CURRENCY_PLACES, MONTHLY_SAYS, say } from "./words";
 
 /** Use an exact zone, never an offset or a guess from the continent. */
 export function localCurrency(timeZone: string) {
@@ -38,14 +39,55 @@ export function soloExpenses(ledger: Ledger, me: string | undefined): Expense[] 
 }
 
 // The title in ExpenseList. Keep the spelling of the latest use, but count different cases together.
-const title = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
+export const titleOf = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
+
+/** A month on from a day, as a bill counts it: the same date, or the month's last where it has none that late (January 31 → February 28). */
+export function monthOn(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m, Math.min(d, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+}
+const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** How far off its date a bill can come and still be the same month's, in days. */
+const NEAR = 5;
+/** How long one that is due again is asked for: three weeks past its date, and it has likely stopped. */
+const STILL_DUE = 21;
+
+/**
+ * 每月的账 (2026-12-22): the rent, the internet: what comes round in this ledger, whose next day has come and isn't in it
+ * yet: the last one of each, the longest due first. A bill is known by its name from its first time on (MONTHLY_SAYS), and
+ * anything else once it has come twice, a month apart with none of its name between. Two months apart, it is asked for
+ * every two (BC Hydro sends its bill so).
+ */
+export function monthlyDue(ledger: Ledger, today: string): { last: Expense; due: string }[] {
+  if (ledger.locked !== undefined) return [];
+  const named = new Map<string, Expense[]>();
+  for (const e of expensesOf(ledger)) {
+    const name = titleOf(e).toLowerCase();
+    if (name && !e.refund) named.set(name, [...(named.get(name) ?? []), e]);
+  }
+  const all: { last: Expense; due: string }[] = [];
+  for (const same of named.values()) {
+    same.sort((a, b) => spentOn(a).localeCompare(spentOn(b)) || a.at - b.at);
+    const last = same[same.length - 1];
+    const on = spentOn(last);
+    // (a rent two people paid their halves of came once)
+    const before = same.map(spentOn).reverse().find((day) => daysTo(day, on) > NEAR);
+    const apart = before ? [monthOn(before), monthOn(monthOn(before))].findIndex((day) => Math.abs(daysTo(day, on)) <= NEAR) + 1 : 0;
+    const every = apart || (MONTHLY_SAYS.test(titleOf(last)) ? 1 : 0);
+    if (!every) continue;
+    const due = every === 2 ? monthOn(monthOn(on)) : monthOn(on);
+    if (due <= today && daysTo(due, today) <= STILL_DUE) all.push({ last, due });
+  }
+  return all.sort((a, b) => a.due.localeCompare(b.due) || b.last.amount - a.last.amount);
+}
 type Suggestion = { name: string; category: Category };
 
 export function suggestNames(ledger: Ledger, now: number, lang: Lang): Suggestion[] {
   const used = new Map<string, { count: number; last: Expense }>();
   for (const e of expensesOf(ledger)) {
     if (e.refund) continue;
-    const key = title(e).toLowerCase();
+    const key = titleOf(e).toLowerCase();
     if (!key) continue;
     const seen = used.get(key);
     if (!seen) used.set(key, { count: 1, last: e });
@@ -57,7 +99,7 @@ export function suggestNames(ledger: Ledger, now: number, lang: Lang): Suggestio
   const names = [...used.values()]
     .sort((a, b) => b.count - a.count || b.last.at - a.last.at)
     .slice(0, 4)
-    .map(({ last }) => ({ name: title(last), category: categoryOf(last) }));
+    .map(({ last }) => ({ name: titleOf(last), category: categoryOf(last) }));
   if (used.size >= 2) return names;
 
   const h = new Date(now).getHours();
@@ -119,10 +161,10 @@ export function looksOff(draft: Draft, ledger: Ledger, now: number, editing?: st
   const several = payersOf(draft, ledger);
   if (several && !Object.keys(several).length) return null;
   const payer = several ? mostPaid(several) : draft.payer;
-  const name = title(draft).toLowerCase();
+  const name = titleOf(draft).toLowerCase();
   let at: number | undefined;
   for (const e of same) {
-    if (e.at > now || now - e.at >= 10 * 60_000 || e.payer !== payer || title(e).toLowerCase() !== name) continue;
+    if (e.at > now || now - e.at >= 10 * 60_000 || e.payer !== payer || titleOf(e).toLowerCase() !== name) continue;
     if (at === undefined || e.at > at) at = e.at;
   }
   return at === undefined ? null : { what: "sameAgo", minutes: Math.floor((now - at) / 60_000), at };

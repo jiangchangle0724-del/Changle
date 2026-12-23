@@ -88,6 +88,8 @@ export const W = {
   // a ledger
   expenses: { zh: "账目", en: "Expenses" },
   settle: { zh: "结清", en: "Settle up" },
+  monthlyDue: { zh: "「{name}」又该记了（上次 {day}，{amount}）", en: "{name} is due again (last time {day}, {amount})" },
+  monthlyAdd: { zh: "记上", en: "Record" },
   settleTime: { zh: "两天没记账了，要结了吗？", en: "Nothing new for two days. Time to settle?" },
   settleSee: { zh: "看怎么结", en: "See how" },
   views: { zh: "账目和结清", en: "Expenses and settling up" },
@@ -1106,6 +1108,10 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];
+
+/** What a bill that comes every month is called (smart.ts, monthlyDue): known by its name from its first time on. */
+export const MONTHLY_SAYS =
+  /房租|租金|月租|网费|宽带|水电|电费|水费|煤气|燃气|暖气|话费|手机费|管理费|物业|车位费|月费|会员费|\b(rent|internet|wi-?fi|hydro|electric(ity)?( bill)?|water bill|gas bill|heating|utilit(y|ies)|phone (bill|plan)|strata|hoa|netflix|spotify|disney\+|icloud|subscriptions?)\b/i;
 
 /**
  * Not lines to show: the words a note or a business's name uses for each kind of spending
