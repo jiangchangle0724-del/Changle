@@ -32,7 +32,7 @@ export function useScreenAnchor(ref: RefObject<HTMLElement | null>, active: bool
       s.position = "absolute";
       s.bottom = "auto";
       s.setProperty("--screen-h", h + "px");
-      s.top = window.scrollY + (typing ? vv.offsetTop : 0) + (bottom ? h : 0) + "px";
+      s.top = (typing ? vv.pageTop : window.scrollY) + (bottom ? h : 0) + "px";
       if (bottom) s.translate = "0 -100%";
       else s.height = h + "px";
     };
