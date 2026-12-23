@@ -14,6 +14,7 @@ import type { Film, Filming } from "./film";
 import { NoteCard, Written } from "./notes";
 import { useOver } from "./over";
 import { dresser, type Dress } from "./overlay";
+import { trouble } from "./trouble";
 import "./paper/marker-more.css";
 import "./replay.css";
 
@@ -378,9 +379,10 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
       if (c.signal.aborted) return;
       buzz(BUZZ.ok);
       setMade({ at: "yes", bare: false, file: new File([blob], filmName(Date.now(), "mp4"), { type: "video/mp4" }) });
-    } catch {
+    } catch (e) {
       if (c.signal.aborted) return;
       // (an older phone, or one short of room: the film as it was shot)
+      trouble("the words weren't put in the film", e);
       const mp4 = film.blob.type.includes("mp4");
       setMade({ at: "yes", bare: true, file: new File([film.blob], filmName(Date.now(), mp4 ? "mp4" : "webm"), { type: film.blob.type }) });
     }
