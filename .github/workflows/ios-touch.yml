@@ -1,0 +1,95 @@
+# A game played through in a real iPhone's Safari, before it ships: put the label `ios-touch` on a pull
+# request and this drives Safari on Apple's iPhone simulator from outside, with real touches and the sound
+# on (site/scripts/ios_touch.mjs; each game's own script is in site/scripts/ios_touch/, that is where to add
+# yours). `ios-look` photographs what a page can open by itself; this one does what only a finger can: start
+# the sound, press what is really on top, play a whole game. A line "ios-touch: tune" in the pull request's
+# text plays just that one. What it found is the run's log; pictures and films are its artifact
+# (`gh run download`). Free on a public repository. Nothing here blocks a merge.
+name: ios touch
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: ios-touch-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  # built on Linux, as Cloudflare does (see ios-look.yml)
+  build:
+    if: github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-touch" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-touch-dist-${{ github.run_id }}
+          path: site/dist/
+          retention-days: 1
+
+  touch:
+    needs: build
+    # (not macos-latest: every other look at an iPhone here waits for those, and on a busy day GitHub gives up on
+    # a job after an hour. Nor an Intel one: with no graphics chip a page like ours takes minutes to draw.
+    # Cancelled without a word? Put the label on again)
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-touch-dist-${{ github.run_id }}
+          path: site/dist/
+      - run: sudo safaridriver --enable
+      - run: |
+          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-touch: *//p' | head -1 | tr -cd 'a-z0-9 -')
+          node scripts/ios_touch.mjs $ONLY
+        env:
+          TEXT: ${{ github.event.pull_request.body }}
+      - if: always()
+        run: cp -R ~/Library/Logs/com.apple.WebDriver ios-touch/driver-logs 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-touch-${{ github.run_id }}
+          path: site/ios-touch/
+          retention-days: 14

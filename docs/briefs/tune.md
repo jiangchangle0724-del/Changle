@@ -43,6 +43,7 @@
 - `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
+- 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`
 
 ## 定过的事
 
@@ -85,8 +86,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3
-- 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV
+- 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3 (#2142)
+- 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV (#1984)
 - 2026-11-20 tune: a challenge sent from a phone that didn't win names the winner (#719)
 - 2026-11-20 tune: an online game can be sent on as a challenge; the check runs in WebKit too (#714)
 - 2026-11-06 Name That Tune: challenges count the songs this phone has, and never break on a repeat (#314)
@@ -115,4 +116,4 @@
 - 2026-11-11 Steve 同意，#273、#278 合并上线；同意歌手专场这个 PR 换设置页的参考截图（`update-screenshots`）。另一个对话复查了歌手专场和挑战链接，找出的问题都修了。
 - 2026-11-11 Steve 同意，#281、#286、#312、#314 按顺序合并上线，参考 Soundle 的四条都上线了。
 - 2026-11-20 Steve 说没做完的接着做（他不在家）。用 WebKit 查了 iPhone 闪退，联机也能发起挑战了；按新的项目规则，CI 过了自己合并（#714）。建了 `docs/status/tune.md`。在 changle.ca 上两部手机实玩了一局联机再发出挑战，发现没赢的人发出时话里写成「我拿了 3 分」，改成写赢的人的名字（#719）。
-- 2026-12-21 Steve 要全面扫描加大升级。扫出 15 个问题（设置太多、歌太冷门、抢答要裁判、第四个歌名在屏幕外、揭晓被罚酒盖住、一首歌加载不出来就没声音……），整个重做，12-22 上线。
+- 2026-12-21 Steve 要全面扫描加大升级。扫出 15 个问题（设置太多、歌太冷门、抢答要裁判、第四个歌名在屏幕外、揭晓被罚酒盖住、一首歌加载不出来就没声音……），整个重做，12-22 上线。 12-22 下午 #1984 合并上线，上线后在 changle.ca 上三部手机加电视走了一遍。合并前又找出三处看不见的错：「写上名字」打开的弹层藏在后面、微信里「发挑战」没有任何反应、唱片换了颜色按钮还是紫的，一起修了。

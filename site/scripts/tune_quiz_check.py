@@ -420,7 +420,7 @@ def people(browser):
         there = pg.evaluate("JSON.parse(localStorage.getItem('lazysusan.settings.v1')).players.map((p) => p.name)")
         ok(len(there) == n and pg.locator(".wh-one.is-in").count() == n and dressed(pg, ".wh-grid") == grid, f"[people] {n}: one tap, and nobody turns into someone else ({there})")
     pg.get_by_role("button", name="写上名字").click()
-    seats = pg.locator(".who-seat")
+    seats = pg.locator(".wr-seat:not(.is-gone)")
     ok(until(lambda: pg.locator("dialog[open]").count() == 0 and seats.count() == 5, 4000) is not None, "[people] names: 谁来了 comes up once this sheet has gone")
     pg.wait_for_timeout(700)
     pg.locator(".who-field input").fill("小雨")
