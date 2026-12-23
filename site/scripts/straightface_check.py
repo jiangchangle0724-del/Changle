@@ -193,6 +193,12 @@ class Game:
         # (asked in one go: with three at the table the show may be over by the last picture)
         early = "(m) => (document.querySelector('.sf-phase')?.dataset.phase ?? '').startsWith('show') && document.body.innerText.includes(m)"
         told = pg.evaluate(early, self.meaning)
+        if shots:
+            # the book the judge named fills the screen, all of it on the screen, the line over it (in one go: it moves on)
+            pg.wait_for_selector(".show-book.is-up", timeout=9000)
+            pg.wait_for_timeout(650)
+            hero = pg.evaluate("""() => { const b = document.querySelector('.show-book.is-up .show-hold')?.getBoundingClientRect(), l = document.querySelector('.show-line').getBoundingClientRect(); return b && { share: Math.round(100 * b.height / innerHeight), in: b.top >= l.bottom - 12 && b.bottom <= innerHeight + 4 && b.left >= -2 && b.right <= innerWidth + 2 }; }""")
+            check(hero and hero["in"] and hero["share"] >= 44, f"{at} the book the judge named fills the stage ({hero})")
         for k in range(4 if shots else 0):
             self.snap(f"show-{k + 1}", 1150)
             told = told or pg.evaluate(early, self.meaning)
@@ -315,9 +321,15 @@ def zh(b):
     check(g.until("night"), "[zh] stopped here: tonight's dictionary")
     g.snap("night", 1500)
     check(pg.locator(".night-deck > li").count() == 7, "[zh] five people and two words in it")
+    check(pg.locator(".night-next").is_visible() and pg.locator(".night-next .ui-art").count() == 1, f"[zh] and the way to another game ({pg.locator('.night-next').inner_text()!r})")
     pg.locator(".night-tabs button").nth(1).click()
     g.snap("night-words", 900)
+    # (drawn while they were looking: it is there as the sheet comes up, whatever has happened to the signal, or to the site)
+    pg.wait_for_timeout(2600)
+    pg.route(re.compile("picture"), lambda r: r.abort())
     pg.locator(".game-actions .btn-quiet").click()
+    pg.wait_for_timeout(400)
+    check(pg.locator(".sf-share-img").count() == 1, "[zh] tonight's picture is there at once")
     pg.wait_for_selector(".sf-share-img", timeout=20000)
     size = pg.evaluate("[document.querySelector('.sf-share-img').naturalWidth, document.querySelector('.sf-share-img').naturalHeight]")
     check(size[0] == 1080 and size[1] >= 1440, f"[zh] the picture ({size})")

@@ -2,6 +2,7 @@ import { Check, ChevronRight, Download, Play, RotateCcw, Share, Trash2, X } from
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { reduced } from "../../lib/motion";
+import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { useBackCloses } from "../../router";
 import { canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
@@ -71,6 +72,7 @@ export function FilmCard({ film, onOpen, zh }: { film: Film; onOpen: () => void;
         <small>{zh ? "大家刚才是怎么演的" : "How they acted it all out"}</small>
       </span>
       <ChevronRight aria-hidden="true" />
+      <Tick />
     </button>
   );
 }
@@ -81,6 +83,7 @@ export function FilmsButton({ film, disabled, onOpen, zh }: { film: Film; disabl
     <button type="button" className="pi-film-all" disabled={disabled} onClick={() => (tick(), onOpen())}>
       <Still film={film} />
       {zh ? "看回放" : "Replays"}
+      <Tick />
     </button>
   );
 }
@@ -116,14 +119,16 @@ export function Replay({ films, first, paper, zh, you = false, onClose, onDrop }
             {films.map((f) => (
               <button key={f.id} type="button" aria-pressed={f.id === film.id} onClick={() => (tick(), setId(f.id))}>
                 {f.who}
+                <Tick />
               </button>
             ))}
           </div>
         ) : (
           <h2>{you ? (zh ? "回放" : "Replay") : zh ? `${film.who}${/[a-z0-9]$/i.test(film.who) ? " " : ""}的回放` : `${film.who}'s replay`}</h2>
         )}
-        <button type="button" className="pi-replay-x" aria-label={zh ? "关掉" : "Close"} onClick={onClose}>
+        <button type="button" className="pi-replay-x" aria-label={zh ? "关掉" : "Close"} onClick={() => (tick(), afterTap(onClose))}>
           <X aria-hidden="true" />
+          <Tick />
         </button>
       </header>
       <Player key={film.id} film={film} paper={paper} zh={zh} you={you} onDrop={() => onDrop(film.id)} />
@@ -220,11 +225,25 @@ function Player({ film, paper, zh, you, onDrop }: { film: Film; paper: PaperColo
     if (go) void v.play().catch(() => {});
   };
 
-  // the bar: a finger anywhere on it, and along it
-  const drag = useRef<{ id: number; was: boolean } | null>(null);
+  // the bar: a finger anywhere on it, and along it. It feels each word it comes to
+  const drag = useRef<{ id: number; was: boolean; on: number } | null>(null);
+  const feel = useRef<Feel | null>(null);
+  useEffect(() => {
+    const it = bar.current && feelOn(bar.current);
+    it?.mode("drag");
+    feel.current = it;
+    return () => it?.stop();
+  }, []);
   const toX = (e: React.PointerEvent) => {
     const b = bar.current!.getBoundingClientRect();
-    jump(((e.clientX - b.left) / b.width) * span, false);
+    const ms = ((e.clientX - b.left) / b.width) * span;
+    jump(ms, false);
+    const on = film.shots.filter((s) => s.from <= ms).length;
+    if (drag.current && drag.current.on !== on) {
+      drag.current.on = on;
+      feel.current?.tick();
+      buzz(BUZZ.notch);
+    }
   };
 
   return (
@@ -255,8 +274,9 @@ function Player({ film, paper, zh, you, onDrop }: { film: Film; paper: PaperColo
             onEnded={() => (setPlaying(false), setEnded(true))}
           />
           <canvas ref={over} aria-hidden="true" />
-          <button type="button" className={`pi-replay-tap ${playing ? "" : "is-still"} ${ended ? "is-over" : ""}`} aria-label={playing ? (zh ? "暂停" : "Pause") : zh ? "播放" : "Play"} onClick={toggle}>
+          <button type="button" className={`pi-replay-tap ${playing ? "" : "is-still"} ${ended ? "is-over" : ""}`} aria-label={playing ? (zh ? "暂停" : "Pause") : zh ? "播放" : "Play"} onClick={() => (tick(), toggle())}>
             <i aria-hidden="true">{ended ? <RotateCcw strokeWidth={2.6} /> : <Play fill="currentColor" strokeWidth={0} />}</i>
+            <Tick />
           </button>
         </div>
       </div>
@@ -273,7 +293,7 @@ function Player({ film, paper, zh, you, onDrop }: { film: Film; paper: PaperColo
             aria-valuenow={0}
             onPointerDown={(e) => {
               if (!e.isPrimary || drag.current) return;
-              drag.current = { id: e.pointerId, was: !video.current?.paused };
+              drag.current = { id: e.pointerId, was: !video.current?.paused, on: -1 };
               video.current?.pause();
               try {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -320,6 +340,7 @@ function Player({ film, paper, zh, you, onDrop }: { film: Film; paper: PaperColo
                     <Check strokeWidth={4} />
                   </i>
                 )}
+                <Tick />
               </button>
             </li>
           ))}
@@ -393,26 +414,31 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
       {sure ? (
         // (the harmless one is under the finger that just tapped, so a double tap deletes nothing)
         <div className="is-sure">
-          <Button tone="quiet" size="lg" onClick={() => (tick(), setSure(false))}>
+          <Button tone="quiet" size="lg" onClick={() => (tick(), afterTap(() => setSure(false)))}>
             {zh ? "留着" : "Keep it"}
+            <Tick />
           </Button>
-          <Button tone="danger" size="lg" onClick={onDrop}>
+          <Button tone="danger" size="lg" onClick={() => (tick(), afterTap(onDrop))}>
             {zh ? "真的删掉" : "Delete it"}
+            <Tick />
           </Button>
         </div>
       ) : (
         <div>
-          <Button tone="quiet" size="lg" icon={Trash2} disabled={made.at === "work"} onClick={() => (tick(), setSure(true))}>
+          <Button tone="quiet" size="lg" icon={Trash2} disabled={made.at === "work"} onClick={() => (tick(), afterTap(() => setSure(true)))}>
             <span className="pi-replay-bin">{zh ? "删掉" : "Delete"}</span>
+            <Tick />
           </Button>
           {!weChat &&
             (made.at === "yes" ? (
               <Button tone="primary" size="lg" icon={sheet ? Share : Download} onClick={() => void send(made.file)}>
                 {sheet ? (zh ? "发给大家，或存到相册" : "Send it, or save it") : zh ? "保存到这台设备" : "Save it here"}
+                <Tick />
               </Button>
             ) : (
               <Button tone="primary" size="lg" icon={made.at === "no" ? Download : undefined} disabled={made.at === "work"} onClick={() => void make()}>
                 {made.at === "work" ? (zh ? `正在把词写进视频 ${Math.round(made.p * 100)}%` : `Writing the words in ${Math.round(made.p * 100)}%`) : zh ? "存视频" : "Save video"}
+                <Tick />
               </Button>
             ))}
         </div>

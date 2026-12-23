@@ -2,6 +2,7 @@ import { Eye, Plus, Share2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Sheet } from "../../components/Sheet";
 import { EASE, play, reduced } from "../../lib/motion";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { canShare, copyText } from "../../online/share";
 import { Button } from "../../ui/Button";
@@ -188,11 +189,15 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
                   type="button"
                   className={down ? "is-down" : turned.includes(w) ? "is-turned" : ""}
                   aria-label={down ? (zh ? `第 ${i + 1} 张，没翻开。翻开看看` : `Note ${i + 1}, face down. Turn it over`) : zh ? `撕掉：${t.zh}` : `Take off: ${t.en}`}
-                  onClick={(e) => (down ? turn([w]) : take(i, e.currentTarget))}
+                  onClick={(e) => {
+                    const it = e.currentTarget;
+                    afterTap(() => (down ? turn([w]) : take(i, it)));
+                  }}
                 >
                   <NoteCard paper={color}>
                     <NoteSays note={down ? null : t} zh={zh} both />
                   </NoteCard>
+                  <Tick />
                 </button>
               </li>
             );
@@ -204,23 +209,26 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
         {off ? (
           <>
             <span>{zh ? `撕掉了「${says(off.word).zh}」` : `Took off "${says(off.word).en}"`}</span>
-            <button type="button" onClick={back}>
+            <button type="button" onClick={() => afterTap(back)}>
               <Undo2 aria-hidden="true" />
               {zh ? "贴回去" : "Put it back"}
+              <Tick />
             </button>
           </>
         ) : shut.length > 0 ? (
           <>
             <span>{zh ? `${shut.length} 张还没翻开，留着猜` : `${shut.length} face down, still to be guessed`}</span>
-            <button type="button" onClick={() => turn(shut)}>
+            <button type="button" onClick={() => afterTap(() => turn(shut))}>
               <Eye aria-hidden="true" />
               {zh ? "都翻开" : "Turn all"}
+              <Tick />
             </button>
           </>
         ) : names.length > 1 && !full ? (
-          <button type="button" className="is-names" onClick={() => add(names)}>
+          <button type="button" className="is-names" onClick={() => afterTap(() => add(names))}>
             <Plus aria-hidden="true" />
             {zh ? `把这 ${names.length} 个人写进去` : `Add the ${names.length} of you`}
+            <Tick />
           </button>
         ) : (
           <span>{full ? (zh ? "写满了" : "It's full") : n ? (zh ? "点一张就撕掉" : "Tap a note to take it off") : zh ? "也可以粘贴一整串，会自己分开" : "Or paste a whole list: it splits by itself"}</span>
@@ -260,29 +268,34 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
       <div className={`pi-own-foot ${sure ? "is-sure" : ""}`}>
         {sure ? (
           <>
-            <Button tone="quiet" size="lg" onClick={() => (tick(), setSure(false))}>
+            <Button tone="quiet" size="lg" onClick={() => (tick(), afterTap(() => setSure(false)))}>
               {zh ? "留着" : "Keep it"}
+              <Tick />
             </Button>
             <Button
               tone="danger"
               size="lg"
               onClick={() => {
+                tick();
                 onChange({ ...deck, name: "", words: [] });
                 onClose();
               }}
             >
               {zh ? "整本扔掉" : "Bin the pad"}
+              <Tick />
             </Button>
           </>
         ) : (
           <>
             {n > 0 && (
-              <Button tone="quiet" size="lg" icon={Trash2} onClick={() => (tick(), setSure(true))}>
+              <Button tone="quiet" size="lg" icon={Trash2} onClick={() => (tick(), afterTap(() => setSure(true)))}>
                 <span className="ui-visually-hidden">{zh ? "整本扔掉" : "Bin the pad"}</span>
+                <Tick />
               </Button>
             )}
             <Button tone="primary" size="lg" onClick={() => (tick(), onClose())}>
               {n === 0 ? (zh ? "好了" : "Done") : n < OWN.least ? (zh ? `好了，再写 ${OWN.least - n} 个就能玩` : `Done, ${OWN.least - n} more to play`) : zh ? `好了，${n} 个词` : `Done, ${n} words`}
+              <Tick />
             </Button>
           </>
         )}
@@ -303,6 +316,7 @@ export function GiftSheet({ gift, room, zh, onTake, onClose }: { gift: Gift | nu
           <p>{zh ? "链接不完整，词没带过来。让朋友再发一次" : "Part of the link is missing, and the words with it. Ask for it again"}</p>
           <Button tone="primary" size="lg" block onClick={() => (tick(), onClose())}>
             {zh ? "知道了" : "OK"}
+            <Tick />
           </Button>
         </div>
       ) : (
@@ -319,6 +333,7 @@ export function GiftSheet({ gift, room, zh, onTake, onClose }: { gift: Gift | nu
             </p>
             <Button tone="primary" size="lg" block disabled={!room} onClick={() => (tick(), onTake(g))}>
               {zh ? "收下，放到架子上" : "Put it on my shelf"}
+              <Tick />
             </Button>
           </div>
         )
@@ -340,11 +355,13 @@ export function OwnRow({ deck, zh, onEdit }: { deck: OwnDeck; zh: boolean; onEdi
     <span className="pi-own-row" style={{ "--gel": "var(--gel-lemon)" } as CSSProperties}>
       <button type="button" onClick={() => (tick(), onEdit())}>
         {zh ? "改一改" : "Edit"}
+        <Tick />
       </button>
       {n >= OWN.least && (
         <button type="button" onClick={() => (tick(), void sendDeck(deck, zh).then((did) => did && setCopied(true)))}>
           <Share2 aria-hidden="true" />
           <span aria-live="polite">{copied ? (zh ? "链接复制好了" : "Link copied") : zh ? "发给朋友" : "Send to a friend"}</span>
+          <Tick />
         </button>
       )}
     </span>

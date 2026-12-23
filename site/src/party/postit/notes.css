@@ -2,6 +2,18 @@
  * 额头便利贴: small notes with words on them, and the players' 团子 with a note on the forehead (notes.tsx).
  * Whatever is written is sized by the note it is on (cqw), so one note works at any size.
  */
+/* every button of the game has room for the switch an iPhone's finger ticks on (lib/tick) */
+:where(.pi) button,
+:where(.pi-shelf) button,
+:where(.heads-stage) button,
+:where(.pi-own) button,
+:where(.pi-own-row) button,
+:where(.pi-gift) button,
+:where(.pi-replay) button,
+:where(.pi-reveal) button {
+  position: relative;
+}
+
 .pi-marker {
   display: flex;
   flex-direction: column;

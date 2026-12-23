@@ -1,5 +1,5 @@
 import type { MotionValue } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
@@ -7,7 +7,7 @@ import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
 import { LaidBottle, LaidTable } from "./TruthBottle";
-import { bringDumplings, Dumpling, type Face } from "./TruthDumpling";
+import { bringDumplings, capOf, Dumpling, type Face, type Wear } from "./TruthDumpling";
 import { Sparks } from "./TruthReveal";
 import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
@@ -34,6 +34,8 @@ const plain = () => {
  */
 export function GlassTable({
   rotation,
+  turn = 0,
+  sway,
   heat,
   dry,
   picked,
@@ -41,6 +43,10 @@ export function GlassTable({
   behind = false,
 }: {
   rotation: MotionValue<number>;
+  /** where the first seat is, in degrees clockwise from the top */
+  turn?: number;
+  /** degrees the bottle still has to go to someone who has just changed seats */
+  sway?: MotionValue<number>;
   heat: Heat;
   /** nothing in it for a family table or one with its own penalty: 0% on the label */
   dry: boolean;
@@ -54,8 +60,10 @@ export function GlassTable({
   /** each time the browser takes the drawing away (a phone back from its pocket), a fresh one */
   const [tries, setTries] = useState(0);
   const glass = useRef<{ look: () => void; pick: (on: boolean) => void; pop: () => void } | null>(null);
-  const now = useRef({ heat, dry, picked, behind });
-  now.current = { heat, dry, picked, behind };
+  const now = useRef({ heat, dry, picked, behind, turn });
+  now.current = { heat, dry, picked, behind, turn };
+  /** which way its mouth points, in degrees clockwise from the top */
+  const points = useCallback(() => now.current.turn - rotation.get() + (sway?.get() ?? 0), [rotation, sway]);
 
   useLayoutEffect(() => {
     const box = host.current;
@@ -68,7 +76,7 @@ export function GlassTable({
     }
     box.prepend(canvas);
 
-    const s: GlassState = { ...RESTING, ang: -rotation.get() * RAD, cork: now.current.picked ? 0 : 1, beam: now.current.picked ? 1 : 0 };
+    const s: GlassState = { ...RESTING, ang: points() * RAD, cork: now.current.picked ? 0 : 1, beam: now.current.picked ? 1 : 0 };
     let sloshV = 0;
     let liftV = 0;
     let spin = 0; // radians a second
@@ -128,7 +136,7 @@ export function GlassTable({
       measure();
     };
     const settled = () => {
-      box.dataset.angle = String(Math.round((((-rotation.get() % 360) + 360) % 360) * 10) / 10);
+      box.dataset.angle = String(Math.round((((points() % 360) + 360) % 360) * 10) / 10);
     };
     const frame = (t: number) => {
       raf = 0;
@@ -150,7 +158,7 @@ export function GlassTable({
       const calm = reduced() || now.current.behind;
       // just put on the table: what's in it is still rocking
       if (!shown && !calm) sloshV = 2.3;
-      const ang = -rotation.get() * RAD;
+      const ang = points() * RAD;
       const turned = ang - s.ang;
       // a jump (a screen catching up) isn't motion
       const now2 = Math.abs(turned) > 1.7 ? 0 : turned / dt;
@@ -243,7 +251,7 @@ export function GlassTable({
       wake();
     });
     sizes.observe(box);
-    const turn = rotation.on("change", wake);
+    const turns = [rotation.on("change", wake), sway?.on("change", wake)];
     // the label is set in the site's own type, which may arrive after the first drawing
     void document.fonts?.ready.then(() => !gone && look());
     const lost = (e: Event) => {
@@ -264,7 +272,7 @@ export function GlassTable({
       cancelAnimationFrame(raf);
       window.clearTimeout(still);
       sizes.disconnect();
-      turn();
+      for (const off of turns) off?.();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", given);
       document.removeEventListener("visibilitychange", back);
@@ -272,7 +280,7 @@ export function GlassTable({
       gl.dispose();
       canvas.remove();
     };
-  }, [rotation, tries]);
+  }, [rotation, sway, points, tries]);
 
   // the picture of the table stays under the glass one until that has come up
   const [laid, setLaid] = useState(true);
@@ -283,7 +291,7 @@ export function GlassTable({
   }, [by]);
 
   useEffect(() => glass.current?.look(), [heat, dry]);
-  useEffect(() => glass.current?.pick(picked), [picked]);
+  useEffect(() => glass.current?.pick(picked), [picked, turn]);
   const popped = useRef(pop);
   useEffect(() => {
     if (pop === popped.current) return;
@@ -294,30 +302,31 @@ export function GlassTable({
   return (
     <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
       {laid && <LaidTable />}
-      {by === "svg" && <DrawnBottle rotation={rotation} host={host} />}
+      {by === "svg" && <DrawnBottle rotation={rotation} sway={sway} points={points} turn={turn} host={host} />}
     </div>
   );
 }
 
 /** Where there's no WebGL: the bottle's picture on the same table, only turned. */
-function DrawnBottle({ rotation, host }: { rotation: MotionValue<number>; host: { current: HTMLDivElement | null } }) {
+function DrawnBottle({ rotation, sway, points, turn, host }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null } }) {
   const bottle = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
-    const turn = (r: number) => {
-      if (bottle.current) bottle.current.style.transform = `rotate(${(-r).toFixed(2)}deg)`;
+    const show = () => {
+      const a = points();
+      if (bottle.current) bottle.current.style.transform = `rotate(${a.toFixed(2)}deg)`;
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
-        if (host.current) host.current.dataset.angle = String(Math.round((((-r % 360) + 360) % 360) * 10) / 10);
+        if (host.current) host.current.dataset.angle = String(Math.round((((a % 360) + 360) % 360) * 10) / 10);
       }, 60);
     };
-    turn(rotation.get());
-    const off = rotation.on("change", turn);
+    show();
+    const turns = [rotation.on("change", show), sway?.on("change", show)];
     return () => {
-      off();
+      for (const off of turns) off?.();
       window.clearTimeout(idle);
     };
-  }, [rotation, host]);
+  }, [rotation, sway, points, turn, host]);
   return <LaidBottle ref={bottle} />;
 }
 
@@ -326,6 +335,8 @@ export type TableSeat = {
   name: string;
   /** this player's color (TruthDumpling's seatColor) */
   color: string;
+  /** online: what they put on in the lobby, and the host's crown */
+  wear?: Wear;
   /** online: their own face instead of a dumpling */
   avatar?: ReactNode;
   /** penalties so far */
@@ -342,6 +353,10 @@ export type TableSeat = {
 export type SeatMoves = {
   /** arranging now: a finger moves people, and nothing else happens */
   on: boolean;
+  /** online: whoever holds this phone stays where they are, at the bottom, and the others go round them */
+  own?: number;
+  /** online: people can be picked up now even if it is somebody else's turn to spin */
+  ready?: boolean;
   /** someone was held for a moment: start arranging */
   onHold: () => void;
   /** these two change places */
@@ -351,6 +366,20 @@ export type SeatMoves = {
 const HOLD_MS = 420;
 /** where people sit, in radii of the plate (the styles' --out) */
 const OUT = 1.05;
+/** as far up as this, somebody's name is over their head */
+const UP = -0.4;
+
+/** Changing seats: how long it takes to walk round the table, and how (the bottle turns after them at the same pace: truthSeat.tsx). */
+export const WALK = { ms: 520, ease: [0.45, 0, 0.15, 1] as const };
+/** The way round the rim from one seat to another (degrees from the top), as steps from where it ends: going clockwise they keep inside of whoever comes the other way. */
+function walk(from: number, by: number, reach: number): Keyframe[] {
+  const at = (deg: number, r: number) => ({ x: Math.sin(deg * RAD) * r * reach, y: -Math.cos(deg * RAD) * r * reach });
+  const end = at(from + by, 1);
+  return Array.from({ length: 13 }, (_, k) => {
+    const p = at(from + (by * k) / 12, 1 - (by > 0 ? 0.24 : 0) * Math.sin((Math.PI * k) / 12) * Math.min(1, by / 60));
+    return { transform: `translate(${(p.x - end.x).toFixed(1)}px, ${(p.y - end.y).toFixed(1)}px)` };
+  });
+}
 
 /** The seats drawn in a table, in order. */
 const seatsIn = (stage: HTMLElement | null) => [...(stage?.querySelectorAll<HTMLElement>(".td-seat") ?? [])];
@@ -393,6 +422,8 @@ export function TruthTable({
   seats,
   slots,
   rotation,
+  turn = 0,
+  sway,
   heat,
   dry,
   lang,
@@ -410,6 +441,10 @@ export function TruthTable({
   /** places round the table (online: never fewer than 2) */
   slots: number;
   rotation: MotionValue<number>;
+  /** where the first seat is, in degrees clockwise from the top (online: whatever puts this phone's own player at the bottom) */
+  turn?: number;
+  /** degrees the bottle still has to go to someone who has just changed seats */
+  sway?: MotionValue<number>;
   heat: Heat;
   dry: boolean;
   lang: Lang;
@@ -464,18 +499,36 @@ export function TruthTable({
   const spots = useMemo(
     () =>
       Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * 2 * Math.PI;
+        const a = (i / n) * 2 * Math.PI + turn * RAD;
         return { x: Math.sin(a), y: -Math.cos(a) };
       }),
-    [n],
+    [n, turn],
   );
   // (the furthest down and out anyone sits: the plate is as big as they leave room for)
   const low = Math.max(0.3, ...spots.map((p) => p.y));
   const wide = Math.max(0.86, ...spots.map((p) => p.x));
+  /** how tall the tallest hat up there is, in seats: the names go over it */
+  const cap = Math.max(0, ...seats.map((p, i) => ((spots[i]?.y ?? 0) < UP ? capOf(p.wear) : 0)));
   const pickedAt = picked ? seats.findIndex((p) => p.id === picked) : -1;
 
+  // someone changes seats, or everyone makes room for someone new: they walk round to where they sit now
+  const satAt = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const was = satAt.current;
+    satAt.current = new Map(seats.map((p, i) => [p.id, turn + (i * 360) / n]));
+    // (while they're being put in their places the finger moves one, and the styles whoever makes room)
+    if (reduced() || moves?.on || !box.current) return;
+    const reach = (box.current.clientWidth / 2) * OUT;
+    seats.forEach((p, i) => {
+      const from = was.get(p.id);
+      if (from === undefined) return;
+      const by = ((((turn + (i * 360) / n - from + 180) % 360) + 360) % 360) - 180;
+      if (Math.abs(by) > 0.5) play(els.current[i], walk(from, by, reach), { duration: WALK.ms, easing: `cubic-bezier(${WALK.ease.join(", ")})` });
+    });
+  });
+
   // (and the white one on the two cards)
-  useEffect(() => bringDumplings([...seats.filter((p) => !p.avatar).map((p) => p.color), undefined]), [seats]);
+  useEffect(() => bringDumplings([...seats.filter((p) => !p.avatar), {}]), [seats]);
 
   // the faces: written straight onto the page, a spin changes them many times a second
   const live = useRef({ pickedAt, pop });
@@ -500,7 +553,7 @@ export function TruthTable({
       els.current[i]?.classList.add("is-front");
     };
     const look = (r: number) => {
-      const a = -r * RAD;
+      const a = (turn - r) * RAD;
       const mx = Math.sin(a) * GLASS_MOUTH;
       const my = -Math.cos(a) * GLASS_MOUTH;
       spots.forEach(({ x, y }, i) => {
@@ -553,7 +606,7 @@ export function TruthTable({
       window.clearTimeout(idle);
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [rotation, n, spots]);
+  }, [rotation, n, turn, spots]);
 
   // who it landed on, and everyone else; a landing just now sends the cork at them first
   const flown = useRef(pop);
@@ -643,8 +696,8 @@ export function TruthTable({
     el.style.transform = `translate(${(g.x - spots[g.i].x * m.reach).toFixed(1)}px, ${(g.y - spots[g.i].y * m.reach).toFixed(1)}px) scale(1.2)`;
     // whose place that is goes by direction, however far out; over the bottle it stays the last one
     if (Math.hypot(g.x, g.y) < m.reach * 0.4) return;
-    const to = ((Math.round((Math.atan2(g.x, -g.y) / (2 * Math.PI)) * n) % n) + n) % n;
-    if (to === g.to || to >= seats.length) return;
+    const to = ((Math.round(((Math.atan2(g.x, -g.y) - turn * RAD) / (2 * Math.PI)) * n) % n) + n) % n;
+    if (to === g.to || to >= seats.length || to === moves?.own) return;
     g.to = to;
     setHeld({ i: g.i, to });
     haptic(6);
@@ -706,12 +759,12 @@ export function TruthTable({
         onPointerDown: (e: ReactPointerEvent<Element>) => {
           if (moves.on) {
             const i = e.isPrimary && !grip.current ? seatUnder(box.current, e.clientX, e.clientY) : -1;
-            if (i >= 0) lift(i, e.pointerId, e.clientX, e.clientY);
+            if (i >= 0 && i !== moves.own) lift(i, e.pointerId, e.clientX, e.clientY);
             return;
           }
           handlers.onPointerDown(e);
-          const i = grab && e.isPrimary ? seatUnder(box.current, e.clientX, e.clientY) : -1;
-          if (i < 0) return;
+          const i = (grab || moves.ready) && e.isPrimary ? seatUnder(box.current, e.clientX, e.clientY) : -1;
+          if (i < 0 || i === moves.own) return;
           letGoTimer();
           press.current = {
             x: e.clientX,
@@ -748,8 +801,8 @@ export function TruthTable({
       };
 
   return (
-    <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...hands} onContextMenu={(e) => e.preventDefault()}>
-      <GlassTable rotation={rotation} heat={heat} dry={dry} picked={pickedAt >= 0} pop={pop} behind={behind} />
+    <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3), "--cap": cap } as CSSProperties} {...hands} onContextMenu={(e) => e.preventDefault()}>
+      <GlassTable rotation={rotation} turn={turn} sway={sway} heat={heat} dry={dry} picked={pickedAt >= 0} pop={pop} behind={behind} />
       <ul className="td-seats">
         {seats.map((p, i) => {
           // (whoever's place someone is held over moves to the empty one)
@@ -765,15 +818,17 @@ export function TruthTable({
                 else if (el?.dataset.face === "away") el.dataset.face = "idle";
               }}
               className="td-seat"
+              onAnimationEnd={(e) => e.animationName === "td-sit" && e.currentTarget.classList.add("is-sat")}
               data-held={held?.i === i ? "" : undefined}
-              data-up={spot && spot.y < -0.4 ? "" : undefined}
+              data-up={spot && spot.y < UP ? "" : undefined}
               data-side={spot && spot.x > 0.01 ? "right" : undefined}
               data-me={p.me ? "" : undefined}
-              style={{ "--x": spot?.x ?? 0, "--y": spot?.y ?? 0, "--i": i, "--dp": p.color } as CSSProperties}
+              data-own={moves?.on && moves.own === i ? "" : undefined}
+              style={{ "--x": spot?.x ?? 0, "--y": spot?.y ?? 0, "--i": i, "--dp": p.color, "--hat": capOf(p.wear) || undefined } as CSSProperties}
             >
               <span
                 className="td-seat-face"
-                {...(moves?.on
+                {...(moves?.on && moves.own !== i
                   ? {
                       // (without a finger: the arrow keys)
                       role: "button",
@@ -783,12 +838,13 @@ export function TruthTable({
                         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
                         if (!step) return;
                         e.preventDefault();
-                        moves.onSwap(i, (i + step + seats.length) % seats.length);
+                        const next = (from: number) => (from + step + seats.length) % seats.length;
+                        moves.onSwap(i, next(i) === moves.own ? next(next(i)) : next(i));
                       },
                     }
                   : {})}
               >
-                {p.avatar ?? <Dumpling color={p.color} />}
+                {p.avatar ?? <Dumpling color={p.color} wear={p.wear} />}
                 {!!p.dots && !moves?.on && (
                   <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
                     {p.dots}

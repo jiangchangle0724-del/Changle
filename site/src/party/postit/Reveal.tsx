@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { T } from "../../i18n";
 import { seatArt } from "../../games/rogueArt";
 import { confetti } from "../../lib/confetti";
-import { reduced } from "../../lib/motion";
+import { play, reduced } from "../../lib/motion";
+import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
 import { useBackCloses } from "../../router";
 import { Button } from "../../ui/Button";
 import { paperHex, paperRgb, warm, type PaperColor } from "./art";
-import { BUZZ, buzz, paper as sound } from "./feel";
+import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { ASK, NoteCard, NoteSays, Who } from "./notes";
 import { useOver } from "./over";
 import { Paper, type Ink, type Sheet } from "./paper/engine";
@@ -17,6 +18,10 @@ import { noteInk } from "./WriteNote";
 import "./reveal.css";
 
 const WORN = { x: 0.4975, y: 0.3975, w: 0.4 };
+/** the same on whoever is up, who wears it a size bigger (net.css, .pi-spot) */
+const BIG = { x: 0.4968, y: 0.3548, w: 0.512 };
+/** pulled this far of its way, it goes the rest by itself */
+const LOOSE = 0.3;
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Where the note ends up on a screen w by h: in the middle, or on a phone held sideways on its left. */
@@ -29,7 +34,7 @@ function ends(w: number, h: number) {
  * They got it: their own note, on their own forehead, for them to take off. It comes with the finger,
  * turning over on the way, and lands in front of them with the word on it.
  */
-export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
+export function Reveal({ from, color, paper, note: said, ink, by, zh, onDone }: { /** where they stand on the page behind */ from?: RefObject<DOMRect | null>; color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
   // (the same words come anew with everything anybody at the table does: only other words start it over)
   const [zhSaid, enSaid] = [said?.zh, said?.en];
   const note = useMemo<T | null>(() => (zhSaid === undefined || enSaid === undefined ? null : { zh: zhSaid, en: enSaid }), [zhSaid, enSaid]);
@@ -42,6 +47,7 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
   const [plain, setPlain] = useState(() => reduced() || /[?&]paper=flat\b/.test(location.href));
   const gl = useRef<{ paper: Paper; front: Ink; back: Ink; w: number; h: number } | null>(null);
   const p = useRef(0);
+  const worn = useRef(WORN);
   const raf = useRef(0);
   /** which way it is going by itself */
   const going = useRef<0 | 1 | null>(null);
@@ -61,7 +67,8 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
     const off = Math.min(1, t / 0.28);
     const go = ease(Math.max(0, (t - 0.12) / 0.88));
     const to = ends(w, h);
-    const from = { x: box.left + box.width * WORN.x - w / 2, y: h / 2 - (box.top + box.height * WORN.y), w: box.width * WORN.w };
+    const on = worn.current;
+    const from = { x: box.left + box.width * on.x - w / 2, y: h / 2 - (box.top + box.height * on.y), w: box.width * on.w };
     const sw = mix(from.w, to.big, go);
     const angle = Math.PI * go;
     const face = angle < Math.PI / 2;
@@ -167,6 +174,40 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
     };
   }, [plain, note, ink, zh, draw]);
 
+  // they come forward from where they stood, and the note on their forehead with them (moved by hand, picture
+  // by picture: an animation of the browser's own runs ahead of the canvas the note is drawn on)
+  useLayoutEffect(() => {
+    const el = who.current;
+    const was = from?.current;
+    if (!el || !was?.width || reduced()) return;
+    const to = el.getBoundingClientRect();
+    const since = performance.now();
+    let id = 0;
+    el.style.transformOrigin = "0 0";
+    const step = () => {
+      const t = Math.min(1, (performance.now() - since) / 520);
+      const left = Math.pow(1 - t, 3.4);
+      worn.current = { x: mix(WORN.x, BIG.x, left), y: mix(WORN.y, BIG.y, left), w: mix(WORN.w, BIG.w, left) };
+      el.style.transform = t < 1 ? `translate(${(was.left - to.left) * left}px, ${(was.top - to.top) * left}px) scale(${1 + (was.width / to.width - 1) * left})` : "";
+      draw();
+      if (t < 1) id = requestAnimationFrame(step);
+    };
+    step();
+    return () => {
+      cancelAnimationFrame(id);
+      worn.current = WORN;
+      el.style.transform = "";
+    };
+    // (once, as it opens)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Seen: it clears away, and the game is behind it. */
+  const leave = () => {
+    const a = play(root.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in", fill: "forwards" });
+    if (a) a.onfinish = () => done.current();
+    else done.current();
+  };
+
   useOver();
   // a keyboard, or a screen reader, is on the one button there is; Escape puts the whole thing away
   const press = useRef<HTMLButtonElement>(null);
@@ -182,11 +223,23 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
 
   // nobody is kept waiting for ever: it turns over by itself, and later puts itself away
   useEffect(() => {
-    const id = window.setTimeout(() => (open ? done.current() : run(1)), 9000);
+    const id = window.setTimeout(() => (open ? leave() : run(1)), 9000);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, run]);
 
-  const grip = useRef<{ id: number; from: number; x: number; y: number; last: number; at: number; v: number; moved: boolean } | null>(null);
+  // an iPhone's finger feels the glue give (lib/tick): it lies over everything until the note is off
+  const feel = useRef<Feel | null>(null);
+  useEffect(() => {
+    if (open || plain || !root.current) return;
+    const it = (feel.current = feelOn(root.current));
+    it?.mode("drag");
+    return () => {
+      it?.stop();
+      feel.current = null;
+    };
+  }, [open, plain]);
+  const grip = useRef<{ id: number; from: number; x: number; y: number; last: number; at: number; v: number; moved: boolean; gave: number } | null>(null);
   const far = (e: React.PointerEvent, g: { x: number; y: number }) => Math.hypot(e.clientX - g.x, e.clientY - g.y);
   // (over everything: inside the frame, on a phone held sideways, it would only cover the page's column)
   return createPortal(
@@ -203,7 +256,7 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
         if (going.current === 1) return;
         cancelAnimationFrame(raf.current);
         going.current = null;
-        grip.current = { id: e.pointerId, from: p.current, x: e.clientX, y: e.clientY, last: 0, at: e.timeStamp, v: 0, moved: false };
+        grip.current = { id: e.pointerId, from: p.current, x: e.clientX, y: e.clientY, last: 0, at: e.timeStamp, v: 0, moved: false, gave: 0 };
       }}
       onPointerMove={(e) => {
         const g = grip.current;
@@ -218,12 +271,20 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
         g.at = e.timeStamp;
         p.current = Math.min(0.92, g.from + d / 300);
         draw();
+        // (its glue: a bit at a time, until it would come off by itself)
+        const gives = Math.min(4, Math.floor(p.current / (LOOSE / 4)));
+        if (gives > g.gave) {
+          sound.give(gives / 4);
+          buzz(gives === 4 ? BUZZ.pass : BUZZ.notch);
+          feel.current?.tick(gives === 4 ? 2 : 1);
+        }
+        g.gave = gives;
       }}
       onPointerUp={(e) => {
         const g = grip.current;
         if (!g || g.id !== e.pointerId || open) return;
         grip.current = null;
-        run(!g.moved || p.current > 0.3 || g.v > 0.4 ? 1 : 0);
+        run(!g.moved || p.current > LOOSE || g.v > 0.4 ? 1 : 0);
       }}
       onPointerCancel={() => {
         grip.current = null;
@@ -253,8 +314,9 @@ export function Reveal({ color, paper, note: said, ink, by, zh, onDone }: { colo
         {open ? (
           <>
             {by && <p>{zh ? `${by} 写的` : `${by} wrote it`}</p>}
-            <Button tone="primary" size="lg" onClick={() => done.current()}>
+            <Button tone="primary" size="lg" onClick={() => (tick(), afterTap(leave))}>
               {zh ? "好" : "Nice"}
+              <Tick />
             </Button>
           </>
         ) : (

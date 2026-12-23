@@ -20,6 +20,7 @@ import { send, serverNow } from "../store";
 import { hoursNote, whenLabel } from "../when";
 import { Btn, Dock, Faces, Segmented, atTable } from "./common";
 import { DietSheet, dietWords } from "./DietCard";
+import { wanting } from "./Finding";
 import { InviteSheet, leads, useDiet } from "./Lobby";
 import { HasSign, PlaceCard, Rank, type Vote } from "./PlaceCard";
 import { Radar } from "./Radar";
@@ -36,19 +37,6 @@ type View = (typeof VIEWS)[number][0];
 
 /** Somewhere to walk into at the meal's time, or not known not to be. */
 const isOpen = (c: CardView) => c.door !== "closed" && c.door !== "closing";
-
-/**
- * What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. A
- * friend whose page is in the other language than the line reads what kind of food it is, in theirs.
- * Empty: nothing in particular.
- */
-export function wanting(v: RoomView): string {
-  const liked = v.chips.filter((c) => c.likes > c.bans).sort((a, b) => b.likes - a.likes).map((c) => dishName(c.cuisine));
-  const en = getLang() === "en";
-  const foreign = !v.you.host && liked.length > 0 && /[\u3400-\u9fff]/.test(v.words ?? "") === en;
-  if (v.words && !foreign) return en ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
-  return liked.slice(0, 2).join(t("listSep")) + (liked.length > 2 ? t("andMore", { n: liked.length }) : "");
-}
 
 /** Where it looked, in words: "列治文", "走路 10 分钟以内"; "in Richmond", "within a 10 min walk". */
 const lookedIn = (v: RoomView) => (v.range === "any" ? t("inCity") : v.range === "area" && v.area ? t("inArea", { area: hoodShort(v.area) }) : t("withinRange", { range: tx(RANGES[v.range]) }));
@@ -349,21 +337,21 @@ function Filters({ v, order, setOrder, openOnly, setOpenOnly }: { v: RoomView; o
       )}
       {two && <button type="button" class="wish press duel-open" onClick={() => setOpen("duel")}><Swords aria-hidden="true" /><span>{t("duelOffer")}</span></button>}
       {what && (lead ? (
-        <button type="button" class="wish press change-wish" aria-label={t("changeWish", { what })} onClick={() => send({ t: "back", phase: v.phase })}><Heart aria-hidden="true" /><span>{what}</span></button>
-      ) : <span class="wish"><Heart aria-hidden="true" /><span>{what}</span></span>)}
+        <button type="button" class="wish press change-wish" data-part="what" aria-label={t("changeWish", { what })} onClick={() => send({ t: "back", phase: v.phase })}><Heart aria-hidden="true" /><span>{what}</span></button>
+      ) : <span class="wish" data-part="what"><Heart aria-hidden="true" /><span>{what}</span></span>)}
       {lead && v.searchesLeft > 0 ? (
-        <button type="button" class="wish press change-range" aria-label={`${range} · ${t("changeRange")}`} onClick={() => setOpen("range")}><RangeIcon aria-hidden="true" /><span>{range}</span></button>
-      ) : <span class="wish"><RangeIcon aria-hidden="true" /><span>{range}</span></span>}
+        <button type="button" class="wish press change-range" data-part="range" aria-label={`${range} · ${t("changeRange")}`} onClick={() => setOpen("range")}><RangeIcon aria-hidden="true" /><span>{range}</span></button>
+      ) : <span class="wish" data-part="range"><RangeIcon aria-hidden="true" /><span>{range}</span></span>}
       {lead ? (
-        <button type="button" class="wish press change-when" aria-label={t("changeWhen", { when: whenLabel(v.at) })} onClick={() => setOpen("when")}><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></button>
-      ) : <span class="wish"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
+        <button type="button" class="wish press change-when" data-part="when" aria-label={t("changeWhen", { when: whenLabel(v.at) })} onClick={() => setOpen("when")}><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></button>
+      ) : <span class="wish" data-part="when"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
       {/* In an area, how far a place is from its middle is nobody's question. */}
       {v.range !== "area" && (
         <button type="button" class="wish press" data-sort={order} aria-label={t("sortIs", { now: t(order === "best" ? "sortBest" : "sortNear"), other: t(order === "best" ? "sortNear" : "sortBest") })} onClick={() => setOrder(order === "best" ? "near" : "best")}>
           <ArrowDownWideNarrow aria-hidden="true" /><span>{t(order === "best" ? "sortBest" : "sortNear")}</span>
         </button>
       )}
-      <button type="button" class="wish press change-diet" aria-label={`${t("editCard")} ${dietWords(v.you.limits)}`} onClick={() => setOpen("diet")}><Salad aria-hidden="true" /><span>{dietWords(v.you.limits)}</span></button>
+      <button type="button" class="wish press change-diet" data-part="diet" aria-label={`${t("editCard")} ${dietWords(v.you.limits)}`} onClick={() => setOpen("diet")}><Salad aria-hidden="true" /><span>{dietWords(v.you.limits)}</span></button>
       {open === "range" && <RangeSheet v={v} close={close} />}
       {open === "duel" && <DuelSheet v={v} close={close} />}
       {open === "when" && (

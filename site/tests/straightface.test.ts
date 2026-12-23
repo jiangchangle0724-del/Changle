@@ -14,8 +14,9 @@ import { SENSES } from "../src/data/straightfaceNight";
 import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
 import { S as WORDS } from "../src/party/straightface/text";
+import { isOver } from "../src/online/table/menu";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
-import { ONLINE_GAMES, ONLINE_MIN, type Action, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
+import { ONLINE_GAMES, ONLINE_MIN, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { sfAdmin, sfPublic, sfSchema } from "../worker/straightface";
 
 let failures = 0;
@@ -1211,6 +1212,11 @@ function memorySql(): Sql {
     },
   } as unknown as Sql;
 }
+
+test("straightface online: tonight's dictionary is the game's last screen, so the host has the way to the next game there", () => {
+  ok(isOver({ id: "straightface", phase: "finished" } as GameView), "the end is known for one");
+  ok(!isOver({ id: "straightface", phase: "reveal" } as GameView), "a round's result isn't");
+});
 
 test("straightface server: a round counts for its card and its table size; the numbers come back per card", () => {
   const sql = memorySql();

@@ -115,3 +115,55 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+/* 换个游戏 on one phone (NextGame.tsx): one line, with the next game's toy standing out of it */
+.night-next {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 420px;
+  min-height: var(--tap-crowded);
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.2 var(--font-text);
+  text-align: start;
+  cursor: pointer;
+}
+.night-next .ui-art {
+  width: 56px;
+  height: auto;
+  margin: -12px 0 -6px;
+}
+.night-next b {
+  flex: none;
+  font-weight: 800;
+}
+.night-next span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-2);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.night-next svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .night-next {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .night-next:active {
+    transform: scale(0.97);
+  }
+}

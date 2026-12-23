@@ -9,10 +9,18 @@
   align-items: end;
   padding: calc(var(--safe-top) + var(--space-8)) var(--gutter) calc(var(--safe-bottom) + var(--space-8));
   overflow: hidden;
-  background: radial-gradient(120% 70% at 50% 40%, color-mix(in oklab, var(--gel-lemon) 20%, var(--color-bg)), var(--color-bg) 70%);
+  /* (there from its first moment: what is behind it says the word) */
+  background: var(--color-bg);
   touch-action: none;
   cursor: grab;
-  animation: pi-reveal-in var(--dur-enter) var(--ease-out);
+}
+/* the room's light, coming up on them */
+.pi-reveal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 70% at 50% 40%, color-mix(in oklab, var(--gel-lemon) 20%, var(--color-bg)), var(--color-bg) 70%);
+  animation: pi-reveal-in var(--dur-emphasis) var(--ease-out);
 }
 .pi-reveal.is-open {
   cursor: auto;
@@ -30,8 +38,16 @@
   font-weight: 800;
   line-height: var(--leading-tight);
   text-align: center;
+  animation: pi-reveal-title var(--dur-emphasis) var(--ease-pop) backwards;
+}
+@keyframes pi-reveal-title {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
 }
 .pi-reveal-who {
+  position: relative;
   width: min(78vw, 330px, 46dvh);
   align-self: center;
 }
@@ -87,6 +103,7 @@
   gap: var(--space-3);
   min-height: 92px;
   align-content: end;
+  animation: pi-reveal-in var(--dur-emphasis) 0.3s var(--ease-out) backwards;
 }
 .pi-reveal-foot > p {
   color: var(--color-text-2);
@@ -145,7 +162,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pi-reveal,
+  .pi-reveal::before,
+  .pi-reveal-title,
+  .pi-reveal-foot,
   .pi-reveal.is-open .pi-reveal-who,
   .pi-reveal-pull {
     animation: none;
