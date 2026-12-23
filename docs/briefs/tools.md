@@ -73,6 +73,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-23 世界时间：找到都醒着的时间以后能让大家投票，带着城市和那一天去约时间（#2237）
 - 2026-11-11 tools: every currency the server quotes, added and removed like the clock's cities
 - 2026-11-11 tools: two packs, which is the better buy
 - 2026-11-11 tools: Seattle in the world clock
@@ -101,3 +102,4 @@
 - 2026-12-22 第三轮，窗外接上真天气（Steve：继续）：服务器加 `/api/sky`，窗外画云、雨、雪、雾、雷雨和积雪，名字旁写气温，拖到以后是预报，分享图里也有。「中国」可以选城市，国内城市从 5 个加到 36 个，另加澳门和高雄，每个都画了自己的地标；加城市的单子按地区分组。加了 33 个城市以后单子很长，所以才分组，只写当前语言的名字，搜索时两种都显示。
 - 2026-12-22 iPhone 模拟器的图排了三次，GitHub 都没分到 Mac，没再排。用同一个内核（WebKit）在 Steve 的电脑上看过，画面对。
 - 2026-12-22 晚 到此一游和玩什么的天气也换成 MET Norway（Steve：可以）：到此一游的服务器改问 `/api/sky`（22 个城市分两次问，世界时间没有的六个写在 `worker/sky.ts` 的 `ELSEWHERE`），玩什么自己问温哥华的 `complete` 预报、按天汇总（`tools/events/src/weather.ts`）。没有从别的文件夹引用 `site/src/shared/sky.ts`：那样要去 Cloudflare 给它们加监视路径。
+- 2026-12-22 夜里 第四轮（Steve：继续）：找到都醒着的时间后，旁边多了「投票」，几个城市和那一天交给约时间（#2237）。约时间那边原来只说温哥华时间，国内的人点开会看错，所以两边一起改，经过在 when.md 的「跟外地的人视频」。后台「数据」里 `clock-vote` 就是从这里过去的次数。
