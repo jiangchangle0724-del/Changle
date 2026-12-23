@@ -5033,6 +5033,15 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
   ok(true, "撤销 on the toast takes it back");
 
+  // a name by itself is who paid, in one line too
+  await way.click();
+  await field.fill("晚饭 186 阿甲");
+  ok((await rows()).join().startsWith("晚饭 阿甲付 · 3 人平分"), `a name right after the sum: ${(await rows()).join()}`);
+  await field.fill("打车 24 我");
+  ok((await rows()).join().startsWith("打车 你付"), `我, and nothing more: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
