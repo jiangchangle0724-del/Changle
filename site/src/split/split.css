@@ -52,9 +52,10 @@
 
 /* ---------- the one button, at the thumb (the shape of a game's actions, GameShell.css) ---------- */
 /* (a row brought into sight, the one just recorded, comes to rest above the dock, not under it: a
-   new ledger's first expense landed behind 记一笔 on a 664-tall phone, 2026-12-20) */
+   new ledger's first expense landed behind 记一笔 on a 664-tall phone, 2026-12-20. And under the toast
+   that says it is recorded, not behind it: the newest of two landed there on an Android phone, 2026-12-22) */
 .split-page .split-rows > li {
-  scroll-margin-bottom: calc(var(--space-12) * 2 + var(--safe-bottom));
+  scroll-margin-block: calc(var(--space-12) * 2 + var(--safe-top)) calc(var(--space-12) * 2 + var(--safe-bottom));
 }
 .split-dock {
   position: sticky;
@@ -94,6 +95,7 @@
 .is-world-party { --world: var(--gel-pink); }
 .is-world-camp { --world: var(--gel-lime); }
 .is-world-fly { --world: var(--gel-periwinkle); }
+.is-world-christmas { --world: var(--gel-jade); }
 .is-world-newyear { --world: var(--gel-vermilion); }
 .is-world-games { --world: var(--gel-violet); }
 .is-world-shop { --world: var(--gel-mint); }
@@ -1276,6 +1278,18 @@ button.split-hero-world:active > .split-turning {
   font-size: var(--text-sm);
   line-height: var(--leading);
   text-wrap: balance;
+}
+/* (每月的账 says two things: which one, and what it came to last time) */
+.split-settle-nudge p > * {
+  display: block;
+}
+.split-settle-nudge strong {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.split-settle-nudge small {
+  font-size: var(--text-sm);
 }
 .split-settle-nudge .ui-button-quiet {
   padding-inline: var(--space-2);
@@ -2761,6 +2775,11 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-search:focus-within {
   border-color: var(--gel);
 }
+/* (a phone's keyboard up for the search, the dock steps aside: an iPhone lifts it onto the keyboard, over what is
+   found and under Safari's own small address bar, which took the first tap on it: a finger there, 2026-12-22) */
+.split-page:has(.split-search.is-typing) .split-dock {
+  visibility: hidden;
+}
 /* The shared search keeps its input and the summary's state, including on a view link. */
 .split-panel:has(> .split-search.is-searching) > :is(.split-hero, .split-settle-nudge, .split-seats, .split-checklist) {
   display: none;
@@ -2998,7 +3017,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
   text-align: center;
 }
 /* a field scrolled back into sight above the keyboard keeps this much room round it (parts.tsx, keepInSight) */
-.split-step :is(.split-field, .split-pay) {
+.split-step :is(.split-field, .split-pay),
+.split-start form {
   scroll-margin-block: var(--space-3);
 }
 /* two even lines, not a line and one word left over */
@@ -3737,6 +3757,14 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 .split-dock-way:active {
   transform: scale(0.965);
+}
+/* (nothing read yet to be changed: as quiet as the button beside it) */
+.split-dock-way:disabled {
+  color: var(--color-text-2);
+  cursor: default;
+}
+.split-dock-way:disabled svg {
+  color: inherit;
 }
 /* on the narrowest phones, in English, 查看链接 is its link alone, beside 发结清图 (the word still read out) */
 @media (max-width: 359px) {
@@ -5215,6 +5243,11 @@ a.split-send-link {
 .split-sentence-field textarea {
   font-size: var(--text-lg);
 }
+/* (as tall as what is in it, where the browser can: a line at first over the keyboard) */
+.split-sentence-field.is-typing textarea:not(:placeholder-shown) {
+  field-sizing: content;
+  max-height: 6lh;
+}
 .split-sentence-read {
   display: grid;
   gap: var(--space-2);
@@ -5240,6 +5273,63 @@ a.split-send-link {
   font-weight: 700;
   overflow-wrap: anywhere;
   animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+/* 一句话 at the ledger's foot (SayIt.tsx): what was said, as the row it will be. In a dashed box until it is
+   recorded; the mark of what it was for comes with a small pop as the words change it */
+.split-say-note {
+  margin-block: var(--space-3) 0;
+}
+.split-say-note + .split-say-note {
+  margin-block-start: var(--space-1);
+}
+.split-say-rows {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--r-panel);
+  list-style: none;
+  animation: split-pop var(--dur-enter) var(--ease-out) both;
+}
+.split-say-rows > .split-row {
+  width: auto;
+  margin: 0;
+  padding-inline: var(--space-3);
+}
+.split-say-rows > li + li {
+  border-top: 1px solid var(--color-line-soft);
+  border-radius: 0;
+}
+/* over a phone's keyboard, where a small phone has some 270px left, the row is what has to be in sight: the title goes
+   (the sheet keeps its name for whoever hears it), the ✕ sits beside the handle, and the foot is as low as its button */
+.ui-sheet:has(.is-typing) > .ui-sheet-heading {
+  margin-block-start: calc(-1 * var(--tap));
+  padding-block-end: 0;
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-heading h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-body {
+  padding-block-end: var(--space-3);
+}
+.ui-sheet:has(.is-typing) > .ui-sheet-footer {
+  padding-block: var(--space-2);
+}
+.ui-sheet:has(.is-typing) .split-dock-way {
+  min-height: var(--tap-crowded);
+}
+.split-sentence-field.is-typing {
+  margin-block-start: 0;
+}
+/* (开账本 too: its world steps aside, and the next field is in sight) */
+.split-start.is-typing .split-start-world {
+  display: none;
+}
+.split-say-rows .split-kind-mark {
+  animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+[role="status"] > .split-sentence-parts {
+  margin-block-start: var(--space-3);
 }
 .split-sentence-none {
   color: var(--color-text-2);

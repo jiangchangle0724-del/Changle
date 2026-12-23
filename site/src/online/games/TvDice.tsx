@@ -6,11 +6,15 @@ import type { DiceView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, TvLineup, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
+import { useOwnStamp } from "../ownStamp";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import "../../styles/tv-dice.css";
 
-/** The stamp is up this long (tv/moments.tsx). */
+/** A glass that goes down by itself is down by then (their phone doesn't say how far they have got); and one they are done with is looked at this long. */
 const STAMP_MS = 4300;
+const DONE_MS = 1300;
+/** Nobody drinks for longer than this. */
+const LONG_MS = 40_000;
 
 /**
  * 七八九 on the big screen: the table itself fills it, the very throw the phones show, the bottle running
@@ -23,19 +27,27 @@ export default function TvDice({ v, sound }: TvViewProps<DiceView>) {
   const { now } = useRoom();
   const custom = usePenaltyText().isCustom;
 
-  /* somebody drinks: the screen is the glass, behind the stamp's words */
-  const [sip, setSip] = useState<Sip | null>(null);
+  /* somebody drinks: the screen is the glass, behind the stamp's words, and goes down as theirs does */
+  const [sip, setSip] = useState<(Sip & { who: string }) | null>(null);
+  const t = useTable({ v, at: (x) => performance.now() + (x - now()), custom, sound, vol: 1, sip });
   useRoomEvent((e) => {
-    if (e.k === "penalty" && (e.glass || e.times)) setSip({ id: e.id, from: e.glass?.[0] ?? 1, to: e.glass?.[1] ?? 0, take: e.times, mine: false });
+    if (e.k === "penalty" && (e.glass || e.times)) setSip({ id: e.id, who: e.who[0], from: e.glass?.[0] ?? 1, to: e.glass?.[1] ?? 0, take: e.times, mine: false });
+    if (e.k === "fx" && e.fx === "sip" && e.data) t.table.follow(e.data[0], e.data[1] ?? 0, performance.now());
   });
   const sipId = sip?.id;
+  useOwnStamp(sipId ? { pen: sipId } : null);
   useEffect(() => {
     if (!sipId) return;
-    const id = window.setTimeout(() => setSip(null), STAMP_MS);
+    const gone = () => setSip(null);
+    const ids = [window.setTimeout(() => !t.table.followed && gone(), STAMP_MS), window.setTimeout(gone, LONG_MS)];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [sipId, t.table]);
+  const over = v.phase === "roll" || t.drunk;
+  useEffect(() => {
+    if (!sipId || !over) return;
+    const id = window.setTimeout(() => setSip(null), t.drunk ? DONE_MS : 0);
     return () => window.clearTimeout(id);
-  }, [sipId]);
-
-  const t = useTable({ v, at: (x) => performance.now() + (x - now()), custom, sound, vol: 1, sip });
+  }, [sipId, over, t.drunk]);
   const tag = useRef<HTMLDivElement>(null);
 
   /* counting up while it runs */
@@ -58,7 +70,7 @@ export default function TvDice({ v, sound }: TvViewProps<DiceView>) {
 
   return (
     <TvShow game="dice" className={`tvdc is-${v.phase} ${hot ? "is-hot" : ""} ${sip ? "is-sip" : ""} ${custom ? "is-own" : ""}`} phase={v.phase}>
-      <DiceStage table={t.table} hand={null} onThrow={() => {}} onNews={t.hear} label={tx("碗里两颗骰子", "Two dice in the bowl")} dice={v.dice} sweets={t.sweets} tag={tag} tv className="tvdc-box">
+      <DiceStage table={t.table} hand={null} onThrow={() => {}} onNews={t.hear} label={tx("碗里两颗骰子", "Two dice in the bowl")} dice={v.dice} sweets={t.sweets} tag={tag} drinker={sip ? name(sip.who) : undefined} tv className="tvdc-box">
         <div ref={tag} className="tvdc-tag" data-on={(!out || out === "seven") && !sip ? "" : undefined}>
           <b className="tabular">{tr(tagOf(level, t.sweets))}</b>
         </div>

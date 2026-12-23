@@ -26,13 +26,14 @@ import { justStarted, pickFriends } from "./invites";
 import { enterGoesTo } from "./keys";
 import { Known } from "./Known";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
-import { keepInSight } from "./parts";
+import { keepInSight, useKeyboardUp } from "./parts";
 import { markOf, TONES } from "./people";
 import type { Person } from "./shape";
 import { newId, useSaved } from "./store";
 import { listed, openLedger, record } from "./syncing";
 import { turn } from "./turns";
-import { NAME_IDEAS, say } from "./words";
+import { nameIdeas } from "./season";
+import { say } from "./words";
 import { WorldPicture, WorldStrip } from "./World";
 import { worldFor } from "./worldname";
 import type { World } from "./worlds";
@@ -61,6 +62,8 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
   const [picked, setPicked] = useState<World | null>(null);
   const [choosing, setChoosing] = useState(false);
   const world = picked ?? worldFor(name);
+  // (over a phone's keyboard the sheet is as low as it goes: split.css, is-typing)
+  const typing = useKeyboardUp(open);
   // (the name you go by on the site, on this phone or on your account; or in the ledger you were in last)
   const saved = useSaved();
   const [me, setMe] = useState(() => tidy(savedName(), NAME_MAX));
@@ -139,12 +142,12 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
       category="tool"
       title={say(lang, "start")}
       footer={
-        <Button size="lg" block disabled={!ready} onClick={start}>
+        <Button size={typing ? "md" : "lg"} block disabled={!ready} onClick={start}>
           {say(lang, "startIt")}
         </Button>
       }
     >
-      <div className={`split-form split-start is-world-${world}`}>
+      <div className={`split-form split-start is-world-${world}${typing ? " is-typing" : ""}`}>
         <div className="split-start-world">
           <button type="button" aria-expanded={choosing} aria-label={say(lang, "worldPick")} onClick={() => setChoosing(!choosing)}>
             <WorldPicture world={world} />
@@ -160,7 +163,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           </label>
           {/* a name in one tap, its world with it: nothing to type */}
           <div className="split-ideas" role="group" aria-label={say(lang, "nameIdeas")}>
-            {NAME_IDEAS[lang].map((idea) => (
+            {nameIdeas(lang).map((idea) => (
               <Pill key={idea} kind="toggle" tone={name === idea ? "tool" : "neutral"} selected={name === idea} onToggle={() => setName(idea)}>
                 {idea}
               </Pill>

@@ -4,7 +4,8 @@ import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { askedOf, pickedOf, useInvites } from "./invites";
 import type { Held } from "./sync";
-import { FIRST_WORLDS, say } from "./words";
+import { firstWorlds } from "./season";
+import { say } from "./words";
 import { WorldPicture } from "./World";
 
 /** How long each world stays on the first page's turntable. */
@@ -12,27 +13,28 @@ const TURN_MS = 3200;
 
 /**
  * The first page: the turntable, turning from one ledger's little world to the next (a snowy weekend,
- * a hotpot, a shared house…), and what this is for in one line and three pictures. With less motion
- * asked for, the first one stays.
+ * a hotpot, a shared house…; in December a Christmas dinner first: season.ts), and what this is for in one
+ * line and three pictures. With less motion asked for, the first one stays.
  */
 export function FirstTime({ lang }: { lang: Lang }) {
   const [at, setAt] = useState(0);
+  const [worlds] = useState(() => firstWorlds());
   useEffect(() => {
     if (reduced()) return;
     const timer = window.setInterval(() => !document.hidden && setAt((n) => n + 1), TURN_MS);
     return () => window.clearInterval(timer);
   }, []);
-  const now = at % FIRST_WORLDS.length;
+  const now = at % worlds.length;
   // (the one on show, the one leaving, and the next, which is fetched before its turn)
   const near = [at - 1, at, at + 1].filter((n) => n >= 0);
   return (
     <section className="split-first">
       <span className="ui-visually-hidden">{say(lang, "noLedgers")}</span>
-      <div className={`split-show is-world-${FIRST_WORLDS[now][0]}`} aria-hidden="true">
+      <div className={`split-show is-world-${worlds[now][0]}`} aria-hidden="true">
         {near.map((n) => (
           <div key={n} className={`split-show-one${n === at ? " is-on" : n < at ? " is-off" : ""}`}>
-            <WorldPicture world={FIRST_WORLDS[n % FIRST_WORLDS.length][0]} />
-            <strong>{FIRST_WORLDS[n % FIRST_WORLDS.length][1][lang]}</strong>
+            <WorldPicture world={worlds[n % worlds.length][0]} />
+            <strong>{worlds[n % worlds.length][1][lang]}</strong>
           </div>
         ))}
       </div>

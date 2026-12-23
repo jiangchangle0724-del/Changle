@@ -291,10 +291,18 @@
 .nye-tv {
   height: 100%;
 }
-.nye-fullscreen {
+.nye-keys {
   position: absolute;
   top: calc(var(--safe-top) + var(--gutter));
   right: var(--gutter);
+  display: flex;
+  gap: var(--space-3);
+}
+.nye-exit {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.nye-exit.is-idle:not(:focus-within) {
+  opacity: 0;
 }
 .nye-tv .nye-sky {
   --city: 520px;

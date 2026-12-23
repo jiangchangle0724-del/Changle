@@ -24,6 +24,7 @@ import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
+import { drawCards } from "./cards";
 import { type Built, filesOf, openings, withOpening } from "./openings";
 
 const SITE = "https://changle.ca";
@@ -43,7 +44,7 @@ if (!/<title>[^<]*<\/title>/.test(html) || !/<meta name="description" content="[
 }
 const homeDescription = /<meta name="description" content="([^"]*)"/.exec(html)![1];
 
-/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root (an online table and the big screen have one of their own: openings.ts). */
+/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root (an online table and the big screen have one of their own: openings.ts; a game's page has its card: cards.ts). */
 const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
@@ -85,17 +86,30 @@ const write = (file: string, body: string) => {
 // the home page keeps its own words, and gains the share picture once there is one
 write("index.html", page({ title: NAME, description: homeDescription, path: "/", image: picture("default") }));
 
+const MANIFEST = join(dist, ".vite/manifest.json");
+const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
+
+/** What an address of its own is made of, beside the first download instead of after it: that is one or two trips over a phone's line less. (`screens`: the app's list of everything but the home page and its tabs.) */
+const early = (...names: string[]) => [...new Set(names.flatMap((name) => filesOf(html, built, name)))];
+
+// a shared game's page has its card in it
+const cards = await drawCards(built);
+
 let n = 0;
 for (const g of GAMES.filter((g) => !g.hidden)) {
   const players = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
   write(
     `g/${g.slug}.html`,
-    page({
-      title: gameTitle(g.id),
-      description: `${HOW[g.id].how.zh}${players} 人。${g.blurb.en} ${players} players.`,
-      path: `/g/${g.slug}`,
-      image: picture(g.slug) ?? picture("default"),
-    }),
+    cards.drawn(
+      page({
+        title: gameTitle(g.id),
+        description: `${HOW[g.id].how.zh}${players} 人。${g.blurb.en} ${players} players.`,
+        path: `/g/${g.slug}`,
+        image: picture(g.slug) ?? picture("default"),
+        head: cards.head(html, g),
+      }),
+      g,
+    ),
   );
   n++;
 }
@@ -108,8 +122,9 @@ const TOOL_WORDS: Record<ToolId, string> = {
 const toolIds = Object.keys(TOOLS) as ToolId[];
 // (their walls: src/styles/day.css, and src/tools/price/price.css for 哪个更划算)
 const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
+const TOOL_FILES: Record<ToolId, string> = { currency: "Currency", clock: "WorldClock", price: "PricePage" };
 for (const id of toolIds) {
-  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id] }));
+  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }));
 }
 // 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects)
 write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));
@@ -119,15 +134,13 @@ const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出�
 // (the number goes up when a picture changes: Cloudflare and the chat apps keep a picture by its address, and
 // a picture asked for before it was live is kept as the page that answered in its place, for a day)
 const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg?v=1`;
-write("split.html", page({ ...SPLIT, image: splitCard("table") }));
+write("split.html", page({ ...SPLIT, image: splitCard("table"), head: early("screens", "SplitApp") }));
 // (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
 // one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
 for (const world of WORLDS.filter((w) => w !== "table"))
-  write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world) }));
+  write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world), head: early("screens", "SplitApp") }));
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
-const MANIFEST = join(dist, ".vite/manifest.json");
-const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
 const opening = openings(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
 // 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
@@ -170,7 +183,7 @@ write(
   ),
 );
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
-write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
+write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default"), head: early("screens", "Finance") }));
 write(
   "nye.html",
   page({
@@ -178,6 +191,7 @@ write(
     description: "点一下天空，放一朵烟花。今晚玩什么已经挑好，零点在电视上一起倒数。Tap the sky for fireworks, pick tonight's games, and count down together on the TV.",
     path: "/nye",
     image: `${picture("nye")}?v=2027`, // (scripts/nye_og.mjs)
+    head: early("screens", "Nye"),
   }),
 );
 write(
@@ -187,11 +201,12 @@ write(
     description: "点一下，放一挂鞭炮，接住红包看看写了什么。年夜饭的游戏已经挑好，零点在电视上一起倒数。Light the firecrackers, catch a red envelope, pick games for the family dinner, and count down together on the TV.",
     path: "/cny",
     image: picture("cny"), // (scripts/cny_og.mjs)
+    head: early("screens", "Cny"),
   }),
 );
 const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
   const path = pathOf({ kind: "collection", id });
-  write(`games/${id}.html`, page({ ...seo, path, image: picture("default") }));
+  write(`games/${id}.html`, page({ ...seo, path, image: picture("default"), head: early("screens", "CollectionPage") }));
   return path;
 });
 console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 许愿罐, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
@@ -199,9 +214,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html and tv.html themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)

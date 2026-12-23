@@ -30,6 +30,22 @@
 :is(.pd-card, .pd-pick).is-spicy {
   --c: var(--stop);
 }
+/* (全家版's: never on the same table as those above) */
+:is(.pd-card, .pd-pick).is-home {
+  --c: var(--gel-pink);
+}
+:is(.pd-card, .pd-pick).is-kid {
+  --c: var(--gel-lemon);
+}
+:is(.pd-card, .pd-pick).is-feast {
+  --c: var(--gel-violet);
+}
+:is(.pd-card, .pd-pick).is-out {
+  --c: var(--gel-cyan);
+}
+:is(.pd-card, .pd-pick).is-school {
+  --c: var(--gel-tangerine);
+}
 .pd-card.is-own {
   --c: var(--gel-aqua);
 }
@@ -93,6 +109,19 @@
     inset 0 0 0 1.5px color-mix(in oklab, var(--stop) 62%, transparent),
     inset 0 -4px 0 color-mix(in srgb, var(--stop) 30%, transparent);
 }
+/* 小节目: the lights are down, but for the one on the star */
+.pd-card.is-show {
+  --c: var(--gel-honey);
+  --ink: var(--moon);
+  --mark: var(--gel-honey);
+  background:
+    radial-gradient(76% 72% at 78% 16%, color-mix(in oklab, var(--gel-honey) 58%, var(--night)), transparent 74%),
+    linear-gradient(165deg, color-mix(in oklab, var(--gel-violet) 46%, var(--night)), color-mix(in oklab, var(--gel-violet) 22%, var(--night)) 62%, color-mix(in oklab, var(--gel-violet) 10%, var(--night)));
+  box-shadow:
+    0 26px 50px -20px color-mix(in oklab, var(--gel-honey) 52%, transparent),
+    inset 0 0 0 1.5px color-mix(in oklab, var(--gel-honey) 56%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--gel-honey) 26%, transparent);
+}
 /* the light behind the toy */
 .pd-rays {
   position: absolute;
@@ -108,6 +137,10 @@
   -webkit-mask-image: radial-gradient(46% 40% at 64% 34%, black, transparent);
   mask-image: radial-gradient(46% 40% at 64% 34%, black, transparent);
   opacity: 0.75;
+}
+.pd-card.is-show .pd-rays::before {
+  background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 80%, transparent) 0 7deg, transparent 7deg 18deg);
+  opacity: 0.34;
 }
 .pd-card.is-spicy .pd-rays::before {
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--stop) 70%, transparent) 0 7deg, transparent 7deg 18deg);
@@ -156,6 +189,10 @@
 }
 .pd-card.is-spicy .pd-cat {
   background: var(--stop);
+  color: var(--night);
+}
+.pd-card.is-show .pd-cat {
+  background: var(--gel-honey);
   color: var(--night);
 }
 .pd-lead {
@@ -212,24 +249,38 @@
   }
 }
 /* a wide one on the big screen is read from the sofa: on two lines, clear of its toy */
+.pd-far {
+  display: none;
+}
 @container (min-aspect-ratio: 1.55) and (min-height: 350px) {
   .pd-face > .pd-text {
     max-width: 76cqw;
+    font-size: min(calc(var(--fs) * var(--k, 1)), calc(76cqw / var(--far, var(--w, 1)) * 0.98));
+  }
+  .pd-far {
+    display: inline;
   }
   .pd-text[data-size="1"] {
     --fs: min(20cqw, 36cqh);
   }
   .pd-text[data-size="2"] {
-    --fs: min(13cqw, 25cqh);
+    --fs: min(13cqw, 24cqh);
   }
   .pd-text[data-size="3"] {
     --fs: min(9.6cqw, 18.5cqh);
   }
   .pd-text[data-size="4"] {
-    --fs: min(8cqw, 15cqh);
+    --fs: min(8cqw, 14.4cqh);
   }
   .pd-text[data-size="5"] {
-    --fs: min(6.6cqw, 12.4cqh);
+    --fs: min(6.6cqw, 12cqh);
+  }
+  .pd-face > .pd-cat {
+    font-size: 4.6cqmin;
+  }
+  .pd-face > .pd-lead,
+  .pd-face > .pd-other {
+    font-size: 5cqmin;
   }
 }
 .pd-other {
@@ -239,7 +290,7 @@
   line-height: 1.4;
   text-wrap: pretty;
 }
-.pd-card.is-spicy .pd-other {
+:is(.pd-card.is-spicy, .pd-card.is-show) .pd-other {
   color: var(--haze);
 }
 /* 点名卡: the player it names, under a highlighter */
@@ -269,6 +320,16 @@
   }
   .pd-twist ~ .pd-text {
     --k: 0.86;
+  }
+}
+@container (min-aspect-ratio: 1.55) and (min-height: 350px) {
+  .pd-twist ~ .pd-text {
+    --k: 0.86;
+  }
+}
+@container (min-aspect-ratio: 1.55) and (min-height: 350px) and (max-height: 450px) {
+  .pd-cat:has(+ .pd-twist) {
+    display: none;
   }
 }
 /* fifteen people on the smallest phone */
@@ -417,6 +478,9 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
+}
+.pd-cats.is-family {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .pd-pick {
   display: grid;

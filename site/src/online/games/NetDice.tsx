@@ -9,7 +9,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
 import { useOwnStamp } from "../ownStamp";
 import { playersOf } from "../players";
-import { useRoom } from "../RoomContext";
+import { useRoom, useRoomEvent } from "../RoomContext";
 import { SeatPicker, useYourTurn } from "./common";
 
 /**
@@ -42,7 +42,13 @@ export function NetDice({ v, onLeave }: { v: DiceView; onLeave: () => void }) {
     forThem: isHost && !mine ? { throwIt: () => throwIt(tossed()), skip: () => g("skip", { at: `${v.phase}:${v.turn}` }) } : undefined,
     many: players.length,
     sip,
+    drinker: pen && !own ? nameOf(pen.who[0]) : undefined,
+    onSip: (k, tip) => g("sip", { k, tip }),
     picker: (pick) => <SeatPicker exclude={[v.turn]} onPick={pick} />,
+  });
+  // (and everyone else sees it go down as they drink it)
+  useRoomEvent((e) => {
+    if (e.k === "fx" && e.fx === "sip" && e.pid !== me && e.data) dice.table.follow(e.data[0], e.data[1] ?? 0, performance.now());
   });
 
   const drunk = () => {
