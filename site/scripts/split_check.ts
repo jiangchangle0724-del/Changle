@@ -942,7 +942,7 @@ async function walk(lang: Lang, width: number, height: number) {
   // changing an expense, deleting it, taking that back
   await page.getByRole("tab", { name: t("expenses") }).click();
   // (a payment's row opens too, on a sheet of its own: 已转)
-  await page.locator("button.split-row").filter({ hasNotText: t("paid") }).first().click();
+  await page.locator("button.split-row:not(:has(.lucide-arrow-right-left))").first().click();
   await shot("16-edit");
   await button("deleteExpense").click();
   await shot("17-deleted");
@@ -950,7 +950,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await page.waitForTimeout(200);
   await shot("17b-put-back");
   // its note changed, for the record to say what changed; and, where there is a server to keep them, a receipt's photo and a PDF on it
-  await page.locator("button.split-row").filter({ hasNotText: t("paid") }).first().click();
+  await page.locator("button.split-row:not(:has(.lucide-arrow-right-left))").first().click();
   await setNote(page, (was) => `${was}和酒`);
   const picker = page.locator(".split-note-row input[type=file]");
   if (local) {
@@ -1378,7 +1378,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await button("done").click();
   await button("addExpense").waitFor();
   await shot("44-ledger-abroad");
-  await page.locator("button.split-row").filter({ hasNotText: t("paid") }).first().click();
+  await page.locator("button.split-row:not(:has(.lucide-arrow-right-left))").first().click();
   await comes.waitFor();
   await shot("45-edit-abroad");
   await whole("an expense paid in another currency, being changed (the currency and the bin share the corner)");
