@@ -148,12 +148,9 @@ const TRUTH = "/g/truth-or-dare/play";
 const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900]];
 const pay = ".td-dock .ui-button-danger";
 
-/** 一本正经: the word goes up, and three books go round, each held open for a while; the phone comes back to the judge */
+/** 一本正经: the word goes up */
 const SERIOUS = "/g/in-all-seriousness/play";
 const wordUp = [["wait", 2600], ["click", main]];
-const readers = [["wait", 2400], ["click", main], ...Array.from({ length: 3 }, () => [["wait", 1000], ["hold", ".peek-grip", 2400], ["wait", 800], ["click", main]]).flat()];
-// whatever comes after the books are open: a drink, whom the best liar picks, or a tap on the results
-const afterwards = Array.from({ length: 3 }, () => [["click", ".stamp-layer button, .sf-master .who:not([disabled]), .sf-result .standings button", 0], ["wait", 1600]]).flat();
 
 const scenes = [
   // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
@@ -276,14 +273,8 @@ const scenes = [
   { name: "serious-word", path: SERIOUS, players: 5, steps: wordUp, seconds: 9 },
   { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
   { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
-  {
-    name: "serious-film",
-    path: SERIOUS,
-    players: 4,
-    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".sf-night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
-    seconds: 95,
-    film: true,
-  },
+  // (it follows the round wherever it goes: ios_look/serious.js)
+  { name: "serious-film", path: SERIOUS, players: 4, drive: "serious", seconds: 105, film: true },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
   {
