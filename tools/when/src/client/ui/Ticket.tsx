@@ -12,13 +12,14 @@ import { INKS } from "../art/dishes";
 import type { Gathering } from "../gathering";
 import { t } from "../i18n";
 import { After } from "./After";
+import { PlaceTimes } from "./Answers";
 import { Slip, type OnSlip } from "./Bill";
 import { AddToCalendar } from "./Calendar";
 import { Foot, glued, still, useLang } from "./common";
 import { Faces } from "./Faces";
 import { Plate } from "./Plate";
 import { StartPoll } from "./Start";
-import { hoursOf, type View } from "./view";
+import type { View } from "./view";
 import { WeatherCredit, WeatherLine } from "./Weather";
 
 /** For this long after it, the bill comes before the next time; from then on, the other way round. */
@@ -101,7 +102,7 @@ export function Ticket({
   const card = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
-  const { state } = view;
+  const { state, say } = view;
   const settled = state.settled!;
   const tally = view.settledTally!;
   const { coming, begun } = view;
@@ -111,7 +112,7 @@ export function Ticket({
   const freshOf = (id: string) => (!here.has(id) ? "" : fresh ? "landing" : undefined);
   // (once it has begun, whoever is there can see the weather for themselves)
   const weather = begun ? null : view.weatherOf(settled.day, settled.part, settled.from, settled.to);
-  const window = startWindow(state.grain, settled);
+  const window = startWindow(state.grain, settled, state.hours);
 
   useLayoutEffect(() => {
     if (!fresh || typeof card.current?.animate !== "function") return;
@@ -181,28 +182,34 @@ export function Ticket({
     </button>
   );
   /** Someone who was there may have paid; someone the ticket doesn't count most likely hasn't. */
-  const billFirst = counts && !(past && Date.now() - slotEnds(settled.day, settled.part, state.grain) > BILL_FIRST_MS);
-  /** What there is to do now, the first of them the main one. */
-  const acts: (VNode | false)[] = unsplit
-    ? billFirst
-      ? [split, again, !past && tell]
-      : [again, split]
-    : !bill!.mine
-      ? [again]
-      : owes.length
-        ? [pay, again]
-        : bill!.sum?.owed
-          ? [tell, book, again]
-          : bill!.sum && bill!.sum.people > 1
-            ? [again, book]
-            : [book, again];
+  const billFirst = counts && !(past && Date.now() - slotEnds(settled.day, settled.part, state.grain, state.hours) > BILL_FIRST_MS);
+  /** What there is to do now, the first of them the main one. (A call between places cost nobody anything.) */
+  const acts: (VNode | false)[] = say.call
+    ? [again, tell]
+    : unsplit
+      ? billFirst
+        ? [split, again, !past && tell]
+        : [again, split]
+      : !bill!.mine
+        ? [again]
+        : owes.length
+          ? [pay, again]
+          : bill!.sum?.owed
+            ? [tell, book, again]
+            : bill!.sum && bill!.sum.people > 1
+              ? [again, book]
+              : [book, again];
   const names = Math.min(coming.length, LEDGER_MOST);
-  const hint = unsplit && billFirst && t(coming.length > LEDGER_MOST ? "billStartMany" : names > 1 ? "billStartHint" : "billStartOne", { n: names });
+  const hint = !say.call && unsplit && billFirst && t(coming.length > LEDGER_MOST ? "billStartMany" : names > 1 ? "billStartHint" : "billStartOne", { n: names });
 
-  const [year, month, date] = settled.day.split("-");
-  const hours = settled.part === "day" ? "" : hoursOf(state.grain, settled.part, lang, settled.from, settled.to);
+  const day = say.dayOf(settled.day, settled.part, settled.from);
+  const [year, month, date] = day.split("-");
+  // (a call that starts at a time shows just that, as large as the weekday)
+  const starts = settled.to === undefined && say.call ? settled.from : undefined;
+  const hours = settled.part === "day" ? "" : starts !== undefined ? say.clock(settled.day, starts) : say.hoursOf(settled.day, settled.part, settled.from, settled.to);
   // "18–24 点" stands under the weekday; anything longer has a line of its own under the date
   const long = hours.length > 8;
+  const Hours = say.call ? "b" : "small";
   // what changes on the ticket while it lies here pops; what was on it already is simply there
   const [asked] = useState(state.starts.length > 0);
   const span = `${settled.from}-${settled.to}`;
@@ -217,28 +224,31 @@ export function Ticket({
           <Plate activity={view.activity} />
         </div>
         <div class="ticket-card" aria-live="polite">
-          <p class="ticket-tag">{t(past ? "settledPast" : !begun ? (settled.day === view.today ? "settledToday" : "settledTitle") : settled.part === "day" ? "settledToday" : "settledNow")}</p>
+          <p class="ticket-tag">{t(past ? "settledPast" : !begun ? (day === view.today ? "settledToday" : "settledTitle") : settled.part === "day" ? "settledToday" : "settledNow")}</p>
           <h1 ref={titleRef}>{state.title}</h1>
           <p class="ticket-date">
-            <span class="sr-only">{dayLabel(settled.day, lang)}</span>
+            <span class="sr-only">{dayLabel(day, lang)}</span>
             <b class="ticket-num" aria-hidden="true">
               {Number(date)}
             </b>
             <span class="ticket-side">
               <span aria-hidden="true">
                 <small>{lang === "zh" ? `${Number(month)}月` : new Date(Date.UTC(Number(year), Number(month) - 1, 1)).toLocaleDateString("en-CA", { month: begun ? "short" : "long", timeZone: "UTC" })}</small>
-                <b>{weekdayLabel(settled.day, lang)}</b>
+                <b>{weekdayLabel(day, lang)}</b>
               </span>
               {settled.part !== "day" && (
                 <span>
-                  <b>{partLabel(settled.part, lang)}</b>
+                  {!say.call && <b>{partLabel(settled.part, lang)}</b>}
                   {hours && !long && (
-                    <small class="ticket-hours" key={span} data-changed={moved.current}>
+                    // (in a call the hours stand where the part of the day does otherwise, as large)
+                    <Hours class="ticket-hours" key={span} data-changed={moved.current}>
                       {hours}
-                    </small>
+                    </Hours>
                   )}
                 </span>
               )}
+              {/* (where it takes two lines, the second is 时间) */}
+              {say.marked && <small>{say.whose.replace(/(?=时间$)/, "\u200b")}</small>}
             </span>
           </p>
           {long && !(past && bill) && (
@@ -247,8 +257,9 @@ export function Ticket({
             </p>
           )}
           <WeatherLine as="p" weather={weather} soon={!begun && view.weatherSoon(settled.day)} />
+          {say.call && <PlaceTimes at={say.elsewhere(settled.day, settled.part, settled.from, settled.to)} />}
           {state.starts.length > 0 && !begun && (
-            <StartPoll arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
+            <StartPoll time={(minutes) => say.clock(settled.day, minutes)} arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
           <button type="button" class="ticket-who" onClick={onPeople}>
             <Faces people={coming} tones={view.tones} most={6} mine={g.me?.id} freshOf={freshOf} />

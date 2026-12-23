@@ -16,7 +16,7 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), a call between places (`call.ts`, `zone.ts`, `lay.ts`, `reader.ts`; below), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
 | `src/room/event.ts` | One gathering: who answered what, what was set, who may change which part. Plain logic over a small store. |
 | `src/room/protocol.ts` | What the phones and the server say to each other. |
 | `src/server/worker.ts` | The Worker: routes, the page's title and link picture, the Durable Object that wraps a gathering (`EventDO`, SQLite), the daily allowances (`GateDO`). |
@@ -376,7 +376,40 @@ the bill is in, and so does the front page's list, with a red dot until it has b
 
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026, and every day in a
 gathering is after that. `src/engine/time.ts` has the offset once; nothing asks a phone's or the server's
-time-zone table (some still say UTC-8 in winter).
+time-zone table (some still say UTC-8 in winter). A gathering where people meet is in Vancouver's time
+for whoever opens it: someone in Toronto asked to dinner here needs to know when it is here. A phone on
+another clock (`offClock`) says so: "都是温哥华时间" over the grid, and by the time that's best or set.
+
+### A call between places (跟外地的人视频)
+
+The world clock (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake. Its 投票
+comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
+found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
+then has the phone's dish in front, the coming days on its calendar and the cities over the button; made
+from there, the gathering keeps `places`, and it is a call:
+
+- **It asks about the hours when all of them are awake**, seven in the morning to eleven at night by
+  each one's own clock, and leaves out the periods that have none (`awakeHours` in `src/engine/call.ts`;
+  when they never are, the hours when the most of them are). The room works them out once, as the
+  gathering is made, and keeps them (`hours`): every phone asks about the same ones. A period's minutes
+  are then those wherever they count: the best stretch, a start time, the calendar.
+- **Everyone reads it on their own clock.** The grid has the reader's days across and hours down
+  (`lay.ts`): Saturday evening here is under Sunday, beside "9–14", for someone in China. Where the
+  clocks change there, a new band starts with the new hours. Everything a screen says about a time goes
+  through `reader.ts`. What is kept and sent is Vancouver's time as ever, so an answer is the same slot
+  for everyone.
+- Whose clock is the phone's own (`readerZone`). It is said under the question, "都是中国时间", and a tap
+  there reads the page by another place's (`Clock.tsx`), on this phone only.
+- **What is passed on has the time in every place**: the words, the link's title, the result picture. The
+  ticket lists them under its date. In place of where to eat it has the way back to the world clock at
+  that moment.
+- Saying it in words, another gathering's answers, the early hours and the weather are about Vancouver,
+  so a call doesn't offer them. And nobody paid for it: when its time comes, its ticket has no bill.
+
+`zone.ts` turns a moment into a place's day and minutes with the phone's own tables, except where those
+can be old (Vancouver, and Alberta and Manitoba, which stopped changing their clocks too). `cities.ts` is
+a copy of the clock's list, as `track.ts` is of the site's counter: this app is built on its own. A test
+holds the two together, and `when.yml` runs it when the site's list changes.
 
 ## Run it
 

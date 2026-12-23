@@ -2,13 +2,13 @@
 // src/client/share: one picture for each kind of gathering (the table with its dish, between the two
 // halves of the question), 1200 × 630, and icon.svg as apple-touch-icon.png and icon-48.png. The build copies them as they are;
 // the server picks one by the gathering's name. Run it by hand after changing the table's art:
-//   npx tsx scripts/og.mjs
+//   npx tsx scripts/og.mjs            (or only some of them: npx tsx scripts/og.mjs call)
 // It needs a Chromium for Playwright and a Chinese font on the computer.
 import { chromium } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { faceArt, svgFile, tableArt } from "../src/client/art/scene.ts";
 import { seatPlan, VIEW } from "../src/client/seats.ts";
-import { ACTIVITIES } from "../src/engine/activity.ts";
+import { ACTIVITIES, CALL_ACTIVITIES } from "../src/engine/activity.ts";
 
 const [W, H] = [1200, 630];
 const CREAM = "#fffaf1";
@@ -37,10 +37,16 @@ body{width:${W}px;height:${H}px;overflow:hidden;background:${CREAM};color:#0e0c2
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const tab = await browser.newPage({ viewport: { width: W, height: H } });
-for (const { id } of ACTIVITIES.map((a) => (typeof a === "string" ? { id: a } : a))) {
+const some = process.argv.slice(2);
+for (const id of new Set([...ACTIVITIES, ...CALL_ACTIVITIES])) {
+  if (some.length > 0 && !some.includes(id)) continue;
   await tab.setContent(page(id));
   await tab.evaluate(() => document.fonts.ready);
   await tab.screenshot({ path: `src/client/share/${id}.jpg`, type: "jpeg", quality: 86 });
+}
+if (some.length > 0) {
+  await browser.close();
+  process.exit();
 }
 const icon = await readFile("src/client/share/icon.svg", "utf8");
 const at = (side, margin) => icon.replace("<svg", `<svg width="${side}" height="${side}" style="display:block;margin:${margin}px"`);

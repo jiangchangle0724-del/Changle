@@ -36,14 +36,15 @@ const post = async (request: APIRequestContext, path: string, key: string, data:
 /**
  * A gathering, with people in it. `people`: who has answered, by name; the one named `host` runs it
  * and answers from the same phone. Nobody has to be: a gathering always has its host's key.
+ * `places`: a call between these cities, as the world clock hands them over.
  */
 export async function plan(
   request: APIRequestContext,
   title: string,
-  { days = ahead(7), grain = "periods", people = {}, host = null, invited }: { days?: Day[]; grain?: Grain; people?: Record<string, Answers>; host?: string | null; invited?: string[] } = {},
+  { days = ahead(7), grain = "periods", people = {}, host = null, invited, places }: { days?: Day[]; grain?: Grain; people?: Record<string, Answers>; host?: string | null; invited?: string[]; places?: string[] } = {},
 ): Promise<Plan> {
   const mine = newKey();
-  const made = await post(request, "/events", mine, { title, days, grain });
+  const made = await post(request, "/events", mine, { title, days, grain, places });
   const keys: Record<string, string> = {};
   for (const [name, answers] of Object.entries(people)) {
     keys[name] = name === host ? mine : newKey();
