@@ -60,7 +60,7 @@ jobs:
     # A line "ios-mac: xcode-27" in the pull request's text asks for the other kind of Mac: the newest iPhone (iOS 27),
     # and a queue of its own. (2026-12-22: half of the jobs for macos-latest waited an hour and were given up, that one
     # came within two minutes, twice out of three. It is slower: twenty minutes for five scenes.)
-    runs-on: ${{ contains(github.event.pull_request.body, 'ios-mac: xcode-27') && 'xcode-27' || 'macos-latest' }}
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: xcode-27') && 'xcode-27' || 'macos-latest' }}"
     timeout-minutes: 45
     defaults:
       run:
