@@ -346,8 +346,8 @@ to 开席, the site's home page.
 ### Splitting the bill (算账)
 
 From when the time that was set begins (`slotBegins`: its start, or its period's; a whole day from midnight on), the
-ticket's main button is 算账, and the page redraws itself at that moment. The date takes two lines from then on, so
-that the bill has the room. Two weeks after it, the next time comes first and 算账 second.
+ticket's main button is 算账, and the page redraws itself at that moment. The date takes two lines from then on, and
+the dish is smaller on a small phone, so that the slip and the main button are both on the first screen (390 × 664 and 375 × 553). Two weeks after it, the next time comes first and 算账 second.
 
 1. The ticket hands everyone it counts over to 两清 (changle.ca/split): their names, their ids here, the gathering's
    name and its day, in the tab's own `sessionStorage` and never in a link (`site/src/split/table.ts`, which both tools

@@ -253,9 +253,10 @@ export function Ticket({
           <button type="button" class="ticket-who" onClick={onPeople}>
             <Faces people={coming} tones={view.tones} most={6} mine={g.me?.id} freshOf={freshOf} />
             <span>
-              {glued(reason(tally, view.people, lang))}
+              {/* (from when it has begun, who had been free is over: a tap on them still says) */}
+              {begun ? t("billPeople", { n: coming.length }) : glued(reason(tally, view.people, lang))}
               {/* who was asked and hasn't said: "everyone" above is everyone who has */}
-              {!past && view.left > 0 && <small>{view.waiting.length > 3 || view.waiting.length === 0 ? t("notSaidMany", { n: view.left }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
+              {!begun && view.left > 0 && <small>{view.waiting.length > 3 || view.waiting.length === 0 ? t("notSaidMany", { n: view.left }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
             </span>
           </button>
         </div>

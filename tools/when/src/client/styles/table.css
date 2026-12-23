@@ -469,6 +469,43 @@ html[data-set] body {
   align-items: baseline;
   gap: var(--space-2);
 }
+.set-page[data-begun] .ticket-card .ticket-who {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 60px;
+  padding-block: var(--space-2);
+  text-align: end;
+}
+.set-page[data-begun] .set-acts {
+  margin-top: var(--space-4);
+}
+/* on a small phone the dish gives up some of its size too: the slip and the main button are on the first screen */
+:root[data-room="tight"] .set-page[data-begun] .ticket {
+  margin-top: 36px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-plate {
+  top: -34px;
+  width: 84px;
+  height: 84px;
+  margin-left: -42px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-card {
+  padding-top: 54px;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-date {
+  margin: var(--space-2) 0 0;
+}
+:root[data-room="tight"] .set-page[data-begun] .ticket-who {
+  margin-top: var(--space-3);
+}
+:root[data-room="tight"] .slip-paper {
+  padding-block: calc(var(--space-2) + var(--space-3)) var(--space-3);
+}
+:root[data-room="tight"] .slip-mine {
+  min-height: calc(var(--text-lg) * 1.4 + var(--space-2));
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+}
 .ticket-hours {
   white-space: nowrap;
 }
@@ -595,25 +632,34 @@ html[data-set] body {
   gap: var(--space-1) var(--space-2);
 }
 
-/* 算账: a slip printed out from under the ticket, torn off along a row of teeth */
+/* 算账: a slip printed out from under the ticket, and torn off along a row of teeth */
 .slip {
+  --tooth: 7px;
   z-index: -1;
   width: min(88%, 370px);
   margin: calc(var(--space-2) * -1) auto 0;
+  padding-bottom: var(--tooth);
   filter: drop-shadow(0 4px 5px color-mix(in oklab, var(--shade) 34%, transparent));
 }
 .slip-paper {
-  --tooth: 7px;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: calc(var(--space-2) + var(--space-4)) var(--space-4) calc(var(--space-4) + var(--tooth));
+  padding: calc(var(--space-2) + var(--space-4)) var(--space-4) var(--space-4);
   background: var(--color-surface);
-  -webkit-mask: conic-gradient(from -45deg at bottom, transparent, var(--night) 1deg 89deg, transparent 90deg) 50% / calc(var(--tooth) * 2) 100%;
-  mask: conic-gradient(from -45deg at bottom, transparent, var(--night) 1deg 89deg, transparent 90deg) 50% / calc(var(--tooth) * 2) 100%;
   text-align: start;
+}
+/* (drawn on, each a whole number of pixels: cut out of the paper, whose height is any fraction, there was a hair of it left under them) */
+.slip-paper::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  right: 0;
+  left: 0;
+  height: calc(var(--tooth) + 2px);
+  background: conic-gradient(from -45deg at bottom, transparent, var(--color-surface) 1deg 89deg, transparent 90deg) 50% 0 / calc(var(--tooth) * 2) calc(var(--tooth) + 1px) repeat-x;
 }
 .slip-paper small {
   color: var(--color-text-2);
@@ -678,7 +724,7 @@ html[data-set] body {
 .slip-seal {
   position: absolute;
   right: var(--space-4);
-  bottom: calc(var(--space-3) + var(--tooth));
+  bottom: var(--space-3);
   padding: 1px var(--space-3);
   border: 3px solid currentColor;
   border-radius: var(--r-small);

@@ -248,6 +248,21 @@ test("two weeks on, the next time comes first; the front page says that a bill i
   await expect(kevin.locator(".mine a[data-news]"), "seen now").toHaveCount(0);
 });
 
+// an iPhone in Safari with both of its bars showing; a small one
+for (const viewport of [{ width: 390, height: 664 }, { width: 375, height: 553 }])
+  test(`the slip and what there is to do are on the first screen at ${viewport.width} × ${viewport.height}`, async ({ browser, request }) => {
+    const p = await dinner(request);
+    const now = { ledger: await ledgerOf(request, p) };
+    const seen = async (page: Page) => expect.poll(() => main(page).evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(viewport.height);
+    await seen(await at(browser, p, "小美", time("21:30"), now, { viewport }));
+    await tell(request, p);
+    for (const who of ["小美", "老王"]) {
+      const page = await at(browser, p, who, time("10:00", 1), now, { viewport, reducedMotion: "reduce" });
+      await expect(slip(page)).toContainText("$212.40");
+      await seen(page);
+    }
+  });
+
 for (const locale of ["zh-CN", "en-CA"])
   test(`on a narrow phone everything fits (${locale})`, async ({ browser, request }) => {
     const p = await dinner(request);
