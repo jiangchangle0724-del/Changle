@@ -1,17 +1,13 @@
 /**
- * The big screen's dancer in three.js (dances.ts says what she wears and dances when): one of her
- * outfits' models, skinned to a Mixamo-named skeleton, her hair and skirt on springs of their own
- * (springs.ts), and her dances, each fetched when it's first wanted and kept, played as three.js clips
- * whose time is in beats (a loop `beats` long), set from the speaker's beat every frame.
+ * What the big screen asks of its dancer (`Her`; figure.ts makes her), and her dances: each fetched when it's first wanted
+ * and kept, played as three.js clips whose time is in beats (a loop `beats` long), set from the speaker's beat every frame.
  */
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { danceFile, herFile, readDance, type DanceHead } from "./dances";
-import { makeSprings, type SpringData } from "./springs";
+import { danceFile, readDance, type DanceHead } from "./dances";
+import type { Shape } from "./solid";
 
 /** The files come gzipped (Cloudflare doesn't compress .glb or .bin): unzipped by the browser's own stream (or fflate). */
-async function fetchZipped(url: string): Promise<ArrayBuffer> {
+export async function fetchZipped(url: string): Promise<ArrayBuffer> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} ${res.status}`);
   const raw = new Uint8Array(await res.arrayBuffer());
@@ -75,69 +71,24 @@ export type Her = {
   swing(dt: number): void;
   /** her eyes closed this much (0 open, 1 shut): her lids come down them (a blink) */
   blink(k: number): void;
-  /** her face (0 to 1 each): a smile, her brows up; a few millimetres at most (expressions.py) */
+  /** her face (0 to 1 each): a smile (closed first, then her teeth), her brows up */
   face(smile: number, brows: number): void;
+  /** her eyes on someone (world), as far as eyes turn, her lids with them */
+  look?(world: THREE.Vector3): void;
+  /** her own shape under her clothes, part by part (figure.ts), for her hands to rest on (hands.ts) */
+  shapes?: Shape[];
+  /** her skirt's points where they are now, in the dance's own place (x y z; for the tests) */
+  skirt?: ArrayLike<number> & { slice(): ArrayLike<number> };
+  /** less work a frame (a machine too slow for all of it) */
+  easy?(): void;
   /** her hair and skirt back at rest (she was away a while) */
   still(): void;
   dispose(): void;
 };
 
-export async function loadHer(outfit = "club"): Promise<Her> {
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  const url = herFile(outfit);
-  const gltf = await loader.parseAsync(await fetchZipped(url), url.slice(0, url.lastIndexOf("/") + 1));
-  const root = new THREE.Group();
-  root.add(gltf.scene);
-  let hipsBone: THREE.Object3D | null = null;
-  const bones = new Map<string, THREE.Object3D>();
-  const faces: THREE.SkinnedMesh[] = [];
-  gltf.scene.traverse((x) => {
-    if (x.name === "Hips") hipsBone = x;
-    if ((x as THREE.Bone).isBone) bones.set(x.name, x);
-    const m = x as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh) return;
-    m.frustumCulled = false;
-    if (m.morphTargetDictionary && m.morphTargetInfluences) faces.push(m);
-    const mat = m.material as THREE.MeshStandardMaterial;
-    // her colours are a photo's, its light in them already: the room's light on top, kept soft
-    mat.roughness = 0.6;
-    mat.envMapIntensity = 0.5;
-  });
-  if (!hipsBone) throw new Error("no hips");
-  const hipsRest = (hipsBone as THREE.Object3D).position.clone();
-  const extras = (gltf.scene.userData as { dancer?: { eyes?: number; springs?: SpringData; lid?: [number, number, number] } }).dancer;
-  const springs = makeSprings(extras?.springs, bones);
-  // her blink (Steve on Nov 18: her face looked stiff): her texture's alpha says where her eyes are and
-  // how far down each texel is (scripts/dj-dancer/real/eyes.py); a lid the colour of the skin above
-  // them comes down that far, a darker line at its edge (her lashes). The texture stays opaque
-  const blinkU = { value: 0 };
-  const lidU = { value: new THREE.Color().setRGB(...(extras?.lid ?? [0.64, 0.5, 0.47]), THREE.SRGBColorSpace) };
-  gltf.scene.traverse((x) => {
-    const m = x as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh || !extras?.lid) return;
-    const mat = m.material as THREE.MeshStandardMaterial;
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uBlink = blinkU;
-      sh.uniforms.uLid = lidU;
-      sh.fragmentShader = sh.fragmentShader
-        .replace("void main() {", "uniform float uBlink;\nuniform vec3 uLid;\nvoid main() {")
-        .replace(
-          "#include <map_fragment>",
-          `#include <map_fragment>
-#ifdef USE_MAP
-  if ( uBlink > 0.0 && sampledDiffuseColor.a < 0.9 ) {
-    float t = sampledDiffuseColor.a / 0.8;
-    float lid = smoothstep( t - 0.12, t + 0.04, uBlink );
-    float lash = 1.0 - 0.3 * smoothstep( 0.15, 0.0, abs( t - uBlink ) ) * step( 0.05, uBlink );
-    diffuseColor.rgb = mix( diffuseColor.rgb, uLid * lash, lid );
-  }
-#endif`,
-        );
-    };
-    mat.customProgramCacheKey = () => "dancer-blink";
-  });
-  const mixer = new THREE.AnimationMixer(gltf.scene);
+/** Her dances on a skeleton: each fetched when it's first wanted and kept, posed by its beat. */
+export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d: ReturnType<typeof readDance>) => void): Pick<Her, "learn" | "knows" | "pose" | "facing" | "beats"> & { stop(): void } {
+  const mixer = new THREE.AnimationMixer(on);
   const actions = new Map<string, THREE.AnimationAction>();
   const learning = new Map<string, Promise<void>>();
 
@@ -149,7 +100,9 @@ export async function loadHer(outfit = "club"): Promise<Her> {
     if (!p && at !== undefined && performance.now() - at < 30_000) return Promise.reject(new Error(`${id} not here`));
     if (!p) {
       p = (async () => {
-        const clip = danceClip(readDance(await fetchZipped(danceFile(id))), hipsRest);
+        const dance = readDance(await fetchZipped(danceFile(id)));
+        fit?.(dance);
+        const clip = danceClip(dance, hipsRest);
         const a = mixer.clipAction(clip);
         a.play();
         a.setEffectiveWeight(0);
@@ -202,42 +155,12 @@ export async function loadHer(outfit = "club"): Promise<Her> {
     } else a.setEffectiveWeight(1);
     mixer.update(0);
   };
-
-  const dispose = () => {
-    mixer.stopAllAction();
-    root.traverse((x) => {
-      const m = x as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.geometry.dispose();
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const mt of mats) {
-        for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).dispose();
-        mt.dispose();
-      }
-    });
-  };
-
   return {
-    root,
-    outfit,
-    eyes: extras?.eyes ?? 1.6,
     learn,
     knows: (id) => actions.has(id),
     pose,
-    swing: (dt) => springs?.update(root, dt),
     facing,
     beats: (dance) => actions.get(dance)?.getClip().duration ?? null,
-    face: (smile, brows) => {
-      for (const m of faces) {
-        const d = m.morphTargetDictionary!, w = m.morphTargetInfluences!;
-        if (d.smile !== undefined) w[d.smile] = smile;
-        if (d.brows !== undefined) w[d.brows] = brows;
-      }
-    },
-    blink: (k) => {
-      blinkU.value = k;
-    },
-    still: () => springs?.reset(),
-    dispose,
+    stop: () => void mixer.stopAllAction(),
   };
 }

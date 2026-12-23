@@ -354,7 +354,8 @@ def t_superlatives_single(browser):
     sup_btn(pg, "全场干杯").click()
     ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and "全场" in pg.locator(".stamp-layer").inner_text(), "one phone: the toast is for everyone")
     clear_stamps([pg])
-    sup_btn(pg, "再来五个奖").click()
+    sup_btn(pg, "再来几个奖").click()
+    pg.locator(".ui-sheet").get_by_role("button", name="再来 5 个奖").click()
     ok(until(lambda: "第 6 / 10" in pg.locator(".ui-game-header").inner_text() and pg.locator(".aw-tags").count() == 1, 4000), "one phone: five more awards")
     errors([pg])
     pg.context.close()
@@ -596,6 +597,187 @@ def t_superlatives_voice(browser):
         g.context.close()
 
 
+def sup_packs(pg):
+    """The packs the title on this sign belongs to (data/superlatives.ts, asked in the page)."""
+    return pg.evaluate("""async (title) => { const d = await import('/src/data/superlatives.ts'); return d.TITLES.flatMap((t, i) => (t.zh.replace(/\\s+/g, '') === title ? [d.TITLE_PACK[i]] : [])); }""", sup_title(pg))
+
+
+def sup_only(pg, packs):
+    """In the open sheet: these packs and no others."""
+    chips = pg.locator(".ui-sheet[open] .picker .chip")
+    for want in (True, False):
+        for i in range(chips.count()):
+            c = chips.nth(i)
+            if any(p in c.inner_text() for p in packs) == want and (c.get_attribute("aria-pressed") == "true") != want:
+                c.click()
+    pg.wait_for_timeout(150)
+
+
+def sup_done(pg, label="好了"):
+    pg.locator(".ui-sheet[open]").get_by_role("button", name=label, exact=True).click()
+    until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 0, 3000)
+
+
+def t_superlatives_switch(browser):
+    """Other packs, or another way to play, in the middle of the night and at its end (Steve: 没有办法在中途或者结束后换题型)."""
+    pg = phone(browser, "solo-switch", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(1200)
+    before = sup_title(pg)
+    pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    ok(until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000) and "马上生效" in pg.locator(".ui-sheet[open]").inner_text(), "switch: a chip under the sign, and it says it takes over at once")
+    pg.wait_for_timeout(500)
+    shot(pg, "sup-switch")
+    sup_only(pg, ["辣一点"])
+    ok(sup_title(pg) == before, "switch: nothing changes behind the sheet while it is picked")
+    sup_done(pg)
+    ok(until(lambda: sup_title(pg) != before, 3000) and sup_packs(pg) == ["spicy"], f"switch: the sign brings down one of the pack just picked ({sup_title(pg)})")
+    ok("第 1 / 5" in pg.locator(".ui-game-header").inner_text(), "switch: ...for the same award")
+
+    def award(who):
+        sup_btn(pg, "三、二、一，指！").click()
+        until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000)
+        pg.locator(".aw-star", has_text=who).click()
+        pg.wait_for_selector(".aw-winner")
+        pg.wait_for_timeout(700)
+
+    def behind_dots():
+        pg.locator(".ui-game-menu-trigger").click()
+        pg.wait_for_timeout(250)
+        pg.locator(".ui-game-menu button", has_text="题库和玩法").click()
+        until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000)
+        pg.wait_for_timeout(500)
+
+    # with a winner on the stage: from the next award
+    award("Mia")
+    behind_dots()
+    ok("从下一个奖" in pg.locator(".ui-sheet[open]").inner_text(), "switch: behind the dots too, for the next award")
+    sup_only(pg, ["职场"])
+    sup_done(pg)
+    ok(pg.locator(".aw-win-name").inner_text() == "Mia", "switch: the winner stays on the stage")
+    pg.locator(".game-foot .btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: "第 2 / 5" in pg.locator(".ui-game-header").inner_text() and pg.locator(".aw-tags").count() == 1, 4000) and until(lambda: sup_packs(pg) == ["work"], 3000), f"switch: the next award is from the new pack ({sup_title(pg)})")
+    # another way to play, picked with nobody pointed at yet: the curtain goes across and opens on it, same award
+    pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    pg.wait_for_timeout(700)
+    pg.locator(".ui-sheet[open] .seg button", has_text="悄悄投").click()
+    sup_done(pg)
+    ok(until(lambda: pg.locator(".aw-pass").count() == 1 and "4 个奖" in pg.locator(".aw-pass").inner_text(), 4000) and "第 2 / 5" in pg.locator(".ui-game-header").inner_text(), "switch: the phone goes round for the four that are left")
+    # (nobody has voted: the set can still become another)
+    pg.locator(".game-foot .btn-primary").click()
+    pg.wait_for_selector(".aw-steps")
+    pg.wait_for_timeout(900)
+    pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    pg.wait_for_timeout(700)
+    sup_only(pg, ["温村"])
+    sup_done(pg)
+    ok(until(lambda: sup_packs(pg) == ["vancouver"], 3000), f"switch: the set is dealt again from the new pack ({sup_title(pg)})")
+    seen = set()
+    for i in range(4):
+        if i:
+            pg.locator(".game-foot .btn-primary").click()
+            pg.wait_for_selector(".aw-steps")
+        for k in range(4):
+            until(lambda: pg.locator(".aw-steps > li.is-lit").count() == k and pg.locator(".aw-star[aria-pressed=true]").count() == 0)
+            if i == 0:
+                pg.wait_for_timeout(500)
+                seen.add((sup_title(pg), *sup_packs(pg)))
+            pg.locator(".aw-star:not([disabled])").first.click()
+            pg.wait_for_timeout(60)
+            if i == 0 and k == 0:
+                ok(pg.locator(".aw-tags").count() == 1, "switch: (still the first voter)")
+        pg.wait_for_timeout(420)
+        pg.locator(".game-foot .btn-primary").click()
+        pg.wait_for_timeout(500)
+    ok(len(seen) == 4 and {s[1] for s in seen} == {"vancouver"}, f"switch: all four of them {sorted(s[0] for s in seen)}")
+    # voted on: whatever is picked now waits until the set is through
+    behind_dots()
+    ok("颁完再换" in pg.locator(".ui-sheet[open]").inner_text(), "switch: a set that has been voted on is given first")
+    pg.locator(".ui-sheet[open] .seg button", has_text="偷偷问").click()
+    sup_done(pg)
+    ok(until(lambda: "投票结束" in pg.locator(".aw-pass").inner_text(), 2000), "switch: ...and nothing on the stage has moved")
+    sup_btn(pg, "拉开大幕").click()
+    for r in range(4):
+        pg.wait_for_selector(".aw-env")
+        pg.wait_for_timeout(700)
+        sup_btn(pg, "拆开").click()
+        pg.wait_for_selector(".aw-winner", timeout=12000)
+        pg.wait_for_timeout(700)
+        pg.locator(".game-foot .btn-primary").click()
+        clear_stamps([pg])
+    ok(until(lambda: pg.locator(".aw-finale").count() == 1, 6000), "switch: the photograph after five, all four envelopes opened")
+    pg.wait_for_timeout(1500)
+    sup_btn(pg, "全场干杯").click()
+    clear_stamps([pg])
+    # at the end: how many more, of what, and played how
+    sup_btn(pg, "再来几个奖").click()
+    until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000)
+    pg.wait_for_timeout(500)
+    ok(pg.locator(".ui-sheet[open] .seg button[aria-pressed=true]", has_text="偷偷问").count() == 1, "switch: what was picked on the way is picked here")
+    pg.locator(".ui-sheet[open] .seg button", has_text="8").click()
+    sup_only(pg, ["饭桌", "过年全家"])
+    shot(pg, "sup-more")
+    sup_done(pg, "再来 8 个奖")
+    ok(until(lambda: "第 6 / 13" in pg.locator(".ui-game-header").inner_text() and "只给你一个人看" in pg.locator(".aw-pass").inner_text(), 5000), "switch: eight more, one of them reading alone")
+    pg.locator(".game-foot .btn-primary").click()
+    pg.wait_for_selector(".aw-tags")
+    ok(until(lambda: sup_packs(pg) and sup_packs(pg)[0] in ("table", "family"), 3000), f"switch: from the packs picked for them ({sup_title(pg)})")
+    # put away and picked up again, it is still that
+    pg.reload(wait_until="networkidle")
+    back = pg.get_by_role("button", name="继续这局")
+    ok(until(lambda: back.count() == 1, 5000), "switch: a reload offers to go on")
+    back.click()
+    ok(until(lambda: "第 6 / 13" in pg.locator(".ui-game-header").inner_text(), 4000), "switch: at the same award")
+    errors([pg])
+    pg.context.close()
+
+    # at a table: the host's phone, and nobody else's
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_game(host, everyone, "superlatives")
+    host.wait_for_timeout(400)
+    host.get_by_role("button", name="开始颁奖").click()
+    ok(all(until(lambda g=g: (view(g) or {}).get("phase") == "vote") for g in everyone), "switch, a table: the first ballot")
+    host.wait_for_timeout(1200)
+    ok(guests[0].locator(".aw-tags").count() == 0 and host.locator(".aw-tags").get_by_role("button", name="换题库").count() == 1, "switch, a table: the host's phone has the chip")
+    host.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    host.wait_for_timeout(700)
+    sup_only(host, ["辣一点"])
+    sup_done(host)
+    ok(until(lambda: view(guests[0])["packs"] == ["spicy"], 3000) and until(lambda: sup_packs(guests[0]) == ["spicy"], 3000), f"switch, a table: a new title on every phone ({sup_title(guests[0])})")
+    # somebody has voted: from the next award (a ballot that has only just come up takes no tap)
+    guests[0].wait_for_timeout(600)
+    guests[0].locator(".aw-star", has_text="Jay").click()
+    ok(until(lambda: len(view(host)["voted"]) == 1), "switch, a table: a vote")
+    kept = sup_title(host)
+    host.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    host.wait_for_timeout(700)
+    ok("从下一个奖" in host.locator(".ui-sheet[open]").inner_text(), "switch, a table: with a vote in, from the next award")
+    host.locator(".ui-sheet[open] .seg button", has_text="偷偷问").click()
+    sup_done(host)
+    host.wait_for_timeout(500)
+    ok(sup_title(host) == kept and view(host)["phase"] == "vote", "switch, a table: this one stays")
+    host.locator(".aw-star", has_text="Jay").click()
+    guests[1].locator(".aw-star", has_text="Mia").click()
+    ok(until(lambda: view(host)["phase"] == "open"), "switch, a table: the envelope")
+    sup_btn(by_pid(everyone, view(host)["opener"]), "拆开").click()
+    ok(until(lambda: view(host)["phase"] == "reveal", 6000), "switch, a table: the winner")
+    host.wait_for_timeout(600)
+    host.locator(".game-foot .btn-primary").click()
+    clear_stamps(everyone)
+    ok(until(lambda: host.locator(".aw-step-back").count() == 1, 4000), "switch, a table: between two awards the host has it beside the button")
+    host.locator(".game-foot .btn-primary").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "ask" and view(g)["round"] == 2, 4000) for g in everyone), "switch, a table: the next one is read by one of them alone")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""
     eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
@@ -733,9 +915,10 @@ def t_superlatives_online(browser):
     sup_btn(host, "全场干杯").click()
     ok(until(lambda: all(g.locator(".stamp-layer").count() for g in everyone), 4000), "the whole table's toast on every phone")
     clear_stamps(everyone)
-    more = sup_btn(host, "再来五个奖")
+    more = sup_btn(host, "再来几个奖")
     ok(until(lambda: more.count() == 1 and more.is_enabled(), 5000), "then the host can go on")
     more.click()
+    sup_done(host, "再来 5 个奖")
     ok(until(lambda: view(host)["phase"] == "vote" and view(host)["round"] == 6 and view(host)["total"] == 10, 4000), "five more awards")
     errors(everyone)
     for g in [host] + guests:
@@ -3529,7 +3712,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],

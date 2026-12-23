@@ -711,7 +711,10 @@ style carrying on; anyone skips it from their phone (`next`); 12 minutes of it a
 `song`, which a pause stops). Then the DJ has its turn (Steve: "歌和 DJ 轮流"): the next song on the 歌单, up
 next already, waits at least a minute (`DECK.songGapMs`) before the DJ drops into it by itself; the
 table can build up and drop sooner. A big screen opened again mid-song picks the song up where the
-room is. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
+room is. `song.at` follows the video (Dec 22): an ad before it or in it, or a slow start, holds the
+video back, and the speaker says when the song really started (`place`, once they're 0.6 s apart), so
+the phones' bar, what comes next and the floor's beat are right; a jump (`seek`) sends the video to
+the place itself. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
 sight), over the whole TV while `full` is on (anyone's switch on their phone: `full`). On an iPhone
 or iPad as the speaker (`device.ts`; Steve on Nov 14, the shared phone reloaded as the video went over
 the TV or the next song came on) the player stays 640 by 360 inside and is drawn to its corner or the
@@ -817,13 +820,17 @@ its switch to them gone from the phone). Under the song box on every phone, 从�
 (`phone/SendSongs.tsx`): songs on the phone sent to the TV, each going on the sender's 歌单 the
 moment the TV has it, played whole when its turn comes (below). A file goes in pieces over the
 phone's own line to the table, as binary messages (`shared/dj/songwire.ts`: "SONG", the header's
-length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 30 MB a file at most):
-the rooms server takes them from anyone seated at a DJ booth, 60 MB a minute a phone at most,
+length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 200 MB a file at most
+since Dec 22):
+the rooms server takes them from anyone seated at a DJ booth, 300 MB a minute a phone at most,
 checks each (its length right for where it falls in the file), marks it as theirs (`by`, never the
 phone's word) and passes it straight on to the big screens; it keeps nothing. The TV puts the file
-back together (six at a time at most; one that goes quiet for a minute is given up on), keeps it in
-memory (400 MB of phone songs at most), listens to it like one chosen on its own computer, and keeps
-whose it is (`LocalSong.by`); then it tells the room how it went (`song` `{ by, id, code, local? }`,
+back together (six at a time at most; one that goes quiet for a minute is given up on), says back every
+few pieces how far it's got (`encodeGot`: the phone stays at most 16 pieces ahead), keeps it (2 GB a night;
+and since Dec 22 in the TV's browser for a week, `local/shelf.ts`: 3 GB, 200 files, so a page opened again
+still has them), listens to it like one chosen on its own computer, and keeps whose it is (`LocalSong.by`).
+A video (since Dec 22; 5 s to 30 minutes) plays with its picture in the middle (`PhoneVideo.tsx`; its own
+sound, or where the browser wants a tap first, muted with its sound from `PhoneSong`): `deck.song.video`; then it tells the room how it went (`song` `{ by, id, code, local? }`,
 `SONG_SENT`: added, not a sound file, too short, too long, can't be played, no room, already
 there) and the room tells that phone (an `fx` event `song`, `data: [code, the file's number]`). The
 phone sends one file at a time, a megabyte waiting on its line at most and under the table's

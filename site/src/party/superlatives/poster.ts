@@ -311,9 +311,9 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     cast.forEach((s, i) => {
       const { x, floor } = spot[i];
       paint(i, x, floor, d);
-      // what they won, standing at their feet, under the smile; more than four are said as a number
+      // what they won, standing at their feet, under the smile; more than four are one of them and a number
       const cups = p.awards[s.id]?.length ?? 0;
-      const row4 = Math.min(cups, 4);
+      const row4 = cups > 4 ? 1 : cups;
       const cup = d * (row4 > 3 ? 0.58 : 0.64);
       const apart = cup * 0.64;
       // (an eighth of the picture under the cup is empty)
@@ -325,15 +325,16 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
       pill(x - nw / 2, y, nw, nameH);
       words(name, x, y + nameH / 2 + 1, ink);
       if (cups > row4) {
-        // (across the middle of them)
+        // (at its shoulder)
         ctx.font = `800 ${Math.round(30 * small)}px ${display}`;
         const mark = `×${cups}`;
         const mw = ctx.measureText(mark).width + 26 * small;
         const mh = 42 * small;
-        const my = floor + d * 0.32 - cup * 0.42;
+        const mx = x + d * 0.2 + mw / 2;
+        const my = floor + d * 0.32 - cup * 0.62;
         ctx.fillStyle = gold;
-        pill(x - mw / 2, my - mh / 2, mw, mh);
-        words(mark, x, my + 1, ink);
+        pill(mx - mw / 2, my - mh / 2, mw, mh);
+        words(mark, mx, my + 1, ink);
       }
       y += nameH + 10 + titlePx / 2;
       const last = p.titles[s.id];

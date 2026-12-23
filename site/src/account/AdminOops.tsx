@@ -31,6 +31,8 @@ function placeOf(w: string, lang: Lang): { name: string; game?: GameId } {
   const at = a === "t" ? (zh ? "联机桌" : "online table") : a === "tv" ? (zh ? "大屏" : "big screen") : "";
   if (game) return { game: game.id, name: at ? `${game.name[lang]} · ${at}` : game.name[lang] };
   if (at) return { name: at };
+  // (见山 is on an address of its own, and tells through its own server: worker/tool.ts)
+  if (a === "jian") return { name: titleOf({ kind: "jian" }, lang).split(" · ")[0] };
   return { name: w === "home" ? (zh ? "首页" : "Home") : titleOf(parse(`/${w}`, ""), lang).split(" · ")[0] };
 }
 const most = (names: Record<string, number>) => Object.entries(names).sort((x, y) => y[1] - x[1]);

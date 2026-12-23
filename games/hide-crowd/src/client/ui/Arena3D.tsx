@@ -61,6 +61,8 @@ interface Props {
   receivedAt: number;
   /** this phone's round trip to the room (ms): its own body is drawn that much further on (predict.ts) */
   lead?: number;
+  /** up to when the latest frame had heard this phone's stick, on this device's clock (clock.ts; missing: receivedAt) */
+  heardAt?: number;
   /** a frame between two of the room's steps (GameView.off) */
   off?: number;
   /** the line to the room, for the ?fps=1 numbers */
@@ -823,6 +825,7 @@ export function Arena3D(props: Props) {
   const drift = useRef(props.drift);
   const receivedAt = useRef(props.receivedAt);
   const lead = useRef(props.lead ?? 0);
+  const heardAt = useRef(props.heardAt ?? props.receivedAt);
   const net = useRef(props.net);
   const off = useRef(props.off ?? 0);
   const punchAt = useRef(props.punchAt ?? 0);
@@ -865,6 +868,7 @@ export function Arena3D(props: Props) {
   drift.current = props.drift;
   receivedAt.current = props.receivedAt;
   lead.current = props.lead ?? 0;
+  heardAt.current = props.heardAt ?? props.receivedAt;
   net.current = props.net;
   off.current = props.off ?? 0;
   punchAt.current = props.punchAt ?? 0;
@@ -1582,7 +1586,7 @@ export function Arena3D(props: Props) {
         // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over,
         // nor in a replay)
         const mine = !!avatar.me && !replay;
-        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, frameNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown), off.current, mine ? { bodies: snapshot, me: index } : undefined);
+        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, mine ? heardAt.current : receivedAt.current, frameNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown), off.current, mine ? { bodies: snapshot, me: index } : undefined);
         const worldX = on.x;
         const worldY = on.y;
         const velocityX = on.vx;

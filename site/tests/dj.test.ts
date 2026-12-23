@@ -1591,6 +1591,40 @@ await test("tube: an ad first plays out muted, then it's ready; a video YouTube 
   delete FakeYt.conf.bad.ddddddddddd;
 });
 
+await test("tube: an ad before a song holds it back (Dec 22): where the song really is, by its own video, for the room's bar; a phone's jump goes to the place itself", async () => {
+  FakeYt.conf.ads.fffffffffff = 900;
+  const { t } = tvTube();
+  const asked = performance.now();
+  t.play("fffffffffff", Date.now(), asked);
+  ok(t.startedAt("fffffffffff") === null, "not heard yet: not known");
+  ok(await until(() => t.status === "playing", 5000), "the ad over, the song's heard");
+  ok(await until(() => t.startedAt("fffffffffff") !== null, 2000), "and where it is, known");
+  const p = FakeYt.last!;
+  const off = () => (performance.now() - (t.startedAt("fffffffffff") ?? 0)) / 1000 - p.t;
+  ok(t.startedAt("fffffffffff")! - asked > 900 && Math.abs(off()) < 0.1, `later than the room had it, by the ad (${Math.round(t.startedAt("fffffffffff")! - asked)} ms), and as the video has it (${off().toFixed(2)} s off)`);
+  ok(t.startedAt("aaaaaaaaaaa") === null, "another video: not known");
+  const was = p.t;
+  t.goTo("fffffffffff", p.t + 0.4, 0.8);
+  ok(p.t - was < 0.2, "the room hears it from here: the video's there already, left alone");
+  t.goTo("fffffffffff", 60, 0.8);
+  ok(Math.abs(p.t - 60) < 0.1, `dragged to 1:00: at 1:00 (${p.t.toFixed(1)} s), not the ad's length before it`);
+  ok(await until(() => t.startedAt("fffffffffff") !== null && Math.abs(off()) < 0.1, 1500), "and it knows where it is again");
+  t.pause();
+  t.goTo("fffffffffff", 30, 0.8);
+  ok(p.state === 2 && p.t === 30 && t.startedAt("fffffffffff") === null, "paused and dragged: paused there");
+  t.play("fffffffffff", Date.now() - 30_000);
+  ok(await until(() => t.status === "playing", 2000) && Math.abs(p.t - 30) < 0.6, `on again from there (${p.t.toFixed(1)} s)`);
+  t.dispose();
+  FakeYt.conf.ads.fffffffffff = 900;
+  const b = tvTube();
+  b.t.play("fffffffffff", Date.now());
+  await sleep(300);
+  b.t.goTo("fffffffffff", 45, 0.8);
+  ok(await until(() => b.t.status === "playing", 5000) && Math.abs(FakeYt.last!.t - 45) < 0.6, `dragged while the ad's on: it picks up there once it's over (${FakeYt.last!.t.toFixed(1)} s)`);
+  b.t.dispose();
+  delete FakeYt.conf.ads.fffffffffff;
+});
+
 await test("tube: a browser that wants a tap: one tap on it while it waits ready, and it starts by itself; untapped, it asks for a tap instead of starting (the DJ plays on)", async () => {
   gw.__tubeTapFirst = true;
   FakeYt.conf.sound = false;
