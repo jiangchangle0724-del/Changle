@@ -24,7 +24,7 @@ test('and stops looking after eight times', async ({ page }) => {
   await page.route(/\/assets\/index-[\w-]+\.js/, route => route.fulfill({ status: 404, contentType: 'text/html', body: '404' }));
   // (five of them just now)
   await page.addInitScript(() => sessionStorage.getItem('changle:early') ?? sessionStorage.setItem('changle:early', JSON.stringify(Array(5).fill(Date.now()))));
-  await page.goto('/g/wheel-of-fate');
+  await page.goto('/me');
   // (nothing to look at on this page: it says what it's waiting for)
   await expect(page.getByText('网站刚更新')).toBeVisible();
   await expect.poll(() => opened, { timeout: 25_000 }).toBe(4);

@@ -38,12 +38,20 @@ final class Finger: XCTestCase {
 
   // ---------- what it does ----------
 
+  /// Safari has something to say about its own buttons the first time it's used, over the page, and the next touch
+  /// only puts that away: once, the first two go to the top of the page, where they do nothing.
+  static var greeted = false
   func open(_ address: URL, until thing: @autoclosure () -> XCUIElement) throws {
     for _ in 1...2 {
       safari.launch()
       safari.open(address)
       // (and whatever comes in with the page has settled)
-      if thing().waitForExistence(timeout: 90) { sleep(3); return }
+      if thing().waitForExistence(timeout: 90) {
+        sleep(Self.greeted ? 3 : 25)
+        if !Self.greeted { for _ in 1...2 { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap(); sleep(2) } }
+        Self.greeted = true
+        return
+      }
       picture("didn't open")
       safari.terminate()
     }
@@ -117,10 +125,6 @@ final class Finger: XCTestCase {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
     try open(home, until: send)
-    // Safari has something to say about its own buttons the first time it's used, over the page, and the next
-    // touch only puts that away: it goes on words that do nothing
-    sleep(20)
-    for _ in 1...2 { page.staticTexts["约大家做什么？"].firstMatch.tap(); sleep(2) }
     let name = page.textFields.firstMatch
     let first = name.value as? String ?? "–"
     picture("1 the first page")
