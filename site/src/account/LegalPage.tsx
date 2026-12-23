@@ -47,7 +47,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       ],
     ],
     ["留多久，怎么删", ["账号在，资料就在。在「我的」点「删除账号」，马上删掉；用过 MoneyLens 的等 7 天，怕是别人替你点的。", "领过生日会员的，那个邮箱留一个记号到年底，免得一年领两次。从记号看不出邮箱是什么。", "备份最多再留 30 天。"]],
-    ["小工具自己的说明", ["随便：changle.ca/eat/privacy。温村好物：changle.ca/tuan/privacy。MoneyLens 在它自己的页面上。"]],
+    ["小工具自己的说明", ["随便：changle.ca/eat/privacy。温村好物：changle.ca/tuan/privacy。MoneyLens 在它自己的页面上。", "见山（jian.changle.ca）：题目和八字都在你手机上算，答案和生日不上传。会员点了「让 Claude 写」，才把四道题选的那几项送去写一次，不带生日。"]],
     ["对我们不满意", ["先写信给我们。还是不满意，可以找 BC 省信息和隐私专员（oipc.bc.ca）。"]],
   ],
   en: [
@@ -84,7 +84,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
       ],
     ],
     ["How long, and deleting it", ["As long as you have an account. Delete it on your page and it's gone at once; if you've used MoneyLens, after 7 days, in case someone else pressed it.", "If you took the birthday month, a mark of your mailbox stays till the year is out, so it's once a year. Nobody can read the address from it.", "Backups last up to 30 days more."]],
-    ["The tools' own notes", ["Whatever's Fine: changle.ca/eat/privacy. Van Finds: changle.ca/tuan/privacy. MoneyLens has its own on its pages."]],
+    ["The tools' own notes", ["Whatever's Fine: changle.ca/eat/privacy. Van Finds: changle.ca/tuan/privacy. MoneyLens has its own on its pages.", "Worth the Climb (jian.changle.ca): the questions and the birth chart are worked out on your phone, and neither your answers nor your birthday is sent. When a member presses “Let Claude write”, what they picked in four of the questions goes once to be written up, without the birthday."]],
     ["Not happy with us", ["Write to us first. Still not happy? The Information and Privacy Commissioner for British Columbia is at oipc.bc.ca."]],
   ],
 };

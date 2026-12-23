@@ -1,6 +1,7 @@
 // What a link to a gathering says in a chat before anyone opens it: WeChat reads the page's title,
 // the others the tags the server fills in (src/server/worker.ts). Before the time is set it asks,
-// and says how many have answered once a few have; afterwards it's the answer.
+// and says how many have answered once a few have; afterwards it's the answer, and once somebody has
+// said what it cost (算账), the bill.
 import { activityOf, type Activity } from "./activity";
 import { everyoneIn, leftOf } from "./invited";
 import { whenLabel } from "./minutes";
@@ -18,9 +19,10 @@ export interface LinkCard {
   picture: Activity;
 }
 
-export function linkCard({ title, settled, people = [], invited = [], seats = 0 }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "people" | "invited" | "seats">>, lang: Lang = langOf(title)): LinkCard {
+export function linkCard({ title, settled, ledger = null, people = [], invited = [], seats = 0 }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "ledger" | "people" | "invited" | "seats">>, lang: Lang = langOf(title)): LinkCard {
   const picture = activityOf(title);
   const zh = lang === "zh";
+  if (settled && ledger) return { title: `${title} · ${zh ? "账单出来了" : "The bill's in"}`, line: zh ? "点开看看你该给谁多少。" : "Open it to see what you owe, and whom.", picture };
   if (settled) {
     const when = whenLabel(settled.day, settled.part, lang, settled.from, settled.to);
     return { title: `${title} · ${when}`, line: zh ? "时间定了。点开加到日历，看看都有谁来。" : "It's set. Open it for your calendar and who's coming.", picture };

@@ -8,7 +8,7 @@ import { titleOf } from "../src/titles";
 
 const titles = {
   nianhui: { zh: "年会和团建游戏", en: "Office party games" },
-  family: { zh: "全家一起玩", en: "Games for the whole family" },
+  family: { zh: "全家一起玩", en: "Family games" },
   drinking: { zh: "酒桌游戏", en: "Drinking games" },
   icebreaker: { zh: "破冰游戏", en: "Icebreakers" },
 };

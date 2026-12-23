@@ -365,13 +365,15 @@ def main():
         nctx, n = phone(plain)
         open_jar(n)
         check(n.locator(".jar.is-plain").count() == 1, "without WebGL there's a picture of the jar")
-        seen = set()
+        came = []
         for _ in range(16):
             n.locator(".wish-go .pick-side").first.tap()
             n.wait_for_timeout(120)
-            seen.add(where(n))
+            came.append(where(n))
         n.wait_for_timeout(900)
-        check(n.locator(".slip-flat .slip-face").is_visible() and len(seen) > 4, f"and the wishes still come out of it, one after another ({len(seen)} different in 16)")
+        # (none twice until everything in the jar has been out)
+        again = next((k for k, at in enumerate(came) if at in came[:k]), 16)
+        check(n.locator(".slip-flat .slip-face").is_visible() and again == len(set(came)) > 4, f"and the wishes still come out of it, one after another, none twice before all have been out ({len(set(came))} different in 16)")
         shot(n, "plain-zh")
         plain.close()
 

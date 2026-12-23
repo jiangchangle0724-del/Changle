@@ -7,7 +7,11 @@ import { money } from "../src/split/format";
 import { guessed } from "../src/split/kinds";
 import { localCurrency, looksOff, monthlyDue, monthOn, preview, renewed, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
 import { CURRENCY_PLACES, MONTHLY_SAYS, say } from "../src/split/words";
-import { CURRENCIES, isCode } from "../src/tools/money";
+import { readFileSync } from "node:fs";
+import { isKnown, TRIP_CURRENCIES, written } from "../src/split/currencies";
+import { currencyName, signOf } from "../src/split/format";
+import { CURRENCY_NAMES } from "../src/split/words";
+import { CURRENCIES } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
 import { NOTES } from "./split/notes";
 
@@ -36,19 +40,30 @@ for (const row of CURRENCY_PLACES) {
     assert.deepEqual(localCurrency(zone), { currency: row.currency, place: row.place }, zone);
   }
 }
-const offered = CURRENCY_PLACES.map((row) => row.currency).filter(isCode);
-assert.deepEqual(new Set(offered), new Set(CURRENCIES.map((c) => c.code)));
+const trips = Object.keys(TRIP_CURRENCIES);
+const offered = CURRENCY_PLACES.map((row) => row.currency);
+assert.deepEqual(new Set(offered), new Set([...CURRENCIES.map((c) => c.code as string), ...trips]), "every place's money can be used, and every money has a place");
+// the money of the places people go: each with a name in both languages, none of the site's own eleven again, a sign (or its code) nobody else's is
+assert.deepEqual(Object.keys(CURRENCY_NAMES), trips);
+assert.deepEqual(trips.filter((c) => !/^[A-Z]{3}$/.test(c) || !CURRENCY_NAMES[c].zh || !CURRENCY_NAMES[c].en || CURRENCIES.some((x) => x.code === c)), []);
+const signs = [...CURRENCIES.map((c) => c.code as string), ...trips].map(signOf);
+assert.equal(new Set(signs).size, signs.length, signs.join(" "));
+assert.deepEqual([isKnown("THB"), isKnown("LKR"), isKnown("toString"), isKnown(undefined), written("VND")?.decimals, currencyName("THB", "zh"), currencyName("CAD", "zh"), currencyName("LKR", "zh")], [true, false, false, false, 0, "泰铢", "加元", "LKR"]);
+// (and a rate comes for each: the rooms server hands out only the ones it is told to keep)
+const kept = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8").match(/const KEEP = (\[[^\]]*\])/)![1];
+assert.deepEqual([...CURRENCIES.map((c) => c.code as string), ...trips].filter((c) => !kept.includes(`"${c}"`)), [], "/api/fx has them all");
 for (const [currency, places] of Object.entries({
   CAD: ["America/Vancouver", "America/Toronto", "America/St_Johns", "America/Whitehorse", "America/Regina", "America/Coral_Harbour"],
   USD: ["America/Los_Angeles", "America/New_York", "America/Indiana/Knox", "America/Anchorage", "Pacific/Honolulu"],
-  MXN: ["America/Mexico_City", "America/Tijuana"],
+  MXN: ["America/Mexico_City", "America/Tijuana", "America/Cancun"],
+  THB: ["Asia/Bangkok"], VND: ["Asia/Ho_Chi_Minh", "Asia/Saigon"], IDR: ["Asia/Jakarta", "Asia/Makassar"], CHF: ["Europe/Zurich"], ISK: ["Atlantic/Reykjavik"], BRL: ["America/Sao_Paulo"],
   EUR: ["Europe/Paris", "Europe/Berlin", "Europe/Dublin", "Atlantic/Canary", "Asia/Nicosia"],
   CNY: ["Asia/Shanghai", "Asia/Urumqi"], HKD: ["Asia/Hong_Kong"], TWD: ["Asia/Taipei"],
   GBP: ["Europe/London"], KRW: ["Asia/Seoul"], SGD: ["Asia/Singapore"], AUD: ["Australia/Perth", "Australia/Sydney"],
 })) {
   for (const zone of places) assert.equal(localCurrency(zone)?.currency, currency, zone);
 }
-for (const zone of ["", "UTC", "America/Sao_Paulo", "Europe/Zurich", "America/Unknown", "toString"]) assert.equal(localCurrency(zone), null);
+for (const zone of ["", "UTC", "America/Argentina/Buenos_Aires", "Asia/Colombo", "America/Unknown", "toString"]) assert.equal(localCurrency(zone), null);
 const tokyo = localCurrency("Asia/Tokyo")!;
 assert.deepEqual(tokyo, { currency: "JPY", place: { zh: "日本", en: "Japan" } });
 assert.equal(say("en", "hereCurrency", { place: tokyo.place.en, currency: tokyo.currency }), "In Japan? Use JPY");

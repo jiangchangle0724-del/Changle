@@ -1,9 +1,11 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/visual',
   fullyParallel: true,
-  workers: 2,
+  // (as many as there are cores: four on GitHub's machines, which every open PR waits for)
+  workers: Math.max(2, availableParallelism()),
   retries: 0,
   timeout: 30_000,
   forbidOnly: !!process.env.CI,

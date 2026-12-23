@@ -29,7 +29,7 @@ import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
-import { STATUES } from "../src/party/freeze/club/statue";
+import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
 import { bestShots, holdAwards } from "../src/party/freeze/shots";
 import { bodiesOf, outlineJudge, torsoIn, type Look } from "../src/party/freeze/camjudge";
 import { makeSteady } from "../src/party/freeze/steady";
@@ -4362,7 +4362,42 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
   for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
-  ok(STATUES.length === POSE_COUNT && POSES.length === POSE_COUNT, "the server, the pictograms and the 团子 count the same poses");
+  ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the statues strike what the wall shows, each its own", () => {
+  const ends = (l: Limb) => l[2];
+  const shape = (pose: number, seed = 0.5, round = 0) => bonesOf(rigOf(pose, seed, round), 1);
+  const joints = (b: ReturnType<typeof shape>) => [...b.arms, ...b.legs].flatMap((l) => [l[1], l[2]]).flatMap((p) => [p[0], p[1] - b.lift]);
+  const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (let i = 0; i < POSE_COUNT; i++) {
+    const name = POSES[i].id;
+    for (const seed of [0, 0.2, 0.5, 0.77, 0.99]) {
+      const b = shape(i, seed);
+      const feet = b.legs.map(ends);
+      ok(Math.abs(Math.min(feet[0][1], feet[1][1]) - 0.075) < 1e-6, `${name}: standing on the floor`);
+      ok([...b.arms, ...b.legs].every((l) => l.every((p) => p[1] > 0.05 && p.every(Number.isFinite))), `${name}: nothing through the floor`);
+      ok(b.lift > 0.15 && b.lift < LEG[0] + LEG[1] + 0.1, `${name}: up on its legs (${b.lift.toFixed(2)})`);
+      // up where the picture has it up, down where it's down, out where it's out
+      const s = POSES[i].shape;
+      for (const [k, l] of [s.la, s.ra].entries()) {
+        const y = -Math.cos((l[0] * Math.PI) / 180) * 18 - Math.cos((l[1] * Math.PI) / 180) * 17;
+        const high = b.arms[k][2][1] - b.arms[k][0][1];
+        if (Math.abs(y) > 12) ok(Math.sign(high) === Math.sign(y) && Math.abs(high) > 0.1, `${name}: ${k ? "right" : "left"} hand ${y > 0 ? "up" : "down"}`);
+      }
+      const bent = POSES[i].shape.rl[0] > 50 && POSES[i].shape.rl[1] < -40;
+      ok(bent === feet[1][1] - feet[0][1] > 0.1, `${name}: ${bent ? "one leg" : "both feet"}`);
+    }
+    ok(apart(joints(shape(i, 0.3)), joints(shape(i, 0.3))) === 0, `${name}: the same on every phone`);
+    for (let k = 0; k < i; k++) ok(apart(joints(shape(i)), joints(shape(k))) > 0.12, `${name} can't be taken for ${POSES[k].id}`);
+  }
+  const free = new Set(Array.from({ length: 12 }, (_, r) => joints(shape(-1, 0.4, r)).map((v) => v.toFixed(2)).join()));
+  ok(free.size >= 6, `no pose asked for: caught some other way each round (${free.size} of 12)`);
+  const crown = bonesOf(crownRig(), 1);
+  ok(crown.arms.every((l) => l[2][1] > 1.2), "the winner's fists in the air");
+  const none = bonesOf(rigOf(2, 0.5), 0);
+  ok(none.lift === 0 && none.body === 1 && [...none.arms, ...none.legs].every((l) => l[2][0] === l[0][0] && l[2][1] === l[0][1]), "folded away: a 团子 with nothing sticking out");
+  ok(seedOf("p0") !== seedOf("p1") && seedOf("p0") === seedOf("p0") && seedOf("x") < 1, "everyone's own number");
 });
 
 test("freeze: only the host sets it up; the round's trick and times reach every phone", () => {
