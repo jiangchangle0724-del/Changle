@@ -163,8 +163,9 @@ function Shell() {
         openSettings={route.kind === "home" && route.open === "settings"}
         onTab={(tab) => go({ kind: "home", tab }, true)}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}
-        // the card's entry becomes the game's: ‹ in the game goes home, as before
-        onPlay={(id) => go({ kind: "game", id }, true)}
+        // a card's entry becomes the game's: ‹ in the game goes home. Started straight from the table there is no card,
+        // and the home page keeps its own entry: without it the phone's back button left the site
+        onPlay={(id) => go({ kind: "game", id }, route.kind !== "home" || !!route.game)}
       />
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;

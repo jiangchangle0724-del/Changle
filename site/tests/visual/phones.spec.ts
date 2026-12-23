@@ -78,6 +78,43 @@ test('counting people needs no names, and seats speak the language on now', asyn
   await expect.poll(() => names(page)).toEqual(['Seat 1', 'Seat 2', 'Seat 3', 'Seat 4', 'Seat 5']);
 });
 
+test("the phone's back button comes back to the games before it leaves the site", async ({ page }) => {
+  await open(page, 'zh', players);
+  const at = () => page.evaluate(() => [location.pathname, scrollY]);
+  const bar = (href: string) => page.locator(`.dock a[href="${href}"]`).click();
+  await page.evaluate(() => window.scrollTo(0, 700));
+  const entries = await page.evaluate(() => history.length);
+  // from one other place, and from the second in a row: one back, and the games are where they were
+  await bar('/tools');
+  await expect(page.locator('#tool-eat')).toBeVisible();
+  await page.goBack();
+  await expect.poll(at).toEqual(['/', 700]);
+  await bar('/tools');
+  await bar('/wish');
+  await expect(page.locator('.wish-go')).toBeVisible();
+  await page.goBack();
+  await expect.poll(at).toEqual(['/', 700]);
+  // the bar's own way back is the same step, so going round and round leaves nothing to undo
+  for (const href of ['/tools', '/', '/wish', '/tools', '/']) await bar(href);
+  await expect.poll(at).toEqual(['/', 700]);
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
+  // (one entry ahead, the last place looked at; none behind but what was there before the site)
+  await page.goBack();
+  await expect.poll(() => page.url()).toBe('about:blank');
+});
+
+test('a game started from the table goes back to the table, not off the site', async ({ page }) => {
+  await page.goto('/');
+  const start = page.locator('.pick-start');
+  await start.click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.locator('.game-body')).toBeVisible();
+  // (the phone's own button, or a swipe from the edge: the home page has to have an entry of its own under the game)
+  await page.goBack();
+  await expect(start).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
 test('whoever stands on the home page is who sits down in the game', async ({ page }) => {
   await open(page, 'zh', []);
   const hats = await page.locator('.crew-one img[src*="/hat-"]').evaluateAll((all) => all.map((i) => /hat-(\w+)/.exec((i as HTMLImageElement).src)![1]));
