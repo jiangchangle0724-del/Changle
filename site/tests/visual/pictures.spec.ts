@@ -46,7 +46,7 @@ test('on a phone without a share sheet it comes on the sheet too, with a button 
   await expect(page.locator('.picture-out img')).toBeVisible();
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: '保存图片' }).click();
-  expect((await saved).suggestedFilename()).toMatch(/^changle-rogue-thirteen-.*\.jpg$/);
+  expect((await saved).suggestedFilename()).toMatch(/^changle-truth-or-dare-.*\.jpg$/);
 });
 
 test('a picture that did not come leaves its place empty, and comes later', async ({ page }) => {

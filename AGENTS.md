@@ -124,6 +124,8 @@ poster, venue, friend). Never send a name, an id, an email or anything else abou
 * The master account can long-press any words on changle.ca and change them for everyone
   (`src/shared/copy.ts`; the back office's 改字 lists them). The code keeps the original words, so
   live text can differ from it: never read text back from the page to decide anything.
+* The way back to the front page is 大厅 (`site/src/ui/HallButton.tsx`; an app of its own has the same one) at the
+  top left of every game and tool. An arrow is one step back inside something. A table's own lobby is 桌上.
 * A sheet closes on the phone's back button (`useBackCloses`); a page keeps its address.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.
