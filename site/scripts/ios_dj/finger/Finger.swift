@@ -67,7 +67,11 @@ final class Finger: XCTestCase {
   func night() {
     let name = page.textFields.firstMatch
     guard name.waitForExistence(timeout: 90) else { say("0", "the page", "it never came", false); picture("0 never came"); return }
-    sleep(3)
+    // (the door asks the rooms server who's there first; on a Mac this slow that took over a minute)
+    let door = button("坐下")
+    for _ in 1...60 where !(door.exists && door.isEnabled) { sleep(2) }
+    say("0", "坐下 can be tapped", door.exists ? (door.isEnabled ? "yes" : "still waiting") : "not there", door.exists && door.isEnabled)
+    sleep(2)
     name.tap(); sleep(2); app.typeText("小北"); sleep(1); picture("0 my name")
     app.typeText("\n"); sleep(2)
     if button("坐下").exists { button("坐下").tap() }
@@ -133,8 +137,16 @@ final class Finger: XCTestCase {
       picture("0 no \(what)"); print("FINGER-TREE \(what)\n\(app.debugDescription.prefix(9000))")
       return false
     }
-    let share = ["ShareButton", "共享", "分享", "Share"], more = ["MoreMenuButton", "更多", "More", "PageFormatMenuButton", "页面菜单", "Page Menu"]
-    if !press(share, in: safari, "share") { _ = press(more, in: safari, "more"); _ = press(share, in: safari, "share after more") }
+    // Safari's tips on a new phone lie over its buttons, and the first tap only puts one away: so by turns, until 共享 is pressed
+    let share = safari.buttons.matching(NSPredicate(format: "identifier == 'ShareButton' OR label IN {'共享', '分享', 'Share'}")).firstMatch
+    let more = safari.buttons["MoreMenuButton"].firstMatch
+    var opened = false
+    for _ in 1...8 where !opened {
+      if share.exists && share.isHittable { share.tap(); sleep(4); opened = true; break }
+      if more.exists && more.isHittable { more.tap() } else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+      sleep(3)
+    }
+    picture("0 the share sheet"); say("0", "Safari's share sheet", opened ? "open" : "not reached", opened)
     let add = ["添加到主屏幕", "添加至主屏幕", "Add to Home Screen"]
     var found = press(add, in: safari, "add to the home screen")
     for _ in 1...3 where !found {
