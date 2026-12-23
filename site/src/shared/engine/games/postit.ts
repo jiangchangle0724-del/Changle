@@ -5,7 +5,7 @@ import type { PostitClue, PostitReply, PostitView } from "../../protocol";
 import { clean, range, t, type Api, type GameDef } from "../api";
 
 /**
- * Post-it Note (Who Am I?). Everyone writes the note for the player after them, in their own hand,
+ * Sticky Note (Who Am I?). Everyone writes the note for the player after them, in their own hand,
  * typed, or from the deck. Every phone shows everyone's forehead except your own. On your turn, ask a
  * yes-or-no question (out loud, picked from the cards, or typed), the table answers on their phones,
  * then guess or pass. A guess said out loud is for the table to say right or wrong; a typed one is
@@ -170,7 +170,7 @@ function wrong(s: S, api: Api, pid: string, guess: { text: string; spoken?: bool
   s.guess = { by: pid, ok: false, at: api.now, ...guess };
   api.fx("wrong", pid);
   // (a last chance missed is the glass, not a sip and then the glass)
-  if (!lastChance) api.penalty([pid], "sip", t("额头便利贴：猜错了", "Post-it: wrong guess"), { delay: 900 });
+  if (!lastChance) api.penalty([pid], "sip", t("额头便利贴：猜错了", "Sticky Note: wrong guess"), { delay: 900 });
   nextTurn(s, api);
 }
 
@@ -223,7 +223,7 @@ function finish(s: S, api: Api, last: string | null) {
   s.final = null;
   s.last = last;
   api.fx("win");
-  if (last) api.penalty([last], "full", t("额头便利贴：最后一个没猜出来", "Post-it: the last one still guessing"), { delay: 1800 });
+  if (last) api.penalty([last], "full", t("额头便利贴：最后一个没猜出来", "Sticky Note: the last one still guessing"), { delay: 1800 });
 }
 
 /** The turn goes to the next player still guessing, round the order from whoever has it now. */

@@ -21,7 +21,7 @@ export interface PrintIn {
   active: number;
   aims: { at: number; main: boolean; flash: number; start: number }[];
   presses: { at: number; last: boolean; start: number }[];
-  globe: boolean;
+  middle: boolean;
 }
 export interface BoardPrint {
   update(frame: PrintIn, owners: OwnerIn[], angle: number, now: number): void;
@@ -118,6 +118,88 @@ function surface(size: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no board canvas");
   return ctx;
+}
+
+/**
+ * The middle of the board, round the toy sea (isles.ts), where the travelers walk: the sea goes on there,
+ * printed, as on a sailor's chart. Deep blue, darker toward the spaces, its depths in thin wandering lines,
+ * a compass's points and degrees round the sea, and little waves.
+ */
+function paintChart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement) {
+  // (board units: the spaces begin at 342; the toy sea's lip ends at 205)
+  const OUT = 340;
+  const IN = 205;
+  const ink = token(svg, "chart-ink");
+  ctx.save();
+  ctx.translate(1024, 1024);
+  ctx.scale(2.048, 2.048);
+  const sea = ctx.createRadialGradient(0, 0, IN, 0, 0, OUT);
+  sea.addColorStop(0, token(svg, "chart-near"));
+  sea.addColorStop(1, token(svg, "chart-far"));
+  ctx.beginPath();
+  ctx.arc(0, 0, OUT, 0, Math.PI * 2);
+  ctx.fillStyle = sea;
+  ctx.fill();
+  ctx.strokeStyle = ctx.fillStyle = ink;
+  ctx.lineCap = "round";
+  // (the depths: lines that wander round, further apart the further out)
+  for (const [k, r] of [224, 239, 257, 278, 303, 329].entries()) {
+    ctx.globalAlpha = 0.26 - k * 0.026;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i <= 360; i++) {
+      const a = (i * Math.PI) / 180;
+      const w = r + 3.4 * Math.sin(a * 5 + k * 1.9) + 2.6 * Math.sin(a * 9 - k * 2.7) + 1.6 * Math.sin(a * 16 + k);
+      ctx.lineTo(w * Math.cos(a), w * Math.sin(a));
+    }
+    ctx.stroke();
+  }
+  // (a compass: its degrees, and its eight points)
+  for (let i = 0; i < 72; i++) {
+    const a = (i * Math.PI) / 36;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const to = i % 9 === 0 ? 0 : i % 3 === 0 ? 217 : 214;
+    if (!to) continue;
+    ctx.globalAlpha = i % 3 === 0 ? 0.62 : 0.4;
+    ctx.lineWidth = i % 3 === 0 ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(209 * c, 209 * s);
+    ctx.lineTo(to * c, to * s);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 4);
+    const [tip, half] = i % 2 ? [227, 4] : [238, 5.5];
+    for (const side of [-1, 1]) {
+      ctx.globalAlpha = side < 0 ? 0.72 : 0.34;
+      ctx.beginPath();
+      ctx.moveTo(tip, 0);
+      ctx.lineTo(209, side * half);
+      ctx.lineTo(209, 0);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // (little waves, two crests each)
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.24;
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.39996;
+    const r = 244 + 80 * Math.sqrt((i * 0.618) % 1);
+    const [x, y] = [r * Math.cos(a), r * Math.sin(a)];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(-4.2, 0, 4.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4.2, 0, 4.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function texture(ctx: CanvasRenderingContext2D, renderer: WebGLRenderer) {
@@ -472,6 +554,7 @@ export async function bakePrint(
     const canvas = surface(2048);
     canvas.drawImage(img, 0, 0, 2048, 2048);
     if (!canvas.getImageData(1024, 1024, 1, 1).data[3]) throw new Error("empty board image");
+    paintChart(canvas, paper.svg);
     const sheet = surface(ATLAS);
     const initial = paintAtlas(sheet, paper);
     times.draw = performance.now() - start;
@@ -509,7 +592,7 @@ export async function bakePrint(
     face.material = material;
     rim.visible = false;
     // The face goes back to writing depth alone whenever the middle isn't the layer's to paint (the
-    // flat map standing in until the globe is up, the big screen's own globe). A hidden twin keeps
+    // flat map standing in until the islands are there, the big screen's own globe). A hidden twin keeps
     // that material in the scene, so its program is asked for with all the others as the layer comes
     // up (warm.ts), not built in the first frame that needs it with the page waiting.
     const spare = new Mesh(face.geometry, depth);
@@ -525,8 +608,8 @@ export async function bakePrint(
     report.done = true;
     return {
       update(f, owners, angle, now) {
-        rim.visible = !f.globe;
-        face.material = f.globe ? material : depth;
+        rim.visible = !f.middle;
+        face.material = f.middle ? material : depth;
         type.update(f, owners, angle);
         lit.update(f, now);
         if (w.__w3dDebug) {

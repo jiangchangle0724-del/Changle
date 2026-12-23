@@ -1,15 +1,11 @@
 import { Check, Copy, ImageDown, Maximize } from "lucide-react";
-import QRCode from "qrcode";
-import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Lang, T } from "../i18n";
 import { handOut } from "../lib/handOut";
 import { askWhere, hereNow } from "../lib/here";
-import { reduced } from "../lib/motion";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { nye } from "./nyeText";
-
-type Season = { season?: "nye" | "cny" };
 
 // Read the wall clock at each whole second, including after the browser suspends a background tab.
 export function useClock() {
@@ -44,41 +40,7 @@ export function useGameIndex(count: number) {
   return index;
 }
 
-export const Confetti = memo(function Confetti({ season = "nye" }: Season) {
-  if (reduced()) return null;
-  return (
-    <div className={season + "-confetti"} aria-hidden="true">
-      {Array.from({ length: 72 }, (_, i) => (
-        <i key={i} style={{
-          left: (i * 37) % 100 + "%",
-          "--delay": (i % 16) - 5,
-          "--drift": ((i * 17) % 31 - 15) * 100 + "%",
-        } as CSSProperties} />
-      ))}
-    </div>
-  );
-});
-
-export function Units({ left, season = "nye" }: { left: number } & Season) {
-  const { tr } = useStore();
-  const values = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
-  return (
-    <div className={season + "-units"} role="timer">
-      {(["days", "hours", "minutes", "seconds"] as const).map((unit, i) => (
-        <div key={unit} className={season + "-unit" + (values[i] >= 100 ? " " + season + "-triple" : "")}>
-          <div className={season + "-value"}>
-            {String(values[i]).padStart(2, "0").split("").map((digit, j) => (
-              <span className={season + "-digit"} key={j + digit}>{digit}</span>
-            ))}
-          </div>
-          <small>{tr(nye[unit])}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function FullScreen({ season = "nye" }: Season) {
+export function FullScreen() {
   const { tr } = useStore();
   const [full, setFull] = useState(Boolean(document.fullscreenElement));
   useEffect(() => {
@@ -88,33 +50,12 @@ export function FullScreen({ season = "nye" }: Season) {
   }, []);
   if (full || !document.fullscreenEnabled) return null;
   return (
-    <div className={season + "-fullscreen"}>
+    <div className="nye-fullscreen">
       <Button tone="quiet" icon={Maximize} onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}>
         {tr(nye.fullscreen)}
       </Button>
     </div>
   );
-}
-
-// Both posters use the same export size and leave a four-module quiet zone around the QR.
-export async function posterCanvas(link: string, ink = "color-bg") {
-  const style = getComputedStyle(document.documentElement);
-  const token = (name: string) => style.getPropertyValue(`--${name}`).trim();
-  const night = token(ink);
-  const qr = await QRCode.toCanvas(link + "poster", {
-    margin: 4, scale: 7, errorCorrectionLevel: "M", color: { dark: night, light: token("color-paper") },
-  });
-  await document.fonts.ready;
-  const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1350;
-  const ctx = canvas.getContext("2d")!;
-  return { canvas, ctx, qr, token, night };
-}
-
-export async function posterFile(canvas: HTMLCanvasElement, name: string) {
-  const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject()));
-  return new File([png], name, { type: "image/png" });
 }
 
 type MakePoster = (lang: Lang) => Promise<File>;
@@ -138,7 +79,7 @@ async function copyLink(url: string) {
   }
 }
 
-export function Share({ season = "nye", link, label, makePoster }: Season & {
+export function Share({ link, label, makePoster }: {
   link: string;
   label: T;
   makePoster: MakePoster;
@@ -172,7 +113,7 @@ export function Share({ season = "nye", link, label, makePoster }: Season & {
     }
   };
   return (
-    <div className={season + "-share"}>
+    <div className="nye-share">
       <Button tone="quiet" busy={busy} icon={ImageDown} onClick={poster}>{tr(label)}</Button>
       <Button tone="quiet" icon={copied ? Check : Copy} onClick={copy}>
         <span role="status">{ui(copied ? "copied" : "copyLink")}</span>

@@ -223,6 +223,9 @@ def t_superlatives(t):
     shot(t.screens, "sup-01-vote")
     ok(t.tv.locator(".aw-sign-main").count() == 1 and t.tv.locator(".aw-star").count() == 3, "superlatives: the award on its sign, the three players on the stage")
     ok(t.watcher.locator(".aw-star").count() == 3, "superlatives: the watcher isn't one of the nominees")
+    # the TV has the sound, so the host's voice is its own: the title on the sign, read to the room
+    ok(until(lambda: len(P.host_said(t.tv)) == 2, 12000) and P.host_said(t.tv)[1] == P.sup_title(t.tv), f"superlatives: the TV reads the title out {P.host_said(t.tv)}")
+    ok(all(P.host_said(g) == [] for g in t.players + [t.watcher]), "superlatives: ...and no phone does")
     players = t.players
     pick = lambda g, name: g.locator(".aw-star", has_text=name).click()
     foot = lambda g, label: g.locator(".aw-foot .btn", has_text=re.compile(label))
@@ -319,7 +322,7 @@ def t_superlatives(t):
     t.host.get_by_role("button", name=L("开始颁奖", "Start the show")).click()
     ok(t.wait_phase("ask"), "superlatives paranoia: the host reads the first title")
     t.tv.wait_for_timeout(1600)
-    ok("？？？" in t.tv.locator(".aw-sign-main").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the sign shows ？？？ (the screen is never told)")
+    ok(L("？？？", "???") in t.tv.locator(".aw-sign-main").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the sign shows ？？？ (the screen is never told)")
     ok(t.tv.evaluate("() => { const m = document.querySelector('.aw-sign-main'); return parseFloat(getComputedStyle(m).fontSize) / m.closest('.aw-sign-board').offsetWidth; }") > 0.15, "superlatives paranoia: ... as large as the sign takes")
     ok(NAMES[0] in t.tv.locator(".aw-named").inner_text(), "superlatives paranoia: the screen says who is reading")
     shot(t.screens, "sup-07-ask")
@@ -327,7 +330,7 @@ def t_superlatives(t):
     foot(t.host, L("说出来了", "Said it")).click()
     ok(t.wait_phase("dare"), "superlatives paranoia: a name called out")
     t.tv.wait_for_timeout(1400)
-    ok(NAMES[1] in t.tv.locator(".aw-named").inner_text() and "？？？" in t.tv.locator(".aw-sign-main").inner_text(), "superlatives paranoia: the name on the screen, the title still hidden")
+    ok(NAMES[1] in t.tv.locator(".aw-named").inner_text() and L("？？？", "???") in t.tv.locator(".aw-sign-main").inner_text(), "superlatives paranoia: the name on the screen, the title still hidden")
     shot(t.screens, "sup-08-dare")
     foot(players[1], L("喝一口看题", "I'll drink")).click()
     ok(t.wait_phase("peek"), "superlatives paranoia: paid")

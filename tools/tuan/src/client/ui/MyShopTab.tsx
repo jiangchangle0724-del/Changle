@@ -10,14 +10,14 @@ import { can, type Right } from "../../engine/helpers";
 import { photoUrl } from "../api";
 import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
-import { brandStyle, CopyButton, IconCalendar, IconNext, IconTongues, kindWord } from "./common";
+import { brandStyle, CopyButton, IconCalendar, IconNext, IconStar, IconTongues, kindWord } from "./common";
 import { IconMade } from "./CustomCard";
-import { Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { GiftSheet } from "./Gifts";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { ShopBadges } from "./MyBadges";
-import { IconStar, Rating } from "./Reviews";
+import { Rating } from "./Reviews";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { QuestionsDesk, ReviewsDesk } from "./Talk";
 import { XhsButton, XhsSheet } from "./XhsSheet";
@@ -146,7 +146,8 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t("custTile")}</span>
             </Row>
           )}
-          {may("customers") && shop.status === "live" && (
+          {/* (a coupon is for goods) */}
+          {may("customers") && shop.status === "live" && !booksOnly(shop) && (
             <Row icon={<IconTicket />} onClick={() => setSheet("gifts")}>
               <span>{t("giftTile")}</span>
             </Row>

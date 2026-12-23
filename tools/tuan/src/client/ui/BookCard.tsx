@@ -93,7 +93,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
         </h2>
         <span class="book-hours">
           <IconClock size={16} />
-          {open.open ? t("bookTill", { time: clockOf(open.until) }) : open.next !== null ? t("bookOpens", { when: whenIn(open.next, clock) }) : ""}
+          {open.open ? (open.until - clock > 24 * 3_600_000 ? t("bookRound") : t("bookTill", { time: clockOf(open.until) })) : open.next !== null ? t("bookOpens", { when: whenIn(open.next, clock) }) : ""}
         </span>
       </div>
       <div class="panel book-panel">

@@ -18,7 +18,7 @@ const RISE_MS = 330;
 /** From the king being done with to the cup having settled: how long one phone's table waits before the next player is up. */
 export const POUR_MS = 1500;
 
-export function KingsCup({ holds, drunk, next = false, sound = false, wait = false }: { /** how many kings have poured into it (cupNow) */ holds: number; drunk: boolean; /** one king is left in the deck: whoever turns it has all of this */ next?: boolean; /** this screen is the one to be heard */ sound?: boolean; /** something covers the table: the cup is seen to go over afterwards */ wait?: boolean }) {
+export function KingsCup({ holds, drunk, per = 4, next = false, sound = false, wait = false }: { /** how many kings have poured into it (cupNow) */ holds: number; drunk: boolean; /** how many kings the deck began with: one of two (快局) pours more than one of four */ per?: number; /** one king is left in the deck: whoever turns it has all of this */ next?: boolean; /** this screen is the one to be heard */ sound?: boolean; /** something covers the table: the cup is seen to go over afterwards */ wait?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -58,12 +58,13 @@ export function KingsCup({ holds, drunk, next = false, sound = false, wait = fal
     return () => window.clearTimeout(id);
   }, [pouring]);
 
-  const level = Math.min(3, seen.holds);
+  const deep = (kings: number) => (kings ? Math.min(3, kings + (per < 4 ? 1 : 0)) : 0);
+  const level = deep(seen.holds);
   const label = zh
     ? `国王杯：${seen.drunk ? (custom ? "清空了" : "喝光了") : !seen.holds ? "空的" : custom ? `攒了 ${seen.holds} 次` : `倒了 ${seen.holds} 次`}`
     : `King's Cup: ${seen.drunk ? (custom ? "paid off" : "drunk dry") : !seen.holds ? "empty" : custom ? `${seen.holds} saved up` : `${seen.holds} poured in`}`;
   return (
-    <div className={`rgk ${seen.drunk ? "is-drunk" : ""} ${pouring ? "is-pouring" : ""} ${next && seen.holds > 0 && !pouring ? "is-next" : ""}`} data-level={pouring ? Math.min(3, pouring) : level} role="img" aria-label={label}>
+    <div className={`rgk ${seen.drunk ? "is-drunk" : ""} ${pouring ? "is-pouring" : ""} ${next && seen.holds > 0 && !pouring ? "is-next" : ""}`} data-level={pouring ? deep(pouring) : level} role="img" aria-label={label}>
       <i className="rgk-glow" />
       <span className="rgk-body">
         {/* (one over the other: a fuller one fades in on top of the last) */}

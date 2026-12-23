@@ -21,11 +21,10 @@ export function usePortrait() {
       // (turned counter-clockwise), 270 (or -90, older iPhones) when it went right; 0 on a desktop
       const o = screen.orientation;
       const angle = o ? o.angle : ((window as unknown as { orientation?: number }).orientation ?? 0);
-      // (a phone: a tablet on its side is left as it is)
-      const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
-      // (an app's own browser that stays upright while it says the phone has turned has nothing to turn back)
-      const wide = window.innerWidth > window.innerHeight;
-      const turn = !phone || !wide ? "" : angle === 90 ? "ccw" : angle === 270 || angle === -90 ? "cw" : "";
+      // (a phone: a tablet on its side is left as it is; and really on its side: a few screens count from another way up, and
+      // say 90 while they stand upright)
+      const { innerWidth: w, innerHeight: h } = window;
+      const turn = w <= h || h >= 600 ? "" : angle === 90 ? "ccw" : angle === 270 || angle === -90 ? "cw" : "";
       if (turn) html.dataset.turned = turn;
       else delete html.dataset.turned;
     };

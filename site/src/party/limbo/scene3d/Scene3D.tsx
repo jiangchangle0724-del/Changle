@@ -47,6 +47,8 @@ export type Scene = {
   loud: number;
   /** goes up when the picture jumps to something else at once (a replay) */
   cut: number;
+  /** nobody is looking: it stands still, and the phone has its hands free */
+  rest: boolean;
 };
 
 export type SceneHandle = Pick<World, "drag" | "release" | "tip" | "pick" | "hop" | "still">;
@@ -253,6 +255,10 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
           // (a screen that shows 120 pictures a second gets every other one, and the drawn stage, on a
           // phone without much to spare, thirty: it stays cool, and the sensor and the music come first)
           if (t - prev < (drawn ? 30 : 11)) return;
+          if (latest.current.rest) {
+            prev = t;
+            return;
+          }
           pace(t - prev);
           prev = t;
           draw((t / 1000) * (dev?.__limboSlow || 1));
