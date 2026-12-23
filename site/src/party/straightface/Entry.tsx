@@ -121,7 +121,11 @@ export function Entry({
       <h2 className="entry-word" lang={ascii(w.main) ? "en" : undefined}>
         {w.main}
       </h2>
-      {w.sub && <p className="entry-read">{w.sub}</p>}
+      {w.sub && (
+        <p className="entry-read" lang={/\p{Script=Han}/u.test(w.sub) ? "zh-Hans" : undefined}>
+          {w.sub}
+        </p>
+      )}
       <p className="entry-def">
         {definition ? (
           <span className="entry-run">{definition[lang]}</span>

@@ -76,8 +76,11 @@
 }
 .sf-slip-who i {
   color: var(--entry-ink-2);
-  font-family: var(--entry-serif);
+  font-family: var(--sf-serif);
   font-size: var(--text-md);
+}
+:lang(zh) .sf-slip-who i {
+  font-style: normal;
 }
 .sf-slip-who i::before {
   content: "〔";

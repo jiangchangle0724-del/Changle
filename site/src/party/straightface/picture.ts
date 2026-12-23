@@ -6,6 +6,7 @@
  */
 import QRCode from "qrcode";
 import { art } from "../../lib/art";
+import { songReady } from "./song";
 import { THING } from "./things";
 
 export type NightPage = {
@@ -29,7 +30,6 @@ const W = 1080;
 const EDGE = 44; // the cover's border round the page
 const PAD = 84; // the page's margin, to its red line's right
 const RIGHT = 60;
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", STSong, "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif';
 const INK = "#2b2140";
 const INK2 = "#6d6183";
 const RED = "#c8302f";
@@ -55,7 +55,9 @@ const NO_START = /^[，。、；：！？）」』”’》〉…,.;:!?)\]]/;
  * by one for each name: the page stood still for 7.8 seconds in an iPhone's simulator (2026-12-23).
  */
 const EM = 100;
-type Face = "serif" | "slant" | "strong" | "text" | "display";
+type Face = "serif" | "slant" | "note" | "strong" | "text" | "display";
+/** What stands small beside a headword: in italics, and Chinese characters upright. */
+const beside = (text: string): Face => (/\p{Script=Han}/u.test(text) ? "note" : "slant");
 
 function letters(faces: Record<Face, string>) {
   const known = new Map<string, number>();
@@ -142,7 +144,9 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   const css = getComputedStyle(document.documentElement);
   const body = css.getPropertyValue("--font-text").trim() || "sans-serif";
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
-  const [paper, cap, toy] = await Promise.all([load(THING.page), load(THING.mortar), load(art("hero", "straightface"))]);
+  const serif = css.getPropertyValue("--sf-serif").trim() || "serif";
+  const printed = [p.title, ...p.people.map((x) => `${x.name}〔${x.kind}〕`), ...p.words.map((w) => w.main)].join("");
+  const [paper, cap, toy] = await Promise.all([load(THING.page), load(THING.mortar), load(art("hero", "straightface")), songReady(printed)]);
 
   const X = EDGE + PAD;
   const inner = W - EDGE - RIGHT - X;
@@ -151,8 +155,9 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   canvas.height = 10;
   let ctx = canvas.getContext("2d")!;
   const type = letters({
-    serif: `900 ${EM}px ${SERIF}`,
-    slant: `italic 500 ${EM}px ${SERIF}`,
+    serif: `900 ${EM}px ${serif}`,
+    slant: `italic 500 ${EM}px ${serif}`,
+    note: `500 ${EM}px ${serif}`,
     strong: `600 ${EM}px ${body}`,
     text: `400 ${EM}px ${body}`,
     display: `800 ${EM}px ${display}`,
@@ -208,7 +213,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
       const nw = type.width("serif", px, x.name);
       if (x.first && ink) ctx.drawImage(cap, X - 34, y - 104, 84, 84 * (cap.naturalHeight / cap.naturalWidth));
       ctx.fillStyle = INK2;
-      put("slant", 30, p.lang === "zh" ? `〔${x.kind}〕` : x.kind, X + nw + 16, y);
+      put(beside(x.kind), 30, p.lang === "zh" ? `〔${x.kind}〕` : x.kind, X + nw + 16, y);
       ctx.fillStyle = RED;
       put("strong", 30, x.score, X + inner - sw - 24, y);
       y += 54;
@@ -244,7 +249,8 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
       const mw = type.width("serif", px, w.main);
       const small = Math.min(28, px);
       ctx.fillStyle = INK2;
-      if (w.sub && mw + 18 + type.width("slant", small, w.sub) <= inner) put("slant", small, w.sub, X + mw + 18, y);
+      const side = beside(w.sub);
+      if (w.sub && mw + 18 + type.width(side, small, w.sub) <= inner) put(side, small, w.sub, X + mw + 18, y);
       y += 44;
       for (const l of lines("text", 28, w.means, inner)) {
         put("text", 28, l, X, y);

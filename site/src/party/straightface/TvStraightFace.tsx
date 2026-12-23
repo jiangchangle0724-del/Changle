@@ -23,6 +23,7 @@ import { pagesOf, type NightRow } from "./Night";
 import { points, useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { BookShow, Standings, type Standing } from "./Show";
+import { moreSong } from "./song";
 import { cue } from "./sounds";
 import { GavelDown, Lectern } from "./Stage";
 import { S } from "./text";
@@ -47,6 +48,9 @@ export default function TvStraightFace({ v, sound }: TvViewProps<StraightFaceVie
     const id = window.setTimeout(warmVerdict, 4000);
     return () => window.clearTimeout(id);
   }, []);
+  // (the names on the last page are set in the dictionary's type)
+  const names = (room?.seats ?? []).map((s) => s.name).join("");
+  useEffect(() => void moreSong(names), [names]);
   // (the lectern has its own clock; the judge's is up here)
   const clock = t && phase === "accuse" && <TvClock key={`a${t.roundNumber}`} endsAt={v.stepAt + t.timers.accuse * 1000} total={t.timers.accuse * 1000} sound={sound} />;
   const n = t ? Math.max(1, phase === "between" || phase === "lobby" ? t.roundNumber + 1 : t.roundNumber) : 0;
