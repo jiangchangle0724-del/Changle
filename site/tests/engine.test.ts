@@ -2980,6 +2980,11 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "nobody looks back on the year in July");
   t.g("p0", "config", { total: 7 });
   ok(t.view<V<"superlatives">>("p1").total === 12, "an award count that isn't offered changes nothing");
+  ok(!v.quiet, "the host's voice is on");
+  t.g("p1", "config", { quiet: true });
+  ok(!t.view<V<"superlatives">>("p1").quiet, "only the host turns it off");
+  t.g("p0", "config", { quiet: true });
+  ok(t.view<V<"superlatives">>("p1").quiet === true && t.view<V<"superlatives">>("p1").total === 12, "off, for every screen, with the rest as it was");
   ok(nothing(t.g("p1", "start")), "only the host starts");
   t.g("p0", "start");
   v = t.view<V<"superlatives">>("p1");

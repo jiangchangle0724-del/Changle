@@ -28,6 +28,8 @@ type S = {
   packs: string[];
   /** the host's phone is in family mode: nothing from the 18+ pack, nothing about drinking */
   family?: boolean;
+  /** the host wants no voice reading the titles, on the big screen either */
+  quiet?: boolean;
   /** who opens this award's envelope: the job goes round the table */
   opener?: string | null;
   deck: number[];
@@ -238,6 +240,7 @@ export const superlatives: GameDef<S> = {
         }
         if (typeof g.total === "number" && TOTALS.includes(g.total)) s.total = g.total;
         if (g.mode === "vote" || g.mode === "whisper") s.mode = g.mode;
+        if (typeof g.quiet === "boolean") s.quiet = g.quiet;
         return;
       }
       case "start": {
@@ -430,6 +433,7 @@ export const superlatives: GameDef<S> = {
       winners: sealed ? [] : s.winners,
       opener: s.phase === "open" || s.phase === "reveal" ? (s.opener ?? null) : null,
       family: !!s.family,
+      quiet: !!s.quiet,
       awards: s.awards,
       hits: s.hits ?? {},
       // (what the photograph's titles are worked out from: party/superlatives/last.ts)

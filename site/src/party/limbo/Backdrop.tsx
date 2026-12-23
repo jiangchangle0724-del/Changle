@@ -233,6 +233,9 @@ export function Backdrop({
     "--moon-up": hour.moon,
   } as CSSProperties;
   const aurora = Math.max(0, Math.min(1, (angle - 74) / 12));
+  // (as it goes out it keeps the colour it had: somebody going over backwards had the red flash green on its way)
+  const lit = useRef(floodTone);
+  if (flood > 0) lit.current = floodTone;
   return (
     <div className={`lbs-back is-${word?.tone ?? "moon"}`} style={css}>
       <div className="lbs-sky" ref={sky} aria-hidden="true">
@@ -259,7 +262,7 @@ export function Backdrop({
         <i className="lbs-haze" />
       </div>
       <i className="lbs-tide" ref={tide} aria-hidden="true" />
-      <i className={`lbs-flood is-${floodTone}`} style={{ opacity: flood }} aria-hidden="true" />
+      <i className={`lbs-flood is-${lit.current}`} style={{ opacity: flood }} aria-hidden="true" />
       <div className="lbs-type" ref={type}>
         {word && <Giant word={word} room={room} aside={aside} />}
       </div>

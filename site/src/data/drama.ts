@@ -79,7 +79,7 @@ export const SCENES: DramaScene[] = [
     ),
     roles: [
       role(t("女朋友", "Girlfriend"), t("在车上找手机充电器时发现了香水", "Found the perfume looking for a phone charger in the car"), t("你上周偷偷查过他手机，不能让他知道", "You went through his phone last week and he must never find out")),
-      role(t("男朋友", "Boyfriend"), t("说香水是给妈妈的生日礼物", "Says the perfume is a birthday present for his mum"), t("你其实忘了纪念日，花是在加油站临时买的", "You forgot the anniversary; the flowers came from a gas station an hour ago")),
+      role(t("男朋友", "Boyfriend"), t("说香水是给妈妈的生日礼物", "Says the perfume is a birthday present for his mom"), t("你其实忘了纪念日，花是在加油站临时买的", "You forgot the anniversary; the flowers came from a gas station an hour ago")),
       role(t("闺蜜", "Best friend"), t("刚好来送蛋糕，和两个人都很熟", "Just dropped by with a cake; close to both of them"), t("你和男朋友偷偷在策划求婚，刚把求婚道具藏进了后备箱", "You and the boyfriend are secretly planning a proposal. You just hid the proposal props in the boot.")),
     ],
     culprit: t("偷偷劈腿的人", "The cheat"),
@@ -542,7 +542,7 @@ export const SCENES: DramaScene[] = [
       role(t("拍卖主持", "Auctioneer"), t("已经喊过起拍价", "Has already announced the opening bid"), t("你用自己的小号抬过另一件拍品的价", "You used a second account to inflate the bidding on another lot.")),
       role(t("收藏家", "Collector"), t("说这幅画让自己想起往事", "Says the painting holds memories"), t("你送过一幅仿品给前任，对方今晚也可能来", "You once gave a copy to an ex who might show up tonight.")),
       role(t("装裱师", "Framer"), t("知道画框所有机关", "Knows every fastening"), t("你修画框时用了廉价配件，怕验货", "You used cheap fittings in the repair and dread an inspection.")),
-      role(t("艺术顾问", "Art adviser"), t("总说自己有内部买家", "Always mentions a private buyer"), t("你的神秘买家其实是你妈，她还没答应出钱", "Your mysterious buyer is your mum. She hasn’t agreed to pay.")),
+      role(t("艺术顾问", "Art adviser"), t("总说自己有内部买家", "Always mentions a private buyer"), t("你的神秘买家其实是你妈，她还没答应出钱", "Your mysterious buyer is your mom. She hasn’t agreed to pay.")),
     ],
     culprit: t("藏画的人", "The painting hider"),
     culpritCard: t("你把画卷进装饰纸筒，想让拍卖取消，趁机低价私下收走。便条是你临时写的。", "You rolled the painting into a decoration tube to derail the auction and negotiate a cheap private sale. You improvised the note."),

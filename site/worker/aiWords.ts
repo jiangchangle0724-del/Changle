@@ -36,11 +36,12 @@ First idea: who asks for this theme and what they would laugh about together, in
 Then exactly ${ASK.kinds} kinds of things that belong to it, with ${ASK.each} words each. Choose the kinds for this theme:
 - at least two are things people do there, or moments that happen: they can be acted with a body.
 - at most two are names, one of people or characters and one of titles. For most themes, one or none.
-- the rest are things you see, hold, eat, wear or hear there.
+- the rest are things you see, hold, eat or wear there.
 
 A good word:
 - belongs to this theme: one that would do for any party (下雨天, 妈妈, 作业) is left for another day.
-- is known at once by anybody who would choose the theme.
+- is known at once by anybody who would choose the theme, and is what friends really call it out loud: lively everyday
+  Chinese (抢课, 蹭饭), never a translation or a job title.
 - is one thing you could point at or do. Never an idea, a quality or a slogan.
 - is short: 2 to 6 Chinese characters, 8 at most; at most 4 English words, the first with a capital (Bench press).
 - names the very same thing in both languages, by the name it really has in each. A title or a person you know in only
@@ -48,10 +49,11 @@ A good word:
 - is the only one like it: not 方便面 and 泡面. None is the theme's own name, and none is in "had".
 
 In this manner, by kind (never these very words):
-${Object.entries(MANNER).map(([theme, kinds]) => `- ${theme}: ${Object.entries(kinds).map(([kind, words]) => `${kind}: ${words.join(" / ")}`).join("; ")}`).join("\n")}
+${Object.entries(MANNER).map(([theme, kinds]) => `- ${theme}: ${Object.entries(kinds).map(([kind, words]) => `${kind}: ${words.map((w) => JSON.stringify(w.split("="))).join(" ")}`).join("; ")}`).join("\n")}
 
-Each word is one string: Simplified Chinese, then =, then English. Nothing else in it: no numbers, no brackets, no
-commas, no notes, no emoji. A word that is the same in both (KTV, iPhone) is written once, without =.
+Each word is a pair, ["Simplified Chinese","English"], and never without its English: half the table reads only that.
+Nothing else in either: no numbers, no brackets, no commas, no notes, no emoji. Only what is spelled the same in both
+is written twice: ["KTV","KTV"].
 
 family true: children and grandparents are playing: nothing about alcohol, dating or being scared, and words a
 nine-year-old knows.
@@ -70,7 +72,11 @@ const FIELDS = {
       type: "object", required: ["kind", "words"], additionalProperties: false,
       properties: {
         kind: { type: "string", description: "What these are, in a few words" },
-        words: { type: "array", minItems: ASK.each, maxItems: ASK.each, items: { type: "string" } },
+        // (as pairs: asked for 中文=English in one string, it wrote whole pads for Chinese themes without the English)
+        words: {
+          type: "array", minItems: ASK.each, maxItems: ASK.each,
+          items: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" }, description: 'The Chinese, then the English: ["卧推","Bench press"]' },
+        },
       },
     },
   },
@@ -116,12 +122,25 @@ const list = (v: unknown): unknown[] => {
   }
 };
 
+/** The words of a kind as 中文=English, however they came: in pairs, as such strings, or both in turn in one long list. */
+function told(v: unknown): unknown[] {
+  const all = list(v);
+  const out: unknown[] = [];
+  for (let i = 0; i < all.length; i++) {
+    const it = all[i], next = all[i + 1];
+    if (Array.isArray(it)) out.push(it.length > 2 ? null : it.join("="));
+    else if (typeof it === "string" && typeof next === "string" && HAN.test(it) && !HAN.test(next) && !it.includes("=") && !next.includes("=")) out.push(`${it}=${all[++i]}`);
+    else out.push(it);
+  }
+  return out;
+}
+
 /**
  * The words that will do: short enough for a note, in both languages, nothing blocked, none twice, none
  * they've had. One of each kind in turn, so what is over at the end is never all of one kind.
  */
 export function checkedWords(answer: Answer, theme: string, family: boolean, had: readonly string[] = []): string[] | null {
-  const kinds = list(wrote(answer)?.kinds).map((k) => list((k as { words?: unknown } | null)?.words));
+  const kinds = list(wrote(answer)?.kinds).map((k) => told((k as { words?: unknown } | null)?.words));
   const seen = new Set([same(theme), ...had.map((w) => same(w.split("=")[0]))]);
   const out: string[] = [];
   for (let i = 0; i < Math.max(0, ...kinds.map((k) => k.length)); i++)
@@ -136,7 +155,7 @@ export function checkedWords(answer: Answer, theme: string, family: boolean, had
   return out.length >= PAD.least ? out.slice(0, PAD.many) : null;
 }
 
-/** { words: ["中文=English"], left } or { off }. */
+/** { words: ["中文=English"], left } or { off }. The site's owner is also told what it wrote, to put the instructions right; nothing keeps it. */
 export async function aiWords(
   sql: SqlStorage, env: AiEnv, account: string | undefined, master: boolean, device: string,
   body: Record<string, unknown>, now: number,
@@ -156,7 +175,5 @@ export async function aiWords(
       said = wrote(answer);
       return checkedWords(answer, theme, family, had as string[]);
     });
-  // (one that didn't work out: the site's owner is told what it wrote, to put the instructions right. Nothing keeps it)
-  if ("off" in result) return ok(master ? { ...result, said } : result);
-  return ok({ words: result.value, left: result.left });
+  return ok({ ...("off" in result ? result : { words: result.value, left: result.left }), ...(master ? { said } : {}) });
 }

@@ -65,6 +65,7 @@ jobs:
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/punchline.test.ts
+      - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -123,6 +124,7 @@ jobs:
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
+      - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
       - run: npx tsx tests/door.test.ts

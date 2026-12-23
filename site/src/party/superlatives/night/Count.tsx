@@ -16,13 +16,16 @@ const HANDS = 8;
  * 三、二、一，指！ Over the whole screen, loud enough to play with nobody looking at it: a glove with
  * three fingers, two, one, and then gloves flying out of the middle at everyone round the table.
  */
-export function Count({ zh, onDone }: { zh: boolean; onDone: () => void }) {
+export function Count({ zh, onBeat, onDone }: { zh: boolean; /** three, two, one; 0 is 指 */ onBeat?: (n: number) => void; onDone: () => void }) {
   const [n, setN] = useState(3);
   const box = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const beat = useRef(onBeat);
+  beat.current = onBeat;
 
   useEffect(() => {
+    beat.current?.(n);
     if (n > 0) {
       play(n === 3 ? "three" : n === 2 ? "two" : "one");
       haptic(28);

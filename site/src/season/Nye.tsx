@@ -71,7 +71,7 @@ export default function Nye() {
               minutes={g.minutes}
               drinking={who === "adults" && g.drinking && !isCustom}
               isNew={isNewGame(g)}
-              tag={g.id === "dj" ? tr(nye.midnight) : undefined}
+              tag={g.id === "dj" ? tr(nye.midnight) : g.id === "superlatives" ? tr(nye.awards) : undefined}
               onOpen={() => open(g)}
             />
           ))}
