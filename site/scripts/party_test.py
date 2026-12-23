@@ -2288,6 +2288,17 @@ def t_limbo_upright(browser):
     shot(pg, "lb-upright")
     ok(lie(390, 844, "portraitPrimary", 90)["turned"] == "", "a screen that says 90 while it stands upright isn't turned")
     ok(lie(844, 390, "landscapePrimary", 90)["turned"] == "ccw" and lie(390, 844, "portraitPrimary", 0)["turned"] == "", "and stood up again, it's as it was")
+    # a sheet over a game under way lies the same way as the page, laid out for a phone held upright
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    pg.wait_for_selector(".lb[data-phase=ready]", timeout=9000)
+    lie(844, 390, "landscapePrimary", 90)
+    pg.locator(".ui-hall").first.click()
+    pg.wait_for_selector("dialog[open] .game-tally-actions", timeout=5000)
+    pg.wait_for_timeout(600)
+    r = pg.evaluate("() => { const b = [...document.querySelectorAll('dialog[open] .game-tally-actions > button')].map((x) => x.getBoundingClientRect()); const on = b.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); return { n: b.length, on, main: Math.round(b.at(-1).height) }; }")
+    ok(r["n"] == 3 and r["on"] and r["main"] > 320, f"the tally lies with it, its three ways on all on the screen and the main one right across ({r})")
+    shot(pg, "lb-upright-tally")
     ok(not pg._errs, f"no page errors {pg._errs[:2]}")
     pg.context.close()
 
