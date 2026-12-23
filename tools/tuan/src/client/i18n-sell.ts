@@ -37,9 +37,11 @@ export const SELL_STRINGS = {
   sellGetPage: { zh: "一个好看的店铺页：封面、颜色、Logo 都能自己换", en: "A shop page that looks good, in your own cover, colour and logo" },
   sellGetAnyDay: { zh: "商品一直摆着随时下单，想凑单时再开团购", en: "Goods buyers can order any day, and group buys when you want them" },
   sellGetBook: { zh: "台球厅、KTV、美甲也能用：客人看好空位自己约，满了扫码取号，店里的大屏会叫号", en: "Pool halls, karaoke and salons too: people see what's free and book it, or take a number when you're full, and a screen on your wall calls it" },
+  sellGetMade: { zh: "接定制：客人发图说想要什么样的，你报价、收定金，按日子交货", en: "Custom orders: people send a picture of what they'd like, and you name the price, the deposit and the day" },
   sellGetNoApp: { zh: "顾客不用下载 App，微信、小红书里点开就能下单", en: "No app for buyers: they order from WeChat or RedNote" },
   sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
   sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },
+  sellGetBack: { zh: "优惠券、集章、邀请有礼，让老客常来", en: "Coupons, stamp cards and thank-you gifts that bring people back" },
   sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
   sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
 

@@ -1968,7 +1968,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
   const facts = await shopFactsOf(db, counted.map(badgeInput), now, said);
   return shops.map((shop, at): MyShop => {
     const { role, rights } = all ? { role: "full" as const, rights: RIGHTS } : membership(shop);
-    const { color, logo, cover } = lookOf(text(shop.look));
+    const { color, logo, cover, wechat, instagram, phone, email } = lookOf(text(shop.look));
+    const { pays } = shopFacts(shop);
     const talk = can(rights, "talk");
     const earned = facts.get(text(shop.id));
     return {
@@ -1982,10 +1983,11 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       rights,
       ...(can(rights, "goods") && shop.own_cover ? { cover: text(shop.own_cover) } : {}),
       dressed: Boolean(cover || logo),
+      tells: { pay: Boolean(pays?.ways.length || text(shop.pay).trim()), reach: Boolean(wechat || instagram || phone || email || text(shop.contact).trim()) },
       look: { color, logo, cover },
       firstAt: can(rights, "page") ? numOrNull(shop.first_order_at) : null,
       // (税和小费, T73: what it charges, for a new group buy's goods)
-      ...(shopFacts(shop).pays?.tax ? { tax: shopFacts(shop).pays!.tax } : {}),
+      ...(pays?.tax ? { tax: pays.tax } : {}),
       offers: offers[at].results.map(myOfferOf).filter((offer) => offer.status !== "draft" || can(rights, "goods")),
       pulse: can(rights, "numbers") ? pulses[at] : { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [], next: pulses[at].next },
       reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(talk ? said.get(text(shop.id)) : undefined),

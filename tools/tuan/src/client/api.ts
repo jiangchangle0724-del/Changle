@@ -10,6 +10,7 @@ import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
+import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
 import { SINCE_HEADER, TAIL_HEADER, type AiItem, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
@@ -961,6 +962,9 @@ export const moveHelper = (slug: string, what: "add" | "remove" | "rights", emai
 /** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
 export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers`, { method: "POST", body: { ...note, phone: key }, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });
+/** 怎么收款、怎么找你 (T109): only these of what a shop says about itself, the rest as it is. */
+export const saveTells = (slug: string, { pays, wechat, phone }: { pays: PayWays; wechat: string; phone: string }): Promise<MyShopPage> =>
+  ask(`/my/shops/${slug}`, { method: "POST", body: { changed: ["pays", "look.wechat", "look.phone"], pays, look: { wechat, phone } }, signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null, invite: InviteTerms | null, notice: Announcement | null): Promise<MyShopPage> =>
   ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps, invite, notice }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => merchant(`/my/offers/${offerId}`);

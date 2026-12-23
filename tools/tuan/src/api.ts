@@ -568,6 +568,8 @@ export interface MyCustomsPage {
 export interface CustomSetup {
   name: string;
   kind: ShopKind;
+  /** false while the shop waits for the site's owner */
+  live: boolean;
   look: Pick<ShopLook, "color" | "logo">;
   demo: boolean;
   plan: CustomPlan | null;
@@ -1245,6 +1247,8 @@ export interface MyShop {
   rights: readonly Right[];
   /** its page has a cover or a logo: the first of a new shop's steps (Today.tsx) */
   dressed: boolean;
+  /** (T109) it says how it's paid, and how it's reached: what a buyer asks first, and another of those steps (absent: what this phone kept from before it was told) */
+  tells?: { pay: boolean; reach: boolean };
   /** 商家后台 (T81): its face, over its own pages */
   look: Pick<ShopLook, "color" | "logo" | "cover">;
   /** A merchant-uploaded cover that this shop can reuse on its goods. */
@@ -1265,7 +1269,7 @@ export interface MyShop {
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
-  custom?: { on: boolean; fresh: number; due: number; open: number };
+  custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */
@@ -1383,7 +1387,7 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
 export interface MyOfferDoc {
   revision: number;
   /** `tax`: 税和小费 (T73), what the shop charges, where it charges anything */
-  shop: Pick<Shop, "slug" | "name" | "kind"> & { tax?: ShopTax };
+  shop: Pick<Shop, "slug" | "name" | "kind" | "status"> & { tax?: ShopTax };
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean; pack?: string })[];
   points: (PickupPoint & { used: boolean })[];

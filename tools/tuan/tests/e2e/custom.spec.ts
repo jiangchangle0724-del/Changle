@@ -57,10 +57,10 @@ async function pickDay(page: Page): Promise<void> {
   await open.nth(3).click();
   await expect(open.nth(3)).toHaveAttribute("aria-pressed", "true");
 }
-async function askFor(browser: Browser, slug: string, name = "小林"): Promise<{ page: Page; code: string }> {
-  const page = await phone(browser);
+async function askFor(browser: Browser, slug: string, name = "小林", { net, picks = [/^8 寸/] }: { net?: Record<string, string>; picks?: RegExp[] } = {}): Promise<{ page: Page; code: string }> {
+  const page = await phone(browser, net && { extraHTTPHeaders: net });
   await page.goto(`/tuan/s/${slug}/custom`);
-  await page.getByRole("button", { name: /^8 寸/ }).click();
+  for (const pick of picks) await page.getByRole("button", { name: pick }).click();
   await page.locator('textarea[name="words"]').fill("一只小兔子，粉色的");
   await pickDay(page);
   await page.locator('input[name="name"]').fill(name);
@@ -109,7 +109,8 @@ test("a cake, from what someone has in mind to their hands: asked with a picture
   // the shop's home says someone waits; its list has the card, and one button on it
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my?shop=${slug}`);
-  await shop.locator(`a[href="/tuan/my/s/${slug}/customs"]`).first().click();
+  await shop.locator(".book-door", { hasText: "定制单" }).click();
+  await expect(shop).toHaveURL("/tuan/my/orders?of=made");
   const card = shop.locator(".wb-order", { hasText: "小林" });
   await expect(card).toContainText("8 寸");
   await card.getByRole("link", { name: "报价" }).click();
@@ -239,7 +240,11 @@ test("a shop sets it up from one tap: what a cake shop asks is written already, 
   await sheet.getByRole("button", { name: "好了" }).click();
   await expect(shop.locator(".board-row", { hasText: "定制蛋糕" })).toContainText("$58 起");
   await shop.getByRole("button", { name: "开始接定制" }).click();
-  await expect(toast(shop)).toBeVisible();
+  // the first save is the moment it opens (T108): what to do next, its link first
+  const opened = shop.getByRole("dialog", { name: "开始接定制了" });
+  await expect(opened.locator(".setup-step strong")).toHaveText(["把定制的链接发出去", "看客人的页面", "看定制单"]);
+  await expect(opened.getByRole("link", { name: /看客人的页面/ })).toHaveAttribute("href", `/tuan/s/${slug}/custom`);
+  await fits(shop, "定制 just opened");
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   // (a shop with goods to sell: a door one line high, the picture on it)
@@ -247,6 +252,92 @@ test("a shop sets it up from one tap: what a cake shop asks is written already, 
   await buyer.locator(".made-door").click();
   await expect(buyer.getByRole("button", { name: /^草莓/ })).toBeVisible();
   await expect(buyer.locator(".made-like-pic")).toHaveCount(1);
+});
+
+test("a cake maker's first day (T108): every way to sell to get ready while they wait, and 定制 set up; open, somebody asks: said on 今天, counted over 订单, a tap away", async ({ browser, request, browserName }) => {
+  const session = browserName === "webkit" ? SESSION.cakeAskWebkit : SESSION.cakeAskChromium;
+  const slug = `cloud-${word()}`;
+  const net = { "cf-connecting-ip": "198.51.100.92" };
+  const page = await phone(browser, { session, extraHTTPHeaders: net });
+  await catchCopies(page);
+  await page.goto("/tuan/my/apply");
+  await page.getByRole("button", { name: "烘焙甜点" }).click();
+  await page.fill('[name="shopname"]', "云朵蛋糕");
+  await page.fill('[name="slug"]', slug);
+  await page.getByRole("button", { name: "下一步" }).click();
+  await page.locator("label.apply-declare").click();
+  await page.getByRole("button", { name: "提交申请" }).click();
+  await page.getByRole("link", { name: "先把店准备好" }).click();
+
+  // while it waits: the four ways, what a cake shop likely sells by first
+  await expect(page).toHaveURL(/\/tuan\/my$/);
+  const ways = page.locator(".wb-way strong");
+  await expect(ways).toHaveText(["每天都卖", "接定制", "周末卖一批", "接预约"]);
+  await fits(page, "a cake shop waiting to be let in");
+  // its shelf can be filled now: nobody sees it yet
+  await page.getByRole("button", { name: "每天都卖" }).click();
+  await expect(page.locator(".hero h1")).toHaveText("店里的商品");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "每天都卖" })).toHaveAttribute("href", /\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
+  await page.getByRole("link", { name: "接定制" }).click();
+  await expect(page.locator(".kind-tile").first()).toHaveText("蛋糕甜品");
+  await page.locator(".kind-tile").first().click();
+  await page.getByRole("button", { name: "开始接定制" }).click();
+  const ready = page.getByRole("dialog", { name: "定制设好了" });
+  await expect(ready).toContainText("店铺审核通过以后，客人马上就能来问。");
+  await ready.getByRole("link", { name: "回到今天" }).click();
+  await expect(page.locator('.wb-way[data-way="custom"]')).toContainText("设好了，店铺通过后就能接");
+  expect((await request.get(`/tuan/api/shops/${slug}/custom`)).status(), "nobody can ask yet").toBe(404);
+
+  // let in: the first step is done, and the next one is to send its link
+  const { applications } = (await (await request.get("/tuan/api/my", { headers: as(SESSION.owner) })).json()) as { applications: { shop: { slug: string }; revision: string }[] };
+  const mine = applications.find((one) => one.shop.slug === slug)!;
+  const answered = await request.post(`/tuan/api/admin/applications/${slug}`, { headers: as(SESSION.owner), data: { do: "accept", revision: mine.revision } });
+  expect(answered.status(), await answered.text()).toBe(200);
+  await page.clock.install();
+  await page.goto("/tuan/my");
+  await expect(page.locator(".setup-count")).toHaveText("做好 1/4");
+  // before anything's sent out, how it's paid and reached (T109): a few taps, the e-Transfer's address already there
+  await page.locator(".setup-step[data-next]", { hasText: "写上怎么收款、怎么找你" }).click();
+  const tell = page.getByRole("dialog", { name: "写上怎么收款、怎么找你" });
+  await expect(tell.getByRole("button", { name: "保存" })).toBeDisabled();
+  await tell.getByRole("button", { name: "e-Transfer" }).click();
+  await expect(tell.locator('[name="pay-email"]')).toHaveValue(/@example\.com$/);
+  await tell.getByRole("button", { name: "现金" }).click();
+  await tell.locator('[name="wechat"]').fill("cloud-cake-test");
+  await fits(page, "how it's paid and reached");
+  await tell.getByRole("button", { name: "保存" }).click();
+  await expect(tell).toHaveCount(0);
+  await expect(page.locator(".setup-count")).toHaveText("做好 2/4");
+  const { shop } = (await (await request.get(`/tuan/api/shops/${slug}`)).json()) as { shop: { pays: { ways: string[] }; look: { wechat: string } } };
+  expect([shop.pays.ways, shop.look.wechat]).toEqual([["cash", "etransfer"], "cloud-cake-test"]);
+  await page.getByRole("button", { name: "把定制的链接发出去" }).click();
+  await expect(page.locator(".setup-step[data-next]")).toContainText("复制好了");
+  expect(await copied(page)).toMatch(new RegExp(`/tuan/s/${slug}/custom$`));
+  await expect(page.locator(".book-door")).toContainText("还没有人问");
+  await fits(page, "a cake shop's first day");
+
+  // somebody asks while 今天 is open: it comes up by itself, and the toast leads to it
+  await askFor(browser, slug, "小林", { net, picks: [/^8 寸/, /^草莓/] });
+  await page.clock.fastForward(60_000);
+  await expect(toast(page)).toContainText("定制那边有新消息");
+  await expect(page.locator(".book-door")).toContainText("1 个等你回");
+  await expect(page.locator(".tabbar-tab", { hasText: "订单" }).locator(".tabbar-badge")).toHaveText("1");
+  await expect(page.locator(".setup-count")).toHaveText("做好 3/4");
+  await toast(page).getByRole("button", { name: "去看看" }).click();
+  await expect(page).toHaveURL(`/tuan/my/s/${slug}/customs`);
+  await expect(page.locator(".wb-order-card, .made-card").first()).toContainText("小林");
+  // …and under 订单, whose only list it is; 今天's door leads there too
+  await page.goto("/tuan/my/orders");
+  await expect(page.locator(".wb-order-card").first()).toContainText("小林");
+  await expect(page.locator(".seg, .wb-find")).toHaveCount(0);
+  await expect(page.locator(".tabbar-tab", { hasText: "订单" })).toHaveAttribute("aria-current", "page");
+  await fits(page, "订单 of a shop that makes to order");
+  // 商品: what's on is a tile, what it hasn't tried a line under them
+  await page.goto("/tuan/my/goods");
+  await expect(page.locator('.wb-way[data-way="custom"]')).toContainText("正在接，点这里改");
+  await expect(page.locator(".wb-ways-more a")).toHaveText(["接预约"]);
+  await fits(page, "商品, with three ways on");
 });
 
 test("记一单: one agreed on WeChat is written down with its picture, on the list by its day; whoever it's for follows it with the number they left", async ({ browser, request }) => {

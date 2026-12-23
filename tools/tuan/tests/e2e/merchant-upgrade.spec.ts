@@ -54,8 +54,11 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [live ? shop : { ...shop, status: "pending", application }] } }));
       await page.goto("/tuan/my");
       const panel = page.locator(".page-desk").filter({ hasText: shop.name });
-      await expect(panel).toContainText(en ? "Save a draft now. Sell after approval." : "可以先存草稿，审核通过后才能卖");
-      const startDraft = panel.getByRole("link", { name: en ? "Start a draft" : "先写草稿" });
+      await expect(panel).toContainText(en ? "Get ready while you wait, and sell as soon as you're approved." : "等的时候先准备好，通过后马上能卖");
+      // (T108: every way to sell, to get one ready meanwhile)
+      await expect(panel.locator(".wb-way")).toHaveCount(4);
+      await expect(panel.getByRole("button", { name: en ? "Sell every day" : "每天都卖" })).toBeVisible();
+      const startDraft = panel.getByRole("link", { name: en ? "Start a group buy" : "周末卖一批" });
       await expect(startDraft).toHaveAttribute("href", "/tuan/my/new/snow-pear");
       await startDraft.click();
       await page.locator("[name=title]").fill("Silver weekend");

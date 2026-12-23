@@ -8029,6 +8029,10 @@ html:has(.page-grouped) {
 .opened .setup-step {
   background: var(--color-surface);
 }
+/* …where it's a page of its own (the shelf's editor, at its end) */
+.opened-page {
+  padding-top: calc(var(--safe-top) + var(--space-12));
+}
 @keyframes done-pop {
   from {
     opacity: 0;
@@ -14725,6 +14729,7 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 .wb-way {
   --tile: var(--type-tool);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -14738,6 +14743,47 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 .wb-way[data-way="shelf"] {
   --tile: var(--gel-mint);
+}
+.wb-way[data-way="custom"] {
+  --tile: var(--gel-orchid);
+}
+.wb-way[data-way="book"] {
+  --tile: var(--gel-cyan);
+}
+/* (an odd one out has the row to itself, its picture beside its words) */
+.wb-way:last-child:nth-child(odd) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.wb-way:last-child:nth-child(odd) .wb-way-icon {
+  grid-row: span 2;
+  margin-bottom: 0;
+}
+/* (one that's on) */
+.wb-way-on {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--success-ink);
+  color: var(--color-paper);
+}
+.ways-title {
+  font-weight: 700;
+}
+/* (the ways it hasn't tried: a line under the ones it has) */
+.wb-ways-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
@@ -14878,6 +14924,46 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 .wb-view-n {
   font-variant-numeric: tabular-nums;
+}
+.seg-btn .wb-view-n {
+  margin-left: var(--space-1);
+}
+/* 定制 among the orders (T108): the page has the title, so what can be done stands at the end of the first heading's line;
+   with something to say over the list, on a line with that */
+.made-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.made-acts {
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  justify-self: end;
+  gap: var(--space-3);
+}
+.made-acts + .wb-group {
+  grid-area: 1 / 1;
+}
+.made-in:not([data-noted]) > .made-acts + .wb-group > .wb-part-title {
+  min-height: var(--tap);
+  /* (the button's room) */
+  padding-right: calc(var(--space-12) * 2 + var(--space-4));
+}
+.made-in[data-noted] > .made-acts {
+  justify-self: stretch;
+}
+.made-in[data-noted] > .made-acts > .btn {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.made-in[data-noted] > .made-acts + .wb-group {
+  grid-area: auto;
+}
+.made-list {
+  display: contents;
 }
 .wb-owed {
   display: flex;

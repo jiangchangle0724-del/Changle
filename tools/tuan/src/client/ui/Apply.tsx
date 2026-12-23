@@ -509,14 +509,21 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
           <Track email={null} place={booksFirst(typed.kind)} />
           <p class="hint">{t("firstFree")}</p>
           <div class="apply-done-do">
-            {!start && (
-              <a class="btn btn-primary btn-block btn-lg" href={booksFirst(typed.kind) ? `${BASE}/my/s/${sent}/booking` : `${BASE}/my/new/${sent}`}>
-                {t(booksFirst(typed.kind) ? "applyDoneBook" : "applyDoneFirst")}
+            {!start && booksFirst(typed.kind) ? (
+              <>
+                <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my/s/${sent}/booking`}>
+                  {t("applyDoneBook")}
+                </a>
+                <a class="btn btn-quiet btn-block" href={`${BASE}/my`}>
+                  {t("myTitle")}
+                </a>
+              </>
+            ) : (
+              // (T108: every way to sell is there, to get one ready meanwhile)
+              <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my`}>
+                {t(start ? "myTitle" : "applyDoneReady")}
               </a>
             )}
-            <a class={start ? "btn btn-primary btn-block btn-lg" : "btn btn-quiet btn-block"} href={`${BASE}/my`}>
-              {t("myTitle")}
-            </a>
           </div>
         </div>
       </Frame>

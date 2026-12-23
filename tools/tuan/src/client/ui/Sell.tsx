@@ -46,6 +46,8 @@ const STEPS: [Key, Key][] = [
 
 const IconShop = () => svg(22, <path d="M4.5 9.5L6 5h12l1.5 4.5M4.5 9.5h15M4.5 9.5a2.5 2.5 0 0 0 5 0a2.5 2.5 0 0 0 5 0a2.5 2.5 0 0 0 5 0M6 12v7.5h12V12M10 19.5v-4h4v4" />, 2);
 const IconBag = () => svg(22, <path d="M5.5 8h13l1 12.5h-15zM9 10.5V7a3 3 0 0 1 6 0v3.5" />, 2);
+const IconWand = () => svg(22, <path d="M4 20l9.500-9.500M15 4.500v3M15 13v3M9.500 9h3M18 9h3M19 4.500l-1.500 1.500M11 4.500l1.500 1.500M19 13.500L17.500 12" />, 2);
+const IconCoupon = () => svg(22, <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2.8a1.750 1.750 0 0 0 0 3.4v2.800a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 16.500v-2.800a1.750 1.750 0 0 0 0-3.400zM14 6v12" />, 2);
 const IconPhone = () => svg(22, <path d="M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.5 17.5h3" />, 2);
 const IconRing = () => svg(22, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M3.5 9a8.5 8.5 0 0 1 2.5-4.5M20.5 9A8.5 8.5 0 0 0 18 4.5" />, 2);
 const IconBars = () => svg(22, <path d="M4 20h16M7 16.5V12M12 16.5V7M17 16.5V10" />, 2);
@@ -57,9 +59,11 @@ const GETS: [Key, () => VNode][] = [
   ["sellGetPage", IconShop],
   ["sellGetAnyDay", IconBag],
   ["sellGetBook", () => <IconCalendar size={22} />],
+  ["sellGetMade", IconWand],
   ["sellGetNoApp", IconPhone],
   ["sellGetRing", IconRing],
   ["sellGetNumbers", IconBars],
+  ["sellGetBack", IconCoupon],
   ["sellGetMore", IconVan],
   ["sellGetLangs", IconWorld],
 ];

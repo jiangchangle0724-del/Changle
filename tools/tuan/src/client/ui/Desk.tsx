@@ -14,8 +14,9 @@ import { dingOn, getMy, keepMyShop, photoUrl, savePlaces, savedPlaces, shopShown
 import { t, type Key } from "../i18n";
 import { clearPacking } from "../kept";
 import { lookingAt } from "../look";
-import { replaceAddress } from "../nav";
-import { brandStyle, IconCheck, IconDown, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
+import { go, replaceAddress } from "../nav";
+import { brandStyle, IconCheck, IconDown, IconNext, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
+import { IconMade } from "./CustomCard";
 import { ding } from "./ding";
 import { offerState, onReturn, OwnerLocked, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
@@ -45,22 +46,26 @@ const AT: Record<Exclude<Place, "floor">, { href: string; word: Key }> = {
   site: { href: `${BASE}/my/owner`, word: "wbSite" },
 };
 
+/** It has put goods up (a draft, or a shelf only begun, isn't yet). */
+export const sellsGoods = (shop: MyShop): boolean => shop.offers.some((offer) => offer.status !== "draft");
 /** A shop that takes bookings and lists nothing (a hall, a salon): its orders are its board. */
-export const booksOnly = (shop: MyShop): boolean => shop.booking?.on === true && !shop.offers.length;
+export const booksOnly = (shop: MyShop): boolean => shop.booking?.on === true && !sellsGoods(shop);
 /** Where an account may go, for the shop it's looking at. */
 export function placesOf(owner: boolean, shop: MyShop | undefined): Place[] {
   const may = (...rights: Parameters<typeof can>[1][]) => !!shop && rights.some((right) => can(shop.rights, right));
   const open: Record<Place, boolean> = {
     today: true,
     floor: may("handle") && shop!.status !== "pending" && !!shop!.booking,
-    orders: may("handle") && shop!.status !== "pending" && !booksOnly(shop!),
+    orders: may("handle") && shop!.status !== "pending" && (!booksOnly(shop!) || makesNow(shop!)),
     goods: may("goods"),
     shop: may("page", "people", "talk", "customers", "numbers"),
     site: owner,
   };
   return PLACES.filter((place) => open[place]);
 }
-const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0);
+const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0) + (shop.custom?.fresh ?? 0);
+/** What 订单 has for whoever works it: orders to confirm, and what's asked for to order that waits for a price or an answer. */
+export const ordersWait = (shop: MyShop | null | undefined): number => (shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm + (shop.custom?.fresh ?? 0) : 0);
 
 export const IconFloor = () => svg(24, <path class="tab-fill" d="M5.500 4h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 11h-4A1.500 1.500 0 0 1 4 9.500v-4A1.500 1.500 0 0 1 5.500 4zM14.500 4h4A1.500 1.500 0 0 1 20 5.500v4a1.500 1.500 0 0 1-1.500 1.500h-4A1.500 1.500 0 0 1 13 9.500v-4A1.500 1.500 0 0 1 14.500 4zM5.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 20h-4A1.500 1.500 0 0 1 4 18.500v-4A1.500 1.500 0 0 1 5.500 13zM14.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500z" />, 2);
 // (drawn like the buyer's tab bar: lines at rest, the shape filled in where you are)
@@ -167,6 +172,27 @@ export function FloorBar({ now: { free, soon, busy } }: { now: FloorNow }) {
   );
 }
 
+/** It makes things to order (or still has some to finish), and this account works them. */
+export const makesNow = (shop: MyShop): boolean => !!shop.custom && (shop.custom.on || shop.custom.open > 0) && can(shop.rights, "handle");
+/** 定制 (T83), on 今天: the way to what the shop's been asked to make (订单's other list): how many wait for its price or an answer, how many are due by tomorrow. */
+export function CustomDoor({ shop }: { shop: MyShop }) {
+  const { custom } = shop;
+  if (!custom || !makesNow(shop)) return null;
+  const n = custom.fresh || custom.due;
+  return (
+    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/orders?of=made`}>
+      <span class="book-door-n" aria-hidden="true">
+        {n || <IconMade size={22} />}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("madeDoor")}</strong>
+        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
 /** A shop's face: its logo, or its name's first letter on its color. */
 export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
   <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
@@ -188,6 +214,7 @@ function shopLine(shop: MyShop): string {
   if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
+  if (shop.custom?.fresh) return `${t("madeDoor")} · ${t("madeDoorFresh", { n: shop.custom.fresh })}`;
   return t("wbNoneWaiting");
 }
 
@@ -250,7 +277,7 @@ function Head({ shops, shop, came, onPick }: { shops: MyShop[]; shop: MyShop; ca
   );
 }
 
-// Which orders were there at the last look, and the group buys new ones came to since: kept while the
+// Which orders (and what else waits for its word) were there at the last look, and the group buys new ones came to since: kept while the
 // document lives, so an order that comes in while going from one place to another still rings.
 let counted: Map<string, number> | null = null;
 let rung: ReadonlySet<string> = new Set();
@@ -311,8 +338,19 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
     const was = counted;
     const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
     const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
-    counted = new Map(offers.map((offer) => [offer.id, offer.orders]));
-    if (n <= 0) return;
+    // (T108: and what's asked for to order, or written about it; and the bookings that wait for a yes)
+    const waits = home.shops.flatMap((shop) => [
+      { key: `custom:${shop.slug}`, n: shop.custom?.fresh ?? 0, word: "dingMade", href: `${BASE}/my/s/${shop.slug}/customs` } as const,
+      { key: `book:${shop.slug}`, n: shop.booking?.fresh ?? 0, word: "dingBooked", href: `${BASE}/my/s/${shop.slug}/bookings` } as const,
+    ]);
+    const asks = waits.find((one) => was?.has(one.key) && one.n > (was.get(one.key) ?? 0));
+    counted = new Map([...offers.map((offer) => [offer.id, offer.orders] as const), ...waits.map((one) => [one.key, one.n] as const)]);
+    if (n <= 0) {
+      if (!asks) return;
+      say(t(asks.word), { word: t("dingSee"), go: () => go(asks.href) });
+      ding(1);
+      return;
+    }
     rung = new Set([...rung, ...more.map((offer) => offer.id)]);
     setCame(rung);
     const its = home.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
@@ -381,7 +419,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
         )}
       </div>
       <Toast text={toast?.text ?? null} action={toast?.act?.word} onAction={toast?.act?.go} />
-      {!trouble && <Places at={at} places={places} floor={floor} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
+      {!trouble && <Places at={at} places={places} floor={floor} fresh={ordersWait(shop)} asking={home?.applications?.length ?? 0} />}
     </div>
   );
 }

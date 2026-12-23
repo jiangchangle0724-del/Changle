@@ -899,7 +899,7 @@ async function myStore(db: D1Database, who: Who, slug: string, now: number): Pro
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
-  if (shop.status === "pending") return refuse("forbidden");
+  // (T108: a shop still waiting for the site's owner fills its shelf meanwhile, as it writes a group buy: nobody sees either until it's let in)
   return json({ id: await insertStore(db, shop.id, makeCode(rand, OFFER_LENGTH, true), now) } satisfies Made);
 }
 
@@ -1913,7 +1913,7 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
   return {
     revision,
     // (税, T73: what the shop charges, for each good's choice)
-    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, ...(shop.pays?.tax ? { tax: shop.pays.tax } : {}) },
+    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, status: shop.status, ...(shop.pays?.tax ? { tax: shop.pays.tax } : {}) },
     offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
@@ -3284,7 +3284,7 @@ async function myCustomSetup(db: D1Database, who: Who, slug: string): Promise<Re
   if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const [plan, photos, open] = await Promise.all([customPlanOf(db, shop.id), shopPhotos(db, shop.id, 60), openAtShop(db, shop.id)]);
   const { color, logo } = shop.look;
-  return json({ name: shop.name, kind: shop.kind, look: { color, logo }, demo: !!shop.demo, plan, photos, open } satisfies CustomSetup);
+  return json({ name: shop.name, kind: shop.kind, live: shop.status !== "pending", look: { color, logo }, demo: !!shop.demo, plan, photos, open } satisfies CustomSetup);
 }
 async function saveCustomSetup(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
   const shop = await shopBySlug(db, slug);

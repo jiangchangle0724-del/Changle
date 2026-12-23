@@ -977,7 +977,7 @@ describe("changing a group buy", () => {
     await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0177", how: "delivery", pickupId: undefined, ruleId: at.rule("列治文"), address: "8888 No. 3 Rd" });
     const doc = (await docOf(at)).data;
     // (its kind too, and what it charges where it charges anything: 税, T73)
-    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader" });
+    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", status: "live" });
     expect(doc.offer).toMatchObject({ id: at.id, status: "open", title: "本周大米团 · 周五到货", roster: "names" });
     expect(doc.items.map((i) => [i.name, i.used, i.sold])).toEqual([["五常大米 10kg", true, 2000], ["东北珍珠米 15lb", false, 0], ["黄小米 2lb", false, 0], ["土鸡蛋 30 枚", true, 1000], ["手切羊肉片", false, 0]]);
     expect(doc.items[0]).toMatchObject({ id: at.item("五常大米"), section: "米面", detail: "当季新米", price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null });
@@ -4111,6 +4111,14 @@ describe("asking to open a shop", () => {
     expect(await pageOf(`/tuan/t/${made.data.id}`)).toBe(404);
     // the merchant sees it as their own
     expect(said(await get(`/my/offers/${made.data.id}`, { session: SESSION.asker2 }))).toBe("ok");
+    // (T108: its shelf can be filled meanwhile too, once; the editor knows that the shop's still waiting)
+    const shelf = await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 });
+    expect(shelf.status).toBe(200);
+    expect((await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 })).data.id).toBe(shelf.data.id);
+    expect((await get<MyOfferDoc>(`/my/offers/${shelf.data.id}/doc`, { session: SESSION.asker2 })).data).toMatchObject({ shop: { status: "pending" }, offer: { kind: "store", status: "draft" } });
+    expect(said(await get(`/offers/${shelf.data.id}`))).toBe("404 notfound");
+    // (T109: what it said of being paid and reached counts among its first steps)
+    expect(mine.shops[0].tells).toEqual({ pay: true, reach: true });
 
     // the owner: a mail with the shop's name and who asked (what it says stays behind the sign-in), and the asking at the top of their home
     const told = await mails();
@@ -6048,6 +6056,19 @@ describe("T53 · merchant retries and concurrent edits", () => {
       shop: { tagline: "新鲜松塔", about: "每周六出炉" }, listed: false, notice,
     });
     expect((await post<MyShopPage>(path, { ...old, changed: ["notice"], notice: null }, leader)).data.notice).toBeNull();
+  });
+
+  it("T109 · 怎么收款、怎么找你: only those two are saved from their own sheet, and 今天 knows once they're there", async () => {
+    const { slug } = await start();
+    const path = `/my/shops/${slug}`;
+    const mine = async () => (await get<MyHome>("/my", leader)).data.shops.find((one) => one.slug === slug)!.tells;
+    await post(path, { changed: ["contact", "pay", "pays", "about", "look.instagram"], contact: "", pay: "", pays: { ways: [], email: "", cardFee: 0, tax: { gst: true, gstNo: "123456789RT0001", pst: false, pstNo: "", tips: true } }, about: "每周六出炉", look: { instagram: "" } }, leader);
+    expect(await mine()).toEqual({ pay: false, reach: false });
+    // (as src/client/ui/TellSheet.tsx sends it: the taxes said before go along, the rest isn't in it)
+    const { pays } = (await get<MyShopPage>(path, leader)).data.shop;
+    const saved = await post<MyShopPage>(path, { changed: ["pays", "look.wechat", "look.phone"], pays: { ...pays, ways: ["etransfer", "cash"], email: "bakery@example.com" }, look: { wechat: "bakery-test", phone: "" } }, leader);
+    expect(saved.data.shop).toMatchObject({ about: "每周六出炉", pays: { ways: ["cash", "etransfer"], email: "bakery@example.com", tax: { gst: true, tips: true } }, look: { wechat: "bakery-test" } });
+    expect(await mine()).toEqual({ pay: true, reach: true });
   });
 
   it("M06 · two simultaneous edits to separate parts of the shop layout both stick", async () => {

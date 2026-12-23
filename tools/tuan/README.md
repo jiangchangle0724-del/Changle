@@ -508,8 +508,8 @@ they agree after a crowd of orders, changes and cancellations at once.
   a hall's name in the empty field, its permits first (a liquor licence; for a salon the health authority's approval),
   and a declaration about its service (`PLACE_DECLARATION`).
   The shop is made at once, `pending`: no page, its group buys hidden from buyers (404), no
-  orders; its merchant can get a first group buy ready. While the asking is open it can be sent
-  again, changed, address too. The owner answers (`POST /tuan/api/admin/applications/<slug>`): let
+  orders; its merchant gets any way to sell ready meanwhile (T108): its goods, a first group buy, what it
+  makes to order. While the asking is open it can be sent again, changed, address too. The owner answers (`POST /tuan/api/admin/applications/<slug>`): let
   it in (the shop goes `live`), send it back with a word on what to change, or say no (it stays
   shut, and that account doesn't ask again). (A hall sets its bookings up while it waits: they open with the shop.) Each side hears by mail: the owner of an asking (only
   the shop's name, its kind and who asked: the rest stays behind the sign-in), the merchant of the
@@ -908,7 +908,7 @@ tables are its sales (`src/engine/floor.ts`, pure rules over the bookings; `floo
   (`FloorBar`), what waits for a yes, who waits in line, and the next three to come, each a tap from their
   booking on the board. A shop with goods has it among its orders' tiles.
 * **What today and seven days came to** (`Tables`), as a shop with goods has its sales; and the first steps of
-  such a shop (`FloorSteps`): its bookings are open, a sign for the door (`…/booking?sign=1` opens it), someone
+  such a shop (`FirstSteps`, below): its bookings are open, a sign for the door (`…/booking?sign=1` opens it), someone
   has booked or taken a number, its page is dressed. It has no 订单 place: its orders are its board, and the
   orders page opened by its address says so.
 * **In 销售报表** (`FloorPart` in `ui/Report.tsx`): what the tables came to by day, week or month against the
@@ -958,7 +958,9 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   right `page`): up to eight kinds, each with a price it starts from, pictures of pieces it made, and what it asks
   (pick one, pick any, or write it; a choice may add to the price). How many days ahead, how far ahead, which
   weekdays, days off, how many a day, a usual deposit, picked up or delivered. The first time it asks one thing,
-  what it makes, and fills in what's usually asked about that.
+  what it makes (what a shop of its kind likely makes first), and fills in what's usually asked about that. The first
+  save opens it, so a sheet says what to do next (`ui/Opened.tsx`, T108): its link to send, the page as customers see
+  it, the list; at a shop still waiting for the site's owner, that it's ready.
 * **Asking** (`/tuan/s/<shop>/custom`, `ui/Custom.tsx`): pictures first, with the shop's own to point at (想要像这个);
   words; the shop's questions; the day, on a calendar that says why a day can't be had (满, 休); who to answer. What
   it comes to at least is over the button. What's typed is kept a day on the phone. The request goes first and its
@@ -976,7 +978,9 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   translated or sent to an AI; the shop's own questions are translated like its other words.
 * **The shop's side** (`/tuan/my/s/<shop>/customs`, `ui/CustomDesk.tsx`, the right `handle`): what wants a price
   first, then what's to be made by the day it's for, each with its next step as its one button, then what waits for
-  a yes. A helper who may not see customers sees no name, number or address.
+  a yes. A helper who may not see customers sees no name, number or address. The way to it stands on 今天 and over 订单
+  (`CustomDoor`), whose place along the bottom counts what waits for the shop's word; a request that comes in, or an
+  answer, rings and is said on any of the back office's places, a tap away (T108).
 * **An example shop** answers a visitor by itself, a few seconds after each step (`exampleMove`), and shows made-up
   requests to try (`sampleCustoms`, nothing kept). A visitor's own go after seven days; what they wrote and sent is
   never shown in the back office anyone may look into.
@@ -987,7 +991,7 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   one, nobody but the shop can.
 * The money goes from one to the other, as everywhere here: the site writes down the price and whether the shop has it.
   One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
-  numbers. It has no reviews yet.
+  numbers. Once it's collected, whoever asked for it can say how it was.
 
 ## 买家页在电脑上
 
@@ -1033,6 +1037,12 @@ first knowing which group buy it came in.
   toast. 全部确认 asks first. Search finds a name, a number's last four, an order's number or a good. A card opens
   its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
+* **几种卖法** (`SellWays` in `ui/Lists.tsx`, T108): its goods any day, a group buy, 定制 and 预约, a tile each. A new shop
+  has all four on 今天, the likely ones for its kind first (`LIKELY`), and so has one still waiting for the site's owner,
+  to get ready meanwhile; one that's on says so and is the way to change it. 商品 has its goods and group buys and what
+  else is on, and what it hasn't tried in a line under them. A hall or a salon starts with its bookings alone.
+* **开张三步** (`FirstSteps` in `ui/Today.tsx`): open one of them, have somebody order, ask or book, dress the shop; each
+  way has its own thing to send out or put up next: the shop's poster, the link to 定制, the sign for the door.
 * **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
   their parts in two columns (`Columns` in `ui/Desk.tsx`), and the orders are two or three in a row. Every page a place
   leads to keeps them at its side too, in the very same spot (T96: `ui/Rail.tsx`, which a phone never fetches, in the

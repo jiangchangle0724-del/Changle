@@ -17,14 +17,14 @@ import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money } from "./common";
-import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
-import { IconMade } from "./CustomCard";
-import { IconBox, IconChat, IconCoins } from "./icons-my";
+import { IconBox, IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
-import { GroupStart, OfferRow, StoreStart } from "./Lists";
+import { OfferRow, SellWays } from "./Lists";
 import { ShopPoster } from "./ShopPoster";
+import { Step, type NextStep } from "./Step";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Keep the 新店 window in step with Home.tsx. */
@@ -59,9 +59,12 @@ function NoShop({ home }: { home: MyHome }) {
 }
 
 function TodayAt({ desk }: { desk: DeskAt }) {
-  const { home, shop, now, owner, looking, came, say } = desk;
+  const { home, shop, now, owner, looking, came, say, load } = desk;
   const wide = useWide();
   const [poster, setPoster] = useState(false);
+  // 怎么收款、怎么找你 (T109): its sheet comes when it's wanted
+  const [telling, setTelling] = useState<typeof import("./TellSheet") | null>(null);
+  const tell = () => void import("./TellSheet").then(setTelling, () => say(t("netDown")));
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
@@ -83,9 +86,11 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const waiting = shop.status === "pending" && !declined && goods;
   const live = shop.status !== "pending" && !asked;
   const sold = shop.offers.some((offer) => offer.orders > 0);
+  // (what it started with, T108; and whether anybody has come of it)
+  const way = listed || sold ? "goods" : shop.custom?.on ? "custom" : shop.booking?.on ? "book" : null;
+  const begun = sold || shop.custom?.asked === true || shop.booking?.first === true;
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
-  const steps = setup && !only && !toBook && <FirstSteps shop={shop} listed={listed} starting={!listed && !sold} />;
-  const floorSteps = setup && only && !looking && <FloorSteps shop={shop} />;
+  const steps = setup && !toBook && !looking && <FirstSteps shop={shop} way={way} came={begun} onPoster={() => setPoster(true)} onTell={tell} />;
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
@@ -94,14 +99,18 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           <Asked application={asked} email={home.me.email} />
           {waiting && (
             <div class="stack">
-              <p class="hint">{t("firstFree")}</p>
               {booksFirst(shop.kind) && !shop.offers.length ? (
                 <a class={shop.booking ? "btn btn-quiet" : "btn btn-primary"} href={`${BASE}/my/s/${shop.slug}/booking`}>
                   {t(shop.booking ? "applyBookSet" : "applyDoneBook")}
                 </a>
               ) : (
-                <GroupStart shop={shop} pending />
+                <>
+                  <p class="ways-title">{t("waysWait")}</p>
+                  <SellWays shop={shop} first />
+                </>
               )}
+              {!tellsAll(shop) && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: tell }} />}
+              <p class="hint">{t("firstFree")}</p>
             </div>
           )}
         </section>
@@ -118,8 +127,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           </div>
         </section>
       )}
-      {steps && !sold && steps}
-      {floorSteps && !shop.booking?.first && floorSteps}
+      {!begun && steps}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
       {live && <Floor shop={shop} now={now} />}
       {live && <CustomDoor shop={shop} />}
@@ -153,15 +161,14 @@ function TodayAt({ desk }: { desk: DeskAt }) {
         </section>
       )}
       {/* (once it sells, what's left of the first steps comes after the work) */}
-      {steps && sold && steps}
-      {floorSteps && shop.booking?.first && floorSteps}
+      {begun && steps}
     </>
   );
   const mind = (
     <>
       {live && <Minding shop={shop} />}
-      {live && listed && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
-      {live && !looking && shop.offers.some((offer) => offerState(offer, now) === "open") && <DingRow say={say} />}
+      {live && way && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
+      {live && !looking && (shop.custom?.on || shop.offers.some((offer) => offerState(offer, now) === "open")) && <DingRow say={say} />}
       {/* 店铺勋章 (T75): a new one is cheered here, once (not while the first order is); they're all under 店铺 */}
       {live && <ShopBadges shop={shop} owner={owner} quiet={cheer} row={false} />}
       {/* (a helper, or someone looking at an example shop's: a shop of their own comes after the work here) */}
@@ -172,6 +179,18 @@ function TodayAt({ desk }: { desk: DeskAt }) {
     <>
       {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
+      {telling && (
+        <telling.TellSheet
+          slug={shop.slug}
+          email={home.me.email}
+          onClose={() => setTelling(null)}
+          onTold={() => {
+            setTelling(null);
+            say(t("shopSaved"));
+            void load();
+          }}
+        />
+      )}
       {cheer && (
         <Cheer
           shop={shop}
@@ -451,69 +470,13 @@ function Tables({ shop: { slug, booking } }: { shop: MyShop }) {
   );
 }
 
-/** 定制 (T83): the way to what the shop's been asked to make: how many wait for its price or an answer, how many are due by tomorrow. */
-function CustomDoor({ shop }: { shop: MyShop }) {
-  const { custom } = shop;
-  if (!custom || !can(shop.rights, "handle") || (!custom.on && !custom.open)) return null;
-  const n = custom.fresh || custom.due;
-  return (
-    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/customs`}>
-      <span class="book-door-n" aria-hidden="true">
-        {n || <IconMade size={22} />}
-      </span>
-      <span class="book-door-what">
-        <strong>{t("madeDoor")}</strong>
-        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
-      </span>
-      <IconNext size={18} />
-    </a>
-  );
-}
-
-/** A shop that takes bookings and lists no goods: what's left to do before people find it. Gone once it's done. */
-function FloorSteps({ shop }: { shop: MyShop }) {
-  const steps = [
-    { key: "floorStepOpen", done: true },
-    { key: "firstDress", done: shop.dressed },
-    { key: "floorStepFirst", done: shop.booking?.first === true },
-  ] as const;
-  const n = steps.filter((step) => step.done).length;
-  if (n === steps.length) return null;
-  return (
-    <section class="panel">
-      <div class="setup">
-        <Progress steps={steps} n={n} />
-        <ul class="setup-steps">
-          {steps.map((step) => step.done && <StepDone key={step.key} name={step.key} />)}
-        </ul>
-        {!steps[2].done && (
-          <a class="setup-step" data-next="" href={`${BASE}/my/s/${shop.slug}/booking?sign=1`}>
-            <span class="setup-icon" aria-hidden="true">
-              <IconCalendar />
-            </span>
-            <span class="setup-words">
-              <strong>{t("floorSign")}</strong>
-              <span class="hint">{t("floorSignLine")}</span>
-            </span>
-            <IconNext size={16} />
-          </a>
-        )}
-        {!steps[1].done && (
-          <a class="btn btn-quiet btn-block" href={`${BASE}/my/s/${shop.slug}`}>
-            {t("shopEditTitle")}
-          </a>
-        )}
-      </div>
-    </section>
-  );
-}
 /** How far along: the steps done, as a bar in as many parts. */
 function Progress({ steps, n }: { steps: readonly { key: Key }[]; n: number }) {
   return (
     <>
       <div class="setup-head">
         <h2 class="setup-title">{t("firstTitle")}</h2>
-        <span class="setup-count">{t("firstCount", { n })}</span>
+        <span class="setup-count">{t("firstCount", { n, of: steps.length })}</span>
       </div>
       <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
         {steps.map((step, at) => (
@@ -535,13 +498,28 @@ const StepDone = ({ name, fresh = false }: { name: Key; fresh?: boolean }) => (
   </li>
 );
 
-function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean; starting: boolean }) {
-  const shelf = shop.offers.find((offer) => offer.kind === "store");
-  const steps = [
-    { key: "firstSell", done: listed },
-    { key: "firstOrder", done: shop.offers.some((offer) => offer.orders > 0) },
+/** It says how it's paid and how it's reached. */
+const tellsAll = ({ tells }: MyShop): boolean => !tells || (tells.pay && tells.reach);
+/** What each way to sell asks of a new shop: what it opened, and what comes of it. */
+const FIRST = {
+  goods: { open: "firstSell", came: "firstOrder" },
+  custom: { open: "firstCustom", came: "firstAsked" },
+  book: { open: "floorStepOpen", came: "floorStepFirst" },
+} as const;
+
+/**
+ * 开张四步: what's left to do before people find a new shop, by the way it took to selling (T108): its goods, what it
+ * makes to order, or bookings, each with the thing to send out or put up. None yet: every way there is, to start by
+ * one. Before anything's sent out, how it's paid and reached (T109). Gone once it's all done.
+ */
+function FirstSteps({ shop, way, came, onPoster, onTell }: { shop: MyShop; way: keyof typeof FIRST | null; /** somebody has ordered, asked or booked */ came: boolean; onPoster: () => void; onTell: () => void }) {
+  const told = tellsAll(shop);
+  const steps: readonly { key: Key; done: boolean }[] = [
+    { key: FIRST[way ?? "goods"].open, done: way !== null },
+    { key: "firstTells", done: told },
+    { key: FIRST[way ?? "goods"].came, done: came },
     { key: "firstDress", done: shop.dressed },
-  ] as const;
+  ];
   const previous = useRef(steps);
   const before = previous.current;
   useEffect(() => {
@@ -549,24 +527,21 @@ function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean;
   });
   const n = steps.filter((step) => step.done).length;
   if (n === steps.length) return null;
+  const at = `${BASE}/my/s/${shop.slug}`;
+  const send: Record<keyof typeof FIRST, NextStep> = {
+    goods: { icon: <IconPoster />, name: "firstShare", line: "firstShareLine", onClick: onPoster },
+    custom: { name: "shareCustom", line: "shareCustomLine", copy: `${location.origin}${BASE}/s/${shop.slug}/custom` },
+    book: { icon: <IconCalendar />, name: "floorSign", line: "floorSignLine", href: `${at}/booking?sign=1` },
+  };
   return (
     <section class="panel">
       <div class="setup">
         <Progress steps={steps} n={n} />
-        {starting && (
+        {!way && (
           <>
+            <p class="ways-title">{t("waysFirst")}</p>
+            <SellWays shop={shop} first />
             <p class="hint">{t("firstFree")}</p>
-            <div class="merchant-pair">
-              <GroupStart shop={shop} />
-              {shelf ? (
-                <a class="btn btn-quiet" href={`${BASE}/my/t/${shelf.id}/edit`}>
-                  {t("firstShelf")}
-                </a>
-              ) : (
-                <StoreStart slug={shop.slug} />
-              )}
-            </div>
-            <p class="hint">{t("firstSellLine")}</p>
           </>
         )}
         {n > 0 && (
@@ -574,12 +549,9 @@ function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean;
             {steps.map((step, at) => step.done && <StepDone key={step.key} name={step.key} fresh={!before[at].done} />)}
           </ul>
         )}
-        {listed && !steps[1].done && <p class="hint">{t("firstOrderLine")}</p>}
-        {!starting && !steps[2].done && (
-          <a class="btn btn-quiet btn-block" href={`${BASE}/my/s/${shop.slug}`}>
-            {t("shopEditTitle")}
-          </a>
-        )}
+        {way && !told && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: onTell }} next />}
+        {way && !came && <Step step={send[way]} next={told} />}
+        {way && !shop.dressed && <Step step={{ icon: <IconPalette />, name: "shopEditTitle", line: "firstDressLine", href: at }} />}
       </div>
     </section>
   );

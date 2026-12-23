@@ -8,6 +8,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { CustomSetup as Setup } from "../../api";
 import { BASE } from "../../base";
+import type { ShopKind } from "../../engine/types";
 import { ASK_KINDS, CUSTOM_ASKS_MAX, CUSTOM_CHOICES_MAX, CUSTOM_KINDS_MAX, CUSTOM_MOST_MAX, CUSTOM_NOTE_MAX, CUSTOM_PHOTOS_MAX, CUSTOM_PRESETS, PRESET_NUMBERS, readCustomPlan, type AskKind, type CustomAsk, type CustomKind, type CustomPlan, type CustomPlanError, type CustomPreset } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
 import { vancouverDay } from "../../engine/time";
@@ -17,9 +18,11 @@ import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
 import { IconCheck, IconClose, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
-import { fromText } from "./CustomCard";
+import { fromText, IconMade } from "./CustomCard";
 import { tick as felt } from "./haptic";
+import { IconEye } from "./icons-my";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
+import { Opened } from "./Opened";
 import { sendPhoto } from "./photos";
 import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
@@ -98,6 +101,10 @@ const MAKERS: Record<CustomPreset, { name: Key; /** a shop kind's tint (styles.c
     asks: [],
   },
 };
+/** What a shop of a kind most likely makes: first in the row (T108). */
+const LIKELY: Partial<Record<ShopKind, readonly CustomPreset[]>> = { bakery: ["cake"], handmade: ["craft", "flowers"], kitchen: ["feast", "cake"] };
+const presetsFor = (kind: ShopKind): CustomPreset[] => [...new Set([...(LIKELY[kind] ?? []), ...CUSTOM_PRESETS])];
+
 const ASK_WORDS: Record<AskKind, Key> = { one: "czKindOne", many: "czKindMany", text: "czKindText" };
 const TROUBLES: Record<CustomPlanError, Key> = { bad: "failed", kinds: "czErrKinds", kindname: "czErrName", ask: "czErrAsk", choices: "czErrChoices", days: "czErrDays", ways: "czErrWays" };
 
@@ -141,7 +148,7 @@ export function CustomSetup({ slug }: { slug: string }) {
             <p>{t("czFirstLead", { name: page.name })}</p>
           </section>
           <div class="kind-tiles">
-            {CUSTOM_PRESETS.map((preset) => (
+            {presetsFor(page.kind).map((preset) => (
               <button type="button" key={preset} class="kind-tile tint" data-kind={MAKERS[preset].tint} onClick={() => (felt(), scrollTo(0, 0), edits.set(startPlan(preset)))}>
                 <span class="kind-tile-icon" aria-hidden="true">
                   {svg(26, MAKERS[preset].art, 1.8)}
@@ -196,6 +203,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const fresh = page.plan === null;
   const set = (next: Partial<CustomPlan>) => {
     setWrong(null);
@@ -214,7 +222,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
     setWrong(null);
     try {
       onSaved(await saveCustomSetup(slug, read));
-      say(t(read.on ? (fresh ? "czOpened" : "czSaved") : "czSavedOff"));
+      if (!fresh || !read.on) say(t(read.on ? "czSaved" : "czSavedOff"));
       if (fresh) scrollTo({ top: 0 });
       setBusy(false);
       return true;
@@ -243,7 +251,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        void save().then((went) => went && fresh && plan.on && setOpened(true));
       }}
     >
       <section class="hero">
@@ -257,7 +265,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
             <span>{t("czToList")}</span>
             <IconNext size={16} />
           </a>
-          {page.plan?.on && (
+          {page.plan?.on && page.live && (
             <a class="how-chip" href={`${BASE}/s/${slug}/custom`}>
               <span>{t("czToPage")}</span>
               <IconNext size={16} />
@@ -390,6 +398,22 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
         edits.changed && <SaveBar busy={busy} onDrop={discard} />
       )}
       {leaving}
+      {opened && (
+        <Opened
+          title={page.live ? "czOpened" : "czReady"}
+          line={page.live ? "openedNext" : "czReadyLine"}
+          steps={
+            page.live
+              ? [
+                  { name: "shareCustom", line: "shareCustomLine", copy: `${location.origin}${BASE}/s/${slug}/custom` },
+                  { icon: <IconEye />, name: "czToPage", line: "czTryIt", href: `${BASE}/s/${slug}/custom` },
+                  { icon: <IconMade size={20} />, name: "czToList", line: "czListLine", href: `${BASE}/my/s/${slug}/customs` },
+                ]
+              : []
+          }
+          onClose={() => setOpened(false)}
+        />
+      )}
       {kind && (
         <KindSheet
           key={kind.id}

@@ -110,7 +110,7 @@ export function decidedNotice(decision: Decision, name: string, kind?: ShopKind)
   if (decision.do === "accept") {
     const [zh, en] = booksFirst(kind)
       ? ["把在线预约设好，客人就能自己看空位、约时间；已经设好的，现在就能约了。门口的预约码也可以打印出来贴上。", "Set up its bookings, and people can see what's free and pick a time themselves. If you've set them up already, they can book right away. Print the booking code for your door, too."]
-      : ["现在可以上商品、开团，把店铺链接发进群里，买家就能下单。", "List your goods or start a group buy, and share your shop's link: buyers can order right away."];
+      : ["现在可以上商品、开团、接定制，等的时候准备好的都还在；把店铺链接发进群里，买家就能下单。", "List your goods, start a group buy or take custom orders (what you got ready while you waited is still there), and share your shop's link: buyers can order right away."];
     return mail(`温村好物 「${name}」开通了 · Your shop is open`, [`你的店「${name}」通过了审核，开通了。${zh}`], [`"${name}" has been approved and is open. ${en}`]);
   }
   if (decision.do === "return") {

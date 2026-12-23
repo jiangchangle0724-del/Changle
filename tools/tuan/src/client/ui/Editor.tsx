@@ -25,17 +25,19 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type Unit } from "../../engine/types";
+import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { IconBell, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { useLeaving } from "./Unsaved";
+import { IconEye } from "./icons-my";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { OpenedWhat } from "./Opened";
 
 // Like checkout, remember only a digest and a random key across remounts.
 // No customer numbers or imported documents go into the retry record.
@@ -1468,7 +1470,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   useLang();
   const fresh = offerId === null;
   useTitle(t(fresh ? "editNew" : "editChange"));
-  const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; tax?: ShopTax } | null>(null);
+  const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; status?: ShopStatus; tax?: ShopTax } | null>(null);
+  const waits = shop?.status === "pending";
   /** the shop's latest group buy, to start from */
   const [last, setLast] = useState<{ id: string; title: string } | null>(null);
   const [status, setStatus] = useState<OfferStatus | null>(null);
@@ -1591,7 +1594,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       return;
     }
     if (!mine) return;
-    setShop({ slug: mine.slug, name: mine.name, kind: mine.kind, tax: mine.tax });
+    setShop({ slug: mine.slug, name: mine.name, kind: mine.kind, status: mine.status, tax: mine.tax });
     const latest = mine.offers.find((offer) => offer.kind === "group");
     setLast(latest ? { id: latest.id, title: latest.title } : null);
     if (draft || (from && !doc.page)) return;
@@ -1747,6 +1750,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           saveDraft(shop.slug, other);
           dropDraft(shop.slug + ".aside");
         } else dropDraft(shop.slug);
+      }
+      // (T108: at a shop still waiting for the site's owner there's nothing to send round yet: it's said that it's ready)
+      if (waits && open && !to) {
+        setListed(true);
+        window.scrollTo(0, 0);
+        return;
       }
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(to ?? `${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
@@ -1959,17 +1968,22 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   );
   if (listed && shop) {
     const link = shopLink(shop.slug);
+    // (T108: a shop still waiting for the site's owner has got it ready, and it goes on sale with the shop)
     return (
-      <div class="page page-grouped">
-        <section class="hero">
-          <p class="shop-name">{shop.name}</p>
-          <h1>{t("firstListed")}</h1>
-        </section>
-        <section class="panel">
-          <a class="btn btn-primary btn-block" href={`${link}?preview`}>{t("firstView")}</a>
-          <CopyButton text={link} label={t("firstCopy")} />
-          <a class="btn btn-quiet btn-block" href={`${BASE}/my/t/${offerId}`}>{t("firstManage")}</a>
-        </section>
+      <div class="page opened-page">
+        <OpenedWhat
+          title={!waits ? "firstListed" : store ? "firstShelved" : "firstGrouped"}
+          line={waits ? "firstShelvedLine" : "openedNext"}
+          steps={
+            waits
+              ? []
+              : [
+                  { name: "firstCopy", line: "firstCopyLine", copy: link },
+                  { icon: <IconEye />, name: "firstView", line: "firstViewLine", href: `${link}?preview` },
+                  { icon: <IconBell />, name: "openedHome", line: "openedHomeLine", href: `${BASE}/my` },
+                ]
+          }
+        />
       </div>
     );
   }
@@ -2179,7 +2193,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   </button>
                 ) : (
                   <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
-                    {t(!draft.slotsOn && draft.points.some(point => !point.hours.trim()) ? "wizAnyway" : draft.opens ? "editAnnounce" : "openDraft")}
+                    {t(!draft.slotsOn && draft.points.some(point => !point.hours.trim()) ? "wizAnyway" : draft.opens ? "editAnnounce" : waits ? "openWhenIn" : "openDraft")}
                   </button>
                 )}
               </div>
@@ -2212,7 +2226,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 <div class="dock">
                   {status === "draft" ? (
                     <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
-                      {t(draft.opens ? "editAnnounce" : "openDraft")}
+                      {t(draft.opens ? "editAnnounce" : waits ? "openWhenIn" : "openDraft")}
                     </button>
                   ) : (
                     <>

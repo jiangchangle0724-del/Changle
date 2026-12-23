@@ -16,11 +16,11 @@ import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
 import { BRAND_TOKENS, IconCalendar, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
-import { confetti } from "./confetti";
 import { IconFloor } from "./Desk";
 import { tick as felt } from "./haptic";
 import { IconEye } from "./icons-my";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
+import { Opened } from "./Opened";
 import { PosterView } from "./PosterView";
 import { billText } from "./Times";
 import { SaveBar, useEdits, useLeaving } from "./Unsaved";
@@ -457,7 +457,23 @@ function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: 
         edits.changed && <SaveBar busy={busy} onDrop={discard} />
       )}
       {leaving}
-      {opened && <Opened slug={slug} live={page.live} onSign={() => (setOpened(false), setSign(true))} onClose={() => setOpened(false)} />}
+      {/* (the first save is the moment it opens for bookings, T106: what to do next, the sign that brings people in first) */}
+      {opened && (
+        <Opened
+          title={page.live ? "bsOpened" : "bsReady"}
+          line={page.live ? "openedNext" : "bsReadyLine"}
+          steps={
+            page.live
+              ? [
+                  { icon: <IconCalendar />, name: "floorSign", line: "floorSignLine", onClick: () => (setOpened(false), setSign(true)) },
+                  { icon: <IconEye />, name: "bsToPage", line: "bsTryIt", href: `${BASE}/s/${slug}/book` },
+                  { icon: <IconFloor />, name: "bsToBoard", line: "bsBoardLine", href: `${BASE}/my/s/${slug}/bookings` },
+                ]
+              : []
+          }
+          onClose={() => setOpened(false)}
+        />
+      )}
       {sign && page.plan && page.live && <DoorSign slug={slug} name={page.name} plan={page.plan} onClose={() => setSign(false)} />}
       {kind && (
         <KindSheet
@@ -476,56 +492,6 @@ function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: 
     </form>
   );
 }
-
-/** The first save is the moment a place opens for bookings (T106): what to do with it next, the sign that brings people in first. At a shop still waiting for the site's owner, that it's ready. */
-function Opened({ slug, live, onSign, onClose }: { slug: string; live: boolean; onSign: () => void; onClose: () => void }) {
-  const mark = useRef<HTMLSpanElement>(null);
-  useEffect(() => confetti(mark.current), []);
-  const ways = [
-    { href: `${BASE}/s/${slug}/book`, icon: <IconEye />, name: "bsToPage", line: "bsTryIt" },
-    { href: `${BASE}/my/s/${slug}/bookings`, icon: <IconFloor />, name: "bsToBoard", line: "bsBoardLine" },
-  ] as const;
-  return (
-    <Sheet title={t(live ? "bsOpened" : "bsReady")} onClose={onClose}>
-      <div class="opened">
-        <span class="apply-done-mark" ref={mark} aria-hidden="true">
-          <svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-            <path class="apply-done-tick" d="M13 25l7.5 7.5L35 17" />
-          </svg>
-        </span>
-        <p>{t(live ? "bsOpenedLine" : "bsReadyLine")}</p>
-        {live ? (
-          <>
-            <button type="button" class="setup-step" data-next="" onClick={onSign}>
-              <Way icon={<IconCalendar />} name="floorSign" line="floorSignLine" />
-            </button>
-            {ways.map(({ href, ...way }) => (
-              <a key={href} class="setup-step" href={href}>
-                <Way {...way} />
-              </a>
-            ))}
-          </>
-        ) : (
-          <a class="btn btn-primary btn-block" href={`${BASE}/my`}>
-            {t("bsReadyGo")}
-          </a>
-        )}
-      </div>
-    </Sheet>
-  );
-}
-const Way = ({ icon, name, line }: { icon: ComponentChildren; name: Key; line: Key }) => (
-  <>
-    <span class="setup-icon" aria-hidden="true">
-      {icon}
-    </span>
-    <span class="setup-words">
-      <strong>{t(name)}</strong>
-      <span class="hint">{t(line)}</span>
-    </span>
-    <IconNext size={16} />
-  </>
-);
 
 /** 分时段价格 (T90): the times it costs something else: cheaper on weekday afternoons, dearer at weekends. One tap adds one of those with its days and hours filled in; what it costs then is all there is to type. */
 function Rates({ kind, plan, onChange }: { kind: BookingKind; plan: BookingPlan; onChange: (rates: BookingRate[]) => void }) {

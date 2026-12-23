@@ -2,10 +2,9 @@
 // (Desk.tsx), with whose shop it is over them. A phone never fetches this: there the way back is at the page's top.
 import type { MerchantRoute } from "../../engine/routes";
 import { BASE } from "../../base";
-import { can } from "../../engine/helpers";
 import { getMy, shopShown } from "../api";
 import { useLang } from "./common";
-import { Face, floorOf, Places, placesOf, placesWere, type Place } from "./Desk";
+import { Face, floorOf, ordersWait, Places, placesOf, placesWere, type Place } from "./Desk";
 import { useMerchant } from "./My";
 
 /** Which of the places each page is part of. (The board is the front desk's own screen: it keeps all of it. 店里的大屏 is for the wall.) */
@@ -43,7 +42,7 @@ export function Rail({ at, id }: { at: Place; id: string }) {
       ) : (
         <span class="wb-shop" />
       )}
-      {!trouble && <Places at={at} places={places} floor={floor} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
+      {!trouble && <Places at={at} places={places} floor={floor} fresh={ordersWait(shop)} asking={home?.applications?.length ?? 0} />}
     </div>
   );
 }

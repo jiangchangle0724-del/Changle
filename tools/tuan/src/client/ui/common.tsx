@@ -873,7 +873,8 @@ export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage
 }
 
 export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFact) {
-  if (!pays?.ways.length && !pay) return null;
+  // (T109: with the money about to go, that a shop hasn't said how is worth saying)
+  if (!pays?.ways.length && !pay) return Heading ? null : <p class="hint">{t("payUnsaid")}</p>;
   // Only infer a payment address for an old, words-only shop.
   const payee = !pays?.ways.length && emailIn(pay);
   return (

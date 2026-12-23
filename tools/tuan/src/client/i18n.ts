@@ -272,6 +272,7 @@ const STRINGS = {
   rosterMore: { zh: "展开全部 {n} 单", en: "Show all {n}" },
   rosterLast: { zh: "看最近 {n} 单", en: "Show the last {n}" },
   contact: { zh: "联系商家", en: "Contact" },
+  payUnsaid: { zh: "店家还没写怎么收款，付之前先问一声。", en: "The shop hasn't said how to pay yet: ask before you send anything." },
   howToPay: { zh: "怎么付款", en: "How to pay" },
   permit: { zh: "许可", en: "Permit" },
   shopPast: { zh: "开过的团", en: "Earlier group buys" },

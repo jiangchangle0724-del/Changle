@@ -376,12 +376,10 @@ export const BOOK_STRINGS = {
   bsSaving: { zh: "正在保存…", en: "Saving…" },
   bsOpened: { zh: "开好了，客人现在就能约", en: "You're open for bookings" },
   // (the first save, T106: what to do with it next; and at a shop still waiting for the site's owner)
-  bsOpenedLine: { zh: "接下来可以：", en: "What to do next:" },
   bsTryIt: { zh: "先自己约一次试试，随时能取消。", en: "Book one yourself to try it. You can cancel any time." },
   bsBoardLine: { zh: "客人来了点一下开始，走的时候点一下结账。", en: "Tap once when people arrive, and once more for their bill." },
   bsReady: { zh: "预约设好了", en: "Your bookings are set up" },
   bsReadyLine: { zh: "店铺审核通过以后，客人马上就能约。", en: "People can book as soon as your shop is approved." },
-  bsReadyGo: { zh: "回到今天", en: "Back to Today" },
   bsNotYet: { zh: "店铺还在审核，通过以后客人才看得到。", en: "Your shop is still being reviewed. People see this once it's approved." },
   bsSaved: { zh: "保存好了", en: "Saved" },
   bsSavedOff: { zh: "保存好了，在线预约关着", en: "Saved. Online booking is off" },

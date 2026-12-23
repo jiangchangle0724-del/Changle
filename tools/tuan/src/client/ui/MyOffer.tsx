@@ -660,7 +660,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         {state === "soon" && <p class="hint">{page.reminders > 0 ? `${t("opensWaiting")} ${t("opensReminders", { n: page.reminders })}` : t("opensWaiting")}</p>}
         {state === "draft" && offer.opensAt != null && now < offer.opensAt && <p class="hint">{t("draftOpens", { when: whenText(offer.opensAt) })}</p>}
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
-        {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
+        {page.shop.status === "pending" && <p class="hint">{t(store ? "applyPendingShelf" : "applyPendingOffer")}</p>}
         {/* the one thing to do while it isn't taking orders (yet, or again) */}
         {!goods ? null : state === "soon" ? (
           <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => setOpening(true)}>
