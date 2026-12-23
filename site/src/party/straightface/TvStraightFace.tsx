@@ -466,12 +466,12 @@ function Finale({ v, t, who, sound }: Round) {
       </div>
       <div className="tvsf-page" key={at}>
         {page ? (
-          <article className="entry slip" style={{ backgroundImage: `url(${THING.page})` }}>
+          <article className="entry sf-slip" style={{ backgroundImage: `url(${THING.page})` }}>
             <span className="entry-head">
               <span className="entry-pack">{say(S.nightTitle)}</span>
-              <b className="slip-score tabular">{points(say, page.score)}</b>
+              <b className="sf-slip-score tabular">{points(say, page.score)}</b>
             </span>
-            <span className="slip-who">
+            <span className="sf-slip-who">
               <Worn who={who(page.id)} as={page.place === 1 ? "winner" : null} size={110} />
               <span>
                 <strong className="entry-word" style={vars({ "--ems": serifEms(page.name) })}>{page.name}</strong>
@@ -479,14 +479,14 @@ function Finale({ v, t, who, sound }: Round) {
               </span>
             </span>
             <p className="entry-def">{page.means}</p>
-            <p className="slip-use">
+            <p className="sf-slip-use">
               <b>{say(S.nightUse)}</b>
               {page.use}
             </p>
-            {page.did.length > 0 && <p className="slip-did">{page.did.join(" · ")}</p>}
+            {page.did.length > 0 && <p className="sf-slip-did">{page.did.join(" · ")}</p>}
           </article>
         ) : word ? (
-          <Entry term={word.term} pack={word.pack ?? null} level={word.level ?? null} definition={word.definition} shown className="slip" />
+          <Entry term={word.term} pack={word.pack ?? null} level={word.level ?? null} definition={word.definition} shown className="sf-slip" />
         ) : null}
       </div>
       <ul className="tvsf-rank">

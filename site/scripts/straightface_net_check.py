@@ -434,8 +434,8 @@ def main():
         for g in phones:
             seen = g.evaluate("JSON.parse(localStorage.getItem('changle.sf.seen') || '[]')")
             ok(all(c in seen for c in played), f"{g._name}'s phone remembers the four cards played ({len(seen)} in all)")
-        ok(all(g.locator(".night-deck > li").count() == 8 for g in phones), "tonight's dictionary on every phone: four people, four words")
-        ok(len({g.locator(".slip-who .entry-word").first.inner_text() for g in phones}) == 1, "the same names on every phone (the table's names, not 'you')")
+        ok(all(g.locator(".sf-night-deck > li").count() == 8 for g in phones), "tonight's dictionary on every phone: four people, four words")
+        ok(len({g.locator(".sf-slip-who .entry-word").first.inner_text() for g in phones}) == 1, "the same names on every phone (the table's names, not 'you')")
         played_all = [l["term"]["zh"] for l in v.get("learned") or []]
         ok(len(set(played_all)) == len(played_all), f"no word twice in one game, though Dan's phone had played every card ({played_all})")
         bg = phones[1]
