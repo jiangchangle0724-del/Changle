@@ -87,6 +87,86 @@ test("a phone draws its own body where the room will have it, a round trip on fr
   assert.ok(worstFrameOnly > 4 * worst, `a round trip behind: ${worstFrameOnly.toFixed(2)} off (ahead: ${worst.toFixed(3)})`);
 });
 
+test("a punch's own frame, between two steps, is followed on by the room's beat, not by one of its own", () => {
+  const stick = thumb(
+    [
+      [200, { x: 1, y: 0 }],
+      [640, { x: -0.7, y: -0.7 }],
+      [980, STILL]
+    ],
+    2_000
+  );
+  // the room with a step of a punch's own every now and then: 13 to 41 ms after one of its beat
+  const extra = new Set([313, 441, 672, 727, 819, 988, 1_041, 1_130]);
+  let match = createMatch(players, 0, 18);
+  for (const other of match.characters) if (other.ownerId !== "one") other.y = 52;
+  const steps: { at: number; body: Body }[] = [{ at: 0, body: bodyOf(match) }];
+  for (let now = 1; now <= 2_000; now++) {
+    if (now % SIMULATION_STEP_MS && !extra.has(now)) continue;
+    match = advanceMatch(match, now, { one: stick(now - UP) });
+    steps.push({ at: now, body: bodyOf(match) });
+  }
+  const latest = (time: number) => steps.filter((step) => step.at <= time).at(-1)!;
+  let worst = 0;
+  let worstOwnBeat = 0;
+  for (let now = 380; now <= 1_250; now += 5) {
+    holdStick(stick(now));
+    const frame = latest(now - DOWN);
+    const off = frame.at % SIMULATION_STEP_MS;
+    if (!off) continue;
+    // (what the room has at its last step before then: the step under way is a guess either way)
+    const at = Math.floor((now + UP) / SIMULATION_STEP_MS) * SIMULATION_STEP_MS;
+    const truth = latest(at).body;
+    const when = at - UP;
+    const on = ahead(frame.body, frame.at + DOWN - (UP + DOWN), when, PLAYER_SPEED, STILL, undefined, off);
+    const own = ahead(frame.body, frame.at + DOWN - (UP + DOWN), when, PLAYER_SPEED, STILL);
+    worst = Math.max(worst, Math.hypot(on.x - truth.x, on.y - truth.y));
+    worstOwnBeat = Math.max(worstOwnBeat, Math.hypot(own.x - truth.x, own.y - truth.y));
+  }
+  assert.ok(worst < 0.16, `${worst.toFixed(3)} off`);
+  assert.ok(worstOwnBeat > 2 * worst, `on a beat of its own: ${worstOwnBeat.toFixed(3)} off (on the room's: ${worst.toFixed(3)})`);
+});
+
+test("walking through people, a phone's own body leans and stops as the room has it, not on into them", () => {
+  const STEP = SIMULATION_STEP_MS;
+  let off = 0;
+  let blind = 0;
+  let count = 0;
+  for (let seed = 40; seed < 46; seed++) {
+    let match = createMatch(players, 0, seed);
+    let stick = STILL;
+    for (let now = STEP; now <= 9_000; now += STEP) {
+      const body = match.characters.find((item) => item.ownerId === "one")!;
+      // the thumb heads for someone close by, someone else every second
+      if (now % 1_000 === STEP) {
+        const away = (other: { x: number; y: number }) => Math.hypot(other.x - body.x, other.y - body.y);
+        const to = match.characters.filter((other) => other !== body && away(other) > 2).sort((a, b) => away(a) - away(b))[1];
+        const angle = Math.atan2(to.y - body.y, to.x - body.x);
+        stick = { x: Math.cos(angle) * 0.55, y: Math.sin(angle) * 0.55 };
+        forgetStick();
+      }
+      noteSent(stick, now);
+      holdStick(stick);
+      // three steps on from this frame (a line of 150 ms), against what the room makes of them
+      const mine = bodyOf(match);
+      const crowd = { bodies: match.characters.map((other) => ({ x: other.x, y: other.y, vx: other.velocity.x, vy: other.velocity.y })), me: match.characters.indexOf(body) };
+      let then = match;
+      for (let step = 0; step < 3; step++) then = advanceMatch(then, now + step * STEP, { one: stick });
+      const truth = bodyOf(then);
+      match = advanceMatch(match, now, { one: stick });
+      // (once it's under way: what was sent before is forgotten with each new heading)
+      if (now % 1_000 < 200) continue;
+      const on = ahead(mine, now - STEP, now + 2 * STEP, PLAYER_SPEED, STILL, undefined, 0, crowd);
+      const blindly = ahead(mine, now - STEP, now + 2 * STEP, PLAYER_SPEED, STILL);
+      off += Math.hypot(on.x - truth.x, on.y - truth.y);
+      blind += Math.hypot(blindly.x - truth.x, blindly.y - truth.y);
+      count++;
+    }
+  }
+  assert.ok(off / count < 0.07, `${(off / count).toFixed(3)} off on average`);
+  assert.ok(blind > 2.5 * off, `blind to them: ${(blind / count).toFixed(3)} off (seeing them: ${(off / count).toFixed(3)})`);
+});
+
 test("a flick the room never heard of is not replayed: only the step still under way goes by the stick as it is", () => {
   forgetStick();
   holdStick({ x: 1, y: 0 });
