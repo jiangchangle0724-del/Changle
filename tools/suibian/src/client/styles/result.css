@@ -44,7 +44,11 @@
 @supports (height: 1svh) {
   .phase-finding .susan { --s: min(78vw, 46svh, 22rem); }
 }
-.finding-line[data-anim], .finding-line { animation: fade var(--dur-enter) var(--ease-out); }
+/* What was understood, under the table while it looks. */
+.sought { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); }
+.ask .sought { color: var(--color-text); }
+.sought .wish { min-height: var(--space-8); color: var(--color-text); font-weight: 600; }
+.sought .wish[data-anim="join"] { animation: join var(--dur-emphasis) var(--ease-pop) calc(var(--dur-exit) + var(--enter-order) * var(--dur-exit) / 2 - var(--ago)) backwards; }
 .diners { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
 .diner-faces { display: flex; }
 .diner { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-left: calc(var(--space-2) * -1); border: 2px solid var(--color-surface); border-radius: var(--r-pill); background: var(--who); color: var(--color-on-accent); font-weight: 800; }

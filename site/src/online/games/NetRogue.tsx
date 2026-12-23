@@ -7,13 +7,13 @@
  */
 import { Layers } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { CUP_ALL, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
 import { BigCard, TURN_MS } from "../../games/rogueBig";
-import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
+import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
 import { CUP_HOW, cupLine, KingsCup } from "../../games/rogueCup";
@@ -46,7 +46,7 @@ const ONLINE_HOW: Record<string, T> = {
   buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them."),
   gardens: t("选一个园。从下一位开始，灯到谁谁说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, whoever the light is on names one, then taps their phone."),
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "When the number lights up, everyone races to tap it. Two on the same number both drink; whoever is left drinks too."),
-  camera: t("照相机牌在你手机上，什么时候点你挑，只能点一次。点了你的摄像头打开，大家定住几秒，到点咔嚓一下，照片在你手机上。", "The camera card is on your phone. Tap it whenever you like, once: your camera opens, everyone holds still, click, and the photo is on your phone."),
+  camera: t("照相机牌在你手机上，什么时候点你挑，只能点一次。点了对准大家，镜头一开都定住。咔嚓一下，谁动了，你手机上的照片会用红笔圈出来。", "The camera card is on your phone, good for one shot, whenever you like. Tap it and point it at everyone: they hold still, click, and whoever moved is ringed in red on your photo."),
   nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的喝。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest drinks."),
   sevens: t("大家轮流在手机上报数，遇到 7 的倍数或带 7 的要按过。", "Everyone counts in turn on their phone; on a seven, tap pass."),
   wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，喝一口再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and drinks first."),
@@ -343,13 +343,17 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const endCard = helpOut && v.phase !== "draw" && v.phase !== "done" && !drawer;
 
   /* ---------------- the cards being kept ---------------- */
+  // (the camera card: this phone's camera opens first, then the table freezes)
+  const [arming, setArming] = useState<Arming>(null);
+  const skipCamera = useCallback(() => setArming("blind"), []);
+  const armed = useCallback(() => setArming(null), []);
   const action = (p: Power, who: string, used: boolean): { words?: string; onTap?: () => void; off?: boolean } => {
     if (watching) return {};
     if (p === "wc") return { words: zh ? "上厕所" : "WC", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
     if (who !== me) return {};
     // (a timed round's buttons would be covered while its clock ran on)
     const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
-    if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => g("camera"), off: wait };
+    if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => setArming("open"), off: wait || !!arming };
     if (p === "nose") return used ? {} : { words: zh ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), off: wait };
     if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Got one")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
     return { words: zh ? "你陪着喝" : "You're it" };
@@ -468,7 +472,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           />
         </div>
         <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
-        <Interrupts v={v} colors={colors} sound={sound} offset={offset} />
+        <Interrupts v={v} colors={colors} sound={sound} offset={offset} arming={arming} onSkip={skipCamera} onArmed={armed} />
       </NetFrame>
     </HouseContext.Provider>
   );
@@ -491,7 +495,9 @@ export function NetDial({ total, endsAt, onTap, onDown, label, children }: { tot
 
 /* ---------------- the camera and the nose: they stop the whole table ---------------- */
 
-function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record<string, number>; sound: boolean; offset: number }) {
+type Arming = "open" | "blind" | null;
+
+function Interrupts({ v, colors, sound, offset, arming, onSkip, onArmed }: { v: RogueView; colors: Record<string, number>; sound: boolean; offset: number; /** this phone's camera is opening for a photo (or its holder would rather go without) */ arming: Arming; onSkip: () => void; onArmed: () => void }) {
   const { me, g, nameOf } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -505,10 +511,23 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
     if (e.k === "fx" && e.fx === "camera") window.setTimeout(() => setFlash(Date.now()), ROGUE_MS.freeze);
   });
   const freezeOver = useReached(it?.kind === "camera" && it.phase === "freeze" ? it.endsAt : null);
+  const freezing = it?.kind === "camera" && it.phase === "freeze" && !freezeOver;
   // the holder's phone is the camera (games/rogueCamera.tsx): it opens for the freeze, takes the still as it ends, and shows it to the holder
   const mine = it?.kind === "camera" && it.by === me;
   const [shot, setShot] = useState<Shot | null>(null);
-  const vf = useViewfinder(mine && !shot);
+  // (it opens before anyone has to freeze: the first time, a phone asks whether it may)
+  const vf = useViewfinder((mine && !shot) || arming === "open");
+  const eye = useEye(vf, mine && freezing && vf.status === "on");
+  useEffect(() => {
+    if (!arming) return;
+    if (it) return onArmed();
+    if (arming === "open" && canShoot() && vf.status !== "on" && vf.status !== "failed") return;
+    g("camera");
+    // (the table is busy with something else after all)
+    const id = window.setTimeout(onArmed, 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arming, vf.status, !!it]);
   const snapped = useRef(false);
   const camKey = it?.kind === "camera" ? `${it.by}-${it.phase === "freeze" ? it.endsAt : "judge"}` : "";
   useEffect(() => {
@@ -523,7 +542,8 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
     const over = it.phase !== "freeze" || freezeOver;
     if (!over || snapped.current) return;
     snapped.current = true;
-    void vf.snap().then((taken) => setShot(taken));
+    const spots = eye();
+    void vf.snap().then((taken) => setShot(taken && { ...taken, spots }));
     // (the phase and the clock are what change)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mine, camKey, freezeOver]);
@@ -532,7 +552,6 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
   const noseAt = it?.kind === "nose" ? it.endsAt : 0;
   const [touched, setTouched] = useState(0);
   const mustTouch = it?.kind === "nose" && it.by !== me && !watching && !it.tapped.includes(me) && touched !== noseAt;
-  const freezing = it?.kind === "camera" && it.phase === "freeze" && !freezeOver;
   const live = mine && vf.status === "on";
   return (
     <>
@@ -562,6 +581,11 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
               {zh ? `${nameOf(it.by)} 喊的，最慢的${pen.isCustom ? "受罚" : "喝"}` : `${nameOf(it.by)} called it: the slowest ${pen.isCustom ? "pays" : "drinks"}`}
             </p>
             <TimerArc seconds={ROGUE_MS.nose / 1000} running endsAt={it.endsAt} offset={offset} size={56} />
+          </motion.div>
+        )}
+        {arming && !it && (
+          <motion.div key="arming" className="interrupt-layer" role="dialog" aria-modal="true" aria-label={zh ? "照相机" : "Camera"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Opening vf={vf} onSkip={onSkip} onCancel={onArmed} />
           </motion.div>
         )}
         {it?.kind === "camera" && (
@@ -595,13 +619,13 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
                       </div>
                     )}
                   </div>
-                  <p className="rg-photo-line">{mine ? (zh ? "谁动了？" : "Who moved?") : zh ? `${nameOf(it.by)} 在看照片，看谁动了` : `${nameOf(it.by)} is checking who moved`}</p>
+                  <p className="rg-photo-line">{mine ? askOf(shot, zh) : zh ? `${nameOf(it.by)} 在看照片，看谁动了` : `${nameOf(it.by)} is checking who moved`}</p>
                 </div>
                 {mine && (
                   <>
                     <Faces people={players.filter((p) => p.id !== me)} colorOf={(id) => colors[id] ?? 0} onPick={(p) => g("moved", { target: p.id })} />
                     <div className="rg-photo-actions">
-                      <button type="button" className="btn btn-ghost" onClick={() => g("moved", {})}>
+                      <button type="button" className={`btn ${shot?.spots?.length === 0 ? "btn-primary" : "btn-ghost"}`} onClick={() => g("moved", {})}>
                         {zh ? "没人动" : "Nobody moved"}
                       </button>
                       {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}

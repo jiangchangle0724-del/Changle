@@ -3,12 +3,14 @@ import { afterTable, botPic, MOODS, warm, type BotId, type Mood } from "./art";
 import { Suit } from "./Cards";
 import { Trim } from "./Moments";
 import { Guest, type Mood as GuestMood } from "../../online/table/Guest";
+import { Sitter, type Sits } from "../../online/table/Sitter";
 import type { Hat } from "../../shared/looks";
 import type { ESuit } from "../../shared/protocol";
 import type { Layout, Rel } from "./space";
 
-/** Someone as they look at every table on the site: 骰子团子 in their own colour, in what they wear, the host with the crown. */
-export type Look = { c: number; hat?: Hat | null; crown?: boolean };
+/** Someone as they look at every table on the site: their own 公仔 (`own`), or 骰子团子 in their own colour, in what they wear, the host with the crown. */
+export type Look = { c: number; hat?: Hat | null; crown?: boolean; own?: Sits };
+export const Body = ({ look: { own, ...look }, mood }: { look: Look; mood: GuestMood }) => (own ? <Sitter seat={own} crown={look.crown} mood={mood} /> : <Guest {...look} mood={mood} />);
 /** Who sits somewhere: a person (as their 团子, or by a photo of their own), or one of the four sweets. */
 export type Who = { name: string; bot?: BotId; look?: Look; face?: (size: number) => ReactNode; mine?: boolean; away?: boolean };
 
@@ -50,7 +52,7 @@ export const Figure = memo(function Figure({ rel, who, mood, feel, turn, dim, L 
             <img key={m} className={`${m === "blink" ? "eu-blink" : ""} ${m === mood || (m === "blink" && (mood === "idle" || mood === "think")) ? "is-on" : ""}`} src={botPic(bot, facing, m)} alt="" draggable={false} />
           ))
         ) : who.look ? (
-          <Guest {...who.look} mood={who.away ? "sleep" : (feel ?? FEEL[mood])} />
+          <Body look={who.look} mood={who.away ? "sleep" : (feel ?? FEEL[mood])} />
         ) : (
           <span className="eu-person">{who.face?.(Math.round(size))}</span>
         )}

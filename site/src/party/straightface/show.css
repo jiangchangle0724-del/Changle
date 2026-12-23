@@ -1,9 +1,11 @@
 /* 一本正经's reveal (Show.tsx): the row of dictionaries, who stands out of each, and what a round was worth. */
 .show {
-  /* how wide a book is when it has come forward (Show.tsx reads it off .show-size) */
-  --hero: min(60vw, 240px, calc((100svh - 240px) * 0.66));
+  /* how wide a book is when it has come forward (Show.tsx reads it off .show-size): as big as the screen has room for */
+  --hero: min(76vw, 340px, calc((100svh - 216px) * 0.72));
   position: relative;
   display: grid;
+  /* the line, and a stage as high as that book: the row stands in the middle of it, and the book comes forward there */
+  grid-template-rows: auto minmax(calc(var(--hero) * 4 / 3), auto);
   justify-items: center;
   gap: var(--space-6);
   width: 100%;
@@ -48,10 +50,13 @@
 }
 .show-row {
   --dw: 108px;
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 3), var(--dw));
-  justify-content: center;
-  gap: var(--space-6) var(--space-4);
+  --across: var(--space-4);
+  /* (so many in a line, and a shorter last line in the middle under it) */
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: var(--space-6) var(--across);
+  width: calc(var(--cols, 3) * (var(--dw) + var(--across)));
   margin: 0;
   /* (room for a halo) */
   padding: calc(var(--dw) * 0.2) 0 0;
@@ -64,14 +69,16 @@
 .show.n-5 .show-row,
 .show.n-6 .show-row { --cols: 3; --dw: min(27vw, 110px, calc((100svh - 316px) * 0.34)); }
 .show.n-7 .show-row,
-.show.n-8 .show-row { --cols: 4; --dw: min(20vw, 84px); gap: var(--space-6) var(--space-3); }
+.show.n-8 .show-row { --cols: 4; --dw: min(20vw, 84px); --across: var(--space-3); }
 
 .show-book {
   position: relative;
   display: grid;
+  flex: none;
+  align-content: start;
   justify-items: center;
   gap: var(--space-2);
-  min-width: 0;
+  width: var(--dw);
 }
 .show-lift {
   position: relative;
@@ -179,6 +186,11 @@
   transform-origin: 50% 92%;
   pointer-events: none;
   filter: drop-shadow(0 8px 10px rgba(20, 8, 40, 0.45));
+}
+/* (filling a phone's screen, a finger up: it stays on the screen) */
+.show-book.is-up.is-blank .show-pop {
+  inset-inline: -23%;
+  width: 146%;
 }
 .show-rays {
   position: absolute;
@@ -319,6 +331,7 @@
 .standings.n-8 { --cols: 4; }
 .standings.n-9 { --cols: 5; }
 .standings li > * {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-1);

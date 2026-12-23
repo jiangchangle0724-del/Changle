@@ -47,6 +47,12 @@
   font-size: var(--text-xs);
   font-weight: 500;
 }
+/* 好了 at the settings' foot stands on the sheet's very edge: the shared rule leaves a strip under it that the
+   list shows through (handed on in docs/briefs/straightface.md; once games/GameShell.css has it, this can go) */
+.game-setup-body:has(.sf-sub-inline) + .game-setup-done {
+  bottom: calc(-1 * (var(--safe-bottom) + var(--space-6)));
+  padding-bottom: calc(var(--safe-bottom) + var(--space-3) + var(--space-2));
+}
 .sf-title {
   font-family: var(--font-display);
   font-size: var(--text-2xl);
@@ -306,7 +312,7 @@
 }
 /* (the reactions are under the books here) */
 .sf-net .show {
-  --hero: min(60vw, 240px, calc((100svh - 310px) * 0.66));
+  --hero: min(76vw, 340px, calc((100svh - 290px) * 0.72));
 }
 /* one's own dictionary, with the round over it and the reactions (and the host's button) under it */
 .sf-net .sf-look {
@@ -329,6 +335,24 @@
   margin: 0 calc(-1 * var(--gutter)) -14px;
   padding: var(--space-3) var(--gutter) var(--space-3);
   background: linear-gradient(to top, var(--color-bg) 78%, transparent);
+}
+/* …down to the reactions' own dark: what slides under the foot doesn't show again between the two, nor
+   does the row's fade ("there is more below") fall over the foot's buttons: it has one of its own */
+.sf-foot::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: var(--color-bg);
+}
+.net-screen:has(.sf-foot) > .react-dock::before {
+  content: none;
+}
+/* (at the end the host's way to the next game stands over the reactions: online/table/NextDish.tsx) */
+@media (orientation: portrait), (min-height: 521px) {
+  .net-screen:has(> .react-dock.has-next) .sf-foot {
+    bottom: calc(64px + var(--tap-crowded) + var(--space-1) + var(--space-2) + var(--safe-bottom));
+  }
 }
 .sf-foot-row {
   display: flex;

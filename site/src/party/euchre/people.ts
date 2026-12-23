@@ -7,8 +7,8 @@ import type { EuchreView, SeatView } from "../../shared/protocol";
 import type { Shout } from "./Board";
 import type { Look } from "./Seat";
 
-/** Someone at the online table, in their own colour and hat, the host with the crown. */
-export const lookOf = (s: SeatView, host: string | undefined): Look => ({ c: seatColor(s), hat: s.h, crown: s.id === host });
+/** Someone at the online table: their 公仔, or a 团子 in their own colour and hat, the host with the crown. */
+export const lookOf = (s: SeatView, host: string | undefined): Look => ({ c: seatColor(s), hat: s.h, crown: s.id === host, own: s });
 
 /**
  * What someone sitting at the table has just called out: here it is said from their own chair (for

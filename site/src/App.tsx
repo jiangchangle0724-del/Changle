@@ -11,7 +11,7 @@ import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { loadScreens } from "./elsewhere";
 import { back, go, titleHere, useRoute, type Route } from "./router";
-import { AccountProvider, useAccount } from "./account/AccountContext";
+import { AccountProvider, useAccount, useLive, type Ring } from "./account/AccountContext";
 import { LateSheet, ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
@@ -32,6 +32,7 @@ function OnlineRoom(props: ComponentProps<typeof LateRoom>) {
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
+const Called = lazy(() => import("./account/Called").then((m) => ({ default: m.Called })));
 
 /** A one-phone game that ran a minute or more goes into the signed-in player's history. */
 function useSoloHistory(route: Route) {
@@ -121,6 +122,9 @@ function Shell() {
   // (only an account with news needs the sheet it comes in; it stays to be closed)
   const hadNews = useRef(false);
   if (me?.wish) hadNews.current = true;
+  // a friend calling you over to their table: over whatever page is open
+  const [ring, setRing] = useState<Ring | null>(null);
+  useLive((e) => e.t === "msg" && e.who && setRing(e));
   const loginShown = useRef(false);
   useEffect(() => {
     if (!wantsLogin || loginShown.current) return;
@@ -231,6 +235,7 @@ function Shell() {
     >
       <div className="room-light" aria-hidden="true" />
       {hadNews.current && <ScreenGuard quiet><Suspense fallback={null}><PerkNews /></Suspense></ScreenGuard>}
+      {ring && <ScreenGuard quiet><Suspense fallback={null}><Called ring={ring} /></Suspense></ScreenGuard>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>

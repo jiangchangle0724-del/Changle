@@ -18,9 +18,10 @@ import { JoinForm } from "./JoinForm";
 import { NeonSign } from "./NeonSign";
 import { siteHost, useQr, Wordmark } from "./parts";
 import { hasTvView, loadTvView } from "./views";
+import { useOutside, windowLine } from "./weather";
 import "./tv-lobby.css";
 
-type Line = { text: string; step?: number };
+type Line = { text: string; step?: number; source?: string };
 /** How long a line stays under the table. */
 const LINE_MS = 3600;
 
@@ -123,9 +124,10 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   const wishes = room.seats.filter((s) => s.want === game.id).map((s) => s.name);
   const some = wishes.slice(0, 4);
   const note = noteOf(game.id, zh);
+  const view = windowLine(useOutside(), zh);
   // under the table, one line at a time, as subtitles: who wants it, how it is played, whose turn it is to do what
   const lines: Line[] = nobody
-    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }]
+    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }, ...(view ? [view] : [])]
     : [
         ...(wishes.length ? [{ text: zh ? `${some.join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${some.join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one` }] : []),
         { text: zh ? game.blurb.zh : game.blurb.en },
@@ -135,9 +137,11 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         ...awards.map((a) => ({ text: `${a.title[lang]}${zh ? "：" : ": "}${a.who.slice(0, 3).map((p) => p.name).join(zh ? "、" : ", ")}${zh ? "，" : ", "}${zh ? a.line.zh : a.line.en.toLowerCase()}` })),
         { text: zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" },
         { text: zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone" },
+        ...(view ? [view] : []),
       ];
   const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
-  const next = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  // (a new game on the table starts over with what it is; while the table goes round by itself they just go on)
+  const next = lines[useTicks(LINE_MS, nobody || `${game.id}${still}`) % lines.length];
   const line: Line = told ? { text: nobody ? (zh ? "先用手机扫码坐下，桌子在手机上转" : "Scan to sit down first. The phones turn the table") : zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" } : next;
   // (the same code brings over a table that is already going: ScreenDoor.tsx)
   const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
@@ -176,9 +180,12 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         ask
       ) : (
         <footer className="tv-cue">
-          {!nobody && <Status need={need} zh={zh} />}
+          {!nobody && !line.source && <Status need={need} zh={zh} />}
           {line.step ? <i className="tabular">{line.step}</i> : null}
-          <span key={line.text}>{line.text}</span>
+          <span key={line.text}>
+            {line.text}
+            {line.source && <small>{line.source}</small>}
+          </span>
         </footer>
       )}
     </div>
