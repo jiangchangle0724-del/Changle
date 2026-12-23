@@ -741,6 +741,220 @@ def newyear():
     burst((1.04, 1.15, TOP + 1.60), 0.40, ["#2ed3d9", "#4be38f"], n=24, seed=3)
 
 
+def present(x, y, z, w, h, r, c, t, parent=None):
+    """A box in paper, tied with a ribbon."""
+    g = group((x, y, z), (0, 0, r))
+    if parent:
+        g.parent = parent
+    box((0, 0, 0), (w, w, h), mat(c, 0.45, coat=0.4), bevel=0.02, parent=g)
+    box((0, 0, h * 0.78), (w + 0.035, w + 0.035, h * 0.24), mat(c, 0.4, coat=0.5), bevel=0.016, parent=g)
+    rb = mat(t, 0.35, coat=0.7)
+    box((0, 0, 0), (w * 0.17, w + 0.045, h * 1.03), rb, bevel=0.004, parent=g)
+    box((0, 0, 0), (w + 0.045, w * 0.17, h * 1.03), rb, bevel=0.004, parent=g)
+    k = w / 0.42
+    for sd in (-1, 1):
+        ring((sd * 0.075 * k, 0, h * 1.03 + 0.05 * k), 0.060 * k, 0.021 * k, rb, n=26, rn=8, rot=(90, sd * 24, 0), scale=(1.15, 0.8, 1.6), parent=g)
+    ball((0, 0, h * 1.03 + 0.025 * k), 0.034 * k, rb, n=12, parent=g)
+    return g
+
+
+def fir(loc, H, R, tiers=7, seed=2):
+    """The big tree: skirts of branches one over another, each hem in points let down a little. Says where the points are, and how wide it is at a height."""
+    g = group(loc)
+    rnd = random.Random(seed)
+    cyl((0, 0, 0), R * 0.13, H * 0.2, mat("#6b4336", 0.8), bevel=0, n=16, parent=g)
+    tips = []
+    for i in range(tiers):
+        t = i / (tiers - 1)
+        r, z, h, n = R * (1 - t) ** 0.9 * 0.86 + R * 0.14, H * (0.11 + 0.70 * t), H * (0.30 - 0.11 * t), round(17 - 8 * t)
+        a0, N, K = rnd.uniform(0, 6.28), n * 6, 7
+
+        def b(bm):
+            rows = []
+            for k in range(K + 1):
+                q = k / K
+                row = []
+                for j in range(N):
+                    a = 2 * math.pi * j / N
+                    p = (0.5 + 0.5 * math.cos(n * a)) ** 0.8
+                    d = (r * 0.05 + (r * (0.74 + 0.28 * p) - r * 0.05) * q**0.95) * (1 + 0.10 * (p - 0.5) * q)
+                    row.append(bm.verts.new((d * math.cos(a + a0), d * math.sin(a + a0), h * (1 - q) ** 1.12 - r * 0.15 * p * q**2)))
+                rows.append(row)
+            under = [bm.verts.new((r * 0.42 * math.cos(2 * math.pi * j / N + a0), r * 0.42 * math.sin(2 * math.pi * j / N + a0), h * 0.16)) for j in range(N)]
+            # (lighter toward the ends of the branches, the green of this year's needles)
+            for k, (A, B) in enumerate(zip(rows, rows[1:] + [under])):
+                for j in range(N):
+                    bm.faces.new((A[j], A[(j + 1) % N], B[(j + 1) % N], B[j])).material_index = 1 if k in (K - 2, K - 1) else 0
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+        body = mix("#0d5244", "#22906a", 0.25 + 0.55 * t)
+        add(kit._bm("skirt", b), [mat(body, 0.72, sss=0.05), mat(mix(body, "#5fd39a", 0.34), 0.7, sss=0.05)], (0, 0, z), smooth=True, angle=50, parent=g)
+        for j in range(n):
+            a = 2 * math.pi * j / n + a0
+            tips.append((r * 1.03 * math.cos(a), r * 1.03 * math.sin(a), z - r * 0.13, r, i, a))
+    return g, tips
+
+
+def star(loc, R, r, d, m, parent=None):
+    """A star to be seen from all round: five points, fat in the middle."""
+    def b(bm):
+        rim = [bm.verts.new(((R if k % 2 == 0 else r) * math.sin(math.pi * k / 5), 0, (R if k % 2 == 0 else r) * math.cos(math.pi * k / 5))) for k in range(10)]
+        for y in (-d, d):
+            c = bm.verts.new((0, y, 0))
+            for k in range(10):
+                bm.faces.new((c, rim[k], rim[(k + 1) % 10]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return add(kit._bm("star", b), m, loc, smooth=False, parent=parent)
+
+
+def cane(x, y, z, h, r, turn, colors=("#ff4d4d", "#fff6f3")):
+    """A candy cane, its stripes one after another."""
+    g = group((x, y, z), (0, 0, turn))
+    R, up = h * 0.17, h * 0.76
+    path = [(0, 0, up * k / 9) for k in range(10)] + [(R - R * math.cos(math.pi * k / 7), 0, up + R * math.sin(math.pi * k / 7)) for k in range(1, 8)] + [(2 * R, 0, up - h * 0.05)]
+    for k in range(len(path) - 1):
+        a, b = Vector(path[k]), Vector(path[k + 1])
+        tube([a - (b - a) * 0.04, b + (b - a) * 0.04], r, mat(colors[k % 2], 0.25, coat=1.0, sss=0.1), smooth=False, parent=g)
+    for e in (path[0], path[-1]):
+        ball(e, r, mat(colors[0 if e is path[0] else 1], 0.25, coat=1.0, sss=0.1), n=16, parent=g)
+
+
+def christmas():
+    turntable("jade", plate="#2b2f66")
+    white = mat("#eef1ff", 0.6, sss=0.15)
+    k = 0.075
+    ball((0, 0, TOP - 0.03), 1.70, white, scale=(1, 1, k), n=64)
+    gold = mat("#ffc04a", 0.22, metal=0.9)
+    H, R = 2.20, 0.86
+    cx, cy = 0.0, 0.10
+    g, tips = fir((cx, cy, ground(cx, cy, k) - 0.02), H, R)
+    rnd = random.Random(8)
+    for x, y, z, r, i, a in tips:
+        if rnd.random() < 0.72:
+            ball((x * 0.965, y * 0.965, z + r * 0.045), 0.030 + 0.030 * r, white, scale=(1.25, 1.25, 0.55), n=14, parent=g)
+    # what hangs on it: baubles under the points, and lights wound round and round
+    hung = 0
+    for n, (x, y, z, r, i, a) in enumerate(tips):
+        if i < 6 and (n + i) % 2 == 0:
+            c = ("coral", "amber", "cyan", "orchid", "#ff4d4d", "honey", "violet")[hung % 7]
+            hung += 1
+            b = 0.066 - 0.004 * i
+            ball((x * 0.985, y * 0.985, z - b * 1.05), b, mat(c, 0.10, metal=0.35, coat=1.0), n=28, parent=g)
+            cyl((x * 0.985, y * 0.985, z - b * 0.16), 0.017, 0.022, gold, bevel=0.003, n=10, parent=g)
+    turns, N = 5.4, 1400
+    wound, gone, next_ = [], 0.0, 0.05
+    lights = []
+    for j in range(N + 1):
+        t = j / N
+        d = (R * (1 - t) ** 0.9 * 0.86 + R * 0.14) * (0.95 - 0.16 * t)
+        a = 2 * math.pi * turns * (1 - (1 - t) ** 1.12) + 0.6
+        p = Vector((d * math.cos(a), d * math.sin(a), H * (0.16 + 0.70 * t)))
+        gone += (p - wound[-1]).length if wound else 0
+        wound.append(p)
+        if gone >= next_:
+            lights.append(p)
+            next_ += 0.142
+    tube(wound[::14], 0.0065, mat("#0b3a31", 0.6), parent=g)
+    for j, p in enumerate(lights):
+        ball((p.x * 1.02, p.y * 1.02, p.z), 0.0245, mat(("honey", "honey", "coral", "honey", "cyan", "honey", "orchid")[j % 7], 0.4, emit=8), n=12, parent=g)
+    star((0, 0, H * 1.055), 0.20, 0.088, 0.062, mat("#ffcf4a", 0.3, emit=5), parent=g)
+    lamp((0, -0.10, H * 1.12), "honey", 9, 0.12, parent=g)
+    for a, z in ((-90, 0.55), (-65, 1.25), (-115, 1.25), (20, 0.55), (160, 0.55), (60, 1.2), (120, 1.2)):
+        d = 1.20 - 0.22 * z
+        lamp((d * math.cos(math.radians(a)), d * math.sin(math.radians(a)), z), "#ffb55a", 5, 0.25, parent=g)
+    # the railway round it
+    TR = 1.36
+    zr = lambda a: ground(TR * math.cos(a), TR * math.sin(a), k)
+    for i in range(46):
+        a = 2 * math.pi * i / 46
+        box((TR * math.cos(a), TR * math.sin(a), zr(a) - 0.008), (0.21, 0.045, 0.022), mat("#6b4336", 0.8), bevel=0.004, rot=(0, 0, math.degrees(a)))
+    for d in (-0.062, 0.062):
+        ring((0, 0, zr(0) + 0.022), TR + d, 0.010, mat("#c9c7ef", 0.25, metal=0.8), n=140, rn=8)
+    on = zr(0) + 0.030
+
+    def car(deg):
+        a = math.radians(deg)
+        return group((TR * math.cos(a), TR * math.sin(a), on), (0, 0, deg - 90))
+
+    def wheels(c, xs, r=0.046):
+        for x in xs:
+            for sd in (-1, 1):
+                cyl((x, sd * 0.098 + 0.011, r), r, 0.022, gold, bevel=0.004, n=24, rot=(90, 0, 0), parent=c)
+                cyl((x, sd * 0.098 + (0.012 if sd > 0 else -0.012) + 0.007, r), r * 0.42, 0.014, mat("#e0333f", 0.35, coat=0.6), bevel=0.003, n=16, rot=(90, 0, 0), parent=c)
+
+    red, green, dark = mat("#e8383f", 0.3, coat=0.8), mat("#1f9d74", 0.35, coat=0.7), mat("#2a2550", 0.4, coat=0.5)
+    glow = mat("honey", 0.5, emit=7)
+    # the engine, its lamp lit, steam over it
+    e = car(-122)
+    box((0, 0, 0.055), (0.40, 0.17, 0.04), dark, bevel=0.01, parent=e)
+    cyl((-0.06, 0, 0.175), 0.082, 0.235, red, bevel=0.012, n=40, rot=(0, 90, 0), parent=e)
+    for x in (-0.02, 0.09):
+        cyl((x, 0, 0.175), 0.085, 0.016, gold, bevel=0.003, n=40, rot=(0, 90, 0), parent=e)
+    cyl((0.170, 0, 0.175), 0.070, 0.022, dark, bevel=0.006, n=36, rot=(0, 90, 0), parent=e)
+    ball((0.196, 0, 0.180), 0.034, glow, scale=(0.7, 1, 1), n=20, parent=e)
+    lathe([(0.030, 0.0), (0.028, 0.07), (0.050, 0.12), (0.052, 0.135), (0.036, 0.135)], dark, (0.110, 0, 0.245), n=28, parent=e)
+    ball((0.015, 0, 0.255), 0.036, gold, n=20, parent=e)
+    box((-0.135, 0, 0.09), (0.135, 0.185, 0.20), green, bevel=0.012, parent=e)
+    for sd in (-1, 1):
+        box((-0.135, sd * 0.093, 0.185), (0.075, 0.008, 0.070), glow, bevel=0.003, parent=e)
+    box((-0.135, 0, 0.29), (0.185, 0.235, 0.022), red, bevel=0.008, parent=e)
+    ball((-0.135, 0, 0.312), 0.10, white, scale=(0.92, 1.12, 0.26), n=24, parent=e)
+    prism((0.215, 0, 0.012), 0.16, 0.05, 0.07, gold, bevel=0.004, rot=(0, 0, 90), parent=e)
+    wheels(e, (0.115, 0.0, -0.13), 0.050)
+    puff = mat("#f4f5ff", 0.8, sss=0.3)
+    for x, z, r in ((0.095, 0.44, 0.045), (0.045, 0.53, 0.062), (-0.035, 0.635, 0.080), (-0.055, 0.60, 0.05)):
+        ball((x, 0.0, z), r, puff, n=20, parent=e)
+    # what it pulls: presents, baubles, a little house on wheels
+    w1 = car(-103.5)
+    box((0, 0, 0.060), (0.27, 0.185, 0.085), mat("amber", 0.35, coat=0.7), bevel=0.012, parent=w1)
+    box((0, 0, 0.140), (0.285, 0.20, 0.016), gold, bevel=0.004, parent=w1)
+    wheels(w1, (0.085, -0.085))
+    present(-0.062, 0.02, 0.150, 0.115, 0.115, 12, "coral", "moon", parent=w1)
+    present(0.068, -0.012, 0.150, 0.105, 0.085, -16, "cyan", "honey", parent=w1)
+    w2 = car(-86)
+    box((0, 0, 0.060), (0.27, 0.185, 0.085), mat("cyan", 0.35, coat=0.7), bevel=0.012, parent=w2)
+    box((0, 0, 0.140), (0.285, 0.20, 0.016), gold, bevel=0.004, parent=w2)
+    wheels(w2, (0.085, -0.085))
+    for x, y, z, r, c in ((-0.080, 0.035, 0.18, 0.052, "coral"), (0.012, -0.036, 0.18, 0.054, "amber"), (0.085, 0.030, 0.18, 0.050, "orchid"), (-0.070, -0.050, 0.175, 0.044, "mint"), (-0.025, 0.012, 0.245, 0.050, "violet"), (0.060, -0.010, 0.24, 0.040, "#ff4d4d")):
+        ball((x, y, z), r, mat(c, 0.12, metal=0.35, coat=1.0), n=24, parent=w2)
+    w3 = car(-68.5)
+    box((0, 0, 0.060), (0.27, 0.175, 0.175), mat("#e8383f", 0.35, coat=0.7), bevel=0.012, parent=w3)
+    for sd in (-1, 1):
+        for x in (-0.068, 0.068):
+            box((x, sd * 0.088, 0.115), (0.070, 0.008, 0.065), glow, bevel=0.003, parent=w3)
+    box((0, 0, 0.232), (0.31, 0.225, 0.020), green, bevel=0.008, parent=w3)
+    ball((0, 0, 0.250), 0.13, white, scale=(1.12, 0.82, 0.26), n=24, parent=w3)
+    wheels(w3, (0.085, -0.085))
+    # presents under the tree, and a snowman who has come to look
+    for x, y, w, h, r, c, t in ((-0.52, -0.66, 0.34, 0.27, 18, "violet", "honey"), (-0.10, -0.86, 0.27, 0.20, -10, "coral", "moon"), (0.25, -0.70, 0.30, 0.33, 24, "aqua", "rose"), (-0.86, -0.30, 0.26, 0.30, -24, "amber", "#e8383f"), (0.0, 0.98, 0.34, 0.26, 12, "periwinkle", "honey"), (-0.62, 0.80, 0.28, 0.24, -18, "mint", "#e8383f"), (0.60, 0.86, 0.26, 0.32, 30, "coral", "honey")):
+        present(x, y, ground(x, y, k) - 0.01, w, h, r, c, t)
+    m = group((0.84, -0.50, ground(0.84, -0.50, k) - 0.02), (0, 0, 24), 0.92)
+    ball((0, 0, 0.17), 0.205, white, scale=(1, 1, 0.92), n=36, parent=m)
+    ball((0, 0, 0.42), 0.150, white, scale=(1, 1, 0.95), n=32, parent=m)
+    ball((0, 0, 0.625), 0.118, white, n=32, parent=m)
+    coal = mat("#1b1838", 0.4)
+    for x in (-0.042, 0.042):
+        ball((x, -0.106, 0.655), 0.0155, coal, n=12, parent=m)
+    cyl((0, -0.108, 0.622), 0.021, 0.115, mat("#ff8a1f", 0.5), r2=0.003, bevel=0, n=14, rot=(96, 0, 0), parent=m)
+    for z in (0.36, 0.45):
+        ball((0, -0.146, z), 0.0165, coal, n=12, parent=m)
+    ring((0, 0, 0.530), 0.108, 0.034, mat("#e8383f", 0.75), n=48, rn=12, parent=m)
+    box((0.075, -0.125, 0.36), (0.062, 0.028, 0.17), mat("#e8383f", 0.75), bevel=0.012, rot=(-8, 6, 0), parent=m)
+    cyl((0, 0, 0.705), 0.150, 0.020, coal, bevel=0.006, n=36, rot=(-5, 7, 0), parent=m)
+    cyl((0.002, 0.004, 0.720), 0.092, 0.135, coal, bevel=0.010, n=36, rot=(-5, 7, 0), parent=m)
+    cyl((0.004, 0.005, 0.722), 0.095, 0.034, mat("#e8383f", 0.5), bevel=0.003, n=36, rot=(-5, 7, 0), parent=m)
+    for sd, q in ((-1, 0.13), (1, 0.19)):
+        tube([(sd * 0.13, 0, 0.44), (sd * 0.24, -0.02, 0.44 + q * 0.7), (sd * 0.31, -0.03, 0.44 + q)], 0.013, mat("#6b4336", 0.8), parent=m)
+    # canes and small trees beyond the rails
+    for a in (-155, -32, 12, 168):
+        x, y = 1.60 * math.cos(math.radians(a)), 1.60 * math.sin(math.radians(a))
+        cane(x, y, ground(x, y, k) - 0.02, 0.46, 0.026, a + (180 if abs(a) < 90 else 0))
+    for i, (a, h) in enumerate(((44, 0.60), (66, 0.46), (92, 0.54), (118, 0.44), (140, 0.62))):
+        x, y = 1.58 * math.cos(math.radians(a)), 1.58 * math.sin(math.radians(a))
+        pine((x, y, ground(x, y, k) - 0.02), h, "#1c7c72", snow=True, seed=i + 3)
+    flakes(64, 12, lo=0.7, hi=3.05)
+
+
 FONT = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"
 
 
@@ -1088,4 +1302,5 @@ WORLDS = {
     "sport": (sport, dict(gel="lime", rim="pink", rim2="cyan")),
     "music": (music, dict(gel="orchid", rim="pink", rim2="cyan")),
     "table": (table, dict(gel="amber", rim="pink", rim2="violet")),
+    "christmas": (christmas, dict(gel="jade", rim="coral", rim2="cyan")),
 }
