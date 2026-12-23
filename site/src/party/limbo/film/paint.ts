@@ -7,7 +7,9 @@ import { alpha, evening, fit, sheet, type Dusk, type Plane } from "../sky";
  * what it all is and where to play it. The page does the same in CSS (Backdrop.tsx, styles/limbo.css);
  * here it is one picture at a time, the people (their own see-through canvas) laid over the word.
  *
- * All of it is measured on a picture 1080 wide and 1920 tall, whatever size the film is made.
+ * All of it is measured on a picture 1080 wide and 1920 tall, whatever size the film is made. 小红书, 抖音
+ * and the rest lay their own title, name and buttons over the top 220 and the bottom 450 of it, so whatever
+ * has to be read stays between them (only the small heading is above: where nothing covers it, it says so).
  */
 
 export const W = 1080;
@@ -24,9 +26,9 @@ const STOP = "#ff4d6d";
 /** The word: as wide as this at most, and it never reaches up into what is written at the top. */
 const WIDE = W * 0.9;
 const TALLEST = 470;
-const LOFT = 268;
+const LOFT = 330;
 /** Where the line that says who and what it is goes, and how tall it is. */
-const TAG_Y = 138;
+const TAG_Y = 212;
 const TAG_H = 86;
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
@@ -140,13 +142,13 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
   hc.fillText("changle.ca", W - 56, 84);
 
   // ---- the last words, with the night coming up under them
-  const CLOSE_H = 470;
+  const CLOSE_H = 690;
   const [last, lc] = plate(W, CLOSE_H);
   const up = lc.createLinearGradient(0, 0, 0, CLOSE_H);
-  // (thin at the top: the mascot is there)
+  // (nothing yet at the top: the mascot's face is there, looking over them)
   up.addColorStop(0, alpha(NIGHT, 0));
-  up.addColorStop(0.3, alpha(NIGHT, 0.2));
-  up.addColorStop(0.52, alpha(NIGHT, 0.74));
+  up.addColorStop(0.06, alpha(NIGHT, 0.1));
+  up.addColorStop(0.18, alpha(NIGHT, 0.72));
   up.addColorStop(1, alpha(NIGHT, 0.94));
   lc.fillStyle = up;
   lc.fillRect(0, 0, W, CLOSE_H);
@@ -155,12 +157,13 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
   const dare = zh ? "你能仰多低？" : "How low can you go?";
   let dp = 104;
   do lc.font = `900 ${dp}px ${display}`;
-  while (lc.measureText(dare).width > W - 150 && (dp -= 3) > 40);
+  // (as wide as leaves the buttons on the right alone)
+  while (lc.measureText(dare).width > W - 260 && (dp -= 3) > 40);
   lc.fillStyle = MOON;
-  lc.fillText(dare, W / 2, 262);
+  lc.fillText(dare, W / 2, 162);
   lc.font = `800 42px ${body}`;
   lc.fillStyle = gel;
-  lc.fillText(zh ? "changle.ca · 一部手机就能玩" : "changle.ca · one phone is all it takes", W / 2, 340);
+  lc.fillText(zh ? "changle.ca · 一部手机就能玩" : "changle.ca · one phone is all it takes", W / 2, 238);
 
   // ---- who, and which turn
   const [tag, tc] = plate(W, TAG_H + 24);
@@ -349,7 +352,11 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
       }
       if (f.say) word(f.say, line, shade);
       c.drawImage(f.people, 0, 0, W, H);
-      c.drawImage(head, 0, 0, W, 120);
+      // (where to play it is written larger under the champion by then, and the moon comes up behind this one)
+      c.drawImage(head, 0, 0, px(W / 2), px(120), 0, 0, W / 2, 120);
+      c.globalAlpha = Math.max(0, 1 - f.close * 2.4);
+      if (c.globalAlpha > 0) c.drawImage(head, px(W / 2), 0, px(W / 2), px(120), W / 2, 0, W / 2, 120);
+      c.globalAlpha = 1;
       if (tagged) c.drawImage(tag, 0, TAG_Y, W, TAG_H + 24);
       if (f.close > 0) {
         const e = easeOut(f.close);

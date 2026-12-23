@@ -48,8 +48,8 @@ const PATIENCE_S = 24;
 const PHONE = 360;
 /** The part of the picture the stage has to itself (Stage.tsx's `free`), on that phone. */
 const FREE = { x: PHONE / 2, y: 356, w: PHONE, h: 540 };
-/** ...and once the last words are up under it. */
-const FREE_CLOSE = { x: PHONE / 2, y: 316, w: PHONE, h: 470 };
+/** ...and once the last words are up under it (above what an app writes along the bottom: paint.ts): under the plinth, or under somebody who played alone, whose horizon has to stay low enough for a big number. */
+const FREE_CLOSE = { top: { x: PHONE / 2, y: 235, w: PHONE, h: 408 }, photo: { x: PHONE / 2, y: 267, w: PHONE, h: 358 } };
 /** The last words come up this long after the champion does (seconds). */
 const CLOSE_S = 1.5;
 
@@ -186,9 +186,9 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
       const { light, say } = direct(n);
       const close = at - top.at - CLOSE_S;
       // (the picture makes room for them first)
-      if (close > -0.35 && !closing) {
+      if (close > -0.55 && !closing) {
         closing = true;
-        view(FREE_CLOSE);
+        view(FREE_CLOSE[reel.star ? "top" : "photo"]);
       }
       // (time on the stage goes a little faster or slower while they are under the bar, so they come up on the beat)
       const { people: here } = world.frame((clock += dt * pace));
