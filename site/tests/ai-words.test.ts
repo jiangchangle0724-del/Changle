@@ -9,9 +9,9 @@ const usage = { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 
 /** as it is asked for: five kinds of seven */
 const pad = (kinds: unknown) => Response.json({ content: [{ type: "tool_use", name: "write_pad", input: { idea: "a night at the pictures", kinds } }], usage });
 const zh = "一二三四五六七".split("");
-const five = ["人", "事", "物", "地", "景"].map((kind, k) => ({ kind, words: zh.map((n, i) => `${kind}${n}号=${["Person", "Deed", "Thing", "Place", "Scene"][k]} ${i + 1}`) }));
+const five = ["人", "事", "物", "地", "景"].map((kind, k) => ({ kind, words: zh.map((n, i) => [`${kind}${n}号`, `${["Person", "Deed", "Thing", "Place", "Scene"][k]} ${i + 1}`]) }));
 /** one of each kind in turn, thirty of them */
-const thirty = zh.flatMap((_, i) => five.map((k) => k.words[i])).slice(0, 30);
+const thirty = zh.flatMap((_, i) => five.map((k) => k.words[i].join("="))).slice(0, 30);
 const requests: Request[] = [];
 let respond: () => Promise<Response> = async () => pad(five);
 globalThis.fetch = async (input, init) => {
@@ -107,6 +107,14 @@ assert.equal(one("手枪=Pistol"), null, "blocked");
 assert.equal(one("干杯=Cheers"), "干杯=Cheers");
 assert.equal(one("干杯=Cheers", "港片", true), null, "nothing about alcohol with children there");
 assert.deepEqual(read(five), thirty, "one of each kind in turn, and no more than a pad takes");
+assert.equal(one(["卧推", "bench press"]), "卧推=Bench press", "a pair");
+assert.equal(one(["KTV", "KTV"]), "KTV", "the same in both");
+assert.equal(one(["卧推"]), null, "a pair without its English");
+assert.equal(one(["卧推", "Bench press", "Squat"]), null);
+assert.equal(one([{ zh: "卧推" }, 3]), null);
+assert.deepEqual(read(five.map((k) => ({ ...k, words: k.words.map((w) => w.join("=")) }))), thirty, "as strings, with a =");
+assert.deepEqual(read(five.map((k) => ({ ...k, words: k.words.flat() }))), thirty, "both in turn, in one long list");
+assert.equal(read(five.map((k) => ({ ...k, words: k.words.map((w) => w[0]) }))), null, "a pad without its English is none");
 assert.deepEqual(read(JSON.stringify(five)), thirty, "a list written out as text is still a list");
 assert.deepEqual(read(five.map((k) => ({ ...k, words: JSON.stringify(k.words) }))), thirty);
 assert.equal(read([five[0], { kind: "broken" }, null, five[1]])!.length, 14, "a kind that came to nothing");
@@ -133,11 +141,14 @@ await words();
 assert.equal(requests.length, n);
 console.log("ok   Once the uses are gone nothing more is asked for.");
 
-// the owner is told what it wrote when that was no pad (nobody else is: see above)
+// the owner is told what it wrote, and nobody else is
 const sql = { exec: ctx.storage.sql.exec } as never;
-respond = async () => pad(five.slice(0, 1));
 const { aiWords } = await import("../worker/aiWords");
-const told = (await aiWords(sql, { ANTHROPIC_API_KEY: "test-only-placeholder" }, "owner", true, "", wish, Date.now())).json as { off: string; said: { kinds: unknown[] } };
-assert.equal(told.off, "error");
-assert.equal(told.said.kinds.length, 1);
-console.log("ok   The site's owner is told what it wrote when it was no pad, to put the instructions right.");
+const asOwner = async () => (await aiWords(sql, { ANTHROPIC_API_KEY: "test-only-placeholder" }, "owner", true, "", wish, Date.now())).json as { off?: string; words?: string[]; said: { kinds: unknown[] } };
+const good = await asOwner();
+assert.deepEqual([good.words, good.said.kinds], [thirty, five]);
+respond = async () => pad(five.slice(0, 1));
+const poor = await asOwner();
+assert.deepEqual([poor.off, poor.said.kinds.length], ["error", 1]);
+assert.ok(!("said" in first));
+console.log("ok   The site's owner is told what it wrote, to put the instructions right; nobody else is.");
