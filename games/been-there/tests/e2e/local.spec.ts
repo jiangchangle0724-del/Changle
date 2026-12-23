@@ -21,7 +21,7 @@ import { closeAll, createRoom, explain, joinWithTeam, newPhone, playUntil, quizO
 test.afterEach(closeAll);
 
 const DICE = [1, 2, 1, 3, 4, 6, 2, 4, 4, 6];
-const RAIN = { at: Date.now(), cities: Object.fromEntries(Object.keys(COORDS).map((id) => [id, { t: 12, code: 63, day: true }])) };
+const RAIN = { at: Date.now(), cities: Object.fromEntries(Object.keys(COORDS).map((id) => [id, { t: 12, code: 63 }])) };
 /** Cape Town's songs, as the game has them. */
 const CAPE = (JSON.parse(readFileSync("src/client/songs.json", "utf8")) as { cities: Record<string, { id: number; title: string; preview: string; show?: { zh?: string } }[]> }).cities.capetown;
 
