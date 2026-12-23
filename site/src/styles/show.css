@@ -351,13 +351,16 @@ button.pn-band:focus-visible {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   color: color-mix(in oklab, var(--pn-ink) 88%, transparent);
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
   text-wrap: balance;
   opacity: 0;
+}
+.pn-row-text > .pn-gloss > span {
+  -webkit-line-clamp: 2;
 }
 [data-out="1"] > .pn-gloss > span {
   opacity: 1;
@@ -470,6 +473,10 @@ button.pn-band:focus-visible {
 }
 .pn-duel[data-short="1"] .pn-pts {
   font-size: var(--text-lg);
+}
+/* (a phone on its side: the count, the sticker and the face share the one row with it) */
+.is-phone .pn-duel.is-wide .pn-name b {
+  max-width: 17cqw;
 }
 .is-tv .pn-name,
 .is-tv .pn-act[data-slot="1"] .pn-name {
@@ -1758,6 +1765,10 @@ button.pn-row:active .pn-row-fill::after {
   justify-content: center;
   height: auto;
   min-height: 0;
+  padding-inline: 10px;
+}
+.is-phone > .pn-end.is-wide.is-open .pn-won-score b {
+  font-size: min(var(--text-2xl), 3.6cqw);
 }
 .is-phone > .pn-end.is-wide.is-open .pn-mic {
   width: 44px;

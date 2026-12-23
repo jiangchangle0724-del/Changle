@@ -133,6 +133,9 @@ export function Gloss({ text }: { text?: string }) {
   ) : null;
 }
 
+/** An answer as its button is called: what is on it, in both languages when it has both. */
+export const called = (a: { text: string; gloss?: string }) => (a.gloss ? `${a.text}, ${a.gloss}` : a.text);
+
 /** A raised hand (the glove of the drawing games): one vote on the shared phone. */
 export function Glove({ size, className = "" }: { size: number; className?: string }) {
   return <img className={`pn-glove ${className}`} src={prop("hand-5")} alt="" width={size} height={size} draggable={false} />;

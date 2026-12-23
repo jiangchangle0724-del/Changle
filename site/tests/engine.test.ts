@@ -3891,8 +3891,11 @@ test("punchline: the other language under the answers, brought by one member's p
   const s = t.eng.d.game!.s as { matches: { authors: string[]; answers: string[] }[]; glosser: string | null; gloss: Record<string, string> };
   ok(!Object.keys(s.gloss).length, "with nothing left of the last one's");
   write();
+  const typed = s.matches[0].answers[1];
   s.matches[0].answers[0] = stock.zh;
-  ok(two >= 0 && under()[stock.zh] === stock.en, "a stock line comes with both");
+  ok(two >= 0 && under()[stock.zh] === undefined, "a stock line brings its own, and not before the others have theirs: that would give it away");
+  lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
+  ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
   s.glosser = null;
   ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
   t.g("p2", "gloss", { lines: "no" });

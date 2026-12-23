@@ -12,7 +12,7 @@ import { Call, PopIn } from "./Duel";
 import { fitBoth, roomy, TRY, underGap, underSize, type Box } from "./fit";
 import { plain } from "./words";
 import { lower, raise } from "./hands";
-import { Bubble, Gloss, Glove, joined, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
+import { Bubble, Gloss, Glove, joined, Letters, pic, ROWS, called, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
@@ -527,7 +527,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
             data-slot={slot}
             style={style}
             aria-pressed={tally ? undefined : picked}
-            aria-label={tally ? tx(`${a.text}：${tally.counts[slot]} 只手，点一下多一只`, `${a.text}: ${tally.counts[slot]} hands. Tap for one more`) : a.text}
+            aria-label={tally ? tx(`${called(a)}：${tally.counts[slot]} 只手，点一下多一只`, `${called(a)}: ${tally.counts[slot]} hands. Tap for one more`) : called(a)}
             onClick={() => press(slot)}
           >
             {inside}

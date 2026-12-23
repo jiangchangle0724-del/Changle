@@ -11,7 +11,7 @@ import { art } from "../../../lib/art";
 import { countUp, cue, dial, useCountdown, usePhaseTimeline, type Dial, type Timeline } from "./clock";
 import { fit, fitBoth, roomy, type Box } from "./fit";
 import { handsAt, raise, shareOf } from "./hands";
-import { Bubble, Comedian, Gloss, Glove, Letters, pic, SIDES, type StageProps, type Tx } from "./pieces";
+import { Bubble, Comedian, Gloss, Glove, Letters, pic, SIDES, called, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
@@ -46,8 +46,8 @@ type Plan = {
   /** which side took every vote, and the sticker's own size: it gets a place beside or under the answer */
   sweep: number;
   word: { w: number; h: number };
-  /** the words, and under them what they say in the other language: how wide that is, and how much taller it makes the two of them */
-  text: { w: number; h: number; gw: number; under: number }[];
+  /** the words, and under them what they say in the other language: how wide that is, how much taller it makes the two of them, and its size */
+  text: { w: number; h: number; gw: number; under: number; type: number }[];
   /** whether there are votes to make room for on each side, and how wide the name beside the face is */
   votes: boolean[];
   names: number[];
@@ -147,7 +147,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         // (what they say in the other language stays behind: down there is room for the words and no more)
         ty += (t.under / 2) * kt * aside;
       }
-      if (t.under) get(`.pn-say[data-slot="${slot}"] > .pn-gloss`)?.style.setProperty("--here", aside < 0.2 && kt * GROW > 0.55 ? "1" : "0");
+      if (t.under) get(`.pn-say[data-slot="${slot}"] > .pn-gloss`)?.style.setProperty("--here", aside < 0.2 && t.type * kt > (p.tv ? 20 : 11.5) ? "1" : "0");
       move(`.pn-say[data-slot="${slot}"]`, tx, ty, Math.max(0.24 / GROW, kt));
       // the comedian stands on the line (or the floor), the votes beside
       if (p.tv) {
@@ -186,7 +186,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     if (bubble) bubble.style.top = `${bubbleTop}px`;
     const word = el.querySelector<HTMLImageElement>(".pn-word");
     // (what the table should do hangs on the bubble's edge: on a phone on its side the words start under that)
-    const top = bubbleTop + bh + (tv ? 18 : wide ? (tally && !desk ? 20 : 8) : 15);
+    const top = bubbleTop + bh + (tv ? 18 : wide ? (desk ? 12 : 20) : 15);
     const bottom = tv ? h : box.bottom - 6;
     const half = wide ? bottom - top : (bottom - top) / 2;
     const act = tv ? 226 : desk ? Math.min(176, half * 0.32) : Math.min(wide ? 74 : 104, Math.max(50, half * 0.44));
@@ -201,13 +201,16 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     if (!shown) held.current.v = 1;
     const text = [0, 1].map((slot) => {
       const [t, line] = [".pn-say-text", ".pn-gloss"].map((it) => el.querySelector<HTMLElement>(`.pn-say[data-slot="${slot}"] > ${it}`));
-      return t ? grown(t, line, fitBoth(t, line, boxW, boxH - (slot ? Math.max(0, grip - lean * 0.8) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76, tv)) : { w: 1, h: 1, gw: 0, under: 0 };
+      return t ? grown(t, line, fitBoth(t, line, boxW, boxH - (slot ? Math.max(0, grip - lean * 0.8) : 0), tv ? 26 : 14, tv ? 124 : desk ? 108 : 72, 0.76, tv)) : { w: 1, h: 1, gw: 0, under: 0, type: 0 };
     });
     el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
     // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
     el.style.setProperty("--note", `${wide ? bottom - foot * (tv ? 0.62 : 0.5) : (top + bottom) / 2}px`);
-    if (word) word.style.width = wide && !tv ? `${Math.min(w * 0.34, 300, (Math.min(foot * 1.2, half * 0.44) * 0.92 * word.width) / word.height)}px` : "";
-    plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: (word?.offsetHeight ?? 0) + (wide ? 0 : (word?.offsetWidth ?? 0) * 0.07) }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0), grip };
+    const names = [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0);
+    // (and between the points on one side of it and the count on the other: `kf` at its largest)
+    const gap = shareOf(1, 0) * w - (pad * 1.6 + 58 + 62 * 1.2) - (act + (names[m.sweep ?? 0] ?? 0)) * 1.2 - 14;
+    if (word) word.style.width = wide && !tv ? `${Math.max(96, Math.min(w * 0.34, 300, gap, (Math.min(foot * 1.2, half * 0.44) * 0.92 * word.width) / word.height))}px` : "";
+    plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: (word?.offsetHeight ?? 0) + (wide ? 0 : (word?.offsetWidth ?? 0) * 0.07) }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names, grip };
     el.style.setProperty("--grip", `${gripOf(box)}px`);
     el.style.setProperty("--act", `${act}px`);
     el.style.setProperty("--face", tv ? "1" : String(Math.min(desk ? 1.7 : 1, act / 100)));
@@ -307,7 +310,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         data-slot={slot}
         style={style}
         aria-pressed={tally ? undefined : picked}
-        aria-label={tally ? tx(`${a.text}：${tally.counts[slot]} 只手，点一下多一只`, `${a.text}: ${tally.counts[slot]} hands. Tap for one more`) : a.text}
+        aria-label={tally ? tx(`${called(a)}：${tally.counts[slot]} 只手，点一下多一只`, `${called(a)}: ${tally.counts[slot]} hands. Tap for one more`) : called(a)}
         onPointerDown={tally ? drag.down : undefined}
         onClick={() => press(slot)}
       >
@@ -412,7 +415,7 @@ function grown(el: HTMLElement, line: HTMLElement | null, at: ReturnType<typeof 
     line.style.fontSize = `${at.type * GROW}px`;
     line.style.top = `${at.down * GROW}px`;
   }
-  return { w: at.w * GROW, h: at.h * GROW, gw: at.gw * GROW, under: at.under * GROW };
+  return { w: at.w * GROW, h: at.h * GROW, gw: at.gw * GROW, under: at.under * GROW, type: at.type * GROW };
 }
 
 /** The glove hands raised for one answer, and how many. */

@@ -4,7 +4,7 @@
  * Run from site/: npx tsx tests/punchline.test.ts
  */
 import assert from "node:assert/strict";
-import { otherTongue, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, stockGloss, withName } from "../src/data/punchline";
+import { glossesOf, otherTongue, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, stockGloss, withName } from "../src/data/punchline";
 import { bitsOf, glued, nudge, plain, soft, wordsOf } from "../src/party/punchline/show/words";
 
 const cut = (text: string) => wordsOf(text).join("|");
@@ -78,5 +78,11 @@ for (const p of PUNCH_SAFETY) {
   if (p.zh !== p.en) assert.ok(stockGloss(p.zh) !== p.zh && stockGloss(p.en) !== p.en, `${p.zh} isn't said twice`);
 }
 assert.equal(stockGloss("nobody wrote this"), undefined);
-console.log("ok   Chinese goes into English and the rest into Chinese; a stock line brings its own.");
+const { zh, en } = PUNCH_SAFETY[5];
+assert.deepEqual(glossesOf([zh, "自己写的"]), [undefined, undefined], "on its own the line would say which one is stock");
+assert.deepEqual(glossesOf([zh, "自己写的"], { 自己写的: "Wrote it myself" }), [en, "Wrote it myself"]);
+assert.deepEqual(glossesOf(["自己写的", "再写一句", en], { 自己写的: "Wrote it myself" }), ["Wrote it myself", undefined, undefined], "one still to come");
+assert.deepEqual(glossesOf([en, "666"]), [zh, undefined], "a number has none to wait for");
+assert.deepEqual(glossesOf([zh, ""]), [en, undefined], "nor has a blank");
+console.log("ok   Chinese goes into English and the rest into Chinese; a stock line brings its own, and waits for the others.");
 console.log("all passed");

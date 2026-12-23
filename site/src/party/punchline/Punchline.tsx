@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, stockGloss, withName } from "../../data/punchline";
+import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, glossesOf, seasonPack, stockGloss, withName } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -283,7 +283,6 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     players.map((p) => p.name),
     useCallback((got: Record<string, string>) => setGlosses((g) => ({ ...g, ...got })), []),
   );
-  const glossOf = useCallback((text: string) => (glossing ? (glosses[text] ?? stockGloss(text)) : undefined), [glossing, glosses]);
 
   // the answers go up one by one; then the vote opens by itself
   const showKey = phase.k === "show" && phase.step === "present" ? phase.at : 0;
@@ -421,9 +420,10 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       last: null as string[] | null,
     };
     if (phase.k === "scores") return { ...base, phase: "scores", phaseAt: phase.at };
-    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log).map((l) => ({ ...l, gloss: glossOf(l.text) })), titles: titlesOf(log, ids, base.scores) };
+    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log).map((l) => ({ ...l, gloss: glossing ? (glosses[l.text] ?? stockGloss(l.text)) : undefined })), titles: titlesOf(log, ids, base.scores) };
     const m = matches[phase.m];
     const shown = phase.step === "result";
+    const lines = glossing ? glossesOf(m.answers, glosses) : [];
     // (开口说: it's their name that is up there, or the line the die gave them)
     const out = phase.turn !== undefined;
     return {
@@ -439,7 +439,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         prompt: m.prompt,
         answers: m.order.map((ai) => ({
           text: m.answers[ai] || (out ? (name[m.authors[ai]] ?? "") : ""),
-          gloss: glossOf(m.answers[ai]),
+          gloss: lines[ai],
           by: shown || out ? m.authors[ai] : null,
           votes: shown ? m.counts[ai] : null,
           voters: null,
@@ -457,7 +457,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         ...(out ? { turn: phase.step === "present" ? phase.turn : m.order.length } : {}),
       },
     };
-  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name, glossOf]);
+  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name, glossing, glosses]);
 
   const writer = phase.k === "pass" || phase.k === "write" ? order[phase.i] : null;
   const counted = tally.reduce((a, b) => a + b, 0);

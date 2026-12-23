@@ -1,4 +1,4 @@
-import { otherTongue, PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, stockGloss, withName } from "../../../data/punchline";
+import { glossesOf, otherTongue, PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, stockGloss, withName } from "../../../data/punchline";
 import type { T } from "../../../i18n";
 import type { PenaltyKind, PunchMatch, PunchView } from "../../protocol";
 import {
@@ -112,8 +112,8 @@ const REMEMBER = 2 * MAX_WRITERS * (ROUNDS - 1);
 
 const isFinal = (s: S) => s.round >= s.rounds;
 const howOf = (s: S): How => s.how ?? HOW;
-/** The line under an answer, if the table wants one and has somebody whose phone brings it. */
-const glossOf = (s: S, text: string) => (!s.glosser || howOf(s).gloss === false || howOf(s).say ? undefined : (s.gloss?.[text] ?? stockGloss(text)));
+/** Whether the answers have the other language under them: the table wants it, and has somebody whose phone brings it. */
+const glossed = (s: S) => !!s.glosser && howOf(s).gloss !== false && !howOf(s).say;
 /** Nothing has been played yet: the host may still change how, and everybody starts over. */
 const early = (s: S) => s.round === 1 && s.phase !== "end" && !s.log?.length;
 const writersHere = (s: S, api: Api) => s.players.filter((pid) => api.has(pid));
@@ -528,7 +528,7 @@ export const punchline: GameDef<S> = {
         for (const it of (g.lines as unknown[]).slice(0, MAX_WRITERS)) {
           const { text, gloss } = (it ?? {}) as { text?: unknown; gloss?: unknown };
           const line = typeof gloss === "string" ? clean(gloss.replace(/\s+/g, " "), 200) : "";
-          if (typeof text !== "string" || !line || line === text || !m.answers.includes(text) || !otherTongue(text) || glossOf(s, text)) continue;
+          if (typeof text !== "string" || !line || line === text || !m.answers.includes(text) || !otherTongue(text) || s.gloss?.[text] || stockGloss(text)) continue;
           (s.gloss ??= {})[text] = line;
           any = true;
         }
@@ -592,6 +592,7 @@ export const punchline: GameDef<S> = {
       const shown = s.phase === "result";
       const mineAuthor = m.authors.indexOf(pid);
       const v = voters(s, m, api);
+      const lines = glossed(s) ? glossesOf(m.answers, s.gloss) : [];
       match = {
         k: s.cur,
         n: s.cur + 1,
@@ -600,7 +601,7 @@ export const punchline: GameDef<S> = {
         prompt: m.prompt,
         answers: m.order.map((ai, slot) => {
           const who = shown ? Object.entries(m.votes).filter(([, slots]) => slots.includes(slot)).map(([voter]) => voter) : null;
-          const gloss = glossOf(s, m.answers[ai]);
+          const gloss = lines[ai];
           return {
             text: m.answers[ai],
             ...(gloss ? { gloss } : {}),
@@ -648,7 +649,7 @@ export const punchline: GameDef<S> = {
       how: howOf(s),
       glosser: s.glosser ?? null,
       // (the night looked back on: only lines whose writer is still here to take a bow)
-      ...(s.phase === "end" && s.log ? { best: bestLines(s.log.map((x) => ({ ...x, answers: x.answers.map((a, i) => (api.has(x.authors[i]) ? a : "")), counts: x.counts.map((c, i) => (api.has(x.authors[i]) ? c : 0)) }))).map((l) => ({ ...l, ...(l.text && glossOf(s, l.text) ? { gloss: glossOf(s, l.text) } : {}) })), titles: titlesOf(s.log, writersHere(s, api), s.scores) } : {}),
+      ...(s.phase === "end" && s.log ? { best: bestLines(s.log.map((x) => ({ ...x, answers: x.answers.map((a, i) => (api.has(x.authors[i]) ? a : "")), counts: x.counts.map((c, i) => (api.has(x.authors[i]) ? c : 0)) }))).map((l) => ({ ...l, ...(glossed(s) && l.text ? { gloss: s.gloss?.[l.text] ?? stockGloss(l.text) } : {}) })), titles: titlesOf(s.log, writersHere(s, api), s.scores) } : {}),
     };
   },
 };

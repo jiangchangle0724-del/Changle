@@ -165,6 +165,13 @@ const GLOSS: Record<string, string> = {
   "床上，但是坐起来了": "In bed, but sitting up",
 };
 const glossed = (v: PunchView): PunchView => ({ ...v, match: v.match && { ...v.match, answers: v.match.answers.map((a) => ({ ...a, gloss: GLOSS[a.text] ?? (/[\u4e00-\u9fff]/.test(a.text) ? "What it says in English, and it goes on for as long as the answer itself does" : "它的中文意思，写得跟原来那句一样长") })) }, best: v.best?.map((b) => ({ ...b, gloss: GLOSS[b.text] })) });
+/** `say=[["加钱","That'll cost extra"],["h h"]]`: these answers in place of the made-up ones, each with what it says in the other language. */
+type Said = [text: string, gloss?: string][];
+const saying = (v: PunchView, said: Said): PunchView => ({
+  ...v,
+  match: v.match && { ...v.match, answers: said.slice(0, v.match.final ? 8 : 2).map(([text, gloss], i) => ({ ...(v.match!.answers[i] ?? { ...v.match!.answers[0], ...(v.match!.answers[0].by ? { by: IDS[i] } : {}) }), text, gloss })) },
+  best: v.best && said[0] ? [{ ...v.best[0], text: said[0][0], gloss: said[0][1] }] : v.best,
+});
 const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
 
 export function ShowPreview() {
@@ -181,12 +188,13 @@ export function ShowPreview() {
   const hands = params.get("votes");
   const none = params.has("blank");
   const both = params.has("gloss");
+  const said = params.get("say");
   const v = useMemo(() => {
     const plain = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
-    const it = both ? glossed(plain) : plain;
+    const it = said ? saying(plain, JSON.parse(said) as Said) : both ? glossed(plain) : plain;
     if (none) return blank(it);
     return hands ? cast(it, hands.split(",").map(Number)) : it;
-  }, [scene, phaseAt, bad, hands, none, both]);
+  }, [scene, phaseAt, bad, hands, none, both, said]);
   const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {

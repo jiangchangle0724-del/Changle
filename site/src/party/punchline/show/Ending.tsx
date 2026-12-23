@@ -49,11 +49,13 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !box.ready) return;
+    const desk = !tv && roomy(box);
     const name = el.querySelector<HTMLElement>(".pn-won-name");
-    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : open ? 14 : 20, open ? (tv ? 72 : 34) : tv ? 148 : 84);
+    // (sideways they stand in a column of their own: `.pn-end.is-wide` in show.css)
+    const column = Math.min(desk ? 260 : 180, Math.max(150, box.w * 0.24) - 20);
+    if (name) fit(name, open ? (tv ? 400 : wide ? column : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : open ? 14 : 20, open ? (tv ? 72 : 34) : tv ? 148 : 84);
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
-    const desk = !tv && roomy(box);
     const set = (max: number) => line && card && fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) - (best?.gloss ? 22 : 0) : desk ? 150 : wide ? 92 : 124, tv ? 40 : 18, max, 0.8);
     const large = tv ? (ranked.length > 4 ? 100 : 124) : desk ? 72 : wide ? 34 : 44;
     const night = el.querySelector<HTMLElement>(".pn-night");
