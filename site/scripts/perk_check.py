@@ -38,7 +38,7 @@ def main():
     st, r = call("POST", "/wishes", wisher, {"text": f"手机投壶 {tag}", "name": "Wen"}, device=f"p-{tag}")
     wid = r.get("wish", {}).get("id")
     check(st == 200 and wid and r["wish"]["claimed"], f"signed in, a wish is on the account from the start ({st})")
-    check(draw(wisher, "gala") == (403, "members"), "before: a drawn face is a member's, the limited outfits too")
+    check(draw(wisher, "gala") == (403, "locked"), "before: the limited outfits are locked")
     st, _ = call("PUT", f"/wishes/{wid}", owner, {"status": "done", "made": "/g/hang-on"})
     check(st == 200, "the owner marks it live")
     _, me = call("GET", "/me", wisher)

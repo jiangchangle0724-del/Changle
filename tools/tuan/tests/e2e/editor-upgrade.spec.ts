@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, storeOf } from "./help.ts";
+import { as, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, storeOf, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
@@ -77,16 +77,17 @@ test("08 · units precede price, examples use checkout rounding, options open wi
   await page.locator('[value="oz"]').check();
   await price.fill("3");
   await expect(page.getByText(/2 盎司约 \$6/)).toBeVisible();
-  const options = page.getByText("更多卖法", { exact: true });
-  await options.click();
+  // a row with something wrong in it opens by itself when it's kept
+  await unfold(page, "优惠");
   await field(page, "item-compare").fill("1");
-  await options.click();
+  await page.locator(".fold > summary", { hasText: "优惠" }).click();
+  await expect(field(page, "item-compare")).toBeHidden();
   await button(page, "确定").click();
-  await expect(field(page, "item-compare")).toBeVisible();
+  await expect(field(page, "item-compare")).toBeFocused();
   await field(page, "item-compare").fill("6");
   await button(page, "确定").click();
   await page.locator(".row-btn", { hasText: "星星饼" }).click();
-  await expect(field(page, "item-compare")).toBeVisible();
+  await expect(page.locator(".fold > summary", { hasText: "优惠" })).toContainText("原价 $6.00");
   await fits(page, "320px item sheet");
 });
 
@@ -96,8 +97,9 @@ test("08 · an order locks all routes to a different unit", async ({ browser, re
   const page = await phone(browser, merchant);
   await page.goto(`/tuan/my/t/${id}/edit`);
   await page.locator(".row-btn", { hasText: "手切羊肉片" }).click();
-  for (const name of ["盒", "重量", "其他"]) await expect(button(page, name)).toBeDisabled();
-  await expect(page.locator('[value="oz"]')).toBeDisabled();
+  await expect(field(page, "item-price")).toHaveValue("16.99");
+  for (const name of ["盒", "重量", "其他"]) await expect(button(page, name)).toHaveCount(0);
+  await expect(page.locator('[value="oz"]')).toHaveCount(0);
 });
 
 for (const en of [false, true]) test(`buyer 08 · explicit packs in API, tiles and options (${en ? "en" : "zh"})`, async ({ browser, request }) => {
@@ -218,6 +220,7 @@ test("buyer 08 · save, reopen and clear a pack without guessing from detail", a
   for (const value of [line, ""]) {
     await page.goto(view);
     await page.locator(".row-btn", { hasText: "五常大米" }).click();
+    await unfold(page, "份量、分类、更多照片");
     const pack = field(page, "item-pack");
     await expect(pack).toHaveValue(value ? "" : line);
     await pack.fill(value ? line + "x" : "");
