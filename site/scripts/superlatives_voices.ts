@@ -54,6 +54,8 @@ const laugh = (how: "laughs" | "chuckle") => (MODEL.includes("2.8") ? `(${how})`
 export function spoken(line: string, lang: Tongue): string {
   let s = line;
   if (/一点都不意外|No surprise there/.test(s)) return s + laugh("laughs");
+  // (a syllable in brackets is how the character it stands for is said: 卷 is a noun here, a drink is mixed, not moved)
+  if (lang === "zh") for (const [w, how] of [["卷王", "(juan3)王"], ["调酒", "(tiao2)酒"], ["当水喝", "(dang4)水喝"], ["全倒了", "全(dao3)了"]]) s = s.replace(w, how);
   if (lang === "zh") s = s.replace(/\s*TA/g, "他").replace("（你懂的）", `……${laugh("chuckle")}你懂的`).replace(/[“”]/g, "");
   else
     s = s
