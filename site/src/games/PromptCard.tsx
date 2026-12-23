@@ -350,14 +350,14 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
               if (!(on && packs.length === 1)) onToggle(k.id);
             }}
           >
-            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+            <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
             <span>{zh ? k.zh : k.en}</span>
           </button>
         );
       })}
       {onWrite && (
         <button type="button" className="pd-pick is-write" onClick={onWrite}>
-          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="async" draggable={false} />
+          <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
           <span>{zh ? "自己出题" : "Write your own"}</span>
           {own > 0 && <em className="tabular">{own}</em>}
         </button>

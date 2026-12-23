@@ -9,6 +9,8 @@
   max-width: calc(var(--n) * 104px);
   margin-inline: calc(-1 * var(--space-2));
   justify-self: center;
+  /* (in a low window they go under the buttons at the bottom, not over them) */
+  isolation: isolate;
 }
 /* (a glove stands higher than a face: clear of the name in the row above) */
 @media (min-height: 600px) {
