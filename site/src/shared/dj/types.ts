@@ -691,6 +691,9 @@ export type DjCommand =
   | { x: "songdone"; id: string }
   /** (Dec 21) the speaker: how long the song playing whole is, in seconds (YouTube's player says) */
   | { x: "len"; id: string; s: number }
+  /** (Dec 22) the speaker: the song playing whole really started at server time `at` there, not at `was` (an
+   *  ad before it or in it, a slow start): the bar, what comes next and the dance go by the video */
+  | { x: "place"; id: string; at: number; was: number }
   /** the speaker: a song's video won't play here (YouTube's answer, getting it ready or as it came on):
    *  another is found by its name, once; none, and it plays as the DJ's remix alone */
   | { x: "nosong"; id: string }

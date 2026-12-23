@@ -78,10 +78,10 @@ test("the example hall is a tap away, as a guest, at the desk, at a table and on
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Full when they show up? Let them check first");
   await page.locator("#hall-see").scrollIntoViewIfNeeded();
   await fits(page, "the halls' page in English");
-  // somebody plays at the table it opens: its clock is running
+  // somebody plays at the table it opens, and its clock is running; at night and in the morning its made-up people may all be gone
   await page.getByRole("link", { name: "A table's own code" }).click();
   await expect(page).toHaveURL(/\/tuan\/s\/[a-z0-9-]+\/[a-z0-9]{4}-[a-z0-9]+-\d+$/);
-  await expect(page.getByRole("timer")).toBeVisible();
+  await expect(page.getByRole("timer").or(page.getByText("The clock isn't running yet"))).toBeVisible();
 });
 
 test("the shops' page leads here, and here leads back", async ({ browser }) => {

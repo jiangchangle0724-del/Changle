@@ -16,16 +16,18 @@ import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
 import { MembersAiLine } from "../member/MembersAi";
 import type { FxState } from "../tools/fx";
-import { CURRENCIES, isCode, sizeClass } from "../tools/money";
+import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { Sheet } from "../ui/Sheet";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
-import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
+import { expensesOf, fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
+import { isKnown } from "./currencies";
+import { CurrencyPills } from "./CurrencyPills";
 import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, newExpense, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withRest, type Draft, type How, type Kept } from "./draft";
-import { currencyName, dayBefore, decimalsOf, localDay, money, typed } from "./format";
+import { currencyName, currencyShort, dayBefore, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
@@ -60,6 +62,8 @@ type Props = {
   like?: Expense;
   /** for a new one, what 一句话 already said of it (改一改, SayIt.tsx): it starts filled in */
   told?: Draft;
+  /** what stands at the top, for one that isn't opened from its ledger's own page (FromTable.tsx) */
+  title?: string;
   /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
   onAgain?: (e: Expense) => void;
   lang: Lang;
@@ -76,13 +80,11 @@ type Props = {
   onFresh?: () => void;
 };
 
-/** A currency as these screens name it in a tight place: its name in Chinese (两 to 四 characters), its code in English. */
-const shortName = (currency: string, lang: Lang) => (lang === "zh" ? currencyName(currency, lang) : currency);
 
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
-export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
@@ -117,7 +119,7 @@ export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClo
   const [here, setHere] = useState(() => {
     if (editing || away) return null;
     const local = localCurrency(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    return local && isCode(local.currency) && local.currency !== ledger.currency ? local : null;
+    return local && isKnown(local.currency) && local.currency !== ledger.currency ? local : null;
   });
   // A sentence or a receipt can also change the currency. Don't suggest it again on switching back.
   useEffect(() => {
@@ -405,7 +407,7 @@ export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClo
         ? { text: say(lang, "rateAsking") }
         : { text: say(lang, "needRate"), loud: true }
       : !paid
-        ? { text: `1 ${shortName(draft.currency, lang)} = ${rate} ${shortName(ledger.currency, lang)}` }
+        ? { text: `1 ${currencyShort(draft.currency, lang)} = ${rate} ${currencyShort(ledger.currency, lang)}` }
         : wrong?.what === "amount"
           ? { text: say(lang, amount === 0 ? "tooLittle" : "tooMuch"), loud: true }
           : { text: say(lang, "comesTo", { amount: money(amount ?? 0, ledger.currency, lang) }), more: say(lang, "rateIs", { rate }) };
@@ -499,21 +501,21 @@ export function AddExpense({ ledger, me, editing, payer, like, told, lang, onClo
         lang={lang}
         close
         onBack={onClose}
-        title={say(lang, editing ? (draft.refund ? "editRefund" : "editExpense") : draft.refund ? "addRefund" : "addExpense")}
+        title={title ?? say(lang, editing ? (draft.refund ? "editRefund" : "editExpense") : draft.refund ? "addRefund" : "addExpense")}
         right={
           <>
             {/* what the amount is typed in; it opens the currencies */}
             {here && !away && ledger.locked === undefined && (
-              <button type="button" className="split-here" aria-label={say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })} onClick={() => pickCurrency(here.currency)}>
+              <button type="button" className="split-here" aria-label={say(lang, "hereCurrency", { place: here.place[lang], currency: currencyShort(here.currency, lang) })} onClick={() => pickCurrency(here.currency)}>
                 {/* on a narrow phone only the short one shows, so the bar's title stays on one line */}
-                <span className="split-here-long">{say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })}</span>
-                <span className="split-here-short">{say(lang, "hereCurrencyShort", { currency: shortName(here.currency, lang) })}</span>
+                <span className="split-here-long">{say(lang, "hereCurrency", { place: here.place[lang], currency: currencyShort(here.currency, lang) })}</span>
+                <span className="split-here-short">{say(lang, "hereCurrencyShort", { currency: currencyShort(here.currency, lang) })}</span>
               </button>
             )}
             <span className={editing ? "split-currency" : "split-currency split-bar-inset"}>
               <Button tone="quiet" size="sm" onClick={() => setSheet("currency")}>
                 <span className="ui-visually-hidden">{say(lang, "currency")} </span>
-                {shortName(draft.currency, lang)}
+                {currencyShort(draft.currency, lang)}
                 <ChevronDown aria-hidden="true" />
               </Button>
             </span>
@@ -813,30 +815,24 @@ function Scanning({ currency, lang }: { currency: string; lang: Lang }) {
 }
 const ROLL = [0, 7, 3, 5, 1, 9].map((k) => Array.from({ length: 10 }, (_, j) => (k + j) % 10).join("\n"));
 
-/** What it was paid in: the ledger's own currency first, then the site's others. One tap picks and closes. */
+/** What it was paid in: the ledger's own currency first, then what was paid in before (the latest first) and the one of where the phone is, then the others. One tap picks and closes. */
 function CurrencySheet({ open, onClose, ledger, lang, value, onPick }: { open: boolean; onClose: () => void; ledger: Ledger; lang: Lang; value: string; onPick: (currency: string) => void }) {
-  const codes = [ledger.currency, ...CURRENCIES.map((c) => c.code).filter((c) => c !== ledger.currency)];
+  const before = expensesOf(ledger).flatMap((e) => (e.paidIn ? [e.paidIn.currency] : [])).reverse();
+  const there = localCurrency(Intl.DateTimeFormat().resolvedOptions().timeZone)?.currency;
   return (
     <Sheet open={open} onClose={onClose} lang={lang} category="tool" title={say(lang, "paidInTitle")}>
       <div className="split-form">
-        <div className="split-pills" role="group" aria-label={say(lang, "paidInTitle")}>
-          {codes.map((code) => (
-            // the light is on the one that is chosen, and only there (as where a ledger's own currency is chosen)
-            <Pill
-              key={code}
-              kind="toggle"
-              tone={value === code ? "tool" : "neutral"}
-              selected={value === code}
-              onToggle={() => {
-                onPick(code);
-                onClose();
-              }}
-            >
-              {shortName(code, lang)}
-            </Pill>
-          ))}
-        </div>
-        <p className="split-note">{say(lang, "paidInNote", { currency: shortName(ledger.currency, lang) })}</p>
+        <CurrencyPills
+          first={[ledger.currency, ...before, there, value].filter(isKnown)}
+          value={value}
+          lang={lang}
+          label={say(lang, "paidInTitle")}
+          onPick={(code) => {
+            onPick(code);
+            onClose();
+          }}
+        />
+        <p className="split-note">{say(lang, "paidInNote", { currency: currencyShort(ledger.currency, lang) })}</p>
       </div>
     </Sheet>
   );
@@ -879,7 +875,7 @@ function RateSheet({ open, onClose, ledger, lang, draft, fx, onChange }: { open:
     >
       <div className="split-form">
         <div className="split-rate">
-          <span aria-hidden="true">1 {shortName(draft.currency, lang)} =</span>
+          <span aria-hidden="true">1 {currencyShort(draft.currency, lang)} =</span>
           <span className="field">
             <input
               inputMode="decimal"
@@ -893,7 +889,7 @@ function RateSheet({ open, onClose, ledger, lang, draft, fx, onChange }: { open:
               enterKeyHint="done"
             />
           </span>
-          <span aria-hidden="true">{shortName(ledger.currency, lang)}</span>
+          <span aria-hidden="true">{currencyShort(ledger.currency, lang)}</span>
         </div>
         {(status || rate) && (
           <p className={`split-note${rate ? "" : " is-off"}`} id="split-rate-note" role="status">

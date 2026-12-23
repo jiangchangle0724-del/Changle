@@ -364,13 +364,15 @@ const scenes = [
   { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
-  // 林波舞: three people, two bars, and the best of it made into a film by Safari itself (ios_look/limbo.js leans the phone: it takes a sensor)
-  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts)
-  { name: "limbo-video", path: "/g/limbo/play", players: 3, steps: [["wait", 10]], drive: "limbo", seconds: 330 },
+  // 林波舞: two people, one bar, and the best of it made into a film by Safari itself (ios_look/limbo.js leans the phone: it takes a sensor)
+  // (not filmed: the runner's Mac has its hands full drawing the stage, and it is what the last picture says that counts.
+  // `asked`: only when it's asked for by name. GitHub's simulators can't write a video at all, 2026-12-23, docs/briefs/limbo.md)
+  { name: "limbo-video", path: "/g/limbo/play", players: 2, steps: [["wait", 10]], drive: "limbo", seconds: 420, asked: true },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
-  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
+  // (the lap last: a Mac that has only just started is too slow for it)
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
+  { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 112, film: true },
   // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
   { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
   // 大厅 from a game under way: the tally it opens, the same from the phone's back, and that twice is the hall. In
@@ -585,7 +587,7 @@ if (!existsSync(engine)) {
 
 const MEMBER = { id: "u1", name: NAMES[0], city: "", gender: "private", bio: "", av: 0, ac: 0, handle: "", since: 1, email: "", phone: "", admin: false, member: { tier: "gift", until: null, since: 1 } };
 const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
-for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
+for (const s of scenes.filter((s) => (only.length ? only.some((x) => s.name.startsWith(x)) : !s.asked))) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();

@@ -3119,6 +3119,69 @@ test("superlatives: at the turn of the year a table starts with 年终盘点, an
   ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
 }, Date.UTC(2026, 11, 31, 20)));
 
+test("superlatives: other packs, or another way to play, in the middle of the night and at its end", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const of = (...packs: string[]) => new Set(deckFor(packs).map((i) => SUPER_TITLES[i].zh));
+  const everyone = (to: (pid: string) => string) => ["p0", "p1", "p2", "p3"].forEach((pid) => t.g(pid, "vote", { target: to(pid), ballot: see().ballot }));
+  const award = () => {
+    everyone((pid) => (pid === "p2" ? "p3" : "p2"));
+    t.g("p0", "open");
+    t.g("p0", "toast");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["daily", "vancouver"] });
+  t.g("p0", "start");
+  const met = [see().title.zh];
+  const ballot = see().ballot;
+  ok(nothing(t.g("p1", "config", { packs: ["spicy"] })) && see().packs.join() === "daily,vancouver", "only the host changes it");
+  // nobody has voted: the title on the sign is one of the new kind at once
+  t.g("p0", "config", { packs: ["daily", "spicy"] });
+  met.push(see().title.zh);
+  ok(see().packs.join() === "daily,spicy" && see().round === 1 && see().ballot === ballot + 1 && of("spicy").has(see().title.zh), "the pack just picked comes first, on a ballot of its own");
+  // somebody has: this award stays as it is, the next one is of the new kind
+  t.g("p1", "vote", { target: "p2", ballot: see().ballot });
+  t.g("p0", "config", { packs: ["work"] });
+  ok(see().title.zh === met[1] && see().voted.length === 1, "a title someone has voted on stays");
+  award();
+  t.g("p0", "next");
+  met.push(see().title.zh);
+  ok(see().round === 2 && of("work").has(see().title.zh), "and the next one is from the new pack");
+  // the other way to play: from the next round when this one is under way, and nothing hidden comes out by it
+  everyone((pid) => (pid === "p2" ? "p3" : "p2"));
+  t.g("p0", "config", { mode: "whisper" });
+  ok(see().phase === "open" && see("p3").winners.length === (see().opener === "p3" ? 1 : 0), "an envelope on its way isn't touched");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  t.g("p0", "next");
+  ok(see().phase === "ask" && see().asker === "p0" && see().round === 3 && see("p0").title.zh !== "？？？", "the next one is read by one of them alone");
+  t.g("p0", "name", { target: "p2" });
+  t.g("p0", "config", { mode: "vote" });
+  ok(see().phase === "dare" && see().title.zh === "？？？" && see("p2").title.zh === "？？？", "back to voting: the title nobody has paid for stays hidden");
+  t.g("p2", "peek", { yes: false });
+  t.g("p0", "next");
+  ok(see().phase === "vote" && see().round === 4, "and the next one is a vote again");
+  award();
+  t.g("p0", "next");
+  award();
+  t.g("p0", "next");
+  ok(see().phase === "ceremony" && see().total === 5, "the photograph after five");
+  t.g("p0", "toast");
+  // a few more, of another kind
+  t.g("p0", "more", { n: 8, packs: ["family"], mode: "vote" });
+  ok(see().phase === "vote" && see().round === 6 && see().total === 13 && see().packs.join() === "family" && of("family").has(see().title.zh), "eight more, from the pack picked for them");
+  // nothing the night has met comes back while there is more
+  const family = new Set<string>();
+  for (let k = 0; k < 40; k++) {
+    t.g("p0", "skip");
+    t.g("p0", "config", { packs: k % 2 ? ["family"] : ["family", "work"] });
+    if (family.has(see().title.zh)) break;
+    family.add(see().title.zh);
+  }
+  ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
+}));
+
 test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
   const a = (zh: string, n: number) => ({ zh, en: zh, n });
   const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
@@ -11739,6 +11802,27 @@ test("dj: how long the song is, and the bar dragged (Dec 21): the speaker says, 
   g("p1", "seek", { by: -30 });
   ok(Math.abs(clock - deck().song!.at - 168_000) < 5, "快退 30 秒 still");
   ok(nothing(g("p1", "seek", { to: "x" })) && nothing(g("p1", "seek", {})), "nonsense: nothing");
+});
+
+test("dj: an ad held the song back (Dec 22): the TV says when it really started, and the bar follows", () => {
+  const { e, g, sc, deck, land, advance } = dec21("PL22", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  ok(!sc("place", { id: "x", at: clock, was: clock }), "no song playing: nothing");
+  land();
+  const id = deck().song!.id;
+  const was = deck().song!.at;
+  advance(17_000);
+  e.screenHello("tv-other", true, "dj");
+  ok(!e.screenAct("tv-other", { x: "place", id, at: clock - 2000, was }), "another screen can't say it");
+  ok(!sc("place", { id: "nope", at: clock - 2000, was }) && !sc("place", { id, at: "soon", was }) && !sc("place", { id, at: clock + 60_000, was }), "another song, or nonsense: nothing");
+  ok(sc("place", { id, at: clock - 2000, was }) && Math.abs(clock - deck().song!.at - 2000) < 5, "15 seconds of ads: the song's 2 seconds in, not 17");
+  ok(!sc("place", { id, at: clock - 2100, was: deck().song!.at }), "a tenth of a second: not worth saying");
+  const at = deck().song!.at;
+  g("p2", "seek", { to: 90 });
+  ok(!sc("place", { id, at: clock - 2300, was: at }) && Math.abs(clock - deck().song!.at - 90_000) < 5, "a phone dragged it meanwhile: the word from before that is dropped");
+  advance(1000);
+  g("p1", "pause", {});
+  ok(!sc("place", { id, at: clock - 5000, was: deck().song!.at }), "paused: nothing");
 });
 
 test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {

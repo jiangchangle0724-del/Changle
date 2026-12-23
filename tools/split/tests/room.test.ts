@@ -659,7 +659,8 @@ test("reading a receipt: what is asked, what is taken from the answer, and what 
   assert.deepEqual(read({ receipt: true, total: "42.50", currency: "CAD", merchant: "Tim Hortons" }), { total: "42.50", currency: "CAD", merchant: "Tim Hortons", tip: null, tax: null, date: null, place: null, payment: null });
   assert.deepEqual(read({ receipt: true, total: "$1,234.5", currency: "usd", merchant: "  Costco\nWholesale  " }), { total: "1234.50", currency: "USD", merchant: "Costco Wholesale", tip: null, tax: null, date: null, place: null, payment: null }, "a sign, a thousands separator, one decimal, a code in small letters, a name on two lines: all made plain");
   assert.deepEqual(read({ receipt: true, total: "3,200", currency: "JPY", merchant: null }), { total: "3200", currency: "JPY", merchant: null, tip: null, tax: null, date: null, place: null, payment: null }, "yen, which has no cents");
-  assert.deepEqual(read({ receipt: true, total: "12.5", currency: "THB" }), { total: "12.50", currency: null, merchant: null, tip: null, tax: null, date: null, place: null, payment: null }, "a currency no ledger can be in: none said");
+  assert.deepEqual(read({ receipt: true, total: "12.5", currency: "LKR" }), { total: "12.50", currency: null, merchant: null, tip: null, tax: null, date: null, place: null, payment: null }, "a currency no ledger can be in: none said");
+  assert.deepEqual([read({ receipt: true, total: "320", currency: "THB" })?.currency, read({ receipt: true, total: "150,000", currency: "VND" })?.total, read({ receipt: true, total: "150000.50", currency: "VND" })], ["THB", "150000", null], "baht, and dong, which has no cents either");
   assert.equal(read({ receipt: true, total: "12.50", currency: "KRW" }), null, "cents in a currency without them: no total");
   assert.equal(read({ receipt: false, total: "12.00" }), null, "not a receipt, whatever else it says");
   assert.equal(read({ receipt: true, total: null }), null, "no total on it");

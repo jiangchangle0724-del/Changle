@@ -1790,6 +1790,18 @@ export const dj: GameDef<RoomState> = {
         delete s.deck.lostN;
         return true;
       }
+      case "place": {
+        // (Dec 22) where the video really is in the song: an ad or a slow start held it back, and the
+        // phones' bar ran ahead of it. (A phone's jump just now changed `at`: this word is about before it)
+        const song = s.deck.song;
+        const at = within(g.at, api.now - 6 * 3_600_000, api.now + 1000);
+        if (!fromSpeaker(s, sid, api) || !song?.yt || song.id !== g.id || song.at !== g.was || at === null || s.deck.paused) return false;
+        const start = Math.min(api.now, Math.round(at));
+        if (Math.abs(start - song.at) < 250) return false;
+        s.deck.song = { ...song, at: start };
+        api.timer("song", start + wholeMs(s));
+        return true;
+      }
       // (the shared phone: its own songs dressed, one moved up, one again)
       case "dress":
         return fromSpeaker(s, sid, api) && dress(s, SHARED_BY, g, api);

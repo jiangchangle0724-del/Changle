@@ -1382,6 +1382,24 @@ function fakeStripe(live: boolean) {
   ok("换邮箱: a handoff code asked for just before the change can't be traded after it (one phone, nothing else to sign out)");
 }
 
+// ---- signed out while a handoff code is being made: none is given ----
+{
+  const { hub, s } = await hubOn();
+  const hal = await join(hub, "hal@example.test", "hal-phone-0001");
+  const digest = crypto.subtle.digest;
+  let n = 0;
+  // (the first is his session looked up; it ends right after)
+  crypto.subtle.digest = (...a) => {
+    if (++n > 1) s.db.exec("DELETE FROM sessions");
+    return digest.apply(crypto.subtle, a);
+  };
+  const r = await codeFor(hub, hal.token, "hal-phone-0001");
+  crypto.subtle.digest = digest;
+  assert.deepEqual([r.status, r.json], [401, { error: "signin" }]);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM handoffs").get() as Row).n, 0);
+  ok("signed out while a handoff code is being made: no code");
+}
+
 // ---- the Mail door: 两清's reminders go to anyone, from whoever asked (worker/notice.ts, TO_ANYONE) ----
 {
   const { hub, s } = await hubOn({ DEV_MAIL_URL: "https://mail.example.test/send" });

@@ -192,6 +192,16 @@ test("a flight goes from one city's plate to the other's in its time, puffing; o
   assert.ok(high > 0.5 && puffs > 8);
   b.run(2.5);
   assert.deepEqual([b.see().flying, b.see().puffs, b.see().flights], [false, 0, 1]);
+  // Between two islands opposite each other it goes round the bank's, on the side it would pass it.
+  for (const [from, to] of [["cairo", "vancouver"], ["istanbul", "singapore"]]) {
+    b.at.f = { on: null, flight: { from, to, key: from, kind: 1 } };
+    let close = 9;
+    b.run(2.6, () => {
+      const p = b.joint("plane").position;
+      if (b.joint("plane").scale.x > 0.5) close = Math.min(close, Math.hypot(p.x, p.z));
+    });
+    assert.ok(close > 0.3, `${from} to ${to} passes ${close.toFixed(2)} from the middle`);
+  }
 });
 
 test("the bank: its lid jumps as money comes and goes, and settles; everything with a front turns to the viewer, the short way round", async () => {

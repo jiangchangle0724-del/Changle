@@ -160,8 +160,8 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
     <button type="button" className="mode-btn library-wish" onClick={onWishlist}>
       <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
       <span>
-        <strong>{zh ? "没有想玩的？" : "Missing one?"}</strong>
-        <small>{zh ? "许个愿，票多的先做" : "Wish for it. The most wanted get built first."}</small>
+        <strong>{zh ? <>没有<wbr />想玩的？</> : "Missing one?"}</strong>
+        <small>{zh ? "许个愿，票多的先做" : "Make a wish. Top votes get built."}</small>
       </span>
     </button>
   );

@@ -32,12 +32,11 @@ city's country (3 to 5 a city, Apple's 30-second previews, looked up and streame
 time) until the team's turn ends, with "Now playing" and a link to Apple Music on every screen. One
 device plays it: the big screen if there is one, otherwise the landing team's phone.
 
-The real world (issue #44, part 1): the middle of the board is NASA's satellite pictures, the Blue
-Marble where the sun is up right now and the Black Marble's city lights where it has set, with a soft
-dusk between; the big screen's globe wears the same pictures. A team crossing to another region flies
-there along the great circle, its own token flying it once it's down on the ring. The ring round the
-world stays printed, each city washed in its region's colour. The pictures are made ready ahead of
-time (`npm run satellite`) and ship with the game: 73 KB for a phone, 600 KB for the big screen.
+The middle of the board is a toy sea with an island for each region: a city somebody buys gets its
+landmark there and a flag in the team's colour, and a team crossing to another region flies from island to
+island, once its token is down on the ring. On most screens it's all in 3D (`world3d.js`); a screen that
+can't have that shows pictures of the same toys and islands. (NASA's satellite pictures, there until 12-22,
+still ship with the game but nothing uses them.)
 
 Rio's samba: a team that lands on Rio may dance for the table's scores. Its phone shows a ready
 card (stand up, leave room for a step), and nothing starts until it presses Start; left alone for a
@@ -219,10 +218,8 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
 * How each city's hello is said and what it means: `HELLO` in `src/client/local.ts`.
 * How loud a song plays and how far it dips under the game's sounds: `SONG_VOLUME` in
   `src/client/music.ts`, `DUCK` in `src/client/sound.ts`.
-* How wide dusk is on the satellite map (`DUSK` in `src/client/art/satellite.ts`), how long a flight takes
-  on the map (`FLY_MS` in `src/client/art/RouteMap.tsx`), how strongly a city's space takes its region's
-  colour (`tint` in `src/client/art/RoundBoard.tsx`), and which NASA month the day picture is
-  (`SOURCES` in `scripts/satellite.mjs`).
+* How long a flight takes on the map (`FLY_MS` in `src/client/art/RouteMap.tsx`), and how strongly a city's
+  space takes its region's colour (`tint` in `src/client/art/RoundBoard.tsx`).
 
 * Room timings (auction countdown, vote time, how soon the computer covers a dropped phone, how long
   the quiz rests between two questions (`triviaEvery`, eight minutes: the lobby's switch says the

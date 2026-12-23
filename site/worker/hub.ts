@@ -13,7 +13,7 @@ import { BOOK_BYTES, mergeBooks, readBook } from "../src/shared/priceBook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
 import { giveCode, googleTables, printOf, take, tie, TIE, tieOf, tiedTo, untie, waitForMail, type Claims } from "./googleIn";
 import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
-import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
+import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, passFor, passHolder, redeemHandoff } from "./handoffCodes";
 import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
 import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, type EraseFacts, type EraseWhat } from "./eraseMail";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
@@ -22,7 +22,7 @@ import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./noti
 import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
-import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
+import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, gate, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
@@ -454,7 +454,8 @@ export class Hub extends DurableObject<HubEnv> {
 
     // ---- a code that takes this account to an app on its own domain (MoneyLens) ----
     if (path === "/handoff" && m === "POST") {
-      const r = await giveHandoff(this.sql, me, b);
+      const h = await sha(c.token);
+      const r = await giveHandoff(this.sql, me, b, Date.now(), () => !!this.one(`SELECT 1 AS x FROM sessions WHERE hash = ?`, h));
       // (refused for its limits: kept out of MoneyLens till it may ask again)
       if (me && r.until) this.held(me.id, r.until);
       return { status: r.status, json: r.json };
@@ -1151,11 +1152,55 @@ export class Hub extends DurableObject<HubEnv> {
    * writing; until it settles up, this holds back enough of the month's money for it.
    */
   async aiSceneOpen(g: { token: string; device: string; hold?: number; ms?: number }): Promise<{ off: Off } | { uid: string; master: boolean }> {
-    const me = g.token ? await this.session(g.token) : null;
+    return this.aiTurn(g.token ? await this.session(g.token) : null, g);
+  }
+
+  private aiTurn(me: U | null, g: { device: string; hold?: number; ms?: number }): { off: Off } | { uid: string; master: boolean } {
     const master = !!me && this.isMaster(me);
     if (!master && (this.paused || (g.device && this.isBanned(`d:${g.device}`)))) return { off: "error" };
     const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), g.hold ?? 8_000, g.ms ?? 60_000);
     return "off" in r ? r : { uid: r.uid, master };
+  }
+
+  /**
+   * The same for a tool on its own address (tool.ts `aiOpen`): `session` is the site's sign-in or a
+   * pass, and one that's over has to be brought again. Whose it is isn't told: the tool settles up
+   * with what it opened with (`toolClose`).
+   */
+  async toolTurn(g: { phone: string; session: string }): Promise<{ off: Off | "signin" } | { ok: true }> {
+    // (nobody at all: not a member)
+    if (!g.phone && !g.session) return { off: "limit" };
+    const me = await this.toolUser(g.session);
+    if (g.session && !me) return { off: "signin" };
+    const open = this.aiTurn(me, { device: g.phone });
+    return "off" in open ? open : { ok: true };
+  }
+
+  /** `aiSceneClose` for a tool's turn. One whose account signed out meanwhile has no use to count, but it was paid for. */
+  async toolClose(g: { phone: string; session: string; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+    const me = await this.toolUser(g.session);
+    const lost = !!g.session && !me;
+    const now = Date.now();
+    const { uid } = gate(this.sql, this.env, me?.id, lost ? "" : g.phone, now);
+    return closeCall(this.sql, uid, g.usage, g.ok && !lost, !!me && this.isMaster(me), now);
+  }
+
+  /** the account a tool's visitor comes with: by the site's sign-in, or by a pass, which is good for nothing else */
+  private async toolUser(session: string): Promise<U | null> {
+    if (!session) return null;
+    const me = await this.session(session);
+    if (me) return me;
+    const id = await passHolder(this.sql, session);
+    const u = id ? this.userById(id) : null;
+    return u && !u.banned ? u : null;
+  }
+
+  /** A code a tool's page brought back, traded for a pass (tool.ts `aiPass`, handoffCodes.ts), for whoever may ask Claude at all. */
+  async toolPass(g: { code: string; nonce: string; tool: string }) {
+    return passFor(this.sql, g, this.accountOf, ({ id, master }) => {
+      const s = standingOf(this.sql, id, Date.now(), master);
+      return s.master || !!s.member || s.left.ai > 0;
+    });
   }
 
   /** What it came to: the cost, and a use of the day's if a scene arrived. */
@@ -1166,6 +1211,11 @@ export class Hub extends DurableObject<HubEnv> {
   /** A tool on its own address counts one of its events (tool.ts, events.ts). */
   async toolEvent(ip: string, event: Record<string, unknown>): Promise<void> {
     recordEvent(this.sql, ip, event, true);
+  }
+
+  /** A page of a tool's on its own address broke (tool.ts, oops.ts). */
+  async toolOops(ip: string, trouble: Record<string, unknown>): Promise<void> {
+    recordOops(this.sql, ip, trouble);
   }
 
   /** The figure someone chose, to redraw from (the phone needn't fetch and send it back). */
@@ -2039,12 +2089,15 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
 
   /* ================= the Handoff door (handoff.ts): apps on their own domain ================= */
 
+  /** what a handoff code's trade needs to know of an account */
+  private accountOf = (id: string) => {
+    const u = this.userById(id);
+    return u ? { banned: u.banned, master: this.isMaster(u) } : null;
+  };
+
   /** a handoff code traded by its app: the account, or null (handoffCodes.ts) */
   async redeemHandoff(code: string, aud: string) {
-    return redeemHandoff(this.sql, code, aud, (id) => {
-      const u = this.userById(id);
-      return u ? { banned: u.banned, master: this.isMaster(u) } : null;
-    });
+    return redeemHandoff(this.sql, code, aud, this.accountOf);
   }
 
   /** which of these accounts are still here (throws on a wrong question) */
