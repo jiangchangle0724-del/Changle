@@ -1,6 +1,6 @@
 /**
  * A game of 林波舞 on one phone that plays itself in the iPhone simulator, which has no fingers and lies on
- * no chest (scripts/ios_scenes.mjs, its limbo-film scene): three people under two bars, one of them over
+ * no chest (scripts/ios_scenes.mjs, its limbo-video scene): three people under two bars, one of them over
  * backwards, one a little short; the champion; and the best of it made into a film by Safari itself, played,
  * and measured. In the corner: how many pictures a second, and at the end what the film turned out to be.
  */
@@ -40,7 +40,7 @@
     last = now;
     n++;
     if (now - from > 1000) {
-      if (!done) speak(`${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms ${step}`);
+      if (!done) speak([...log, `${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms ${step} ${$(".lb-film-wait")?.textContent ?? ""}`].join("\n"));
       n = worst = 0;
       from = now;
     }
@@ -63,13 +63,13 @@
   /** Somebody's turn: down to `deg` in about a second, and up again when it's over. */
   const turn = async (who, deg) => {
     step = `${who} ${deg}°`;
-    await press(/^准备好了$/);
-    await until(() => $(".lb .gauge"), 12000);
+    await press(/^准备好了$/, 40000);
+    await until(() => $(".lb .gauge"), 40000);
     for (let i = 1; i <= 14; i++) {
       lean = deg * (i / 14) ** 1.3;
       await wait(75);
     }
-    await until(() => $(".lb-verdict"), 40000);
+    await until(() => $(".lb-verdict"), 60000);
     await wait(500);
     lean = 0;
     await wait(1500);
@@ -85,11 +85,13 @@
   };
 
   const play = async () => {
-    await until(() => $(".lbs.is-up"));
+    // (the runner's Mac is slow to get three.js going the first time)
+    await until(() => $(".lbs.is-up"), 120000);
+    log.push(`stage up after ${(performance.now() / 1000).toFixed(1)}s, ${$(".lbs").className}`);
     step = "setup";
     await wait(2500);
     await press(/放音乐，开始/);
-    await until(() => $(".lb[data-phase=ready]"));
+    await until(() => $(".lb[data-phase=ready]"), 40000);
     await wait(2600);
     await turn("a pass", 24);
     await turn("a fall", 48);
@@ -97,12 +99,12 @@
     await turn("the deepest", 34);
     await turn("a little short", 26);
     step = "champion";
-    await until(() => $(".lb-board"), 25000);
+    await until(() => $(".lb-board"), 60000);
     await wait(1500);
     step = "making the film";
     const t = performance.now();
     $(".lb-keep").click();
-    await until(() => $(".lb-film-wait"), 5000);
+    await until(() => $(".lb-film-wait"), 20000);
     const v = await until(() => $(".lb-film video") ?? ($(".lb-film-none") && "none"), 240000);
     const took = (performance.now() - t) / 1000;
     if (v === "none") return log.push(`NO FILM after ${took.toFixed(1)}s: ${$(".lb-film-none").textContent}`);
@@ -114,6 +116,7 @@
       for (let i = 0; i < bytes.length - 4; i++) if (c.every((x, k) => bytes[i + k] === x)) return true;
       return false;
     };
+    log.length = 1;
     log.push(`film ${v.videoWidth}x${v.videoHeight}, ${v.duration.toFixed(1)}s, ${(bytes.length / 1e6).toFixed(1)} MB, made in ${took.toFixed(1)}s`);
     log.push(["avc1", "hvc1", "vp09", "av01", "mp4a", "Opus"].filter(has).join(" "));
     log.push(`writes AAC itself: ${typeof AudioEncoder === "function" ? (await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }).catch(() => ({}))).supported : "no AudioEncoder"}`);
