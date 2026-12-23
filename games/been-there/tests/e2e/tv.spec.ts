@@ -173,8 +173,9 @@ test("大屏上的「变回玩家」和「退出」：没人时直接走，有�
   const tv: Phone = { name: "大屏", ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
   watch(tv, tv.page);
   const page = tv.page;
-  // (the site's own pages, as stand-ins)
-  await page.route((url) => url.pathname === "/" || url.pathname === "/t/ABCD", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>site</title><p>site</p>" }));
+  // (the site's own pages, as stand-ins; they fade into one another as ours do, or Chrome calls it an error)
+  const site = "<!doctype html><title>site</title><style>@view-transition { navigation: auto; }</style><p>site</p>";
+  await page.route((url) => url.pathname === "/" || url.pathname === "/t/ABCD", (route) => route.fulfill({ contentType: "text/html", body: site }));
   const way = (name: string) => page.locator(".tv-ways").getByRole("button", { name });
   const asked = page.locator("dialog.tv-ask");
   const wake = async () => {
