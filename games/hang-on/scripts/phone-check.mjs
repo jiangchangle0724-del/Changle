@@ -217,6 +217,11 @@ try {
   const sameGrips = await until(() => pads[0].page.evaluate(({ me, n }) => hangOnPad.view.sim.players[me].arms.filter((a) => a.grip).length === n, { me: me1, n: hostGrips }), 3000);
   check('手机 1 画的手和房主那边抓着的一样', sameGrips >= 0, `房主那边抓着 ${hostGrips} 只`);
   await pads[0].page.evaluate(() => hangOnPad.set({ ax: 0, ay: 0, gl: false, gr: false }));
+  // 还在教怎么玩的时候，「解锁了什么」先等着，不盖住那句话（教完再冒）
+  const over = [];
+  for (const [who, page] of [['房主', host], ['手机 1', pads[0].page]])
+    if (await page.evaluate(() => !!document.querySelector('.coach') && !!document.querySelector('#trophies .trophy'))) over.push(who);
+  check('教怎么玩的时候，成就的牌子先不冒', !over.length, over.join('、'));
   await screenshot(host, 'host-playing');
   await screenshot(pads[0].page, 'pad1-playing');
 

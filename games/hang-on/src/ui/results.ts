@@ -166,7 +166,8 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         : null,
     );
     const nextText = mode === 'rain' ? tr('接着闯关', 'Keep climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
-    const againText = climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch');
+    // 568 宽的小手机上英文放不下，换短的（results.css）
+    const again = h('span', { class: 'say', data: { short: tr('再来', 'Again') }, text: climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch') });
     const keys = h(
       'div',
       { class: 'res-keys' },
@@ -175,7 +176,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       h(
         'div',
         { class: 'res-two' },
-        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), againText], act.again),
+        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), again], act.again),
         key('lobbyBtn2', 'key', [icon('home'), tr('大厅', 'Lobby')], act.lobby),
         m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
         m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
