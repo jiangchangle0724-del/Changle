@@ -32,11 +32,16 @@
   mask-image: linear-gradient(transparent, black 26%, black 84%, transparent);
 }
 /* gold leaf: the year and what is left of this one */
-.nye-gold {
+/* (the hours of the day itself are gold one digit at a time: Safari leaves out of the gold whatever moves inside
+   it or can be seen through, and there went each new second, and every colon) */
+.nye-gold,
+.nye-hms.nye-gold > * {
   background: linear-gradient(color-mix(in oklab, var(--gel) 30%, white) 12%, var(--gel) 48%, color-mix(in oklab, var(--gel) 62%, var(--gel-coral)) 88%);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
+}
+.nye-gold {
   filter: drop-shadow(0 2px 0 color-mix(in oklab, var(--gel) 40%, var(--color-bg))) drop-shadow(0 8px 26px color-mix(in oklab, var(--gel) 42%, transparent));
 }
 .nye-clock {
@@ -71,6 +76,7 @@
   text-shadow: 0 1px 12px var(--color-bg);
 }
 .nye-hms.nye-gold {
+  background: none;
   text-shadow: none;
 }
 .nye-digit {
@@ -390,7 +396,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .nye-digit {
-    animation: nye-rise var(--dur-enter) var(--ease-out);
+    animation: nye-tick var(--dur-enter) var(--ease-out);
   }
   .nye-final,
   .nye-year {
@@ -406,10 +412,11 @@
     transform: translateX(-34%);
   }
 }
-@keyframes nye-rise {
+/* (a new second steps up into its place: never a hole where the digit was, once a second all evening) */
+@keyframes nye-tick {
   from {
-    transform: translateY(var(--motion-shift));
-    opacity: 0;
+    transform: translateY(0.2em);
+    opacity: 0.4;
   }
 }
 @keyframes nye-land {

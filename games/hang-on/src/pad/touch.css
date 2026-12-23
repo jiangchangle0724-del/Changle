@@ -156,6 +156,8 @@
 .grab.hold .open { opacity: 0; }
 .grab.hold .fist { opacity: 1; transform: scale(1.12); }
 .grab.hold .halo { opacity: 0; animation: none; }
+/* 菜单刚关上，替他抓着呢：一圈闪，快按住 */
+.grab.hold.keep .halo { opacity: 0.95; animation: can 0.55s ease-in-out infinite; }
 /* 手酸：握着的时候一圈力气慢慢少，快没了变红、抖 */
 .grab .tire {
   position: absolute;
@@ -234,6 +236,6 @@
 .touch .player-behind.down, .touch .player-behind.hold { opacity: 0.6 !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .grab.can .halo, .grab.spent, .summon { animation: none; }
+  .grab.can .halo, .grab.hold.keep .halo, .grab.spent, .summon { animation: none; }
   .grab, .itembtn, .summon, .grab .gly, .stick { transition: none; }
 }

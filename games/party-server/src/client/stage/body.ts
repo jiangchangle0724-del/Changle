@@ -156,6 +156,10 @@ export class Body {
   where(name: string): Vector3 {
     return this.node(name).p;
   }
+  /** Which way it's turned, in the body's space. */
+  way(name: string): Quaternion {
+    return this.node(name).q;
+  }
 
   /** What it's wearing. */
   wear(f: Fit) {
@@ -218,13 +222,16 @@ export class Body {
     const root = this.node("root");
     root.p.set(p.rx, 0, p.rz);
     root.q.setFromAxisAngle(UP, p.turn);
+    const feet = { R: { ...p.fR }, L: { ...p.fL } };
+    this.apart(feet.R, feet.L);
     this.turned("hips", p.pitch, p.yaw, p.roll, [p.px, p.py - press, p.pz]);
+    this.node("hips").p.y = this.reach(feet);
     this.turned("spine", p.cPitch * 0.4, p.cYaw * 0.4, cRoll * 0.4);
     this.turned("chest", p.cPitch * 0.6, p.cYaw * 0.6, cRoll * 0.6);
     this.turned("neck", hPitch * 0.4, hYaw * 0.4, hRoll * 0.4);
     this.turned("head", hPitch * 0.6, hYaw * 0.6, hRoll * 0.6);
     this.bodies();
-    this.legs(p);
+    this.legs(p, feet);
     // ---- the arms
     const k = jump ? 1 : 1 - Math.exp(-dt / 0.045);
     this.fingers.R.to(grips[0], k);
@@ -290,11 +297,27 @@ export class Body {
   private readonly leg = { R: limb(), L: limb() };
   private readonly shoeCaps = new Float64Array(CAP * 2);
 
-  private legs(p: Pose) {
+  /** How high the hips can be with both legs reaching their feet: a wide step takes them down, no foot comes off the floor for it. */
+  private reach(feet: { R: Foot; L: Foot }): number {
     const root = this.node("root");
     const hips = this.node("hips");
-    const feet = { R: { ...p.fR }, L: { ...p.fL } };
-    this.apart(feet.R, feet.L);
+    let y = hips.p.y;
+    for (const s of SIDES) {
+      const f = feet[s];
+      const h = this.v.a.set((s === "R" ? 1 : -1) * this.hipW, -HIP_DROP, 0).applyQuaternion(hips.q);
+      const a = this.v.b.set(f.x, this.stand(f), f.z).applyQuaternion(root.q).add(root.p);
+      const dx = a.x - hips.p.x - h.x, dz = a.z - hips.p.z - h.z;
+      const l = THIGH + SHIN - 0.004;
+      const top = a.y + Math.sqrt(Math.max(0.06, l * l - dx * dx - dz * dz)) - h.y;
+      // the lower of the two, without a corner
+      y = -Math.log(Math.exp(-70 * (y - top)) + 1) / 70 + top;
+    }
+    return y;
+  }
+
+  private legs(p: Pose, feet: { R: Foot; L: Foot }) {
+    const root = this.node("root");
+    const hips = this.node("hips");
     const C = this.world.legs;
     this.world.legsN = 4;
     const b = this.build;
@@ -314,8 +337,8 @@ export class Body {
         const side = s === "R" ? 1 : -1;
         const h = this.v.a.set(side * this.hipW, -HIP_DROP, 0).applyQuaternion(hips.q).add(hips.p);
         const g = this.leg[s];
-        // the knee over the toes, turned out a little
-        const yaw = feet[s].yaw * 0.8 + side * 0.10;
+        // the knee over the toes, turned out a little (as the hips see it, whichever way they're turned)
+        const yaw = (feet[s].yaw - p.yaw) * 0.8 + side * 0.10;
         const pole = this.v.b.copy(F).multiplyScalar(Math.cos(yaw)).addScaledVector(O, Math.sin(yaw));
         this.bend(h, g, pole, THIGH, SHIN);
         const i = s === "R" ? 0 : 2;

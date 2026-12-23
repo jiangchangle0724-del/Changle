@@ -20,14 +20,15 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 | `src/room/event.ts` | One gathering: who answered what, what was set, who may change which part. Plain logic over a small store. |
 | `src/room/protocol.ts` | What the phones and the server say to each other. |
 | `src/server/worker.ts` | The Worker: routes, the page's title and link picture, the Durable Object that wraps a gathering (`EventDO`, SQLite), the daily allowances (`GateDO`). |
-| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
+| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`, with the bill in `Bill.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
 | `scripts/` | `build.mjs` builds the pages; `og.mjs` draws `share/` (by hand, after changing the table's art). |
 | `tests/` | The rules, the room and the design rules (`npm test`), and phones in browsers (`tests/e2e`, `npm run test:e2e`; what every browser test starts from is in `tests/e2e/helpers.ts`). |
 
 ### What is kept, and for how long
 
 Each gathering is one Durable Object with its own SQLite database: the gathering (its name, days,
-what was set, the host's list of names or how many there will be, and the deadline) and one row per person (a name and their
+what was set, the host's list of names or how many there will be, the deadline, and which ledger its bill is in,
+with the key that opens it) and one row per person (a name and their
 answers). Nothing else: no accounts, no email, no phone numbers. It deletes itself 60 days after it
 was made (an alarm, which also sets the time at a deadline). While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
@@ -51,6 +52,10 @@ sends it with each request in `x-when-key`. The server keeps only the key's SHA-
 - Another phone becomes a host with the link or the code under 管理 (the host's tools), "run it from
   another phone", or with the 6-digit admin code there. Five wrong codes in a row and that gathering
   takes none for an hour; one network may try 20 a day across all gatherings, and make 30 a day.
+- A ledger is put on the ticket by someone with a row, and there is one: another is refused, unless someone
+  in it says the first can't be opened any more. Everyone with the link is told that there is one, who put it
+  there and how many are in it. What opens it is told to the people in it and nobody else: the gathering's
+  link may have gone further than the table.
 
 ### A phone that has lost what it kept
 
@@ -338,6 +343,32 @@ Only a host gets the link, so one gathering opens one table; everyone else is to
 table's link. 随便 plans meals for a week: for a day further off, it says from when. **What to play** goes
 to 开席, the site's home page.
 
+### Splitting the bill (算账)
+
+From when the time that was set begins (`slotBegins`: its start, or its period's; a whole day from midnight on), the
+ticket's main button is 算账, and the page redraws itself at that moment. The date takes two lines from then on, and
+the dish is smaller on a small phone, so that the slip and the main button are both on the first screen (390 × 664 and 375 × 553). Two weeks after it, the next time comes first and 算账 second.
+
+1. The ticket hands everyone it counts over to 两清 (changle.ca/split): their names, their ids here, the gathering's
+   name and its day, in the tab's own `sessionStorage` and never in a link (`site/src/split/table.ts`, which both tools
+   use). Someone the ticket doesn't count yet says who they are first, and is counted.
+2. 两清 opens on 记一笔 with all of them in it: the amount is all there is to type. Once it's recorded, 两清 tells
+   `POST /when/api/e/<code>/ledger` which ledger it is, and goes back to the ticket.
+3. A slip prints out from under the ticket (`src/client/ui/Bill.tsx`), on every phone that has it open and the first
+   time any other opens it: what it came to, who paid, what each one's part is where that is the same for everyone,
+   and what is mine to pay or to get. Its sums are 两清's own (`src/engine/bill.ts` over `site/src/split/core`), read from
+   `GET /split/api/ledgers/<id>` with the ledger's key as the page opens, every half minute and whenever it comes back to
+   the front; a phone that holds the ledger shows its own copy at once. Everybody square: it is stamped 两清.
+4. The main button is what is mine to do: 转给小美 (straight to 结清, as myself: nobody asks who I am), 发到群里 for
+   whoever is owed, 再约一次 once it is all square. The link sent is the gathering's, whose ticket lets each of them in;
+   where the ticket can't let everyone in (somebody was added in 两清, or the host had filled in for them here), it is the
+   ledger's own invitation. Whoever isn't in it is told whom to ask for that.
+
+A ledger that can't be opened any more (deleted, or its owner changed the key) is said to be so, and 算账 starts another
+in its place. Without a signal the button says so and stays, except on a phone that has 两清 already, where the whole site
+opens without one: what is recorded then reaches the ticket when there is a signal. The link's title in a chat says that
+the bill is in, and so does the front page's list, with a red dot until it has been looked at.
+
 ### Time
 
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026, and every day in a
@@ -365,6 +396,11 @@ npm run typecheck
 npm test               # the rules, the room, the design rules (tokens only, both languages)
 npm run test:e2e       # phones in a browser against wrangler dev (installs: npx playwright install chromium)
 ```
+
+两清 is another Worker, so its pages and its ledgers are stood in for here (`bill.spec.ts`); the other side of the hand-over is
+in `site/tests/split-table.test.ts` and `site/scripts/split_check.ts table`. To walk the two together on one computer: this tool on port
+8796 (`npx wrangler dev --port 8796`), 两清's server on 8794 and the site's own `npm run dev`, which passes both on, at 127.0.0.1:5173. Look at
+the built site too (`npm run build`, `npx vite preview`): React draws pages there more than once before they are up, which the dev server didn't show.
 
 On a computer where Playwright's browsers can't be downloaded: `PW_CHROME=1 npm run test:e2e` uses
 the computer's own Chrome. CI (`.github/workflows/when.yml`) runs all of it, the browser tests in
@@ -409,6 +445,9 @@ Worker `when` is connected to this repository in Cloudflare (Workers Builds) wit
 `main`, build watch path `tools/when/*`, preview builds off, and the build token 随便 also uses. The
 routes (changle.ca/when and changle.ca/when/*) and the two Durable Objects are in `wrangler.jsonc`; there
 are no secrets. The build shows up as the check "Workers Builds: when" on the merge commit.
+
+The bill's sums and its hand-over are 两清's files (`site/src/split/core`, `format.ts`, `table.ts`), built into this tool's
+page. The watch path doesn't cover them: a change to those alone is on the ticket from this tool's next change on.
 
 The `Content-Security-Policy` header in `src/server/worker.ts` lets a page run its own files and
 Cloudflare's visitor statistics (Steve asked for them on 2026-11-13), and send the site's own counter to
