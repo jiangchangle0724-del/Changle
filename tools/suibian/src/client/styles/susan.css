@@ -45,6 +45,9 @@
 .susan-disc.loose { cursor: grab; touch-action: pan-y; }
 .susan-disc.loose.fits, .susan-disc.loose.fits * { touch-action: none; }
 .susan-disc.loose:active { cursor: grabbing; }
+/* Each dish is a sheet of its own on the turning white one. A dish taken away at the far side while it turns
+   is then all the phone draws again: with one sheet for everything, Safari sometimes drew only that corner and
+   left the rest of the table bare till it stopped (seen in a film of Apple's simulator, 2026-12-22). */
 .susan-plate {
   position: absolute;
   top: 50%;
@@ -52,6 +55,7 @@
   width: 0;
   height: 0;
   transform: rotate(var(--a)) translateY(calc(var(--s) * -0.335));
+  will-change: transform;
 }
 .plate {
   position: absolute;
