@@ -19,7 +19,7 @@ import { t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { aboutText, useClock, whenIn } from "./clock";
-import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { pushCan, PushToggle } from "./push";
@@ -65,7 +65,7 @@ export function LineView({ slug, query }: { slug: string; query: URLSearchParams
   }, [slug]);
   if (!page || held)
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? <NoLine slug={slug} say={t(trouble)} /> : <Ghosts kind="list" />}
       </div>
@@ -93,7 +93,7 @@ function Closed({ page: { plan, shop, now } }: { page: BookPage }) {
   const hours = openAt(plan, now);
   const say = lineOpen(plan, now) === "off" ? t("lnOff") : hours.open ? t("lnShut") : hours.next !== null ? t("lnClosed", { when: whenIn(hours.next, now) }) : t("lnOff");
   return (
-    <div class="page page-grouped">
+    <div class="page page-grouped page-room page-mid">
       <TopBar />
       <NoLine slug={shop.slug} say={say} book />
     </div>
@@ -114,6 +114,7 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
   const [whoOpen, setWhoOpen] = useState(() => !me.name.trim() || !phoneDigits(me.phone));
   const [problems, setProblems] = useState<{ name?: string; phone?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  const wide = useWide();
   const form = useRef<HTMLFormElement>(null);
   // (sent again after its answer was lost: the same number, not a second one)
   const key = useRef(newKey());
@@ -152,8 +153,25 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
     }
   }
   const all = line.every((one) => !one.free);
+  // (on a computer it's under who's coming, beside the rest: T99)
+  const foot = (
+    <>
+      {problems.form && (
+        <p class="problem center" role="alert">
+          {problems.form}
+        </p>
+      )}
+      {!free && (
+        <div class="dock">
+          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+            {busy ? t("placing") : t("lnGo")}
+          </button>
+        </div>
+      )}
+    </>
+  );
   return (
-    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={form}>
+    <form class="page page-with-dock page-grouped page-room page-form" onSubmit={submit} noValidate ref={form}>
       <header class="bar">
         <a class="bar-back" href={`${BASE}/s/${shop.slug}`} data-back="">
           <IconBack />
@@ -275,23 +293,13 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
               </div>
             )}
             <p class="hint">{t("lnHow")}</p>
+            {wide && foot}
           </section>
         )}
         <Translated of={[shop.name, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
       </div>
 
-      {problems.form && (
-        <p class="problem center" role="alert">
-          {problems.form}
-        </p>
-      )}
-      {!free && (
-        <div class="dock">
-          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
-            {busy ? t("placing") : t("lnGo")}
-          </button>
-        </div>
-      )}
+      {(!wide || free) && foot}
     </form>
   );
 }
@@ -388,7 +396,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
 
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={tail && !problem ? "" : undefined}>
+      <div class="page page-grouped page-room page-mid" data-waiting={tail && !problem ? "" : undefined}>
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -442,7 +450,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
           </a>
         </div>
       )}
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         <section class="hero receipt-head">
           <div class="stage" data-state={status === "called" || status === "seated" ? "done" : past ? "gone" : undefined} aria-live={status === "called" ? "assertive" : "polite"}>

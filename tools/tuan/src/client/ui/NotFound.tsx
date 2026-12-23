@@ -7,7 +7,7 @@ export function NotFound() {
   useLang();
   useTitle(t("notFoundTitle"));
   return (
-    <div class="page">
+    <div class="page page-room page-mid">
       <TopBar />
       <div class="empty">
         <h1>{t("notFoundTitle")}</h1>
