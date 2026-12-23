@@ -13,7 +13,7 @@ import { BASE } from "../../base";
 import { getHome } from "../api";
 import { getLang, t, type Key } from "../i18n";
 import { lookHref } from "../look";
-import { IconCalendar, IconCheck, IconNext, svg, TopBar, useLang, useTitle } from "./common";
+import { IconCalendar, IconCheck, IconNext, Stars, svg, TopBar, useLang, useTitle } from "./common";
 
 const APPLY = `${BASE}/my/apply`;
 
@@ -253,9 +253,15 @@ const CARDS: (() => ComponentChildren)[] = [
         <dt>{t("hlCoke")}</dt>
         <dd>$5.00</dd>
       </div>
-      <div>
+      <div class="eve-total">
         <dt>{t("hlTotal")}</dt>
         <dd>$50.00</dd>
+      </div>
+      <div class="eve-rate">
+        <dt>{t("hlRate")}</dt>
+        <dd>
+          <Stars n={5} size={20} />
+        </dd>
       </div>
     </dl>
   ),
