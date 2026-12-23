@@ -3,10 +3,10 @@
     python3 scripts/dice_check.py [http://127.0.0.1:5173/] [--3d] [one] [online] [custom] [leave] [tilt]
 
 Needs the site and the rooms server running locally (HANDOFF.md, "Run the site locally"). Pictures go to
-$SHOTS (or ./shots). The check's browser draws in software, so it looks at the still picture of the
+$SHOTS (or the system's temporary folder: never here, where they would be committed). The check's browser draws in software, so it looks at the still picture of the
 table; --3d draws the real one, slowly.
 """
-import math, os, sys
+import math, os, sys, tempfile
 
 FLAGS = [a for a in sys.argv[1:] if a.startswith("--")]
 ONLY = [a for a in sys.argv[1:] if not a.startswith(("--", "http"))]
@@ -17,7 +17,7 @@ from party_test import ok, phone, room, until, view
 from playwright.sync_api import sync_playwright
 
 DEEP = "--3d" in FLAGS
-OUT = os.environ.get("SHOTS", os.path.join(os.getcwd(), "shots"))
+OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dice-check"))
 os.makedirs(OUT, exist_ok=True)
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if DEEP else []
 BASE = P.BASE
