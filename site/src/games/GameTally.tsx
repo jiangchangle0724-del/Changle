@@ -1,4 +1,4 @@
-import { Share2, Sparkles } from "lucide-react";
+import { House, RotateCcw, Share2, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { track } from "../lib/track";
 import { usePenaltyText, useStore } from "../store";
@@ -11,10 +11,11 @@ import { NextUp } from "./NextUp";
 import type { GameId } from "./registry";
 
 /**
- * The end of a game (UI plan: 结束页): what ‹ or the phone's back opens once a game is under way.
+ * The end of a game (UI plan: 结束页): what 大厅 or the phone's back opens once a game is under way.
  * This game so far (who paid the most, everyone's count from the stamps), then: another game, three of
- * them a tap away with the same people (NextUp), the same game from the start, or keep playing (an
- * accidental back loses nothing).
+ * them a tap away with the same people (NextUp), back to the hall, the same game from the start, or keep
+ * playing (an accidental back loses nothing). The phone's back again goes to the hall (GameShell): it used
+ * to go round between this and the game, and nobody got out that way (Steve, 2026-12-22).
  */
 export function GameTally({
   open,
@@ -98,31 +99,18 @@ export function GameTally({
       onClose={onKeep}
       lang={lang}
       gel={gel}
+      // (GameShell has the phone's back)
+      history={false}
       title={zh ? "这局小结" : "This game so far"}
       footer={
         <div className="game-tally-actions">
-          {game && onNext ? (
-            <NextUp after={game} onStart={onNext} onAll={onLeave} />
-          ) : (
-            <Button tone="quiet" onClick={onLeave}>
-              {zh ? "换个游戏" : "Another game"}
-            </Button>
-          )}
+          {game && onNext && <NextUp after={game} onStart={onNext} />}
+          <Button tone="quiet" icon={House} onClick={onLeave}>
+            {zh ? "回大厅" : "Home"}
+          </Button>
           {onAgain && (
-            <Button tone="quiet" onClick={onAgain}>
+            <Button tone="quiet" icon={RotateCcw} onClick={onAgain}>
               {zh ? "再来一局" : "Start over"}
-            </Button>
-          )}
-          {game && (
-            <Button tone="quiet" icon={Share2} busy={sharing} onClick={share}>
-              {zh ? (
-                "分享战报"
-              ) : (
-                <>
-                  Share<span className="ui-visually-hidden"> the recap</span>
-                </>
-              )}
-              {failed && <span role="status">{ui("tryAgain")}</span>}
             </Button>
           )}
           <Button tone="primary" block onClick={onKeep}>
@@ -131,8 +119,22 @@ export function GameTally({
         </div>
       }
     >
-      <p className="game-tally-headline">{headline}</p>
-      {rows.length > 0 && (
+      <div className="game-tally-top">
+        <p className="game-tally-headline">{headline}</p>
+        {game && top > 0 && (
+          <Button tone="quiet" size="sm" icon={Share2} busy={sharing} onClick={share}>
+            {zh ? (
+              "分享战报"
+            ) : (
+              <>
+                Share<span className="ui-visually-hidden"> the recap</span>
+              </>
+            )}
+            {failed && <span role="status">{ui("tryAgain")}</span>}
+          </Button>
+        )}
+      </div>
+      {top > 0 && (
         <ul className="game-tally-list" aria-label={zh ? "每人受罚次数" : "Penalties each"}>
           {rows.map(({ p, n }) => (
             <li key={p.id}>

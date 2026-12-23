@@ -31,7 +31,7 @@ test('no signal: the game says so, home still works, and it opens once there is 
   await context.setOffline(true);
   await page.locator('.pick-start').click();
   await expect(page.locator('.broken')).toContainText(/没连上|No connection/);
-  await page.getByRole('button', { name: /回首页|^Home$/ }).click();
+  await page.getByRole('button', { name: /回大厅|^Home$/ }).click();
   await expect(page.locator('.pick-start')).toBeVisible();
   await page.locator('.pick-start').click();
   await expect(page.locator('.broken')).toContainText(/没连上|No connection/);

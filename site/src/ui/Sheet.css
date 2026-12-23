@@ -32,6 +32,11 @@
   backdrop-filter: var(--blur-scrim);
   animation: ui-sheet-fade var(--dur-enter) var(--ease-out) both;
 }
+/* up: it stands there with nothing playing on it any more, and its way out is a new animation */
+.ui-sheet.ui-sheet-up,
+.ui-sheet.ui-sheet-up::backdrop {
+  animation: none;
+}
 .ui-sheet.ui-sheet-leaving {
   animation: ui-sheet-in var(--dur-exit) var(--ease-out) reverse both;
 }

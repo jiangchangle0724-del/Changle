@@ -98,8 +98,11 @@ export function Sheet({
     }
   }, [open, mounted]);
 
+  /** when it came up: the second tap of a double tap on what opened it lands on the page behind, and isn't "close" */
+  const upSince = useRef(0);
   useLayoutEffect(() => {
     if (!mounted || !open || !card.current) return;
+    upSince.current = performance.now();
     // (opened again while a throw was still carrying it out: what the drag left on it comes off, as when a dialog closes)
     card.current.dispatchEvent(new Event("close"));
     play(back.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
@@ -158,7 +161,7 @@ export function Sheet({
   if (!mounted) return null;
   return createPortal(
     // only a tap on the backdrop itself closes: taps inside the sheet go on to the page (links stay in-page)
-    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && requestClose()}>
+    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && performance.now() - upSince.current > 600 && requestClose()}>
       <div
         ref={card}
         role="dialog"
