@@ -711,7 +711,10 @@ style carrying on; anyone skips it from their phone (`next`); 12 minutes of it a
 `song`, which a pause stops). Then the DJ has its turn (Steve: "歌和 DJ 轮流"): the next song on the 歌单, up
 next already, waits at least a minute (`DECK.songGapMs`) before the DJ drops into it by itself; the
 table can build up and drop sooner. A big screen opened again mid-song picks the song up where the
-room is. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
+room is. `song.at` follows the video (Dec 22): an ad before it or in it, or a slow start, holds the
+video back, and the speaker says when the song really started (`place`, once they're 0.6 s apart), so
+the phones' bar, what comes next and the floor's beat are right; a jump (`seek`) sends the video to
+the place itself. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
 sight), over the whole TV while `full` is on (anyone's switch on their phone: `full`). On an iPhone
 or iPad as the speaker (`device.ts`; Steve on Nov 14, the shared phone reloaded as the video went over
 the TV or the next song came on) the player stays 640 by 360 inside and is drawn to its corner or the

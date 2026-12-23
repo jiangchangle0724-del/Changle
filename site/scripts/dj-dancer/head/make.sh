@@ -39,6 +39,8 @@ run teeth
 run paint      # lashes, eyes
 run haircards  # her hair (hairgrow.py grows it)
 run export     # one file for the page
-cp web/lab.js web/mat.js web/page.html "$HEAD_WORK/web/"
+cp web/lab.js web/mat.js "$HEAD_WORK/web/"
+# (the page for looking at her is written here, not kept: Vite's dev server reads every .html in site/)
+echo '<!doctype html><meta charset="utf8"><body style="margin:0;background:#222"><script type="module" src="out.js"></script>' > "$HEAD_WORK/web/page.html"
 (cd "$HEAD_WORK/web" && NODE_PATH="$SITE/node_modules" "$SITE/node_modules/.bin/esbuild" lab.js --bundle --format=esm --target=es2022 --outfile=out.js --log-level=warning)
 echo "done: $HEAD_WORK"

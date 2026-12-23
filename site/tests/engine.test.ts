@@ -11673,6 +11673,27 @@ test("dj: how long the song is, and the bar dragged (Dec 21): the speaker says, 
   ok(nothing(g("p1", "seek", { to: "x" })) && nothing(g("p1", "seek", {})), "nonsense: nothing");
 });
 
+test("dj: an ad held the song back (Dec 22): the TV says when it really started, and the bar follows", () => {
+  const { e, g, sc, deck, land, advance } = dec21("PL22", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  ok(!sc("place", { id: "x", at: clock, was: clock }), "no song playing: nothing");
+  land();
+  const id = deck().song!.id;
+  const was = deck().song!.at;
+  advance(17_000);
+  e.screenHello("tv-other", true, "dj");
+  ok(!e.screenAct("tv-other", { x: "place", id, at: clock - 2000, was }), "another screen can't say it");
+  ok(!sc("place", { id: "nope", at: clock - 2000, was }) && !sc("place", { id, at: "soon", was }) && !sc("place", { id, at: clock + 60_000, was }), "another song, or nonsense: nothing");
+  ok(sc("place", { id, at: clock - 2000, was }) && Math.abs(clock - deck().song!.at - 2000) < 5, "15 seconds of ads: the song's 2 seconds in, not 17");
+  ok(!sc("place", { id, at: clock - 2100, was: deck().song!.at }), "a tenth of a second: not worth saying");
+  const at = deck().song!.at;
+  g("p2", "seek", { to: 90 });
+  ok(!sc("place", { id, at: clock - 2300, was: at }) && Math.abs(clock - deck().song!.at - 90_000) < 5, "a phone dragged it meanwhile: the word from before that is dropped");
+  advance(1000);
+  g("p1", "pause", {});
+  ok(!sc("place", { id, at: clock - 5000, was: deck().song!.at }), "paused: nothing");
+});
+
 test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {
   const { g, v, deck, advance, nothing, fxs, land } = dec21("TO21", ["Amy", "Ben", "Cat"]);
   const o = g("p2", "toss", { k: 0, n: 3, px: 0.25, v: 0.9 });
