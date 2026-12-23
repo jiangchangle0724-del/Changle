@@ -455,38 +455,58 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     pages("dj-2", f("手机点一首，电视马上放整首", "Tap a song. The TV plays it whole.", { left: { prop: "phone" }, center: { prop: "music", motion: "bounce" }, right: { prop: "tv" } })),
     pages("dj-3", f("表情往上一甩，飞到电视上", "Flick a face up. It lands on the TV.", { left: { prop: "phone" }, center: { mascot: "dance", motion: "sway" }, right: { prop: "tv" } })),
   ],
+  // (the game's own crowd: games/hide-crowd/tools/studio/card.mjs)
   hide: [
-    f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {
-      players: 5,
-      left: { prop: "phone" },
-      center: { mascot: "hide", tint: 1 },
-    }),
-    f("走得像路人，别被认出来", "Walk like the crowd so nobody spots you.", {
-      players: 5,
-      center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
-    }),
-    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
-      left: { mascot: "point", tint: 1, mark: "!" },
-      center: { prop: "dare", motion: "pop" },
-      right: { mascot: "dizzy", tint: 2, flip: true },
-    }),
+    real(
+      "hide-crowd",
+      f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {
+        players: 5,
+        left: { prop: "phone" },
+        center: { mascot: "hide", tint: 1 },
+      }),
+    ),
+    real(
+      "hide-walk",
+      f("走得像路人，别被认出来", "Walk like the crowd so nobody spots you.", {
+        players: 5,
+        center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
+      }),
+    ),
+    real(
+      "hide-punch",
+      f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
+        left: { mascot: "point", tint: 1, mark: "!" },
+        center: { prop: "dare", motion: "pop" },
+        right: { mascot: "dizzy", tint: 2, flip: true },
+      }),
+    ),
   ],
+  // (its own stage, coach and dancers: scripts/art/dance_how.py)
   dance: [
-    f("电视当舞台，大家扫码进来", "The TV is the stage. Everyone scans in.", {
-      left: { prop: "tv" },
-      center: { prop: "qr" },
-      right: { prop: "phone" },
-    }),
-    f("老师一段一段教动作", "A coach on the TV teaches the moves.", {
-      left: { prop: "tv" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { mascot: "dance", tint: 1, flip: true },
-    }),
-    f("跟着音乐跳，手机知道你踩没踩拍", "Dance to the music. Your phone feels the beat.", {
-      left: { prop: "music", motion: "bounce" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { prop: "phone", mark: "check" },
-    }),
+    real(
+      "dance-screens",
+      f("投到电视，或者一台手机就能跳", "Dance on the TV, or on just one phone.", {
+        left: { prop: "tv" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { prop: "phone" },
+      }),
+    ),
+    real(
+      "dance-teach",
+      f("老师先教动作，大家跟着跳", "The coach shows the moves. You follow.", {
+        left: { prop: "tv" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { mascot: "dance", tint: 1, flip: true },
+      }),
+    ),
+    real(
+      "dance-stars",
+      f("手机看你踩没踩拍，跳完亮星星", "Your phone feels the beat. Then come the stars.", {
+        left: { prop: "music", motion: "bounce" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { prop: "phone", mark: "check" },
+      }),
+    ),
   ],
   // (the game itself: games/hang-on/scripts/pictures.mjs)
   hangon: [

@@ -38,7 +38,7 @@ import { isToolId, type ToolId } from "./tools/ids";
 // The router needs only these names. Intros, search copy and game lists load with CollectionPage.
 export const COLLECTION_TITLES = {
   nianhui: { zh: "年会和团建游戏", en: "Office party games" },
-  family: { zh: "全家一起玩", en: "Games for the whole family" },
+  family: { zh: "全家一起玩", en: "Family games" },
   drinking: { zh: "酒桌游戏", en: "Drinking games" },
   icebreaker: { zh: "破冰游戏", en: "Icebreakers" },
 };

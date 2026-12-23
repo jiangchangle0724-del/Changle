@@ -118,17 +118,28 @@
   flex: 1 1 var(--cell);
   align-self: stretch;
   container-type: inline-size;
-  /* (never one character alone on a line) */
+  /* (never one character alone on a line; Chinese breaks after its comma) */
   text-wrap: balance;
+  word-break: keep-all;
 }
-@container (max-width: 210px) {
+.board-wish > .library-wish {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.board-wish > .library-wish .ui-art {
+  width: clamp(72px, 38cqi, 112px);
+}
+/* (two places wide on a small phone: the jar on top) */
+@container (max-width: 226px) {
   .board-wish > .library-wish {
     flex-direction: column;
     justify-content: center;
     gap: var(--space-1);
-    padding: var(--space-3);
     text-align: center;
   }
+}
+/* (one place) */
+@container (max-width: 160px) {
   .board-wish > .library-wish strong {
     font-size: var(--text-md);
   }
