@@ -1,7 +1,7 @@
 #!/bin/bash
 # 两清 with a finger, in Safari on Apple's iPhone simulator (finger/Finger.swift). macOS with Xcode only;
-# .github/workflows/split-ios.yml runs it.
-#   bash run.sh OUT
+# .github/workflows/split-phones.yml runs it.
+#   bash iphone.sh OUT
 # The site is built already (site/dist: on Linux, a Mac's disk doesn't tell photos.ts from Photos.tsx), and `npm ci`
 # done in tools/split. OUT gets a picture of every step, a film of the screen, and what the pages said (said.log).
 set -u

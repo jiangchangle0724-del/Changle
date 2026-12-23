@@ -4,7 +4,7 @@ import XCTest
 /// keyboard, an expense on the keypad, a row slid aside, a sheet pulled down, an invitation copied and handed to the
 /// phone's share sheet; and a friend who was sent the link, says who they are, and pushes what they owe across. A
 /// browser on Linux can't show any of it (site/scripts/split_check.ts walks Safari's engine there, without a finger).
-/// `PAGE` is the invitation to a ledger somebody else made (run.sh makes one). Every line it prints with FINGER in it
+/// `PAGE` is the invitation to a ledger somebody else made (iphone.sh makes one). Every line it prints with FINGER in it
 /// goes into the run's summary.
 final class Finger: XCTestCase {
   let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")

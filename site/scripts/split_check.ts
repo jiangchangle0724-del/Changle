@@ -82,7 +82,7 @@
  * --out <folder for the pictures>. CHROME=/path/to/chrome uses that browser, else Playwright's own
  * (`npx playwright install chromium`). ENGINE=webkit walks in Safari's own engine instead
  * (`npx playwright install webkit`): half the phones that open 两清 have no other. It takes no fingers from
- * a script, so what is about them stays Chrome's here, and an iPhone's (tools/split/scripts/ios).
+ * a script, so what is about them stays Chrome's here, and an iPhone's (tools/split/scripts/phones).
  *
  * Nothing leaves the machine: the ledgers go to the server running on it, every phone here starts
  * with none, and the names in them are made up. The site's rooms server is never asked either:
@@ -158,7 +158,7 @@ if (WEBKIT) {
     return ctx;
   };
 }
-/** Only Chrome takes a finger from a script. In Safari's engine a part that comes to one ends there, and says so: an iPhone's own finger has the rest (tools/split/scripts/ios). */
+/** Only Chrome takes a finger from a script. In Safari's engine a part that comes to one ends there, and says so: an iPhone's own finger has the rest (tools/split/scripts/phones). */
 const upToAFinger = (part: () => Promise<void>) =>
   part().catch((e) => {
     if (!WEBKIT || !`${e}`.includes("only available in Chromium")) throw e;
