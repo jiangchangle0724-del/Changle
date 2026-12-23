@@ -185,6 +185,11 @@ Chromium、Noto CJK 字体下运行 `--update-snapshots`，只向该 PR 分支�
 机器人提交不会触发其他 CI：提交后再推一个提交（空提交也可），让 `site / visual` 对新基准
 正常比较。基准保存在 `tests/visual/__screenshots__/`。
 
+CI 只用 Chrome 的引擎比。大家多半用 iPhone（微信里也是 Safari 的引擎），改了样子想看两边是不是一样：
+`npx playwright install --with-deps chromium webkit`（一次），开着 dev，
+`node scripts/two-engines.mjs http://127.0.0.1:5173 /nye /g/kings-game/play`，每页一张左右并排的图，
+差得多的排在前面。哪两样是 Linux 上的 webkit 自己的毛病，写在脚本开头。
+
 当前游戏清单比卡片多一个：为保持 40 张，本轮暂不含尤克牌，其余 15 个可玩游戏都覆盖；
 到此一游和打碟按卡片排除。增加覆盖时在 `tests/visual/screens.spec.ts` 加状态。
 
