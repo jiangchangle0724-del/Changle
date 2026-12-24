@@ -36,6 +36,23 @@ import "../../../styles/dj-remote.css";
 
 export type { G } from "./ask";
 
+/** The TV gone this long, and the phones say so. */
+const TV_GONE_MS = 5000;
+
+/** True while `on`, and for `ms` after. */
+function useStays(on: boolean, ms: number): boolean {
+  const [stays, setStays] = useState(on);
+  useEffect(() => {
+    if (on) {
+      setStays(true);
+      return;
+    }
+    const t = window.setTimeout(() => setStays(false), ms);
+    return () => window.clearTimeout(t);
+  }, [on, ms]);
+  return on || stays;
+}
+
 /**
  * 打碟 on a phone (Dec 21, made over; before, one page three screens long): three tabs at the thumb,
  * 点歌 (songs one tap away), 歌单 (what's coming) and 气氛 (faces, lines, photos and sounds onto the TV),
@@ -133,7 +150,8 @@ export function DeckPad({ v }: { v: DjView }) {
   }, []);
   const own = room?.seats.find((s) => s.id === me);
 
-  const noTv = (room?.screens ?? 0) === 0;
+  // (a TV that blinks off for a moment, its page refreshed or its Wi-Fi back at once, still counts)
+  const noTv = !useStays((room?.screens ?? 0) > 0, TV_GONE_MS);
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
   const aired = now.r;
   const bday = live && aired?.bday ? aired : null;
@@ -145,8 +163,9 @@ export function DeckPad({ v }: { v: DjView }) {
         <p className="djr-tv" role="status">
           <MonitorSpeaker size={22} aria-hidden="true" />
           <span>
-            {zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
+            {live ? (zh ? "连不上电视了，歌单给你们留着。在电视上打开 " : "Can't reach the TV. Your playlist is safe: on the TV, open ") : zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
             <b>changle.ca/tv/{code}</b>
+            {live && (zh ? " 就接着放" : " to carry on")}
           </span>
         </p>
       )}
@@ -165,6 +184,11 @@ export function DeckPad({ v }: { v: DjView }) {
       <div className="djr-bottom">
         {ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+        ) : live && v.deck.still && !noTv ? (
+          <p className="djr-nudge is-warn" role="status">
+            <Hand size={22} aria-hidden="true" />
+            {zh ? "电视停了，去按一下「接着放」" : "The TV stopped. Press “Keep the music going” on it"}
+          </p>
         ) : planned > 0 && v.plan?.by === me ? (
           <button type="button" className="djr-nudge" onClick={() => go("queue")}>
             <Toy name="crate" />

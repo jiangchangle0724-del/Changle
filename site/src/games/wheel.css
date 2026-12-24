@@ -75,3 +75,23 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* tonight's wheel, to take home */
+.wheel-keep {
+  margin-top: var(--space-4);
+}
+.wheel-keep .ws-wheel {
+  width: 56px;
+}
+.wheel-keep[aria-busy="true"] .ws-wheel {
+  animation: wheel-keep 0.9s linear infinite;
+}
+@keyframes wheel-keep {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-keep[aria-busy="true"] .ws-wheel {
+    animation: none;
+  }
+}

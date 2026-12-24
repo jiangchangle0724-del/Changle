@@ -8,6 +8,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
+.ws-page {
+  display: contents;
+}
 .ws-wheel {
   display: block;
   width: 100%;
@@ -226,7 +229,7 @@
   border-radius: var(--r-pill);
   background: none;
   color: var(--color-text);
-  font: 700 var(--text-sm) / 1.2 var(--font-body);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
 }
 .ws-choice button[aria-pressed="true"] {
   background: var(--moon);
@@ -245,7 +248,7 @@
   border: 0;
   background: none;
   color: var(--color-text-2);
-  font: 700 var(--text-sm) / 1 var(--font-body);
+  font: 700 var(--text-sm) / 1 var(--font-text);
 }
 .ws-big {
   justify-self: center;
@@ -322,9 +325,6 @@
 .ws-send {
   justify-items: center;
   text-align: center;
-}
-.ws-send > .ws-wheel:not(.ws-big) {
-  width: 150px;
 }
 .ws-send-name {
   margin: 0;

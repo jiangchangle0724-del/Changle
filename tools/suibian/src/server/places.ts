@@ -871,7 +871,7 @@ const DEMO_SAID: Record<number, [by: Text, stars: number, monthsAgo: number, tex
   5: [[{ zh: "Kenji（示例）", en: "Kenji (demo)" }, 5, 3, { zh: "示例点评：汤底很浓，面偏硬，正合我意。吧台坐下十分钟就吃上了。", en: "Demo review: a rich broth and firm noodles, just how I like them. Ten minutes from sitting down at the counter to eating." }, { translated: true }]],
 };
 
-/** A made-up list badge, pick and AI summary, so the cards show every part in demo mode too. */
+/** A made-up list badge, opening year, pick and AI summary, so the cards show every part in demo mode too. */
 const DEMO_EXTRA: Record<number, Partial<Place>> = {
   0: {
     recommend: {
@@ -879,6 +879,7 @@ const DEMO_EXTRA: Record<number, Partial<Place>> = {
       by: "Steve",
       links: [{ platform: "小红书", url: "https://www.xiaohongshu.com/", title: "示例探店" }],
     },
+    since: { year: 1988 },
   },
   5: {
     badges: [{ source: "demo", label: { zh: "示例榜单 · 必吃拉面", en: "Demo list · must-try ramen" }, year: 2026 }],

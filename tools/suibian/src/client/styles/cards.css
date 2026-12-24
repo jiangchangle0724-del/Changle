@@ -130,6 +130,8 @@
 .reasons { gap: 0 var(--space-1); }
 .place:not(.opened) .reasons { height: calc(1em * var(--leading)); overflow: hidden; line-height: var(--leading); }
 .badge { display: inline-flex; align-items: center; min-height: var(--space-6); padding: 0 var(--space-2); border-radius: var(--r-pill); background: var(--color-sun); color: var(--color-text); font-size: var(--text-xs); font-weight: 700; text-decoration: none; }
+/* How long it's been open isn't a prize: plain beside the lists' gold. */
+.badge.old { background: var(--color-raised); }
 a.badge { position: relative; }
 a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -1) 0; }
 .note { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-warning-ink); }

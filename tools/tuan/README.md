@@ -7,7 +7,7 @@ Shopify and Uber Eats are; group buys are one of the things a shop may run. What
 written for the group buys, which work as before.
 
 It began as group buys for Greater Vancouver's home kitchens, group-buy leaders and farms. A merchant posts a group buy and drops its link in their
-WeChat group; buyers order from the link without signing in; the merchant gets the orders, a sheet
+WeChat group; buyers order from the link (signed in to changle.ca since 2026-12-22, while the owner's switch asks for it: 下单先登录, below); the merchant gets the orders, a sheet
 of what to get ready and a sheet of what goes where. The money goes from buyer to merchant
 directly (e-Transfer, WeChat, cash): the site carries the orders and never touches the money.
 
@@ -61,6 +61,16 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>/custom` | What a shop makes to order, what it asks about each, and by which days and terms. |
 | `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
+
+**下单先登录** (Steve, 2026-12-22: 先逛，下单时再登录). Everything can be looked at and put in the cart by anyone; a link
+from a friend opens as before. An example shop never asks: anyone may see how an order goes there. Checkout asks for a changle.ca sign-in first (`SignFirst` in `ui/Offer.tsx`, in checkout's
+place: `/signin?next=/tuan/t/<group buy>?go=checkout`, and back to the cart as it was), and the server refuses an order
+without one (`buyerOf` in `src/server/worker.ts`, 401 `signin`). The owner turns it on and off in changle.ca's back office
+(后台 → 进门先登录, `order` in `site/src/shared/doors.ts`); a rooms server that doesn't answer never costs a shop an order.
+The sign-in goes in a header of its own (`x-account`), the order keeps the account's id (`orders.account`, never shown to
+the shop), and 我的 on any phone signed in to that account has its orders (`POST /tuan/api/orders/account`; the ones a phone
+held before it signed in join them). An account deleted at changle.ca unties them (`Internal.accountGone`). Bookings, a
+place in a line, a table's code and custom orders ask nobody to sign in.
 
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
 language it last chose here (`tuan.lang`); else in Chinese inside WeChat, whatever the phone's
@@ -744,20 +754,22 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
 
 The first row on home, over the kinds and the days, for everybody (T113; Steve, 2026-12-22: 「把为你推荐放在最上面，因为
 以后这个是用来给vip做推广的」; it stood after 限时特价 from 2026-12-04, and only for a phone that remembered something).
+One row with everything in it, a good once, each tile saying what it is (`homeRow` in `src/engine/foryou.ts`):
 
-* **What this phone may like comes first**, from what it remembers (its orders, each with its last four as 我的 asks
+* **At its front, what sold best and what merchants put there** (热门 15, below), marked with a medal or 推广.
+* **Then what this phone may like**, from what it remembers (its orders, each with its last four as 我的 asks
   them, a wrong one counted as a wrong try; the shops and goods it kept): the goods taking orders now at those shops
   that can be had (`POST /tuan/api/foryou`, `forYouGoods` in `src/server/store.ts`, the rules in
   `src/engine/foryou.ts`). Each says why beside its shop: 你买过 (bought before at that shop, by its name), 你收藏过,
   特价, 新品 (put up in the last two weeks), 收藏的店 or 买过的店, in that order; among equals one with a picture first,
   then the one most of which went. Four a shop at most, a name once a shop. A phone that remembers nothing asks
-  nothing; the server keeps nothing of what it's told. While the answer is on its way the row's place is kept.
-* **Then goods of the shops on home** (`homeRow`): one of each shop's in turn, the real shops before 示例店, only ones with
-  a picture that can be had, a good once a shop; twelve tiles in all. What's in 限时特价 is there only.
+  nothing; the server keeps nothing of what it's told. While the answer is on its way its place is kept, after the front.
+* **Then goods of the shops on home**: one of each shop's in turn, the real shops before 示例店 (their tiles say 示例),
+  only ones with a picture that can be had; twelve tiles in all, or six after a front that's long
+  (`FOR_YOU_AFTER`). What's in 限时特价 is there only, but for the front's.
+* **Last, 放你的商品**: the way there for a merchant, to 开店's page.
 * What's picked under it, a kind or a day, leaves it as it is, so nothing moves under a finger. Searching, it steps
-  aside. `homeFirst` in the Worker asks early for its first picture.
-* **When shops pay to stand here**, theirs go before everything in `homeRow`, each marked 推广: a place that's paid for
-  is said to be (the plan is with 平台 · 全站设计: 热门 15, waiting for Steve).
+  aside. `homeFirst` in the Worker asks early for its first picture, where the server can know which it is.
 
 ## 进行中的在购物车里
 
@@ -1676,6 +1688,33 @@ what 在线预约, 排队等位, 店里的大屏, 台面 and 桌码 do for such 
   codes were made with; a real shop has no such address.
 - **For search and links sent on**, as 开店: `HALL_TITLE` and `HALL_LINE` in `worker.ts`,
   `/tuan/share/hall.jpg`. A card on 开店 leads here, and a line at the end leads back.
+
+## 热门 15
+
+What stands at the front of 为你推荐, home's first row (Steve, 2026-12-21; free since 2026-12-22, "等以后盈利了再做收钱的";
+a row of its own over 为你推荐 for a few hours, one with it since 2026-12-23, after Steve's 「把为你推荐放在最上面，因为以后
+这个是用来给vip做推广的」): three best sellers and twelve places merchants put their goods in, a day at a time. The rules and
+their numbers: `src/engine/top.ts`; what's kept and counted: `src/server/top.ts` (tables in `migrations/0082_top.sql`);
+on home: `ui/Top.tsx`; the merchant's page, **推上首页**: `ui/MyTop.tsx` at `/tuan/my/s/<shop>/top`, from 商品.
+
+- **What sold best**: what the most different people bought in the last 30 days, by phone number, counted by the cron
+  (`countBest`): each hour there's been an order, and once a day once a month holds more than 500 of them (counting reads
+  each order some twenty times over). One person buying ten times is one; three people at the least; orders called off, example shops'
+  and those placed by the shop's own people don't count (`orders.own`, set as an order goes in). One that's sold out,
+  not taking orders or without a picture stands aside for the next. Up to three lead the row, each with its place on a
+  medal and how many bought it.
+- **What's promoted** comes next: twelve places a day, each marked 推广. Any shop shown on home takes them up to 14 days ahead (today the
+  first), two goods a shop a day, only goods with a picture that can be had. Nine are anybody's; three are kept for
+  members, who may use three a month when a day is full; what's left on the day itself is anybody's. A place is taken
+  in the statement that counts them, so two merchants can't both have the last.
+- **Everybody in turn**: each phone has an order of its own, a new one each day (`shuffled`), so nobody is always last.
+- **休息几天**: what a shop sells any day isn't at the front while it's away, and its days off can't be picked for it. A
+  group buy goes by its own times.
+- **What came of it**: seen (on the screen for a second), opened, and orders within a day of opening it
+  (`promo_sales`: the order says what in it was opened from there, `OrderInput.top`), for the last 30 days, on the
+  merchant's page. What comes after the front is counted for nobody.
+- Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
+  prices are with Steve, not here).
 
 ## 每周好物合集
 

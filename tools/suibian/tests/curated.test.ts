@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { badgesFor } from "../src/engine";
-import { LISTS_FILE, PICKS_FILE, checkLists, checkPicks, curatedFor, normName, type ListsFile, type PicksFile } from "../src/server/curated";
+import { LISTS_FILE, PICKS_FILE, SINCE_FILE, checkLists, checkPicks, checkSince, curatedFor, normName, type ListsFile, type PicksFile, type SinceFile } from "../src/server/curated";
 
-test("data files: lists.json and picks.json pass their own checks (CI fails a bad edit)", () => {
+test("data files: lists.json, picks.json and since.json pass their own checks (CI fails a bad edit)", () => {
   assert.deepEqual(checkLists(LISTS_FILE), []);
   assert.deepEqual(checkPicks(PICKS_FILE), []);
+  assert.deepEqual(checkSince(SINCE_FILE), []);
 });
 
 test("names: case, accents, branch suffixes and filler words don't stop a match", () => {
@@ -132,4 +133,30 @@ test("lists for an occasion (2026-11-12): most romantic, private rooms, family-f
   assert.ok(of("Siegel's Bagels", "1883 Cornwall Ave, Vancouver").some((b) => b.occasions?.includes("latenight")), "24 hours: a late-night pick, not a business one");
   // Every occasion named in lists.json is a real one.
   assert.deepEqual(checkLists({ ...LISTS_FILE, places: [{ name: "X", awards: [{ source: "michelin", label: { zh: "x", en: "x" }, url: "https://x.example/", occasions: ["picnic"] }] }] }), ["places[0] X: occasions must be ids from occasion.ts"]);
+});
+
+test("since when (Steve, 2026-12-22: 「开业时间长的」): the year and its page go to the branch at that address only", () => {
+  const since: SinceFile = {
+    updated: "2026-12-24",
+    places: [
+      { name: "Golden Lantern", aliases: ["金灯笼"], address: "100 Example St", since: 1987, url: "https://example.com/since-1987" },
+      { name: "Old Harbour Grill", since: 1962, url: "https://example.com/grill" },
+    ],
+  };
+  const of = (name: string, address?: string) => curatedFor(name, address, { since }).since?.year;
+  assert.deepEqual(curatedFor("Golden Lantern Seafood Restaurant 金灯笼海鲜酒家", "210-100 Example St, Vancouver", { since }).since, { year: 1987, url: "https://example.com/since-1987" });
+  assert.equal(of("金灯笼海鲜酒家", "100 Example St, Vancouver"), 1987);
+  assert.equal(of("Golden Lantern Seafood Restaurant", "8 Newer Rd, Richmond"), undefined, "a newer branch isn't as old");
+  assert.equal(of("Old Harbour Grill", "5 Pier Rd, Vancouver"), 1962, "one of a kind: the name is enough");
+  assert.equal(of("Old Harbour Grill House", "5 Pier Rd, Vancouver"), undefined);
+});
+
+test("checkSince: a place that isn't old yet, a year nobody could open in, no page that says so, the same one twice", () => {
+  const bad = (places: unknown[]) => checkSince({ updated: "2026-12-24", places });
+  assert.equal(bad([{ name: "A", since: 1990, url: "https://example.com/a" }]).length, 0);
+  assert.match(bad([{ name: "A", since: 2015, url: "https://example.com/a" }])[0], /2006 or before/);
+  assert.match(bad([{ name: "A", since: 87, url: "https://example.com/a" }])[0], /since must be a year/);
+  assert.match(bad([{ name: "A", since: 1990 }])[0], /https page/);
+  assert.match(bad([{ name: "A", since: 1990, url: "https://example.com/a" }, { name: "The A Restaurant", since: 1991, url: "https://example.com/b" }])[0], /listed twice/);
+  assert.deepEqual(checkSince(null), ["since.json is not an object"]);
 });

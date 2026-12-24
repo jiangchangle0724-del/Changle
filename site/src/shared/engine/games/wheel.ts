@@ -1,4 +1,4 @@
-import { cutLabel, DEFAULT_SLICES, eachOf, NO_LUCK, ownId, OWN_TOYS, putInBy, sliceLabel, takenBut, stampNote, wheelOf, widthOf, withLuck, WRITTEN, type Luck, type OwnToy } from "../../../data/wheel";
+import { countHit, cutLabel, DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, ownId, OWN_TOYS, putInBy, sliceLabel, takenBut, stampNote, wheelOf, widthOf, withLuck, WRITTEN, type Hits, type Luck, type OwnToy } from "../../../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import { maskDanmu } from "../../dj/danmu";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
@@ -32,6 +32,9 @@ type S = {
   who?: "self" | "fate";
   again?: boolean;
   luck?: Luck;
+  /** tonight's spins, and how often each slice came up */
+  spins?: number;
+  hits?: Hits;
   /** which turn this is, so a timer left over from the last one does nothing */
   n?: number;
   /** who sat here, in order, when this turn began: whoever comes after one who leaves */
@@ -214,6 +217,8 @@ function apply(s: S, api: Api) {
   const slice = s.slices[s.result];
   const by = s.by?.[s.result];
   if (by) by.hit = true;
+  if (slice.kind !== "again") s.spins = (s.spins ?? 0) + 1;
+  s.hits = countHit(s.hits, slice);
   const ids = api.ids();
   // the table plays "a second spin picks": only for what one person does
   if (s.who === "fate" && ids.length > 1 && slice.kind !== "safe" && slice.kind !== "again" && slice.id !== "all" && slice.id !== "pick") return askFate(s, api, ids, "doer");
@@ -331,7 +336,7 @@ export const wheel: GameDef<S> = {
         if (!host || (s.phase !== "spin" && s.phase !== "result")) return;
         if (!Array.isArray(g.slices)) return;
         const list: WheelSliceView[] = [];
-        for (const raw of g.slices.slice(0, 12)) {
+        for (const raw of g.slices.slice(0, WRITTEN.most)) {
           const r = raw as { id?: unknown; kind?: unknown; w?: unknown; label?: { zh?: unknown; en?: unknown } };
           const kind = KINDS.includes(r.kind as WheelSliceKind) ? (r.kind as WheelSliceKind) : "custom";
           const zh = cutLabel(clean(r.label?.zh, 60));
@@ -413,6 +418,9 @@ export const wheel: GameDef<S> = {
     const by = s.result !== null ? s.by?.[s.result]?.pid : undefined;
     const list = s.promptKind === "dare" ? DARES : TRUTHS;
     const p = s.prompt !== null ? list[s.prompt] : null;
+    const top = mostHit(s.slices, s.hits);
+    // (whose it is, only once it has come up on this wheel)
+    const wrote = top && s.by?.[top.i]?.hit ? s.by[top.i]!.pid : undefined;
     return {
       id: "wheel",
       turn: s.turn,
@@ -434,6 +442,7 @@ export const wheel: GameDef<S> = {
       wrote: s.by ? (s.wrote ?? 1) : 0,
       by: by && api.name?.(by) !== "" ? by : null,
       due: api.has(pid) ? due(s, pid) : null,
+      night: { spins: s.spins ?? 0, top: top && { ...top, ...(wrote && api.name?.(wrote) !== "" ? { by: wrote } : {}) } },
     };
   },
 };

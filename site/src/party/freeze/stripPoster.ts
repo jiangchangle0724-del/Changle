@@ -11,11 +11,11 @@ import type { Shot } from "./shots";
 
 const W = 1080;
 const H = 1440;
-const BURNT = "#35170a";
-const PALE = "#f3d9ae";
+export const BURNT = "#35170a";
+export const PALE = "#f3d9ae";
 
 /** Boards from top to bottom, each with its own grain: the same every time for the same `seed`. */
-function boards(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, wide: number, seed: number) {
+export function boards(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, wide: number, seed: number) {
   let s = seed;
   const rnd = () => {
     s = (s * 16807) % 2147483647;
@@ -60,7 +60,7 @@ function boards(g: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   }
 }
 
-const text = (g: CanvasRenderingContext2D, t: string, x: number, y: number, size: number, wide: number, font: string, weight = 800) => {
+export const text = (g: CanvasRenderingContext2D, t: string, x: number, y: number, size: number, wide: number, font: string, weight = 800) => {
   g.font = `${weight} ${size}px ${font}`;
   const w = g.measureText(t).width;
   if (w > wide) g.font = `${weight} ${Math.floor((size * wide) / w)}px ${font}`;
