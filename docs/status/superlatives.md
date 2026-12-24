@@ -9,4 +9,4 @@
 - 决定：印章不自己落，主人（单机是大家）按「XX 喝一口」才落，联机 9 秒没人按就自己落；每个人最后都有一个称号；全家模式没有喝酒的题和 18+ 题库。
 - 测试：`site/tests/engine.test.ts`（superlatives 各段）、`tests/superlatives-met.test.ts`、`tests/superlatives-host.test.ts`、`scripts/party_test.py superlatives`、`scripts/watch_test.py zh superlatives`、`scripts/watch_players_check.py superlatives`。
 - 主持人念称号、数三二一、夸得奖的人（`host.ts`，MiniMax 录的中英文各 254 句）：有大屏大屏说，没有就主人的手机说；开局设置里能关。改了称号的字要补录，不然那句不念。
-- 待办：Steve 听试音，要换声音回号码；AI 按这桌人出称号（只给会员，等付费开了再做）；拿真 iPhone 拉一次信封。
+- 待办：**等 Steve 给 MiniMax 充值**（约 US$0.5），把 119 个 18+ 称号录成真人声（他点头了，代码备好在分支 `claude/superlatives-voices`）；Steve 听试音，要换声音回号码；AI 按这桌人出称号（只给会员，等付费开了再做）；拿真 iPhone 拉一次信封。
