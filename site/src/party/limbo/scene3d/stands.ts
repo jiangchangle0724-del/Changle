@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
+import { EASE_FIRST, LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
 import { BAR_R, POLE_X, barHeight } from "./figure";
 
 /**
@@ -10,6 +10,8 @@ import { BAR_R, POLE_X, barHeight } from "./figure";
 
 /** Just taller than the first bar: a camera at 1.95 m has all of a stand under the horizon, out of the giant word's way. */
 export const POLE_H = 1.85;
+/** Every angle a bar can lie at: everybody's, and the two over the first one that somebody with a higher bar starts from. */
+export const PEGS = [...EASE_FIRST, ...LIMBO_ANGLES];
 export const BAR_LEN = 2.5;
 
 /** A soft round blob on a canvas (halos, shadows). */
@@ -64,9 +66,9 @@ export function makeStands(): Stands {
   }
   const peg = keep(new THREE.CylinderGeometry(0.0105, 0.0105, 0.1, 8));
   peg.rotateZ(Math.PI / 2);
-  const pegs = new THREE.InstancedMesh(peg, steel, LIMBO_ANGLES.length * 2);
+  const pegs = new THREE.InstancedMesh(peg, steel, PEGS.length * 2);
   const m = new THREE.Matrix4();
-  LIMBO_ANGLES.forEach((a, i) => {
+  PEGS.forEach((a, i) => {
     const y = barHeight(a) - BAR_R - 0.004;
     pegs.setMatrixAt(i * 2, m.makeTranslation(-POLE_X + 0.055, y, 0));
     pegs.setMatrixAt(i * 2 + 1, m.makeTranslation(POLE_X - 0.055, y, 0));
