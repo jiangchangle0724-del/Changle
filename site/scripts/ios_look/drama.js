@@ -3,9 +3,11 @@
  * (scripts/ios_scenes.mjs puts this into the runner's own copy of the built site, for its drama-film scene):
  * the posters, the lots, the cards, some lines, three-two-one, the mask, the stars; two more acts cut short;
  * the awards, the bows and the poster. In the corner: how many pictures a second it draws, and the slowest.
+ * Its drama-read scene is 朗读: a piece scrolled by hand, then one with a microphone that nobody lets it have.
  */
 (() => {
-  if (sessionStorage.getItem("ios.drive") !== "drama") return;
+  const drive = sessionStorage.getItem("ios.drive");
+  if (drive !== "drama" && drive !== "drama-read") return;
   sessionStorage.removeItem("ios.drive");
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
@@ -82,6 +84,10 @@
     if (k === 1) for (let i = 0; i < 4; i++) (await wait(2600), await press(0));
     await wait(1200);
     tap(await until(() => $(".dm-stage-bill.is-cut, .dm-act-link")[0]));
+    await judge(k);
+  };
+  /** Three-two-one, the stars and the mask, and on to the next act. */
+  const judge = async (k) => {
     step = `act ${k}: vote`;
     await until(() => $(".dm-ballot").length);
     await wait(k === 1 ? 1200 : 200);
@@ -123,5 +129,42 @@
     await wait(2500);
     step = "done";
   };
-  addEventListener("load", () => play().catch((e) => (step = `! ${e.message}`)));
+
+  /** 朗读, the way each of the two is chosen on its card: by hand, and listening. */
+  const read = async () => {
+    step = "posters";
+    await until(() => $(".dm-bills-tabs button").length);
+    await wait(1500);
+    tap($(".dm-bills-tabs button")[4]);
+    await wait(1100);
+    await press();
+    for (const k of [1, 2]) {
+      step = `reading ${k}: lots`;
+      await until(() => !$(".dm-casting").length && $(".dm-story, .dm-card, .dm-readcard").length);
+      // (the phone goes to whoever reads)
+      while (!$(".dm-readcard").length) (await press(), await wait(700));
+      step = `reading ${k}: the card`;
+      await wait(2600);
+      tap($(".dm-ra-ways button")[k - 1]);
+      await wait(1200);
+      await press();
+      const box = await until(() => $(".dm-ra-words")[0]);
+      const rows = [...box.querySelectorAll("p")];
+      const note = () => $(".dm-ra-way p")[0]?.textContent ?? "";
+      const at = () => (step = `${k === 1 ? "by hand" : "listening"}: line ${rows.findIndex((p) => p.classList.contains("is-on")) + 1} of ${rows.length}\n${note()}`);
+      await wait(1800);
+      // a thumb, as somebody reads: a line or so at a time
+      for (let i = 0; i < (k === 1 ? 26 : 12) && box.scrollTop + box.clientHeight < box.scrollHeight - 4; i++) {
+        box.scrollBy({ top: 64, behavior: "smooth" });
+        await wait(1500);
+        at();
+      }
+      if (k === 2) for (let i = 0; i < 12; i++) (await wait(1000), at());
+      await wait(900);
+      tap(await until(() => $(".dm-ra-done")[0]));
+      await judge(3);
+    }
+    step = "done";
+  };
+  addEventListener("load", () => (drive === "drama" ? play() : read()).catch((e) => (step = `! ${e.message}`)));
 })();

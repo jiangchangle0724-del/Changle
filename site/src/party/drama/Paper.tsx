@@ -36,7 +36,7 @@ const FLICK = 0.45;
 
 /**
  * `sound`: this screen plays the show;
- * `voice`: and a newsboy shouts it; `big`: on the big screen; `onOpen`: shows the whole page.
+ * `voice`: and somebody shouts it; `big`: on the big screen; `onOpen`: shows the whole page.
  */
 export default function Paper({ v, actors, nameOf, sound, voice, big = false, onOpen }: { v: DramaView; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; onOpen?: (id: string, p: Picture) => void }) {
   const { lang } = useStore();
