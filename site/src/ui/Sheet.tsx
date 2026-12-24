@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useBackCloses } from "../router";
 import { Button } from "./Button";
+import { pageAgain } from "./footEdge";
 import { labels } from "./labels";
 import { tokenMs } from "./tokenTime";
 import { useScreenAnchor } from "./screenAnchor";
@@ -44,6 +45,7 @@ export function Sheet(props: SheetProps) {
       const unlock = lockScroll();
       restore.current = () => {
         unlock();
+        pageAgain();
         if (opener?.isConnected) opener.focus();
         restore.current = null;
       };

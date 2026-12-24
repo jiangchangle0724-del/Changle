@@ -392,6 +392,8 @@ fills the screen). The big screen always fits the whole board.
   over where the token landed (`adopt`). One camera, no jump at either end, and nothing is drawn again
   at the throw. Flat (reduced motion, first-person off) the view goes along with the token as it walks;
   with reduced motion it holds still and is over the landing once the token is there.
+* **Which way to hold it.** It plays either way, and is best sideways: a phone held upright is told so
+  once a visit, as a game starts (`ui/Turn.tsx`); on Android a tap on that turns the page.
 * **Where else it shows.** Held sideways, the board is in what the card on the right leaves. Other teams'
   tokens walk and stamp on the bigger map (their stamp is inside the frame that moves). The one-phone demo
   plays the same.

@@ -34,6 +34,7 @@ export function ReactionDock({ more = false, next }: { more?: boolean; next?: Re
           <Tick />
         </motion.button>
       ))}
+      <i className="foot-edge" />
     </div>
   );
 }

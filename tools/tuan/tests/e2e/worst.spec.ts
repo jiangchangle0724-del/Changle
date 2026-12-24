@@ -76,11 +76,16 @@ async function check(page: Page, screen: string) {
     const hidden = (el: Element) => el.closest("details:not([open]) > :not(summary)") ||
       // (a tab's count sits on its icon's corner, past its edge)
       el.matches(".hidden-words, .first-said, .tabbar-icon") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
+    // (a row that slides goes out to the phone's edges on purpose; nothing else may stick out beside it)
+    const onlySlides = (el: Element) => {
+      const out = [...el.children].filter((child) => child.getBoundingClientRect().right > el.getBoundingClientRect().right + 1);
+      return out.length > 0 && out.every((child) => getComputedStyle(child).overflowX === "auto" && child.getBoundingClientRect().right <= phone.width);
+    };
     if (document.documentElement.scrollWidth > phone.width) problems.add("page scroll");
     for (const el of root.querySelectorAll<HTMLElement>("*")) {
       if (!el.clientWidth || !el.clientHeight || hidden(el)) continue;
       const style = getComputedStyle(el);
-      if (el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.overflowX !== "auto" && !el.matches("input,textarea")) {
+      if (el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.overflowX !== "auto" && !el.matches("input,textarea") && !onlySlides(el)) {
         problems.add(describe(el) + " spills " + el.scrollWidth + "/" + el.clientWidth);
       }
     }
@@ -145,9 +150,13 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     const url = "/tuan/t/" + id;
     await page.goto("/tuan/");
     await page.getByRole("searchbox").fill(name);
-    await page.locator('a.store[href="/tuan/s/' + slug + '"]').waitFor();
+    await page.locator('a.kept-card[href="/tuan/s/' + slug + '"]').waitFor();
     await page.locator('.good-cell a[href^="' + url + '/"]').first().waitFor();
     await check(page, "home");
+    await page.goto("/tuan/shops");
+    await page.getByRole("searchbox").fill(name);
+    await page.locator('a.store[href="/tuan/s/' + slug + '"]').waitFor();
+    await check(page, "shops");
     await page.goto("/tuan/s/" + slug);
     await page.locator(".shop-buys").waitFor();
     await check(page, "shop");

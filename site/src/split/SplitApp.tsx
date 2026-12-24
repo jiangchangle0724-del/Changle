@@ -22,6 +22,7 @@ import { heldCounts } from "./held";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
+import { bookOf } from "./mailbook";
 import { Bar } from "./parts";
 import { Seats } from "./Seats";
 import { SettleView } from "./SettleView";
@@ -74,6 +75,7 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   const out = status === "out";
   useEffect(() => {
     setAccount(account, out);
+    bookOf(account);
     if (!account) return;
     const onFront = () => document.visibilityState === "visible" && void syncMine();
     document.addEventListener("visibilitychange", onFront);

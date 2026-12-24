@@ -23,11 +23,11 @@ test("typed in traditional characters, home finds the goods, the shop and the gr
   await page.route("**/tuan/api/search/also?*", (route) => route.fulfill({ json: { terms: [], goods: [] } }));
   const table = tables(page);
   await page.goto("/tuan/");
-  await expect(page.locator(".store").first()).toBeVisible();
+  await expect(page.locator(".home-all .good").first()).toBeVisible();
   await still(page);
   const search = page.getByRole("searchbox");
   const goods = page.locator("section[aria-labelledby='home-goods']");
-  const shops = page.locator("section[aria-labelledby='home-shops'] .store-cell");
+  const shops = page.locator("section[aria-labelledby='home-found'] .kept-card");
 
   // English needs no table of characters
   await search.fill(tag);

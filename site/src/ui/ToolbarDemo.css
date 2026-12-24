@@ -1,4 +1,4 @@
-/* ToolbarDemo: a phone held sideways, in 3D, a fingertip showing where to tap to hide the toolbar */
+/* ToolbarDemo: a phone in 3D, on its side or upright, a fingertip showing where to tap to hide the toolbar */
 .ui-demo {
   position: relative;
   padding: var(--space-2) var(--space-3) var(--space-4);
@@ -27,20 +27,19 @@
   animation: ui-demo-sway calc(var(--dur-emphasis) * 15) var(--ease-out) infinite alternate;
 }
 /* its edge: a rim and a back behind the face */
-.ui-demo-phone::before,
-.ui-demo-phone::after {
-  content: "";
+.ui-demo-back,
+.ui-demo-rim {
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
-.ui-demo-phone::before {
-  background: var(--color-line);
-  transform: translateZ(-4px);
-}
-.ui-demo-phone::after {
+.ui-demo-back {
   background: var(--color-bg);
   transform: translateZ(-10px);
+}
+.ui-demo-rim {
+  background: var(--color-line);
+  transform: translateZ(-4px);
 }
 .ui-demo-screen {
   --fx: 0px;
@@ -83,7 +82,7 @@
   gap: var(--space-1);
   transition: inset calc(var(--dur-emphasis) * 1.5) var(--ease-out);
 }
-.ui-demo[data-kind="safari18"] .ui-demo-page {
+.ui-demo:is([data-kind="safari17"], [data-kind="safari18"]) .ui-demo-page {
   top: 37%;
 }
 /* the game takes the screen; what's left of the bar floats over it */
@@ -242,7 +241,7 @@
   color: var(--color-text);
   font-weight: 800;
 }
-/* Safari 18's aA: a small A and a big one */
+/* the aA of Safari before 18: a small A and a big one */
 .ui-demo-aa {
   display: flex;
   align-items: baseline;
@@ -273,14 +272,14 @@
     opacity var(--dur-enter) var(--ease-out),
     transform var(--dur-emphasis) var(--ease-pop);
 }
-.ui-demo[data-kind="safari18"] .ui-demo-menu {
+.ui-demo:is([data-kind="safari17"], [data-kind="safari18"]) .ui-demo-menu {
   top: 26%;
 }
 .ui-demo-screen[data-menu] .ui-demo-menu[data-level="1"] {
   opacity: 1;
   transform: translateZ(12px);
 }
-/* More opens over the page menu, which steps back */
+/* what its ⋯ opens comes over the page menu, which steps back */
 .ui-demo-menu[data-level="2"] {
   top: 38%;
   left: 27%;
@@ -306,6 +305,9 @@
   color: var(--color-text);
   font-weight: 700;
   white-space: nowrap;
+}
+.ui-demo-row .ui-demo-icon {
+  color: var(--color-text);
 }
 .ui-demo-size {
   justify-content: space-between;
@@ -496,6 +498,84 @@
 .ui-demo-screen[data-jump] .ui-demo-finger,
 .ui-demo-screen[data-jump] .ui-demo-touch {
   transition: none;
+}
+
+/* held upright: Safari's bar is at the foot and its menu opens above it (Android's and WeChat's stay at the top) */
+.ui-demo[data-upright] {
+  padding: var(--space-2) var(--space-1) var(--space-4);
+}
+.ui-demo[data-upright] .ui-demo-phone {
+  aspect-ratio: 0.49;
+}
+.ui-demo[data-upright] .ui-demo-screen {
+  inset: 2% 4%;
+}
+.ui-demo[data-upright] :is(.ui-demo-island, .ui-demo-camera) {
+  left: 50%;
+  top: 2%;
+  transform: translateX(-50%) translateZ(1px);
+}
+.ui-demo[data-upright] .ui-demo-island {
+  width: 28%;
+  height: 3.6%;
+}
+.ui-demo[data-upright] .ui-demo-camera {
+  width: 6%;
+}
+.ui-demo[data-upright] .ui-demo-page {
+  inset: 8% 5% 15% 5%;
+}
+.ui-demo[data-upright]:is([data-kind="android"], [data-kind^="wechat"]) .ui-demo-page {
+  inset: 18% 5% 4% 5%;
+}
+.ui-demo[data-upright]:is([data-kind^="safari"]) [data-done] .ui-demo-page {
+  inset: 8% 5% 3% 5%;
+}
+.ui-demo[data-upright][data-kind="android"] [data-done] .ui-demo-page {
+  inset: 3% 5% 3% 5%;
+}
+.ui-demo[data-upright] .ui-demo-bar {
+  top: 7%;
+  left: 5%;
+  right: 5%;
+  height: 9%;
+  padding: 0;
+}
+.ui-demo[data-upright][data-kind^="safari"] .ui-demo-bar {
+  top: auto;
+  bottom: 3.5%;
+}
+/* (there is room for the address and the one button) */
+.ui-demo[data-upright] :is(.ui-demo-bar > .ui-demo-icon, .ui-demo-tabs, .ui-demo-tile:not(:last-child)) {
+  display: none;
+}
+.ui-demo[data-upright] .ui-demo-field {
+  gap: 0;
+}
+.ui-demo[data-upright] .ui-demo-menu {
+  top: auto;
+  bottom: 15%;
+  left: 5%;
+  width: 90%;
+  transform-origin: 10% 100%;
+}
+.ui-demo[data-upright] .ui-demo-menu[data-level="2"] {
+  bottom: 24%;
+  left: 14%;
+}
+.ui-demo[data-upright] .ui-demo-mini {
+  top: auto;
+  bottom: 5%;
+}
+.ui-demo[data-upright] .ui-demo-ask {
+  left: 5%;
+  right: 5%;
+  bottom: 8%;
+}
+.ui-demo[data-upright] .ui-demo-panel {
+  left: 0;
+  right: 0;
+  height: 32%;
 }
 
 @keyframes ui-demo-sway {

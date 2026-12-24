@@ -6,6 +6,7 @@ import { GIVE_RE, ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, SPOT_RE, tidyOrderCode }
 /** A buyer's pages, and which of their scripts each is in (src/client/ui/lazy.tsx). */
 export const BUYER_PAGES = {
   home: "home",
+  shops: "shops",
   privacy: "privacy",
   cart: "me",
   me: "me",
@@ -24,13 +25,13 @@ export const BUYER_PAGES = {
 export type BuyerPage = keyof typeof BUYER_PAGES;
 
 /** The scripts of the pages people open all the time: they wear one stylesheet between them (src/client/ui/lazy.tsx). */
-export const USUAL_PAGES: readonly string[] = ["home", "shop", "offer", "order", "me", "privacy"];
+export const USUAL_PAGES: readonly string[] = ["home", "shops", "shop", "offer", "order", "me", "privacy"];
 
 /** Which of a buyer's pages an address is (`parts`: after /tuan, split at "/"), or null: one list for the app and for the server, which sends the page with its script. */
 export function buyerPage(parts: readonly string[]): BuyerPage | null {
   const [a, b, item] = parts;
   if (!a) return "home";
-  if (parts.length === 1 && (a === "privacy" || a === "cart" || a === "me")) return a;
+  if (parts.length === 1 && (a === "shops" || a === "privacy" || a === "cart" || a === "me")) return a;
   if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return "shop";
   if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return "order";
   if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "book") return "book";

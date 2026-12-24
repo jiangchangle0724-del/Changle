@@ -119,6 +119,78 @@ test("第一次玩：大厅一屏放得下，点一下就开局；每件事第�
   expect(p.errors).toEqual([]);
 });
 
+/** (a driven browser is only told to turn when a test asks for it; `can`: one that lets a page turn itself, Android) */
+const turnable = (p: Phone, can: boolean) =>
+  p.ctx.addInitScript((can) => {
+    const w = window as unknown as { __turnHint: boolean; __turned: string[] };
+    w.__turnHint = true;
+    w.__turned = [];
+    let full: Element | null = null;
+    for (const [name, value] of [["fullscreenEnabled", () => can], ["webkitFullscreenEnabled", () => can], ["fullscreenElement", () => full], ["webkitFullscreenElement", () => full]] as const)
+      Object.defineProperty(document, name, { configurable: true, get: value });
+    Element.prototype.requestFullscreen = async function () {
+      full = this;
+      w.__turned.push("full");
+    };
+    Object.defineProperty(screen, "orientation", { configurable: true, value: { type: "portrait-primary", lock: async (way: string) => void w.__turned.push(way), unlock() {} } });
+  }, can);
+
+test("竖着拿开局，说一声横过来棋盘更大：不挡要按的，别的提示等它收了再说；点 × 就收，横过来也收，这一趟不再说", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 });
+  await turnable(p, false);
+  await p.page.reload();
+  await expect(p.page.locator(".lobby")).toBeVisible();
+  const hint = p.page.locator(".turn-hint");
+  await expect(hint, "not in the lobby, which reads either way").toHaveCount(0);
+  await start(p);
+  await expect(hint).toContainText("手机横过来玩，棋盘更大");
+  await expect(hint).toContainText("先关掉竖屏锁定");
+  await expect(p.page.locator(".tip"), "one thing said at a time").toHaveCount(0);
+  for (const size of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+    await p.page.setViewportSize(size);
+    await fits(p, `横过来的提示 ${size.width}x${size.height}`, ".turn-hint");
+    // (once it has come to rest)
+    const clear = () =>
+      p.page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const hint = box(".turn-hint");
+        return hint.top >= Math.max(box(".wallet").bottom, box(".rivals").bottom) && box(".tabs").top - hint.bottom > 200;
+      });
+    await expect.poll(clear, `under the teams, far over the bar ${size.width}x${size.height}`).toBe(true);
+  }
+  await hint.getByRole("button", { name: "关上" }).tap();
+  await expect(hint).toHaveCount(0);
+  await expect(p.page.locator(".tip")).toHaveText("按一下掷骰子，出发！");
+  await p.page.reload();
+  await expect(p.page.locator(".tip")).toHaveText("按一下掷骰子，出发！", { timeout: 20_000 });
+  await expect(hint, "once a visit").toHaveCount(0);
+  // Another visit: it goes as the phone turns.
+  await p.page.evaluate(() => sessionStorage.removeItem("bt.turn.said"));
+  await p.page.setViewportSize({ width: 390, height: 664 });
+  await p.page.reload();
+  await expect(hint).toBeVisible({ timeout: 20_000 });
+  await p.page.setViewportSize({ width: 750, height: 342 });
+  await expect(p.page.locator(".game.side-by")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  expect(p.errors).toEqual([]);
+});
+
+test("安卓上点一下那句话，画面自己全屏转过去，锁着竖屏也行", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 });
+  await turnable(p, true);
+  await p.page.reload();
+  await expect(p.page.locator(".lobby")).toBeVisible();
+  await start(p);
+  const hint = p.page.locator(".turn-hint");
+  await expect(hint).toContainText("点一下，画面就转过去");
+  await hint.getByRole("button", { name: /手机横过来玩/ }).tap();
+  await expect(hint).toHaveCount(0);
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __turned: string[] }).__turned)).toEqual(["full", "landscape"]);
+  expect(p.errors).toEqual([]);
+});
+
 test("没事做了，回合自己结束；碰一下屏幕就停下来等你按", async ({ browser }) => {
   test.setTimeout(90_000);
   // 4 + 6: Immigration, just passing: nothing to do there

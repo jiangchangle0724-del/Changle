@@ -1,6 +1,10 @@
 /**
  * Confetti on a canvas: a few hundred paper bits with gravity, drag and flutter, drawn in one
  * requestAnimationFrame loop that stops itself when the last bit has fallen out of sight.
+ *
+ * The canvas has a size (its width and height) only while something flies. Without one it isn't there at all
+ * (styles/global.css, beside .foot-edge): an empty sheet over the whole screen costs a phone its memory, and it hid
+ * the foot of the page from Safari, which then chose the colour under its bar by itself.
  */
 
 type Bit = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; w: number; h: number; color: string; life: number; flip: number; vf: number };
@@ -21,6 +25,7 @@ export type ConfettiOpts = {
 const DEFAULT_COLORS = ["#e765f0", "#ffb82e", "#31b9ff", "#4be38f", "#ff5fa2", "#f5df3b", "#f5f4fd"];
 
 const running = new WeakMap<HTMLCanvasElement, { bits: Bit[]; raf: number }>();
+const away = (canvas: HTMLCanvasElement) => ["width", "height"].forEach((size) => canvas.removeAttribute(size));
 
 export function confetti(canvas: HTMLCanvasElement | null, opts: ConfettiOpts = {}) {
   if (!canvas) return;
@@ -93,7 +98,7 @@ export function confetti(canvas: HTMLCanvasElement | null, opts: ConfettiOpts = 
     if (state.bits.length) state.raf = requestAnimationFrame(step);
     else {
       state.raf = 0;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      away(canvas);
     }
   };
   state.raf = requestAnimationFrame(step);
@@ -105,5 +110,5 @@ export function clearConfetti(canvas: HTMLCanvasElement | null) {
   const st = running.get(canvas);
   if (st?.raf) cancelAnimationFrame(st.raf);
   running.delete(canvas);
-  canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+  away(canvas);
 }

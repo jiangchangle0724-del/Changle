@@ -6,7 +6,9 @@ import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, 
 test.afterEach(putAway);
 
 const home = "/tuan/";
-const visit = async (page: Page, path = home) => {
+// (the shops are on 商家, T129)
+const shops = "/tuan/shops";
+const visit = async (page: Page, path = shops) => {
   await page.goto(path);
   await page.evaluate(() => Reflect.set(window, "firstDocument", true));
 };
@@ -15,7 +17,7 @@ const settled = (page: Page) => expect(page.locator("html")).not.toHaveAttribute
 const tab = (page: Page, where: string) => page.locator(`.tabbar a[href="/tuan/${where}"]`);
 
 for (const locale of ["zh-CN", "en-CA"]) {
-  test(`home, shop, good and back twice in the same document, one view each (${locale})`, async ({ browser, request, browserName }) => {
+  test(`商家, shop, good and back twice in the same document, one view each (${locale})`, async ({ browser, request, browserName }) => {
     const { slug, name } = await shopOnly(request);
     const store = await storeOf(request, slug);
     const page = await phone(browser, { locale });
@@ -61,14 +63,14 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     await page.goBack();
-    await expect(page).toHaveURL(home);
-    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "大温小店的好东西" : "Good things from small shops nearby");
+    await expect(page).toHaveURL(shops);
+    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "商家" : "Shops");
     await settled(page);
     expect(await sameDocument(page)).toBe(true);
     expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
-    await expect.poll(() => views).toEqual(["home", "shop", "good", "shop", "home"]);
-    await tab(page, "").click();
+    await expect.poll(() => views).toEqual(["shops", "shop", "good", "shop", "shops"]);
+    await tab(page, "shops").click();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await tab(page, "cart").click();
     await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
@@ -87,13 +89,13 @@ for (const locale of ["zh-CN", "en-CA"]) {
     const ready = page.waitForResponse(r => r.url().endsWith("/api/shops/" + slug), { timeout: 5000 });
     await link.dispatchEvent("pointerdown", { button: 0 });
     await (await ready).finished();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     await link.evaluate((el: HTMLAnchorElement) => { el.click(); el.click(); });
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     expect(reads).toBe(1);
     await page.goBack();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     expect(await sameDocument(page)).toBe(true);
   });
 }
@@ -239,7 +241,7 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   expect(await sameDocument(page)).toBe(true);
 });
 
-test("without view transitions a cold shop has a placeholder and Back restores home", async ({ browser, request }) => {
+test("without view transitions a cold shop has a placeholder and Back restores 商家", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser);
   await page.addInitScript(() => Object.defineProperty(document, "startViewTransition", { value: undefined }));
@@ -255,7 +257,7 @@ test("without view transitions a cold shop has a placeholder and Back restores h
     await link.click();
     await expect(page.locator(".ghosts")).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     await expect(link).toBeVisible();
     expect(await sameDocument(page)).toBe(true);
   } finally {
@@ -464,12 +466,14 @@ test.describe("T66 #14 merchant entry failure", () => {
   });
 });
 
-test("the door, shut: home goes to sign in and says where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
+test("the door, shut: home and 商家 go to sign in and say where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { shut: true });
   await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
   await page.goto(home);
   await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  await page.goto(shops);
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2Fshops$/);
   await page.goto(`/tuan/s/${slug}`);
   await expect(page.locator("h1")).toHaveText(name);
   await page.locator("a.bar-brand").click();

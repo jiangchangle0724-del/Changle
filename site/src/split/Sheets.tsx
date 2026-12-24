@@ -22,6 +22,7 @@ import { HistorySheet } from "./HistorySheet";
 import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
 import { Known } from "./Known";
+import { MailRow } from "./Mails";
 import { LEDGER_NAME_MAX, NAME_MAX, PAY_MAX, inAnyEntry, nameTaken, tidy } from "./ops";
 import { Sentences } from "./parts";
 import { StorageSheet } from "./StorageSheet";
@@ -61,6 +62,8 @@ type MenuProps = {
   /** the people's sheet, up (the page opens it too, from the faces) */
   people: boolean;
   onPeople: (open: boolean) => void;
+  /** 大家的邮箱, while an account is signed in to keep them (Mails.tsx): the page opens it in the people's place */
+  onMails?: () => void;
   /** 换小世界: its sheet (the page's, which a tap on the world opens too) */
   onWorlds: () => void;
   /** 账本回顾, once there is a story to tell (review.ts): the page opens it in its place */
@@ -83,7 +86,7 @@ function Ask({ children }: { children: ReactNode }) {
   );
 }
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview, onCarry }: MenuProps) {
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onMails, onWorlds, onReview, onCarry }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -375,6 +378,17 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <StorageSheet open={storage} onClose={() => setStorage(false)} ledger={ledger.id} lang={lang} />
       <Sheet open={people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
         <People ledger={ledger} me={me} lang={lang} />
+        {onMails && (
+          <MailRow
+            ledger={ledger}
+            me={me}
+            lang={lang}
+            onOpen={() => {
+              onPeople(false);
+              onMails();
+            }}
+          />
+        )}
       </Sheet>
       <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
     </>

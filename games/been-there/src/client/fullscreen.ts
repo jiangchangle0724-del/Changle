@@ -28,7 +28,8 @@ export function fullscreenOffer(): "toggle" | "iphone" | null {
 type Lockable = ScreenOrientation & { lock?: (o: "landscape" | "portrait") => Promise<void>; unlock?: () => void };
 const orientation = () => (typeof screen !== "undefined" ? (screen.orientation as Lockable | undefined) : undefined);
 
-export async function toggleFullscreen() {
+/** Into full screen and out of it; `way`: on its side from then on, whichever way the phone is held. */
+export async function toggleFullscreen(way?: "landscape") {
   try {
     if (isFullscreen()) {
       orientation()?.unlock?.();
@@ -47,7 +48,7 @@ export async function toggleFullscreen() {
   // table between turns doesn't flip its board round. Leaving full screen lets it turn again.
   const o = orientation();
   if (o?.lock && typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches)
-    await o.lock(o.type.startsWith("landscape") ? "landscape" : "portrait").catch(() => {});
+    await o.lock(way ?? (o.type.startsWith("landscape") ? "landscape" : "portrait")).catch(() => {});
 }
 
 /** Call `then` when full screen starts or ends (the button, Escape, the back gesture). */
@@ -58,4 +59,13 @@ export function onFullscreenChange(then: () => void): () => void {
     document.removeEventListener("fullscreenchange", then);
     document.removeEventListener("webkitfullscreenchange", then);
   };
+}
+
+/** Whether a tap can turn the page on its side by itself: full screen, held that way (Android). */
+export const canGoSideways = () => canFullscreen() && !isStandalone() && typeof orientation()?.lock === "function";
+
+/** Full screen, on its side, however the phone is set. Leaving full screen lets it turn again. */
+export async function goSideways() {
+  if (!isFullscreen()) return toggleFullscreen("landscape");
+  await orientation()?.lock?.("landscape").catch(() => {});
 }
