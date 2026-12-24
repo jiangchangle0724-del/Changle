@@ -15,6 +15,7 @@
  *   hand.open(path, { players, lang, store })   a phone just set up like this, at this address
  *   hand.tap(css, which)    hand.hold(css, ms)    hand.drag(css, [[x, y], ...], ms)
  *   hand.tap(css, which, [0.4, 0])   not on its middle: so much of its width to the right, of its height down
+ *   hand.drag(css, way, ms, [0, -0.3])   the same for where it takes hold; a way that begins [0, 0], [0, 0] rests first
  *   hand.type(css, "words")   (tap the field first, as a finger would: then the keyboard is up)
  *   hand.seen(css, ms)    hand.until(code, ms)    hand.js(code)    hand.wait(ms)
  *   hand.shot(name)    hand.film(name) -> stop()    hand.check(isIt, "what it means")
@@ -264,9 +265,11 @@ async function driven() {
     },
     type: async (css, text) => void (await wd("POST", `${s}/element/${(await all(css))[0]}/value`, { text })),
     hold: async (css, ms) => finger((await all(css))[0], [{ type: "pause", duration: ms }]),
-    drag: async (css, way, ms) => {
+    drag: async (css, way, ms, off = [0, 0]) => {
       const el = (await all(css))[0];
-      await finger(el, way.map(([x, y]) => ({ type: "pointerMove", duration: Math.round(ms / way.length), origin: { [ELEMENT]: el }, x, y })));
+      const r = await wd("GET", `${s}/element/${el}/rect`);
+      const [ox, oy] = [Math.round(off[0] * r.width), Math.round(off[1] * r.height)];
+      await finger(el, way.map(([x, y]) => ({ type: "pointerMove", duration: Math.round(ms / way.length), origin: { [ELEMENT]: el }, x: x + ox, y: y + oy })), [ox, oy]);
     },
     ...camera(d),
     quit: async () => {
@@ -299,8 +302,13 @@ async function rehearsal() {
       if (w.do === "hold" || w.do === "pull") {
         await pg.mouse.move(w.x, w.y);
         await pg.mouse.down();
-        if (w.do === "hold") await wait(w.s * 1000);
-        else await pg.mouse.move(w.tx, w.ty, { steps: 12 });
+        await wait(w.s * 1000);
+        const steps = w.do === "pull" ? 10 : 0;
+        for (let k = 1; k <= steps; k++) {
+          await wait(((Math.hypot(w.tx - w.x, w.ty - w.y) / w.speed) * 1000) / steps);
+          await pg.mouse.move(w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps);
+        }
+        if (w.end) await wait(w.end * 1000);
         await pg.mouse.up();
       }
       phone.did(w.id);
@@ -313,9 +321,9 @@ async function rehearsal() {
 
 async function standIn() {
   const { b, pg } = await webkitPage();
-  const touch = async (css, way, ms) => {
+  const touch = async (css, way, ms, off = [0, 0]) => {
     const r = await pg.locator(css).first().boundingBox();
-    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+    const [x, y] = [r.x + r.width * (0.5 + off[0]), r.y + r.height * (0.5 + off[1])];
     await pg.mouse.move(x, y);
     await pg.mouse.down();
     for (const [dx, dy] of way) await wait(ms / way.length), await pg.mouse.move(x + dx, y + dy);

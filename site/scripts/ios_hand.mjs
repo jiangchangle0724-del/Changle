@@ -214,11 +214,14 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       const p = await spot(css);
       await finger({ do: "hold", x: p.x, y: p.y, s: ms / 1000 });
     },
-    drag: async (css, way, ms) => {
-      // (straight, from its middle to the end of the way)
-      const p = await spot(css);
+    drag: async (css, way, ms, offset) => {
+      // (straight, from where it takes hold to the end of the way; while the way stands still, it rests there first)
+      const p = await spot(css, 0, offset);
       const [dx, dy] = way.at(-1);
-      await finger({ do: "pull", x: p.x, y: p.y, tx: p.x + dx, ty: p.y + dy, speed: Math.max(60, Math.round((Math.hypot(dx, dy) / ms) * 1000)) });
+      const rest = Math.max(0, way.findIndex(([x, y]) => x || y)) * (ms / way.length);
+      const speed = Math.max(60, Math.round((Math.hypot(dx, dy) / (ms - rest)) * 1000));
+      // (a quick one is a flick: it lets go while it still moves)
+      await finger({ do: "pull", x: p.x, y: p.y, tx: p.x + dx, ty: p.y + dy, s: Math.max(50, rest) / 1000, speed, end: speed > 500 ? 0 : 0.05 });
     },
     // (its keyboard is up, from the tap before; the letters themselves are put in, as a finger on its keys would be minutes)
     type: (css, text) =>

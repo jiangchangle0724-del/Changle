@@ -54,7 +54,7 @@ final class Finger: XCTestCase {
       switch what {
       case "tap": here.tap()
       case "hold": here.press(forDuration: number("s"))
-      case "pull": here.press(forDuration: 0.05, thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: 0.05)
+      case "pull": here.press(forDuration: number("s"), thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: number("end"))
       default: break
       }
       _ = ask("/__did", ["id": id])
