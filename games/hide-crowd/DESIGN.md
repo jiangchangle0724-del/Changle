@@ -291,6 +291,12 @@ big animated games move theirs:
   seawall's sea shimmers: bands of light roll over it and sparse glints come and go where a wide swell
   is up, bright enough to glow on the big screen; the night market's stalls steam over their
   counters (`ambience.ts`). With reduced motion the sea holds still and there's no steam.
+* **Where the chip can't compare depths, hard edges** (2026-12-24, `ui/softShadows.ts`). The soft edge is the graphics
+  chip's own work (`sampler2DShadow`). One that can't doesn't say so: every comparison fails, and the whole place lies in
+  shade, a third darker, nobody with a shadow of their own. Apple's iPhone simulator is one (a phone's own chip has done
+  it since the iPhone 6s), and it had shown the seawall that way for two walks before anyone put it beside the real
+  picture. So it's tried once, on a picture of a single dot, while the lobby is up; where it fails, the shadows are
+  three.js's plain ones, and the back office hears of it (`oops`).
 * **Clips blended by what the body does.** Standing (three ways: arms down, arms folded, on the
   phone), walking (two ways), a slow jog at a player's top speed, all on one stride clock that
   follows the body's real speed, so planted feet keep still at the crowd's pace (the test walks a
