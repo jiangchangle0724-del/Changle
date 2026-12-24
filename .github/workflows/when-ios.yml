@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [xcode-27, macos-26-intel]
+        mac: ${{ fromJSON(github.event.label.name == 'ios-when' && '["macos-latest"]' || '["xcode-27"]') }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
@@ -55,7 +55,7 @@ jobs:
         working-directory: tools/when
       - run: npm run build
         working-directory: tools/when
-      - run: bash tools/when/scripts/ios/run.sh ios-when ${{ github.event.label.name == 'ios-finger' && 'finger' || '0.2' }}
+      - run: bash tools/when/scripts/ios/run.sh ios-when finger
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -65,7 +65,7 @@ jobs:
 
   # the same way through in WebKit on Linux: a Mac can be a long time coming
   webkit:
-    if: contains(fromJSON('["ios-when", "webkit-when"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
+    if: contains(fromJSON('["webkit-when"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

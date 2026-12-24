@@ -23,7 +23,7 @@
     const c = s && getComputedStyle(s);
     const is = s ? `sheet ${Math.round(r.top)}–${Math.round(r.bottom)} opacity ${c.opacity} ${c.visibility} ${c.transform} · ${document.getAnimations().length} moving · keys ${document.documentElement.style.getPropertyValue("--keys")} · value ${JSON.stringify(f?.value)}` : "no sheet";
     if (is !== was) tell((was = is));
-  }, 250);
+  }, 1000);
   const css = {
     1: ".sheet-body { overflow: visible !important; }",
     2: "html.has-sheet, html.has-sheet body { overflow: visible !important; }",
