@@ -59,7 +59,12 @@ test("a file that never comes: eight goes, and it's left at that; bare is better
   }
 });
 
-test("what stands in for a script isn't kept, and a file of any other name isn't there at all", async ({ request }) => {
+test("a phone keeps the files there are for a year, and never what it got for one that isn't there: it may only not have arrived yet", async ({ request }) => {
+  const html = await (await request.get("/when/")).text();
+  for (const file of [SCRIPT, STYLES]) {
+    const there = await request.get(`/when/assets/${file.exec(html)![0]}`);
+    expect([there.status(), there.headers()["cache-control"]]).toEqual([200, "public, max-age=31536000, immutable"]);
+  }
   const script = await request.get("/when/assets/app-NOTHERE0.js");
   expect(script.status()).toBe(200);
   expect(script.headers()).toMatchObject({ "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
