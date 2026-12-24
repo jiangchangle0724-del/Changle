@@ -6,26 +6,32 @@
 import { fileURLToPath } from "node:url";
 import { SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
-import { GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
+import { GALA, NG, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
 import type { T } from "../src/i18n";
 
 export type Tongue = "zh" | "en";
 /** One of the game's sound files: its name, and what is said in it, in order. */
-export type VoiceFile = { file: string; part: "show" | "gala" | "scenes"; lines: VoiceLine[] };
+export type VoiceFile = { file: string; part: "show" | "gala" | "ng" | "scenes"; lines: VoiceLine[] };
 /** `title`: the words start with it, and it's announced (a breath after it). */
 export type VoiceLine = { key: string; words: T; title?: T };
 
 export const BOOK: VoiceFile[] = [
   { file: "show", part: "show", lines: Object.entries(SHOW).map(([key, words]) => ({ key, words })) },
   { file: "gala", part: "gala", lines: Object.entries(GALA).map(([key, words]) => ({ key, words })) },
+  // 不 NG 挑战's director is somebody else, and free: Kokoro's (kokoro-onnx) zm_065 of voices-v1.1-zh at about 1.15, and
+  // am_eric of voices-v1.0 in English, made as scripts/freeze_voice.py makes its lines. (三，二，一，开拍 is one breath cut in
+  // four: on its own, a word that short comes with a tail.)
+  { file: "ng", part: "ng", lines: Object.entries(NG).map(([key, words]) => ({ key, words })) },
   ...SCENES.map((s): VoiceFile => ({ file: s.id, part: "scenes", lines: [{ key: "open", words: openingOf(s), title: s.title }, { key: "twist", words: s.twist }] })),
   ...CLASSICS.map((c): VoiceFile => ({ file: `classic-${c.id}`, part: "scenes", lines: [{ key: "open", words: openingOf(c), title: c.title }, ...c.beats.map((words, i) => ({ key: `step${i + 1}`, words }))] })),
 ];
 
 /**
  * Lines still in the old voice (Kokoro's): Steve's MiniMax balance ran out on 2026-12-22 before the English of these
- * famous scenes was recorded, and the new newsboy's 「号外！」 came out garbled. As far as drama_voices.ts goes they
- * have no recording: once the balance is topped up, record them, and empty this.
+ * famous scenes was recorded. As far as drama_voices.ts goes they have no recording: once the balance is topped up,
+ * record them, and empty the English. The Chinese one stays: 「今晚头条，新鲜出炉！」 is a woman's voice of Kokoro's on purpose
+ * (kokoro-onnx, voices-v1.1-zh, zf_042 at 1.2, made as scripts/freeze_voice.py makes its lines), since the MiniMax
+ * newsboy's 「号外！」 was garbled and nobody could make out the one before it (Steve, Dec 24).
  */
 export const OLD_VOICE: Record<Tongue, readonly string[]> = {
   zh: ["show--extra"],

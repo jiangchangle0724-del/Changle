@@ -20,8 +20,17 @@ type Props = {
   vol?: number;
   /** on the big screen: no buttons on it, the phones have them */
   bare?: boolean;
+  /** 不 NG 挑战: the scene ends here, seconds (none: with the clip) */
+  to?: number | null;
+  /** how far in it is, for whoever wants to ask it */
+  clock?: { current: (() => number) | null };
+  /** it isn't where the table thinks it is (an advert first, a slow line): where it really is, seconds */
+  onAt?: (secs: number) => void;
   say: (what: FilmSay) => void;
 };
+/** How far out it can be before it says so, seconds; and never oftener than this, ms. */
+const ADRIFT = 2.5;
+const ADRIFT_MS = 4000;
 
 /** Removed or private, or not allowed outside YouTube: it'll never play here. */
 const FOR_GOOD = new Set([2, 100, 101, 150, 153]);
@@ -36,11 +45,11 @@ export default function FilmPlayer(p: Props) {
   return isBili(p.id) ? <Bili key={p.id} {...p} /> : <Tube key={p.id} {...p} />;
 }
 
-function Tube({ id, at, paused = false, vol = 100, bare = false, say }: Props) {
+function Tube({ id, at, paused = false, vol = 100, bare = false, to = null, clock, onAt, say }: Props) {
   const slot = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
-  const live = useRef({ say, paused, vol });
-  live.current = { say, paused, vol };
+  const live = useRef({ say, paused, vol, at, to, onAt });
+  live.current = { say, paused, vol, at, to, onAt };
   useEffect(() => {
     const el = document.createElement("div");
     slot.current?.append(el);
@@ -71,6 +80,25 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, say }: Props) {
     };
     window.addEventListener("pointerdown", touched);
     window.addEventListener("keydown", touched);
+    const secs = () => {
+      try {
+        return player.current?.getCurrentTime?.() ?? 0;
+      } catch {
+        return 0;
+      }
+    };
+    if (clock) clock.current = secs;
+    let told = 0;
+    const watch = window.setInterval(() => {
+      const x = live.current;
+      if (gone || !seen || x.paused) return;
+      const now = secs();
+      if (x.to && now >= x.to) return tell("over");
+      if (x.onAt && now > 0 && Math.abs(now - x.at()) > ADRIFT && performance.now() - told > ADRIFT_MS) {
+        told = performance.now();
+        x.onAt(now);
+      }
+    }, 250);
     loadYt().then(
       (YT) => {
         if (gone) return;
@@ -112,6 +140,8 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, say }: Props) {
     );
     return () => {
       gone = true;
+      window.clearInterval(watch);
+      if (clock) clock.current = null;
       timers.forEach((t) => window.clearTimeout(t));
       window.removeEventListener("pointerdown", touched);
       window.removeEventListener("keydown", touched);
@@ -146,7 +176,7 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, say }: Props) {
   return <div className="dm-film-slot" ref={slot} />;
 }
 
-function Bili({ id, secs, at, paused = false, say }: Props) {
+function Bili({ id, secs, at, paused = false, to = null, clock, say }: Props) {
   const live = useRef(say);
   live.current = say;
   const from = Math.max(0, Math.floor(at()));
@@ -157,15 +187,21 @@ function Bili({ id, secs, at, paused = false, say }: Props) {
     was.current = paused;
     start.current = from;
   }
+  // (it never says how far in it is: since it came up, less the second or two it takes to begin)
+  const up = useRef(performance.now());
   useEffect(() => {
+    up.current = performance.now();
+    if (clock) clock.current = () => start.current + Math.max(0, (performance.now() - up.current) / 1000 - 1.5);
     if (paused) return;
     const id = window.setTimeout(() => live.current("on"), 1500);
-    const over = secs ? window.setTimeout(() => live.current("over"), Math.max(4, secs - start.current + 5) * 1000) : 0;
+    const end = to ?? (secs ? secs + 3.5 : 0);
+    const over = end ? window.setTimeout(() => live.current("over"), Math.max(4, end - start.current + 1.5) * 1000) : 0;
     return () => {
       window.clearTimeout(id);
       window.clearTimeout(over);
+      if (clock) clock.current = null;
     };
-  }, [paused, secs]);
+  }, [paused, secs, to]); // eslint-disable-line react-hooks/exhaustive-deps
   if (paused) return <div className="dm-film-slot" />;
   return (
     <div className="dm-film-slot">

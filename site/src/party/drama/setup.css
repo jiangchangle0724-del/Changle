@@ -28,7 +28,7 @@
 
 /* (a tall phone: the room under the names goes to the poster) */
 @media (orientation: portrait) and (min-height: 800px) {
-  .dm.is-setup:not(.is-own, :has(.dm-who-me)) {
+  .dm.is-setup:not(.is-own, .is-ng, :has(.dm-who-me)) {
     --bill-h: clamp(340px, 100svh - 470px, 480px);
   }
 }

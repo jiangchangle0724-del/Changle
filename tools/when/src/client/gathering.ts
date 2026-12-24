@@ -6,7 +6,7 @@
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { crewOf, setDay, slotBegins, slotEnds } from "../engine";
+import { crewOf, setDay, turnOf } from "../engine";
 import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
@@ -130,7 +130,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: setDay(fresh.state), seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places, bill: seenBill(code) });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: setDay(fresh.state, Date.now()), weekly: fresh.state.weekly, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places, bill: seenBill(code) });
         if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
         unsure.current = false;
         look(fresh);
@@ -180,18 +180,17 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   }, [snap]);
 
   // the deadline passing changes the page (who's still to answer is marked), and so do the time that was
-  // set coming and going (算账, 聚过了): look again then
+  // set coming and going (算账, 聚过了; or next week's turn): look again then
   const deadline = snap?.state.deadline ?? null;
-  const settled = snap?.state.settled ?? null;
-  const grain = snap?.state.grain ?? "periods";
+  const turn = snap && turnOf(snap.state, Date.now());
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const waits = [deadline ?? 0, ...(settled ? [slotBegins(settled, grain, snap?.state.hours), slotEnds(settled.day, settled.part, grain, snap?.state.hours)] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
+    const waits = [deadline ?? 0, ...(turn ? [turn.begins, turn.ends] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
     if (!waits.length) return;
     // a timer can wait about 24 days at most; a later one is looked at again then
     const timer = setTimeout(() => setTick((n) => n + 1), Math.min(Math.min(...waits) + 100, 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [deadline, settled?.day, settled?.part, settled?.from, tick]);
+  }, [deadline, turn?.begins, turn?.ends, tick]);
 
   // the row being filled in for someone is gone (another host removed it): back to this phone's own
   useEffect(() => {
@@ -333,12 +332,19 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
       (done) => (take(done.state), done),
       () => (say("failed"), null),
     );
+  /** What a change makes of the gathering, shown before the server has said so: an edit, and the switch on a call's ticket (每周都这个时间). */
+  const shows = (action: HostAction): Partial<EventState> | null => {
+    if (action.do === "weekly") return state ? { weekly: action.on === true, weeks: action.on === true ? 0 : turnOf(state, Date.now())?.n } : null;
+    if (action.do !== "edit") return null;
+    const { do: _edit, ...fields } = action;
+    return fields as Partial<EventState>;
+  };
   /** The host's edits go one after another (or four seconds on, if one is stuck): two on their way at once could arrive the wrong way round. */
   const line = useRef({ waiting: 0, last: Promise.resolve() as Promise<unknown> });
   const act = (action: HostAction) => {
-    if (action.do !== "edit") return send(action);
-    const { do: _edit, ...fields } = action;
-    setEdits((before) => ({ ...before, ...(fields as Partial<EventState>) }));
+    const fields = shows(action);
+    if (!fields) return send(action);
+    setEdits((before) => ({ ...before, ...fields }));
     const l = line.current;
     l.waiting += 1;
     const sent = Promise.race([l.last, new Promise((go) => setTimeout(go, STUCK_MS))]).then(() => send(action));

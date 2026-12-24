@@ -2,6 +2,7 @@
  * 大厅里的糯米团（3.0）：没人碰的时候自己动一动，挥挥手、左右看看、伸个懒腰，每个人错开；有人在屏幕上拖，就往手指那边伸手。
  * 只给方向，不抓东西：站在起点上不会掉下去。算出来的是普通的手柄输入，物理照常跑，手臂自己会甩。
  */
+import { CFG } from '../physics/config';
 import type { Level, Pt } from '../physics/level';
 import type { PadInput } from '../physics/world';
 
@@ -64,5 +65,23 @@ export function standSpots(level: Level, n: number): Pt[] {
   const x0 = Math.max(left, Math.min(right - wide, spawn.x - wide / 2));
   return Array.from({ length: n }, (_, i) => ({ x: x0 + i * gap, y: spawn.y }));
 }
+/** 站在起点那块平地上的 x 这儿，身子中心在哪；脚下没有台子、埋在墙里、贴着要命的东西，就是 null。 */
+function footing(level: Level, x: number): Pt | null {
+  const { spawn, rects } = level;
+  const R = CFG.bodyR;
+  const floor = rects.filter((r) => !r.hidden && r.x <= x - R && r.x + r.w >= x + R && r.y >= spawn.y).sort((a, b) => a.y - b.y)[0];
+  if (!floor || floor.y - spawn.y > 120) return null;
+  const y = floor.y - R;
+  const hit = (r: { x: number; y: number; w: number; h: number }): boolean => r.x < x + R && r.x + r.w > x - R && r.y < y + R - 1 && r.y + r.h > y - R;
+  return rects.some((r) => r !== floor && hit(r)) || (level.hazards ?? []).some(hit) || (level.crates ?? []).some(hit) ? null : { x, y };
+}
+/** 来追我（12-24）：大厅里照两个人站开，自己在左、他的影子在右；站不开就不站（回 null）。 */
+export function besideSpots(level: Level): { me: Pt; ghost: Pt } | null {
+  const [me, him] = standSpots(level, 2);
+  const ghost = me && him && him.x - me.x >= 66 ? footing(level, him.x) : null;
+  return me && ghost ? { me, ghost } : null;
+}
+/** 来追我：教新来的人的时候他在哪儿等。站在起点后面，不挡着要走的那边；后面没地方就站前面一点。dir：往哪边走。 */
+export const waitSpot = (level: Level, dir: 1 | -1): Pt | null => footing(level, level.spawn.x - dir * 84) ?? footing(level, level.spawn.x + dir * 104);
 /** 头上空着没有：空着才从上面掉下来。 */
 export const clearAbove = (level: Level, p: Pt): boolean => !level.rects.some((r) => r.x < p.x + HALF && r.x + r.w > p.x - HALF && r.y < p.y - 24 && r.y + r.h > p.y - DROP - 40);

@@ -108,6 +108,9 @@ const WEEK_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const weekdayLabel = (day: Day, lang: Lang): string => (lang === "zh" ? WEEK_ZH : WEEK_EN)[weekday(day)];
+const WEEK_WHOLE = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "每周六", "every Saturday". */
+export const everyLabel = (day: Day, lang: Lang): string => (lang === "zh" ? `每${weekdayLabel(day, lang)}` : `every ${WEEK_WHOLE[weekday(day)]}`);
 /** "11月21日" / "Nov 21". */
 export const dateLabel = (day: Day, lang: Lang): string => {
   const month = Number(day.slice(5, 7));

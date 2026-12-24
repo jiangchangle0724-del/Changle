@@ -13,6 +13,7 @@ import { UI, type T } from "../../i18n";
 import { art } from "../../lib/art";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers, familyFingers, FINGERS, PROMPTS_FLIP, promptsFlips, PROMPTS_STAGE } from "../../shared/prompts";
 import { usePenaltyText, useStore } from "../../store";
@@ -363,11 +364,13 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
             ) : v.ai && isHost ? (
               <button type="button" className="pd-undo pdn-pen" onClick={onFlag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
                 <Flag size={20} aria-hidden="true" />
+                <Tick />
               </button>
             ) : !watching && (
-              <button type="button" className="pd-undo pdn-pen" onClick={onWrite} aria-label={zh ? "自己出题" : "Write your own card"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={() => afterTap(onWrite)} aria-label={zh ? "自己出题" : "Write your own card"}>
                 <PenLine size={20} aria-hidden="true" />
                 {slips.never + slips.likely > 0 && <b className="tabular">{slips.never + slips.likely}</b>}
+                <Tick />
               </button>
             )}
           </div>
@@ -415,10 +418,12 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
                 <button type="button" className={`pdn-answer is-yes${v.mine === false ? " is-less" : ""}`} aria-pressed={v.mine === true} onClick={() => (haptic(14), sound && sfx.pluck(7, 0.8), g("ans", { yes: true }))}>
                   <img src={family ? prop("hand-4") : art("thumb", pen.isCustom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "做过" : "I have"}
+                  <Tick />
                 </button>
                 <button type="button" className={`pdn-answer is-no${v.mine === true ? " is-less" : ""}`} aria-pressed={v.mine === false} onClick={() => (haptic(14), sound && sfx.pluck(4, 0.8), g("ans", { yes: false }))}>
                   <img src={art("thumb", "prompts")} alt="" width={288} height={288} draggable={false} />
                   {zh ? "没做过" : "Never"}
+                  <Tick />
                 </button>
               </div>
             )}
@@ -427,12 +432,14 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
               <button type="button" className="btn btn-lg btn-block btn-ghost" onClick={() => g("act")}>
                 <Dices size={20} aria-hidden="true" />
                 {zh ? "换一个" : "Another"}
+                <Tick />
               </button>
             )}
             {v.phase !== "answer" &&
               (myDeal || isHost ? (
                 <button type="button" className={`btn btn-lg btn-block ${myDeal || out.length ? "btn-primary" : "btn-ghost"}`} onClick={deal}>
                   {out.length ? (zh ? "再来一局" : "Play again") : v.phase === "draw" ? (zh ? "抽一张" : "Draw a card") : zh ? "下一张" : "Next card"}
+                  <Tick />
                 </button>
               ) : (
                 <Waiting>{v.phase === "draw" ? (zh ? "马上开始" : "Almost there") : out.length ? (zh ? `等 ${nameOf(upNext)} 再来一局` : `${nameOf(upNext)} starts the next game`) : zh ? `下一张 ${nameOf(upNext)} 来念` : `${nameOf(upNext)} reads the next one`}</Waiting>

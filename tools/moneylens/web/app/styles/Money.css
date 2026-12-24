@@ -1,0 +1,4 @@
+/* what of the month was in other currencies, under how the month stands (ui/Money.tsx) */
+.month-mix { margin-top: var(--space-1); }
+.month-mix .hint { margin: 0; }
+.fx-rates { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--r-field); background: var(--color-raised); list-style: none; font-variant-numeric: tabular-nums; }

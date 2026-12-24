@@ -168,6 +168,80 @@
     min-height: 54px;
   }
 }
+/* a phone on its side: the reactions go under the card, so the column beside it has the screen's whole height and nobody
+   has to scroll to their answer (landscape.css has the card's own width) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .net-screen:has(.pdn) > .react-dock:not(.has-next) {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 44%;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .net-screen:has(.pdn) > .react-dock:not(.has-next)::before {
+    content: none;
+  }
+  .net-screen:has(.pdn) > .react-dock:not(.has-next) > .react-btn {
+    flex: 0 1 66px;
+    min-width: 0;
+    padding: 0 var(--space-1);
+  }
+  .net-body:has(> .pdn)::after {
+    content: none;
+  }
+}
+/* (there the three ways are in 换 only, and a guest's line at the top, which only says what's being played, goes) */
+@media (orientation: landscape) and (max-height: 400px) and (pointer: coarse) {
+  .pdn > :is(.pd-ways, .pdn-top:not(:has(> .game-setup))) {
+    display: none;
+  }
+  .pdn {
+    gap: var(--space-1);
+  }
+  .pdn.is-many {
+    gap: 0;
+  }
+  /* (the host's row is flat, and a thumb has as much of it as before) */
+  .pdn > .pdn-top {
+    margin-bottom: calc(-1 * var(--space-2));
+  }
+  .pdn-top > :is(.game-setup, .pd-undo) {
+    position: relative;
+    height: 30px;
+    min-height: 30px;
+  }
+  .pdn-top > :is(.game-setup, .pd-undo)::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
+  }
+}
+/* (lower, with the browser's bars there: two rows of people stand closer) */
+@media (orientation: landscape) and (max-height: 345px) and (pointer: coarse) {
+  .pdn.is-many .pd-one-face {
+    zoom: 0.66;
+  }
+  .pdn.is-many .pd-one-from {
+    height: 16px;
+    margin-top: -7px;
+  }
+}
+/* (lower still, an Android phone with the address bar there) */
+@media (orientation: landscape) and (max-height: 305px) and (pointer: coarse) {
+  .pdn .pd-one-face {
+    zoom: 0.72;
+  }
+  .pdn .pd-one-from {
+    height: 18px;
+    margin-top: -5px;
+  }
+  .pdn-foot,
+  .pdn-answer {
+    min-height: var(--tap-crowded);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pdn-answer:active {
     scale: none;

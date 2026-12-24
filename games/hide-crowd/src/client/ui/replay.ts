@@ -152,17 +152,19 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
 /** the crowd as the blow landed */
 const landing = (frames: Frame[], hitAt: number) => frames.find((frame) => frame.at >= hitAt) ?? frames[frames.length - 1];
 
+/** (one dizzy from a wrong punch is stunned too, but on its feet: a trickster's mark, or somebody who's about to be knocked down) */
+const onFloor = (avatar: AvatarView | undefined) => avatar?.p === "stunned" && !avatar.z;
+
 /**
- * Where the blow was: the body knocked down as it landed (stunned now, not just before; a trickster's
- * mark is stunned with them, and had a fist out), and the one that threw it (a fist out, nearest);
- * halfway between them.
+ * Where the blow was: the body knocked down as it landed (on the floor now, not just before), and the
+ * one that threw it (a fist out, nearest); halfway between them.
  */
 export function focusOf(frames: Frame[], hitAt: number): Blow {
   const after = landing(frames, hitAt);
   const before = [...frames].reverse().find((frame) => frame.at <= hitAt - 300) ?? frames[0];
   const swings = frames.filter((item) => item.at >= hitAt - 600 && item.at <= hitAt + 100);
   const swung = (index: number) => swings.some(({ avatars }) => avatars[index]?.p === "windup" || avatars[index]?.p === "punch");
-  const fallen = after.avatars.flatMap((avatar, index) => (avatar.p === "stunned" && before.avatars[index]?.p !== "stunned" ? [index] : []));
+  const fallen = after.avatars.flatMap((avatar, index) => (onFloor(avatar) && !onFloor(before.avatars[index]) ? [index] : []));
   const down = fallen.find((index) => !swung(index)) ?? fallen[0] ?? -1;
   if (down < 0) return { x: after.avatars[0]?.x ?? 50, y: after.avatars[0]?.y ?? 29, hit: -1, by: -1 };
   const hit = after.avatars[down];

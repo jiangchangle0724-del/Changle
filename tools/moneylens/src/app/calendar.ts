@@ -8,10 +8,11 @@ import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../co
 import { add, isMinor, total } from "../core/money";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
-import { historyOf, netWorth } from "./balances";
+import { historyOf } from "./balances";
 import { accounts, bookOf, imports, storedTxns, txns } from "./ledger";
 import { billDays, knownOf, leftData, seriesOf, throughOf, type Data, type Due, type Line } from "./left";
 import { onceFor } from "./once";
+import { inOne } from "./onemoney";
 import { lineTitle } from "./overview";
 import { reachOf } from "./reach";
 import { comingRound } from "./series";
@@ -100,10 +101,11 @@ const signed = (d: Due | Move): number => (d.kind === "pay" ? d.amount : -d.amou
  * and the bills that land on it after that, and the card payments and moves that keep leaving it (`movesOf`). Nothing
  * else is guessed: what is spent straight from the account is not in it.
  */
-export function monthPlan(store: Store, today: Day, month: string, data: Data = leftData(store, today)): Plan[] {
+export function monthPlan(book: Store, today: Day, month: string, data: Data = leftData(book, today)): Plan[] {
+  const store = inOne(book);
   const first = `${month}-01`, end = addDays(addMonths(first, 1), -1);
   const held = new Map(accounts(store).filter((a) => !a.closed && !a.excluded).map((a) => [a.id, a]));
-  const holdings = netWorth(store, today).holdings, reach = knownOf(store, today), reached = reachOf(store, today);
+  const reach = knownOf(store, today), reached = reachOf(store, today);
   const out: Plan[] = [];
   for (const currency of [...throughOf(store, today).keys()].sort()) {
     const series = seriesOf(data, currency, held, reach), { pays } = series;
@@ -120,9 +122,9 @@ export function monthPlan(store: Store, today: Day, month: string, data: Data = 
     const plan: Plan = { currency, month, days, low: [], before: [] };
     // the balance, for this month and the next: from the account's known balance, what lands on it after that
     const ahead = month >= monthOf(today) && month <= monthOf(addMonths(`${monthOf(today)}-01`, 1));
-    const known = main ? holdings.find((h) => h.account.id === main)?.today : null;
-    if (main && first <= today) {
-      const history = historyOf(held.get(main)!, imports(store).filter((r) => r.account === main), storedTxns(store).filter((l) => l.account === main));
+    const history = main ? historyOf(held.get(main)!, imports(store).filter((r) => r.account === main), storedTxns(store).filter((l) => l.account === main)) : null;
+    const known = history && (history.on(today) ?? history.lastKnown());
+    if (main && history && first <= today) {
       for (const at of days) {
         const balance = at.day <= today ? history.on(at.day) : null;
         if (!balance) continue;

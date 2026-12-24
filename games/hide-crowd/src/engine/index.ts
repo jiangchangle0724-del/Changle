@@ -75,7 +75,21 @@ export const READY_MS = 4_200;
 /** a round of the other ways to play, and every stage of 淘汰挑战赛, opens on a card that says what it is, this long, before that */
 export const CARD_MS = 4_600;
 export const STUN_MS = 1_150;
-export const NPC_FOUL_STUN_MS = 620;
+/**
+ * The price of a wrong punch (Steve, 2026-12-24: "打错人后的迟钝时间要长一点，不然大家只会去一直乱打"). It used to be 0.62 s
+ * of standing still, less than any punch takes to be ready again: hitting whoever stood nearest cost nothing, and
+ * won four rounds in five against people who looked first (DESIGN.md has the measuring). Now whoever hits a
+ * passer-by stands there dizzy, on their feet, where anyone can hit them; and their fist is sore: it's no use for
+ * a while from the blow on, and for longer the more passers-by it has hit lately. One mistake costs a little,
+ * hitting everybody costs a lot.
+ */
+export const DIZZY_MS = 2_000;
+export const SORE_MS = 4_000;
+export const SORE_MORE_MS = 2_000;
+export const SORE_MOST_MS = 8_000;
+export const SORE_LATELY_MS = 20_000;
+/** the lobby's warm-up is for fooling about: a short daze, and no sore fist */
+export const DIZZY_WARM_MS = 620;
 export const BLEND_MS = 1_450;
 export const BLEND_COOLDOWN_MS = 6_000;
 /** A tagged player's new body is at least this far from whoever tagged them (when the crowd allows). */
@@ -397,6 +411,10 @@ export interface Character {
   attackResolved: boolean;
   cooldownUntil: number;
   stunnedUntil: number;
+  /** stunned by a wrong punch of its own, until then (stunnedUntil too): dizzy, but on its feet, so it can be hit (isDown) */
+  dizzyUntil?: number;
+  /** a player: when their last wrong punches landed (SORE_LATELY_MS) */
+  wrongAt?: number[];
   recoil: Vector;
   blendUntil: number;
   blendCooldownUntil: number;
@@ -548,6 +566,7 @@ const IDENTITY = [
   "score",
   "tagged",
   "fouls",
+  "wrongAt",
   "swings",
   "punches",
   "fooled",
@@ -846,6 +865,7 @@ function passerBy(state: Pick<MatchState, "characters">, body: Character): Chara
     ...blankCharacter({ id: "npc-" + String(number).padStart(2, "0"), ownerId: null, name: "", kind: "npc", x: body.x, y: body.y, facing: body.facing, npcStyle: body.npcStyle, npcOffset: body.npcOffset }),
     velocity: body.velocity,
     stunnedUntil: body.stunnedUntil,
+    dizzyUntil: body.dizzyUntil,
     recoil: body.recoil,
     pose: body.pose
   };
@@ -1490,12 +1510,18 @@ function asItsPhoneHasIt(body: Character, stick: Vector, speed: number, drift: n
   return { x, y, facing };
 }
 
+/** Down on the floor (tagged, or knocked over): nobody can hit them there. One dizzy from a wrong punch of their own is on their feet, and anybody can. */
+export const isDown = (body: Pick<Character, "stunnedUntil" | "dizzyUntil">, now: number): boolean => now < body.stunnedUntil && now >= (body.dizzyUntil ?? 0);
+
+/** Dizzy from a wrong punch, for every screen to see (a passer-by's as well as a player's: it gives nobody away). */
+export const isDizzy = (body: Pick<Character, "pose" | "dizzyUntil">, now: number): boolean => body.pose === "stunned" && now < (body.dizzyUntil ?? 0);
+
 /** Whom a punch thrown from there would hit: the nearest on their feet in front of it. */
 function punchTarget(state: MatchState, attacker: Character, now: number, drill = false, thrown: { x: number; y: number; facing: number } = attacker) {
   let nearest: Character | undefined;
   let range = PUNCH_RANGE;
   for (const body of state.characters) {
-    if (body === attacker || body.gone || now < body.stunnedUntil || body.hideAt !== null || (drill && body.kind !== "player") || proof(body, now)) continue;
+    if (body === attacker || body.gone || isDown(body, now) || body.hideAt !== null || (drill && body.kind !== "player") || proof(body, now)) continue;
     const dx = body.x - thrown.x;
     const dy = body.y - thrown.y;
     if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
@@ -1544,6 +1570,25 @@ function startCrowdPunch(state: MatchState, now: number, elapsed: number) {
   }
 }
 
+/** A punch has hit a passer-by, or someone who looked like one: whoever threw it stands there dizzy, and their fist is sore (SORE_MS). */
+function wrongPunch(state: MatchState, attacker: Character, now: number): void {
+  const dizzy = state.warmUp ? DIZZY_WARM_MS : DIZZY_MS;
+  attacker.stunnedUntil = now + dizzy;
+  attacker.dizzyUntil = attacker.stunnedUntil;
+  attacker.velocity = { x: 0, y: 0 };
+  attacker.recoil = { x: -Math.cos(attacker.facing) * 8, y: -Math.sin(attacker.facing) * 8 };
+  attacker.pose = "stunned";
+  if (attacker.kind !== "player") return;
+  attacker.fouls++;
+  // (they can't walk now, so it isn't standing about: modes.ts, the sneeze)
+  if (attacker.restAt) attacker.restAt = { ...attacker.restAt, at: attacker.restAt.at + dizzy };
+  // (with the dumpling in their hands its fuse is price enough: they have to be rid of it)
+  if (state.warmUp || (state.hot && state.hot.holder === attacker.ownerId)) return;
+  const lately = (attacker.wrongAt ?? []).filter((at) => now - at < SORE_LATELY_MS);
+  attacker.wrongAt = [...lately, now];
+  attacker.cooldownUntil = Math.max(attacker.cooldownUntil, now + Math.min(SORE_MOST_MS, SORE_MS + SORE_MORE_MS * lately.length));
+}
+
 function resolvePunch(state: MatchState, attacker: Character, now: number, thrown: { x: number; y: number; facing: number }): void {
   // in the theatre's drill everyone is punching: a player's punch then goes through the passers-by
   const moment = momentAt(state, now);
@@ -1568,6 +1613,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number, throw
     // passer-by, and the trickster gets up somewhere else (like a tagged player) to fool someone again
     target.fooled = (target.fooled ?? 0) + 1;
     target.stunnedUntil = now + STUN_MS;
+    target.dizzyUntil = undefined;
     target.hideAt = now + STUN_MS;
     target.blendUntil = 0;
     target.attackResolveAt = null;
@@ -1575,11 +1621,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number, throw
     target.velocity = { x: 0, y: 0 };
     target.recoil = { x: Math.cos(thrown.facing) * 12, y: Math.sin(thrown.facing) * 12 };
     target.pose = "stunned";
-    attacker.fouls++;
-    attacker.stunnedUntil = now + NPC_FOUL_STUN_MS;
-    attacker.velocity = { x: 0, y: 0 };
-    attacker.recoil = { x: -Math.cos(attacker.facing) * 8, y: -Math.sin(attacker.facing) * 8 };
-    attacker.pose = "stunned";
+    wrongPunch(state, attacker, now);
     addEvent(state, "fooled", attacker.ownerId, target.ownerId);
     return;
   }
@@ -1589,15 +1631,12 @@ function resolvePunch(state: MatchState, attacker: Character, now: number, throw
     target.attackResolved = false;
     target.decoyAt = null;
     target.stunnedUntil = now + STUN_MS;
+    target.dizzyUntil = undefined;
     target.velocity = { x: 0, y: 0 };
     target.recoil = { x: Math.cos(thrown.facing) * 12, y: Math.sin(thrown.facing) * 12 };
     target.pose = "stunned";
     if (target.kind === "npc") target.plan = restingPlan(target.x, target.y);
-    if (attacker.kind === "player") attacker.fouls++;
-    attacker.stunnedUntil = now + NPC_FOUL_STUN_MS;
-    attacker.velocity = { x: 0, y: 0 };
-    attacker.recoil = { x: -Math.cos(attacker.facing) * 8, y: -Math.sin(attacker.facing) * 8 };
-    attacker.pose = "stunned";
+    wrongPunch(state, attacker, now);
     addEvent(state, "foul", attacker.ownerId, target.ownerId);
     return;
   }
@@ -1612,6 +1651,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number, throw
   state.spottedBy = { ...state.spottedBy, [hunted]: { ...theirs, [hunter]: (theirs[hunter] ?? 0) + 1 } };
   state.taggers = { ...state.taggers, [hunted]: { by: hunter, body: state.characters.indexOf(attacker), until: now + TAGGER_SHOWN_MS } };
   target.stunnedUntil = now + STUN_MS;
+  target.dizzyUntil = undefined;
   target.hideAt = now + STUN_MS;
   target.blendUntil = 0;
   target.attackResolveAt = null;
@@ -1700,11 +1740,12 @@ function blast(state: MatchState, cracker: Cracker, now: number): void {
     const dx = body.x - cracker.x;
     const dy = body.y - cracker.y;
     const distance = Math.hypot(dx, dy);
-    if (body.gone || distance >= BLAST_RADIUS || now < body.stunnedUntil || body.hideAt !== null) continue;
+    if (body.gone || distance >= BLAST_RADIUS || isDown(body, now) || body.hideAt !== null) continue;
     anyone = true;
     const angle = distance < 0.05 ? ((idHash(body.id) % 628) / 100) - Math.PI : Math.atan2(dy, dx);
     const force = 9 + 9 * (1 - distance / BLAST_RADIUS);
     body.stunnedUntil = now + STUN_MS;
+    body.dizzyUntil = undefined;
     body.velocity = { x: 0, y: 0 };
     body.recoil = { x: Math.cos(angle) * force, y: Math.sin(angle) * force };
     body.pose = "stunned";
@@ -1735,9 +1776,10 @@ function runOver(state: MatchState, ride: BikeRide, from: number, to: number, no
   let anyone = false;
   for (const body of state.characters) {
     const side = body.y - ride.y;
-    if (body.gone || Math.abs(side) >= BIKE_REACH || body.x < low || body.x > high || now < body.stunnedUntil || body.hideAt !== null) continue;
+    if (body.gone || Math.abs(side) >= BIKE_REACH || body.x < low || body.x > high || isDown(body, now) || body.hideAt !== null) continue;
     anyone = true;
     body.stunnedUntil = now + STUN_MS;
+    body.dizzyUntil = undefined;
     body.velocity = { x: 0, y: 0 };
     body.recoil = { x: ride.dir * 10, y: sideOf(body.id, side) * 12 };
     body.pose = "stunned";

@@ -86,8 +86,8 @@ export function NetHide({ v, onLeave }: { v: HideView; onLeave: () => void }) {
     <>
       <p>
         {zh
-          ? "每人用自己的手机控制人群里的一个人，人群里还有 18 个电脑带着走的路人。走得像路人，别人就认不出你；认出对手就出拳，打到路人你会愣一下。"
-          : "Everyone steers one person in the crowd from their own phone, among 18 passers-by the computer walks around. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you."}
+          ? "每人用自己的手机控制人群里的一个人，人群里还有 18 个电脑带着走的路人。走得像路人，别人就认不出你；认出对手就出拳；打错了人，你会晕两秒，谁都能打你，拳头还要歇一会儿。"
+          : "Everyone steers one person in the crowd from their own phone, among 18 passers-by the computer walks around. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, where anyone can hit you, your fist sore for a while."}
       </p>
       <p>
         {zh

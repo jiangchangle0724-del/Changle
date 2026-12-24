@@ -23,6 +23,7 @@
  *                      (a film only when asked for, FILM=1: it slows a GitHub Mac down to nothing)
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
+ *   hand.calm(ms)      once the page draws ten of them or more (it has loaded, and has time for a finger), or after this long
  *   hand.errors()      every error the page has had since it opened
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -402,6 +403,12 @@ try {
         const [n, t] = [await phone.js("window.touchFrames()"), Date.now()];
         await wait(ms);
         return Math.round(((await phone.js("window.touchFrames()")) - n) / ((Date.now() - t) / 1000));
+      },
+      async calm(ms = 12000) {
+        let fps = 0;
+        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; ) if ((fps = await hand.fps(700)) >= 10) return true;
+        say("still busy:", fps, "pictures a second");
+        return false;
       },
       async loud(ms = 1500) {
         let most = 0;

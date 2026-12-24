@@ -8,6 +8,8 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
        python3 scripts/prompts_check.py [base_url] flick
        python3 scripts/prompts_check.py [base_url] who   [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] hunt  [seed] [steps] [phones] [family]
+       python3 scripts/prompts_check.py [base_url] side
+       python3 scripts/prompts_check.py [base_url] iphone
   play   one phone: faces, throws, the button, the last card back, the settings, a reload, the other language.
          Every ten steps the card lies straight, the page is as wide as the phone and the button leads on
   table  the same online: answers, the host's settings, cards of their own, a reload, a phone without signal
@@ -20,6 +22,11 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
   who    谁干的 on one phone, the same hands: handing in, taking back, skipping, pointing, a reload, away to the
          cards and back. Every ten steps the page fits the phone and the button leads on
   hunt   谁干的 on every phone. Every ten steps all of them are at the same place, and it goes on from there
+  side   phones on their side, as low as the browser's own bars leave them, one phone and a table of five: at every
+         step nothing is under the header or the buttons, nobody has to scroll to their button, and it holds its words
+  iphone what only an iPhone does: no sound till something is tapped, and a swipe is no tap (the first one moves nothing
+         about); every tap on a button ticks in the hand once (lib/tick.tsx) and does what it did once; and every button
+         can be pressed on all of it (a figure's box, taller than the figure, once lay over the way back)
   flick  quick flicks and slow drags on a phone that draws four frames a second, twelve, and as many as it likes:
          every flick throws the card, no slow short drag does (src/lib/trail.ts)
 CHROME=/path/to/chrome for a browser other than Playwright's own.
@@ -56,6 +63,10 @@ def alone(browser, n, w, h, lang="zh", reduced=False):
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=True, is_mobile=True, reduced_motion="reduce" if reduced else "no-preference")
     settings = {"lang": lang, "sound": False, "music": False, "family": FAMILY, "customPenalty": "", "players": [{"id": f"p{i}", "name": NAMES[i]} for i in range(n)]}
     ctx.add_init_script("localStorage.setItem('lazysusan.settings.v1',%s);sessionStorage.setItem('changle.entered','1');" % json.dumps(json.dumps(settings)))
+    # (as a phone nobody's script drives has it: a browser that says it's driven gets none of the site's hints, and nobody
+    # here saw the one that lay over the button. The one about the toolbar, on a phone on its side, is meant to come)
+    ctx.add_init_script("Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false});localStorage.setItem('changle.hint.toolbar.off','1');")
+    ctx.route("**/api/ev", lambda r: r.abort())
     pg = ctx.new_page()
     pg._errs = []
     pg.on("pageerror", lambda e: pg._errs.append(str(e)[:300]))
@@ -63,6 +74,20 @@ def alone(browser, n, w, h, lang="zh", reduced=False):
     pg.wait_for_selector(".pd-table", timeout=30000)
     pg.wait_for_timeout(900)
     return pg
+
+
+def bare(pg):
+    """nothing lies over the button, or cuts a piece off the three tabs (a hint waits a second and a half before it comes)"""
+    pg.wait_for_timeout(2000)
+    over = pg.evaluate("""() => {
+      const b = document.querySelector('.pd-main'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), out = [];
+      if (!b.contains(t)) out.push('over the button: ' + (t?.className || t?.tagName));
+      const body = document.querySelector('.game-body').getBoundingClientRect(), badge = document.querySelector('.pd-ways em')?.getBoundingClientRect();
+      if (badge?.height && (badge.top < body.top || badge.right > body.right)) out.push('新 is cut off');
+      return out;
+    }""")
+    for what in over:
+        wrong("on the cover,", what)
 
 
 STATE = """() => {
@@ -77,6 +102,7 @@ STATE = """() => {
 def play(browser):
     w, h = map(int, next((a for a in ARGS if "x" in a and a[0].isdigit()), "390x664").split("x"))
     pg = alone(browser, rnd.choice([2, 2, 3, 5, 8, 12]), w, h, reduced="reduced" in ARGS)
+    bare(pg)
     cdp = pg.context.new_cdp_session(pg)
 
     def touch(kind, x=0, y=0):
@@ -370,6 +396,8 @@ def fit(browser):
         for lang in ("zh", "en"):
             size = n if isinstance(n, list) else None
             pg = alone(browser, 4 if size else n, w, h, lang)
+            if not size:
+                bare(pg)
             # (with a card up: the three ways over the cover are gone, and the card has their room)
             pg.locator(".pd-main").tap()
             pg.wait_for_timeout(900)
@@ -391,6 +419,7 @@ def who(browser):
     w, h = map(int, next((a for a in ARGS if "x" in a and a[0].isdigit()), "390x664").split("x"))
     n = rnd.choice([3, 3, 4, 6, 9, 15])
     pg = alone(browser, n, w, h, reduced="reduced" in ARGS)
+    bare(pg)
     pg.locator(".pd-ways button").last.tap()
     pg.wait_for_timeout(900)
     cdp = pg.context.new_cdp_session(pg)
@@ -645,6 +674,253 @@ def hunt(browser):
     print(f"谁干的 at table {code}, seed {SEED}, {STEPS} steps, {many} phones: {rounds} rounds seen to the end, {bad} wrong")
 
 
+SIDE = """() => {
+  const out = [], body = document.querySelector('.game-body'), q = body.getBoundingClientRect(), says = (e) => e.textContent.trim() || e.getAttribute('aria-label');
+  if (body.scrollHeight > body.clientHeight) out.push(`the column is ${body.scrollHeight - body.clientHeight}px too tall`);
+  for (const e of document.querySelectorAll('.pd-ways button, .pd-ways em, .pd-one-name, .pdn-top button, .pdn-foot button')) {
+    const r = e.getBoundingClientRect();
+    if (r.height && (r.top < q.top - 0.5 || r.bottom > q.bottom + 0.5)) out.push(`${says(e)} is cut off (${Math.round(r.top)} to ${Math.round(r.bottom)}, of ${Math.round(q.top)} to ${Math.round(q.bottom)})`);
+  }
+  for (const e of document.querySelectorAll('.game-foot .btn, .pd-ways button, .react-btn')) {
+    const r = e.getBoundingClientRect(), seen = [...e.childNodes].filter((k) => k.nodeType === 3 ? k.textContent.trim() : k.className !== 'pd-main-who' && !['none', 'absolute'].includes(getComputedStyle(k)[getComputedStyle(k).display === 'none' ? 'display' : 'position']));
+    if (!r.height || e.closest('.is-away') || !seen.length) continue;
+    const words = document.createRange();
+    words.setStartBefore(seen[0]);
+    words.setEndAfter(seen.at(-1));
+    const t = words.getBoundingClientRect();
+    if (t.left < r.left + 3 || t.right > r.right - 3 || (e.matches('.btn') && t.height > 40 && !/^(我是|I'm) /.test(says(e)))) out.push(`${says(e)} fills its button`);
+  }
+  const dock = document.querySelector('.react-dock')?.getBoundingClientRect(), deck = document.querySelector('.pd-deck').getBoundingClientRect();
+  if (dock && dock.left < deck.right && dock.top < deck.bottom + 8) out.push('the reactions lie on the card');
+  return out;
+}"""
+
+
+def notch(pg, wide):
+    """an iPhone on its side: the notch takes this much on both sides, the home bar 21 at the bottom"""
+    pg.context.new_cdp_session(pg).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": wide, "right": wide, "bottom": 21} if wide else {}})
+
+
+def side(browser):
+    # (an Android phone with the address bar there, an iPhone SE and an iPhone 16 in Safari, the 16 from its home screen)
+    low = [(780, 280, 0), (667, 331, 0), (852, 343, 59), (852, 393, 59)]
+    for lang in ("zh", "en"):
+        for w, h, wide in low:
+            for n in (5, 12):
+                pg = alone(browser, n, w, h, lang, reduced=True)
+                notch(pg, wide)
+                main = pg.locator(".pd-main")
+
+                def look(step):
+                    pg.wait_for_timeout(500)
+                    for x in pg.evaluate(SIDE):
+                        wrong(f"{w}x{h}, {lang}, {n} people, {step}:", x)
+
+                look("the cover")
+                main.tap()
+                look("a card")
+                pg.locator(".pd-one:not([aria-disabled])").first.tap()
+                look("a face tapped")
+                pg.evaluate("localStorage.removeItem('changle.game.prompts')")
+                pg.reload()
+                pg.wait_for_selector(".pd-ways")
+                pg.locator(".pd-ways button").last.tap()
+                look("谁干的")
+                for _ in range(n * 2 + 6):
+                    at = pg.evaluate(WHO)
+                    if at["phase"] == "guess":
+                        break
+                    look(at["phase"])
+                    main.tap()
+                look("guess")
+                pg.locator(".pd-one:not([aria-disabled])").first.tap()
+                main.tap()
+                pg.wait_for_timeout(2600)
+                look("told")
+                pg.context.close()
+        print(f"one phone on its side, {lang}: {bad} wrong", flush=True)
+    host, guests, code = P.seat_table(browser, NAMES[:5])
+    everyone = [host] + guests
+    P.start_game(host, everyone, "prompts")
+
+    def look(step):
+        for who, g in (("the host", host), ("a guest", guests[0])):
+            for w, h, wide in low:
+                notch(g, wide)
+                g.set_viewport_size({"width": w, "height": h})
+                g.wait_for_timeout(300)
+                for x in g.evaluate(SIDE):
+                    wrong(f"at a table, {who}, {w}x{h}, {step}:", x)
+            notch(g, 0)
+            g.set_viewport_size({"width": 390, "height": 664})
+            g.wait_for_timeout(200)
+
+    look("the cover")
+    host.locator(".pdn-foot .btn").first.tap()
+    until(lambda: view(host)["phase"] == "answer")
+    look("answer")
+    host.locator(".game-setup").first.tap()
+    host.wait_for_timeout(500)
+    host.locator(".set-way").nth(2).tap()
+    until(lambda: view(host).get("hunt"))
+    host.locator("dialog[open]").get_by_role("button", name="好了", exact=True).tap()
+    host.wait_for_timeout(600)
+    look("hand one in")
+    for g in everyone:
+        g.locator(".nw-give").tap()
+    host.wait_for_timeout(1500)
+    look("all in")
+    host.locator(".pdn-foot .btn-primary").last.tap()
+    until(lambda: view(host)["hunt"]["phase"] == "guess")
+    host.wait_for_timeout(900)
+    look("guess")
+    for g in everyone:
+        g.locator(".pd-one:not([aria-disabled])").first.tap()
+    host.wait_for_timeout(4500)
+    P.clear_stamps(everyone, wait=False)
+    look("told")
+    print(f"a table of five on its side: {bad} wrong")
+
+
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1"
+# (Safari's own rule for sound, the switch it ticks with, and how often one has been flipped)
+SAFARI = """(() => {
+  let tapped = false;
+  addEventListener("click", () => void (tapped = true), true);
+  const c = BaseAudioContext.prototype, its = (k) => Object.getOwnPropertyDescriptor(c, k).get, [state, time] = [its("state"), its("currentTime")], { resume } = AudioContext.prototype;
+  const may = (x) => tapped || x instanceof OfflineAudioContext;
+  Object.defineProperty(c, "state", { configurable: true, get() { return may(this) ? state.call(this) : "suspended"; } });
+  Object.defineProperty(c, "currentTime", { configurable: true, get() { return may(this) ? time.call(this) : 0; } });
+  AudioContext.prototype.resume = function () { return tapped ? resume.call(this) : new Promise(() => {}); };
+  Object.defineProperty(HTMLInputElement.prototype, "switch", { value: false, writable: true, configurable: true });
+  window.ticks = 0;
+  addEventListener("change", (e) => e.target.matches("input[switch]") && (window.ticks += 1), true);
+})()"""
+# (what's wrong with the buttons there are: one that doesn't tick all over, or that something nobody sees lies over. A figure's
+# box is taller than the figure: whoever stood on tiptoe took half the way back for themselves, till 2026-12-24)
+BUTTONS = """() => [...document.querySelectorAll('.pd-table button, .game-actions button')].flatMap((b) => {
+  if (!b.offsetWidth || b.disabled || b.ariaDisabled === 'true' || b.ariaPressed === 'true' || b.closest('[inert]')) return [];
+  const says = b.textContent.trim() || b.ariaLabel, r = b.getBoundingClientRect(), q = b.querySelector(':scope > label')?.getBoundingClientRect(), out = [];
+  if (!q || Math.abs(q.width - r.width) > 4 || Math.abs(q.height - r.height) > 4) out.push(says + " doesn't tick all over");
+  const round = Math.min(parseFloat(getComputedStyle(b).borderTopLeftRadius) || 0, r.height / 2, r.width / 2);
+  let all = 0, free = 0;
+  for (let x = 2; x < r.width; x += Math.max(3, r.width / 24)) for (let y = 2; y < r.height; y += Math.max(3, r.height / 14)) {
+    const cx = Math.max(round - x, 0, x - r.width + round), cy = Math.max(round - y, 0, y - r.height + round);
+    if (cx && cy && Math.hypot(cx, cy) > round - 1) continue;
+    all += 1;
+    free += b.contains(document.elementFromPoint(r.left + x, r.top + y));
+  }
+  if (free < all * (b.classList.contains('pd-one') ? 0.7 : 0.97)) out.push(`${says} can be pressed on ${Math.round((100 * free) / all)}% of it only`);
+  return out;
+})"""
+
+
+def iphone(browser):
+    def become(pg):
+        """from its next page on, this phone is an iPhone"""
+        pg.context.new_cdp_session(pg).send("Emulation.setUserAgentOverride", {"userAgent": IPHONE})
+        pg.context.add_init_script(SAFARI)
+
+    def tap(pg, what, sel, nth=0, wait=900):
+        was = pg.evaluate("ticks")
+        pg.locator(sel).nth(nth).tap(timeout=5000)
+        pg.wait_for_timeout(wait)
+        got = pg.evaluate("ticks") - was
+        if got != 1:
+            wrong(f"{what} ticked {got} times")
+
+    def all_over(pg, where):
+        for x in pg.evaluate(BUTTONS):
+            wrong(f"{where}: {x}")
+
+    pg = alone(browser, 4, 390, 664)
+    become(pg)
+    pg.context.add_init_script("localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('lazysusan.settings.v1')), sound: true }))")
+    pg.reload()
+    pg.wait_for_selector(".pd-ways")
+    pg.wait_for_timeout(900)
+    box = pg.locator(".pd-deck").bounding_box()
+    hand, x, y = pg.context.new_cdp_session(pg), box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.6
+    hand.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for k in range(1, 9):
+        pg.wait_for_timeout(16)
+        hand.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x - 20 * k, "y": y}]})
+    hand.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    pg.wait_for_timeout(1800)
+    top = "() => Math.round(document.querySelector('.pd-deck').getBoundingClientRect().top)"
+    first = pg.evaluate(top)
+    if pg.evaluate(STATE)["n"] != 1:
+        wrong("the first swipe drew no card")
+    if pg.locator(".sound-nudge").count() and pg.locator(".sound-nudge").first.is_visible():
+        wrong("the line about the sound came in with the first swipe")
+    tap(pg, "a face", ".pd-one")
+    if pg.evaluate(top) != first:
+        wrong("the card jumps with the first tap")
+    all_over(pg, "a card")
+    tap(pg, "喝", ".pd-main", wait=1600)
+    all_over(pg, "somebody has drunk")
+    tap(pg, "the way back", ".pd-undo")
+    tap(pg, "喝 again", ".pd-main", wait=1300)
+    tap(pg, "下一张", ".pd-main")
+    tap(pg, "数到三", ".pd-aside button", wait=4300)
+    pg.evaluate("localStorage.removeItem('changle.game.prompts')")
+    pg.reload()
+    pg.wait_for_selector(".pd-ways")
+    pg.wait_for_timeout(900)
+    all_over(pg, "the cover")
+    tap(pg, "谁干的", ".pd-ways button", 2)
+    tap(pg, "开始", ".pd-main")
+    for i in range(4):
+        tap(pg, "我是", ".pd-main")
+        if not i:
+            all_over(pg, "in their hands")
+            tap(pg, "没干过", ".game-actions .btn")
+        tap(pg, "就交这件", ".wd-give", wait=1100)
+        if i == 1:
+            tap(pg, "撤回", ".wd-write", wait=1000)
+            tap(pg, "就交这件 again", ".wd-give", wait=1100)
+    tap(pg, "念第一件", ".pd-main", wait=1100)
+    all_over(pg, "guessing")
+    tap(pg, "a face", ".pd-one")
+    tap(pg, "揭晓", ".pd-main", wait=3000)
+    tap(pg, "下一件", ".pd-main")
+    if pg.evaluate(WHO)["phase"] != "guess" or pg._errs:
+        wrong("one phone ends up at", pg.evaluate(WHO), pg._errs[:3])
+    pg.context.close()
+    print(f"one iPhone: {bad} wrong", flush=True)
+    host, guests, code = P.seat_table(browser, NAMES[:3])
+    everyone = [host] + guests
+    P.start_game(host, everyone, "prompts")
+    for g in everyone:
+        become(g)
+        g.reload()
+        g.wait_for_selector(".pdn-foot")
+    host.wait_for_timeout(1000)
+    all_over(host, "the host's cover")
+    tap(host, "抽一张", ".pdn-foot .btn", wait=1300)
+    for g in everyone:
+        all_over(g, "answering")
+        tap(g, "做过", ".pdn-answer")
+    host.wait_for_timeout(3000)
+    P.clear_stamps(everyone, wait=False)
+    tap(host, "换", ".pdn-top .game-setup")
+    host.locator(".set-way").nth(2).tap()
+    host.wait_for_timeout(600)
+    host.locator("dialog[open]").get_by_role("button", name="好了", exact=True).tap()
+    until(lambda: view(host).get("hunt"))
+    host.wait_for_timeout(900)
+    all_over(host, "handing in")
+    tap(host, "就交这件", ".nw-give", wait=1200)
+    tap(host, "撤回", ".wd-write", wait=1200)
+    for g in everyone:
+        tap(g, "就交这件", ".nw-give", wait=1200)
+    tap(host, "念第一件", ".pdn-foot .btn-lg", host.locator(".pdn-foot .btn-lg").count() - 1, wait=1400)
+    for g in everyone:
+        all_over(g, "guessing")
+        tap(g, "a face", ".pd-one")
+    print(f"three iPhones at table {code}: {bad} wrong")
+
+
 def flick(browser):
     count = "() => Number((document.querySelector('header').innerText.match(/第 (\\d+) 张/) || [0, 0])[1])"
     for busy in (240, 80, 0):
@@ -667,6 +943,6 @@ def flick(browser):
 with sync_playwright() as p:
     chrome = os.environ.get("CHROME")
     b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
-    {"play": play, "table": table, "fit": fit, "flick": flick, "who": who, "hunt": hunt}[WHAT](b)
+    {"play": play, "table": table, "fit": fit, "flick": flick, "who": who, "hunt": hunt, "side": side, "iphone": iphone}[WHAT](b)
     b.close()
 sys.exit(1 if bad else 0)

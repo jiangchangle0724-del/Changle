@@ -352,6 +352,60 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
+  // (its own table and dishes: scripts/art/orderup_how.py)
+  orderup: [
+    pages(
+      "orderup-key",
+      f("传菜员看得到哪道是自己队的", "Only the caller sees whose dish is whose.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "card", label: "?" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "orderup-call",
+      f("他只说一个词，加一个数字", "They say one word and one number.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "orderup-lift",
+      f("队友掀盖子，先上齐的赢，别碰魔鬼椒", "First team served wins. Mind the devil.", {
+        left: { prop: "hand" },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "card", label: "!" },
+      }),
+    ),
+  ],
+  // (its own bowls: scripts/art/spill_how.py)
+  spill: [
+    pages(
+      "spill-hold",
+      f("手机平放在掌心，就是一碗汤", "Lay your phone flat. It's a bowl of soup.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-gears",
+      f("小火别动，大火快走，去碰别人的手", "Simmer: hold still. Boil: go for their hands.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-last",
+      f("洒了就出局，最后一碗赢", "Spill and you're out. Last full bowl wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   straightface: [
     real(
       "serious-books",

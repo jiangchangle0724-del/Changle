@@ -20,3 +20,6 @@ export function spaced(name: string, before = "", after = ""): string {
   const gap = (mine = "", theirs: string) => (LATIN.test(mine) && HAN.test(theirs) ? " " : "");
   return `${gap(letters[0], before)}${name}${gap(letters[letters.length - 1], after)}`;
 }
+
+/** The same words at the head of a line: "every Saturday", "Every Saturday". */
+export const capital = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
