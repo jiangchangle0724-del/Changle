@@ -55,9 +55,10 @@ import { CATEGORIES, isCategory } from "../src/split/categories";
 import { byKind, categoryOf, guessed } from "../src/split/kinds";
 import { bare as bareText, matches, sumOf } from "../src/split/search";
 import { fitWithin, megabytes, PHOTO_EDGE, QUOTA, receiptsLeft, TROUBLE_WORD, troubleOf, type PhotoTrouble } from "../src/split/photos";
-import { asDone, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot } from "../src/split/shape";
+import { emailFor } from "../src/split/mailbook";
+import { asDone, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot, asBook, asThanking, asThanks } from "../src/split/shape";
 import { holders, linesOf, progressOf, withPortion } from "../src/split/items";
-import { contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, markReminded, remindedAt, reminderText, smsHref } from "../src/split/remind";
+import { addressOf, contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, markReminded, remindedAt, reminderText, signedBy, smsHref, thanksOf, tidyEmail } from "../src/split/remind";
 import { newId, newKey, parseSaved } from "../src/split/store";
 import { hold, shown, type Held } from "../src/split/sync";
 import { listed } from "../src/split/syncing";
@@ -821,7 +822,7 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
   const broken = words.filter((k) => W[k].zh.includes("\n") || W[k].en.includes("\n"));
   const lopsided = broken.filter((k) => W[k].zh.split("\n").length !== W[k].en.split("\n").length);
   ok(broken.length > 0 && !lopsided.length, `a line broken in two is broken in both languages${lopsided.length ? ` (not ${lopsided.join(", ")})` : ""}`);
-  const dropped = broken.filter((k) => !new RegExp(`<Sentences text=\\{say\\(lang, "${k}"\\)|\\bbody=\\{say\\(lang, "${k}"\\)\\}`).test(all));
+  const dropped = broken.filter((k) => !new RegExp(`<Sentences text=\\{say\\(lang, "${k}"[,)]|\\bbody=\\{say\\(lang, "${k}"\\)\\}`).test(all));
   ok(!dropped.length, `and is shown by something that keeps the break: Sentences, or the empty state's words${dropped.length ? ` (not ${dropped.join(", ")})` : ""}`);
 }
 
@@ -1929,6 +1930,36 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   kept.set("lazysusan.split.contacts.v1", "not json");
   eq(contactOf("Koto", store), { phone: "", email: "" }, "kept words that aren't JSON: as if none");
   eq(contactOf("Koto", null), { phone: "", email: "" }, "and a browser that keeps nothing: none");
+}
+
+// ---------- 29b. 大家的邮箱: whose is whose, and what a mail to whoever paid says ----------
+{
+  const at = (ledger: string, member: string, name: string, email: string) => ({ ledger, member, name, email });
+  const book = [at("trip", "a2", "Amy", "amy.two@example.com"), at("dinner", "a1", "amy", "amy@example.com"), at("dinner", "k", "Mia", "mia@example.com"), at("trip", "o", "Leo", "")];
+  eq(
+    [addressOf(book, "dinner", "a1", "Amy"), addressOf(book, "trip", "a2", "Amy"), addressOf(book, "dinner", "k", "米娅")],
+    [{ email: "amy@example.com", borrowed: false }, { email: "amy.two@example.com", borrowed: false }, { email: "mia@example.com", borrowed: false }],
+    "written down for someone of a ledger: theirs, whatever they are called there now; two Amys keep their own",
+  );
+  eq([addressOf(book, "new", "x", " AMY "), addressOf(book, "new", "y", "mia")], [{ email: "amy.two@example.com", borrowed: true }, { email: "mia@example.com", borrowed: true }], "the next ledger: by the name, the last one written down, and it says it is borrowed");
+  eq([addressOf([at("dinner", "o", "Leo", "leo@example.com"), ...book], "trip", "o", "Leo"), addressOf(book, "new", "z", "小林"), addressOf([], "dinner", "a1", "Amy")], [null, null, null], "someone said to have none doesn't borrow one; nobody of that name: none");
+  eq(
+    [tidyEmail(" Mia@Gmail.com "), tidyEmail("Mia Li <mia.li@gmail.com>"), tidyEmail("mia＠gmail。com"), tidyEmail("我的是mia@gmail.com。谢谢"), tidyEmail("mia @ gmail.com"), tidyEmail("mia@"), tidyEmail("  ")],
+    ["mia@gmail.com", "mia.li@gmail.com", "mia@gmail.com", "mia@gmail.com", "mia@gmail.com", "mia@", ""],
+    "as typed or pasted: taken out of what is round it, a Chinese keyboard's ＠ and 。 put right; what isn't one stays to be looked at",
+  );
+  const paid = { who: "Mia", from: "Steve", ledger: "圣诞大餐", amount: "$18.00", square: true };
+  eq(thanksOf(paid, "zh"), { subject: "圣诞大餐：收到了，谢谢！", text: "Hi Mia，圣诞大餐的 $18.00 收到了，谢谢！\n这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" }, "收到了，谢谢: how much for which ledger, that they are done, and who it is from");
+  eq(thanksOf({ ...paid, square: false }, "en").text.split("\n"), ["Hi Mia, your $18.00 for 圣诞大餐 is here. Thank you!", "", "Steve sent you this through All Square on changle.ca. Reply to this email to reach Steve."], "in English, from someone with more to pay: not told they are done");
+  eq([signedBy("Steve", "Steve J"), signedBy("我", "Steve"), signedBy(" Me ", "Steve"), signedBy("我", " ")], ["Steve", "Steve", "Steve", "我"], "signed by the name in the ledger; someone who is only 我 there, by the account's");
+  // what a field starts with, and where from
+  const ledger = { ...startLedger("new", "跨年", "CAD", [{ id: "s", name: "Steve" }, { id: "a", name: "Amy" }, { id: "p", name: "Pat" }, { id: "n", name: "Nia" }]) };
+  const withPay = { ...ledger, members: ledger.members.map((m) => (m.id === "p" ? { ...m, pay: "e-Transfer: Pat@Example.com" } : m.id === "n" ? { ...m, pay: "604 555 0123" } : m)) };
+  const now = { people: book, on: true, is: "kept" as const };
+  eq(withPay.members.slice(1).map((m) => emailFor(withPay, m, now)), [{ email: "amy.two@example.com", from: "name" }, { email: "pat@example.com", from: "pay" }, { email: "", from: null }], "a field begins with the one by that name; or, only offered, the email in their 收款方式; a phone number there is none");
+  // and nothing the server says is taken for more than it is
+  eq([asBook({ people: [book[1], { ...book[1], email: "nope" }, { name: "x" }, null], on: false }), asBook({ people: [] }), asBook("x")], [{ people: [book[1]], on: false }, null, null], "the account's emails, as the server lists them: what isn't one is left out");
+  eq([asThanking({ state: "waiting", in: 120_000 }, 1_000), asThanking({ state: "gone", in: 5 }), asThanking({ state: "sent" }), asThanks({ thanks: { t1: { state: "later", in: 9 }, t2: { state: "?" } } }, 1), asThanks({})], [{ state: "waiting", due: 121_000 }, null, null, { t1: { state: "later", due: 10 } }, null], "and how a thank-you stands, and when it goes by this phone's own clock");
 }
 
 // ---------- 30. 一句话记账 on the screens: a sentence put into 记一笔, and the pills that say so ----------
