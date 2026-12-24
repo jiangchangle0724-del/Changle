@@ -6,8 +6,8 @@
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { crewOf, setDay, turnOf } from "../engine";
-import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
+import { crewOf, putOff, putSpot, putWho, setDay, turnOf } from "../engine";
+import type { Answers, EventState, Here, Person, SlotKey, Spot, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
 import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, seenBill, storedKey } from "./api";
@@ -292,8 +292,11 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const [edits, setEdits] = useState<Partial<EventState> | null>(null);
   /** the start times asked about that suit me (几点开始) */
   const [said, setSaid] = useState<number[] | null>(null);
+  /** which of those that are every week I come to, by how many weeks after the first (哪次来不了，点一下) */
+  const [weeks, setWeeks] = useState<Record<number, boolean> | null>(null);
   const heard = snap?.state;
-  const state = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
+  const told = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
+  const state = told && weeks && snap?.me ? { ...told, once: Object.entries(weeks).reduce((once, [n, comes]) => putWho(once, Number(n), snap.me!, comes), told.once) } : told;
   const me = snap?.me ? state?.people.find((p) => p.id === snap.me) : undefined;
   const proxyRow = proxy ? state?.people.find((p) => p.id === proxy.id) : undefined;
   const editing = proxy ? proxyRow : me;
@@ -332,12 +335,16 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
       (done) => (take(done.state), done),
       () => (say("failed"), null),
     );
-  /** What a change makes of the gathering, shown before the server has said so: an edit, and the switch on a call's ticket (每周都这个时间). */
+  /** What a change makes of the gathering, shown before the server has said so: an edit, the switch on its ticket (每周都这个时间), and what becomes of one of those that are every week. */
   const shows = (action: HostAction): Partial<EventState> | null => {
-    if (action.do === "weekly") return state ? { weekly: action.on === true, weeks: action.on === true ? 0 : turnOf(state, Date.now())?.n } : null;
+    if (!state) return null;
+    if (action.do === "weekly") return { weekly: action.on === true, weeks: action.on === true ? 0 : turnOf(state, Date.now())?.n };
+    if (action.do === "off") return { once: putOff(state.once, action.n as number, action.off === true) };
+    if (action.do === "who") return { once: putWho(state.once, action.n as number, action.id, action.comes === true) };
     if (action.do !== "edit") return null;
-    const { do: _edit, ...fields } = action;
-    return fields as Partial<EventState>;
+    const { do: _edit, only, spot, ...fields } = action;
+    const place = spot === undefined ? {} : state.weekly ? putSpot(state, turnOf(state, Date.now())!.n, spot as Spot | null, only === true) : { spot: spot as Spot | null };
+    return { ...(fields as Partial<EventState>), ...place };
   };
   /** The host's edits go one after another (or four seconds on, if one is stuck): two on their way at once could arrive the wrong way round. */
   const line = useRef({ waiting: 0, last: Promise.resolve() as Promise<unknown> });
@@ -372,6 +379,32 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     }
     v.busy = false;
     setSaid((v.want = null));
+  };
+
+  /** I come to that one, or I don't: at once here, and then one after another to the server, the newest word about each. True once it has them all. */
+  const comes = useRef({ want: {} as Record<number, boolean>, busy: null as Promise<boolean> | null });
+  const come = (n: number, yes: boolean): Promise<boolean> => {
+    const c = comes.current;
+    c.want = { ...c.want, [n]: yes };
+    setWeeks((before) => ({ ...before, [n]: yes }));
+    return (c.busy ??= (async () => {
+      let ok = true;
+      try {
+        for (let next = Object.entries(c.want)[0]; next; next = Object.entries(c.want)[0]) {
+          const [key, yes] = next;
+          take((await api.come(code, { n: Number(key), comes: yes })).state);
+          // (tapped again meanwhile: that goes next)
+          if (c.want[Number(key)] === yes) delete c.want[Number(key)];
+        }
+      } catch {
+        ok = false;
+        c.want = {};
+        say("failed");
+      }
+      c.busy = null;
+      setWeeks(null);
+      return ok;
+    })());
   };
 
   /** Fill in for someone (代填): `id`, a row filled in for someone before; or a new one of `name`. False when it couldn't start. */
@@ -431,6 +464,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     nameMe,
     act,
     vote,
+    come,
     fillFor,
     doneFilling,
     saveAll,

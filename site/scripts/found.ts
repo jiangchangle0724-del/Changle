@@ -242,6 +242,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["安全吗？", "横杆低到 56° 以后，后面要站个人护着；一个人练，就在床或者沙发前面。腰背不舒服的别硬仰。"],
         ["老人、小孩、腰硬的能一起玩吗？", "能。开局前点一下他的小人，他的横杆就一直比别人高两格，每一杆少仰一截，能多玩几轮。"],
         ["有真的杆子怎么玩？", "两个人拉一根杆子或者绳子，手机放音乐、记分，裁判点谁过了。"],
+        ["太简单，想更难？", "选「走过去」：先仰到横杆，再仰着往前走四步，手机贴在胸口数着，半路起来就碰杆。前面空出两米，后面站个人护着。"],
       ],
     },
     en: {
@@ -252,6 +253,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Is it safe?", "From the 56° bar on, have someone stand behind whoever leans. On your own, practise in front of a bed or a sofa. If your back complains, don't push it."],
         ["Can kids, grandparents and stiff backs join in?", "Yes. Tap their figure before the game and their bar stays two notches higher than everyone else's, so every bar asks less of them."],
         ["We have a real pole. Can we use it?", "Yes. Two people hold a pole or a rope, the phone plays the music and keeps score, and the judge taps who made it."],
+        ["Too easy?", "Pick Walk under: lean back to the bar, then take four steps bent over backwards while the phone on your chest counts them. Come up on the way and you hit the bar. Clear two metres in front, with someone behind you."],
       ],
     },
     like: ["freeze", "dance", "wheel"],

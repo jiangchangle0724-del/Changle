@@ -14,6 +14,7 @@ import { nightArt } from './party-art';
 import { openSheet, type Sheet } from './sheet';
 import { shot } from './shots';
 import { starsRow } from './home';
+import { dailyLead } from './today';
 
 const MODE_ICON: Record<GameMode, IconName> = { climb: 'climb', team: 'users', race: 'run', last: 'hand', gold: 'coins', rain: 'gift' };
 
@@ -116,7 +117,7 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
         // 派对夜（12-23）：两个人以上才有得比
         m.party && m.side === 'multi' ? today('crown', 'night', 'mapParty', tr('一晚五局 · 颁冠军', 'Five rounds, one crown'), tr('派对夜', 'Party Night'), 'party', 'table', m.party.on, { do: 'party', on: true }) : null,
         m.fest ? today('party', 'fest', 'festBtn', tr('这几天才有', 'Holiday special'), pickLang(m.fest.name), `fest-${m.fest.id}`, m.fest.id, m.fest.on, { do: 'fest' }) : null,
-        m.daily ? today('calendar', 'daily', 'mapDaily', tr('每日一关 · 有排行', 'Daily · with a board'), pickLang(m.daily.name), m.daily.id, m.daily.world, m.daily.on, { do: 'daily' }) : null,
+        m.daily ? today('calendar', 'daily', 'mapDaily', m.side === 'solo' ? dailyLead(m.daily.lead) : tr('每日一关 · 有排行', 'Daily · with a board'), pickLang(m.daily.name), m.daily.id, m.daily.world, m.daily.on, { do: 'daily' }) : null,
         m.custom ? today('hammer', 'custom', 'customBtn', tr('自制关', 'Custom level'), pickLang(m.custom.name), 'custom', 'table', m.custom.on, { do: 'custom' }) : null,
       ].filter((x): x is HTMLElement => !!x);
       return [

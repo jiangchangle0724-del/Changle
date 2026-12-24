@@ -2,6 +2,8 @@
  * The online table (src/online/table): who sits where, tonight's titles, names in a sentence, the way
  * back to a table. Run with `npx tsx tests/table.test.ts`
  */
+import { goesOn } from "../src/online/goesOn";
+import { roomLeft } from "../src/online/roomLeft";
 import { lastRoom, saveLastRoom } from "../src/online/phone";
 import { amid, first } from "../src/online/names";
 import { places, seating, STOOL_UNTIL, toward } from "../src/online/table/layout";
@@ -119,6 +121,17 @@ ok(wardrobe().length === HATS.length, "every hat can be worn on any day");
   ok(lastRoom(undefined, true) === "", "不回去了 forgets it");
   store.set("lazysusan.lastRoom", "KQ7B");
   ok(lastRoom() === "", "one saved before it had a time isn't offered");
+
+  // which tables there is something to come back to
+  const at = { exists: true, seated: 3, online: 0, host: "Steve", game: null, full: false, screens: 0 };
+  ok(goesOn({ ...at, online: 2 }) && goesOn({ ...at, screens: 1 }), "somebody is there, or the big screen is");
+  ok(!goesOn(at) && !goesOn({ ...at, game: "undercover" }), "everybody gone home: not offered");
+  ok(goesOn({ ...at, game: "hide", out: 40 * 60_000 }), "all of them in 藏在人群里, which has a page of its own: offered, though nobody's line to the table is open");
+  const left = (from: string) => roomLeft(from, "https://changle.ca");
+  ok(left("https://changle.ca/hide/r/4072")?.href === "/hide/r/4072" && left("https://changle.ca/trip/r/6501?table=KQ7B")?.href === "/trip/r/6501?table=KQ7B", "straight out of 藏在人群里 or 到此一游: back into the same room");
+  ok(left("https://changle.ca/party/join?code=CUHY")?.ask === "/party/api/rooms/CUHY" && left("https://changle.ca/hang-on/pad/?code=D2GN&auto=1")?.game === "hangon", "一起跳 and 抓紧了 have the code after the ?");
+  ok(["", "https://changle.ca/", "https://changle.ca/hide/practice", "https://changle.ca/trip/demo", "https://changle.ca/party/join", "https://changle.ca/hang-on/pad/?code=<b>", "https://elsewhere.example/hide/r/4072"].every((x) => !left(x)), "not from anywhere else, nor from another site");
+  ok(!goesOn({ ...at, game: "hide", out: 4 * 3600_000 }) && !goesOn({ ...at, seated: 0, game: "hide", out: 1000 }), "but not one left like that hours ago, nor an empty one");
 }
 
 if (failed) {

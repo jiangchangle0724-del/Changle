@@ -1,5 +1,5 @@
 import { Check, Play, Smartphone, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
@@ -7,27 +7,27 @@ import { personHue } from "../../lib/people";
 import { holdBackground } from "../../lib/music";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
-import { BLIND_TARGETS, angleFor, atFloor, barFor, barTo, barWindowMs, blindError, classicBar, easedAngle, kindFor, limboAngle } from "../../shared/engine/games/limbo";
+import { BLIND_TARGETS, angleFor, atFloor, barFor, barTo, barWindowMs, blindError, classicBar, easedAngle, kindFor, limboAngle, shortOf } from "../../shared/engine/games/limbo";
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import { brief, type Word } from "./Backdrop";
-import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
+import { CueSign, EdgeRing, readBlind, readFollow, readPose, readWalk, useChest, type Reading } from "./Cue";
 import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, easeRules, modeName, modeRules, spotLine } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
 import { EaseCard, EaseMark, EaseOffer, EasePicks } from "./EaseSwitch";
 import { EASE_MARK, easeSeen, easedHere, easeWord, hasEase, keepEase, namesOf } from "./ease";
 import { SHOW, hourOf } from "./hours";
-import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
+import { WALK_CHEER, cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import type { Reel } from "./film/film";
 import { useKeepsake } from "./Keepsake";
 import { ModeLine } from "./Modes";
 import { usePortrait } from "./portrait";
 import type { Poster } from "./poster";
 import { highlights, inOrder, makeTape, takeLight, takeWord, useReplay } from "./replay";
-import { barDrops, barRises, crowdFor, riser, useLimboMusic, whoops } from "./music";
-import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
+import { barDrops, barRises, clank, crowdFor, footstep, riser, useLimboMusic, whoops } from "./music";
+import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding, useWalk } from "./parts";
 import { keepStyle, lookOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
 import { festiveNow } from "./season";
@@ -36,13 +36,15 @@ import { bestHere, keepBest, leaned, missedBy, outAt, outEarly, standings, under
 import type { LimboPick } from "./guide";
 import "../../styles/party.css";
 
+const StepsLab = lazy(() => import("./StepsLab"));
+
 type Mode = LimboPick;
-type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number; /** the phone began it by itself, on a chest: off it again, and it's given up */ auto?: boolean } | { k: "try"; i: number; ends: number; t0: number } | { k: "verdict"; i: number; ok: boolean; fell?: boolean } | { k: "bar" } | { k: "end"; winner: string | null };
+type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number; /** the phone began it by itself, on a chest: off it again, and it's given up */ auto?: boolean } | { k: "try"; i: number; ends: number; t0: number } | { k: "verdict"; i: number; ok: boolean; fell?: boolean; /** walking under it, they came up into it */ hit?: boolean } | { k: "bar" } | { k: "end"; winner: string | null };
 type Pending = { k: "blind" | "level"; stay: string[] } | { k: "retry" } | { k: "end"; winner: string | null };
-type Kept = { mode: Mode; level: number; /** the notches gone down without a bar of their own (`nextLevel`) */ skips?: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; gap?: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null; scores?: Scores; /** whose bar is two notches higher this game */ ease?: string[] };
+type Kept = { mode: Mode; level: number; /** the notches gone down without a bar of their own (`nextLevel`) */ skips?: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; gap?: Record<string, number>; /** walking under: how many steps each got */ steps?: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null; scores?: Scores; /** whose bar is two notches higher this game */ ease?: string[] };
 
 /** The picker's order: the phone-measured ways first, then blind lean, then a real bar. */
-const MODES: Mode[] = ["classic", "steady", "moving", "tilt", "party", "blind", "bar"];
+const MODES: Mode[] = ["classic", "steady", "moving", "tilt", "walk", "party", "blind", "bar"];
 const pick = (n: number) => Math.floor(Math.random() * n);
 /**
  * Hands free, how long everyone gets to see how a turn went before it's the next one's. It is still on
@@ -65,6 +67,14 @@ const FINALE_MS = 3600;
  * moves on to the next one, and what it shows is for the friends looking on.
  */
 export function Limbo({ onBack }: { onBack: () => void }) {
+  // (…/play?c=steps: a page that records somebody's steps, for tuning the counter)
+  const [lab] = useState(() => new URLSearchParams(location.search).get("c") === "steps");
+  if (lab)
+    return (
+      <Suspense fallback={null}>
+        <StepsLab onBack={onBack} />
+      </Suspense>
+    );
   return (
     <Resume<Kept> game="limbo" version={1}>
       {(saved) => <LimboGame onBack={onBack} saved={saved} />}
@@ -93,6 +103,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [took, setTook] = useState<Record<string, number>>({});
   /** Moving bar: each person's average distance from it, in degrees. */
   const [gap, setGap] = useState<Record<string, number>>(saved?.gap ?? {});
+  /** Walk under: how many steps each person got under the current bar. */
+  const [steps, setSteps] = useState<Record<string, number>>(saved?.steps ?? {});
   /** how far each person leaned at the current bar (the tiebreak when nobody gets under it) */
   const [best, setBest] = useState<Record<string, number>>(saved?.best ?? {});
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
@@ -136,11 +148,12 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const realBar = mode === "bar";
   const kind: LimboKind = blind || realBar ? "classic" : bar.kind;
   const moving = kind === "moving";
+  const walking = kind === "walk";
   const sensors = useSensorStatus();
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // No sensor reading or countdown survives: the same person gets ready for the same bar.
-  useKeepProgress<Kept>({ mode, level, skips, bar, alive, passed, failed, fell, best, gap, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending, scores, ease }, phase.k !== "setup" && phase.k !== "end");
+  useKeepProgress<Kept>({ mode, level, skips, bar, alive, passed, failed, fell, best, gap, steps, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending, scores, ease }, phase.k !== "setup" && phase.k !== "end");
   // phone mode: whose turn is it at this bar
   const cur = phase.k === "ready" || phase.k === "count" || phase.k === "try" || phase.k === "verdict" ? people.find((p) => p.id === alive[phase.i]) ?? null : null;
   const solo = people.length === 1;
@@ -276,9 +289,25 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     },
     stood.standing,
   );
-  // the attempt clock reads this when time runs out, long after it captured `verdict`
+  const walk = useWalk(trying && walking, angle, onPass, {
+    ...body,
+    need: bar.steps,
+    onStep: (n) => {
+      if (phase.k !== "try") return;
+      // (heard, not felt: a buzz would be the phone feeling itself)
+      footstep(n);
+      setSteps((s) => ({ ...s, [alive[phase.i]]: n }));
+    },
+    // up into the bar half way under it: out
+    onHit: (deg) => {
+      if (phase.k === "try") verdict(phase.i, false, deg, false, true);
+    },
+  });
+  // the attempt clock reads these when time runs out, long after it captured `verdict`
+  const stepped = useRef(0);
+  stepped.current = walk.n;
   const leanBest = useRef(0);
-  leanBest.current = kind === "classic" ? lean.best : moving ? follow.best : pose.best;
+  leanBest.current = kind === "classic" ? lean.best : moving ? follow.best : walking ? walk.best : pose.best;
   // the phone is on their chest: it says what the gauge shows
   useCoach(
     trying,
@@ -288,7 +317,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         ? coaching("classic", { lean: lean.lean, target: angle, hold: lean.hold, over: lean.over, danger: lean.danger })
         : moving
           ? coaching("moving", { lean: follow.lean, target: follow.at, lost: follow.lost })
-          : coaching(kind, { lean: pose.lean, target: angle, hold: pose.hold, side: pose.side, want: kind === "tilt" ? bar.side : 0, wobbleAt: pose.wobbleAt, over: pose.over, sideOver: pose.sideOver, danger: pose.danger }),
+          : walking
+            ? coaching("walk", { lean: walk.lean, target: angle, over: walk.over, danger: walk.danger, left: walk.need - walk.n, stepAt: walk.stepAt, low: walk.low })
+            : coaching(kind, { lean: pose.lean, target: angle, hold: pose.hold, side: pose.side, want: kind === "tilt" ? bar.side : 0, wobbleAt: pose.wobbleAt, over: pose.over, sideOver: pose.sideOver, danger: pose.danger }),
     grid,
     zh ? "zh" : "en",
   );
@@ -318,8 +349,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPhase({ k: "verdict", i, ok: off <= 3 });
   };
 
-  /** How this turn went: under the bar or not; with `over`, not under because they leaned much too far and went over backwards. */
-  const verdict = (i: number, ok: boolean, deg?: number, over = false) => {
+  /** How this turn went: under the bar or not; with `over`, not under because they leaned much too far and went over backwards; with `hit`, because they came up into it half way. */
+  const verdict = (i: number, ok: boolean, deg?: number, over = false, hit = false) => {
     const id = alive[i];
     if (!id) return;
     if (ok) {
@@ -331,7 +362,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       crowdFor(level);
       haptic([12, 30, 12]);
       // the announcer, after the chime (a real bar is the table's call: it says nothing)
-      if (!realBar) window.setTimeout(() => cheerFor(angle, lang), 320);
+      if (!realBar) window.setTimeout(() => cheerFor(walking ? angle + WALK_CHEER : angle, lang), 320);
     } else {
       setFailed((f) => [...f, id]);
       if (over) setFell((f) => [...f, id]);
@@ -339,13 +370,16 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setBest((b) => ({ ...b, [id]: over ? 0 : (deg ?? Math.round(leanBest.current)) }));
       setScores((sc) => leaned(sc, id, deg ?? Math.round(leanBest.current)));
       // (over backwards: down they go, the splash is the stage's as they land, and then "oh no")
+      // (half way under it they go down as well, whether they hit it or the time was up)
+      const down = over || (walking && stepped.current > 0);
       if (over) whoops();
+      else if (down) clank();
       else sfx.sadTrombone(0.7);
-      haptic(over ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
-      if (!realBar) window.setTimeout(() => (over ? groanForFall(lang) : groanFor(lang)), over ? 1150 : 700);
+      haptic(over ? [20, 600, 140, 50, 60, 40, 60] : down ? [90, 320, 120, 50, 60] : [60, 40, 60]);
+      if (!realBar) window.setTimeout(() => (down ? groanForFall(lang) : groanFor(lang)), down ? 1150 : 700);
     }
     if (!realBar) tape.current.done(id, { angle, kind, side: kind === "tilt" ? bar.side : 0, how: ok ? "pass" : over ? "fall" : "fail" }, performance.now());
-    setPhase({ k: "verdict", i, ok, fell: over });
+    setPhase({ k: "verdict", i, ok, fell: over, hit });
   };
 
   // hands free, nobody has to press for the next turn: long enough to see the cheer, for the one who leaned too, and on
@@ -438,10 +472,10 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       losers = loosest;
     }
     // nobody made it under: whoever came closest to their own bar wins and everyone else drinks (the
-    // same bar for everybody: the deepest lean); with no leans measured (a real bar, or no motion
-    // sensor) they all drink and try this bar again
+    // same bar for everybody: the deepest lean; walking, whoever got furthest under it); with no leans
+    // measured (a real bar, or no motion sensor) they all drink and try this bar again
     const tried = stay.length === 0 ? alive.filter((id) => (best[id] ?? 0) > 0) : [];
-    const short = (id: string) => own(id) - best[id];
+    const short = (id: string) => shortOf(bar, own(id), best[id], steps[id]);
     const closest = tried.length ? tried.reduce((a, b) => (short(b) < short(a) ? b : a)) : null;
     const again = stay.length === 0 && !closest && !solo;
     const drinkers = closest ? alive.filter((id) => id !== closest) : again ? alive : losers;
@@ -472,6 +506,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           : `The bar's on the floor and everyone got under: ${name[slowest]} was slowest (${(took[slowest] / 1000).toFixed(1)}s) and is out`
         : again
           ? zh ? `${which ?? barNo}${which ? " " : "，"}谁都没过，再来一次` : `Nobody made ${which ?? barNo.toLowerCase()}. Try it again`
+          : walking && drinkers.every((id) => (steps[id] ?? 0) > 0 && !fell.includes(id))
+            ? zh ? `${which ?? barNo}${which ? " " : "，"}走到一半，碰杆了` : `Half way under ${which ? `the ${which} bar` : barNo.toLowerCase()}, and hit it`
           : drinkers.every((id) => fell.includes(id))
             ? zh ? `${which ?? barNo}${which ? " " : "，"}仰过头，摔了` : `Leaned too far at ${which ? `the ${which} bar` : barNo.toLowerCase()} and fell`
             : zh ? `${which ?? barNo}${which ? " " : ""}没过去` : `Missed ${which ? `the ${which} bar` : barNo.toLowerCase()}`;
@@ -487,6 +523,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setBest({});
     setTook({});
     setGap({});
+    setSteps({});
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
@@ -498,6 +535,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setBest({});
     setTook({});
     setGap({});
+    setSteps({});
     const down = level + notches;
     setLevel(down);
     setSkips((n) => n + notches - 1);
@@ -545,6 +583,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setBest({});
     setTook({});
     setGap({});
+    setSteps({});
     setLevel(0);
     setSkips(0);
     setScores({});
@@ -583,8 +622,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，大家全过了就一次降两格；没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
-          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round, two notches at once when everyone makes it. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady and tilt through): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
+          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，大家全过了就一次降两格；没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住、歪着过和走过去到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
+          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round, two notches at once when everyone makes it. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady, tilt through and walk under): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
       </p>
       <p>
         {zh
@@ -611,8 +650,10 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           ? readFollow(follow, zh)
           : kind === "classic"
             ? readPose("classic", angle, lean, {}, zh)
-            : readPose(kind, angle, pose, { want: kind === "tilt" ? bar.side : 0, holdMs: bar.hold }, zh);
-  const liveLean = kind === "classic" ? lean.lean : moving ? follow.lean : pose.lean;
+            : kind === "walk"
+              ? readWalk(angle, walk, zh)
+              : readPose(kind, angle, pose, { want: kind === "tilt" ? bar.side : 0, holdMs: bar.hold }, zh);
+  const liveLean = kind === "classic" ? lean.lean : moving ? follow.lean : walking ? walk.lean : pose.lean;
   // (every lean is kept for the replays at the end; a blind one stays blind till it's over, and has none)
   const tape = useRef(makeTape());
   useEffect(() => {
@@ -671,9 +712,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       pose: phase.k === "ready" ? (intro ? "idle" : "demo") : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell ? "fall" : blind ? "idle" : "fail") : "idle",
       lean: trying ? liveLean : undefined,
       side: trying && kind === "tilt" ? pose.side : undefined,
+      // (and before it's their turn, showing how it goes, they take the steps on the spot)
+      go: !walking ? undefined : trying ? walk.hold : phase.k === "ready" ? 0 : undefined,
     };
   });
-  const shot: ShotName = again ? (again.stage === "lean" ? "lean" : again.clip.how) : hanging ? "photo" : phase.k === "end" ? "top" : phase.k === "bar" ? "table" : phase.k === "ready" ? (intro ? "bar" : "ready") : phase.k === "count" ? "count" : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell ? "fall" : blind ? "ready" : "fail") : "ready";
+  const shot: ShotName = again ? (again.stage === "lean" ? "lean" : again.clip.how) : hanging ? "photo" : phase.k === "end" ? "top" : phase.k === "bar" ? "table" : phase.k === "ready" ? (intro ? "bar" : "ready") : phase.k === "count" ? "count" : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell || phase.hit ? "fall" : blind ? "ready" : "fail") : "ready";
 
   // ---- the one giant word
   const tag = blind || realBar ? "" : barTag(bar, zh, mode === "party");
@@ -689,6 +732,22 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       case "count":
         return { text: String(phase.n), id: `count${phase.n}`, enter: "slam", className: "lb-count tabular" };
       case "try":
+        // (walking under, everybody counts the steps with them)
+        if (walking && walk.n)
+          return {
+            text: String(walk.n),
+            id: `step${walk.n}`,
+            fit: "88",
+            tone: "night",
+            enter: "slam",
+            className: "lb-steps tabular",
+            over: (
+              <>
+                {zh ? `横杆 ${angle}°，现在 ${Math.round(liveLean)}°` : `Bar ${angle}°, now ${Math.round(liveLean)}°`}
+                <b className="lb-time tabular">{zh ? `${left} 秒` : `${left}s`}</b>
+              </>
+            ),
+          };
         return {
           text: blind ? `${angle}°` : `${Math.round(liveLean)}°`,
           id: "lean",
@@ -707,7 +766,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         const how = blind ? (phase.ok ? "pass" : "fail") : phase.ok ? "pass" : "fail";
         const lock = blind ? locks[alive[phase.i]] : undefined;
         return {
-          text: blind ? (lock === undefined ? (zh ? "没锁定" : "No lock") : `${lock}°`) : moving ? (phase.ok ? (zh ? "跟住了" : "Kept up") : zh ? "跟丢了" : "Lost it") : phase.ok ? (zh ? "过了" : "Under!") : phase.fell ? (zh ? "摔了" : "Splash!") : zh ? "没过" : "Missed",
+          text: blind ? (lock === undefined ? (zh ? "没锁定" : "No lock") : `${lock}°`) : moving ? (phase.ok ? (zh ? "跟住了" : "Kept up") : zh ? "跟丢了" : "Lost it") : phase.ok ? (zh ? "过了" : "Under!") : phase.fell ? (zh ? "摔了" : "Splash!") : phase.hit ? (zh ? "碰杆了" : "Clang!") : zh ? "没过" : "Missed",
           id: `verdict${level}-${phase.i}`,
           tone: phase.ok ? "gel" : blind ? "moon" : "stop",
           enter: "slam",
@@ -901,7 +960,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
           {phase.k === "ready" && cur && (
             <div className="lb-turn">
-              <p className="lb-do">{spotLine(angle, solo, zh) ?? (chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out")}</p>
+              <p className="lb-do">{spotLine(angle, solo, zh, kind) ?? (chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out")}</p>
               <p className="lb-ask">{blind ? (zh ? `凭感觉仰到 ${angle}°，停住就锁定。看不到自己的角度` : `Lean to what feels like ${angle}° and hold still. You won't see your angle`) : barAsk(mine, angle, zh)}</p>
               {!realBar && (sensors === "none" || sensors === "denied") && (
                 <p className="lb-note" role="alert">
@@ -916,7 +975,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
           {reading && (
             <>
-              <CueSign r={reading} target={blind ? undefined : moving ? follow.at : angle} band={moving ? 12 : undefined} fall={kind === "classic" ? lean.fall : moving || blind ? null : pose.fall} want={kind === "tilt" ? bar.side : undefined} />
+              <CueSign r={reading} target={blind ? undefined : moving ? follow.at : angle} band={moving ? 12 : undefined} fall={kind === "classic" ? lean.fall : moving || blind ? null : pose.fall} want={kind === "tilt" ? bar.side : undefined} steps={walking ? walk.n : undefined} />
               <StandingNote standing={stood.standing} />
             </>
           )}

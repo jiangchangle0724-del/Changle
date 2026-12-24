@@ -305,9 +305,10 @@ export function Home({ search }: { search: URLSearchParams }) {
   useEffect(() => {
     const el = pictured.current;
     if (!el || typeof IntersectionObserver === "undefined") return setDocked(false);
-    // (out of sight is under the search, which stays at the top)
+    // (gone by is up under the search, which stays at the top. All that's below counts as in sight: a jump past them, from
+    // under the screen's foot to over its top, is a change too, and heard of)
     const under = document.querySelector<HTMLElement>(".finder")?.offsetHeight ?? 0;
-    const watch = new IntersectionObserver(([entry]) => setDocked(!entry.isIntersecting && entry.boundingClientRect.top < under), { rootMargin: `-${under}px 0px 0px 0px` });
+    const watch = new IntersectionObserver((entries) => setDocked(!entries[entries.length - 1].isIntersecting), { rootMargin: `-${under}px 0px 1000000px 0px` });
     watch.observe(el);
     return () => watch.disconnect();
   }, [several]);

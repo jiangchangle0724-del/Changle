@@ -160,6 +160,25 @@ test("every result uses the shared date/part label and agrees with rank's attend
   }
 });
 
+test("every week: the next one's words have its date, who comes and who can't, in every tone and language, each its own", () => {
+  for (const lang of languages) {
+    const seen = new Set<string>();
+    for (const tone of tones)
+      for (const pick of picks) {
+        const said = resultText({ ...result, title: "羽毛球", coming: 5, asked: 9, maybe: ["玲玲"], weekly: "next", away: ["阿杰", "Kevin"] }, tone, lang, pick);
+        const [name, body, last, ...more] = said.split("\n");
+        assert.deepEqual([name, last, more], [lang === "zh" ? "「羽毛球」" : '"羽毛球"', url, []]);
+        const when = slotLabel("2026-11-21", "eve", lang);
+        assert.ok(body.includes(when), body);
+        assert.ok(body.includes(lang === "zh" ? "5 个人来，玲玲 尽量来，阿杰、Kevin 来不了。" : "5 coming, 玲玲 will try, 阿杰, Kevin can't make it."), body);
+        assert.ok([...body].length <= (lang === "zh" ? 70 : 220), body);
+        assert.doesNotMatch(said, /undefined|null|\.\.|。。|—/);
+        seen.add(body);
+      }
+    assert.equal(seen.size, tones.length * picks.length, "nine of them");
+  }
+});
+
 test("nobody free is said as it is, without adding maybes to the free count; everyone free is said in so many words", () => {
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
     const none = resultText({ ...result, coming: 0, asked: 7 }, tone, lang, pick);

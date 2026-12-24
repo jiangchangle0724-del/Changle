@@ -6,6 +6,7 @@
  * 存在哪：房间服务器（src/server/chase.ts），一条链接一个盒子，30 天没人追就清掉。
  * 只有自己按了「让朋友来追」才上传；名字是自己起的（和每日一关的榜一样只收拾、不审），不记地址、手机编号。
  */
+import { cleanClimb, CLIMB_MAX_BODY, CLIMB_MAX_S, type Climb } from './climb';
 import { cleanName, WHO_RE } from './daily';
 import { cleanLook, type Look } from './look';
 import { CODE_ALPHABET } from './net/protocol';
@@ -17,13 +18,9 @@ export const CHASE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CHASE_LEN}}$`);
 export const CHASE_PATH = /^\/hang-on\/c\/([A-Za-z0-9]{8})\/?$/;
 /** 几天没人追就清掉。 */
 export const CHASE_DAYS = 30;
-/** 一次最长几秒（影子一秒一百多个字，太长的不收）。 */
-export const CHASE_MAX_S = 600;
-/** 一份最多多少个字（十分钟的影子不到九万）。 */
-export const CHASE_MAX_BODY = 100_000;
-/** 影子一秒几张、一张几个字节（src/host/shadow.ts 的那一套）。 */
-export const FRAME_HZ = 12;
-export const FRAME_BYTES = 9;
+/** 一次最长几秒、一份最多多少个字（src/climb.ts，影子的规矩都在那儿）。 */
+export const CHASE_MAX_S = CLIMB_MAX_S;
+export const CHASE_MAX_BODY = CLIMB_MAX_BODY;
 
 /** 跑的那个人和他跑成什么样。 */
 export interface Runner {
@@ -35,14 +32,8 @@ export interface Runner {
   assist?: true;
 }
 /** 发出去的那一份（POST /hang-on/api/chase）。 */
-export interface ChaseIn extends Runner {
+export interface ChaseIn extends Runner, Climb {
   level: string;
-  /** 哪一版关卡（shadow.ts 的 stamp）。 */
-  v: string;
-  /** 每个检查点第几秒到的。 */
-  cp: number[];
-  /** 影子，一张九个字节（base64）。 */
-  d: string;
   /** 这台设备的随机号（`hang-on:board-id`），不给别人看。 */
   who: string;
   /** 发的人用的哪种话：发到聊天里的标题照这个写。 */
@@ -110,15 +101,12 @@ export function cleanChase(body: unknown): ChaseIn | null {
   const b = obj(body);
   const r = b && runner(b);
   if (!b || !r) return null;
-  const { level, v, d, cp } = b;
+  const { level } = b;
   if (typeof level !== 'string' || !/^[a-z]+-[a-z0-9]{2,12}$/.test(level)) return null;
-  if (typeof v !== 'string' || !/^[a-z0-9]{1,8}$/.test(v)) return null;
-  if (typeof d !== 'string' || d.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(d)) return null;
-  const bytes = (d.length / 4) * 3 - (d.endsWith('==') ? 2 : d.endsWith('=') ? 1 : 0);
-  if (bytes % FRAME_BYTES !== 0 || Math.abs(bytes / FRAME_BYTES - r.t * FRAME_HZ) > FRAME_HZ * 2) return null;
-  if (!Array.isArray(cp) || cp.length > 24 || !cp.every((n, i) => typeof n === 'number' && Number.isFinite(n) && n >= (i ? (cp[i - 1] as number) : 0) && n <= r.t + 0.01)) return null;
+  const c = cleanClimb(b, r.t);
+  if (!c) return null;
   const beat = cleanName(b.beat);
-  return { ...r, level, v, d, cp: (cp as number[]).map(round), lang: b.lang === 'en' ? 'en' : 'zh', ...(beat ? { beat } : {}) };
+  return { ...r, level, ...c, lang: b.lang === 'en' ? 'en' : 'zh', ...(beat ? { beat } : {}) };
 }
 
 /** 排榜：快的在前，一样快的先来的在前。 */

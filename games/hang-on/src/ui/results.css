@@ -59,6 +59,8 @@
 .betray ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 14px; font: 600 13px/1.5 var(--fb); }
 .res-keys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .res-keys > .key { width: 100%; }
+.res-top { display: grid; gap: 10px; }
+.res-top > .key { width: 100%; min-width: 0; }
 .res-two { display: flex; flex-wrap: wrap; gap: 10px; }
 .res-two .key { flex: 1 1 38%; min-width: 0; padding-inline: 14px; }
 .res-two .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -79,14 +81,21 @@
   .big-stars + h2 { margin-top: 3px; }
   .res-time b { font-size: 26px; }
   .bs .cap { font-size: 12px; }
+  /* 手柄上蹦的那一个：矮的手机上小一点，星星才不会顶到关名 */
+  .res-me canvas { width: 100px !important; height: 100px !important; }
   /* 上面空一条，解锁了什么冒在那儿（overlay.css） */
-  .res-right { min-height: 0; padding-top: 27px; box-sizing: border-box; grid-template-rows: minmax(0, auto) auto; gap: 10px; }
+  .res-right { min-height: 0; padding-top: 27px; box-sizing: border-box; grid-template-rows: minmax(0, auto); grid-auto-rows: auto; gap: 10px; }
   .res-side { min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 22px; }
   .res-side ol { padding: 4px; box-shadow: none; }
   .res-side ol li { min-height: 40px; }
   .res-side ol canvas { width: 40px !important; height: 40px !important; }
   .res-keys { gap: 9px; }
-  .res-keys > .key.big { min-height: 60px; font-size: 25px; }
+  .res-keys .key.big { min-height: 60px; font-size: 25px; }
+  .res-top { display: flex; }
+  .res-top > .key.big { flex: 1 1 0; }
+  .res-top > .egg { flex: 0 0 64px; width: auto; padding-inline: 0; }
+  .res-top > .egg .tx { display: none; }
+  .res-top > .egg .gly { width: 32px; height: 32px; margin: 0; }
   .res-two { flex-wrap: nowrap; }
   .res-two .key { flex: 1 1 auto; padding-inline: 9px; gap: 6px; font-size: 16px; }
   .res-two .key.more { flex: 0 0 56px; padding-inline: 0; }
@@ -100,8 +109,14 @@
   .res-two .key:not(.more) .ico { display: none; }
 }
 @container frame (orientation: landscape) and (max-width: 620px) {
-  .res-two .say { font-size: 0; }
+  .res-two .say, .res-top:has(.egg) .say { font-size: 0; }
   .res-two .say::before { content: attr(data-short); font-size: 15px; }
+  .res-top:has(.egg) .say::before { content: attr(data-short); font-size: 25px; }
+  .res-top:has(.egg) .big .tx { font-size: 21px; }
+  .res-top:has(.egg) .big .ico { display: none; }
+}
+@container frame (orientation: landscape) and (max-height: 345px) {
+  .res-me canvas { width: 78px !important; height: 78px !important; }
 }
 .results.tv { padding: max(24px, 3.4cqh) max(32px, 3cqw); }
 .results.tv .res-card { max-width: min(1700px, 94cqw); }
@@ -119,6 +134,8 @@
 .results.tv .res-env, .results.tv .res-line { font-size: clamp(18px, 2.5cqh, 30px); }
 .results.tv .res-side .who { font-size: clamp(22px, 3cqh, 36px); }
 .results.tv .res-side .n { font-size: clamp(17px, 2.35cqh, 28px); }
+.results.tv .res-side ol li .t { font-size: clamp(20px, 2.8cqh, 34px); }
+.results.tv .res-chase-note { font-size: clamp(18px, 2.4cqh, 30px); }
 .results.fresh .bs .st { animation: slam 0.5s var(--pop) calc(0.25s + var(--i) * 0.28s) backwards; }
 .results.fresh .bs .cap { animation: cap-in 0.25s ease-out calc(0.5s + var(--i) * 0.28s) backwards; }
 @keyframes cap-in { from { opacity: 0; transform: translateY(-6px); } }

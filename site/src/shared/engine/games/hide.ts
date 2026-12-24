@@ -12,6 +12,7 @@ type S = { code: string | null; at: number };
 export const hide: GameDef<S> = {
   id: "hide",
   min: 2,
+  out: true,
   init() {
     return { code: null, at: 0 };
   },
