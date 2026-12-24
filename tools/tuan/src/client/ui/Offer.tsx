@@ -39,6 +39,7 @@ import { DemoBanner, SmallPicture } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
+import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
@@ -334,17 +335,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     setLooking(item.id);
   };
 
-  if (problem === "gone") {
-    return (
-      <div class="page page-room page-mid">
-        <TopBar />
-        <div class="empty">
-          <h1>{t("goneTitle")}</h1>
-          <p>{t("goneBody")}</p>
-        </div>
-      </div>
-    );
-  }
+  if (problem === "gone") return <Nowhere title={t("goneTitle")} line={t("goneBody")} />;
   if (direct && !page && !problem) {
     return (
       <div class="page page-grouped page-room page-mid" aria-busy="true">

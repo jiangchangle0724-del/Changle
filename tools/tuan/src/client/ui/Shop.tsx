@@ -27,6 +27,7 @@ import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { CartGood } from "./choose";
 import { tilesOf } from "./Good";
+import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
@@ -322,20 +323,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     return () => clearTimeout(timer);
   }, [catalog, prices]);
 
-  if (problem === "gone") {
-    return (
-      <div class="page page-room page-mid">
-        <TopBar />
-        <div class="empty">
-          <h1>{t("shopGoneTitle")}</h1>
-          <p>{t("shopGoneBody")}</p>
-          <a class="btn btn-quiet" href={`${BASE}/`}>
-            {t("brand")}
-          </a>
-        </div>
-      </div>
-    );
-  }
+  if (problem === "gone") return <Nowhere title={t("shopGoneTitle")} line={t("shopGoneBody")} />;
   if (!page) return <Coming problem={problem} onRetry={() => void load()} />;
 
   const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
