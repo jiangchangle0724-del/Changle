@@ -5,8 +5,9 @@ import { evsOf } from "../src/hub";
 import type { PublicEvent, Published } from "../src/types";
 import { degrees } from "../src/labels";
 import { countOf, deckOf, href, inView, isOver, kindCounts, lasting, openDay, opensOn, passes, readView, rowsOf, shift, shownIn, weekendOf, type View, type World } from "../src/view/days";
+import { eatLink, mealsOf } from "../src/view/eat";
 import { candidates, findIn, understand } from "../src/view/find";
-import { clock, farOf, period, placeOf, soonOf, whenOf } from "../src/view/parts";
+import { clock, eventHtml, farOf, period, placeOf, soonOf, whenOf } from "../src/view/parts";
 import { cityAt, clamp, frameAt, FRAMES, FROM, hourOfFrame, isNight, onTable, project, skyAt, spotOf, TO } from "../src/view/sky";
 import { ev } from "./made";
 
@@ -259,6 +260,52 @@ describe("the die (帮我挑)", () => {
     const [a, b] = candidates([{ ...list[0], y: 49.28, z: -123.12 }, { ...list[0], s: "far", y: 49.05, z: -122.3 }], "any", near);
     expect(a.w).toBeGreaterThan(b.w * 3);
     expect(candidates([{ ...list[0], w: 1 }], "any")[0].w).toBe(4 * candidates([list[0]], "any")[0].w);
+  });
+});
+
+describe("去哪吃, a meal by an event (src/view/eat.ts)", () => {
+  const D = "2026-12-23";
+  const meals = (start: string, end: string | null, o: Partial<PublicEvent> = {}, now = "2026-12-22T14:10", day = D) => {
+    const w = world([at("e", start, { end: end && `${end}:00-07:00`, category: "shows", ...o })], now);
+    return mealsOf(w.evs[0], day, w.now).map((m) => `${m.way} ${m.at.slice(11)}`);
+  };
+
+  it("dinner before what starts in the evening, a bite after what's over by eleven", () => {
+    expect(meals(`${D}T19:00`, `${D}T21:00`)).toEqual(["before 17:30", "after 21:30"]);
+    expect(meals(`${D}T20:00`, `${D}T22:30`)).toEqual(["before 18:30", "after 23:00"]);
+    // a club night: dinner first, and nothing at three in the morning
+    expect(meals(`${D}T22:00`, "2026-12-24T03:00")).toEqual(["before 19:30"]);
+    // two hours when nobody says
+    expect(meals(`${D}T18:30`, null)).toEqual(["before 17:00", "after 21:00"]);
+    expect(meals(`${D}T14:00`, null)).toEqual(["after 16:30"]);
+    // storytime: lunch, not at eleven
+    expect(meals(`${D}T10:15`, `${D}T10:45`)).toEqual(["after 11:30"]);
+  });
+
+  it("come and go as you like (a market, the lights, an exhibition): dinner once you've seen it", () => {
+    expect(meals(`${D}T11:00`, `${D}T21:30`)).toEqual(["after 18:30"]);
+    expect(meals("2026-12-20T16:00", "2027-01-03T22:00")).toEqual(["after 18:30"]);
+    expect(meals(D, "2026-12-30", { allDay: true, start: D, end: "2026-12-30" })).toEqual(["after 18:30"]);
+  });
+
+  it("none by a meal, a night called off, or once its hour has gone by", () => {
+    expect(meals(`${D}T18:30`, `${D}T21:00`, { category: "food" })).toEqual([]);
+    expect(meals(`${D}T18:30`, `${D}T21:00`, { status: "cancelled" })).toEqual([]);
+    expect(meals(`${D}T19:00`, `${D}T21:00`, {}, `${D}T18:10`)).toEqual(["after 21:30"]);
+    expect(meals(`${D}T19:00`, `${D}T21:00`, {}, `${D}T21:20`)).toEqual([]);
+  });
+
+  it("takes the day, the hour and who's coming along to 随便, in the page's language", () => {
+    const show = at("show", `${D}T19:00`, { end: `${D}T21:00:00-07:00`, category: "shows" });
+    const html = (lang: "zh" | "en", e: PublicEvent) => (({ evs, ...w }) => eventHtml(evs[0], D, { evs, ...w }, 2))(world([e], "2026-12-22T14:10", lang));
+    expect(html("zh", show)).toContain('<a class="btn" href="/eat/?from=go&#38;date=2026-12-23&#38;time=17%3A30&#38;occasion=friends"><span>先吃再去</span><small>下午 5:30</small></a>');
+    expect(html("zh", show)).toContain('<a class="btn" href="/eat/?from=go&#38;date=2026-12-23&#38;time=21%3A30&#38;occasion=latenight"><span>看完去吃</span><small>晚上 9:30</small></a>');
+    expect(html("en", show)).toContain("<span>Afterwards</span><small>9:30 pm</small>");
+    expect(html("en", show)).toContain("Where to eat");
+    const story = world([at("story", `${D}T10:15`, { category: "family" })]).evs[0];
+    expect(eatLink(story, { way: "after", at: `${D}T12:30` })).toBe("/eat/?from=go&date=2026-12-23&time=12%3A30&occasion=family");
+    // a dinner has none
+    expect(html("zh", at("dinner", `${D}T19:00`, { category: "food" }))).not.toContain("/eat/");
   });
 });
 
