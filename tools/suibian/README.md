@@ -224,9 +224,10 @@ before what's closed, places for the occasion before the ones plainly not. Then 
 many people go** (Steve, 2026-12-22: 「你应该优先推荐这些评论多的或者开业时间长的，评分可能低一点但是人家去的人多啊」), as far as
 the number of Google's ratings tells. Twice as many ratings are worth 0.14 points, a whole star 0.33, so 4.3 from 3,500 people comes
 before 4.9 from 300, while between two places about as well known the stars decide. Below 4 stars a place loses ground
-fast, however many go. A place on a list (Michelin, the Chinese Restaurant Awards…) counts as known with few ratings of its own, and each list adds a
-little; then our own ratings, the distance, the queue, the occasion, and what someone at the table doesn't eat. The same places give the same order. A card says 去的人多
-from 1,000 ratings, and every card shows how many there are. 怎么排的？ under the list says all this in five lines
+fast, however many go. **Years count too** (「开业时间长的」), for the places we know them of (`since.json`): 0.1 points at twenty years, 0.3 at
+forty, as much as four times the ratings. A place on a list (Michelin, the Chinese Restaurant Awards…), or open for decades, counts as known with few
+ratings of its own, and each list adds a little; then our own ratings, the distance, the queue, the occasion, and what someone at the table doesn't eat. The same places give the same order. A card says 去的人多
+from 1,000 ratings, and every card shows how many there are. 怎么排的？ under the list says all this in six lines
 (Google's terms want whoever reads a list to know what sorts it).
 
 **What a place is** (`cuisineGuess()` in `src/engine/cuisines.ts`). Steve, 2026-11-13: a table that
@@ -310,6 +311,10 @@ Each card can carry more than Google's numbers, all from free sources:
   cities, not restaurants); Yelp's latest Canada list is 2024's.
 * **Steve's pick**: a line of why, in Chinese and English, and links to food-blogger posts (小红书,
   抖音, TikTok, Instagram, YouTube, blogs), from `src/data/picks.json`.
+* **Since when** ("1988 年开的老店"): the year a place opened, for 66 long-open ones, from `src/data/since.json`. Google
+  doesn't say, and there's no free service that does, so each year was looked up (2026-12-24: the restaurant's own site, local
+  news, the tourism offices) and links to the page that says it. Only places open twenty years or more; one branch
+  of a chain has its own year, so nearly every entry has an address.
 * **Our users' rating**: thumbs-up share from the post-meal ratings, once three people have rated.
 * **Order delivery** (`src/client/delivery.ts`): a fold under call and map with Uber Eats, DoorDash,
   饭团 Fantuan and Skip. Uber Eats (`ubereats.com/search?q=`) and DoorDash
@@ -321,7 +326,7 @@ There is deliberately no combined score: Google's terms don't let us turn its ra
 of our own, and TikTok and Instagram have no API that can search posts by restaurant (scraping them
 breaks their terms), so food-blogger posts come in by hand through `picks.json`.
 
-To add a place to either file, add an entry; `npm test` checks both files (names, zh and en text,
+To add a place to one of the three files, add an entry; `npm test` checks them (names, zh and en text,
 https links, known list ids, years), so a bad edit fails CI instead of the app.
 
 ```jsonc
@@ -333,6 +338,8 @@ https links, known list ids, years), so a bad edit fails CI instead of the app.
 { "name": "Kissa Tanto", "address": "263 E Pender St",
   "note": { "zh": "意日融合，约会首选", "en": "Italian-Japanese, a date-night favourite" }, "by": "Steve",
   "links": [{ "platform": "小红书", "url": "https://www.xiaohongshu.com/…", "title": "探店" }] }
+// src/data/since.json → "places"
+{ "name": "Phnom Penh", "address": "244 E Georgia St", "city": "Vancouver", "since": 1985, "url": "https://guide.michelin.com/…" }
 ```
 
 Places are matched by name (case, accents, " - Robson St" and words like "Restaurant" don't
@@ -368,7 +375,7 @@ street number ("150-8888 River Rd") still match.
 | `src/room` | One table from lobby to result. No network inside, so it's easy to test. |
 | `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google goes through here for the whole of changle.ca, `auth.ts`: this Worker holds the key and hands the rooms server who it is), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
 | `src/client` | The phone pages (Preact), Chinese and English. One file a screen in `ui/`: `Home`, `Lobby`, `Mood` (round 1), `Waiting`, `Finding`, `Cards` (round 2, with `RankedList`, `SwipeDeck`, `Radar`, `Duel`), `Spin`, `Result`, `Rate`; `Table.tsx` only says which. Shared: `Susan` (the turning table), `Seats`, `Sheet`, `PlaceCard`. `art/` is the drawings, `physics.ts` what a finger can throw. Plus `privacy.html` and `terms.html`, plain HTML at `/eat/privacy` and `/eat/terms`. |
-| `src/data` | Kept by hand: `lists.json` (list badges) and `picks.json` (Steve's picks), matched to Google's places in `src/server/curated.ts`. |
+| `src/data` | Kept by hand: `lists.json` (list badges), `picks.json` (Steve's picks) and `since.json` (the year a long-open place opened), matched to Google's places in `src/server/curated.ts`. |
 | `tests` | Rules and room tests (Node), and phones in a browser (`tests/e2e`, Playwright): a whole table, and the privacy and terms pages. |
 
 ## Run it on a computer

@@ -20,27 +20,49 @@ const LAST = 23 * HOUR;
 const EARLY = 17 * HOUR;
 const LATE = 19.5 * HOUR;
 
+/** What opens from here and shuts from there is a night out: eaten before. A night ends by five. */
+const DUSK = 16.5 * HOUR;
+const NIGHT = 21 * HOUR;
+const DAWN = 5 * HOUR;
+/** A meal by its name, whatever kind the source called it: the New Year's Eve banquet, the dinner and dance. */
+const MEAL = /\b(breakfast|brunch|lunch(eon)?|dinner|supper|banquet|buffet|feast|(high|afternoon) tea|(\d|two|three|four|five)[- ]course)\b|晚宴|宴会|自助餐|早午餐|下午茶|年夜饭|团圆饭|晚餐|午餐/i;
+
 const minutes = (iso: string) => +iso.slice(11, 13) * HOUR + +iso.slice(14, 16);
 const clock24 = (m: number) => `${String(Math.floor(m / HOUR)).padStart(2, "0")}:${String(m % HOUR).padStart(2, "0")}`;
 const daysOn = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+/** The half hour after it's over, not before lunch. */
+const afterwards = (end: number) => Math.max(LUNCH, Math.ceil((end + 5) / 30) * 30);
 
 /**
  * The meals to offer by an event on `day`, the earlier first: dinner before what starts in the
- * evening, a bite after what's over by eleven. Two hours long when nobody says; what goes on for
- * five or more (a market, the lights) or all day is left when they like, for dinner. None for what is a
+ * evening, a bite after what's over by eleven. Two hours long when nobody says. What goes on for days,
+ * or for five hours and more, is left when they like: a market, the lights or an exhibition for dinner
+ * (or once it shuts, if that's sooner), a party from five till two not until after dinner. None for what is a
  * meal itself, is over or cancelled, or once its hour has gone by.
  */
 export function mealsOf(e: Ev, day: string, now: string): Meal[] {
-  if (e.c === "food" || e.st === "cancelled" || isOver(e, now)) return [];
+  if (e.c === "food" || e.st === "cancelled" || isOver(e, now) || MEAL.test(e.o ?? e.t)) return [];
   const meals: Meal[] = [];
-  const add = (way: Meal["way"], m: number) => void meals.push({ way, at: `${day}T${clock24(m)}` });
-  if (e.k || dayOf(e.a) < day) add("after", DINNER);
+  const add = (way: Meal["way"], m: number) => void (m <= LAST && meals.push({ way, at: `${day}T${clock24(m)}` }));
+  const before = dayOf(e.a) < day;
+  const ends = e.b && e.b.length > 10 ? e.b : null;
+  if (e.k) add("after", DINNER);
   else {
     const start = minutes(e.a);
-    const end = e.b && e.b.length > 10 ? minutes(e.b) + daysOn(dayOf(e.a), dayOf(e.b)) * 24 * HOUR : start + 2 * HOUR;
-    if (start >= DINNER) add("before", Math.min(LATE, Math.max(EARLY, Math.floor((start - 90) / 30) * 30)));
-    const over = start <= EARLY && end - start >= 5 * HOUR && end >= DINNER ? DINNER : Math.max(LUNCH, Math.ceil((end + 5) / 30) * 30);
-    if (over <= LAST) add("after", over);
+    const end = ends ? minutes(ends) + daysOn(dayOf(e.a), dayOf(ends)) * 24 * HOUR : start + 2 * HOUR;
+    if (before || (start < DINNER && end - start >= 5 * HOUR)) {
+      const shut = ends ? minutes(ends) : start;
+      const last = !!ends && dayOf(ends) === day;
+      const late = !!ends && shut <= DAWN;
+      // last night's party: over before anyone's hungry
+      if (before && late && last) return [];
+      if (start >= DUSK && (late || shut >= NIGHT)) add("before", DINNER);
+      // (it shuts at that clock on each of its days; earlier than it opens, only on the last; the same: its shows' hour)
+      else add("after", !late && (shut > start || (last && shut < start)) ? Math.min(DINNER, afterwards(shut)) : DINNER);
+    } else {
+      if (start >= DINNER) add("before", Math.min(LATE, Math.max(EARLY, Math.floor((start - 90) / 30) * 30)));
+      add("after", afterwards(end));
+    }
   }
   return meals.filter((m) => m.at >= now);
 }

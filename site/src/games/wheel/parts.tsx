@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Image as Picture, SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DareTimer } from "../../components/DareTimer";
@@ -78,24 +78,20 @@ export function GoButton({ wheel, disabled, sound, onGo, children }: { wheel: Wh
  * What's on, in the line every game has over its button (GameShell `setup`): the wheel's name and what
  * isn't as usual. It opens the shelf; without `onOpen` (online, someone else's table) it only says it.
  */
-export function WheelName({ slices, heat, fate, wrote = false, away, disabled, onOpen }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void }) {
+export function WheelName({ slices, heat, fate, wrote = false, away, disabled, onOpen, onKeep }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void; /** a phone that can't change it can still take it home, as a picture */ onKeep?: () => void }) {
   const { tr, ui, lang } = useStore();
   const zh = lang === "zh";
   const spicy = heat === 2 && slices.some((x) => x.kind === "truth" || x.kind === "dare");
-  const says = [wrote ? (zh ? "大家写的转盘" : "Everyone's wheel") : tr(wheelName(slices)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
+  const says = [tr(wheelName(slices, wrote)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
   if (!spicy && !fate && presetOf(slices) && onOpen) says.push(zh ? "也能大家来写" : "or fill it together");
   const line = says.filter(Boolean).join(" · ");
   return (
     <div className={`wheel-pick ${away ? "is-away" : ""}`}>
-      {onOpen ? (
-        <button type="button" className="game-setup wheel-pick-name" aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
-          <SlidersHorizontal aria-hidden="true" />
-          <span className="game-setup-says">{line}</span>
-          <span className="game-setup-change">{zh ? "换" : "Change"}</span>
-        </button>
-      ) : (
-        <p className="wheel-pick-told">{line}</p>
-      )}
+      <button type="button" className="game-setup wheel-pick-name" aria-haspopup="dialog" disabled={disabled} onClick={onOpen ?? onKeep}>
+        {onOpen ? <SlidersHorizontal aria-hidden="true" /> : <Picture aria-hidden="true" />}
+        <span className="game-setup-says">{line}</span>
+        <span className="game-setup-change">{onOpen ? (zh ? "换" : "Change") : zh ? "存图" : "Save"}</span>
+      </button>
     </div>
   );
 }
