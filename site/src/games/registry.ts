@@ -332,7 +332,7 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 15,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-22",
     solo: { min: 1, hint: t("手机放桌子中间，听出来就拍自己的团子", "Phone in the middle. Know the song? Slap your dumpling") },
   },
   {

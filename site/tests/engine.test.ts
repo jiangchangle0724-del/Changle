@@ -6109,6 +6109,8 @@ tuneTest("一人一首: everyone puts a song in, nobody else is told which, and 
   t.g("p0", "mode", { mode: "ours", theme: "rain" });
   ok(o().theme === "rain", "the host's phone brings the question with it");
   t.g("p0", "mode", { mode: "ours", theme: "nonsense" });
+  t.g("p0", "pool", { pool: "@周杰伦" });
+  t.g("p0", "mode", { mode: "ours" });
   t.g("p1", "theme", { id: "ktv" });
   ok(o().theme === "year", "only the host picks the question");
   t.g("p0", "theme", { id: "nonsense" });
@@ -6138,6 +6140,8 @@ tuneTest("一人一首: everyone puts a song in, nobody else is told which, and 
   t.g("p0", "go");
   ok(v().phase === "listen" && v().total === 3 && s().ours.deck.length === 3, "three do, without the host's");
   ok(ids.every((p) => v(p).choices === null || v(p).choices!.length === 4) && new Set(s().choices.map((c) => c.id)).size === 4, "four titles");
+  t.advance(2600);
+  ok(v("p1").choices!.every((c) => !!c.a), "with their singers, though a singer special was on before");
   ok(s().choices.filter((c) => s().ours.deck.some((d) => d.song.id === c.id)).length === 1, "none of them another song on this record");
 });
 tuneTest("一人一首: it's nobody's to win who brought it; then whose was it", () => {
