@@ -45,8 +45,9 @@ const whoOf = (order: RunOrder): string => order.name || `···· ${tailOf(orde
 const owes = (order: RunOrder): boolean => order.paidAt === null && !order.weigh && order.due > 0;
 const span = (order: RunOrder): string => (order.slotAt === null ? "" : `${clockOf(order.slotAt)}–${clockOf(order.slotEnd ?? order.slotAt)}`);
 
-/** An address in a line; its postal code stays in one piece. */
-const inLine = (address: string): string => address.replace(/\s*\n\s*/g, ", ").replace(/\b([A-Z]\d[A-Z]) (\d[A-Z]\d)\b/gi, "$1\u00a0$2");
+/** A postal code stays in one piece where its line turns. */
+const whole = (address: string): string => address.replace(/\b([A-Z]\d[A-Z]) (\d[A-Z]\d)\b/gi, "$1\u00a0$2");
+const inLine = (address: string): string => address.replace(/\s*\n\s*/g, ", ");
 
 /** 示例店: the page with made-up deliveries on it, in the words of whoever looks. */
 const played = (page: RunPage): RunPage => ({
@@ -84,7 +85,7 @@ export function Run({ slug }: { slug: string }) {
     if (!play) void load();
   };
   const shown = over ?? page;
-  const say = (words: string, undo?: () => void) => setToast({ words, undo });
+  const say = (words: string, undo?: () => void) => setToast(words ? { words, undo } : null);
   return (
     <div class="page page-grouped page-with-dock">
       <header class="bar">
@@ -312,7 +313,7 @@ const Said = ({ order, more }: { order: RunOrder; more: string }) => (
       <strong>{whoOf(order)}</strong>
       {owes(order) && <span class="run-due">{money(order.due)}</span>}
     </span>
-    <span class="run-where">{inLine(order.address)}</span>
+    <span class="run-where">{whole(inLine(order.address))}</span>
     {more && <span class="run-more">{more}</span>}
   </span>
 );
@@ -440,7 +441,20 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
     void send();
   }
   const undo = (code: string) => () => move({ do: "undo", code });
+  // (a sheet that opens isn't written over by what was said before it)
+  const ask = (open: () => void) => () => {
+    onSay("");
+    open();
+  };
   const { root, grip } = useArrange(left.map((order) => order.code), (codes) => move({ do: "order", codes: [...(left[0] ? [left[0].code] : []), ...codes] }));
+
+  // the next door is at the top of the page: there it's looked at
+  const next = over ? undefined : left[0]?.code;
+  const was = useRef(next);
+  useEffect(() => {
+    if (was.current !== next && next !== undefined) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    was.current = next;
+  }, [next]);
 
   if (over) return <Over page={page} run={now} cut={cut && waiting.length > 0} onAgain={onAgain} />;
   const at = left[0];
@@ -468,12 +482,11 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
             {t("rnNoSignal")}
           </p>
         )}
-        {play && <p class="demo-note">{t("rnSample")}</p>}
       </section>
       <section class="panel run-door" key={at.code} aria-labelledby="run-who">
         <Door order={at} shop={page.name} id="run-who" />
         {owes(at) && (
-          <button type="button" class="link-btn" onClick={() => done(false)}>
+          <button type="button" class="link-btn run-owing" onClick={() => done(false)}>
             {t("rnDoneOwed")}
           </button>
         )}
@@ -486,7 +499,7 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
           <ol class="run-rows">
             {left.slice(1).map((order, n) => (
               <li key={order.code} class="run-row" data-row={order.code}>
-                <button type="button" class="run-tick" onClick={() => setOpen(order.code)}>
+                <button type="button" class="run-tick" onClick={ask(() => setOpen(order.code))}>
                   <span class="run-n run-n-to">
                     <span>{gone.length + n + 2}</span>
                   </span>
@@ -503,11 +516,11 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
         </section>
       )}
       {gone.length > 0 && <Went stops={gone} orders={orders} onUndo={(code) => move({ do: "undo", code })} />}
-      <button type="button" class="btn btn-quiet btn-block" onClick={() => setEnding(true)}>
+      <button type="button" class="btn btn-quiet btn-block" onClick={ask(() => setEnding(true))}>
         {t("rnEnd")}
       </button>
       <div class="dock run-dock">
-        <button type="button" class="btn btn-quiet" onClick={() => setAway(true)}>
+        <button type="button" class="btn btn-quiet" onClick={ask(() => setAway(true))}>
           {t("rnAway")}
         </button>
         <button type="button" class="btn btn-primary" onClick={() => done(owes(at))}>
@@ -616,8 +629,8 @@ function Door({ order, shop, id }: { order: RunOrder; shop: string; /** its name
         </div>
       )}
       <div class="run-address">
-        <Lines text={order.address} />
-        <CopyButton text={order.address.replace(/\s*\n\s*/g, ", ")} label={t("rnCopyDoor")} short />
+        <Lines text={whole(order.address)} />
+        <CopyButton text={inLine(order.address)} label={t("rnCopyDoor")} short />
       </div>
       {order.note && <Lines class="run-note" text={order.note} />}
       <div class="run-acts">

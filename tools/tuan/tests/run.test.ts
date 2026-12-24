@@ -6,8 +6,8 @@ import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MinePage, ty
 import { areaAt } from "../src/engine/fsa";
 import { makeCode } from "../src/engine/ids";
 import { runMessage } from "../src/engine/push";
-import { farOf, pathOf, placeOf, routeOf } from "../src/engine/route";
-import { moveRun, readRunMove, RUN_MS, runOver, standsAt, startRun, toGo, type Run, type RunMove } from "../src/engine/run";
+import { farOf, pathOf, placeOf, routeOf, sketchOf } from "../src/engine/route";
+import { moveRun, readRunMove, RUN_MS, runOver, sampleDrops, SAMPLE_STOPS, standsAt, startRun, toGo, type Run, type RunMove } from "../src/engine/run";
 import { forgetAccount } from "../src/server/store";
 import { expireRuns } from "../src/server/runs";
 import worker from "../src/server/worker";
@@ -155,6 +155,46 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, ses
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const LEADER = SESSION.leader;
 
+describe("the sketch of it", () => {
+  const places = (...codes: string[]) => codes.map((code) => placeOf(`${code} 1A1`)!);
+  const apart = (spots: { x: number; y: number }[]) => Math.min(...spots.flatMap((a, n) => spots.slice(n + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  it("north is up and west is left; those in one neighbourhood stand side by side, all of them in the picture", () => {
+    const { spots } = sketchOf(places("V6Y", "V7M", "V5K", "V3T"), null, 320, 148, 20);
+    const [richmond, lonsdale, hastings, surrey] = spots;
+    expect(lonsdale.y).toBeLessThan(hastings.y);
+    expect(hastings.y).toBeLessThan(richmond.y);
+    expect(surrey.x).toBeGreaterThan(hastings.x);
+    for (const many of [places(...Array.from({ length: 8 }, () => "V5H")), places("V5H", "V5G", "V5G", "V6X", "V6Y", "V6Y", "V6B", "V6Z")]) {
+      const { spots: all } = sketchOf(many, null, 320, 148, 20);
+      expect(all.every(({ x, y }) => x >= 20 && x <= 300 && y >= 20 && y <= 128)).toBe(true);
+      expect(apart(all)).toBeGreaterThan(20);
+    }
+  });
+  it("a start from far off is at its edge and leaves them their room; one among them is beside them", () => {
+    const doors = places("V6B", "V5Y", "V6M", "V5K");
+    const near = sketchOf(doors, null, 320, 148, 20).spots;
+    const far = sketchOf(doors, placeOf("V2X 1A1"), 320, 148, 20);
+    const width = (spots: { x: number }[]) => Math.max(...spots.map((spot) => spot.x)) - Math.min(...spots.map((spot) => spot.x));
+    expect(far.from!.x).toBe(300);
+    expect(width(far.spots)).toBeGreaterThan(width(near) * 0.5);
+    const { spots, from } = sketchOf(doors, placeOf("V5Y 1A1"), 320, 148, 20);
+    expect(apart([...spots, from!])).toBeGreaterThan(15);
+    expect(sketchOf([], null, 320, 148, 20)).toEqual({ spots: [], from: null });
+  });
+});
+
+describe("示例店's made-up deliveries", () => {
+  it("doors that are known, in Burnaby, with the shop's own goods in them; some paid and some not", () => {
+    const drops = sampleDrops(["土鸡蛋", "蜂蜜"], [{ name: "张小姐", note: "放前台" }], NOW);
+    expect(drops).toHaveLength(SAMPLE_STOPS);
+    expect(new Set(drops.map((drop) => drop.code)).size).toBe(SAMPLE_STOPS);
+    expect(drops.every((drop) => placeOf(drop.address) !== null && drop.address.includes("Burnaby") && /^60455501\d\d$/.test(drop.phone) && drop.lines.length > 0)).toBe(true);
+    expect(drops[0]).toMatchObject({ name: "张小姐", note: "放前台" });
+    expect(new Set(drops.map((drop) => drop.paidAt === null)).size).toBe(2);
+    expect(sampleDrops([], [], NOW).every((drop) => drop.lines.length === 0)).toBe(true);
+  });
+});
+
 /** A shop whose people drive: its group buy delivers to Richmond, and by post; made-up doors. */
 async function shop(helpers: string[] = []) {
   const slug = `run-${makeCode(() => Math.random(), 8, true)}`;
@@ -193,7 +233,9 @@ describe("送货路线 at a shop", () => {
     const one = page.orders.find((order) => order.code === near.code)!;
     expect(one).toMatchObject({ address: "88 Example Ave, Richmond V6Y 1A1", note: "到了按 5", area: "列治文", due: 2250 + 500, paidAt: null, pickedAt: null, gone: false, here: false, lines: [{ name: "东北珍珠米 15lb", qty: 1000 }] });
     expect(one.phone).toMatch(/604/);
-    expect(page.from).toMatchObject({ name: "温哥华西区", side: "richmond" });
+    // (by its address; one that isn't said, by its name)
+    expect(page.from).toEqual([expect.objectContaining({ name: "温哥华西区", side: "richmond" })]);
+    expect(page.goods).toBeUndefined();
     expect([page.fresh, page.run, page.others]).toEqual([1, null, []]);
     // whoever isn't the shop's sees nothing of it
     expect(said(await call("GET", `/my/shops/${at.slug}/run`, undefined, SESSION.visitor))).toBe("403 forbidden");

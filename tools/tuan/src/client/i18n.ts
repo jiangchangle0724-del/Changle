@@ -764,7 +764,7 @@ const STRINGS = {
   // 送货路线 (T115): it's on its way, and how many doors before theirs
   stageOut: { zh: "正在给你送来", en: "On its way" },
   stageNext: { zh: "下一家就是你", en: "You're next" },
-  stageNextLine: { zh: "准备收货吧。", en: "Get ready for your delivery." },
+  stageNextLine: { zh: "准备收货吧", en: "Get ready for your delivery" },
   wayAhead: { zh: "前面还有 {n} 家", en: "{n} stop(s) before you" },
   cardOut: { zh: "正在送 · 前面 {n} 家", en: "On its way · {n} before you" },
   liveOut: { zh: "出发送货了", en: "Out for delivery" },

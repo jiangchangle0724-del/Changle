@@ -16838,6 +16838,14 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   justify-content: space-between;
   gap: var(--space-3);
 }
+.run-address > .copy {
+  flex-shrink: 0;
+}
+/* (its words begin where the others do) */
+.run-owing {
+  align-self: flex-start;
+  margin-left: calc(var(--space-2) * -1);
+}
 .run-address > .lines {
   margin: 0;
   font-size: var(--text-lg);
