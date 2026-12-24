@@ -77,3 +77,7 @@
 .hw-pill:active {
   background: var(--color-raised);
 }
+/* the rules sheet's paragraphs, apart */
+.hw-rules p + p {
+  margin-top: var(--space-3);
+}

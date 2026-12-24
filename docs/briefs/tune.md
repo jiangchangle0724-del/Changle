@@ -116,6 +116,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 猜歌名: 一人一首: a sticker on its sleeve, names for the numbered, English that fits, its own rules in the sheet (#2363)
 - 2026-12-24 猜歌名: 一人一首, everyone sneaks a song in, then it's the title, and whose it was (#2333)
 - 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (#2202)
 - 2026-12-22 猜歌名: a phone on its side shows the whole record and everyone's points, and another game at the end (#2070)
@@ -153,3 +154,4 @@
 - 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。接着又补了三处：放歌时手机会自己黑屏；iPhone 上拍下去手里没有感觉；「放你自己的歌」一拍，音乐 App 就停了。
 - 2026-12-22 夜里：做了小红书的四张图和一段 18 秒的竖屏视频，建议 12-28（周一）晚上发（12-27 是戏精大赏的），文字在 Project 文档 `claude/name-that-tune-2026-12.md`。视频里的歌是八音盒的《友谊地久天长》，不用苹果的试听。
 - 2026-12-23 晚上 Steve 说「继续」。做了「一人一首」（#2333）：一部手机传一圈，或者每人用自己的手机加电视，三种都走了一遍，3 到 15 个人、竖着横着、中英文、Chrome 和 WebKit 都看过。小红书 12-28 那条改成讲这个，视频和封面重新做了，文字在 Project 文档 `claude/name-that-tune-2026-12.md`。
+- 2026-12-24 凌晨：#2333 上线，在 changle.ca 上一部手机、三部手机加电视各走了一遍，全过。上线后又从头当一次新来的人，补了 #2363：封套上贴「新玩法」、没写名字的人当场写、长歌名不再截断、英文在小手机上不出界、「玩法」里以前没讲一人一首。

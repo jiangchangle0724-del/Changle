@@ -31,6 +31,7 @@ import { leaveShelf, type From } from "./flight";
 import { Gather, type GatherKept, type Put } from "./Gather";
 import { HowBody, howSays, keepHow, readHow, type How } from "./How";
 import { looksOf } from "./looks";
+import { OurRules } from "./OurRules";
 import { Own, type OwnKept } from "./Own";
 import { tuneChoice } from "./parts";
 import type { Result } from "./result";
@@ -334,14 +335,17 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const ended = phase === "end" ? (game ? result() : daily ? lookedAgain(daily) : null) : null;
   const keepWith = (part: Partial<Kept>): Kept => ({ game: game!, tracks, scores, ...part });
 
-  const rules = (
-    <div>
+  const mixtape = phase === "shelf" ? REC[at].kind === "ours" : !!game?.ours;
+  const rules = mixtape ? (
+    <OurRules zh={zh} custom={custom} />
+  ) : (
+    <div className="hw-rules">
       <p>
         {zh
           ? `翻一翻，挑一张唱片，点「放这张」。歌响了，谁听出来就拍屏幕上自己的团子，唱片会停下，10 秒内从四个歌名里点出对的。越早越值钱：唱针在外圈 3 分，中圈 2 分，里圈 1 分。${custom ? "答错受罚" : "答错喝一口"}，这首歌也不能再抢。一个人玩，四个歌名一直在，点错一次少一分。`
           : `Flip through the crate and put a record on. When you know the song, slap your own dumpling: the record stops, and you have 10 seconds to pick the right one of four titles. Sooner is worth more: 3 points on the outer ring, 2 on the middle one, 1 on the inner. ${custom ? "Wrong takes the penalty" : "Wrong is a sip"}, and you're out till the next song. Alone, the four titles are there from the start and each miss costs a point.`}
       </p>
-      <p>{zh ? "想听清楚一点，用手把唱片往回转。想换玩法，点按钮上面那行「轻松 · 8 首」：难，只写歌名；一秒猜歌，先只放一秒。" : "Want to hear a bit again? Turn the record back with a finger. To change how it's played, tap “Easy · 8 songs” above the button: Hard shows titles only, One second starts with just one second."}</p>
+      <p>{zh ? "想听清楚一点，用手把唱片往回转。想换玩法，点按钮上面那行「轻松 · 8 首」：难，只写歌名；一秒猜歌，先只放一秒。三个人起，左边那张「一人一首」：每人偷偷放一首自己的歌，再猜是谁放的。" : "Want to hear a bit again? Turn the record back with a finger. To change how it's played, tap “Easy · 8 songs” above the button: Hard shows titles only, One second starts with just one second. Three or more? Our Mixtape, on the left: everyone sneaks in a song of their own, and you guess whose."}</p>
       <p>{zh ? `八音盒不用联网。放你自己的歌：用你们的音乐 App 放，这里只管抢答和计分。${custom ? "最后一名受罚。" : "最后一名喝两口。"}` : `The Music Box needs no internet. Your Own Music: play from any app, this phone is the buzzers and the score. ${custom ? "Last place takes the penalty." : "Last place drinks two."}`}</p>
     </div>
   );

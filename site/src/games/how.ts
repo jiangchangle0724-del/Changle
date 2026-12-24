@@ -101,12 +101,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   tune: {
     how: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
     custom: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {
