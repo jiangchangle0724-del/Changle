@@ -10,6 +10,8 @@ import { useRoom } from "./RoomContext";
 import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
 
+/** What 回大厅 does, said before it: the seat is held (engine/room.ts), and where the way back is (table/BackToTable.tsx). */
+const KEPT: T = { zh: "座位给你留半分钟。想回来，点大厅上面那颗黄色按钮。", en: "Your seat is kept for half a minute. To come back, tap the yellow button on the home page." };
 /** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
 const PENALTIES: T[] = [
   { zh: "十个深蹲", en: "10 squats" },
@@ -225,7 +227,7 @@ export function GameExitSheet({ open, onClose, onLeave, children }: { open: bool
     return (
       <Sheet open={open} onClose={onClose} title={zh ? "回大厅？" : "Go home?"}>
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-          {ui("leaveConfirm")} {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap Home at the top left: everyone goes back to the table together."}
+          {KEPT[lang]} {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap Home at the top left: everyone goes back to the table together."}
         </p>
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
@@ -273,7 +275,7 @@ export function LeaveSheet({ open, onClose, onLeave }: { open: boolean; onClose:
   return (
     <Sheet open={open} onClose={onClose} title={lang === "zh" ? "回大厅？" : "Go home?"}>
       <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-        {ui("leaveConfirm")}
+        {KEPT[lang]}
       </p>
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
