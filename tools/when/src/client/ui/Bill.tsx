@@ -5,6 +5,7 @@
 // is stamped 两清.
 // The ledger and its sums are 两清's: what goes across to its page is in site/src/split/table.ts, and
 // what comes back to the gathering's server, in tables.ts there.
+import { ChevronRight } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ledger } from "../../../../../site/src/split/core";
 import { money } from "../../../../../site/src/split/format";
@@ -20,6 +21,8 @@ import type { View } from "./view";
 
 /** How often a ticket that lies open looks at the ledger again; it does each time the page comes back to the front, too. */
 const LOOK_MS = 30_000;
+/** After a look that came to nothing it does so sooner: at a table with hardly any signal, what one owes shouldn't be half a minute in coming. */
+const AGAIN_MS = [1500, 4000, 10_000];
 
 /** The ledger as 两清's server has it; "lost" when it is gone, or its owner has changed the key; null when nothing answered. */
 async function read({ id, key }: LedgerWay): Promise<Ledger | "lost" | null> {
@@ -73,29 +76,36 @@ export function useBill(code: string, g: Gathering, view: View | null) {
   useEffect(() => {
     if (!on || !mine) return;
     let stopped = false;
-    const look = async () => {
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const look = async (tries = 0) => {
       if (document.visibilityState === "hidden") return;
+      clearTimeout(again);
+      let ledger: Ledger | "lost" | null = null;
       try {
         // (what this phone opens it with, where it's in it already: its owner may have changed the key since)
         const held = heldHere(on.id);
         if (held) way.current = { id: on.id, key: held.key };
         else if (way.current?.id !== on.id) way.current = await api.ledger(code);
-        const ledger = await read(way.current!);
-        if (ledger && !stopped) setGot({ of: on.id, ledger });
+        ledger = await read(way.current!);
       } catch {
-        // looked at again in a while
+        // the way to it couldn't be had: as when nothing answers
       }
+      if (stopped) return;
+      if (ledger) setGot({ of: on.id, ledger });
+      else if (tries < AGAIN_MS.length) again = setTimeout(() => void look(tries + 1), AGAIN_MS[tries]);
     };
-    void look();
+    const back = () => void look();
+    back();
     // (all square, it is only looked at again when somebody comes back to it)
     const timer = setInterval(() => void (square.current || look()), LOOK_MS);
-    document.addEventListener("visibilitychange", look);
-    addEventListener("pageshow", look);
+    document.addEventListener("visibilitychange", back);
+    addEventListener("pageshow", back);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
-      removeEventListener("pageshow", look);
+      clearTimeout(again);
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("pageshow", back);
     };
   }, [on?.id, mine]);
 
@@ -120,12 +130,12 @@ export function useBill(code: string, g: Gathering, view: View | null) {
       if (handed) leaveFor(SPLIT);
       return handed;
     },
-    /** Into the ledger, as myself. `view`: straight to 结清. */
-    async open(view?: "settle") {
+    /** Into the ledger, as myself. `view`: straight to 结清, or to 记一笔 for one more expense of that day, and back here. */
+    async open(view?: "settle" | "add") {
       if (!on || !me) return;
       const held = heldHere(on.id);
       if (!held && way.current?.id !== on.id) way.current = await api.ledger(code);
-      handSeat({ ledger: on.id, me, lang: getLang(), ...(view ? { view } : {}) });
+      handSeat({ ledger: on.id, me, lang: getLang(), ...(view ? { view } : {}), ...(view === "add" ? { day: g.state!.settled!.day } : {}) });
       leaveFor(held ? `${SPLIT}/${on.id}` : inOf(way.current!));
     },
   };
@@ -157,6 +167,8 @@ function mineOf({ sum, nameOf }: OnSlip, lang: Lang): { words: string; amount: s
   if (owed > 0) return { words: t("billGet"), amount: money(owed, currency, lang) };
   return { words: clear ? t("billClear") : n ? t("billEven") : "", amount: "" };
 }
+/** Where it takes two lines, the first ends at a comma: "3 个人每人 $50.00" stays in one piece (with the slip's keep-all). */
+const byPhrase = (words: string) => words.replace(/,? /g, (gap) => (gap === " " ? "\u00a0" : gap));
 /** A line on the slip that begins with it: English starts it with a capital. */
 const begun = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -169,6 +181,7 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
   const { on, mine, sum, nameOf } = slip;
   const whole = useRef<HTMLDivElement>(null);
   const seal = useRef<HTMLSpanElement>(null);
+  const total = useRef<HTMLElement>(null);
   const [fresh] = useState(() => seenBill(code) !== on.at);
   // (someone in it is shown it with its sums, which are here in a moment)
   const ready = !mine || !!sum;
@@ -191,6 +204,10 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
     mark.style.visibility = "hidden";
     void out.current!.then(() => rest(BEAT_MS)).then(() => stamp(mark));
   }, [!!sum, clear]);
+  // one more expense is in it, somebody's here or my own a moment ago in 两清: the new amount shows itself
+  useLayoutEffect(() => {
+    if (sum && cameTo(code, `${sum.currency} ${sum.total}`)) void landed().then(() => rest(BEAT_MS)).then(() => pop(total.current!));
+  }, [sum?.total]);
   if (!ready && fresh) return null;
 
   const said = mine && sum ? saidOf(slip, lang) : null;
@@ -204,10 +221,13 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
         <span>{mine ? t("billTotal") : t(by ? "billBy" : "billByAny", { name: by })}</span>
         <span class="slip-led">
           <i aria-hidden="true" />
-          {mine ? <b class="slip-total" data-long={!said || said.total.length < 8 ? undefined : said.total.length < 11 ? "1" : "2"}>{said ? said.total : <span class="sk slip-wait" />}</b> : <b>{t("billPeople", { n: on.people.length })}</b>}
+          {mine ? <b class="slip-total" ref={total} data-long={!said || said.total.length < 8 ? undefined : said.total.length < 11 ? "1" : "2"}>{said ? said.total : <span class="sk slip-wait" />}</b> : <b>{t("billPeople", { n: on.people.length })}</b>}
         </span>
       </span>
-      <small>{mine ? (about ?? "\u00a0") : t(by ? "billAsk" : "billAskAny", { name: by })}</small>
+      <small>
+        {byPhrase(mine ? (about ?? "") : t(by ? "billAsk" : "billAskAny", { name: by })) || "\u00a0"}
+        {mine && <ChevronRight size={18} strokeWidth={2.6} aria-hidden="true" focusable="false" />}
+      </small>
       {mine && (!my || my.words) && (
         <span class="slip-line slip-mine">
           <span>{my ? my.words : "\u00a0"}</span>
@@ -272,6 +292,22 @@ async function print(slip: HTMLElement): Promise<void> {
   for (const run of runs) run.play();
   shake(Array.from({ length: FEEDS * 2 - 1 }, (_, i) => (i % 2 ? 160 : 8)));
   await runs[0].finished.catch(() => undefined);
+}
+/** What this tab last showed it to come to, kept over the way to 两清 and back. True when it is another amount now. */
+function cameTo(code: string, total: string): boolean {
+  const as = `when.sum.${code}`;
+  try {
+    const was = sessionStorage.getItem(as);
+    sessionStorage.setItem(as, total);
+    return was !== null && was !== total;
+  } catch {
+    return false;
+  }
+}
+/** Larger for a moment, toward the words it ends the line of. */
+function pop(amount: HTMLElement) {
+  if (typeof amount.animate !== "function" || still()) return;
+  amount.animate([{ transform: "none" }, { transform: "scale(1.18)", offset: 0.35 }, { transform: "scale(0.98)", offset: 0.7 }, { transform: "none" }], { duration: 460, easing: "ease-out" });
 }
 /** 两清, brought down on it. */
 function stamp(seal: HTMLElement) {

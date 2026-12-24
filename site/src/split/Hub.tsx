@@ -54,7 +54,7 @@ export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledge
       )}
       {hub && (
         <p className="split-hub-line">
-          <span>{say(lang, passesOn ? "hubOn" : "hubAll", { who: name })}</span>
+          <span>{hub.id === me ? say(lang, passesOn ? "hubOnYou" : "hubAllYou") : say(lang, passesOn ? "hubOn" : "hubAll", { who: name })}</span>
           {mayChange && (
             <button type="button" className="split-hub-change" onClick={() => setPicking(true)}>
               {say(lang, "hubChange")}

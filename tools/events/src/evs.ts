@@ -1,14 +1,17 @@
 // The published events as the pages have them (src/view/ev.ts): one language, light pictures, short names.
 import { SOURCE_ZH, webUrl, type Lang } from "./labels";
 import { lighter, picKey, throughUs } from "./pictures";
+import { calm } from "./title";
 import type { PublicEvent, Tag } from "./types";
 import { dayOf, type Ev } from "./view/ev";
 import { slugOf } from "./view/slug";
 
 /** The libraries' programs: many, alike, and with the same banners. Not the ones to show first. */
-export const LIBRARY = /^(vpl|rpl|bpl):/;
+export const LIBRARY = /^(vpl|rpl|bpl|[a-z-]+-library):/;
 
 export const isFree = (e: Pick<PublicEvent, "isFree" | "tags">) => e.isFree === true || e.tags.includes("free");
+
+export const LANGS = ["zh", "en"] as const satisfies readonly Lang[];
 
 /** A source by the name people use in the page's language. */
 export const sourceName = (name: string, lang: Lang) => (lang === "zh" ? (SOURCE_ZH[name] ?? name) : name);
@@ -40,9 +43,10 @@ const short = (iso: string) => iso.slice(0, 16);
 
 export function evOf(e: PublicEvent, lang: Lang, shared: Set<string>): Ev {
   const zh = lang === "zh";
-  const t = zh && e.titleZh ? e.titleZh : e.title;
+  const name = calm(e.title);
+  const t = zh && e.titleZh ? e.titleZh : name;
   const ev: Ev = { s: slugOf(e.id), id: e.id, t, a: e.allDay || e.timeTBD ? dayOf(e.start) : short(e.start), n: sourceName(e.sourceName, lang) };
-  if (t !== e.title) ev.o = e.title;
+  if (t !== name) ev.o = name;
   const x = zh ? e.summaryZh : e.summaryEn;
   if (x) ev.x = x;
   if (e.end) ev.b = short(e.end);

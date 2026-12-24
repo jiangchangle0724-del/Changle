@@ -76,3 +76,60 @@ export class Solid {
     return most;
   }
 }
+
+/** How far every place round a part of her is from her skin: a box of numbers (millimetres, 64 more than they are, as bytes), `lo` its corner from the bone. */
+export type FieldFile = { bone: string; lo: [number, number, number]; step: number; n: [number, number, number]; mm: string };
+
+/** Her chest, back and shoulders for her hair to lie on: the same questions as a Solid answers, right on top of a shoulder too (where slices round an upright bone aren't). */
+export class Field {
+  readonly out = new Float64Array(3);
+  readonly name: string;
+  private readonly v: Uint8Array;
+  private readonly m = new Float64Array(16);
+  private readonly inv = new Float64Array(16);
+  constructor(private readonly f: FieldFile) {
+    this.name = f.bone;
+    this.v = Uint8Array.from(atob(f.mm), (c) => c.charCodeAt(0));
+  }
+  /** Where its bone is now. */
+  bone(m: ArrayLike<number>) {
+    for (let i = 0; i < 16; i++) this.m[i] = m[i];
+    rigidInverse(this.m, this.inv);
+  }
+  /** How much nearer her than `near` (m) a place is: 0 when it's clear, or outside the box. `out` is the way out. */
+  depth(x: number, y: number, z: number, near: number): number {
+    const { f, v, m, inv } = this;
+    const [nx, ny, nz] = f.n;
+    const a = (inv[0] * x + inv[4] * y + inv[8] * z + inv[12] - f.lo[0]) / f.step;
+    const b = (inv[1] * x + inv[5] * y + inv[9] * z + inv[13] - f.lo[1]) / f.step;
+    const c = (inv[2] * x + inv[6] * y + inv[10] * z + inv[14] - f.lo[2]) / f.step;
+    if (!(a >= 0 && b >= 0 && c >= 0 && a < nx - 1 && b < ny - 1 && c < nz - 1)) return 0;
+    const i = Math.floor(a);
+    const j = Math.floor(b);
+    const k = Math.floor(c);
+    const p = a - i;
+    const q = b - j;
+    const r = c - k;
+    const o = (i * ny + j) * nz + k;
+    const X = ny * nz;
+    const [d000, d001, d010, d011, d100, d101, d110, d111] = [v[o], v[o + 1], v[o + nz], v[o + nz + 1], v[o + X], v[o + X + 1], v[o + X + nz], v[o + X + nz + 1]];
+    const e00 = d000 + (d100 - d000) * p;
+    const e01 = d001 + (d101 - d001) * p;
+    const e10 = d010 + (d110 - d010) * p;
+    const e11 = d011 + (d111 - d011) * p;
+    const e0 = e00 + (e10 - e00) * q;
+    const e1 = e01 + (e11 - e01) * q;
+    const deep = near - (e0 + (e1 - e0) * r - 64) / 1000;
+    if (deep <= 0) return 0;
+    // the way it grows, which is the way out
+    const gx = (1 - q) * ((1 - r) * (d100 - d000) + r * (d101 - d001)) + q * ((1 - r) * (d110 - d010) + r * (d111 - d011));
+    const gy = (1 - r) * (e10 - e00) + r * (e11 - e01);
+    const gz = e1 - e0;
+    const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+    const w = this.out;
+    w[0] = (m[0] * gx + m[4] * gy + m[8] * gz) / l;
+    w[1] = (m[1] * gx + m[5] * gy + m[9] * gz) / l;
+    w[2] = (m[2] * gx + m[6] * gy + m[10] * gz) / l;
+    return deep;
+  }
+}

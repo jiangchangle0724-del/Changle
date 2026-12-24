@@ -1,20 +1,21 @@
 /**
  * An expense's row that slides aside under a finger (the touch round, Steve 2026-12-12), with
- * 再记一笔 and 删除 behind it, as a phone's own lists have.
+ * 再记一笔 and 删除 behind it, as a phone's own lists have; and a payment's (已转), with 撤销 behind it (2026-12-22).
  * - It follows the finger across; a drag up or down is the page scrolling, and the row never moves
  *   (the browser has up and down: CSS `touch-action: pan-y`). Let go, it opens if it was thrown
  *   toward the start or is heading most of the way there, and closes otherwise (swipe.ts), getting
  *   there at the finger's speed (move.ts). It never deletes by itself, however far it's thrown.
  * - A drag is not a tap: the row doesn't open the expense when the finger lifts. A tap on an open
- *   row closes it.
+ *   row closes it. An open one is slid back from anywhere on it, its buttons too, and that presses
+ *   none of them (a finger on an iPhone began there, 2026-12-23).
  * - One open at a time: it closes when another starts to slide, the page scrolls, a finger comes
  *   down anywhere else, Esc, or the list changes under it.
- * - The buttons behind a closed row are out of reach (inert). Both are in 记一笔 too, for a
- *   keyboard, a screen reader, or anyone who never finds the gesture.
+ * - The buttons behind a closed row are out of reach (inert). All are where a tap on the row goes too
+ *   (记一笔, Paid.tsx), for a keyboard, a screen reader, or anyone who never finds the gesture.
  * - The first time a phone shows a list that has one, the top row slides a little aside and back,
  *   to show it can.
  */
-import { CopyPlus, Trash2 } from "lucide-react";
+import { CopyPlus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -41,6 +42,7 @@ export function SwipeRow({
   reset,
   onAgain,
   onDelete,
+  undo,
   children,
 }: {
   /** what the expense was for, as its row says it: in what the buttons say to a screen reader */
@@ -50,8 +52,10 @@ export function SwipeRow({
   hint?: boolean;
   /** anything that, changed, means the list changed under it (it closes) */
   reset?: string;
-  onAgain: () => void;
+  onAgain?: () => void;
   onDelete: () => void;
+  /** a payment's row (已转): what is behind it takes that back, and is said so */
+  undo?: boolean;
   children: ReactNode;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -62,8 +66,10 @@ export function SwipeRow({
     at: 0,
     width: 0,
     moving: null as Moving | null,
-    drag: null as { id: number; x: number; y: number; from: number; going: boolean; path: ReturnType<typeof trail> } | null,
+    drag: null as { id: number; x: number; y: number; from: number; going: boolean; onActs: boolean; path: ReturnType<typeof trail> } | null,
     slid: 0,
+    /** the last slide began on one of the buttons */
+    onActs: false,
   });
   const self = useRef({ close: () => {} });
 
@@ -183,14 +189,14 @@ export function SwipeRow({
       ref={wrap}
       onPointerDown={(e) => {
         const s = st.current;
-        if (!e.isPrimary || e.button !== 0 || e.clientX <= EDGE || acts.current?.contains(e.target as Node)) return;
+        if (!e.isPrimary || e.button !== 0 || e.clientX <= EDGE) return;
         // a row on its way somewhere is caught where it is
         if (s.moving) {
           s.at = s.moving.stop().at;
           s.moving = null;
         }
         s.width = acts.current?.offsetWidth ?? 0;
-        s.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: s.at, going: false, path: trail() };
+        s.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: s.at, going: false, onActs: !!acts.current?.contains(e.target as Node), path: trail() };
         s.drag.path.add(e.timeStamp, e.clientX, 0);
       }}
       onPointerMove={(e) => {
@@ -205,6 +211,7 @@ export function SwipeRow({
             return;
           }
           d.going = true;
+          s.onActs = d.onActs;
           // another row open closes as this one starts
           if (opened && opened !== self.current) opened.close();
           try {
@@ -234,7 +241,8 @@ export function SwipeRow({
       }}
       onClickCapture={(e) => {
         const s = st.current;
-        if (acts.current?.contains(e.target as Node)) return;
+        // (a tap on a button the row has only just uncovered is a tap; a slide that began on one isn't)
+        if (acts.current?.contains(e.target as Node) && !s.onActs) return;
         // the click a slide ends with (a mouse sends one): it came from the slide, and does nothing
         if (s.slid && e.timeStamp - s.slid < QUIET_MS) {
           e.stopPropagation();
@@ -242,6 +250,7 @@ export function SwipeRow({
           s.slid = 0;
           return;
         }
+        if (acts.current?.contains(e.target as Node)) return;
         // a tap on an open row closes it, and opens nothing
         if (open) {
           e.stopPropagation();
@@ -251,30 +260,32 @@ export function SwipeRow({
       }}
     >
       <div className="split-swipe-acts" ref={acts} inert={!open} aria-hidden={!open}>
+        {onAgain && (
+          <button
+            type="button"
+            className="split-swipe-act is-again"
+            aria-label={say(lang, "againFor", { what })}
+            onClick={() => {
+              self.current.close();
+              onAgain();
+            }}
+          >
+            <CopyPlus aria-hidden="true" />
+            <span>{say(lang, "again")}</span>
+          </button>
+        )}
         <button
           type="button"
-          className="split-swipe-act is-again"
-          aria-label={say(lang, "againFor", { what })}
-          onClick={() => {
-            self.current.close();
-            onAgain();
-          }}
-        >
-          <CopyPlus aria-hidden="true" />
-          <span>{say(lang, "again")}</span>
-        </button>
-        <button
-          type="button"
-          className="split-swipe-act is-delete"
-          aria-label={say(lang, "deleteFor", { what })}
+          className={`split-swipe-act ${undo ? "is-undo" : "is-delete"}`}
+          aria-label={say(lang, undo ? "undoPaidFor" : "deleteFor", { what })}
           onClick={() => {
             haptic(12);
             if (opened === self.current) opened = null;
             onDelete();
           }}
         >
-          <Trash2 aria-hidden="true" />
-          <span>{say(lang, "delete")}</span>
+          {undo ? <Undo2 aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+          <span>{say(lang, undo ? "undo" : "delete")}</span>
         </button>
       </div>
       <div className="split-swipe-face" ref={face}>

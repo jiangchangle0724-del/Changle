@@ -181,10 +181,11 @@ try {
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 倒数收起来`, (await until(() => pad.page.evaluate(() => document.getElementById('countdown').hidden), 2500)) >= 0);
 
   // 房主的抓键：真按下去就是抓，松开就放
-  const grabL = host.locator('#touch .grab:not(.r)');
-  await grabL.dispatchEvent('pointerdown', { pointerId: 7, isPrimary: true, pointerType: 'touch' });
+  const thumb = await host.context().newCDPSession(host);
+  const grabL = await host.locator('#touch .grab:not(.r)').boundingBox();
+  await thumb.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grabL.x + grabL.width / 2, y: grabL.y + grabL.height / 2, id: 7 }] });
   check('房主按住左手键就是抓', await host.evaluate(() => hangOn.touch.grab.l && document.querySelector('#touch .grab:not(.r)').classList.contains('down')));
-  await grabL.dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, pointerType: 'touch' });
+  await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   check('松开就放', await host.evaluate(() => !hangOn.touch.grab.l));
   // 房主往右荡
   const hx = await host.evaluate(() => hangOn.sim.players[hangOn.localIndex].body.x);
@@ -424,6 +425,27 @@ try {
   check('手边有能抓的：两只手套亮起来', (await until(() => solo.page.evaluate(() => document.querySelectorAll('#touch .grab.can').length === 2), 3000)) >= 0);
   await solo.page.evaluate(() => Object.assign(hangOn.touch.grab, { r: true }));
   check('抓住了：右手套握成拳', (await until(() => solo.page.evaluate(() => document.querySelector('#touch .grab.r').classList.contains('hold')), 3000)) >= 0);
+  // 浏览器不发 pointer 事件了（菜单里滑过以后，Chromium 有时候会这样）：摇杆、手套、暂停照样用，抬起来就松（pad/controls.ts 看 touch 事件）
+  await solo.page.evaluate(() => {
+    window.deaf = true;
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, (e) => window.deaf && e.stopImmediatePropagation(), true);
+  });
+  const zone = await spot('#touch .stickzone', 1);
+  const right = await spot('#touch .grab.r', 2);
+  await two.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [zone] });
+  await two.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...zone, x: zone.x - 70 }] });
+  await two.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...zone, x: zone.x - 70 }, right] });
+  await sleep(150);
+  const felt = await solo.page.evaluate(() => ({ x: hangOn.touch.aim.x, r: hangOn.touch.grab.r }));
+  await two.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(100);
+  const after = await solo.page.evaluate(() => ({ x: hangOn.touch.aim.x, r: hangOn.touch.grab.r }));
+  await solo.page.evaluate(() => (window.deaf = false));
+  check('一个 pointer 事件都没有：摇杆推得动、手套抓得住，抬起来都松', felt.x < -0.9 && felt.r && after.x === 0 && !after.r, JSON.stringify({ felt, after }));
+  await solo.page.evaluate(() => { const l = hangOn.sim.level; hangOn.sim.teleport(0, l.spawn.x, l.spawn.y); });
+  await sleep(500);
+  await solo.page.evaluate(() => { Object.assign(hangOn.touch.aim, { x: 1, y: 0 }); Object.assign(hangOn.touch.grab, { r: true }); });
+  await until(() => solo.page.evaluate(() => !!hangOn.sim.players[0].arms[1].grip), 3000);
   // 抓着的时候开暂停（切出去回条微信也一样）：手不松，接着玩以后还多抓三秒，手套闪着等拇指回来；没按回去才松（pad/keep.ts）
   const grips = () => solo.page.evaluate(() => { const g = document.querySelector('#touch .grab.r'); return { on: !!hangOn.sim.players[0].arms[1].grip, blink: g.classList.contains('hold') && g.classList.contains('keep') }; });
   await solo.page.locator('#pauseBtn').tap();

@@ -7,6 +7,8 @@
 // the others' links (src/merge.ts). A pass, a package, a listing over a year or one with no name is
 // held back, and an end before its start dropped (src/quality.ts); the log's note says how many.
 import { storedLabels, withCareer } from "./career";
+import { keepEdition } from "./edition";
+import { LANGS } from "./evs";
 import { withName } from "./kind";
 import { withMusic } from "./music";
 import { inRegion } from "./geo";
@@ -60,8 +62,54 @@ export interface PublishResult {
   kept: boolean;
 }
 
-/** `note`: said in the log's publish row (a publish later in the day: src/arrival.ts). */
-export async function publish(env: Env, runId: string, note: string | null = null): Promise<PublishResult> {
+/** The second half of a publish: what the first found, as JSON, and what it needs to know. */
+export interface Found {
+  runId: string;
+  from: string;
+  to: string;
+  /** The events that passed the last look, a JSON list. */
+  events: string;
+  /** How many the list that's up has. */
+  previous: number;
+}
+
+export interface PutOut {
+  count: number;
+  /** Less than half of what's up: that stays. */
+  kept: boolean;
+  /** Listings merged into another. */
+  merged: number;
+  /** What went wrong with the editions, if anything: the pages show the list before. */
+  behind: string | null;
+}
+
+/** What comes after the list is stored: its editions for the pages (src/edition.ts), given the list as stored. */
+export type Editions = (json: string) => Promise<unknown>;
+
+/**
+ * One event listed by several sources published once, the list stored, its editions made. A step of
+ * its own (the Worker's, src/worker.ts), and so is each edition: with 1,000 events and more, reading
+ * the database, merging and wording them in one took three times what a step has.
+ */
+export async function putOut(env: Pick<Env, "CACHE">, f: Found, editions: Editions = (json) => Promise.all(LANGS.map((lang) => keepEdition(env, lang, json)))): Promise<PutOut> {
+  const { events, merges } = mergeDuplicates(JSON.parse(f.events) as PublicEvent[]);
+  // Yesterday had a real list and today has under half of it: something broke. Keep yesterday's.
+  if (f.previous >= 20 && events.length < f.previous / 2) return { count: events.length, kept: true, merged: merges.length, behind: null };
+  const out: Published = { runId: f.runId, generatedAt: new Date().toISOString(), from: f.from, to: f.to, count: events.length, events };
+  const json = JSON.stringify(out);
+  await env.CACHE.put(LIVE_KEY, json);
+  await env.CACHE.put(MERGES_KEY, JSON.stringify({ runId: f.runId, merges }));
+  // (one that fails leaves the pages on the list before: said in the log, seen by the daily check)
+  let behind: string | null = null;
+  await editions(json).catch((e: unknown) => (behind = `the pages' editions: ${e instanceof Error ? e.message : String(e)}`));
+  return { count: events.length, kept: false, merged: merges.length, behind };
+}
+
+/**
+ * `note`: said in the log's publish row (a publish later in the day: src/arrival.ts). `finish`: the
+ * second half, a step of its own in the Worker.
+ */
+export async function publish(env: Env, runId: string, note: string | null = null, finish: (f: Found) => Promise<PutOut> = (f) => putOut(env, f)): Promise<PublishResult> {
   const started = Date.now();
   await ensureSchema(env.DB);
   const w = windowOf(runId);
@@ -112,17 +160,11 @@ export async function publish(env: Env, runId: string, note: string | null = nul
   }));
   // the last look: no pass, no package, nothing without a name or running more than a year (src/quality.ts)
   const { events: passed, held } = gate(listed);
-  const { events, merges } = mergeDuplicates(passed);
   // how many the list that's up has: the last publish that was written (its log row; reading the
   // list itself back would take a sixth of the step's 10 ms of CPU)
   const last = await env.DB.prepare("SELECT found FROM fetch_log WHERE source = 'publish' AND error IS NULL ORDER BY id DESC LIMIT 1").first<{ found: number }>();
   const previous = last?.found ?? 0;
-  // Yesterday had a real list and today has under half of it: something broke. Keep yesterday's.
-  const kept = previous >= 20 && events.length < previous / 2;
-  if (!kept) {
-    const out: Published = { runId, generatedAt: new Date().toISOString(), from: w.from, to: w.to, count: events.length, events };
-    await env.CACHE.put(LIVE_KEY, JSON.stringify(out));
-  }
+  const { count, kept, merged, behind } = await finish({ runId, from: w.from, to: w.to, events: JSON.stringify(passed), previous });
   await env.DB.prepare(
     `INSERT INTO fetch_log (run_id, source, part, started_at, ms, found, in_window, error, note) VALUES (?1, 'publish', 0, ?2, ?3, ?4, ?4, ?5, ?6)`,
   )
@@ -130,11 +172,10 @@ export async function publish(env: Env, runId: string, note: string | null = nul
       runId,
       new Date(started).toISOString(),
       Date.now() - started,
-      events.length,
-      kept ? `kept yesterday's ${previous}: today had only ${events.length}` : null,
-      [note, merges.length ? `${merges.length} listed twice, published once` : null, heldNote(held)].filter(Boolean).join("; ") || null,
+      count,
+      kept ? `kept yesterday's ${previous}: today had only ${count}` : null,
+      [note, behind, merged ? `${merged} listed twice, published once` : null, heldNote(held)].filter(Boolean).join("; ") || null,
     )
     .run();
-  if (!kept) await env.CACHE.put(MERGES_KEY, JSON.stringify({ runId, merges }));
-  return { runId, count: events.length, previous, kept };
+  return { runId, count, previous, kept };
 }
