@@ -3,7 +3,7 @@
 // to the results; it draws nothing.
 import { useEffect, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
-import { lightDevice } from "../art/satellite";
+import { lightDevice } from "../device";
 import { bgm } from "../bgm";
 import { prefs } from "../prefs";
 import { serverNow } from "../store";
