@@ -78,19 +78,22 @@ export default async (h) => {
   await h.wait(1500);
   await foot("3-closed", dark, "closed, it is the game's dark again");
 
-  // a page with nothing at its foot says no colour, and a sheet's doesn't stay there either
-  await h.open("/g/draw-and-guess/play", { players: 4 });
-  h.check(await h.seen(".dg-wall", 20000), "a wall, and no buttons at the foot of it");
-  await h.calm();
-  await h.wait(3000);
-  const wall = await strip("4-wall");
-  await h.js(`([...document.querySelectorAll(".ui-game-header button")].find((b) => /玩法/.test(b.innerText + b.ariaLabel)).click(), 1)`);
-  h.check(await h.seen(".sheet", 20000), "how it's played");
-  await h.wait(1600);
-  await foot("5-rules", await colour("var(--dusk)"), "the sheet goes on to the foot of the glass");
-  await h.js(`(document.querySelector(".sheet-close").click(), 1)`);
-  await h.wait(1500);
-  await foot("6-wall", wall, "closed, it is as it was");
+  // Pages that say no colour at their foot: a sheet's doesn't stay there either. On 最后一张's there is only the room's
+  // light, as big as the screen, and from a thing like that Safari takes no new colour while it has an old one.
+  for (const [page, name, there] of [["last-card", "light", ".room-light"], ["draw-and-guess", "wall", ".dg-wall"]]) {
+    await h.open(`/g/${page}/play`, { players: 4 });
+    h.check(await h.seen(there, 20000), `${name}: nothing at the foot of the page`);
+    await h.calm();
+    await h.wait(3000);
+    const was = await strip(`4-${name}`);
+    await h.js(`([...document.querySelectorAll("header button")].find((b) => /玩法/.test(b.innerText + b.ariaLabel)).click(), 1)`);
+    h.check(await h.seen(".sheet", 20000), "how it's played");
+    await h.wait(1600);
+    await foot(`5-${name}-rules`, await colour("var(--dusk)"), "the sheet goes on to the foot of the glass");
+    await h.js(`(document.querySelector(".sheet-close").click(), 1)`);
+    await h.wait(1500);
+    await foot(`6-${name}`, was, "closed, it is as it was");
+  }
 
   // the dock, over a list: as the page opens, and once a finger has pushed it up (Safari's bar shrinks then)
   await h.open("/tools", { store: { "changle.since": "Mon Dec 21 2026", "changle.played": ["king", "undercover"] } });
