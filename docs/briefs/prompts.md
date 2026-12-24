@@ -38,7 +38,7 @@
 - `site/tests/engine.test.ts` 里名字以 `prompts` 开头的测试（卡片、称号、单机的一桌、联机、旧房间）；`site/tests/ai-prompts.test.ts`（AI 出题：格式、敏感词、次数）
 - `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，跑过，都过
 - `prompts_check.py side`（2026-12-24，十分钟）：手机横着拿、浏览器的栏都在的时候，单机和五个人的牌桌每一步量一遍：没有东西被顶栏或按钮盖住，不用滚就点得到，字没撑满按钮。`fit`、`play`、`who` 开头也多看一眼：开始按钮上没有压着东西
-- 真手指：`site/scripts/ios_touch/prompts.mjs`（2026-12-24）在 iPhone 模拟器的 Safari 里把全家版玩到上台，再把谁干的传着玩一整轮：甩、按住、慢拖、撤回、键盘、揭晓的声音、每秒几帧。PR 正文写 `ios-touch: prompts`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only=prompts`。在这里先试：`PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts`（先 `npm run build`）
+- 真手指（2026-12-24，苹果 iPhone 模拟器的 Safari）：`site/scripts/ios_touch/prompts.mjs` 把全家版玩到上台，`prompts-who.mjs` 把谁干的传着玩一整轮。看的是：开始按钮上有没有压着东西、甩、按住、慢拖、撤回、键盘、听不听得到声音、每秒几帧。PR 正文写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only="prompts prompts-who"`（慢的 Mac 一次只跑得完一个，分开派）。在这里先试：`npm run build`，再 `HAND=finger PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts prompts-who`
 - iPhone 模拟器里的 Safari：`site/scripts/ios_scenes.mjs` 里名字以 `prompts-` 开头的十八个画面。PR 正文写一行 `ios-look: prompts`，贴标签 `ios-look`，图在那次运行的 artifact 里
 - CI 的截图 `game-never-have-i-ever.png` 只拍单机打开时的封面；封面下面那张是随机抽的，边上露出的颜色不算（`screens.spec.ts` 的 `HIDE`）
 
