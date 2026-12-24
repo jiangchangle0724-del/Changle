@@ -15,10 +15,11 @@ import { t, type Key } from "../i18n";
 import { clearPacking } from "../kept";
 import { lookingAt } from "../look";
 import { go, replaceAddress } from "../nav";
+import { countOnIcon } from "../waiting";
 import { brandStyle, IconCheck, IconDown, IconNext, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
 import { IconMade } from "./CustomCard";
 import { ding } from "./ding";
-import { offerState, onReturn, OwnerLocked, TroublePanel, useMerchant } from "./My";
+import { offerState, onReturn, OwnerLocked, shutOut, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
 
 export { useWide } from "./Frame";
@@ -332,6 +333,11 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
     await read();
   };
   const say: DeskAt["say"] = (text, act) => setToast(text === null ? null : { text, act });
+  // (T117: on the app's icon too, for all of their shops; none, once nobody's signed in here)
+  const onIcon = trouble && shutOut(trouble) ? 0 : !home || lookingAt() ? null : home.shops.reduce((n, one) => n + ordersWait(one) + (can(one.rights, "handle") ? (one.booking?.fresh ?? 0) : 0), 0);
+  useEffect(() => {
+    if (onIcon !== null) void countOnIcon(onIcon);
+  }, [onIcon, loading]);
   useEffect(() => {
     if (!home || loading) return;
     const offers = home.shops.flatMap((shop) => shop.offers);

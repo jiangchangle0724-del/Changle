@@ -96,6 +96,10 @@ instead, `site/src/party/dj/`.)
   the TV cheers beside the floor's combo, 「金色动作！N 人跳中」, with fireworks when half or more
   got it. The results count each dancer's (`PlayerResult.gold` of `Results.golds`); none in the
   metronome.
+- **A page older than its room** (`src/client/fresh.ts`): every page works a dance out for itself, so a TV
+  left open while a new version goes live would teach another lesson than the phones. A new version drops
+  every socket; when one comes back the page asks for its own address again, and if `src/shared` has
+  changed (the `show` meta, `scripts/build.mjs`) it loads itself anew, between dances only.
 - **The camera mode** (as Just Dance 2026's Camera Controller, which is solo; here every player can
   have their own): 开摄像头 on a phone, which then stands 2 to 3 m away facing its player, and its
   camera watches the whole body. The pose model is MediaPipe's Pose Landmarker (its lite model,
@@ -471,6 +475,10 @@ slow part comes once more by itself when nobody danced it; a slow network (the s
 counts), a next song that won't play here (another one), a room that takes its time (the songs are up
 all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
 song, with its player still by the phone; no page errors. About five minutes.
+
+`scripts/fresh-check.cjs` (the same Worker) plays a new version going live in the middle of a dance: the
+TV, the phone and one phone by itself each load themselves anew once nothing plays, back in the same
+room, and never go round and round. About two and a half minutes.
 
 `scripts/shaders-check.cjs` (no Worker: `npm run build` first) draws the stage through every scene, in
 software, with everything it has and with the least: no shader is made after the first picture.

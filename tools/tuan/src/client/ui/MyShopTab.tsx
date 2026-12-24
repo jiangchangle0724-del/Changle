@@ -215,7 +215,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           <h2 class="wb-part-title" id="wb-phone">
             {t(wide ? "wbDevice" : "wbPhone")}
           </h2>
-          {live && may("handle") && <DingRow books={booksOnly(shop)} say={say} />}
+          {live && may("handle") && <DingRow books={booksOnly(shop)} mornings say={say} />}
           <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
         </section>
       )}

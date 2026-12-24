@@ -215,6 +215,10 @@ const scenes = [
   { name: "truth-lying", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1800], ["click", ".td-dock button", 1]], seconds: 18 },
   { name: "truth-seats", path: TRUTH, players: 6, steps: [["wait", 2600], ["hold", ".td-seat-face", 0]], seconds: 8 },
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
+  // the feasts: their lights, the hat on the bottle's label, one of their cards; and how smoothly it all turns
+  { name: "truth-xmas", path: TRUTH, players: 5, clock: "2026-12-24T21:00:00", steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
+  { name: "truth-nye", path: TRUTH, players: 5, clock: "2026-12-31T22:00:00", steps: [...spun, ["click", "button.td-pick", 1]], seconds: 14 },
+  { name: "truth-cny", path: TRUTH, players: 5, clock: "2027-02-06T20:00:00", steps: [["wait", 4500], ["fps", "at rest"], ["click", ".td-dock button"], ["wait", 300], ["fps", "turning"], ["report"]], seconds: 13 },
   // two rounds: a truth answered, then a dare refused
   { name: "truth-film", path: TRUTH, players: 6, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 2600], ["click", ".td-dock button", 1], ["wait", 1800], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900], ["click", "button.td-pick", 1], ["wait", 2200], ["click", pay], ["wait", 2600]], seconds: 34, film: true },
   // 我从来没有: the cover, a card with two faces tapped, one that names somebody, the only one who has, its settings before and after the other game is picked, the gold card, a big table, and a few cards thrown both ways

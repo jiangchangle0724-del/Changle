@@ -150,5 +150,11 @@ final class Finger: XCTestCase {
     say("the phone asks", asks.exists ? asks.label : "no", asks.exists)
     if let yes = find(["允许", "Allow"], in: springboard) { yes.tap(); sleep(8) }
     picture("the bell, on")
+    // how many wait, on its icon: counted as 今天 looks again (src/client/waiting.ts)
+    XCUIDevice.shared.press(.home); sleep(3)
+    webapp.activate(); sleep(6)
+    XCUIDevice.shared.press(.home); sleep(3)
+    picture("its icon, and how many wait")
+    say("its icon, and how many wait", "\(icon.value ?? "nothing")", "\(icon.value ?? "")".contains("1"))
   }
 }

@@ -133,15 +133,44 @@
   }
 }
 
+/* ---------- the wish page: its jar stands on the same table, with a ribbon round its neck (home/wish/Jar.tsx) ---------- */
+/* until its picture has come: the same one, 72 pixels wide and out of focus (styles/wish.css) */
+:root[data-skin="xmas"] .jar::before {
+  background-image: url("data:image/webp;base64,UklGRtgFAABXRUJQVlA4WAoAAAAQAAAARwAANAAAQUxQSIIBAAARV6CobSM2VRDj9usiIlDV6rxPAsqt7QmbpGjZ88CVSfFIMUhGxSip5MZb3Hj5/ma75M3QRvR/Ath/0OV2u93cUDDU1WMkkepIhcphA67F6bokEodTAxwXO5ficGWlIcWsBeeSa2E3d7kTdcFxgVays5KauLcYWK9UUolwpVa9NcDkgWxldx7EgWAGz4lISCKaNRCoXVPXtUkLrph+6bYxacONR7ZFk6j5MFON4ibCC73ljbf05EQ6bSC5HR0vPEerlYyJyHX4uvCcqyanjNRDb30nG5MpE4uRg+BOZDybTFYyuPFqvdF8eGgeTlejoPLydF3Sp2KNIwJ10j32AV5JX/i1Rgkp7DoXEGpbNJ4xlNd4AQmL2huIhpVcEiWU5ghuVXnB9as84goqJ7gRlVPcscorrqByjetXmcM5VQL3X4E9o4650hPKwZTn7jBtrsZimA2mu4OY8mixN632EAPG9m/U1r0MuymaCrdOBnZFefWN2h90OLnr5ajOQMIbGGDfElZQOCAwBAAAMBUAnQEqSAA1AD7RVKFLqCSjIbAYDMkAGglsAMj/0vA/6Ch1PJhgPK787Ho455b0Af53fEPQA/YD03/ZE/u2CAbUtcZ0luVsSP8V6JaVPHd6LWd76r9g/mbvYz/WtyBd+xgFcuFyr9iiE562mDw3My+652Sx7kCVzta9KzdO1W7zkfdXscz7GgTjGjR6py8JtAOKcRfEXolKEFOtfhsMUQ4fUreKb0LJKTEy+rGYNwZhwAD+/K0fwSnSpxV3p5XdUfVEL4IkvIXvaVm34e56w8PNvDXg4j3BYzxG/0rpXaFrI8Gfiq5fbQDIvtD+vknzl8iNc11RCl72koX9XLkPvznEwhEbFKjzbf3SHK9GEpviap2qvcbCNOwZUFtFHqFs0VFyV8o4RCkBrovWvQAFOP9foYFnfiSzLPOyZVbUFoZDxnzjaBo9nsxnx66b4Q6WOCEKg5XR/5gQgqtWL0ONZMNuFuLgLsRz6Q6nS9nkaZWsCyKxb8T1qUAyIsL5wfvbAXinPIqJRjF96vI3ZO2BX5kf7flltE79lFz86m7QVDIqoCOHu7tA7tZAXpmgHBSrvZXsVQa5IgNzdtaBpV5z7kJ/vVkNSmgBrKsJi2WVRem571MPItUMhwGZxfN0Y2128FeXQYPib8483SFksB52zHYshdi6fscjHdkbpztjOCpxGaZy0CG+curZgvFRvEUJlhAhtWQsXe5ZfDOf3ETnFcHVT9BV0M6dC+/uReNsfMCuQscE7+QEE+H/GQu4uyeiD5+XRRpwG23xfSXx4BhsjkPOac82ZyttXzwp2TNb6m6r+dUM/M5OUxaeIpLQM0XUXeXmOuHL0ZbpRAdIrpei0uXdj/trznuC1UmMxhHBvvtDaRs1OrZZZgFsVEhIv/ZCKUrXhLxI2v+eYhy/FBWh246X5l5Q06PR112oVcqE2lJZuMebhVuIPr39H0OulrbW2YahkkiMEyFr1hK2CEMcA+zSbuY9519iyH2bnpNB89MeH0bjig/mZ89+SywCqGtn82Fq2XhGi7ymQ+GW4Nnv9DXtiulHWuGhhdjvqj8VPkm9Kxdr1IhXh7g70l8DPTSkoRyChsmoZbqfGZm4wll/DLjKynxC6HiaOMBku46zxsTJsRDxSnJz4l19jUw1Uv81tp5lkJMa9/aiQaR6f0fNdvExU0D0gFRJpZ0Zbvwu7Kox+BNTb29gkZET1S6OQyxDFfqMyLQ1E5/x0fz/lKr/wAWxgDgR28AHc375XMSBuXP60su37nFj2urt3/+dEnn44+FFzpfesD40NDGMfhl0/cO1wvYf2TlCUOHf/9ADqbVYeegdiiItSgkw8lh1/4JbB18LUX3T8f9MB/bWcuk83/8ft/XR6FRJysav88N6+5A6ACKq95yhpL0DxZ4JxdueVwxi9mo1M34/4l4UAAAAAA==");
+}
+/* (and what stands there while the page's own file is on its way: styles/home.css) */
+:root[data-skin="xmas"] .tab-loading.is-jar {
+  background-image: url("/art/xmas/v1/jar/scene.webp");
+}
+/* candle light round it for the violet */
+:root[data-skin="xmas"] .jar-glow {
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--xmas-gold) 24%, transparent), transparent 62%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--xmas-red) 14%, transparent), transparent);
+}
+/* it snows from the top of the page down to the table: past it, and through the glass behind the stars (on a wide
+   screen the jar has a column to itself, and the snow thins out at its sides) */
+:root[data-skin="xmas"] .jar .snow {
+  --fall: calc(var(--over, 0px) + var(--u) * 330);
+  z-index: 1;
+  top: calc(-1 * var(--over, 0px));
+}
+@media (min-width: 600px) {
+  :root[data-skin="xmas"] .jar .snow {
+    mask-image: linear-gradient(transparent, black 9%, black 72%, transparent), linear-gradient(90deg, transparent, black 16%, black 84%, transparent);
+    mask-composite: intersect;
+  }
+}
+
 /* ---------- the one button that matters: red, with snow on it ---------- */
-:root[data-skin="xmas"] .hero .pick-start {
+:root[data-skin="xmas"] :is(.hero, .wish-go) .pick-start {
   position: relative;
   background: linear-gradient(180deg, color-mix(in oklab, var(--xmas-red) 90%, var(--xmas-snow)), var(--xmas-red) 42%, var(--xmas-berry));
   color: var(--color-paper);
   box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--xmas-red) 75%, transparent);
 }
 /* snow lies along the top edge of things: its ends as they are, its middle as many times over as it takes */
-:root[data-skin="xmas"] .hero .pick-start::before,
+:root[data-skin="xmas"] :is(.hero, .wish-go) .pick-start::before,
 :root[data-skin="xmas"] .hero .seats::before,
 :root[data-skin="xmas"] .dock::before {
   --deep: 21px;

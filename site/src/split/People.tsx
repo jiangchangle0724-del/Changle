@@ -180,7 +180,10 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
                         <strong>{paysLine(ledger, t.from, t.to, me, lang)}</strong>
                         <span>{dayLabel(localDay(t.at), today, lang)}</span>
                       </span>
-                      <span className="split-row-amount">{sum(t.amount)}</span>
+                      <span className="split-row-amount">
+                        {sum(t.amount)}
+                        {!!t.late && <small>{say(lang, "lateExtra", { amount: sum(t.late) })}</small>}
+                      </span>
                     </div>
                   </li>
                 ))}
