@@ -194,6 +194,8 @@ export function playCarols(b: Bus, volume: number, lost: () => void) {
     if (dead) return;
     dead = true;
     window.clearInterval(timer);
+    // (a game with a soundtrack of its own wants that memory more: the phone keeps the files, so they are back in a moment)
+    tapes.clear();
     try {
       const t = c.currentTime;
       out.gain.cancelScheduledValues(t);
