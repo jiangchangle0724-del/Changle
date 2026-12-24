@@ -3182,6 +3182,84 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const table = (config: Record<string, unknown> = {}) => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "superlatives" });
+    t.g("p0", "config", config);
+    const see = (pid = "p0") => t.view<V<"superlatives">>(pid);
+    const cups = () => Object.values(see().awards).flat().length;
+    const vote = (...who: string[]) => who.forEach((pid) => t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot }));
+    const all = ["p0", "p1", "p2", "p3"];
+    const award = () => (vote(...all), t.g("p0", "open"), t.g("p0", "toast"));
+    return { ...t, see, cups, vote, all, award };
+  };
+  let t = table();
+  ok(nothing(t.g("p0", "photo")), "nothing to photograph at the setup");
+  t.g("p0", "start");
+  t.vote("p1");
+  ok(nothing(t.g("p0", "photo")) && t.see().phase === "vote", "nor before anybody has an award");
+  t.g("p0", "next");
+  t.vote("p0", "p2", "p3");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  const first = t.see().title.zh;
+  ok(nothing(t.g("p1", "photo")) && t.see().phase === "reveal", "only the host calls it");
+  // between two awards
+  let drunk = t.pens().length;
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.see("p3").awards.p2?.[0].zh === first && t.cups() === 1, "after the first award: the photograph, one of one");
+  ok(t.see("p3").nods.p2 === 3 && t.see().stampAt === clock + 15_000 && t.pens().length === drunk, "with everything the last titles are worked out from, and the toast still to come");
+  ok(nothing(t.g("p0", "photo")), "once");
+  t.advance(15_100);
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "the toast lands on it");
+  // on from there, and again in the middle of a vote: the title nobody has won goes
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "vote" && t.see().round === 2 && t.see().total === 6, "five more after it");
+  const dropped = t.see().title.zh;
+  t.vote("p1", "p3");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.cups() === 1, "two votes in: that award is nobody's");
+  t.advance(50_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 1, "and the ballot's clock running out changes nothing");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().round === 2 && t.see().title.zh !== dropped, "the next one is another title, with its number");
+  // everybody has voted, the card is still in its envelope: theirs all the same
+  t.vote(...t.all);
+  ok(t.see().phase === "open", "the envelope");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 2 && t.see().total === 2 && t.see().awards.p2?.length === 2 && t.see().nods.p2 === 6 && t.see().hits.p1 === 2, "opened for the photograph, its votes counted");
+  t.advance(17_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 2, "and it isn't given twice by the envelope's clock");
+  // the winner has only just come up: their sip doesn't land on the photograph
+  t.g("p0", "more", { n: 5 });
+  t.vote(...t.all);
+  t.g("p0", "open");
+  drunk = t.pens().length;
+  t.g("p0", "photo");
+  t.advance(9100);
+  ok(t.see().round === 3 && t.cups() === 3 && t.pens().length === drunk, "nobody's sip lands on it");
+  t.g("p0", "toast");
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "only the whole table's");
+
+  // paranoia: a title nobody has been named for goes; one that is on a shelf stays, and comes out
+  t = table({ mode: "whisper" });
+  t.g("p0", "start");
+  ok(nothing(t.g("p0", "photo")), "paranoia: nobody named yet");
+  t.g("p0", "name", { target: "p1" });
+  t.g("p0", "photo");
+  ok(t.see("p3").phase === "ceremony" && t.see("p3").round === 1 && t.see("p3").awards.p1?.[0].by === "p0" && t.see("p3").awards.p1[0].zh !== "？？？", "paranoia: named, still wondering: everybody reads it on the photograph");
+  t.advance(46_000);
+  ok(t.see().phase === "ceremony", "paranoia: their clock is off");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "ask" && t.see().asker === "p1" && t.see().round === 2, "paranoia: on from there");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.cups() === 1, "paranoia: in the middle of reading one");
+  t.advance(61_000);
+  ok(t.see().phase === "ceremony", "paranoia: nobody is handed a title any more");
+}));
+
 test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
   const a = (zh: string, n: number) => ({ zh, en: zh, n });
   const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
@@ -7355,7 +7433,20 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(t.view<V>("p1").phase === "brief", "only the reader says they're ready");
   t.g("p2", "ready");
   v = t.view<V>("p1");
-  ok(v.phase === "act" && v.actMs === 180_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "three minutes, no twist, and every phone can follow along");
+  ok(v.phase === "act" && v.actMs === 300_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "five minutes at most, no twist, and every phone can follow along");
+  // it goes by itself: the reader's phone says which line they've got to
+  t.g("p2", "cue", { at: 0, to: 2 });
+  ok(t.view<V>("p1").cue?.i === 2, "the reader is on the third line: everyone sees it");
+  t.g("p2", "cue", { at: 0, to: 1 });
+  ok(t.view<V>("p1").cue?.i === 1, "a tap on a word further up: back to that line (whatever the phone last knew)");
+  t.g("p1", "cue", { at: 1, to: 3 });
+  t.g("p2", "cue", { at: 1, to: 99 });
+  t.g("p2", "cue", { at: 1, to: -1 });
+  t.g("p2", "cue", { at: 1, to: 1.5 });
+  t.g("p2", "cue", { at: 1, to: "2" });
+  ok(t.view<V>("p1").cue?.i === 1 && t.view<V>("p1").phase === "act", "not from the audience, and not to a line there isn't");
+  t.g("p0", "cue", { at: 1 });
+  ok(t.view<V>("p1").cue?.i === 2, "the host can still move it on a line");
   t.g("p2", "cut");
   ok(t.view<V>("p1").phase === "vote", "the reader says when they're done");
   t.g("p1", "vote", { guess: "p2", stars: { p2: 2 } });
@@ -7380,8 +7471,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(st().cast.join() === "p3", "two volunteers: whoever has read least goes first");
   ok(second.id !== piece.id && second.set === "en" && second.kind !== piece.kind && ["cry", "deadpan"].includes(second.kind), "another piece, and the kinds take turns");
   t.g("p3", "ready");
-  t.advance(180_000 + 1000);
-  ok(t.view<V>("p1").phase === "vote", "time's up: the vote");
+  t.g("p3", "cue", { at: 0, to: second.lines.length });
+  ok(t.view<V>("p1").phase === "vote", "past the last line, the reading is over");
   for (const a of ["p0", "p1", "p2", "p4"]) t.g(a, "vote", { stars: { p3: 5 } });
   v = t.view<V>("p1");
   ok(v.result!.stars.p3 === 5 && v.result!.best.join() === "p3" && !v.result!.losers.length && v.awards.p3 === 1, "five stars from everyone takes the trophy, and nobody pays");
@@ -7399,7 +7490,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   const reader = "p1";
   ok(ust().cast.join() === reader && DRAMA_READINGS[ust().read!].id !== firstPiece.id, "another piece, and now the volunteer reads it");
   u.g(reader, "ready");
-  u.g(reader, "cut");
+  u.advance(300_000 + 1000);
+  ok(u.view<V>("p0").phase === "vote", "time's up: the vote");
   for (const a of u.ids.filter((id) => id !== reader)) u.g(a, "vote", { stars: { [reader]: 3 } });
   const r = u.view<V>("p0").result!;
   ok(r.stars[reader] === 3 && !r.losers.length && !r.best.length, "exactly three stars passes");

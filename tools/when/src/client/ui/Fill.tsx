@@ -2,10 +2,10 @@
 // (有空, 尽量来) and are the legend at once; a few chips fill many cells; everything else (a sentence,
 // another gathering's answers, a time to the minute) is one tap further away. Nobody is asked who
 // they are until they have filled in.
-import { ChevronRight, MessageCircle, Moon, Send } from "lucide-preact";
+import { ChevronDown, ChevronRight, Globe, MessageCircle, Moon, Send } from "lucide-preact";
 import type { Ref } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { deadlineLabel, deadlineSoon, parseSlot, partRange, quickSlots, spanLabel } from "../../engine";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { layOf, parseSlot } from "../../engine";
 import type { Answer, Answers, SlotKey, Times } from "../../engine";
 import type { Gathering, Row } from "../gathering";
 import { t } from "../i18n";
@@ -14,7 +14,7 @@ import { Faces } from "./Faces";
 import { FillGrid, strokeLabel, type Stroke } from "./Grid";
 import { YouAre } from "./Me";
 import { Plate } from "./Plate";
-import { shortWhen, type View } from "./view";
+import type { View } from "./view";
 
 /** How long "undo" stays after many cells changed at once. */
 const UNDO_MS = 7000;
@@ -42,6 +42,7 @@ export function Fill({
   onSay,
   onCopy,
   onTime,
+  onClock,
 }: {
   g: Gathering;
   view: View;
@@ -61,9 +62,11 @@ export function Fill({
   onSay: () => void;
   onCopy: () => void;
   onTime: (slot: SlotKey) => void;
+  /** choose whose clock a call is read by */
+  onClock: () => void;
 }) {
   const lang = useLang();
-  const { state, today, over } = view;
+  const { state, today, over, say } = view;
   const { mine, myTimes } = g;
   const [brush, setBrush] = useState<Answer>(2);
   const [stroke, setStroke] = useState<Stroke | null>(null);
@@ -83,7 +86,9 @@ export function Fill({
   // 凌晨 is out of the way until someone wants it, or has filled some of it in
   const [night, setNight] = useState(false);
   const nightUsed = view.people.some((p) => Object.keys(p.answers).some((slot) => slot.endsWith(":dawn")));
-  const parts = view.parts.filter((part) => part !== "dawn" || night || nightUsed);
+  // (a call asks about the hours it asks about, whatever part of the day they are here)
+  const parts = view.parts.filter((part) => part !== "dawn" || night || nightUsed || say.call);
+  const lay = useMemo(() => layOf(state, parts, say.tz), [state.days.join(), state.grain, parts.join(), say.tz]);
 
   const remember = (next: Just, ms: number) => {
     clearTimeout(timer.current);
@@ -95,7 +100,7 @@ export function Fill({
     const when = new Map<SlotKey, number>();
     for (const slot of slots) {
       const at = parseSlot(slot)!;
-      when.set(slot, Math.min(WAVE_LAST_MS, ((state.days.indexOf(at.day) % 7) + parts.indexOf(at.part)) * WAVE_STEP_MS));
+      when.set(slot, Math.min(WAVE_LAST_MS, ((lay.days.indexOf(say.dayOf(at.day, at.part)) % 7) + parts.indexOf(at.part)) * WAVE_STEP_MS));
     }
     clearTimeout(waveTimer.current);
     setWave(when);
@@ -126,9 +131,9 @@ export function Fill({
 
   const count = Object.keys(mine).length;
   const free = (slots: readonly SlotKey[]) => slots.filter((slot) => (({ day, part }) => !over(day, part))(parseSlot(slot)!));
-  const everySlot = free(quickSlots({ kind: "all" }, state.days, state.grain));
-  const evenings = free(quickSlots({ kind: "evenings" }, state.days, state.grain));
-  const weekends = free(quickSlots({ kind: "weekends" }, state.days, state.grain));
+  const everySlot = free(lay.quick({ kind: "all" }));
+  const evenings = free(lay.quick({ kind: "evenings" }));
+  const weekends = free(lay.quick({ kind: "weekends" }));
   const chip = (key: "quickEvenings" | "quickWeekends" | "quickAll", slots: SlotKey[]) => {
     const on = slots.length > 0 && slots.every((slot) => mine[slot] === 2);
     return (
@@ -138,7 +143,7 @@ export function Fill({
     );
   };
   const late = state.deadline !== null && Date.now() >= state.deadline;
-  const range = just?.kind === "one" ? partRange(state.grain, parseSlot(just.slot)!.part) : null;
+  const range = just?.kind === "one" ? view.rangeOf(just.slot) : null;
   const given = just?.kind === "one" ? myTimes[just.slot] : undefined;
   const status = g.saveState === "failed" ? t("saveFailed") : !g.reach ? t("offline") : g.saveState === "saving" ? t("saving") : g.saveState === "saved" ? t("saved") : "";
 
@@ -146,7 +151,7 @@ export function Fill({
 
   const line = stroke ? (
     <>
-      <b>{strokeLabel(stroke.slots, lang)}</b>
+      <b>{strokeLabel(stroke.slots, say)}</b>
       <small>{t(stroke.answer === 2 ? "legendFree" : stroke.answer === 1 ? "legendMaybe" : "strokeClear")}</small>
     </>
   ) : just?.kind === "many" ? (
@@ -158,10 +163,10 @@ export function Fill({
     </>
   ) : just?.kind === "one" ? (
     <>
-      <b>{shortWhen(parseSlot(just.slot)!.day, parseSlot(just.slot)!.part, lang)}</b>
+      <b>{say.short(parseSlot(just.slot)!.day, parseSlot(just.slot)!.part)}</b>
       {range ? (
         <button type="button" class="foot-link" onClick={() => onTime(just.slot)}>
-          {given ? spanLabel([given[0], given[1]], lang) : t("timeAdjust")}
+          {given ? say.span(parseSlot(just.slot)!.day, [given[0], given[1]]) : t("timeAdjust")}
         </button>
       ) : (
         <small>{t(just.answer === 2 ? "legendFree" : "legendMaybe")}</small>
@@ -179,9 +184,22 @@ export function Fill({
   const meta = (
     <p class="meta">
       <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
-      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: deadlineSoon(state.deadline, Date.now(), lang) }) : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
+      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: say.soon(state.deadline, Date.now()) }) : t("deadlineMeta", { when: say.moment(state.deadline) })}</span>}
     </p>
   );
+  /** whose days and hours these are: in a call, where a tap reads them by another place's clock, and to someone elsewhere asked to something here */
+  const whose = say.call ? (
+    <button type="button" class="whose" onClick={onClock}>
+      <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+      {t("whoseTime", { time: say.whose })}
+      <ChevronDown size={16} strokeWidth={2.6} aria-hidden="true" focusable="false" />
+    </button>
+  ) : say.marked ? (
+    <span class="whose">
+      <Globe size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+      {t("whoseTime", { time: say.whose })}
+    </span>
+  ) : null;
   const see =
     wide || g.proxy ? null : view.answered > 0 ? (
       <button type="button" class="see" onClick={onSee} aria-label={t("seeAll")}>
@@ -217,7 +235,14 @@ export function Fill({
                 .map((words, i) => (i ? [<b key="name">{g.proxy!.name}</b>, words] : words))
             : t("askWhen")}
         </h2>
-        {tight ? meta : <p>{t("askHow")}</p>}
+        {tight ? (
+          <div class="ask-says">
+            {whose}
+            {meta}
+          </div>
+        ) : (
+          (whose ?? <p>{t("askHow")}</p>)
+        )}
         {g.me && !g.proxy ? <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} /> : tight && see}
       </div>
 
@@ -235,17 +260,20 @@ export function Fill({
         {evenings.length > 1 && evenings.length < everySlot.length && chip("quickEvenings", evenings)}
         {weekends.length > 0 && weekends.length < everySlot.length && chip("quickWeekends", weekends)}
         {chip("quickAll", everySlot)}
-        <button type="button" class="chip" onClick={onSay}>
-          <MessageCircle size={17} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-          {t("sayOpen")}
-        </button>
-        {others && !g.proxy && (
+        {/* (what someone says in words, or filled in elsewhere, is about Vancouver's parts of the day) */}
+        {!say.call && (
+          <button type="button" class="chip" onClick={onSay}>
+            <MessageCircle size={17} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+            {t("sayOpen")}
+          </button>
+        )}
+        {others && !g.proxy && !say.call && (
           <button type="button" class="chip" onClick={onCopy}>
             <IconCopy size={17} />
             {t("copyOpen")}
           </button>
         )}
-        {state.grain === "periods" && !nightUsed && (
+        {state.grain === "periods" && !nightUsed && !say.call && (
           <button type="button" class="chip" aria-pressed={night} onClick={() => setNight(!night)}>
             <Moon size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
             {t("nightOpen")}
@@ -259,9 +287,9 @@ export function Fill({
       </div>
 
       <FillGrid
-        days={state.days}
-        grain={state.grain}
-        parts={parts}
+        lay={lay}
+        say={say}
+        rangeOf={view.rangeOf}
         today={today}
         mine={mine}
         times={myTimes}

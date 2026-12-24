@@ -105,6 +105,16 @@ test("only the people in it are told what opens it", () => {
   assert.deepEqual(r.ledgerFor(null), { ok: false, error: "forbidden" });
 });
 
+test("a phone whose browser has cleared its key comes with a new one, and is who it was by the cookie that has the old", () => {
+  const { r, settle } = room();
+  settle();
+  assert.deepEqual(r.putLedger("new", { id: "ledger1", key: KEY, people: ["p1"] }, NOW, "wang"), { ok: true });
+  assert.equal(r.state()!.ledger!.by, "p2");
+  assert.deepEqual(r.ledgerFor("new", "host"), { ok: true, id: "ledger1", key: KEY });
+  assert.deepEqual(r.ledgerFor("bei", "wang"), { ok: false, error: "forbidden" }, "somebody else has this phone now, who isn't in it");
+  assert.deepEqual(r.ledgerFor("new", "another"), { ok: false, error: "forbidden" });
+});
+
 test("one ledger is enough: another is refused, unless someone in it says the first can't be opened any more", () => {
   const { r, settle } = room();
   settle();

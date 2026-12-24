@@ -16,9 +16,11 @@ import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both } from "../common";
 import { Pill } from "../../ui/Pill";
+import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { useWhole } from "./oneLook";
+import { EarSwitch } from "./Reader";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
@@ -482,10 +484,19 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <ReadKindLine k={r.kind} />
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
+      {/* (above the words: they should have seen it before the phone asks about its microphone) */}
+      {onDone && <EarSwitch />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onDone}>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg btn-block"
+            onClick={() => {
+              openEar(zh);
+              onDone();
+            }}
+          >
             {doneLabel ?? (zh ? "准备好了" : "Ready")}
           </button>
         </DramaAction>

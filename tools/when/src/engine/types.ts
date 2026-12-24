@@ -23,6 +23,11 @@ export type Answers = Record<SlotKey, Answer>;
  * have these. (A plain array: it travels between the server's parts, which don't keep tuples.)
  */
 export type Times = Record<SlotKey, number[]>;
+/**
+ * The part of each period a call asks about (call.ts): [from, to], minutes from midnight. A period
+ * that isn't here isn't asked about. Other gatherings have none of this: they ask about all of each.
+ */
+export type Hours = Partial<Record<Part, number[]>>;
 
 export type Person = {
   id: string;
@@ -87,6 +92,10 @@ export type EventState = {
   /** what was spent (算账), once someone has said; null until then */
   ledger: OnTicket | null;
   people: Person[];
+  /** a call between places (跟外地的人视频): the cities everyone is in, by the world clock's ids; not there in a gathering where people meet */
+  places?: string[];
+  /** a call's hours, when everyone in those places is awake */
+  hours?: Hours;
   /** goes up by one with every change */
   v: number;
 };
