@@ -22,6 +22,7 @@
  * the user's own choices and AI suggestions are stored on a transaction. Rules, aliases and
  * suggestions belong to one user and are never shared (ISO-5).
  */
+import { howName, isKind, said } from "./how";
 import type { Source } from "./model";
 import { fold } from "./text";
 
@@ -149,6 +150,38 @@ export const haystack = (t: { description: string; memo?: string }): string => {
 /** A phrase as it is stored and compared. Empty when there is nothing in it to match. */
 export const phraseOf = (text: string): string => fold(text);
 
+const whos = new WeakMap<object, { description: string; memo: string | undefined; who: string }>();
+/**
+ * The part of a line's wording that names who was paid or who paid. Where its description says only how the money moved
+ * ("Point of sale purchase"), or names a kind of payment ("Insurance"), that is the wording under it, when there is
+ * some that says more than a place. A line that names nobody is called by its description.
+ */
+export function whoOf(t: { description: string; memo?: string }): string {
+  const kept = whos.get(t);
+  if (kept && kept.description === t.description && kept.memo === t.memo) return kept.who;
+  const first = said(t.description);
+  let who = first.who || t.description;
+  if (t.memo && !first.itself && (first.who === "" || isKind(t.description))) {
+    const under = said(t.memo);
+    if (under.who !== "" && /\p{L}/u.test(under.who) && !onlyPlace(fold(under.who).split(" "))) who = under.who;
+  }
+  whos.set(t, { description: t.description, memo: t.memo, who });
+  return who;
+}
+
+const kinds = new WeakMap<DictionaryEntry, boolean>();
+/** Is an entry's phrase made of the words for how money moves and what for, and no name ("PAYROLL", "MORTGAGE PAYMENT")? */
+function isKindOfLine(entry: DictionaryEntry): boolean {
+  let found = kinds.get(entry);
+  if (found === undefined) kinds.set(entry, found = said(entry.phrase).who === "" || isKind(entry.phrase));
+  return found;
+}
+/** Is there anything in a line's wording besides those, and more than a place? */
+const namesSomeone = (t: { description: string; memo?: string }): boolean => {
+  const who = whoOf(t), left = said(who).who;
+  return /\p{L}/u.test(left) && !isKind(who) && !onlyPlace(fold(left).split(" "));
+};
+
 const has = (hay: string, phrase: string): boolean => phrase !== "" && hay.includes(` ${phrase} `);
 
 /**
@@ -266,7 +299,8 @@ export function classify(t: Classifiable, book: Book): Classified {
   const hay = haystack(t);
   const alias = longest(book.aliases, hay);
   const entry = book.dictionary ? longest(book.dictionary, hay) : undefined;
-  const merchant = alias?.name ?? entry?.name;
+  // ("Payroll" is a kind of line and no merchant: where the wording says whose it is, it goes by that name)
+  const merchant = alias?.name ?? (entry && !(isKindOfLine(entry) && namesSomeone(t)) ? entry.name : undefined);
   const named = merchant ? { merchant } : {};
   if (t.category !== undefined && known.has(t.category)) return { category: t.category, source: "user", ...named };
   if (t.pair !== undefined && (!book.reciprocal || (t.id !== undefined && book.reciprocal(t.id, t.pair)))) {
@@ -334,7 +368,9 @@ const LEAD = new Set(["POS", "PURCHASE", "PURCHASES", "ACHAT", "DEBIT", "CREDIT"
 // "GOOGLE *"): without the star, "GOOGLE STORAGE" or "CLOVER FARMS" is the merchant itself.
 const MARK = new Set(["SQ", "TST", "SP", "PP", "PAYPAL", "GOOGLE", "FS", "IC", "CKO", "PY", "ZTL", "SUMUP", "CLOVER", "MOMENT", "BAMBORA", "DD", "WPY"]);
 // Province and state codes that end a line after the city.
-const REGION = new Set(["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU", "WA", "OR", "CA", "NY", "CAN", "USA"]);
+const PROVINCE = ["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"];
+// ("BCCA": some banks run the country into the province)
+const REGION = new Set([...PROVINCE, ...PROVINCE.map((p) => `${p}CA`), "WA", "OR", "CA", "NY", "CAN", "USA"]);
 // Cities that end a line: the larger ones of BC and Canada's largest, folded. Two-word ones go whole.
 const CITY = new Set([
   "VANCOUVER", "BURNABY", "RICHMOND", "SURREY", "COQUITLAM", "PORT COQUITLAM", "NORTH VANCOUVER", "WEST VANCOUVER",
@@ -344,6 +380,13 @@ const CITY = new Set([
   "QUEBEC", "QUÉBEC", "QUEBEC CITY", "HALIFAX", "LAVAL", "LONDON", "MARKHAM", "VAUGHAN", "GATINEAU", "SASKATOON",
   "KITCHENER", "LONGUEUIL", "WINDSOR", "REGINA", "OAKVILLE", "RICHMOND HILL",
 ]);
+/** Is this a city, its province run into it or not ("VANCOUVERBC")? */
+const isCity = (text: string): boolean => CITY.has(text) || (PROVINCE.includes(text.slice(-2)) && CITY.has(text.slice(0, -2)));
+/** Nothing but a place: a city, a province, a country. */
+const onlyPlace = (words: readonly string[]): boolean => {
+  const city = words.filter((w) => !REGION.has(w)).join(" ");
+  return city === "" || isCity(city);
+};
 const OF = new Set(["OF", "DE", "DU", "D"]);
 const MONTH = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT|SEP|OCT|NOV|DEC";
 // Pieces of wording that are never the merchant, found anywhere before folding (it would split them into
@@ -387,12 +430,12 @@ function withoutPlace(words: readonly string[]): string[] {
   let end = words.length;
   let region = false;
   while (end > 1 && REGION.has(words[end - 1]!)) { end--; region = true; }
-  const two = end >= 2 ? `${words[end - 2]} ${words[end - 1]}` : "";
+  const two = end >= 2 && isCity(`${words[end - 2]} ${words[end - 1]}`);
   // a city named as part of the name stays: "BANK OF MONTREAL", "CITY OF VANCOUVER"
-  if (OF.has(words[end - (CITY.has(two) ? 3 : 2)] ?? "")) return words.slice(0, end);
-  if (CITY.has(two)) { if (end > 2) end -= 2; }
+  if (OF.has(words[end - (two ? 3 : 2)] ?? "")) return words.slice(0, end);
+  if (two) { if (end > 2) end -= 2; }
   // after a province, the word before it is a city even when it is not one we know (as before)
-  else if (end > 1 && (region || CITY.has(words[end - 1]!))) end -= 1;
+  else if (end > 1 && (region || isCity(words[end - 1]!))) end -= 1;
   return words.slice(0, end);
 }
 
@@ -406,9 +449,12 @@ function withoutPlace(words: readonly string[]): string[] {
  * with nothing left keeps its own first words. It is only ever a suggestion the user sees and can
  * change before it is used.
  */
-export function guessMerchant(description: string): string {
-  const before = fold(description).split(" ").filter(Boolean);
-  let text = description.normalize("NFKC").toUpperCase();
+export function guessMerchant(wording: string): string {
+  const { how, who } = said(wording);
+  // nothing but how the money moved: that is all there is to call it by
+  if (who === "" && how !== "") return fold(howName(how));
+  const before = fold(who).split(" ").filter(Boolean);
+  let text = who.normalize("NFKC").toUpperCase();
   for (const pattern of NOT_NAME) text = text.replace(pattern, " ");
   for (let m = LEADING.exec(text); m; m = LEADING.exec(text)) {
     const rest = text.slice(m[0].length);
@@ -419,6 +465,8 @@ export function guessMerchant(description: string): string {
   let words = fold(text).split(" ").filter(Boolean);
   const platform = platformOf(words);
   if (platform) return platform;
+  // a payment's own reference in front of whom it is to: "PYMT2468013 GLOWFERN ENERGY"
+  if (words.length > 1 && /^[A-Z]+\d{5,}$/.test(words[0]!)) words = words.slice(1);
   // numbers of three or more digits, and codes that mix letters with digits ("1A2B3C4D5"), past the first word
   words = words.filter((w, i) => i === 0 || !(/^\d{3,}$/.test(w) || (w.length >= 4 && /\d/.test(w) && /\p{L}/u.test(w))));
   const guess = withoutPlace(words).slice(0, 3).join(" ");
@@ -430,11 +478,13 @@ export function guessMerchant(description: string): string {
  * PIZZA", where the guess is "JOE S PIZZA". Folded, it is the guess again, so that either finds the other; where the
  * wording holds no such run of words (a web address, a number in the middle), it is the guess itself.
  */
-export function writtenMerchant(description: string): string {
-  const guess = guessMerchant(description);
-  // (nothing but letters, digits, spaces and what is never part of a name: the guess has lost nothing)
-  if (/^[\p{L}\p{N}\s#*]*$/u.test(description)) return guess;
-  const text = description.normalize("NFKC").replace(/\*/g, " ");
+export function writtenMerchant(wording: string): string {
+  const { how, who } = said(wording);
+  if (who === "" && how !== "") return howName(how);
+  const guess = guessMerchant(wording);
+  // (nothing but capitals, digits, spaces and what is never part of a name: the guess has lost nothing)
+  if (/^[\p{L}\p{N}\s#*]*$/u.test(who) && !/\p{Ll}/u.test(who)) return guess;
+  const text = who.normalize("NFKC").replace(/\*/g, " ");
   return runOf(text, guess) ?? runOf(NOT_NAME.reduce((left, pattern) => left.replace(pattern, " "), text.toUpperCase()), guess) ?? guess;
 }
 
