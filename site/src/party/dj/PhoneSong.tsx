@@ -11,7 +11,7 @@ const FADE_S = 0.05;
 
 type Playing = { key: string; src: AudioBufferSourceNode; gain: GainNode; stopped: boolean };
 
-/** local runs: what the checks read (scripts/dj_mine_check.py): the song file playing, from where, and whether it still is */
+/** local runs: what the checks read: the song file playing, from where, and whether it still is */
 function told(x: { id: string; local?: string; from: number; length: number } | null) {
   if (!import.meta.env.DEV) return;
   const w = window as unknown as { __phoneSong?: { playing: boolean } };

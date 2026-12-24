@@ -42,20 +42,9 @@
 - `site/tests/dancer.test.ts`（舞者，约 70 秒，1500 条：每种衣服拼得起来、骨架齐、权重加起来是一、穿着鞋约 1.7 米踩在地上、三角形不超；**衣服一直盖着的地方文件里没有皮肤**；眨眼和笑只动脸；每支舞的文件都在、整小节、速度对得上、脚在地上、胯不出画面、垂着手时肩膀是平的、手不进身体；头发不进身体；裙子贴着身体不进去、不往上翻；站着不动时都停下来；每种颜色改的料子那套衣服里真有；什么时候跳什么、穿什么）。
 - `site/tests/dj.test.ts`（里面有电视的 YouTube 播放器，对着假的 YouTube）、`site/tests/dj-presets.test.ts`、`site/tests/dj-sound.test.ts`（效果键每次按出来不一样，#187）；`site/tests/engine.test.ts` 里名字以 `dj:` 开头的测试
 - **`scripts/dj_midnight_check.py`（12-21）**：跨年或春节的零点走一遍（`zh|en`、`nye|cny`、`--calm` 减少动画）：推荐、投票、电视倒计时、最后 10 秒每台手机一秒一个数、零点换歌、海报上的「第一首」、主人关掉就什么都没有。房间服务器要加 `--var DEV_ANY_DAY:1`。
-- **`scripts/dj_party_check.py`（12-21）**：在新页面上走完一整晚：二维码能扫、遥控器确定键开始、一点就点上、搜歌、贴链接、撤回、滑掉、放回、下一首就放它、点给谁、我来唱、播放键、拖进度条、全屏、甩表情、弹幕、音效、照片、全场沸腾、传歌、没视频时贴链接、公用手机、派对设置、散场海报、再来一场。`zh|en`、`chromium|webkit`（电视用的浏览器）、`--axe`（无障碍）。改了手机或电视就跑它。下面那些是按 12-21 以前的页面写的，大多要改了选择器才能再跑。
-- **现在能用的浏览器检查（12-22 对过一遍）**：`dj_party_check.py`（一整晚）、`dj_midnight_check.py`（零点）、`dj_film_check.py`（手机传歌和视频）、`dj_dancer_check.py`（舞者，12-22 重写）。下面列的其他几个（`dj_check`、`dj_danmu`、`dj_floor`、`dj_floor3d`、`dj_local`、`dj_lyria`、`dj_mine`、`dj_player`、`dj_sfx`、`dj_shared`、`dj_youtube`）按的是 12-21 重做以前的页面，按钮都不在了，跑不通；它们查的大多在 `dj_party_check.py` 里有了。删不删等 Steve。
-- 浏览器里的检查（要两个本地服务器，`DEV_LYRIA_ANYONE` 关着，见 `site/README.md`）：
-  - `scripts/dj_check.py`（出声和一桌手机）
-  - `dj_player_check.py`（手机的播放键：页面顺序、暂停时电视的视频停在原处 DJ 也不出声、播放从停的地方接着放、快退快进 30 秒（暂停时也行）、切歌、上一曲、电视要点一下视频时手机上提示）
-  - `dj_floor_check.py`（读场、点歌公平、报幕、今晚回顾）
-  - `dj_youtube_check.py`（YouTube 整首在它那一小节准时开始、放歌时的音效、歌单、没钥匙时贴链接、要先点一下的浏览器、YouTube 不让外放的视频；要等的地方先按暂停让下一首在角落里准备好）
-  - `dj_mine_check.py`（大家从手机传歌）、`dj_local_check.py`（主人的歌放一晚）、`dj_dancer_check.py`（11-14 晚上的电视：上面只剩下一首、没有曲线、左边只有舞者、视频在中间放大舞池挪到右边、手机上没有跟着跳、回顾里没有跳舞；能用 WebGL 的电视上 3D 舞者：没歌时站着轻轻晃、顶点放歌时跳顶点的舞、画起来不重。11-14 拿掉了 `dj_dance_check.py`）
-  - `dj_danmu_check.py`（弹幕）、`dj_sfx_check.py`（音效板：先看到 9 类、点进去、返回键回到分类、电视上马上响、两个人同时点同一个只响一次、同时最多 4 个、文件提前下好）
-  - `dj_shared_check.py`（公用手机当音箱：卡片一下点击就放歌、点歌按钮和点歌单里的播放键、竖着时提示横过来、电脑上的按钮、直接打开 /dj 还是要点开始派对）
-  - `dj_floor3d_check.py`（舞池的 3D 小机器人：跟着拍子跳、🔥、离开坐下、唱歌、两排、退回画的舞池；电视被告知用软件画 3D 也行）。这几个共用 `dj_tube.py`（假的 YouTube、手机的播放键、等一首歌自己开始）。
-  - 11-12 拿掉了 `dj_deck_check.py`、`dj_mixer_check.py`、`dj_turntable_check.py`（它们按的唱盘、混音台、蓄力和 DROP 都没了，git 历史里还有）。
+- **`scripts/dj_party_check.py`（12-21）**：在新页面上走完一整晚：二维码能扫、遥控器确定键开始、一点就点上、搜歌、贴链接、撤回、滑掉、放回、下一首就放它、点给谁、我来唱、播放键、拖进度条、全屏、甩表情、弹幕、音效、照片、全场沸腾、传歌、没视频时贴链接、公用手机、派对设置、散场海报、再来一场。`zh|en`、`chromium|webkit`（电视用的浏览器）、`--axe`（无障碍）。改了手机或电视就跑它。
+- **现在的浏览器检查**：`dj_party_check.py`（一整晚）、`dj_rough_check.py`（电视断了、刷新、第二块屏）、`dj_long_check.py`（内存涨不涨）、`dj_midnight_check.py`（零点）、`dj_film_check.py`（手机传歌和视频）、`dj_dancer_check.py`（舞者）。都要两个本地服务器，`DEV_LYRIA_ANYONE` 关着（`site/README.md`）；共用 `dj_tube.py`（假的 YouTube）和 `dj_night.py`。按 12-21 以前的页面写的 11 个（`dj_check`、`dj_danmu`、`dj_floor`、`dj_floor3d`、`dj_local`、`dj_lyria`、`dj_mine`、`dj_player`、`dj_sfx`、`dj_shared`、`dj_youtube`）12-24 删了（Steve：「可以删掉」），git 历史里还有。
 - 这台机器只有两个核，别的对话同时跑检查时，卡拍子的步骤偶尔会失败，重跑一次再看。检查一个一个跑，别和单元测试同时跑。
-- `dj_check.py` 要 WebKit。云端的机器没装（也不让 `playwright install`），在那里跑不了。
 - 真的 YouTube 在云端机器上放不了（YouTube 当它是机器人，错误 150），所以检查都用假的 YouTube。真机上的样子要在电视上试。
 
 ## 定过的事
@@ -323,7 +312,7 @@
 
 ## 还剩什么
 
-- 12-22 晚留下的：播放窗口和糊屏还没在真 iPhone 上看过（Steve 试，或者 PR 上贴 `ios-dj`）；旧舞者 11 个模型文件和 11 个过时的检查脚本等 Steve 点头再删；真电视上看她画得动不动（`Dancer3D.tsx` 自己会量，慢了一步步少画）；想再加衣服：`site/scripts/dj-dancer/body/outfits.py` 加一个函数，`dances.ts` 的 `OUTFITS` 里写上；加颜色只改 `dances.ts` 的 `COLOURS`。
+- 12-22 晚留下的：播放窗口和糊屏还没在真 iPhone 上看过（Steve 试，或者 PR 上贴 `ios-dj`）；真电视上看她画得动不动（`Dancer3D.tsx` 自己会量，慢了一步步少画）；想再加衣服：`site/scripts/dj-dancer/body/outfits.py` 加一个函数，`dances.ts` 的 `OUTFITS` 里写上；加颜色只改 `dances.ts` 的 `COLOURS`。
 - 来自 平台 · 房间与联机（2026-12-22 晚，知会，不用做什么）：别的桌子现在也过零点（`online/fire/eve.tsx`），用的是你的 `shared/dj/midnight.ts` 和 `useMidnight`；桌上在打碟时它不出来，只有你的倒数。改 `midnightNear`、`midnightOf`、`leftText` 的样子时记得那边也在用。
 （下面 7 条原来在 `docs/status/dj.md`，2026-12-22 挪过来的，那份只留现状。）
 - 现状：手机播放键有快退快进 30 秒（#639），主人能关掉电视上的舞者（#662）；舞者按歌的速度分三种风格（抒情 sweet、派对 party、快歌 club），各自的衣服、舞和灯光，三套衣服都上了（初恋短裙、派对小礼服、夜店）；头发发梢和裙子用弹簧甩，她会眨眼；新衣服的脸对上了模型（不再有两双眼睛）；舞从 11 支加到 17 支（11-20）；她会在舞台上走来走去（舞池有人、没视频时）；11-21 深夜 Steve 说换上去的脸像贴的、第二个人物头身不协调：三个造型都换回第一个人物（她自己的脸），新衣服都画到她身上。快歌多了 8 支从 Steve 发的 YouTube 翻跳视频学的舞（11-21）。五套新衣服上线，都在第一个人物身上，每首歌一套（11-21）；又加了酒红晚礼服、香槟摩登舞裙、青绿古典舞服（11-21 傍晚）；裙装都换成光腿配高跟鞋（11-21）；会微笑、抬眉（很细微，11-21）。手机当音箱不再因为网站更新或 iPhone 锁屏刷新（#733）；每支舞都过一遍动作毛病的检查，脚踩在真人舞者踩的地方，跳到哪儿画布跟到哪儿（11-21）。
