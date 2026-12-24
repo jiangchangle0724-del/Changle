@@ -1,12 +1,14 @@
-/** 陪练怎么走（12-24）：到一处等你、等久了再做一遍、你跟上来他往前、你摔回去他也回来；机关照钟走的关照时间一路跑。 */
+/** 陪练怎么走（12-24）：到一处等你、等久了再做一遍、你跟上来他往前、你摔回去他也回来；要坐台子的，台子来了才上。 */
 import { describe, expect, test } from 'vitest';
-import type { GuideRun } from '../guides';
+import { loadGuide, type GuideRun } from '../guides';
 import guide01 from '../guides/table-01.json';
 import guide26 from '../guides/kitchen-26.json';
-import { LEVELS } from '../levels';
+import { DAILY_LEVELS, LEVELS } from '../levels';
 import { forPlayers, type Level } from '../physics/level';
 import { alongOf } from '../ui/hud';
+import { machinesOf, type Pose } from './clockwork';
 import { Guide } from './guide';
+import { HZ, Shadow } from './shadow';
 
 const level = forPlayers(LEVELS.find((l) => l.id === 'table-01') as Level, 1);
 const run = guide01 as unknown as GuideRun;
@@ -80,20 +82,67 @@ describe('陪练怎么走', () => {
     expect(g.look()).toMatchObject({ stand: true, fade: 1 });
     expect(g.along).toBe(1);
   });
-  test('机关照钟走的关：不等人，第几秒就在第几秒的地方，到顶了站着等', () => {
+  test('要坐升降台的那一段：你上来了他也先等着，台子转回录的时候那个样子才动身；你没跟上，他等得也久一点', () => {
     const r = guide26 as unknown as GuideRun;
     const l = forPlayers(LEVELS.find((x) => x.id === 'kitchen-26') as Level, 1);
-    expect(r.stops).toEqual([]);
+    const k = r.stops.findIndex((x) => x[4] > 20);
+    const [at, x, y, leave, beat] = r.stops[k]!;
+    const cp = r.cp.filter((t) => t <= at / HZ).length - 1;
     const g = new Guide(r, l);
-    const go = (t: number): void => g.step(DT, t, l.spawn, 0);
-    go(30);
-    const a = { ...g.look().p.body };
-    go(30);
-    expect(g.look().p.body).toMatchObject({ x: a.x, y: a.y });
-    expect(g.look().stand).toBe(false);
-    go(r.t + 1);
-    for (let i = 0; i < 60; i++) go(r.t + 1);
+    // 一上来就站到那一处：他走完手上这一段，直接在那儿出来
+    let t = 0;
+    const run = (s: number, p: { x: number; y: number }): void => {
+      for (let i = 0; i < s / DT; i++, t += DT) g.step(DT, t, p, alongOf(l, p, cp));
+    };
+    run(r.stops[0]![0] / HZ + 0.8, { x, y });
     expect(g.look().stand).toBe(true);
+    expect(near(g, { x, y })).toBeLessThan(60);
+    // 最多等一圈，走的那一下正好对着钟
+    let left = -1;
+    for (let i = 0; i < (beat + 1) / DT && left < 0; i++) {
+      run(DT, { x, y });
+      if (g.playing !== null) left = t;
+    }
+    expect(left).toBeGreaterThan(0);
+    const off = ((left - leave / HZ) % beat + beat) % beat;
+    expect(Math.min(off, beat - off)).toBeLessThan(0.2);
+    // 他上去了，你还站在底下：等的时候比平常长，不会几秒就回来
+    const ride = (r.stops[k + 1]![0] - leave) / HZ;
+    run(ride + 12, { x, y });
+    expect(near(g, { x: r.stops[k + 1]![1], y: r.stops[k + 1]![2] })).toBeLessThan(60);
+  });
+  test.each(DAILY_LEVELS.map((l) => [l.id, l] as const))('%s：跟着他走到顶，他踩的、坐的、躲的机关那一刻真的在那儿', async (id, raw) => {
+    const l = forPlayers(raw, 1);
+    const r = (await loadGuide(id)) as GuideRun;
+    const shadow = new Shadow(r);
+    const pose = (t: number): Pose => {
+      const p = shadow.at(t)!;
+      return { ...p.body, hands: p.arms.filter((a) => a.grip).map((a) => a.hand) };
+    };
+    const machines = machinesOf(l);
+    const g = new Guide(r, l);
+    const spots = [{ x: l.spawn.x, y: l.spawn.y, t: 0 }, ...r.stops.map(([f, x, y]) => ({ x, y, t: f / HZ })), { x: r.end[0], y: r.end[1], t: r.t }];
+    const beats = [r.beat ?? 0, ...r.stops.map((s) => s[4])];
+    let [me, t, lag, waited] = [0, 0, 0.9, 0];
+    let ridden = 0;
+    for (; t < 1500 && g.along < 1; t += 1 / 30) {
+      const s = spots[me]!;
+      g.step(1 / 30, t, s, alongOf(l, s, r.cp.filter((c) => c <= s.t).length - 1));
+      // 他站定了，过一会儿跟上去（每次隔的时间不一样，钟才会走乱）
+      waited = g.look().stand && Math.hypot(g.look().p.body.x - spots[me + 1]!.x, g.look().p.body.y - spots[me + 1]!.y) < 70 ? waited + 1 / 30 : 0;
+      if (waited > lag) [me, lag, waited] = [me + 1, 0.5 + ((lag * 7.31) % 4.3), 0];
+      const at = g.playing;
+      if (at === null || !beats[me]) continue;
+      // 这一段照着钟走的那一样：录的时候碰着它的那一刻，现在它也在那儿
+      for (const m of machines) {
+        if (Math.abs(m.period - beats[me]!) > 0.01 || !m.near(at, pose(at))) continue;
+        if (m.kind === 'vent' || m.kind === 'wind') continue;
+        ridden++;
+        expect(m.drift(at, t, pose(at)), `${m.kind}${m.i} 录的第 ${at.toFixed(1)} 秒，现在第 ${t.toFixed(1)} 秒`).toBeLessThan(26);
+      }
+    }
+    expect(g.along, `${t.toFixed(0)} 秒还没到顶`).toBe(1);
+    if (l.movers?.length || l.lifts?.length) expect(ridden).toBeGreaterThan(30);
   });
   test('减弱动效：站着等的时候不跳', () => {
     const g = new Guide(run, level, true);
