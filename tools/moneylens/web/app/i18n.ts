@@ -5,6 +5,20 @@ export { getLang, onLang, setLang, type Lang } from "./first-words";
 const STRINGS = {
   // shared by screens that open later: what the first download no longer needs (2026-12-21)
   dashStatements: { zh: "账单", en: "Statements" },
+  // amounts in other currencies, told in one (ui/Money.tsx)
+  fxTitle: { zh: "汇率", en: "Exchange rates" },
+  fxMixed: { zh: "其中 {parts}，按当天汇率换成 {told}。", en: "{parts} of it, at each day's rate, comes to {told}." },
+  fxNone: { zh: "别的货币按当天汇率换成{main}。", en: "Other currencies are turned into {main} at each day's rate." },
+  fxApart: { zh: "每种货币分开算。", en: "Each currency is added up by itself." },
+  fxMissing: { zh: "汇率还没拿到，先分开算。", en: "No exchange rates yet, so each currency is added up by itself." },
+  fxHow: { zh: "每一笔按它那天的汇率换成{main}，再加到一起。账户里还是原来的金额。", en: "Each amount is turned into {main} at its own day's rate, then added up. Your accounts keep the original amounts." },
+  fxSource: { zh: "汇率来自加拿大央行，每个工作日一个平均价，周末和假日用前一个工作日的。银行、支付宝和微信实际收的会差一点。", en: "Rates are the Bank of Canada's daily averages. Weekends and holidays use the last business day's. What a bank, Alipay or WeChat charged differs a little." },
+  fxRate: { zh: "{from} ≈ {to}", en: "{from} ≈ {to}" },
+  fxAbout: { zh: "约 {amount}", en: "about {amount}" },
+  fxDay: { zh: "{day}的汇率", en: "Rates of {day}" },
+  fxMain: { zh: "合成哪种货币", en: "Add up in" },
+  fxTogether: { zh: "换算后合在一起算", en: "Add everything up in one currency" },
+  fxFailed: { zh: "没保存好，请再试一次。", en: "Could not save. Please try again." },
   dashStatementsHint: { zh: "按你导入过的账单推算：同一个账户的账单通常每月同一天结束，几天后能在网银下载。只是推算，以银行为准。", en: "Worked out from the statements you've imported: an account's statement usually ends on the same day each month and can be downloaded a few days later. An estimate: your bank's dates come first." },
   dashStatementReady: { zh: "{dates} 的账单可以导入了", en: "Ready to import: the statement ending {dates}" },
   dashStatementsReady: { zh: "{dates} 的 {n} 份账单可以导入了", en: "Ready to import: {n} statements, ending {dates}" },

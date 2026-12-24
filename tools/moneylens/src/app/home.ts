@@ -15,6 +15,7 @@ import { hasActivity } from "./insightBasics";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
 import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
+import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
 import { inUse, reachOf } from "./reach";
@@ -22,8 +23,10 @@ import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
   id: string; name: string; kind: AccountKind; currency: string; lines: number;
-  /** What it holds (or owes), at the end of `asOf`; null when no statement or person has said. */
+  /** What it holds (or owes), in its own currency, at the end of `asOf`; null when no statement or person has said. */
   balance: number | null; asOf?: Day;
+  /** The currency that is summed in, and what it comes to there (balances.ts, `Holding`). */
+  counted: string; worth: number | null;
   /** What went out of it in `month`, the last month it is known in (this one, when it has no lines). */
   spent: number; month: string;
   due?: StatementDue;
@@ -45,6 +48,8 @@ export type Home = {
   statements: StatementDue[];
   /** This month has lines the findings may speak of. */
   active: boolean;
+  /** The accounts are in more than one currency (told in one, or not: onemoney.ts). */
+  mixed: boolean;
 };
 
 /** How far back the lines are read: 14 months, so that a yearly bill can be found. */
@@ -61,7 +66,10 @@ export function accountNow(store: Store, today: Day, id: string): Pick<HomeAccou
 }
 
 /** `most`: how many months the bars show. Drawn once for each version of the book: coming back to the home finds it ready. */
-export const homeOf = (store: Store, today: Day, most: number): Home => onceFor(store, `home ${today} ${most}`, () => draw(store, today, most));
+export const homeOf = (book: Store, today: Day, most: number): Home => {
+  const store = inOne(book);
+  return onceFor(store, `home ${today} ${most}`, () => draw(store, today, most));
+};
 
 function draw(store: Store, today: Day, most: number): Home {
   const held = accounts(store).filter((a) => !a.closed), of = new Map(held.map((a) => [a.id, a]));
@@ -91,23 +99,27 @@ function draw(store: Store, today: Day, most: number): Home {
   const totals = summarize(data.entries, data.kindOf, { from: first, to: today });
   const { holdings, totals: worth } = netWorth(store, today);
   const statements = lines.length ? statementsDue(store, today) : [];
+  // (an account is shown in its own currency, and a goal in its account's, whatever the sums are told in)
+  const own = rawOf(store), ownAccounts = new Map(accounts(own).map((a) => [a.id, a]));
+  const ownData = own === store ? data : overviewData(own, { from: addMonths(first, -LOOKBACK_MONTHS), to: end, asOf: today });
   const spentIn = (account: string, currency: string, month: string): number =>
-    summarize(data.entries.filter((e) => e.account === account), data.kindOf, { from: `${month}-01`, to: today < addDays(addMonths(`${month}-01`, 1), -1) ? today : addDays(addMonths(`${month}-01`, 1), -1) })[currency]?.spending ?? 0;
+    summarize(ownData.entries.filter((e) => e.account === account), data.kindOf, { from: `${month}-01`, to: today < addDays(addMonths(`${month}-01`, 1), -1) ? today : addDays(addMonths(`${month}-01`, 1), -1) })[currency]?.spending ?? 0;
   return {
     lines: lines.length, categories: [...book.categories], own: new Set(book.aliases.map((a) => a.name)), months, worth, statements,
     accounts: held.map((a) => {
-      const known = holdings.find((h) => h.account.id === a.id)?.today, due = statements.find((s) => s.account === a.id);
-      const month = monthOf(reach.get(a.id)?.to ?? today);
+      const holding = holdings.find((h) => h.account.id === a.id)!, known = holding.today, due = statements.find((s) => s.account === a.id);
+      const month = monthOf(reach.get(a.id)?.to ?? today), { currency } = ownAccounts.get(a.id)!;
       return {
-        id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: perAccount.get(a.id) ?? 0,
-        balance: known?.amount ?? null, ...(known?.asOf ? { asOf: known.asOf } : {}), spent: spentIn(a.id, a.currency, month), month, ...(due ? { due } : {}),
+        id: a.id, name: a.name, kind: a.kind, currency, lines: perAccount.get(a.id) ?? 0,
+        balance: known?.amount ?? null, counted: holding.counted, worth: holding.worth, ...(known?.asOf ? { asOf: known.asOf } : {}), spent: spentIn(a.id, currency, month), month, ...(due ? { due } : {}),
       };
     }),
     lefts: lines.length ? leftToSpend(store, today, data).filter(isLeft).filter((l) => daysBetween(l.through, today) <= LEFT_DAYS) : [],
     ahead: lines.length ? aheadOf(store, today, addDays(today, AHEAD_DAYS - 1), data) : [],
     budgets: progressOf(budgetsOf(store), totals, today),
-    goals: goalsOf(store).map((goal) => ({ goal, p: goalProgressOf(goal, store, today) })),
+    goals: goalsOf(own).map((goal) => ({ goal, p: goalProgressOf(goal, own, today) })),
     goalReady: goalAccounts(store).length > 0,
+    mixed: new Set(held.map((a) => ownAccounts.get(a.id)!.currency)).size > 1,
     active: hasActivity(data, today, new Set(held.filter((a) => a.excluded).map((a) => a.id))),
   };
 }

@@ -175,7 +175,8 @@ function written(minor: number, currency: string, signDisplay: "auto" | "exceptZ
   // the amount shown before saving is the amount saved
   const digits = exponentOf(currency), key = currency + signDisplay;
   let format = formats.get(key);
-  if (!format) formats.set(key, (format = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay, minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  // (the yuan as its readers write it, "¥12.50"; the yen is "JP¥")
+  if (!format) formats.set(key, (format = new Intl.NumberFormat("en-CA", { style: "currency", currency, currencyDisplay: currency === "CNY" ? "narrowSymbol" : "symbol", signDisplay, minimumFractionDigits: digits, maximumFractionDigits: digits })));
   return format.format(minor / 10 ** digits);
 }
 

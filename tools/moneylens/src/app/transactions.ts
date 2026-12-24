@@ -27,10 +27,16 @@ import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
 import { onceFor } from "./once";
+import { tellerOf, type Told } from "./onemoney";
 export { sameAccounts } from "./ledger";
 
-/** A transaction as the screen shows it: with its account, and its category and where that came from. */
-export type Shown = { txn: Txn; account: Account; classified: Classified };
+/**
+ * A transaction as the screen shows it: with its account, and its category and where that came from. `told`: what it is
+ * in the currency the sums are told in, when its account is in another (onemoney.ts).
+ */
+export type Shown = { txn: Txn; account: Account; classified: Classified; told?: Told };
+/** A line's money as the sums count it. */
+export const counted = ({ txn, account, told }: Pick<Shown, "txn" | "account" | "told">): Told => told ?? { amount: txn.amount, currency: account.currency, splits: txn.splits };
 
 /** The most a note holds. */
 export const NOTE_MAX = 200;
@@ -117,7 +123,8 @@ export type LinePick = SharePick | MerchantPick;
  */
 export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: LinePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
-  const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
+  const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const)), teller = tellerOf(store);
+  const shown = (txn: Txn): Shown => { const account = kept.get(txn.account)!, told = teller(txn, account); return { txn, account, classified: classify(txn, book), ...(told ? { told } : {}) }; };
   // (an amount in the search finds the line of that amount too: `AMOUNT`)
   const { words, amounts } = searchOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
@@ -135,29 +142,30 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     const merchant = "merchant" in share ? fold(share.merchant) : null;
     let sum = 0;
     found = found.filter((t) => {
-      const account = kept.get(t.account)!;
+      const account = kept.get(t.account)!, { amount, currency, splits } = counted({ txn: t, account, told: teller(t, account) });
       // Open accounts only. Kept category lines stay in their month and currency; merchant lines span every month.
-      const within = !account.closed && account.currency === share.currency && (share.month === undefined || monthOf(t.posted) === share.month);
+      const within = !account.closed && currency === share.currency && (share.month === undefined || monthOf(t.posted) === share.month);
       const classified = within ? classify(t, book) : null;
-      const counted = classified
+      const part = classified
         ? "merchant" in share
-          ? t.pair === undefined && kindOf(classified.category ?? "") !== "transfer" && fold(lineMerchant(t, classified)) === merchant ? -t.amount : null
-          : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classified.category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+          ? t.pair === undefined && kindOf(classified.category ?? "") !== "transfer" && fold(lineMerchant(t, classified)) === merchant ? -amount : null
+          : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount, currency, category: classified.category, pair: t.pair, splits }, share.category, kindOf)
         : null;
-      if (counted !== null) sum = add(sum, counted);
-      return counted !== null || (within && o.keep?.has(t.id) === true);
+      if (part !== null) sum = add(sum, part);
+      return part !== null || (within && o.keep?.has(t.id) === true);
     });
     spent = sum;
   }
   const most = Math.max(0, Math.floor(o.most ?? 200));
-  return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length, ...(spent === undefined ? {} : { spent }) };
+  return { rows: found.slice(0, most).map(shown), total: found.length, ...(spent === undefined ? {} : { spent }) };
 }
 
 /** One transaction as shown, or null when the vault does not hold it. */
 export function shownOf(store: Store, id: string): Shown | null {
   const txn = txns(store).find((t) => t.id === id);
   const account = txn ? accounts(store).find((a) => a.id === txn.account) : undefined;
-  return txn && account ? { txn, account, classified: classify(txn, bookOf(store)) } : null;
+  const told = txn && account && tellerOf(store)(txn, account);
+  return txn && account ? { txn, account, classified: classify(txn, bookOf(store)), ...(told ? { told } : {}) } : null;
 }
 
 export type Changed = { ok: true } | { ok: false; why: "unknown" | "invalid" | "full" };
@@ -457,7 +465,7 @@ export function joinable(store: Store, id: string): Account[] {
   const account = all.find((a) => a.id === id);
   if (!account || account.closed) return [];
   const bank = (a: Account) => typeof a.institution === "string" ? plain(a.institution) : "";
-  return all.filter((a) => (!bank(account) || !bank(a) || bank(a) === bank(account)) && a.id !== id && !a.closed && a.kind === account.kind && a.currency === account.currency).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return all.filter((a) => (!bank(account) || !bank(a) || bank(a) === bank(account)) && a.id !== id && !a.closed && a.kind === account.kind && a.wallet === account.wallet && a.currency === account.currency).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /**

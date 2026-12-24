@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
+import { tellingOf } from "../../../src/app/onemoney";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
@@ -69,6 +70,7 @@ export function InsightSkeleton() {
 }
 
 const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed, null, InsightSkeleton);
+const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 
@@ -118,11 +120,18 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const [kept, keep] = useState(() => chosen?.vault === vault.id ? chosen : { vault: vault.id });
   const choose = (next: { currency?: string; month?: string }): void => keep(chosen = { vault: vault.id, ...next });
   // `changes`: the records changed (an import, a category, a sync), so everything is worked out again
-  const home = useMemo(() => store && homeOf(store, today, wide ? 12 : 6), [store, store?.changes, today, wide]);
+  // (and `telling`: exchange rates came, or are gone by another way: onemoney.ts)
+  const telling = store && tellingOf(store);
+  const home = useMemo(() => store && homeOf(store, today, wide ? 12 : 6), [store, store?.changes, telling, today, wide]);
   const unfiled = useMemo(() => store && sort ? unsorted(store).length : 0, [store, store?.changes]);
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
   const [, redraw] = useState(0);
+  useEffect(() => {
+    const again = (): void => redraw((n) => n + 1);
+    addEventListener("rates", again);
+    return () => removeEventListener("rates", again);
+  }, []);
   if (!store || !home) return <div class="dashboard" />;
 
   const zh = getLang() === "zh";
@@ -169,6 +178,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     </section>}
     <div class="dash-main">
       {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview}
+ note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}
         </div>} />}

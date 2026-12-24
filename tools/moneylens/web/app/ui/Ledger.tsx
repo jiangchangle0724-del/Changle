@@ -9,7 +9,7 @@ import { accounts, bookOf, imports, storedTxns, txns } from "../../../src/app/le
 import { accountNow } from "../../../src/app/home";
 import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
 import { monthly } from "../../../src/core/analytics";
-import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
+import { ACCOUNT_NAME_MAX, addLine, choose, counted, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -226,7 +226,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const spentIn = useMemo(() => {
     if (!result || only || answer) return null;
     const entries = result.found.filter((r) => filter || !r.account.closed)
-      .map(({ txn, account, classified }) => ({ posted: txn.posted, amount: txn.amount, currency: account.currency, category: classified.category, pair: txn.pair, splits: txn.splits }));
+      .map((r) => ({ ...counted(r), posted: r.txn.posted, category: r.classified.category, pair: r.txn.pair }));
     return monthly(entries, (id) => index!.kinds.get(id));
   }, [result, only, answer]);
   if (room === "taken" || room === "broken")
@@ -289,8 +289,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const merchantLines = (row: Shown): (() => void) | undefined => {
     const merchant = lineMerchant(row.txn, row.classified);
     return spent && row.txn.pair === undefined && kindOf.get(row.classified.category ?? "") !== "transfer" &&
-      !(only && "merchant" in only && only.month === undefined && fold(only.merchant) === fold(merchant) && only.currency === row.account.currency)
-      ? () => spent({ merchant, currency: row.account.currency }) : undefined;
+      !(only && "merchant" in only && only.month === undefined && fold(only.merchant) === fold(merchant) && only.currency === counted(row).currency)
+      ? () => spent({ merchant, currency: counted(row).currency }) : undefined;
   };
 
 
@@ -733,10 +733,11 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         <span class="list-sub facts">
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span class={isUnsorted(row) ? "line-unsorted" : undefined}>{categoryText(current)}</span>}
           {all && <span>{heldName(account.name)}</span>}
+          {row.told && <span>{t("fxAbout", { amount: moneyText(row.told.amount, row.told.currency) })}</span>}
           {open && (txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>)}
           {open && txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
         </span>
-        {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, account.currency) })}</span>}
+        {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, counted(row).currency) })}</span>}
         {txn.note && <span class="list-sub">{heldName(txn.note)}</span>}
         {balance !== undefined && <span class="list-sub line-balance">{balance === null ? t("worthUnknown") : t("ledgerBalance", { amount: amountText(balance, account.currency) })}</span>}
         <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>

@@ -3,6 +3,7 @@ import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import type { Store } from "../vault/sync";
 import { txns } from "./ledger";
 import { onceFor } from "./once";
+import { inOne } from "./onemoney";
 import { overviewData } from "./overview";
 import { allKnown, reachOf, wholeBy } from "./reach";
 
@@ -33,7 +34,10 @@ export function hasActivity(data: ClassifiedMonth, today: Day, excluded: Set<str
 export function usualAmount(sum: number): number { return Math.round(sum / USUAL_MONTHS); }
 export type Usual = { category: string; currency: string; amount: number };
 /** The three complete calendar months before this one, including months with no lines. */
-export const usualOf = (store: Store, today: Day): Usual[] => onceFor(store, `usual ${today}`, () => averages(store, today));
+export const usualOf = (book: Store, today: Day): Usual[] => {
+  const store = inOne(book);
+  return onceFor(store, `usual ${today}`, () => averages(store, today));
+};
 
 /**
  * The month they are the three before: this one, or an earlier one while a statement with something of the month before
@@ -58,7 +62,8 @@ function averages(store: Store, today: Day): Usual[] {
 }
 
 /** Whether each of those three months has any line in a currency: an average over a month not imported yet says too little. */
-export function usualKnown(store: Store, today: Day, currency: string): boolean {
+export function usualKnown(book: Store, today: Day, currency: string): boolean {
+  const store = inOne(book);
   const first = countedFrom(store, today);
   const { entries } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
   return new Set(entries.filter((e) => e.currency === currency).map((e) => monthOf(e.posted))).size === USUAL_MONTHS;
