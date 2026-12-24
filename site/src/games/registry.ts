@@ -130,22 +130,6 @@ export const GAMES: GameMeta[] = [
     ready: true,
   },
   {
-    // 暗号上菜 (2026-12-24): one phone as the table, or every phone its own (rules: src/shared/orderup/rules.ts)
-    id: "orderup",
-    family: true,
-    slug: "order-up",
-    name: t("暗号上菜", "Order Up"),
-    blurb: t("一个词，一个数字，把自己队的菜叫上桌", "One word, one number. Get your team's dishes served."),
-    minPlayers: 2,
-    maxPlayers: 12,
-    gel: "#ff7352",
-    category: "brain",
-    minutes: 15,
-    ready: true,
-    newUntil: "2027-01-24",
-    solo: { min: 0, hint: t("手机放桌子中间当菜桌，分两队，不用填名字", "The phone is the table. Two teams, no names needed") },
-  },
-  {
     id: "trip",
     family: true,
     slug: "been-there",
@@ -489,6 +473,22 @@ export const GAMES: GameMeta[] = [
       phone: { url: "/hang-on/?phone=1", note: t("不用电视，大家都在自己手机上玩", "No TV needed. Everyone plays on their own phone.") },
     },
     newUntil: "2026-12-11",
+  },
+  {
+    // 暗号上菜 (2026-12-24): one phone as the table, or every phone its own (rules: src/shared/orderup/rules.ts)
+    id: "orderup",
+    family: true,
+    slug: "order-up",
+    name: t("暗号上菜", "Order Up"),
+    blurb: t("一个词，一个数字，把自己队的菜叫上桌", "One word, one number. Get your team's dishes served."),
+    minPlayers: 2,
+    maxPlayers: 12,
+    gel: "#ff7352",
+    category: "brain",
+    minutes: 15,
+    ready: true,
+    newUntil: "2027-01-24",
+    solo: { min: 0, hint: t("手机放桌子中间当菜桌，分两队，不用填名字", "The phone is the table. Two teams, no names needed") },
   },
 ];
 

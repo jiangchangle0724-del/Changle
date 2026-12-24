@@ -372,7 +372,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
     pages(
       "orderup-lift",
-      f("队友掀盖子，先上齐的赢，别碰魔鬼椒", "Lift the lids. First served wins. Mind the devil.", {
+      f("队友掀盖子，先上齐的赢，别碰魔鬼椒", "First team served wins. Mind the devil.", {
         left: { prop: "hand" },
         center: { mascot: "cheer", tint: 0 },
         right: { prop: "card", label: "!" },
