@@ -18,6 +18,7 @@
  *   hand.type(css, "words")   (tap the field first, as a finger would: then the keyboard is up)
  *   hand.seen(css, ms)    hand.until(code, ms)    hand.js(code)    hand.wait(ms)
  *   hand.shot(name)    hand.film(name) -> stop()    hand.check(isIt, "what it means")
+ *                      (a film only when asked for, FILM=1: it slows a GitHub Mac down to nothing)
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
  *   hand.errors()      every error the page has had since it opened
@@ -41,6 +42,8 @@ const MAC = process.platform === "darwin";
 const HAND = process.env.HAND ?? (MAC ? "finger" : "playwright");
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// (on a GitHub Mac a word to the page and back takes a second or more, and a page half a minute)
+const PATIENCE = MAC ? 4 : 1;
 const began = Date.now();
 const say = (...a) => {
   const line = [`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...a].join(" ");
@@ -133,11 +136,6 @@ function boot() {
   simctl("boot", d.udid);
   simctl("bootstatus", d.udid, "-b");
   say("it's up");
-  try {
-    simctl("status_bar", d.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
-  } catch (e) {
-    say(String(e).split("\n")[0]);
-  }
   return d;
 }
 
@@ -145,6 +143,7 @@ function boot() {
 const camera = (d) => ({
   shot: async (name) => void simctl("io", d.udid, "screenshot", join(OUT, `${name}.png`)),
   film: (name) => {
+    if (!process.env.FILM) return async () => {};
     const f = spawn("xcrun", ["simctl", "io", d.udid, "recordVideo", "--codec", "h264", "--force", join(OUT, `${name}.mp4`)], { stdio: "ignore" });
     return () => new Promise((r) => (f.on("exit", r), f.kill("SIGINT")));
   },
@@ -164,6 +163,7 @@ async function iphone() {
     dist: join(site, "dist"),
     port: PORT,
     say,
+    patience: PATIENCE,
     openUrl: async (url) => {
       for (let k = 0; ; k++) {
         try {
@@ -189,6 +189,7 @@ async function iphone() {
   return {
     ...phone,
     ...camera(d),
+    shot: (name) => phone.look(join(OUT, `${name}.jpg`)),
     quit: async () => {
       await phone.end();
       finger.kill();
@@ -374,12 +375,12 @@ try {
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
         await phone.go(`${BASE}/touch-setup.html`);
         const settings = { lang, players: names.slice(0, players).map((name, i) => ({ id: `p${i}`, name })), sound: true, music: false, customPenalty: "" };
-        await phone.js(`(() => { localStorage.clear(); sessionStorage.setItem("lazysusan.entered", "1"); const all = ${JSON.stringify({ "lazysusan.settings.v1": settings, ...store })}; for (const k in all) localStorage.setItem(k, typeof all[k] === "string" ? all[k] : JSON.stringify(all[k])); return 1; })()`);
+        await phone.js(`(() => { localStorage.clear(); sessionStorage.setItem("lazysusan.entered", "1"); const all = ${JSON.stringify({ "lazysusan.settings.v1": settings, "changle.hint.rotate.off": "1", "changle.hint.toolbar.off": "1", ...store })}; for (const k in all) localStorage.setItem(k, typeof all[k] === "string" ? all[k] : JSON.stringify(all[k])); return 1; })()`);
         await phone.go(BASE + path);
       },
       seen: (css, ms) => hand.until(`!!document.querySelector(${JSON.stringify(css)})`, ms),
       async until(code, ms = 10000) {
-        for (const end = Date.now() + ms; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
+        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
       },
       async fps(ms = 1500) {
