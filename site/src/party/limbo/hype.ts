@@ -37,6 +37,9 @@ export const HYPE_LINES: HypeLine[] = [
   { id: "so-close", tier: "miss", zh: "就差一点点！", en: "Ooh, so close!" },
 ];
 
+/** Walking under a bar (走过去) is worth a shout for one this much deeper (degrees). */
+export const WALK_CHEER = 18;
+
 /** Which tier a bar at this angle earns. */
 export const hypeTier = (angle: number): HypeTier => (angle >= 79 ? 4 : angle >= 67 ? 3 : angle >= 56 ? 2 : angle >= 38 ? 1 : 0);
 

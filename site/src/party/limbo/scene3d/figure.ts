@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WALK_STEPS } from "../../../shared/engine/games/limbo";
 import { HEAD_Y, bodyShapes } from "./shapes";
 
 /**
@@ -8,7 +9,8 @@ import { HEAD_Y, bodyShapes } from "./shapes";
  * comes out for balance and the other hand keeps the phone on the chest, the way it is played.
  * Pass: through the bar and up with a cheer. Fail: the bar catches the chest, a stumble back, and
  * down on the floor. Fall: leaned much too far, the arms wheel and over they go, flat on their back
- * (the bar isn't touched).
+ * (the bar isn't touched). Or, where the phone counts their steps, under it on their own feet, a
+ * stretch of the way with each step (`go`), and flat on their back where they are if they come up.
  *
  * Units are metres; the figure stands 1.8 m, facing +z (toward the camera). Everything is leaning
  * about x: a positive rotation tips a hanging limb's end (its -y) toward -z, back, and an upright
@@ -23,8 +25,8 @@ import { HEAD_Y, bodyShapes } from "./shapes";
  */
 export type FigurePose = "idle" | "demo" | "lean" | "pass" | "fail" | "fall" | "sit" | "wave" | "clap" | "gasp" | "champ";
 
-/** What the game wants of this figure: the pose, for a lean how far back and to which side (degrees), and whether they have the phone. */
-export type FigureState = { pose: FigurePose; lean: number; side: number; room?: ArmRoom; phone?: boolean; /** how far round their head is turned to look at something (radians, left is positive) */ look?: number };
+/** What the game wants of this figure: the pose, for a lean how far back and to which side (degrees), how much of the way under the bar they have walked (`go`, 0 to 1), and whether they have the phone. */
+export type FigureState = { pose: FigurePose; lean: number; side: number; go?: number; room?: ArmRoom; phone?: boolean; /** how far round their head is turned to look at something (radians, left is positive) */ look?: number };
 
 const RAD = Math.PI / 180;
 
@@ -283,6 +285,15 @@ export function leaning(deg: number, side: number, drop = 0, tuck: Tuck = 0): Jo
   return leanPose(d, side, crouchFor(barHeight(d) - BAR_R - CLEAR - up - drop), tuck);
 }
 
+/** How far out an arm is held at a lean (`k` of the way to flat), and brought in along the body (degrees). */
+const armOut = (k: number) => 24 + 58 * k;
+const ARM_IN = 12;
+/** An arm brought in this much at one lean, as far out as that at a deeper one: how much that is brought in. */
+function noWider(tuck: number, from: number, deg: number) {
+  const out = armOut(from / 90) * (1 - tuck) + ARM_IN * tuck;
+  return clamp01((armOut(deg / 90) - out) / (armOut(deg / 90) - ARM_IN));
+}
+
 /** The limbo pose with the legs folded `crouch` (`legsFor`'s k) of the way down. */
 function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Joints {
   const k = Math.max(0, Math.min(1, deg / 90));
@@ -304,7 +315,7 @@ function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Jo
   const lying = lyingIn(k, side);
   const arm = (i: 0 | 1) => {
     const tucked = Math.max(typeof tuck === "number" ? tuck : tuck[i], lying);
-    return { out: ((24 + 58 * k) * (1 - tucked) + 12 * tucked) * RAD, fwd: -(36 * k * (1 - k)) * (1 - tucked) * RAD };
+    return { out: (armOut(k) * (1 - tucked) + ARM_IN * tucked) * RAD, fwd: -(36 * k * (1 - k)) * (1 - tucked) * RAD };
   };
   const left = arm(0);
   const right = arm(1);
@@ -397,6 +408,14 @@ const FALL_SLIDE = 0.12;
 const FALL_TURN = 30 * RAD;
 /** When the back hits the floor, seconds into the fall. */
 export const FALL_LAND_S = FALL_TEETER_S + FALL_DROP_S;
+/** Under the bar there is no wheeling, only the knock of it, for as long; and how far along they come to lie at most (back on this side of it), or at least (out on the other). */
+const FLOP_S = FALL_TEETER_S;
+const FLOP_BACK = 0.12;
+const FLOP_ON = 0.8;
+/** Walking under, how much further back than the bar asks they are drawn, however far back they are (degrees). */
+const WALK_DEEPER = 14;
+/** Walking under, how quickly the body follows a step (per second): there in a third of a second. */
+const WALK_EASE = 8;
 
 /**
  * How far someone going over backwards has turned, `since` seconds in (radians, added to FACE): a
@@ -531,9 +550,10 @@ export function placesFor(n: number): { slot: number; depth: number }[] {
 /**
  * How one figure gets under the bar: how far back it leans and tilts, how much lower than that
  * pose it has to sink (`drop`), how far its arms come in (`tuck`: the left one, the right one),
- * where it comes out (`far`, a `Joints.z`), and how long that takes.
+ * where it comes out (`far`, a `Joints.z`), and how long that takes; and, for someone who has walked
+ * most of the way already, where from (`walkedOut`).
  */
-export type Pass = { lean: number; side: number; drop: number; tuck: [number, number]; far: number; time: number };
+export type Pass = { lean: number; side: number; drop: number; tuck: [number, number]; far: number; time: number; from?: number };
 
 /**
  * The way under this bar for someone standing at (x, z) on the floor, turned as everyone is: the
@@ -599,6 +619,11 @@ export function planPass(lean: number, side: number, x: number, z: number, barY:
   return { lean: deg, side, drop, tuck, far, time: (PASS_S * (far - Z_BEFORE)) / (Z_AFTER - Z_BEFORE) };
 }
 
+/** Where somebody who has walked `go` of the way under (0 to 1) is on it (a `Joints.z`). */
+export const wayAt = (pass: Pass, go: number) => Z_BEFORE + (pass.far - Z_BEFORE) * clamp01(go);
+/** The last of a way under that was walked, from `z` on: a step's worth of time for it, and up. */
+export const walkedOut = (pass: Pass, z: number): Pass => ({ ...pass, from: z, time: Math.max(0.3, pass.time * clamp01((pass.far - z) / (pass.far - Z_BEFORE))) });
+
 /**
  * How much a bar may slant (radians) when the furthest anyone goes under it is `reach` metres from
  * its middle: never so much that its low end is lower than a body flat out can get under. (A row of
@@ -617,7 +642,16 @@ export function slantFor(side: number, barY: number, reach: number) {
 export function targetFor(st: FigureState, since: number, t: number, phase: number, pass?: Pass | null): Joints {
   switch (st.pose) {
     case "lean": {
-      const j = leaning(st.lean, st.side, 0, tuckFor(st.lean, st.side, st.room));
+      if (st.go && pass) {
+        // on their way under it: as low as that takes, and lower when they are (the arms no wider for it: there may be a stand to go by)
+        const deg = Math.max(pass.lean, Math.min(90, st.lean, pass.lean + WALK_DEEPER));
+        const j = leaning(deg, pass.side, pass.drop, [noWider(pass.tuck[0], pass.lean, deg), noWider(pass.tuck[1], pass.lean, deg)]);
+        j.z = wayAt(pass, st.go);
+        return j;
+      }
+      // (going to walk under it: the arms are in already as far as that takes)
+      const near = tuckFor(st.lean, st.side, st.room);
+      const j = leaning(st.lean, st.side, 0, st.go === undefined || !pass ? near : [Math.max(near[0], pass.tuck[0]), Math.max(near[1], pass.tuck[1])]);
       j.z = Z_BEFORE;
       // a shuffle on the spot while leaning: the weight goes from foot to foot
       const w = Math.sin(t * 2.6 + phase) * Math.min(1, st.lean / 30);
@@ -632,7 +666,8 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       if (since < p.time) {
         const j = leaning(p.lean, p.side, p.drop, p.tuck);
         const u = easeInOut(clamp01(since / p.time));
-        j.z = Z_BEFORE + (p.far - Z_BEFORE) * u;
+        const from = p.from ?? Z_BEFORE;
+        j.z = from + (p.far - from) * u;
         // stepping through
         const step = Math.sin(since * 11) * 9 * RAD;
         j.thigh[0] += step;
@@ -672,17 +707,18 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return j;
     }
     case "fall":
-      return falling(st, since, phase);
+      return st.go && pass ? flopping(st, since, phase, pass) : falling(st, since, phase);
     case "demo": {
       // how it goes, over and over: standing straight, back as far as the first bar asks, held, and up again
-      const u = (since % DEMO_S) / DEMO_S;
-      const back = easeInOut(clamp01((u - 0.22) / 0.2)) * (1 - easeInOut(clamp01((u - 0.66) / 0.14)));
+      const back = demoBack(since, st.go !== undefined);
       const j = leaning(DEMO_DEG * back, 0);
       const still = idling(t, phase, st.look);
       j.z = Z_BEFORE;
       j.x = still.x * (1 - back);
       j.chestZ = still.chestZ * (1 - back);
       j.headY = still.headY * (1 - back);
+      // (a bar to walk under: the steps too, on the spot)
+      if (st.go !== undefined) treading(j, ((since % DEMO_WALK_S) - DEMO_STEPS_AT) / DEMO_STEP_S);
       return j;
     }
     case "sit": {
@@ -769,6 +805,17 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
 /** The demonstration: how long once through takes, and how far back it goes. */
 const DEMO_S = 4.4;
 const DEMO_DEG = 26;
+/** ...and with steps in it: when they begin, how long each is, and all of it. */
+const DEMO_STEPS_AT = 2;
+const DEMO_STEP_S = 0.52;
+const DEMO_WALK_S = DEMO_STEPS_AT + WALK_STEPS * DEMO_STEP_S + 1.7;
+/** How far back a demonstration is, `since` seconds into it (0 straight, 1 as far as it goes): down, held (or walked) there, and up. */
+export function demoBack(since: number, walk: boolean) {
+  const long = walk ? DEMO_WALK_S : DEMO_S;
+  const s = since % long;
+  const up = walk ? DEMO_STEPS_AT + WALK_STEPS * DEMO_STEP_S + 0.15 : DEMO_S * 0.66;
+  return easeInOut(clamp01((s - DEMO_S * 0.22) / (DEMO_S * 0.2))) * (1 - easeInOut(clamp01((s - up) / (DEMO_S * 0.14))));
+}
 
 /** Standing about: weight from foot to foot, a breath, a look round. */
 function idling(t: number, phase: number, look = 0): Joints {
@@ -812,6 +859,27 @@ function falling(st: FigureState, since: number, phase: number): Joints {
   return fallArms(j, st.room);
 }
 
+/**
+ * Down where they are, `since` seconds after they came up into the bar half way under it (or leaned
+ * much too far there): no wheeling of arms with a bar right over them, just flat on their back in the
+ * water, the phone still held to the chest, which is under any bar there is. It is slippery: they end up
+ * on one side of the bar or the other, so that when they get up again it isn't right over them.
+ */
+function flopping(st: FigureState, since: number, phase: number, pass: Pass): Joints {
+  const go = st.go ?? 0;
+  const u = clamp01((since - FLOP_S) / FALL_DROP_S);
+  const flat = onBack();
+  holding(flat);
+  const j = mix(leaning(pass.lean, pass.side, pass.drop, pass.tuck), flat, u * u);
+  const z = wayAt(pass, go) - Z_BEFORE;
+  const to = go < 0.6 ? Math.min(z, FLOP_BACK) : Math.max(z, FLOP_ON);
+  j.z = Z_BEFORE + z + (to - z) * u * u;
+  const s = since - FALL_LAND_S;
+  if (s > 0) j.headY = Math.sin(s * 2.4 + phase) * Math.min(1, s / 0.8) * 14 * RAD;
+  fallLegs(j, since);
+  return j;
+}
+
 /** The flung-out arm also comes in beside a neighbour; the outer arm keeps the fall's gesture. */
 function fallArms(j: Joints, room: ArmRoom = OPEN_ROOM) {
   const tuck = tuckFor(90, 0, room);
@@ -847,11 +915,57 @@ export function standAt(j: Joints, slot: number, depth: number) {
 export function advance(cur: Joints, st: FigureState, since: number, t: number, phase: number, pass: Pass | null | undefined, dt: number) {
   const target = targetFor(st, since, t, phase, pass);
   const under = st.pose === "pass";
+  const walking = st.pose === "lean" && !!st.go && !!pass;
   const z = cur.z;
+  if (walking) striding(target, z, st.go!, pass!);
   approach(cur, target, st.pose === "lean" ? 11 : under && since < (pass?.time ?? PASS_S) ? 10 : 7, dt);
   if (under) cur.z = z + (target.z - z) * (1 - Math.exp(-30 * dt));
+  else if (walking) cur.z = z + (target.z - z) * (1 - Math.exp(-WALK_EASE * dt));
   // (going over backwards, the legs are bent to wherever the hips have got to, not eased: the feet stay on the floor)
   if (st.pose === "fall") fallLegs(cur, since);
+}
+
+/** Walking under: a stride from one foot to the other at most, and how high the foot comes (metres)... */
+const STRIDE = 0.3;
+const STEP_UP = 0.05;
+/** ...with the hips this high up; none to speak of with them down here, the knees folded right up. */
+const STRIDE_FROM = 0.6;
+const STRIDE_TO = 0.26;
+
+/**
+ * Walking under, the legs as the body (at `z` now) gets to where the last step takes it: the foot whose
+ * step it is comes up, on and down in front, the other one stays where it stands on the floor, and so
+ * falls behind; then it is that one's turn. In between they stand with one foot in front.
+ */
+function striding(j: Joints, z: number, go: number, pass: Pass) {
+  const n = Math.round(go * WALK_STEPS);
+  const long = (pass.far - Z_BEFORE) / WALK_STEPS;
+  const k = 1 - clamp01((wayAt(pass, go) - z) / long);
+  const half = (Math.min(long, STRIDE) / 2) * clamp01((j.hipY - STRIDE_TO) / (STRIDE_FROM - STRIDE_TO));
+  const foot = n % 2 ? 0 : 1;
+  for (const i of [0, 1] as const) {
+    const to = i === foot ? half : -half;
+    // (the first step is from both feet together)
+    const from = n > 1 ? -to : 0;
+    const leg = legTo(j.hipY, from + (to - from) * (i === foot ? easeInOut(k) : k) - j.hipZ, ANKLE + (i === foot ? STEP_UP * Math.sin(Math.PI * k) : 0));
+    j.thigh[i] = leg.thigh - j.pelvisX;
+    j.knee[i] = leg.shin - leg.thigh;
+    j.ankle[i] = -leg.shin;
+  }
+  // (and the weight is over the one that stands)
+  j.x += (foot ? -1 : 1) * 0.014 * Math.sin(Math.PI * k);
+}
+
+/** The `k`th step (from 0, and how far into it) of so many on the spot: a foot up and down again, and then the other. */
+function treading(j: Joints, k: number) {
+  if (k <= 0 || k >= WALK_STEPS) return;
+  const i = Math.floor(k) % 2 ? 1 : 0;
+  const up = Math.sin(Math.PI * (k % 1));
+  const leg = legTo(j.hipY, 0.07 * up - j.hipZ, ANKLE + 0.08 * up);
+  j.thigh[i] = leg.thigh - j.pelvisX;
+  j.knee[i] = leg.shin - leg.thigh;
+  j.ankle[i] = -leg.shin;
+  j.x += (i ? -1 : 1) * 0.02 * up;
 }
 
 /** The jog back round the stand: how wide it goes round, how fast (metres a second), and how long a pair of steps is. */
