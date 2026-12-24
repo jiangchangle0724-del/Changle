@@ -15,7 +15,8 @@ import { onceFor } from "./once";
 import { lineMerchant } from "./overview";
 import { numbers } from "./relationships";
 import { plainly } from "./simplified";
-import { matchesSearch, type LinePick, type Shown } from "./transactions";
+import { tellerOf, tellingOf } from "./onemoney";
+import { counted, matchesSearch, type LinePick, type Shown } from "./transactions";
 import { covers, readWritten, whenOf } from "./when";
 
 const key = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -29,7 +30,7 @@ const aliases: Record<string, string[]> = {
   fees: ["fees", "手续费"], gifts: ["gifts", "礼物"], taxes: ["tax", "税款"],
 };
 
-export const queryIndex = (store: Store): Index => onceFor(store, "index", () => index(store));
+export const queryIndex = (store: Store): Index => onceFor(store, `index ${tellingOf(store)}`, () => index(store));
 
 function index(store: Store) {
   const book = bookOf(store);
@@ -56,7 +57,7 @@ function index(store: Store) {
     return label;
   };
   const wording = new Map<string, string>();
-  const rows: Shown[] = [];
+  const rows: Shown[] = [], teller = tellerOf(store);
   for (const txn of txns(store)) {
     const account = held.get(txn.account);
     if (!account) continue;
@@ -74,7 +75,8 @@ function index(store: Store) {
       if (!merchants.has(label)) merchants.set(label, new Set());
       merchants.get(label)!.add(txn.id);
     }
-    rows.push({ txn, account, classified });
+    const told = teller(txn, account);
+    rows.push({ txn, account, classified, ...(told ? { told } : {}) });
   }
   // Same day, same tie-break as listed. The running balance and the screen need one order.
   rows.sort((a, b) => a.txn.posted !== b.txn.posted ? (a.txn.posted > b.txn.posted ? -1 : 1) : a.txn.id < b.txn.id ? -1 : a.txn.id > b.txn.id ? 1 : 0);
@@ -125,11 +127,14 @@ export function amountAt(text: string): (Bounds & { length: number }) | undefine
 /** Lines whose amount, whichever way it went, is within `hit`. */
 export function within(hit: Bounds): (row: Shown) => boolean {
   const bounds = new Map<string, [number | null | undefined, number | null | undefined]>();
-  return ({ txn, account: { currency } }) => {
+  return (row) => {
+    const { amount, currency } = counted(row);
     // Read each bound just once per currency, at its own precision.
     if (!bounds.has(currency)) bounds.set(currency, [hit.from === undefined ? undefined : parseAmount(hit.from, currency), hit.to === undefined ? undefined : parseAmount(hit.to, currency)]);
-    const [from, to] = bounds.get(currency)!, n = Math.abs(txn.amount);
+    const [from, to] = bounds.get(currency)!, n = Math.abs(amount);
     if (from === null || to === null) return false;
+    // (one amount by itself is also the line's own, in its own currency, as its receipt has it)
+    if (row.told && from !== undefined && from === to && !hit.open) return n === from || Math.abs(row.txn.amount) === parseAmount(hit.from!, row.account.currency);
     return (from === undefined || (hit.open ? n > from : n >= from)) && (to === undefined || (hit.open ? n < to : n <= to));
   };
 }
@@ -203,7 +208,7 @@ export function queryLines(store: Store, o: Query) {
     if (s === "订阅" || s === "subscriptions") {
       // Detect a rhythm on the whole account history before restricting to a month or amount.
       const charges = index.rows.filter((r) => !r.account.closed && !move(r) && r.txn.amount < 0 && r.txn.posted <= o.today)
-        .map(({ txn, account, classified }) => ({ id: txn.id, amount: txn.amount, posted: txn.posted, currency: account.currency, merchant: lineMerchant(txn, classified) }));
+        .map((r) => ({ id: r.txn.id, amount: counted(r).amount, posted: r.txn.posted, currency: counted(r).currency, merchant: lineMerchant(r.txn, r.classified) }));
       const recurring = new Set(findRecurring(charges, o.today).flatMap((r) => r.ids));
       const tagged = inCategories(new Set(["subscriptions"]));
       return { kind: "kind", test: (r) => tagged(r) || recurring.has(r.txn.id) };
@@ -220,26 +225,30 @@ export function queryLines(store: Store, o: Query) {
   const rows = index.rows.filter((r) => {
     const { txn, classified, account: a } = r;
     if ((account ? a.id !== account : a.closed) || (o.also && !o.also(r)) || !filters.every((f) => f.test(r))) return false;
-    if (words && !matchesSearch({ ...txn, description: index.wording.get(txn.id)! }, words, a.currency)) return false;
+    // (an amount is the line's own, or what it comes to in the currency of the sums)
+    const said = { ...txn, description: index.wording.get(txn.id)! };
+    if (words && !matchesSearch(said, words, a.currency) && !(r.told && matchesSearch({ ...said, amount: r.told.amount }, words, r.told.currency))) return false;
     if (!share) return true;
     // Same drill-through and edited-line semantics as listed, with the sum restricted to hits.
-    if (a.closed || a.currency !== share.currency || (share.month && monthOf(txn.posted) !== share.month)) return false;
-    const counted = "merchant" in share
-      ? !move(r) && fold(lineMerchant(txn, classified)) === fold(share.merchant) ? -txn.amount : null
-      : (share.kind === "income" ? receivedFrom : spentOn)({ ...txn, currency: a.currency, category: classified.category }, share.category, kindOf);
-    if (counted !== null) spent = add(spent, counted);
-    return counted !== null || o.keep?.has(txn.id);
+    const money = counted(r);
+    if (a.closed || money.currency !== share.currency || (share.month && monthOf(txn.posted) !== share.month)) return false;
+    const part = "merchant" in share
+      ? !move(r) && fold(lineMerchant(txn, classified)) === fold(share.merchant) ? -money.amount : null
+      : (share.kind === "income" ? receivedFrom : spentOn)({ ...txn, ...money, category: classified.category }, share.category, kindOf);
+    if (part !== null) spent = add(spent, part);
+    return part !== null || o.keep?.has(txn.id);
   });
   const ids = new Set(rows.map((r) => r.txn.id));
   return { rows, chips, account, spent: share ? spent : undefined, matches: (r: Candidate) => ids.has(r.txn.id) };
 }
 
 /** Signed movement, including refunds and transfers, across the entire result, before paging.
- * Each currency stands alone. The last day on a page gets its whole total too. */
-export function ledgerTotals(rows: readonly Pick<Shown, "txn" | "account">[]) {
+ * In the one currency the sums are told in, or each by itself. The last day on a page gets its whole total too. */
+export function ledgerTotals(rows: readonly Pick<Shown, "txn" | "account" | "told">[]) {
   const all = new Map<string, number>();
   const days = new Map<string, Map<string, number>>();
-  for (const { txn: { amount, posted }, account: { currency } } of rows) {
+  for (const row of rows) {
+    const { posted } = row.txn, { amount, currency } = counted(row);
     let day = days.get(posted);
     if (!day) days.set(posted, day = new Map());
     day.set(currency, add(day.get(currency) ?? 0, amount));

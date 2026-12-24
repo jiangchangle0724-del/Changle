@@ -2,7 +2,7 @@
 // (or what went out of it in the last month it is known in) and how far it is known. A card opens its transactions and lifts to their head.
 import type { Net } from "../../../src/app/balances";
 import type { HomeAccount } from "../../../src/app/home";
-import type { AccountKind } from "../../../src/core/model";
+import type { AccountKind, Wallet } from "../../../src/core/model";
 import type { Day } from "../../../src/core/dates";
 import { t } from "../first-words";
 import { monthName } from "./charts";
@@ -12,7 +12,7 @@ import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
 
 /** A card lifted out of the row: what the account's transactions show at their head while they are read. */
-export type Lifted = { id: string; name: string; kind: AccountKind; currency: string; index: number; figure?: string; said?: string };
+export type Lifted = { id: string; name: string; kind: AccountKind; wallet?: Wallet; currency: string; index: number; figure?: string; said?: string };
 
 /** The cards' own colours, in turn: an account keeps its colour while the accounts before it stay. */
 const CARD_COLOURS = 6;
@@ -24,8 +24,8 @@ export const accountColour = (index: number): string => `acct-${index % CARD_COL
 export const cardClass = (index: number): string => `${accountColour(index)}${index < NAMED ? ` wc-${index}` : ""}`;
 
 /** What stands under an account's balance: when its next statement can come in, how far it is known, or what it is. */
-export const standsUnder = (a: Pick<HomeAccount, "kind" | "asOf" | "due">, today: Day): string =>
-  a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind);
+export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "due">, today: Day): string =>
+  a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet);
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
   const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
@@ -48,7 +48,7 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
       const due = a.due && (a.due.missing.length > 0 || a.due.behind);
       const name = heldName(a.name);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
-        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name, kind: a.kind, currency: a.currency, index: i, figure, said: under })}>
+        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name, kind: a.kind, wallet: a.wallet, currency: a.currency, index: i, figure, said: under })}>
           <span class="wallet-card-name">{name}</span>
           <span class="wallet-card-figure">{figure}</span>
           <span class="wallet-card-facts">{due ? <span class="wallet-card-due">{t("cardDue")}</span> : under}</span>
@@ -68,7 +68,7 @@ export function CardHead({ card }: { card: Lifted }) {
     <div class="wallet-card-face">
       <span class="wallet-card-name">{card.name}</span>
       {card.figure && <span class="wallet-card-figure">{card.figure}</span>}
-      <span class="wallet-card-facts">{kindText(card.kind)}{card.said && card.said !== kindText(card.kind) ? ` · ${card.said}` : ""}</span>
+      <span class="wallet-card-facts">{[...new Set([kindText(card.kind, card.wallet), card.said])].filter((x) => x && x !== card.name).join(" · ")}</span>
     </div>
   </div>;
 }

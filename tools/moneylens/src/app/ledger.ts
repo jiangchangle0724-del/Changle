@@ -24,7 +24,7 @@ import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
-import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedStatement, Txn } from "../core/model";
+import { WALLETS, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
@@ -56,13 +56,15 @@ const listed = <T>(store: Store, what: string, make: () => T[]): T[] => [...once
 
 // A malformed optional field must not hide the account and all its lines, or enter a settings export.
 export const accounts = (store: Store): Account[] => listed(store, "accounts", () => read<Account>(store, "account", isAccount).map((account) => {
-  const { balance, excluded } = account;
+  const { balance, excluded, wallet } = account;
   const validBalance = balance === undefined || (isMinor(balance?.amount) && isCalendarDay(balance?.on));
   const validExclusion = excluded === undefined || typeof excluded === "boolean";
-  if (validBalance && validExclusion) return account;
+  const validWallet = wallet === undefined || WALLETS.includes(wallet);
+  if (validBalance && validExclusion && validWallet) return account;
   const checked = { ...account };
   if (!validBalance) delete checked.balance;
   if (!validExclusion) delete checked.excluded;
+  if (!validWallet) delete checked.wallet;
   return checked;
 }));
 
@@ -146,6 +148,7 @@ export function bookOf(store: Store): Book {
       return typeof account === "string" ? account : undefined;
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
+    cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
   }));
 }
 
@@ -181,7 +184,8 @@ export type Preview = {
  */
 export function preview(store: Store, statement: ParsedStatement, into?: string): Preview {
   const all = accounts(store);
-  const candidates = all.filter((a) => !a.closed && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
+  // (a bank's statement is never cash's or a payment app's, nor one app's the other's)
+  const candidates = all.filter((a) => !a.closed && a.wallet === statement.account.wallet && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
   const named = statement.account.last4 ? candidates.filter((a) => a.last4 === statement.account.last4) : [];
   const account = into !== undefined ? (all.find((a) => a.id === into) ?? null) : named.length === 1 ? named[0]! : null;
   const held = account ? txns(store, account.id) : [];
@@ -264,7 +268,7 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   } else {
     // a new account has nothing in it: a preview made for an existing one would have marked lines as held
     if (shown.account) return { ok: false, why: "another-account" };
-    account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}) };
+    account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}), ...(statement.account.wallet ? { wallet: statement.account.wallet } : {}) };
     records.push({ kind: "account", group: BOOK, value: without({ ...account, layout: choice.layout as Json | undefined }) });
   }
   const also = new Set(choice.alsoNew ?? []);

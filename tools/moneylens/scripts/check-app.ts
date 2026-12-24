@@ -132,6 +132,14 @@ const keepChunk = `new Promise((done, failed) => {
 })`;
 
 try {
+  // (exchange rates are the Bank of Canada's, asked for by the server: none here, so that nothing hangs on the network; the
+  // walk with cash in two currencies brings its own)
+  const openContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const made = await openContext(options);
+    await made.route("**/rates/*", (route) => route.fulfill({ json: {} }));
+    return made;
+  };
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
   // Each step the page takes in the browser's history, and each "back" it hears, kept in the page (the last 200), so
   // that a step that goes where it should not can be said when it does (the erase screen's export, below).
@@ -263,6 +271,30 @@ try {
     const tile = on.locator(".tile-choices").getByRole("button", { name, exact: true });
     if (!(await tile.isVisible())) await on.locator('.tile[aria-expanded="false"]').click();
     await tile.click();
+  };
+  /**
+   * A line written down by hand (Enter.tsx), from whatever screen has the way to it: out of the first account when none is
+   * chosen already, unless it is paid in cash (`cash`: in which currency). `under`: a category's id.
+   */
+  const enterLine = async (on: Page, line: { amount: string; what?: string; day?: string; way?: "out" | "in"; under?: string; cash?: string }): Promise<void> => {
+    await on.getByRole("button", { name: /^(?:记一笔|Add a line)$/ }).first().click();
+    const sheet = on.locator(".enter-sheet[open]");
+    await sheet.waitFor();
+    if (line.cash) {
+      await sheet.locator("#entry-cash").click();
+      await sheet.locator("#entry-currency").selectOption(line.cash);
+    } else if (await sheet.locator("#entry-cash").getAttribute("aria-pressed") === "true") await sheet.locator(".enter-by .chip:has(.enter-dot)").first().click();
+    await sheet.locator(`#entry-${line.way ?? "out"}`).click();
+    await sheet.locator("#entry-amount").fill(line.amount);
+    if (line.what) await sheet.locator("#entry-description").fill(line.what);
+    if (line.day) await sheet.locator("#entry-day").fill(line.day);
+    if (line.under) {
+      const tile = sheet.locator(`.tile:has(.category-${line.under})`);
+      if (!(await tile.count())) await sheet.locator('.tile[aria-expanded="false"]').click();
+      await tile.first().click();
+    }
+    await sheet.getByRole("button", { name: /^(?:存这一笔|Save this line)$/ }).click();
+    await sheet.waitFor({ state: "detached" });
   };
   /** A month's bar on the home (MonthCard.tsx): pressed, the whole home tells that month. */
   const homeMonth = async (page: Page, name: string): Promise<void> => {
@@ -1209,11 +1241,7 @@ try {
   await page.getByRole("button", { name: "不拆分了", exact: true }).click();
   await page.getByText("这一笔是你自己分的，规则不会改它。").waitFor();
   // Enter a line, find it by its invented words, remove it, undo, then remove it again.
-  await page.getByRole("button", { name: "手记一笔", exact: true }).click();
-  await page.locator("#entry-amount").fill("12.50");
-  await page.locator("#entry-description").fill("INVENTED COMET NOTEBOOK");
-  await page.locator("#entry-category").selectOption("shopping");
-  await page.getByRole("button", { name: "存这一笔", exact: true }).click();
+  await enterLine(page, { amount: "12.50", what: "INVENTED COMET NOTEBOOK", under: "shopping" });
   await page.getByText("这一笔记好了。", { exact: true }).waitFor();
   await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("comet notebook");
   await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).filter({ hasText: "你手记的" }).waitFor();
@@ -2411,29 +2439,14 @@ try {
   // C52 recurring: enter invented charges only after the older fixed-count checks are finished.
   await place(page, "Transactions");
   // C66: a large invented December amount next to the November charge and the total in the 2025 report.
-  await page.getByRole("button", { name: "Enter a line", exact: true }).click();
-  await page.locator("#entry-day").fill("2025-12-12");
-  await page.locator("#entry-direction").selectOption("out");
-  await page.locator("#entry-amount").fill("12342533.83");
-  await page.locator("#entry-description").fill("INVENTED C66 EXHIBIT");
-  await page.getByRole("button", { name: "Save this line", exact: true }).click();
+  await enterLine(page, { day: "2025-12-12", amount: "12342533.83", what: "INVENTED C66 EXHIBIT" });
   await page.getByText("Synced", { exact: true }).waitFor();
   for (const day of ["2025-11-01", "2026-09-01", "2026-10-01", "2026-11-01"]) {
-    await page.getByRole("button", { name: "Enter a line", exact: true }).click();
-    await page.locator("#entry-day").fill(day);
-    await page.locator("#entry-direction").selectOption("out");
-    await page.locator("#entry-amount").fill(day.startsWith("2025") ? "9" : "12");
-    await page.locator("#entry-description").fill("NETFLIX");
-    await page.getByRole("button", { name: "Save this line", exact: true }).click();
+    await enterLine(page, { day, amount: day.startsWith("2025") ? "9" : "12", what: "NETFLIX" });
     await page.getByText("Line entered.", { exact: true }).waitFor();
     await page.getByText("Synced", { exact: true }).waitFor();
   }
-  await page.getByRole("button", { name: "Enter a line", exact: true }).click();
-  await page.locator("#entry-day").fill("2026-11-02");
-  await page.locator("#entry-direction").selectOption("in");
-  await page.locator("#entry-amount").fill("3");
-  await page.locator("#entry-description").fill("NETFLIX");
-  await page.getByRole("button", { name: "Save this line", exact: true }).click();
+  await enterLine(page, { day: "2026-11-02", way: "in", amount: "3", what: "NETFLIX" });
   await page.getByText("Synced", { exact: true }).waitFor();
   // C53: from a searched ledger, a new merchant step has all months and both directions.
   await page.locator("#ledger-search").fill("NETFLIX");
@@ -2572,13 +2585,7 @@ try {
   // C53: invented category changes open the described month, with a visible chevron and description.
   await place(page, "Transactions");
   for (const [day, amount] of [["2026-07-03", "10"], ["2026-08-03", "10"], ["2026-09-03", "10"], ["2026-10-03", "400"], ["2026-11-03", "600"]]) {
-    await page.getByRole("button", { name: "Enter a line", exact: true }).click();
-    await page.locator("#entry-day").fill(day!);
-    await page.locator("#entry-direction").selectOption("out");
-    await page.locator("#entry-amount").fill(amount!);
-    await page.locator("#entry-description").fill("INVENTED C53 DINNER");
-    await page.locator("#entry-category").selectOption("dining");
-    await page.getByRole("button", { name: "Save this line", exact: true }).click();
+    await enterLine(page, { day: day!, amount: amount!, what: "INVENTED C53 DINNER", under: "dining" });
     await page.getByText("Synced", { exact: true }).waitFor();
   }
   await place(page, "Home");
@@ -3814,13 +3821,7 @@ try {
     assert.equal(await forecast.count(), 0);
     await place(demo, "看板");
     await place(demo, "流水");
-    await demo.getByRole("button", { name: "手记一笔", exact: true }).click();
-    await demo.locator("#entry-day").fill("2026-10-03");
-    await demo.locator("#entry-direction").selectOption("out");
-    await demo.locator("#entry-amount").fill("400");
-    await demo.locator("#entry-description").fill("编造的十月晚餐 · Invented October dinner");
-    await demo.locator("#entry-category").selectOption("dining");
-    await demo.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await enterLine(demo, { day: "2026-10-03", amount: "400", what: "编造的十月晚餐 · Invented October dinner", under: "dining" });
     await demo.getByText("这一笔记好了。", { exact: true }).waitFor();
     await place(demo, "看板");
     // October told: its cover against September, its budgets as they are set now, what is paid on a schedule
@@ -3828,7 +3829,7 @@ try {
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
     await title(demo, "月度小结").waitFor();
     // (the $400 dinner entered above did all of it)
-    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
+    await demo.locator(".review-cover .month-story").getByText(/^比\s9\s月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
     await demo.getByText(/^\d+ 个预算，守住了 \d+ 个。$/).waitFor();
     await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
     await banner();
@@ -3942,18 +3943,17 @@ try {
     // conflicting choices and a hint, so it must stay in the queue when the sure ones are filed.
     await homeTitle(demo).waitFor();
     await place(demo, "流水");
-    for (const [day, description, category] of [
-      ["20", "WISPFOG GALLERY", "entertainment"], ["23", "WISPFOG OUTFITTERS", "shopping"],
-      ["26", "WISPFOG PARKING", ""], ["27", "PAPERRAIL GREEN", ""], ["28", "VELVETSPOON HARBOUR", ""],
-    ] as const) {
-      await demo.getByRole("button", { name: "手记一笔", exact: true }).click();
-      await demo.locator("#entry-day").fill("2026-11-" + day);
-      await demo.locator("#entry-amount").fill(day + ".50");
-      await demo.locator("#entry-description").fill(description);
-      if (category) await demo.locator("#entry-category").selectOption(category);
-      await demo.getByRole("button", { name: "存这一笔", exact: true }).click();
-      await demo.locator("#entry-description").waitFor({ state: "detached" });
-    }
+    for (const [day, what, under] of [["20", "WISPFOG GALLERY", "entertainment"], ["23", "WISPFOG OUTFITTERS", "shopping"]] as const)
+      await enterLine(demo, { day: "2026-11-" + day, amount: day + ".50", what, under });
+    // (the other three come in a file: one written down by hand is filed at once by what the quick sort would offer)
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG PARKING,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Wispfog 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
     await demo.getByRole("button", { name: "有 3 笔还没分类", exact: true }).click();
     const primary = demo.locator(".sort-guess-take");
     const review = demo.locator(".sort-review");
@@ -4277,6 +4277,114 @@ try {
     assert.deepEqual(demoErrors, []);
   } finally {
     await demoContext.close();
+  }
+
+  // What was paid in cash is written down by hand, in any currency, and told in one by its day's rate (Steve, 24 December
+  // 2026). Invented rates; a demo of its own, since these are kept on the device.
+  const purse = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, hasTouch: true, ignoreHTTPSErrors: true });
+  try {
+    const asked: string[] = [], purseErrors: string[] = [];
+    await purse.route("**/rates/*", (route) => {
+      const year = Number(route.request().url().split("/").at(-1));
+      asked.push(`${year}${route.request().headers().cookie ? " with a cookie" : ""}`);
+      return route.fulfill({ json: { year, days: ["01-02", "11-02", "11-20"], rates: { CNY: [0.25, 0.2, 0.2], USD: [1.4, 1.4, 1.4] } } });
+    });
+    const on = await purse.newPage();
+    on.on("pageerror", (error) => purseErrors.push(String(error)));
+    await on.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
+    await on.goto(`${ORIGIN}/demo`);
+    await homeTitle(on).waitFor();
+    const came = async (): Promise<number> => Math.round(Number((await on.locator(".dashboard-month .dashboard-amount").innerText()).replace(/[^\d.]/g, "")) * 100);
+    const before = await came(), cards = await on.locator(".wallet-card").count();
+    assert.deepEqual(asked, [], "one currency asks for no rates");
+    // with no amount nothing is kept, and the sheet says what is missing; the phone's way back puts it away
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    const sheet = on.locator(".enter-sheet[open]");
+    await sheet.waitFor();
+    assert.equal(await on.evaluate("document.activeElement.id"), "entry-amount");
+    assert.equal(await sheet.locator("#entry-cash").getAttribute("aria-pressed"), "true", "cash, unless it is opened from an account");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await sheet.getByText("先填金额，写数字就行。", { exact: true }).waitFor();
+    await screen(on, "enter-line-zh");
+    await on.goBack();
+    await sheet.waitFor({ state: "detached" });
+    // yuan: what it is worth here is said as it is typed, and its name says what it is filed under
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    await sheet.locator("#entry-currency").selectOption("CNY");
+    await sheet.locator("#entry-amount").fill("128");
+    await sheet.getByText("约 $25.60", { exact: true }).waitFor();
+    await sheet.locator("#entry-description").fill("编造的火锅店");
+    await sheet.getByText("按名字先放在「外食」，不对就点别的。", { exact: true }).waitFor();
+    assert.equal(await sheet.locator(".tile:has(.category-dining)").getAttribute("aria-pressed"), "true");
+    await screen(on, "enter-line-yuan-zh");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await on.getByText("记好了：编造的火锅店 ¥128.00", { exact: true }).waitFor();
+    await on.getByText("其中 ¥128.00，按当天汇率换成 $25.60。", { exact: true }).waitFor();
+    assert.equal(await came() - before, 2560, "a meal paid in yuan is part of what the month came to");
+    assert.deepEqual([...new Set(asked)], ["2026"], "one year, with nothing that says whose");
+    await on.locator(".wallet-card").filter({ hasText: "人民币现金" }).filter({ hasText: "¥128.00" }).waitFor({ state: "attached" });
+    await screen(on, "home-two-currencies-zh");
+    // another at once, what was written down before a tap away; taken back, the account made for it goes too
+    await on.getByRole("button", { name: "再记一笔", exact: true }).click();
+    await sheet.getByRole("button", { name: "编造的火锅店 ¥128.00" }).waitFor();
+    await sheet.locator("#entry-currency").selectOption("CAD");
+    await sheet.locator("#entry-amount").fill("30");
+    await sheet.getByRole("button", { name: "昨天", exact: true }).click();
+    assert.equal(await sheet.locator("#entry-day").inputValue(), "2026-11-27");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await on.getByText("记好了：现金 $30.00", { exact: true }).waitFor();
+    assert.equal(await came() - before, 5560);
+    assert.equal(await on.locator(".wallet-card").count(), cards + 2);
+    await on.locator(".snack").getByRole("button", { name: "撤销", exact: true }).click();
+    await on.locator(".snack").waitFor({ state: "detached" });
+    assert.equal(await came() - before, 2560);
+    assert.equal(await on.locator(".wallet-card").count(), cards + 1);
+    // the same again with a tap, and in the transactions what it comes to beside what it was
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    await sheet.getByRole("button", { name: "编造的火锅店 ¥128.00" }).click();
+    assert.deepEqual([await sheet.locator("#entry-amount").inputValue(), await sheet.locator("#entry-currency").inputValue()], ["128.00", "CNY"]);
+    await sheet.locator("#entry-amount").fill("50");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await on.getByText("记好了：编造的火锅店 ¥50.00", { exact: true }).waitFor();
+    assert.equal(await came() - before, 3560);
+    // how it is told, and that it can be left apart
+    await on.getByRole("button", { name: "说明 · 汇率", exact: true }).click();
+    const money = on.locator("dialog[open]");
+    await money.getByText("100 人民币 ≈ 20.00 加拿大元", { exact: true }).waitFor();
+    await screen(on, "money-info-zh");
+    await money.getByLabel("换算后合在一起算").uncheck();
+    await on.keyboard.press("Escape");
+    await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).waitFor();
+    assert.equal(await came() - before, 0, "apart, each currency has its own month");
+    await on.getByRole("button", { name: "说明 · 汇率", exact: true }).click();
+    await money.getByLabel("换算后合在一起算").check();
+    await on.keyboard.press("Escape");
+    await on.locator(".currency-pick").waitFor({ state: "detached" });
+    assert.equal(await came() - before, 3560);
+    await place(on, "流水");
+    const yuan = on.locator(".line-head").filter({ hasText: "¥128.00" });
+    await yuan.filter({ hasText: "约 $25.60" }).waitFor();
+    await screen(on, "ledger-two-currencies-zh");
+    // the import page is where someone looks for it who has no statement; and in English on the narrowest phone, by its name
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await on.getByRole("button", { name: /^没有账单，付的现金？/ }).click();
+    await sheet.waitFor();
+    await sheet.getByRole("button", { name: "收起", exact: true }).click();
+    await sheet.waitFor({ state: "detached" });
+    await place(on, "首页");
+    await railLanguage(on, "English");
+    await on.setViewportSize({ width: 320, height: 640 });
+    await on.getByRole("button", { name: "Add a line", exact: true }).click();
+    await sheet.waitFor();
+    await screen(on, "enter-line-320-en", true);
+    await on.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    assert.ok(await on.evaluate("JSON.parse(localStorage.getItem('moneylens.rates')).years.length") === 1, "the rates are kept on this device");
+    assert.ok(asked.every((year) => /^20\d\d$/.test(year)), asked.join());
+    assert.deepEqual(purseErrors, []);
+    console.log("cash is written down by hand in any currency, told in one by its day's rate, taken back whole, and kept apart when asked");
+  } finally {
+    await purse.close();
   }
 
   // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
