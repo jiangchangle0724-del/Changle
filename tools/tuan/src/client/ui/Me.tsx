@@ -644,6 +644,8 @@ function CartsPage() {
       <TopBar at="cart" />
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
+        {/* (T131: why there's a 去结算 for each) */}
+        {carts.length > 1 && <p>{t("eachPaid")}</p>}
       </section>
       {/* 进行中的 (T113): what's ordered, booked or being made, over what isn't ordered yet */}
       <MyNumbers />
