@@ -16,6 +16,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
+import { giveLink } from "../../engine/give";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
 import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
@@ -167,6 +168,9 @@ export function ShopEdit({ slug }: { slug: string }) {
   );
   const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   const trouble = saveTrouble ?? readTrouble;
+  // (帮人开店, T122: one that waits to be taken has its page by its link alone)
+  const give = page && "give" in page ? page.give : undefined;
+  const front = give ? `${giveLink(slug, give.key)}&own` : `${BASE}/s/${slug}`;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const dirty = useRef(false);
@@ -617,7 +621,7 @@ export function ShopEdit({ slug }: { slug: string }) {
             </section>
           </ShopSection>
 
-          <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(`${BASE}/s/${slug}`)} />
+          <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(front)} />
           {unsaved && <SaveBar busy={busy} onDrop={discard} />}
           {leaving}
         </form>
@@ -639,12 +643,12 @@ export function ShopEdit({ slug }: { slug: string }) {
         </a>
       )}
       {typed && !trouble && (
-        <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>
+        <a class="btn btn-quiet btn-block" href={front}>
           {t("shopViewPublic")}
         </a>
       )}
       </div>
-      {mirrored && <mirror.Mirror slug={slug} worn={worn!} at={shows.current} />}
+      {mirrored && <mirror.Mirror slug={slug} page={front} worn={worn!} at={shows.current} />}
       </div>
     </div>
   );

@@ -129,13 +129,13 @@ test("a hall's first day (T106): asked for, set up while it waits, open; then so
   await expect(page).toHaveURL(`/tuan/my/s/${slug}/booking`);
   await expect(page.locator(".kind-tile").first()).toHaveText("台球厅");
   await page.locator(".kind-tile").first().click();
-  await expect(page.getByText("店铺还在审核，通过以后客人才看得到。")).toBeVisible();
+  await expect(page.getByText("店铺还没开门，开门后客人就看得到。")).toBeVisible();
   // (open round the clock, so that the test doesn't mind the hour)
   await page.locator('select[name="每天一样-from"]').selectOption("0");
   await page.locator('select[name="每天一样-to"]').selectOption("1440");
   await page.getByRole("button", { name: "开始接预约" }).click();
   const ready = page.getByRole("dialog", { name: "预约设好了" });
-  await expect(ready).toContainText("店铺审核通过以后，客人马上就能约。");
+  await expect(ready).toContainText("一开门，客人马上就能约。");
   await ready.getByRole("link", { name: "回到今天" }).click();
   await expect(page).toHaveURL(/\/tuan\/my$/);
   await expect(page.getByText("开店接预约")).toBeVisible();

@@ -3464,6 +3464,16 @@ describe("the pages", () => {
     }
   });
 
+  it("says in the page itself that one turns into the next (before its stylesheet has come), the one style its headers let in", async () => {
+    for (const path of ["/tuan/", "/tuan/my", "/tuan/sell"]) {
+      const { html, headers } = await open(path);
+      const styles = [...html.matchAll(/<style>([^<]*)<\/style>/g)].map((one) => one[1]);
+      expect(styles).toEqual(["@view-transition{navigation:auto}"]);
+      const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(styles[0])))));
+      expect(/style-src ([^;]+)/.exec(headers.get("content-security-policy") ?? "")?.[1]).toBe(`'self' 'sha256-${hash}'`);
+    }
+  });
+
   it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
     const at = await start();
     const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));

@@ -1174,7 +1174,7 @@ const withinLimits = (offer: string, phone: string, lines: string, from: string,
  * A transaction the tables themselves turned down (more than is left, the same order twice, a code
  * already taken): false, and nothing of it is kept. Anything else that goes wrong is an error.
  */
-function refusedByTable(e: unknown): false {
+export function refusedByTable(e: unknown): false {
   if (e instanceof Error && /constraint/i.test(e.message)) return false;
   throw e;
 }
@@ -1470,8 +1470,8 @@ export async function updateShop(db: D1Database, shop: ShopPatch, now: number): 
   return changed.results.length > 0;
 }
 
-const factsOf = (words: ShopWords) => [JSON.stringify(words.pays ?? NO_PAY), JSON.stringify(words.permits ?? { kinds: [], at: 0 })];
-const storedLook = (look: ShopLook) => JSON.stringify({ ...look, v: LOOK_VERSION });
+export const factsOf = (words: ShopWords) => [JSON.stringify(words.pays ?? NO_PAY), JSON.stringify(words.permits ?? { kinds: [], at: 0 })];
+export const storedLook = (look: ShopLook) => JSON.stringify({ ...look, v: LOOK_VERSION });
 
 /** Change what a shop says about itself (src/engine/shop.ts, readShopWords). */
 export async function saveShopWords(db: D1Database, shopId: string, words: ShopWords, demo: boolean | undefined, changed: Set<string> | null): Promise<void> {
