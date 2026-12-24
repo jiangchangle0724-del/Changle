@@ -27,6 +27,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "public/sounds/rogue")
 TS = os.path.join(HERE, "src/games/rogueLadyLines.ts")
 GAP = 0.25
+# a new recording gets a new name: phones keep a sound for four hours, and the old one doesn't fit the new places
+TAKE = 2
 
 # id: (Chinese, English, what she does while she says it, does it speak of drinking). The moves: rogue_lady in scripts/art.
 LINES = {
@@ -233,7 +235,7 @@ def main():
                 sound += [np.zeros(int((GAP if sound else 0.1) * rate), np.float32), x]
                 table[name] = (round((sum(map(len, sound)) - len(x)) / rate, 3), round(len(x) / rate, 3))
             sound.append(np.zeros(int(GAP * rate), np.float32))
-            name = f"lady-{lang}{'' if part == 'hi' else '-more'}"
+            name = f"lady{TAKE}-{lang}{'' if part == 'hi' else '-more'}"
             with tempfile.TemporaryDirectory() as d:
                 sf.write(f"{d}/a.wav", np.concatenate(sound), rate)
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/a.wav", "-c:a", "libmp3lame", "-b:a", "64k" if folder else "56k", "-ac", "1", f"{out}/{name}.mp3"], check=True)

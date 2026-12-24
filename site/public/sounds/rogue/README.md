@@ -1,12 +1,13 @@
 # 流氓十三张的录音
 
-- `lady-zh.mp3`、`lady-en.mp3`，和它们的 `-more`：小姐的台词（Steve 2026-12-24：「声音还不够性感，多设几句台词」）。
+- `lady2-zh.mp3`、`lady2-en.mp3`，和它们的 `-more`：小姐的台词（Steve 2026-12-24：「声音还不够性感，多设几句台词」）。
   第一份是抽到 2 时的招呼和喊陪酒时的应声；`-more` 是有人喝的时候点「小姐」她说的，有人要喝了才下载。
   声音是 MiniMax `speech-2.8-hd`，用 Steve 的账号录的（中文 `wumei_yujie` 妩媚御姐，英文 `English_AttractiveGirl`）：
   每句怎么停、在哪笑写在 `site/scripts/rogue_lady_voices.ts`，在 GitHub 的「rogue lady voices」里跑，**要花他的余额**
   （一种语言全部重录大约 0.05 到 0.09 美元），先问他。录好以后 `site/scripts/rogue_lady.py --from` 剪齐、调响度、
   拼成这四个文件，同时写 `src/games/rogueLadyLines.ts`（台词、动作、每句在哪一秒，别手改）；这一步不花钱。
-  标了「说到喝酒」的句子，桌上有自定义惩罚时不说。不带 `--from` 是免费的 Kokoro，12-24 上午用的就是它。
+  标了「说到喝酒」的句子，桌上有自定义惩罚时不说。不带 `--from` 是免费的 Kokoro。重录要换名字（脚本里的 `TAKE` 加一）：手机会把声音留四个小时，旧录音配新的秒数会说错话。
+  没有数字的 `lady-*.mp3` 是 12-24 下午的第一版（Kokoro），没人用了，要删先问 Steve。
   播放在 `src/games/rogueLadyVoice.ts`。
 
 - `hi.mp3`：（2026-12-24 起只在小姐的录音还没下载好时顶一下）陪酒牌的那声「hello」，一个女声，低低的、带气声（Steve 2026-11-21 要的「真人女声、妩媚一点」）。

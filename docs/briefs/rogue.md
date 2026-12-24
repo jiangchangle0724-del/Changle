@@ -126,7 +126,7 @@
 ## 还剩什么
 
 - Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限、红圈圈得准不准（假人的模拟里动一只手那么远的 97% 圈对，真人没试过；门槛在 `rogueEye.ts` 开头，`SOMEBODY` 大一点就不那么爱圈）；主持人的声音喜不喜欢（机器听写核对过每一句，人耳还没听过；换声音改 `rogue_voice.py` 的 `HOST`，中文一百种可选）。
-- 小姐的声音：给 Steve 发了一页试听（中文 A、B、C，英文 1、2、3），线上是「中 A 英 1」。他要是挑别的：在 GitHub 跑「rogue lady voices」，参数 `--take zhC,en2` 这样（一种语言约 0.05 到 0.09 美元，先告诉他），下载产物，再跑 `rogue_lady.py --from <文件夹> --take zhC,en2`，画面不用动。
+- 小姐的声音：给 Steve 发了一页试听（中文 A、B、C，英文 1、2、3），线上是「中 A 英 1」。他要是挑别的：在 GitHub 跑「rogue lady voices」，参数 `--take zhC,en2` 这样（一种语言约 0.05 到 0.09 美元，先告诉他），下载产物，把 `rogue_lady.py` 里的 `TAKE` 加一（换文件名：手机把声音留四个小时，旧录音配新的秒数会说错话），再跑 `rogue_lady.py --from <文件夹> --take zhC,en2`，画面不用动。
 - 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`）戴到桌边的团子头上。国王杯要不要改成默认，看 Steve 玩过之后怎么说。
 
 ## 交给别的对话

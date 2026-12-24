@@ -35,7 +35,7 @@ export const LADY_MORE: Record<string, LadyLine> = {
 export const LADY_FILES: Record<"zh" | "en", Record<"hi" | "more", { file: string; lines: Record<string, [number, number]> }>> = {
   zh: {
     hi: {
-      file: "/sounds/rogue/lady-zh.mp3",
+      file: "/sounds/rogue/lady2-zh.mp3",
       lines: {
         hi1: [0.1, 4.191],
         hi2: [4.541, 2.032],
@@ -48,7 +48,7 @@ export const LADY_FILES: Record<"zh" | "en", Record<"hi" | "more", { file: strin
       },
     },
     more: {
-      file: "/sounds/rogue/lady-zh-more.mp3",
+      file: "/sounds/rogue/lady2-zh-more.mp3",
       lines: {
         blush: [0.1, 4.463],
         slow: [4.813, 2.39],
@@ -71,7 +71,7 @@ export const LADY_FILES: Record<"zh" | "en", Record<"hi" | "more", { file: strin
   },
   en: {
     hi: {
-      file: "/sounds/rogue/lady-en.mp3",
+      file: "/sounds/rogue/lady2-en.mp3",
       lines: {
         hi1: [0.1, 4.54],
         hi2: [4.89, 2.583],
@@ -84,7 +84,7 @@ export const LADY_FILES: Record<"zh" | "en", Record<"hi" | "more", { file: strin
       },
     },
     more: {
-      file: "/sounds/rogue/lady-en-more.mp3",
+      file: "/sounds/rogue/lady2-en-more.mp3",
       lines: {
         blush: [0.1, 4.934],
         slow: [5.284, 2.966],
