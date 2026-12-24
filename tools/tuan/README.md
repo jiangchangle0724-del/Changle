@@ -1637,13 +1637,18 @@ A round of deliveries (T115, 2026-12-23, after Shopify's Local Delivery): 订单
   of the round, or another day. Any door can be gone to first, and what's done can be taken back. 25 doors at most; over
   with the last one, when the driver says so, or after 14 hours by itself. Several people may each be on one of their own;
   nobody's door is in two.
+* **定制 goes along** (T118, `migrations/0084_run_customs.sql`): what was made to order and is to be brought is on the list
+  with the goods once it's ready, or its day is here (`customDue` in `src/engine/custom.ts`); one still being made says so
+  and isn't ticked. In a round it goes by `c:<code>`, the name its phones are kept under. At the door what's left of its
+  price is taken and it's theirs, in one tap; its pictures are a tap away. Whoever asked for it sees the van on its page and
+  in the cart, and hears, as with an order.
 * **Whoever waits** sees how many doors are before theirs: on the ticket (a road with the van on it, `Ticket.tsx` `Road`),
   in the cart and in 我的. With alerts on, their phone hears three times at most: off we go, you're next, and a door that
   was put last is next again. Nobody sees whose the other doors are, or where.
 * **No signal**: what's done is kept on the phone (`api-run.ts`, `localStorage` `tuan.run.<round>`: order codes and cents)
   and sent, in the order it was done, once there is.
 * **An example shop's** is played on the phone: six made-up deliveries to Burnaby's libraries, city hall and the like
-  (`sampleDrops`), nothing sent. 定制 that's delivered isn't in a round yet.
+  (`sampleDrops`), nothing sent.
 * Rounds are deleted after 60 days (`expireRuns`), an account's name with the account.
 
 ## 休息几天

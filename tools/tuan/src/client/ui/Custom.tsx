@@ -817,7 +817,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
         {/* (T110: agreed, and still to come: where, and which day) */}
-        {coming && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
+        {coming && !run && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
         {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}

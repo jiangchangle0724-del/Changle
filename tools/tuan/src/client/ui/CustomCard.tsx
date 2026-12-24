@@ -101,7 +101,7 @@ function MadeTicket({ card, now }: { card: Card; now: number }) {
         <span class="mine-ticket-end">
           <span class={yours ? "chip chip-new" : card.run || card.status === "ready" || card.status === "agreed" ? "chip chip-good" : "chip"}>{card.run ? (card.run.ahead ? t("cardOut", { n: card.run.ahead }) : t("stageNext")) : t(STATUS_WORDS[card.status])}</span>
           {card.fresh && !yours && <span class="chip chip-new">{t("cuFresh")}</span>}
-          <span class="code">{card.code}</span>
+          {!card.run && <span class="code">{card.code}</span>}
         </span>
       </span>
       <IconNext size={16} />
