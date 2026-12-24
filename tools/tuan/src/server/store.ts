@@ -56,6 +56,7 @@ import { legacyKind, SOURCES, weighed, type Arrived, type DeliveryRule, type How
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
 
 import { bestLately, shopPasts, soldIn, type Best, type ShopPast } from "./past";
+import { bareCounts } from "./pictures";
 
 type Row = Record<string, unknown>;
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -2201,7 +2202,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
   const counted = shops.filter((shop) => shop.status !== "pending" && can(all ? RIGHTS : membership(shop).rights, "numbers"));
   const saying = reviewSums(db, ids);
   // (all of it in one trip, T125)
-  const [more, said, asked, best, facts, read] = await Promise.all([aside, saying, questionSums(db, ids), bestLately(db, ids, since, PULSE_BEST, now), shopFactsOf(db, counted.map(badgeInput), now, saying), db.batch<Row>(
+  const [bare, more, said, asked, best, facts, read] = await Promise.all([bareCounts(db, ids, now), aside, saying, questionSums(db, ids), bestLately(db, ids, since, PULSE_BEST, now), shopFactsOf(db, counted.map(badgeInput), now, saying), db.batch<Row>(
     shops.flatMap((shop) => [
       db
         .prepare(
@@ -2258,6 +2259,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
       questions: (talk && asked.get(text(shop.id))) || { count: 0, waiting: 0 },
       // (送货路线, T115)
       ...((n) => (n && can(rights, "handle") ? { bring: { n } } : {}))(offers[at].results.reduce((sum, offer) => sum + num(offer.bring), 0)),
+      ...((n) => (n && can(rights, "goods") ? { bare: n } : {}))(bare.get(text(shop.id)) ?? 0),
       ...(earned ? { badges: shopBadges(earned) } : {}),
       // (once let in, the asking is history: nothing more to show)
       ...(role === "full" && shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),

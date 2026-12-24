@@ -9,7 +9,6 @@ import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
 import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
 import { areas } from "../../engine/areas";
 import { fullName, UNITS, type ShopKind, type Unit } from "../../engine/types";
-import { photoUrl } from "../api";
 import { dropList, keptList, sawList } from "../list";
 import { cents, centsText } from "../cents";
 import { getLang, t, unitName, whenText, type Key } from "../i18n";
@@ -17,9 +16,10 @@ import { soldBy } from "../i18n-my";
 import "../i18n-paste";
 import { IconCheck, IconClose, IconCopy, IconPhoto, money, Sheet } from "./common";
 import { multiText } from "./Deals";
-import { photoProblem } from "./Editor";
 import { tick as felt } from "./haptic";
+import { PicCell, picked, PicMove } from "./PhotoCells";
 import { sendPhoto } from "./photos";
+import { glance, photoProblem } from "./photos-my";
 
 /** One the shop has, as far as telling whether it's the same good, and what it costs there. */
 interface Had {
@@ -77,21 +77,6 @@ function rowsOf(read: Pasted, had: readonly Had[]): Row[] {
   }
   // (one that's there already at the same price has nothing to add)
   return [...rows.values()].map((row) => ({ ...row, on: row.options.some((one) => one.had === null || had[one.had].price !== one.read.price) }));
-}
-
-/** A small square of a picture just picked, to show while it's sent. */
-async function glance(file: File): Promise<string | null> {
-  try {
-    const picture = await createImageBitmap(file);
-    const side = Math.min(picture.width, picture.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 144;
-    canvas.getContext("2d")!.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 144, 144);
-    picture.close();
-    return canvas.toDataURL("image/jpeg", 0.7);
-  } catch {
-    return null;
-  }
 }
 
 /** One more thing the list says, to tick: what it is in words, and what it fills in. */
@@ -370,23 +355,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
             </p>
           )}
           {moving !== null && rows[moving]?.photo ? (
-            <div class="paste-move" role="group" aria-label={t("psPicOf", { name: rows[moving].name })}>
-              <p class="hint" role="status">
-                {t("psSwap")}
-              </p>
-              <div class="row">
-                <label class="btn btn-quiet btn-sm photo-pick">
-                  <input type="file" accept="image/*" name="paste-photo-new" onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ""; void pick(files.slice(0, 1), moving); }} />
-                  {t("psPicNew")}
-                </label>
-                <button type="button" class="btn btn-quiet btn-sm" onClick={() => { set(moving, { photo: null }); setMoving(null); }}>
-                  {t("psPicOut")}
-                </button>
-                <button type="button" class="btn btn-quiet btn-sm" onClick={() => setMoving(null)}>
-                  {t("psStay")}
-                </button>
-              </div>
-            </div>
+            <PicMove name={rows[moving].name} onPick={(files) => void pick(files, moving)} onOut={() => { set(moving, { photo: null }); setMoving(null); }} onStay={() => setMoving(null)} />
           ) : (
             <button type="button" class="btn btn-primary btn-block" disabled={none || sending !== null} aria-busy={sending ? "true" : undefined} onClick={add}>
               {sending ? t("psSending", { n: sending.n, of: sending.of }) : none ? t("psNothing") : t("psAdd", { n: going.length })}
@@ -402,7 +371,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
         </button>
       </div>
       <label class="setup-step paste-pics photo-pick" aria-busy={sending ? "true" : undefined}>
-        <input type="file" accept="image/*" multiple name="paste-photos" disabled={sending !== null} onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ""; void pick(files); }} />
+        <input type="file" accept="image/*" multiple name="paste-photos" disabled={sending !== null} onChange={(event) => void pick(picked(event))} />
         <span class="setup-icon" aria-hidden="true">
           <IconPhoto />
         </span>
@@ -541,20 +510,7 @@ function PasteRow({ row, kind, had, tried, moving, at, onSet, onOption, onPick, 
   );
   return (
     <li class="paste-row" data-moving={moving === at ? "" : undefined} style={{ "--at": Math.min(at, 8) }}>
-      {all ? null : row.photo ? (
-        <button type="button" class="paste-pic" aria-pressed={moving === at} aria-label={moving !== null && moving !== at ? t("psSwapWith", { name }) : t("psPicOf", { name })} onClick={onPhoto}>
-          <img src={photoUrl(row.photo, true)} alt="" width={64} height={64} />
-        </button>
-      ) : moving !== null ? (
-        <button type="button" class="paste-pic paste-pic-none" aria-label={t("psSwapWith", { name })} onClick={onPhoto}>
-          <IconPhoto />
-        </button>
-      ) : (
-        <label class="paste-pic paste-pic-none photo-pick" aria-busy={row.coming !== null ? "true" : undefined}>
-          <input type="file" accept="image/*" name={`paste-photo-${at}`} aria-label={t("psPicAdd", { name })} disabled={row.coming !== null} onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ""; onPick(files.slice(0, 1)); }} />
-          {row.coming ? <img src={row.coming} alt="" width={64} height={64} /> : <IconPhoto />}
-        </label>
-      )}
+      {!all && <PicCell name={name} id={String(at)} photo={row.photo} coming={row.coming} moving={moving !== null} lifted={moving === at} onPick={onPick} onTap={onPhoto} />}
       <div class="paste-what">
         <div class="paste-line">
           {all ? (

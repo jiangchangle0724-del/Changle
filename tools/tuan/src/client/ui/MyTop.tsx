@@ -74,7 +74,7 @@ function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
     return (
       <section class="panel">
         <p>{t("upNoGoods")}</p>
-        <a class="btn btn-quiet" href={`${BASE}/my/goods`}>
+        <a class="btn btn-quiet" href={`${BASE}/my/goods?shop=${slug}&open=pictures`}>
           {t("upNoGoodsGo")}
         </a>
       </section>

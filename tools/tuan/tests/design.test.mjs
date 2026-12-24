@@ -222,7 +222,7 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
   assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
   assert.deepEqual(asked(words.install.keys, but("ui/InstallSheet.tsx")), [], "move these: they come with the sheet that says them");
-  assert.deepEqual(asked(words.paste.keys, but("ui/PasteSheet.tsx")), [], "move these: they come with the sheet that says them");
+  assert.deepEqual(asked(words.paste.keys, but("ui/PasteSheet.tsx", "ui/PhotoCells.tsx", "ui/PictureSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(words.give.keys, but("ui/Give.tsx", "ui/Take.tsx", "ui/TakeShop.tsx")), [], "move these: they come with 帮人开店's own pages");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "table").flatMap(([, { keys }]) => keys), table), [], "a table's page asks for a word it never downloads");
 });
