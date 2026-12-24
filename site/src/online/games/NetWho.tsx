@@ -11,6 +11,7 @@ import { useWhoHand } from "../../games/WhoHand";
 import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import type { HuntView, PromptsView } from "../../shared/protocol";
 import { PROMPTS_FLIP, promptsFlips } from "../../shared/prompts";
@@ -226,6 +227,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
   const main = (primary: boolean, label: string, press = goOn) => (
     <button type="button" className={`btn btn-lg btn-block ${primary ? "btn-primary" : "btn-ghost"}`} onClick={press}>
       {label}
+      <Tick />
     </button>
   );
   const last = h.left === 0;
@@ -267,8 +269,9 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
       <div className="pd-side">
         <div className={`pd-ask${choosing || undo ? " wd-ask" : ""}${oneMore ? " is-more" : ""}`}>
           {oneMore ? (
-            <button type="button" className="pd-undo" onClick={() => setMore(false)} aria-label={zh ? "不交了，回去" : "Never mind, go back"}>
+            <button type="button" className="pd-undo" onClick={() => afterTap(() => setMore(false))} aria-label={zh ? "不交了，回去" : "Never mind, go back"}>
               <ArrowLeft size={22} aria-hidden="true" />
+              <Tick />
             </button>
           ) : choosing || undo ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
           <p role="status" className={out ? "is-said" : undefined}>
@@ -277,9 +280,10 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
           {h.phase === "guess" && isHost && (watching || h.pick !== null) ? (
             <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
           ) : choosing ? (
-            <button type="button" className="wd-write" onClick={() => setWriting(true)}>
+            <button type="button" className="wd-write" onClick={() => afterTap(() => setWriting(true))}>
               <PenLine size={18} aria-hidden="true" />
               {zh ? "自己写" : "Write one"}
+              <Tick />
             </button>
           ) : undo ? (
             <button
@@ -294,6 +298,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             >
               <Undo2 size={18} aria-hidden="true" />
               {zh ? "撤回" : "Undo"}
+              <Tick />
             </button>
           ) : (
             <span />
@@ -343,18 +348,21 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             <div className="pdn-answers">
               <button type="button" className="pdn-answer" onClick={hand.skip}>
                 {zh ? "没干过" : "Not me"}
+                <Tick />
               </button>
-              <button type="button" className="pdn-answer nw-give" onClick={hand.give}>
+              <button type="button" className="pdn-answer nw-give" onClick={() => afterTap(hand.give)}>
                 <Hand size={22} strokeWidth={2.4} aria-hidden="true" />
                 {zh ? "就交这件" : "That's me"}
+                <Tick />
               </button>
             </div>
           ) : handing ? (
             <div className="nw-pair">
               {!watching && h.given < DEEDS_EACH && (
-                <button type="button" className="btn btn-lg btn-ghost" onClick={() => setMore(true)}>
+                <button type="button" className="btn btn-lg btn-ghost" onClick={() => afterTap(() => setMore(true))}>
                   <Plus size={20} aria-hidden="true" />
                   {zh ? "再交一件" : "One more"}
+                  <Tick />
                 </button>
               )}
               {allIn && (myRead || isHost) ? (
@@ -372,6 +380,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
               {out && verdict?.how === "cold" && h.yours !== null && (
                 <button type="button" className="btn btn-lg btn-ghost" onClick={() => g("own", { id: h.yours })}>
                   {zh ? "认了，是我" : "OK, it was me"}
+                  <Tick />
                 </button>
               )}
               {myRead || isHost ? (

@@ -24,8 +24,10 @@ export const BOOK: VoiceFile[] = [
 
 /**
  * Lines still in the old voice (Kokoro's): Steve's MiniMax balance ran out on 2026-12-22 before the English of these
- * famous scenes was recorded, and the new newsboy's 「号外！」 came out garbled. As far as drama_voices.ts goes they
- * have no recording: once the balance is topped up, record them, and empty this.
+ * famous scenes was recorded. As far as drama_voices.ts goes they have no recording: once the balance is topped up,
+ * record them, and empty the English. The Chinese one stays: 「今晚头条，新鲜出炉！」 is a woman's voice of Kokoro's on purpose
+ * (kokoro-onnx, voices-v1.1-zh, zf_042 at 1.2, made as scripts/freeze_voice.py makes its lines), since the MiniMax
+ * newsboy's 「号外！」 was garbled and nobody could make out the one before it (Steve, Dec 24).
  */
 export const OLD_VOICE: Record<Tongue, readonly string[]> = {
   zh: ["show--extra"],

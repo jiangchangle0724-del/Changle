@@ -1768,6 +1768,8 @@ test("on a small phone: the merchant's pages fit, and everything to tap is big e
   await page.locator(".tabbar-tab", { hasText: "站长" }).click();
   await expect(page.locator("form.stack")).toHaveCount(2);
   await fits(page, "站长, with the owner's panel");
+  await page.getByText("自己填：建店、改店、开团").click();
+  await fits(page, "the owner's own forms");
   const file = { shop: { slug: "a-shop-with-a-long-address", name: "名字很长很长的一家测试小店 A Shop With A Long Name" }, offer: { title: "本周大米团 · 周五到货 · 冷冻肉和米面粮油一起团", items: [], points: [], rules: [] } };
   await page.locator('.panel input[type="file"]').setInputFiles({ name: "import.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(page.getByRole("button", { name: "建店并开团" })).toBeVisible();

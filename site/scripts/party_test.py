@@ -14,7 +14,7 @@ ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
 os.makedirs(OUT, exist_ok=True)
 # the lobby's games in order (ONLINE_GAMES in shared/protocol.ts): a game's index is its tile
-ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"]
+ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup", "spill"]
 GAME_INDEX = {g: i for i, g in enumerate(ORDER)}
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Kev"])]
 
@@ -1237,7 +1237,7 @@ def t_superlatives_people(browser):
 
 
 def t_superlatives_hot(browser):
-    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host is bleeped, and the photo goes out pixelated."""
+    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host says them out loud (or is bleeped, where there is no recording), and the photo goes out pixelated."""
     pg = phone(browser, "solo-hot", players=PLAYERS[:4], sound=True)
     pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
     pg.wait_for_selector(".aw-front")
@@ -1270,7 +1270,10 @@ def t_superlatives_hot(browser):
     sup_btn(pg, "开始颁奖").click()
     pg.wait_for_selector(".aw-tags")
     pg.wait_for_timeout(1200)
-    ok(until(lambda: any(x.get("bleep") for x in pg.evaluate("() => window.__hostSaid || []")), 9000), "hot: the host is bleeped")
+    # (a recording MiniMax wouldn't make, or nobody has made yet, is a bleep: unread.ts)
+    how = pg.evaluate("async (zh) => { const { TITLES } = await import('/src/data/superlatives.ts'); const { saidHow } = await import('/src/party/superlatives/lines.ts'); return saidHow(TITLES.find((t) => t.zh.replace(/\\s+/g, '') === zh), 'zh'); }", sup_title(pg))
+    heard = lambda: pg.evaluate("() => window.__hostSaid || []")
+    ok(until(lambda: len(heard()) == 2, 9000) and re.sub(r"\s+", "", heard()[1]["line"]) == sup_title(pg) and bool(heard()[1].get("bleep")) == (how == "bleep"), f"hot: the host says it out loud, or is bleeped ({how}, {heard()[1:]})")
     seen = []
     for k in range(6):
         seen += sup_packs(pg)

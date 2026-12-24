@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { billText, callDeadline, counted, dayLabel, deadlineLabel, dishOf, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
+import { billText, callDeadline, counted, dayLabel, deadlineLabel, dishOf, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, turnOf, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
 import type { Answer, Lang, Named, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, rememberSpot, seated } from "../api";
@@ -16,7 +16,7 @@ import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
 import { TABLE_R, VIEW } from "../seats";
-import { passed, track } from "../track";
+import { passed, track, trackWeekly } from "../track";
 import { canLeave, saidOf, useBill } from "./Bill";
 import { AnswerSeg, CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
 import { ClockSheet } from "./Clock";
@@ -152,7 +152,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const { state } = g;
   // whose clock a call between places is read by: this phone's own, or another place's once someone has asked for that
   const [clockAt, setClockAt] = useState<string | null>(null);
-  const own = useMemo(() => (state?.places ? readerZone(state.places, state.days) : VANCOUVER), [state?.places?.join(), state?.days.join()]);
+  // (one that is every week goes on past its first days, and clocks may change)
+  const nextDay = state?.weekly ? turnOf(state, Date.now())?.set.day : undefined;
+  const own = useMemo(() => (state?.places ? readerZone(state.places, nextDay ? [...state.days, nextDay] : state.days) : VANCOUVER), [state?.places?.join(), state?.days.join(), nextDay]);
   const zone = clockAt ?? own;
   // (nobody goes out for a call)
   const forecast = useForecast(state?.places ? undefined : state?.days);
@@ -213,8 +215,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   }, [state === undefined]);
   // what this phone has seen of it: the first page says what's new since
   useEffect(() => {
-    if (state) looked(code, state.people.length, setDay(state));
-  }, [state?.people.length, state?.settled?.day]);
+    if (state) looked(code, state.people.length, setDay(state, Date.now()), state.weekly);
+  }, [state?.people.length, state?.settled?.day, state?.weekly]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -302,6 +304,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (voted.current === "" && voting && showTicket && !g.host && scrollY > 200) say("spotLive", undefined, { label: t("spotVote"), run: () => location.assign(tableLink(code, voting)) }, 8000);
     voted.current = voting;
   }, [state === undefined, voting]);
+  // or has made a call one that is every week
+  const weekly = !!state?.weekly;
+  const wasWeekly = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!state || !view?.set) return;
+    if (wasWeekly.current === false && weekly && showTicket && !g.host && scrollY > 200) say("weeklyLive", { every: view.say.every(view.set.day, view.set.part, view.set.from) }, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
+    wasWeekly.current = weekly;
+  }, [state === undefined, weekly]);
   // and so is anyone, when somebody has said what it came to (算账)
   const billed = state?.ledger;
   const said = useRef<string | null>(null);
@@ -499,7 +509,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   /** My own answer to a time, on its sheet; not while I fill in for someone, or once it's gone by. */
   const mineAt = (slot: SlotKey) => {
     const { day, part } = parseSlot(slot)!;
-    if (!g.me || g.proxy || view.over(day, part)) return undefined;
+    if (!g.me || g.proxy || (view.over(day, part) && !(state.weekly && slot === view.settledSlot))) return undefined;
     // the time that was set can be narrower than what I gave: what counts is whether I'm counted
     const answer: Answer | undefined = slot === view.settledSlot && who ? (who.yes.includes(g.me.id) ? 2 : who.maybe.includes(g.me.id) ? 1 : undefined) : g.mine[slot];
     return { answer, onAnswer: (next: Answer | undefined) => answerSlot(slot, next) };
@@ -584,11 +594,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           {t("iAmHost")}
         </button>
       )}
-      <p class="fine">{t("deletedOn", { day: dayLabel(vancouverDay(state.expiresAt), lang) })}</p>
+      <p class="fine">{state.weekly ? t("deletedIdle") : t("deletedOn", { day: dayLabel(vancouverDay(state.expiresAt), lang) })}</p>
     </>
   );
   const table = showTicket ? (
-    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} bill={bill.slip} onCome={(start) => comeOrName({ start })} onBill={splitBill} onBook={openBook} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: news })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })} onSpot={() => setOpen({ kind: "spot" })}>
+    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} bill={bill.slip} onCome={(start) => comeOrName({ start })} onBill={splitBill} onBook={openBook} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: news })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })} onSpot={() => setOpen({ kind: "spot" })} onWeekly={(on) => void g.act({ do: "weekly", on }).then((ok) => ok && on && trackWeekly())}>
       <div class="set-more">
         <div class="set-more-top">
           {!wide && !view.done && (
@@ -602,7 +612,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             </button>
           )}
         </div>
-        <AllTimes g={g} view={view} {...all} />
+        {/* (a call that is every week outlives the days it was chosen from) */}
+        {!(view.turn > 0 && view.done) && <AllTimes g={g} view={view} {...all} />}
         {rest}
       </div>
     </Ticket>
@@ -638,7 +649,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   /** and in what a picture is said to show */
   const placed = whereSaid.where ? `${lang === "zh" ? "，" : ", "}${whereSaid.where}` : "";
   const settledTally = view.settledTally;
-  const settledWeather = state.settled && view.weatherOf(state.settled.day, state.settled.part, state.settled.from, state.settled.to);
+  const { set } = view;
+  const settledWeather = set && view.weatherOf(set.day, set.part, set.from, set.to);
   const pictureOf = () => (state.settled && settledTally ? resultPicture(state, settledTally, view, link, lang, settledWeather) : invitePicture(state, view, link, lang));
   const window = startWindow(state.grain, state.settled, state.hours);
   // the title is up in the bar on everyone's screen, and on mine where there's little height
@@ -736,7 +748,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             }
             if (open.what === "bill" && bill.slip?.sum) return billText({ title: state.title, url, ...saidOf(bill.slip, inLang) }, tone, inLang, pick);
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left, call, ...whereSaid }), tone, inLang, pick);
+            if (open.what === "result" && set && settledTally) return resultText(resultWords({ title: state.title, ...set, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left, call, weekly: state.weekly ? (view.turn > 0 ? "next" : "first") : undefined, ...whereSaid }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto, call, ...whereSaid }, tone, inLang, pick);
           }}
           // (its picture says when, and who's coming: that is over)
@@ -750,10 +762,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           picture={pictureOf()}
           title={t(state.settled ? "picResult" : "picInvite")}
           alt={
-            state.settled && settledTally
+            set && settledTally
               ? settledWeather
-                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
-                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang) })
+                ? t("picAltResultWx", { title: state.title, when: view.say.full(set.day, set.part, set.from, set.to) + placed, who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
+                : t("picAltResult", { title: state.title, when: (state.weekly ? view.say.everyFull(set.day, set.part, set.from, set.to) : view.say.full(set.day, set.part, set.from, set.to)) + placed, who: reason(settledTally, people, lang) })
               : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) + placed })
           }
           file={`when-${state.code}-${state.settled ? "result" : "invite"}.jpg`}
@@ -802,7 +814,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         />
       )}
       {open?.kind === "clock" && <ClockSheet state={state} own={own} at={zone} onPick={(tz) => (setClockAt(tz), setOpen(null))} onClose={() => setOpen(null)} />}
-      <Toast text={toast?.text ?? null} action={toast?.go} low={showTicket && !wide && (coming || view.over(state.settled!.day, state.settled!.part))} />
+      <Toast text={toast?.text ?? null} action={toast?.go} low={showTicket && !wide && (coming || view.past)} />
     </div>
   );
 }

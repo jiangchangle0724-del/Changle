@@ -23,7 +23,8 @@ export type NudgeWords = { title: string; url: string; missing: string[]; deadli
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call } & Where;
+/** `weekly`: a call that is every week (weekly.ts): this one is the first of them, or the next. */
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call; weekly?: "first" | "next" } & Where;
 
 /**
  * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
@@ -333,9 +334,10 @@ function lateLine(missing: readonly string[], lang: Lang): string {
 
 /** Maybes are separate from the free count, just as on the gathering's page. */
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
-  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to) : null;
+  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to, !!words.weekly) : null;
   const body = choose(RESULTS, { when: said?.when ?? whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
   const lines = [body, ...(said?.others ?? []), ...whereLine(words, lang)];
+  if (said && words.weekly) lines.push(words.weekly === "first" ? (lang === "zh" ? `从 ${said.day} 开始` : `Starting ${said.day}`) : lang === "zh" ? `下一次：${said.day}` : `Next one: ${said.day}`);
   if (words.weather) lines.push(forecastLine(words.weather, lang));
   if (words.starts?.length) lines.push(startLine(words.starts, lang, !!said));
   if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));

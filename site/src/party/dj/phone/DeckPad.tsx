@@ -6,6 +6,7 @@ import { askWhere, hereOffset } from "../../../lib/here";
 import { haptic } from "../../../lib/sfx";
 import { useRoom, useTicker } from "../../../online/RoomContext";
 import { midnightSoon } from "../../../shared/dj/midnight";
+import { sideOf } from "../../../shared/dj/relay";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { useStore } from "../../../store";
 import { colorOf } from "../crowd/who";
@@ -14,6 +15,10 @@ import { PREVIEW_MS, useMidnight } from "../midnight/clock";
 import { MidnightPhone } from "../midnight/PhoneMidnight";
 import { useDjNames } from "../names";
 import { nowOf } from "../now";
+import { RelayCard } from "../relay/RelayCard";
+import { RelayPad } from "../relay/RelayPad";
+import { RelaySetup } from "../relay/RelaySetup";
+import { L, RELAY_NAME, sideName } from "../relay/words";
 import { useTint } from "../tint";
 import { Toy } from "../toys";
 import { AskedCard, SongSheet } from "./AskedCard";
@@ -33,6 +38,7 @@ import { TossPad } from "./TossPad";
 import "../../../styles/tokens.css";
 import "../../../styles/dj-deck.css";
 import "../../../styles/dj-remote.css";
+import "../../../styles/dj-relay.css";
 
 export type { G } from "./ask";
 
@@ -85,7 +91,7 @@ export function DeckPad({ v }: { v: DjView }) {
     window.scrollTo(0, places.current[tab]);
   }, [tab]);
 
-  const [sheet, setSheet] = useState<"now" | "party" | "plan" | null>(null);
+  const [sheet, setSheet] = useState<"now" | "party" | "plan" | "relay" | null>(null);
   // DJ 配歌: a list just handed to the room, said here for a moment
   const [planned, setPlanned] = useState(0);
   useEffect(() => {
@@ -150,6 +156,20 @@ export function DeckPad({ v }: { v: DjView }) {
   }, []);
   const own = room?.seats.find((s) => s.id === me);
 
+  // 禁词接歌 (Dec 24): while two teams sing, the phones of whoever plays are the game's; put aside, a line at the
+  // bottom brings it back (someone in neither team has the line first)
+  const relay = v.relay ?? null;
+  const [aside, setAside] = useState<Record<string, boolean>>({});
+  const playing = !!relay && !(aside[relay.id] ?? !sideOf(relay, me));
+  const toGame = () => {
+    if (!relay) return;
+    setAside((a) => ({ ...a, [relay.id]: false }));
+    window.scrollTo(0, 0);
+  };
+  useLayoutEffect(() => {
+    if (playing) window.scrollTo(0, 0);
+  }, [playing]);
+
   // (a TV that blinks off for a moment, its page refreshed or its Wi-Fi back at once, still counts)
   const noTv = !useStays((room?.screens ?? 0) > 0, TV_GONE_MS);
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
@@ -157,7 +177,7 @@ export function DeckPad({ v }: { v: DjView }) {
   const bday = live && aired?.bday ? aired : null;
 
   return (
-    <div className={`djr${tint ? " is-tinted" : ""}`} style={style}>
+    <div className={`djr${tint ? " is-tinted" : ""}${playing ? " is-relay" : ""}`} style={style}>
       <div className="djr-sky" aria-hidden="true" />
       {noTv && (
         <p className="djr-tv" role="status">
@@ -169,20 +189,27 @@ export function DeckPad({ v }: { v: DjView }) {
           </span>
         </p>
       )}
-      <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={tab !== "songs"}>
+      {playing && relay && <RelayPad r={relay} g={g} zh={zh} nameOf={nameOf} gel={gel} aside={() => setAside((a) => ({ ...a, [relay.id]: true }))} again={() => setSheet("relay")} />}
+      <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={playing || tab !== "songs"}>
         <SongBox v={v} g={g} zh={zh} ask={ask} near={near} plan={plan} />
       </div>
-      <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={tab !== "queue"}>
+      <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={playing || tab !== "queue"}>
         <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} plan={plan} />
       </div>
-      <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={tab !== "vibe"}>
+      <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
+        {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
         <TossPad v={v} g={g} zh={zh} nameOf={nameOf} me={me} meter={meter} others={others} />
         <Composer v={v} g={g} zh={zh} />
         <SoundBoard g={g} zh={zh} nameOf={nameOf} here={noTv} />
       </div>
 
-      <div className="djr-bottom">
-        {ask.last ? (
+      <div className="djr-bottom" hidden={playing}>
+        {relay && !playing ? (
+          <button type="button" className={`djr-nudge is-relay turn-${relay.turn}`} onClick={toGame}>
+            <Toy name="duet" />
+            {relay.at === "over" || relay.at === "out" ? (zh ? `${RELAY_NAME.zh}，回去看` : `${RELAY_NAME.en}: back to the game`) : relay.who === me ? L(zh, "轮到你唱了！", "Your turn to sing!") : zh ? `${RELAY_NAME.zh} · ${sideName(relay.turn, zh)}在唱` : `${RELAY_NAME.en} · ${sideName(relay.turn, zh)} is singing`}
+          </button>
+        ) : ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
         ) : live && v.deck.still && !noTv ? (
           <p className="djr-nudge is-warn" role="status">
@@ -220,6 +247,7 @@ export function DeckPad({ v }: { v: DjView }) {
 
       <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
       <PartySheet v={v} g={g} zh={zh} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
+      <RelaySetup g={g} zh={zh} gel={gel} on={sheet === "relay"} close={() => setSheet(null)} was={relay?.teams} />
       <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}
       <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={lit} close={() => setPick(null)} gift={(r) => setGift(r.id)} />

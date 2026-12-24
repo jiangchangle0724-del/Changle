@@ -7,6 +7,7 @@ import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
 import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import { Guest } from "../online/table/Guest";
 import { payers, WHO_PLAYERS, WHO_SHAKE, whoAwards } from "../shared/whodid";
@@ -189,11 +190,12 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
     const now = performance.now();
     if (now - lastTap.current < TAP_GAP) return;
     lastTap.current = now;
-    fn();
+    afterTap(fn);
   };
   const main = (label: string, press: () => void, off = false) => (
     <button key="main" type="button" className="btn btn-lg btn-primary pd-main" onClick={once(press)} disabled={off}>
       {label}
+      <Tick key="tick" />
     </button>
   );
   const start = () => {
@@ -210,6 +212,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
           <>
             <button key="skip" type="button" className="btn btn-lg btn-ghost" onClick={once(() => go(skip(live.current, ids)))}>
               {zh ? "跳过 TA" : "Skip"}
+              <Tick />
             </button>
             {main(zh ? `我是${inZh(turn)}`.trimEnd() : `I'm ${nameOf(turn)}`, () => {
               go(mine(live.current));
@@ -223,10 +226,12 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
           <>
             <button key="no" type="button" className="btn btn-lg btn-quiet" onClick={hand.skip}>
               {zh ? "没干过" : "Not me"}
+              <Tick />
             </button>
-            <button key="yes" type="button" className="btn btn-lg btn-primary pd-main wd-give" onClick={hand.give}>
+            <button key="yes" type="button" className="btn btn-lg btn-primary pd-main wd-give" onClick={() => afterTap(hand.give)}>
               <Hand size={22} strokeWidth={2.4} aria-hidden="true" />
               {zh ? "就交这件" : "That's me"}
+              <Tick />
             </button>
           </>
         );
@@ -235,12 +240,14 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
       case "guess":
         return (
           <>
-            <button key="count" type="button" className={`btn btn-lg ${t.pointed.length ? "btn-ghost" : "btn-primary"} wd-count`} onClick={() => setCounting(true)}>
+            <button key="count" type="button" className={`btn btn-lg ${t.pointed.length ? "btn-ghost" : "btn-primary"} wd-count`} onClick={() => afterTap(() => setCounting(true))}>
               <img src={art("thumb", "count-3")} alt="" width={288} height={288} draggable={false} />
               {zh ? "数到三" : "Count to 3"}
+              <Tick />
             </button>
             <button key="main" type="button" className={`btn btn-lg pd-main ${t.pointed.length ? "btn-primary" : "btn-ghost"}`} disabled={!t.pointed.length} onClick={once(reveal)}>
               {zh ? "揭晓" : "Reveal"}
+              <Tick key="tick" />
             </button>
           </>
         );
@@ -367,9 +374,10 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
               {ask()}
             </p>
             {picking && (
-              <button type="button" className="wd-write" onClick={() => setWriting(true)}>
+              <button type="button" className="wd-write" onClick={() => afterTap(() => setWriting(true))}>
                 <PenLine size={18} aria-hidden="true" />
                 {zh ? "自己写" : "Write one"}
+                <Tick />
               </button>
             )}
             {undo && (
@@ -378,13 +386,14 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
                 className="wd-write"
                 aria-label={zh ? "撤回刚交的那件" : "Undo: take back what was just handed in"}
                 onClick={() => {
-                  go(takeBack(live.current, ids));
+                  afterTap(() => go(takeBack(live.current, ids)));
                   if (sound) sfx.cardSlide();
                   haptic(8);
                 }}
               >
                 <Undo2 size={18} aria-hidden="true" />
                 {zh ? "撤回" : "Undo"}
+                <Tick />
               </button>
             )}
           </div>

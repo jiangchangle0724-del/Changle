@@ -170,9 +170,12 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
   assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
-test("browser storage holds only language, install preference, encrypted cache and the visit source", () => {
+test("browser storage holds only language, install preference, encrypted cache, the visit source and public exchange rates", () => {
   const keeps = screens.concat(dictionaries).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "rates.ts: localStorage", "usage.ts: sessionStorage"]);
+  // (one key: the rates as the server gave them, and when. Nothing of the book: not which currencies are in it)
+  assert.deepEqual([...new Set(read("../web/app/ui/rates.ts").match(/localStorage\.\w+\([^,)]+/g))].sort(), ["localStorage.getItem(KEY", "localStorage.setItem(KEY"]);
+  assert.ok(read("../web/app/ui/rates.ts").includes('const KEY = "moneylens.rates";'));
   assert.deepEqual([...new Set(read("../web/app/ui/install.ts").match(/localStorage\.\w+\("[^"]+"/g))].sort(), ['localStorage.getItem("moneylens.install"', 'localStorage.setItem("moneylens.install"']);
   assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
   assert.deepEqual([...new Set(read("../web/app/first-words.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);

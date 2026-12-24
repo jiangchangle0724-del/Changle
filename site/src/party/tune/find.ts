@@ -9,7 +9,7 @@ import { checkRow, cleanTitle, guessLang, type Song, type SongRow } from "../../
 
 /** A song as the list shows it. `row`: the whole of it, for one that came from Apple (ours are known by their id). */
 export type Found = { id: number; t: string; a: string; ae: string; l: number; y: number; /** on one of our records */ known?: boolean; row?: SongRow };
-type Entry = Found & { ft: string; fa: string; fe: string; known: boolean; chart: boolean; /** has characters that are read in pinyin */ han: boolean };
+type Entry = Found & { ft: string; fa: string; fe: string; /** singer and title run together */ fj: string; known: boolean; chart: boolean; /** has characters that are read in pinyin */ han: boolean };
 
 const HAN = /[\u3400-\u9fff]/;
 /** Case, accents, spaces and punctuation don't count (Beyoncé, APT., 爱在西元前). */
@@ -35,7 +35,7 @@ export type Finder = {
 let finder: Promise<Finder> | null = null;
 export function loadFinder(): Promise<Finder> {
   finder ??= Promise.all([import("../../data/find"), import("../../data/pinyin"), import("../../data/t2s")])
-    .then(([{ FIND }, { typedAs }, { toSimplified }]) => makeFinder(FIND, typedAs, toSimplified))
+    .then(([{ FIND }, pinyin, { toSimplified }]) => makeFinder(FIND, pinyin, toSimplified))
     .catch((e) => {
       finder = null;
       throw e;
@@ -43,8 +43,8 @@ export function loadFinder(): Promise<Finder> {
   return finder;
 }
 
-/** `typedAs`: how Chinese is typed in letters (data/pinyin.ts); `simple`: traditional characters as we write them. */
-export function makeFinder(list: string, typedAs: (letters: string, name: string) => 0 | 1 | 2, simple: (s: string) => string): Finder {
+/** `pinyin`: how Chinese is typed in letters (data/pinyin.ts); `simple`: traditional characters as we write them. */
+export function makeFinder(list: string, { typedAs, isSyllable }: Pick<typeof import("../../data/pinyin"), "typedAs" | "isSyllable">, simple: (s: string) => string): Finder {
   const all: Entry[] = [];
   let a = "";
   let ae = "";
@@ -64,7 +64,8 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
     const t = line.slice(sp + 4);
     const l = flag & 7;
     const han = (l === 0 || l === 2) && (HAN.test(t) || HAN.test(a));
-    all.push({ id: parseInt(line.slice(0, sp), 36), t, a, ae, l, y: y ? y + 1900 : 0, ft: fold(t), fa, fe, known: (flag & 8) > 0, chart: (flag & 16) > 0, han });
+    const ft = fold(t);
+    all.push({ id: parseInt(line.slice(0, sp), 36), t, a, ae, l, y: y ? y + 1900 : 0, ft, fa, fe, fj: fa + ft, known: (flag & 8) > 0, chart: (flag & 16) > 0, han });
   }
 
   /** one typed word against one title or name: 3 the whole of it, 2 its beginning, 1 somewhere in it */
@@ -73,7 +74,7 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
   const NAME = [0, 42, 60, 72];
   /** two run together: the whole of one and the beginning (or all) of the other (周杰伦晴天, 晴天周杰伦) */
   const joined = (a: string, b: string, w: string) => a.length > 1 && w.length > a.length && w.startsWith(a) && b.startsWith(w.slice(a.length));
-  const score = (e: Entry, words: string[], whole: string, latin: boolean): number => {
+  const score = (e: Entry, words: string[], whole: string, latin: boolean, spelled: boolean, mixed: RegExpExecArray | null): number => {
     const t = text(e.ft, whole);
     const n = Math.max(text(e.fa, whole), text(e.fe, whole));
     // (a word that is all of a title nobody here knows isn't worth more than the beginning of one everybody does)
@@ -83,6 +84,15 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
       const rt = typedAs(whole, e.ft);
       const rn = typedAs(whole, e.fa);
       best = Math.max(best, rt === 2 ? 80 : rt ? 66 - Math.min(10, e.ft.length - 2) : 0, rn === 2 ? 70 : rn ? 44 : 0);
+      // (spelled out, syllable by syllable: that is the song, not something with those letters in it)
+      if (spelled) best = Math.max(best, rt === 2 ? 96 : rt ? 84 - Math.min(10, e.ft.length - 2) : 0, rn === 2 ? 88 : 0);
+      // (zjlqt: whose, and which)
+      if (best < 80 && whole.length > 3 && e.fa.length < whole.length && typedAs(whole, e.fj) === 2) best = 92;
+    }
+    // (half chosen already: 晴t, 周杰伦qt)
+    if (mixed && e.han) {
+      const [, chosen, rest] = mixed;
+      for (const of of [e.ft, e.fj]) if (of.startsWith(chosen)) best = Math.max(best, [0, 78, 94][typedAs(rest, of.slice(chosen.length), 1)]);
     }
     if (words.length > 1 && best < 90) {
       let inTitle = 0;
@@ -91,7 +101,7 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
         if (text(e.ft, w) || (ab && typedAs(w, e.ft))) return ++inTitle;
         return text(e.fa, w) || text(e.fe, w) || (ab && typedAs(w, e.fa));
       });
-      if (every) best = Math.max(best, inTitle ? 90 : 62);
+      if (every) best = Math.max(best, spelled ? 60 : inTitle ? 90 : 62);
     }
     return best ? best + (e.known ? 9 : 0) + (e.chart ? 3 : 0) : 0;
   };
@@ -116,16 +126,21 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
     byId: (id) => ids.get(id),
     songs: all.map((e) => ({ id: e.id, t: e.t, a: e.a, ae: e.ae, l: e.l, y: e.y, p: "", art: "", s: "", c: e.chart ? 1 : 0, k: 0, g: 0 })),
     find(q, max = 40) {
-      const words = simple(q)
+      let words = simple(q)
         .split(/[\s,，、·]+/)
         .map(fold)
         .filter(Boolean);
       const whole = words.join("");
       if (!whole) return [];
       const latin = /^[a-z]{2,}$/.test(whole);
+      // An iPhone's own Chinese keyboard writes what is being spelled apart, until a word is chosen: qt is "q t" in the
+      // field, and qingtian "qing tian". Single letters are no words at all then; syllables are the song's before anybody's
+      if (latin && words.every((w) => w.length === 1)) words = [whole];
+      const spelled = latin && words.length > 1 && words.every((w) => w.length === 1 || isSyllable(w));
+      const mixed = /^([\u3400-\u9fff]+)([a-z]+)$/.exec(whole);
       const hits: { e: Entry; n: number; i: number }[] = [];
       all.forEach((e, i) => {
-        const n = score(e, words, whole, latin);
+        const n = score(e, words, whole, latin, spelled, mixed);
         if (n) hits.push({ e, n, i });
       });
       hits.sort((x, y) => y.n - x.n || x.i - y.i);

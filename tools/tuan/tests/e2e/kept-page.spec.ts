@@ -15,7 +15,8 @@ test.beforeAll(async () => {
   });
 });
 test.afterEach(putAway);
-test.afterAll(() => keeps.close());
+// (there is none where all of these are skipped)
+test.afterAll(() => keeps?.close());
 
 const has = async (page: Page) => (await page.context().cookies()).find((one) => one.name === "tuan-has")?.value ?? "";
 /** A page as the browser may keep it: one opened once the phone has said that it can take them. Marked, to know it by. */
@@ -39,6 +40,17 @@ test("back from another document, home is the very page that was left: how far d
   const { slug, name } = await shopOnly(request);
   await storeOf(request, slug);
   const page = await phone(keeps);
+  // (as iPhone Safari has it: a page it kept is at its top as it's shown again, and in its place only once it has been
+  // seen there. What the first frame is of is noted)
+  await page.addInitScript(() => {
+    const top = () => scrollTo(0, 0);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && top());
+    addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      top();
+      requestAnimationFrame(() => Reflect.set(window, "first", Math.round(scrollY)));
+    });
+  });
   await open(page, "/tuan/");
   await page.getByRole("searchbox").fill(name);
   await expect(page.locator(`a[href="/tuan/s/${slug}"]`).first()).toBeVisible();
@@ -53,7 +65,7 @@ test("back from another document, home is the very page that was left: how far d
   await back(page);
   await expect(page).toHaveURL("/tuan/");
   expect(await same(page)).toBe(true);
-  expect(await page.evaluate(() => scrollY)).toBe(240);
+  expect(await page.evaluate(() => [Reflect.get(window, "first"), scrollY])).toEqual([240, 240]);
   await page.waitForTimeout(300);
   expect(asked).toEqual([]);
 

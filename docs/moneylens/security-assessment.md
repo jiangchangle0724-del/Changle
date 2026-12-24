@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.49, 20 December 2026 / 版本 0.49，2026 年 12 月 20 日。It records the choices the requirements leave to this document
+Version 0.50, 24 December 2026 / 版本 0.50，2026 年 12 月 24 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -113,6 +113,10 @@ Version 0.48 retires waiting erasure (1.32, C49) and caps queued erasure confirm
 
 Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; reviewed under SEC-9 on #1794 (Antigravity, Gemini Neon), its seven findings fixed there; its second look found them fixed, and one more (low) fixed as it said.
 版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，Antigravity（Gemini Neon）作为非作者按 SEC-9 在 #1794 审过，七条意见都改了；复查确认都改好，又提了一条小的，也照它说的改了。
+
+Version 0.50 adds exchange rates and lines written down by hand (1.34): one public route, and one more thing kept in the
+browser, neither with anything of a person's records in it. No sign-in, session, encryption or sync code changes.
+版本 0.50 加入汇率和手记的账（1.34）：多一条公开的路，浏览器里多存一样东西，都不带任何人的账。登录、会话、加密、同步的代码没有动。
 
 ## 1. The vault
 
@@ -1348,7 +1352,8 @@ main site's tools.
 screen builds markup from a string, and nothing a person or a server supplies is ever markup.
 
 **What the page keeps in the browser (VAULT-3, T-24).** In `localStorage`, the language
-(`moneylens.lang`) and nothing else. In IndexedDB, the cache of sealed chunks (1.6). The
+(`moneylens.lang`); how the offer to install the app stands (`moneylens.install`); and, for a vault with accounts in
+more than one currency, public exchange rates (`moneylens.rates`, 1.34); nothing else. In IndexedDB, the cache of sealed chunks (1.6). The
 session is a cookie the page's script cannot read (1.7). Not kept anywhere, on disk or after
 locking in memory: the passphrase, the recovery code, a wrapper, the key. A wrapper is asked of
 the server, used once and dropped (1.9).
@@ -3068,3 +3073,38 @@ turning off and erasing the vault each leave the secret letting nothing in. The 
 the platform by the tests (wrangler's local email trigger reaches the first Worker of the test run, the accounts
 stand-in); its reading of a message is tested on Node, and it hands files to the same `inboxDrop` as `/inbox`. A first
 real message, once Email Routing is on, is the check of that glue.
+
+### 1.34 Exchange rates, and lines written down by hand (IN-1, IN-4 and ACC-6 as amended)
+
+Steve asked on 24 December 2026 for bills in other currencies to be converted, and for lines he can add himself, for
+what is paid in cash. Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9
+asks for no second reviewer; it adds one public route, and one thing the page keeps in the browser.
+
+**What stays as it was.** A line, a balance and a budget are kept in the vault in their own currency. Nothing converted
+is ever stored: `src/app/onemoney.ts` hands the sums a view of the book in which each amount is told in one currency, at
+the rate of its own day, on the device. Turning that off, or having no rates, leaves each currency added up by itself.
+
+**The route.** `GET /rates/<year>` (`src/server/rates.ts`) answers with a year of the Bank of Canada's daily average
+rates, ten currencies against the Canadian dollar. It is the one answer besides the app's own files that takes no
+session and no `Origin`: the figures are public and the same for everybody. The app asks for it with
+`credentials: "omit"`, so no cookie goes with it. The answer names no other origin that may read it. With the gate shut
+it is a 404 like everything else.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Learning something of a person's records | The request says a year | It names no currency and no amount, carries no cookie, and is the same for everyone; a network log shows that an address asked for the rates of a year, so that somebody there has an account that is not in their main currency |
+| The Bank learning who asks | It is asked for rates | It is asked by Cloudflare's servers, never by the page, for every currency at once (T-8, OBS-2: the page talks to nobody but this origin) |
+| Using the route to flood the Bank, or the Worker | Asking again and again | An answer is kept at Cloudflare's edge (three hours for this year, a month for one gone by); a request that finds none kept is counted by the same limiter as the API; only years from 2017 to this one exist |
+| A false or broken answer from the Bank | Someone in between, or a mistake there | HTTPS, eight seconds and 400 KB at most; read into numbers (`read`), and read again on the device (`yearOf`: the year, days in order, every figure a positive number or none); nothing of it is ever markup. A wrong rate makes a wrong sum, never a wrong line: the amount as it was stands beside |
+
+**What the page keeps.** `moneylens.rates` in `localStorage`: those public figures, and when they were asked for. To
+someone with the device it says that this browser has shown a book in more than one currency, and since which year. It
+stays through locking and signing out, like the language, until the browser's data is cleared.
+
+**Lines written down by hand.** They were there before (Transactions); now from the home and the import page too, and
+cash has an account of its own (`wallet: "cash"` on an account record, which a version that knows of none reads as a
+chequing account). No new data leaves the device: the record is sealed and synced like any other.
+
+**Tests.** `tests/rates.test.ts` (the Bank's answer, a year refused, a day looked up, amounts told to the cent),
+`tests/onemoney.test.ts`, `tests/entry.test.ts`; `tests/platform/server.test.ts` (the route, and with the gate shut);
+`scripts/check-app.ts`: no rate is asked for with one currency, and for two only a year, with no cookie, and what is kept.

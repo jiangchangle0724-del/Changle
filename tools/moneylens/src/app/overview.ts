@@ -1,4 +1,4 @@
-/** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
+/** Read-only descriptions of the person's past (ACC-4): in one currency (onemoney.ts), or in each account's own. */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
 import { classify, whoOf, writtenMerchant, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
@@ -11,6 +11,7 @@ import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
+import { inOne } from "./onemoney";
 import { standingOf, type Standing } from "./month";
 import { reachOf } from "./reach";
 import { seriesOf, type Series } from "./series";
@@ -39,7 +40,10 @@ export type Overview = { months: string[]; month: string | null; asOf: Day | nul
 
 const empty = (): Totals => ({ income: 0, spending: 0, net: 0, byCategory: {}, unsortedOut: 0, unsortedIn: 0, movedOut: 0, movedIn: 0, count: 0 });
 
-export const overviewOf = (store: Store, o: { month?: string; today: Day }): Overview => onceFor(store, `overview ${o.today} ${o.month ?? ""}`, () => draw(store, o));
+export const overviewOf = (book: Store, o: { month?: string; today: Day }): Overview => {
+  const store = inOne(book);
+  return onceFor(store, `overview ${o.today} ${o.month ?? ""}`, () => draw(store, o));
+};
 
 function draw(store: Store, o: { month?: string; today: Day }): Overview {
   const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));

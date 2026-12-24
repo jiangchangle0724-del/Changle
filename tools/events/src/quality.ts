@@ -11,6 +11,12 @@ const SOLD_NOT_GONE = /\b(pass(es)?|packs?|packages?|subscriptions?|memberships?
  * and "(GUESTS)" on TicketWeb, 4 December 2026): not for everyone, so not listed.
  */
 const OWN_PEOPLE = /\((team|staff|employees?|guests|members only|invite only|invitation only|private( event)?)\)\s*$|\b(staff|employee) (party|appreciation)\b/i;
+/** A sex, fetish or strip night. The list is for everyone, children and the weekly pictures included. ("Kinky Boots" is a musical.) */
+export const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky?(?! boots)|(?<!comic )strip (night|show|club)s?|strippers?)\b/i;
+/** A ticket seller trying out its own system: Ticketmaster's "Samantha Test prepub vis edit 09-Apr", on New Year's Eve 2026 at the ANNEX. */
+const A_TRIAL = /\b(pre-?pub|vis edit|test (event|listing|only)|do not (buy|book|purchase))\b/i;
+/** On a screen, not at a place: the list is of what to go out to ("Virtual event" as Showpass's venue, "Online" as a library's). */
+const ONLINE = /^(online|virtual( event)?|zoom|webinar)$/i;
 /** A venue or an address that names no place. */
 const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|confirmed)|待定|未定)$/i;
 
@@ -45,6 +51,12 @@ export interface Held {
   pass: number;
   /** A company's own party: for its team, its staff or their guests. */
   own: number;
+  /** A sex, fetish or strip night. */
+  adult: number;
+  /** Online. */
+  online: number;
+  /** A ticket seller's own test. */
+  trial: number;
   /** At a library on a day it's shut. */
   shut: number;
   /** Kept, its end (before its start) dropped. */
@@ -53,7 +65,7 @@ export interface Held {
 
 /** The events that pass, and how many were held back (or put right) for each reason. */
 export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held } {
-  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, shut: 0, endDropped: 0 };
+  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 0 };
   const out: PublicEvent[] = [];
   for (const e of events) {
     if (!/[\p{L}\p{N}]/u.test(e.title ?? "")) {
@@ -62,6 +74,18 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
     }
     if (OWN_PEOPLE.test(e.title)) {
       held.own++;
+      continue;
+    }
+    if (NOT_FOR_EVERYONE.test(e.title)) {
+      held.adult++;
+      continue;
+    }
+    if (ONLINE.test(e.venue?.trim() ?? "")) {
+      held.online++;
+      continue;
+    }
+    if (A_TRIAL.test(e.title)) {
+      held.trial++;
       continue;
     }
     const day = e.start.slice(0, 10);
@@ -95,9 +119,12 @@ export function heldNote(h: Held): string | null {
     h.overAYear ? `${h.overAYear} over a year` : null,
     h.noName ? `${h.noName} with no name` : null,
     h.own ? `${h.own} for a company's own people` : null,
+    h.adult ? `${h.adult} not for everyone` : null,
+    h.online ? `${h.online} online` : null,
+    h.trial ? `${h.trial} a seller's test` : null,
     h.shut ? `${h.shut} at a library that's shut that day` : null,
   ].filter(Boolean);
-  const n = h.pass + h.overAYear + h.noName + h.own + h.shut;
+  const n = h.pass + h.overAYear + h.noName + h.own + h.adult + h.online + h.trial + h.shut;
   const parts = [n ? `held back ${n}: ${back.join(", ")}` : null, h.endDropped ? `${h.endDropped} end${h.endDropped === 1 ? "" : "s"} before ${h.endDropped === 1 ? "its start" : "their starts"} dropped` : null].filter(Boolean);
   return parts.length ? parts.join("; ") : null;
 }

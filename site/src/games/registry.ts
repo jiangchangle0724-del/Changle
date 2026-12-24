@@ -17,6 +17,8 @@ export type GameId =
   | "wheel"
   | "undercover"
   | "straightface"
+  | "orderup"
+  | "spill"
   | "tune"
   | "punchline"
   | "draw"
@@ -88,8 +90,11 @@ export type GameMeta = {
   drinking?: boolean;
   /** its card says 新 / New until this day (YYYY-MM-DD), about a month after it went live */
   newUntil?: string;
-  /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
-  solo?: { min: number; hint: T };
+  /**
+   * one-phone play needs a different number of names (0: none, the game asks for itself), or works differently:
+   * what it then says under the button is in hints.ts, which loads with the card
+   */
+  solo?: { min: number };
   /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
   unnamed?: T;
 };
@@ -121,7 +126,7 @@ export const GAMES: GameMeta[] = [
     blurb: t("抽一张牌，牌面说了算", "Draw a card. The card is the law."),
     minPlayers: 2,
     maxPlayers: 15,
-    solo: { min: 2, hint: t("手机放桌子中间，轮流抽牌", "Phone in the middle, take turns drawing") },
+    solo: { min: 2 },
     gel: "#ff6b5e",
     category: "drink",
     minutes: 20,
@@ -142,7 +147,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2026-12-01",
     // (its own page has its own people, computer teams among them: nobody to seat here first)
-    solo: { min: 0, hint: t("一个人也能玩，电脑队陪你；也能传着玩", "Play alone against computer teams, or pass it round") },
+    solo: { min: 0 },
   },
   {
     id: "superlatives",
@@ -157,7 +162,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("数到三一起指，或者传手机悄悄投票", "Point together on three, or pass it round for secret votes") },
+    solo: { min: 3 },
   },
   {
     id: "king",
@@ -187,7 +192,7 @@ export const GAMES: GameMeta[] = [
     minutes: 20,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 3, hint: t("手机传着看身份牌，演完全桌一起指", "Pass it round to read the cards, then everyone points") },
+    solo: { min: 3 },
   },
   {
     id: "postit",
@@ -202,7 +207,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 0, hint: t("举到额头上，大家给提示", "Phone to forehead, the room gives clues") },
+    solo: { min: 0 },
     upright: true,
   },
   {
@@ -218,7 +223,7 @@ export const GAMES: GameMeta[] = [
     minutes: 5,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 1, hint: t("手机测你后仰的角度，或者配真杆子", "The phone measures your lean, or use a real bar") },
+    solo: { min: 1 },
   },
   {
     id: "prompts",
@@ -234,6 +239,8 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
+    // (the card is at its biggest held upright: nothing over 开始 that says to turn the phone)
+    upright: true,
   },
   {
     id: "euchre",
@@ -248,7 +255,7 @@ export const GAMES: GameMeta[] = [
     minutes: 20,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 0, hint: t("你和三个电脑玩家", "You and three computer players") },
+    solo: { min: 0 },
   },
   {
     id: "dice",
@@ -276,7 +283,7 @@ export const GAMES: GameMeta[] = [
     minutes: 5,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 2, hint: t("手机放音乐，一个人当裁判，或者让手机判", "The phone plays the music. One person judges, or the phone does") },
+    solo: { min: 2 },
   },
   {
     id: "wheel",
@@ -320,7 +327,7 @@ export const GAMES: GameMeta[] = [
     minutes: 15,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 3, hint: t("4 到 9 人最好玩，手机传着看身份", "Best with 4 to 9. The phone goes round for a private peek") },
+    solo: { min: 3 },
   },
   {
     id: "tune",
@@ -337,7 +344,7 @@ export const GAMES: GameMeta[] = [
     newUntil: "2027-01-22",
     // (the record player is bigger held upright: no card over the button that says to turn the phone)
     upright: true,
-    solo: { min: 1, hint: t("手机放桌子中间，听出来就拍自己的团子", "Phone in the middle. Know the song? Slap your dumpling") },
+    solo: { min: 1 },
   },
   {
     id: "punchline",
@@ -352,7 +359,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-15",
     upright: true,
-    solo: { min: 3, hint: t("手机传一圈，偷偷写答案", "Pass it round and write in secret") },
+    solo: { min: 3 },
   },
   {
     id: "draw",
@@ -369,7 +376,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     // (made over on Dec 22)
     newUntil: "2027-01-15",
-    solo: { min: 2, hint: t("手机传着画，大家抢着猜", "Pass the phone to draw. Everyone shouts guesses") },
+    solo: { min: 2 },
   },
   {
     id: "dj",
@@ -403,7 +410,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     // (made over on Dec 21 and 22: five ways to play, a gauntlet, levels for one)
     newUntil: "2027-01-04",
-    solo: { min: 0, hint: t("一台手机：闯 32 关，每天还有新的一关", "One phone: 32 levels, and a new one every day") },
+    solo: { min: 0 },
   },
   // 最后一张: new (2026-11-05), online only, hidden until Steve has played a round. Its name lives in
   // shared/lastcard/name.ts; /g/last-card/play opens a table for it (party/lastcard/Start.tsx)
@@ -420,7 +427,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     hidden: true,
     newUntil: "2026-12-20",
-    solo: { min: 0, hint: t("只能联机", "Online only") },
+    solo: { min: 0 },
   },
   // its own Worker at changle.ca/party (games/party-server): a TV or computer is the stage, phones
   // scan in. It went live 11-05 from "coming soon"; its card sits last so the board stays put
@@ -472,6 +479,38 @@ export const GAMES: GameMeta[] = [
       phone: { url: "/hang-on/?phone=1", note: t("不用电视，大家都在自己手机上玩", "No TV needed. Everyone plays on their own phone.") },
     },
     newUntil: "2026-12-11",
+  },
+  {
+    // 暗号上菜 (2026-12-24): one phone as the table, or every phone its own (rules: src/shared/orderup/rules.ts)
+    id: "orderup",
+    family: true,
+    slug: "order-up",
+    name: t("暗号上菜", "Order Up"),
+    blurb: t("一个词，一个数字，把自己队的菜叫上桌", "One word, one number. Get your team's dishes served."),
+    minPlayers: 2,
+    maxPlayers: 12,
+    gel: "#ff7352",
+    category: "brain",
+    minutes: 15,
+    ready: true,
+    newUntil: "2027-01-24",
+    solo: { min: 0 },
+  },
+  {
+    // 端稳了 (2026-12-24): every phone a bowl of soup, or one phone passed round (rules: src/shared/spill/rules.ts)
+    id: "spill",
+    family: true,
+    slug: "dont-spill",
+    name: t("端稳了", "Don't Spill"),
+    blurb: t("手机就是一碗汤，自己别洒，让别人洒", "Your phone is a bowl of soup. Keep yours, upset theirs."),
+    minPlayers: 2,
+    maxPlayers: 10,
+    gel: "#8fd8ff",
+    category: "body",
+    minutes: 5,
+    ready: true,
+    newUntil: "2027-01-24",
+    solo: { min: 0 },
   },
 ];
 

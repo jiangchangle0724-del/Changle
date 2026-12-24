@@ -606,7 +606,14 @@ def iphone(browser):
     pg = phone(browser, "iphone", players=CREW, user_agent=IPHONE)
     pg.add_init_script("""localStorage.setItem('changle.tune.how', JSON.stringify({ level: 'easy', total: 5 }));
       if (!('switch' in HTMLInputElement.prototype)) Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, configurable: true });
-      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);""")
+      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);
+      // (Safari's own rule, which nothing but an iPhone has: whatever can be pressed and wasn't there when the finger came
+      // down makes it a look around, and no click comes)
+      window.__new = [];
+      { const press = () => [...document.querySelectorAll('button:not(:disabled), a[href], label')].filter((e) => (e.tagName !== 'LABEL' || (e.control && !e.control.disabled)) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+        let was = new Set();
+        addEventListener('pointerdown', () => (was = new Set(press())), true);
+        addEventListener('pointerup', () => __new.push(...press().filter((e) => !was.has(e)).map((e) => e.className || e.parentElement?.className || e.tagName))); }""")
     pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
     until(lambda: pg.locator(".shf").count() > 0, 10000)
     pg.wait_for_timeout(700)
@@ -626,6 +633,7 @@ def iphone(browser):
         ticks()
         pg.locator(".bz-pad").nth(n).tap()
         ok(at_step(pg) == "answer" and pg.locator(".fo-one").count() == 4, "[iphone] slapped: the song stops, the four titles are there")
+        ok(pg.evaluate("__new.splice(0)") == [], "[iphone] nothing new to press under the finger: Safari sends the click, and the pad ticks")
         pg.wait_for_timeout(700)
         ok(ticks() == ["bz-pad"] and pg.locator(".bz-pad").count() == 0, "[iphone] the pad ticked as the finger lifted, then made room for the titles")
         pg.locator(".fo-one").nth(right_at(pg)).tap()
@@ -1479,6 +1487,9 @@ def ours_one(browser):
         pg.wait_for_timeout(450)
         tops.append(round(pg.locator(".pk-field").bounding_box()["y"]))
     ok(tops[0] < box["y"] and max(tops) - min(tops) <= 1 and pg.locator(".pk-ask").bounding_box()["y"] >= 0, f"[ours] the field goes up once and stays there, letter after letter {tops}")
+    # (an iPhone's own Chinese keyboard spells "qt" with a narrow space in it until a word is chosen)
+    pg.locator(".pk-field input").fill("q\u2006t")
+    ok(until(lambda: pg.locator(".pk-row strong").first.inner_text() == "晴天" and pg.locator(".pk-apple").count() == 0, 4000) is not None, "[ours] q t, as an iPhone's Chinese keyboard writes it, is 晴天 too")
     pg.context.close()
     # (whose song it was is no question about 1号 and 2号)
     pg = open_shelf(browser, "ours", players=[{"id": f"s{i}", "name": f"{i + 1}号"} for i in range(3)])

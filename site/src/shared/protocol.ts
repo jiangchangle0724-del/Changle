@@ -10,10 +10,13 @@ import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
+import type { RelayView } from "./dj/relay";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
+import type { Owner, Team, Turn } from "./orderup/rules";
+import type { Fall, RoundLog, Stretch } from "./spill/rules";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -44,13 +47,15 @@ export type GameId =
   | "hide"
   | "lastcard"
   | "straightface"
+  | "orderup"
+  | "spill"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup", "spill"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -73,6 +78,8 @@ export const ONLINE_MIN: Record<GameId, number> = {
   hide: 2,
   lastcard: 2,
   straightface: 3,
+  orderup: 2,
+  spill: 2,
   dance: 1,
   hangon: 1,
 };
@@ -263,6 +270,70 @@ export type TruthView = {
 };
 
 export type UcRole = "civ" | "uc" | "blank";
+/** 暗号上菜 */
+/** 端稳了: every phone a bowl of soup (engine/games/spill.ts). Times in `fell` and `log` are ms after the music started. */
+export type SpillView = {
+  id: "spill";
+  phase: "ready" | "play" | "result" | "end";
+  teams: boolean;
+  sides: Record<string, "red" | "clear">;
+  /** phones that can feel themselves move: only they play */
+  sensors: string[];
+  round: number;
+  rounds: number;
+  musicAt: number;
+  /** every change of gear in the round */
+  stretches: Stretch[];
+  in: string[];
+  fell: Fall[];
+  /** away from the game: until when they may come back */
+  away: Record<string, number>;
+  /** who has used their 上菜啦 this round, and the last one */
+  shook: string[];
+  shake: { by: string; at: number } | null;
+  log: RoundLog[];
+  points: Record<string, number>;
+  wins: Record<string, number>;
+  champions: string[];
+  nextAt: number;
+};
+
+export type OrderUpView = {
+  id: "orderup";
+  phase: "setup" | "call" | "pick" | "end";
+  lang: "zh" | "en";
+  pack: "all" | "van";
+  timer: boolean;
+  /** two or three people: all on one side, nine rounds */
+  coop: boolean;
+  teams: Record<string, Team>;
+  callers: Record<Team, string | null>;
+  words: string[];
+  /** what everyone can see: null under a lid still on (all of them, once it's over) */
+  shown: (Owner | null)[];
+  /** which lids came off in the game */
+  up: boolean[];
+  /** on the two callers' phones only: whose dish is under each lid */
+  key: Owner[] | null;
+  first: Team;
+  team: Team;
+  /** lids this team may still lift */
+  left: number;
+  waiting: Record<Team, number>;
+  turns: Turn[];
+  winner: Team | null;
+  why: "served" | "chili" | "rounds" | null;
+  /** who points at which lid (-1: that'll do), and how many it takes */
+  votes: Record<string, number>;
+  need: number;
+  /** more than half agree: this lid comes off at `at` */
+  lifting: { i: number; at: number } | null;
+  last: { i: number; what: Owner; at: number } | null;
+  /** 0: no sand-glass */
+  endsAt: number;
+  step: number;
+};
+
 export type UndercoverView = {
   id: "undercover";
   /** guess: the blank was voted out and has one try at the civilians' word */
@@ -1344,6 +1415,8 @@ export type DjView = {
   first?: { list: FirstSong[]; done: string | null; on: boolean; /** what the table's clock is ahead of UTC, in minutes, once a phone has said */ off?: number };
   /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
   plan?: Plan | null;
+  /** 禁词接歌 (shared/dj/relay.ts, Dec 24): the game going on, each team's own forbidden word left out for it (none from a server a moment behind) */
+  relay?: RelayView | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
@@ -1375,6 +1448,8 @@ export type GameView =
   | RogueView
   | TruthView
   | UndercoverView
+  | OrderUpView
+  | SpillView
   | DrawView
   | KingView
   | PromptsView

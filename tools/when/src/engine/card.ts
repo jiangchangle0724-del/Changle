@@ -6,7 +6,9 @@ import { dishOf, type Activity } from "./activity";
 import { callSaid } from "./call";
 import { everyoneIn, leftOf } from "./invited";
 import { whenLabel } from "./minutes";
+import { capital } from "./text";
 import type { EventState, Lang } from "./types";
+import { turnOf } from "./weekly";
 
 const HAN = /\p{Script=Han}/u;
 /** The language a title is written in, for the server, which doesn't know who will read the link. */
@@ -20,15 +22,18 @@ export interface LinkCard {
   picture: Activity;
 }
 
-export function linkCard({ title, settled, ledger = null, people = [], invited = [], seats = 0, ...asked }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "ledger" | "people" | "invited" | "seats" | "grain" | "places" | "hours">>, lang: Lang = langOf(title)): LinkCard {
+type Said = Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "ledger" | "people" | "invited" | "seats" | "grain" | "places" | "hours" | "weekly" | "weeks">>;
+export function linkCard({ title, settled, ledger = null, people = [], invited = [], seats = 0, ...asked }: Said, lang: Lang = langOf(title), now: number = Date.now()): LinkCard {
   const picture = dishOf({ title, places: asked.places });
   const zh = lang === "zh";
   if (settled && ledger) return { title: `${title} · ${zh ? "账单出来了" : "The bill's in"}`, line: zh ? "点开看看你该给谁多少。" : "Open it to see what you owe, and whom.", picture };
   // a call between places says when it is in every one of them
   const call = !!asked.places?.length;
   if (settled) {
-    const said = call ? callSaid({ grain: "periods", ...asked }, lang, settled.day, settled.part, settled.from, settled.to) : null;
-    if (said) return { title: `${title} · ${said.when}`, line: [...said.others, zh ? "点开加到日历" : "Open it for your calendar"].join(" · "), picture };
+    const { set } = turnOf({ grain: "periods", ...asked, settled }, now)!;
+    // (one that is every week has no date in it: the link stays in the chat for as long as they call)
+    const said = call ? callSaid({ grain: "periods", ...asked }, lang, set.day, set.part, set.from, set.to, asked.weekly) : null;
+    if (said) return { title: `${title} · ${capital(said.when)}`, line: [...said.others, zh ? "点开加到日历" : "Open it for your calendar"].join(" · "), picture };
     const when = whenLabel(settled.day, settled.part, lang, settled.from, settled.to);
     return { title: `${title} · ${when}`, line: zh ? "时间定了。点开加到日历，看看都有谁来。" : "It's set. Open it for your calendar and who's coming.", picture };
   }

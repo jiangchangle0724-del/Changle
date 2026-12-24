@@ -5,7 +5,7 @@ requestAnimationFrame and performance.now; every animation paused and moved by h
 included. Without sound, for one that goes on in the app it is posted with; or with the page's own (`sound=True`),
 every note of it at its moment of the film. Needs `npm run dev` and ffmpeg.
 
-  python3 scripts/film.py wish.mp4 [http://127.0.0.1:5173]        # 许愿罐: fifteen seconds of it
+  python3 scripts/film.py wish.mp4 [http://127.0.0.1:5173] [words] [--sound]   # 许愿罐: sixteen seconds of it, a wish in these words
   python3 scripts/film_truth.py xmas truth.mp4                    # 真心话大冒险: a round and a half, with its sound
 
 For another page: Film, a plan of what a finger does and when (`tap`, `type`, `finger`), what it says over it (`say`),
@@ -212,8 +212,8 @@ class Film:
         print(out)
 
 
-def wish(browser, base, out):
-    """The jar as it is on changle.ca today (its wishes and their votes), a star shaken out and lit, a wish of one's own. Nothing is sent anywhere."""
+def wish(browser, base, out, words="过年能跟爸妈一起玩的", loud=False):
+    """The jar as it is on changle.ca today (its wishes and their votes, in what it wears this week), a star shaken out and lit, a wish of one's own. Nothing is sent anywhere."""
     ask = urllib.request.Request("https://rooms.changle.ca/api/wishes", headers={"User-Agent": "changle-film", "Origin": "https://changle.ca"})
     wishes = json.loads(urllib.request.urlopen(ask, timeout=20).read())["wishes"]
 
@@ -231,9 +231,9 @@ def wish(browser, base, out):
             return r.fulfill(json={"votes": w["votes"] + d["up"], "voted": d["up"]})
         r.fulfill(json={"wish": {**wishes[0], "id": 990, "text": d["text"], "zh": None, "en": None, "paper": d["paper"], "house": False, "name": "", "votes": 1, "voted": True, "mine": True, "status": "new"}})
 
-    f = Film(browser, seed=11, answer=answer)
+    f = Film(browser, seed=11, answer=answer, sound=loud, longest=60)
     f.open(f"{base}/wish", ".jar canvas")
-    f.run([(2.7, lambda: f.tap(".jar-glass")), (5.5, lambda: f.tap(".slip .want")), (7.0, lambda: f.tap(".pick-start")), (8.0, lambda: f.type("#wish-text", "过年能跟爸妈一起玩的")), (9.7, lambda: f.tap(".write-papers button", 2)), (10.6, lambda: f.tap(".write-send button"))], 15.4, out)
+    f.run([(3.0, lambda: f.tap(".jar-glass")), (5.8, lambda: f.tap(".slip .want")), (7.3, lambda: f.tap(".pick-start")), (8.3, lambda: f.type("#wish-text", words)), (10.0, lambda: f.tap(".write-papers button", 2)), (10.9, lambda: f.tap(".write-send button"))], 15.8, out)
 
 
 if __name__ == "__main__":
@@ -241,5 +241,6 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     with sync_playwright() as p:
         b = p.chromium.launch(args=GL)
-        wish(b, sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:5173", sys.argv[1])
+        said = [a for a in sys.argv[1:] if a != "--sound"]
+        wish(b, said[1] if len(said) > 1 else "http://127.0.0.1:5173", said[0], *said[2:3], loud="--sound" in sys.argv)
         b.close()

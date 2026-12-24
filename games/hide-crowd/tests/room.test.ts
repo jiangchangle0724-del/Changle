@@ -708,7 +708,9 @@ test("room rejects invalid identities and limits the game to eight players; a se
   assert.equal(room.join("player-08", "Extra", "en", "player", 20), "full");
   assert.equal(room.info(20).full, true);
   room.presence("player-03", false, 30);
+  assert.equal(room.info(35).full, false, "a phone waiting at the door is told so");
   assert.equal(room.join("player-08", "Extra", "en", "player", 40), "ok", "someone who left gives up their seat");
+  assert.equal(room.info(45).full, true);
 });
 
 test("screens don't take player seats, an id can't switch sides, and players can reconnect", () => {

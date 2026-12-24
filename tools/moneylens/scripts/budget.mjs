@@ -6,10 +6,14 @@
 // measured 12,262 bytes gzip. Round the 10% headroom up to the next byte.
 // 2026-12-24: the dictionary goes out packed (pack.mjs), 5 KB less: 118,220 bytes of
 // initial JS. The limit comes down with it, so that the room is not used up unseen.
+// 2026-12-24: the home adds up accounts in several currencies in one (src/app/onemoney.ts), 1.5 KB of rules that every
+// sum on it goes through. The rates, their table and what is said of them load later, for such a book only.
+// 2026-12-24: Chinese names and words are filed by themselves (src/core/han.ts), 2.4 KB of words that every sum by
+// category goes by, and a way to write a line down by hand beside the home's hello (its sheet loads when it is opened).
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 120_000, css: 13_489 };
+const BUDGET = { js: 125_500, css: 13_489 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.

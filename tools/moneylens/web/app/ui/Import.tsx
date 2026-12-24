@@ -30,7 +30,8 @@ import { getLang, t, type Key } from "../i18n";
 import { Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
-import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
+import { EnterEntry } from "./Dashboard";
+import { isDemo, openRoom, roomRemote, sampleStatement, sendOn, type Room } from "./room";
 import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
@@ -520,6 +521,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               void choose(files[0]!).catch(() => went(undefined, { is: "refused", why: "malformed" }));
             }} />
             {step.at === "file" && <Statements store={store} />}
+            {step.at === "file" && <section class="panel todo"><EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} /></section>}
             {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
               many.current = null;
               fromDrop.current = drop;

@@ -80,6 +80,13 @@ function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker |
   speechSynthesis.speak(u);
 }
 
+/** A line of a game's (禁词接歌), said out loud where this screen's voice can and has the language. */
+export function sayLine(text: string, zh: boolean, speaker: Speaker | null) {
+  const voice = voiceSafe() ? voiceFor(zh) : null;
+  if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text, voice: voice?.name ?? null, at: Date.now() });
+  if (voice) speakOver(text, voice, speaker);
+}
+
 /** How long after the DJ's line for a list (below) its first song comes in with no words of its own. */
 const LINE_MS = 12_000;
 /** A list this old had its line on another screen, or before this one opened. */

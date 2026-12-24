@@ -347,7 +347,10 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const announcer = (
     <Toggle
       label={zh ? "主持人念称号" : "Announcer"}
-      note={tv ? (zh ? "从大屏幕出声，念给大家听" : "Reads every title out, on the big screen") : zh ? "从你这部手机出声，念给大家听" : "Reads every title out, from this phone"}
+      note={[
+        tv ? (zh ? "从大屏幕出声，" : "On the big screen: ") : zh ? "从你这部手机出声，" : "From this phone: ",
+        heatOf(v.packs) ? (zh ? "18+ 的称号也大声念" : "reads the 18+ titles out loud too") : zh ? "念给大家听" : "reads every title out",
+      ].join("")}
       on={talks}
       onChange={(on) => (letHostTalk(on), setTalks(on))}
     />
