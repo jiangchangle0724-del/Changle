@@ -72,12 +72,13 @@ async function workOut(db: D1Database, shopId: string): Promise<{ past: ShopPast
   return { past: { buyers: num(one.buyers), again: num(one.again), sold: by(sold), whole: by(whole), goods: by(goods) }, n: num(one.n) };
 }
 
-/** What each of these shops' past comes to: as it was kept while nothing has changed it, else worked out again (a large one's not each time). */
-export async function shopPasts(db: D1Database, shopIds: readonly string[], now = Date.now()): Promise<Map<string, ShopPast>> {
-  const ids = [...new Set(shopIds)];
+/** What each of these shops' past comes to: as it was kept while nothing has changed it, else worked out again (a large one's not each time). `offers`: the shops of these group buys, where which they are isn't known yet. */
+export async function shopPasts(db: D1Database, of: readonly string[], now = Date.now(), offers = false): Promise<Map<string, ShopPast>> {
+  const ids = [...new Set(of)];
   if (!ids.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT r.shop_id, r.had, f.had AS kept, f.at, f.n, f.facts FROM shop_revs r LEFT JOIN shop_facts f ON f.shop_id = r.shop_id WHERE r.shop_id IN (SELECT value FROM json_each(?))`)
+    .prepare(`SELECT r.shop_id, r.had, f.had AS kept, f.at, f.n, f.facts FROM shop_revs r LEFT JOIN shop_facts f ON f.shop_id = r.shop_id
+      WHERE r.shop_id IN (SELECT ${offers ? "shop_id FROM offers WHERE id IN (SELECT value FROM json_each(?))" : "value FROM json_each(?)"})`)
     .bind(JSON.stringify(ids))
     .all<Row>();
   const out = new Map<string, ShopPast>();

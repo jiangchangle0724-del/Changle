@@ -406,6 +406,33 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own faces: scripts/art/crack_how.py)
+  crack: [
+    pages(
+      "crack-sit",
+      f("两个人对着手机坐好，别笑", "Two of you face the phone. Straight faces.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-tease",
+      f("其他人照着提示，想办法逗", "Everyone else does whatever the screen says.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-gone",
+      f("谁先笑谁输，赢的守擂", "First to laugh loses. The winner stays.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { mascot: "hide", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   straightface: [
     real(
       "serious-books",

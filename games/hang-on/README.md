@@ -38,6 +38,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/items.ts`、`src/item-text.ts` | 道具（A9）有哪几样、小图标（物理和房间协议也用，什么都不 import）；名字和一句话说明（中英两套） |
 | `src/goals.ts`、`src/goal-text.ts`、`src/host/progress.ts` | 每关小目标和红包（A9b）：三颗星（准时、少摔、红包拿齐）怎么算、给人看的话、这台主机上记下的星和红包；`src/goals.test.ts` 测它们 |
 | `src/party.ts`、`src/party-text.ts` | 派对夜（12-23）：排一晚五局、一局得几分、一晚上的账、颁奖的名头（纯逻辑，`src/party.test.ts` 测它）；给人看的话。记分板、领奖台在 `src/ui/party.ts`、`party-art.ts`，主机那一层在 `src/host/main.ts`。见 CONTRACTS「派对夜契约」 |
+| `src/chase.ts`、`src/server/chase.ts`、`src/host/chaser.ts`、`chase-net.ts` | 来追我（12-24）：把自己最快一次的影子发给朋友。`chase.ts` 是主机页和服务器共用的（发什么、怎么收拾、怎么排、标题怎么写），`server/chase.ts` 存，`chaser.ts` 是主机页记的账，`chase-net.ts` 联网和记着自己发过哪几条；界面在 `src/ui/chase.ts`、`chase-sheets.ts`、`chase-card.ts`（出图）。见 CONTRACTS「来追我契约」 |
 | `src/render/` | 画面（A3，Pixi 8；A8 加了 2.5D）：`stage.ts` 镜头（开局从终点扫回起点、过关推近）、图层、事件→动效、慢动作、落地影子；`backdrop.ts` 两个世界的视差背景（远景画虚化、灯的斜光）；`depth.ts` 台子的侧面，跟着镜头透视；`fore.ts` 近景虚化的光斑和热气；`terrain.ts` 平台按材质贴图、饼干、蜡烛、灯、旗；`hazards.ts` 尖的和火锅、`boulder.ts` 大石头、`crafts.ts` 酱瓶和飞船、`chase.ts` 卷屏后面追过来的雪崩、黑影、蒸汽；`dark.ts` 黑屋子的光；`dumpling.ts` 糯米团（明暗和高光、脸、帽子、眼镜、挤压拉伸、复活掉落）；`fx.ts` 粒子池（纸屑会翻面）；`framewatch.ts` 掉帧就少画（画多细三级：电脑全画，手机不画近景光斑和斜光，再掉帧台子不画侧面）；`art.ts` 色板和贴图（`art/tex/` 里画好的图，用到哪种下哪种；没下来之前用程序画的顶着，地址在 `plates.ts`、`paints.ts`） |
 | `src/render/mood.ts`、`mood.test.ts` | 表情（A14）：物理给的五种之外，画面看处境加几种：被摆锤撞晕（转圈的眼睛、头上三颗星转）、底下的水离脚不到 230 像素吓（瞪眼、小圆嘴、冒汗）、手酸了累（耷拉眼皮、张嘴喘）、在刮着的风里眯眼（身子往风那边歪）、过检查点乐；谁先：晕 > 吓 > 累 > 风里 > 乐。镜头抖改成 trauma（出事往上加、每秒掉 1.5，幅度按平方，几个正弦叠起来，减弱动效时不抖） |
 | `src/audio/sfx.ts` | 音效（A3）：全部 WebAudio 现场合成，没有音频文件；每个人的尖叫音高不同 |
@@ -61,13 +62,14 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/link-check.mjs` | 联机检查：一台主机页加两个手柄页对着本地房间服务跑一遍（直连、绕路、掐线 5 秒内回来） |
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/party-check.mjs` | 派对夜检查：三部手机走一晚五局，每部手机上的分和主机的账一样，打到一半回大厅能接着打，皇冠落在分最高的人头上，五种大小的屏幕上键都点得到；电视上再看一局 |
+| `scripts/chase-check.mjs` | 来追我检查：一部手机发影子、另一部点开链接追，没追上、追上、改名、回敬、发的人回来看到有人追过；链接过期、来了别人、电脑上点开；长名字、英文、宽字体，七种大小的屏幕上键都点得到 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
 | `scripts/finger-fuzz.mjs` | 三根手指在真页面上乱按：手指按着手套手就得抓着，全抬起来就得松。改了摇杆、手套、菜单、补 click 以后跑几遍（`node scripts/finger-fuzz.mjs 2 120`、`… 3 120 tall`） |
 | `scripts/hand-scan.mjs` | 手会不会卡住：每关、每种人数照真人玩的规则乱按一阵，摇杆推着、空手却到不了该去的地方多久、在哪儿，有没有谁被弹飞（`--ids 关,关 --seconds 40 --seeds 2`）。改了手、胳膊、出生点以后跑 |
 | `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小、中英文各把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，招牌整个露着，页面不报错，大文件只下一遍；派对夜的大厅、记分板、领奖台、出的图也看；再装作网站刚更新、旧文件没了，看页面能不能自己好 |
 | `scripts/ios-look.mjs` + `scripts/ios-look-page.js` | 苹果的 iPhone 模拟器里走一遍，竖着横着各拍一套：给 PR 贴标签 `ios-hang-on` 就跑（`.github/workflows/hang-on-ios.yml`），图在那次运行的 artifact 里。页面自己点（只有 `LOOK=1` 打的包带着，上线的没有） |
 | `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
-| `scripts/pictures.mjs` | 对外的图：发链接时的大图、主屏幕图标、主站游戏页「看图就会」的三张，全从游戏里拍。画法大改以后重跑（主站那三张已经上线的要换名字，见 `docs/ART.md`） |
+| `scripts/pictures.mjs` | 对外的图：发链接时的大图、来追我链接的大图（`chase`）、主屏幕图标、主站游戏页「看图就会」的三张，全从游戏里拍。画法大改以后重跑（主站那三张已经上线的要换名字，见 `docs/ART.md`） |
 | `scripts/textures.py` | 台子的贴图：木板、青花瓷、钢板、茶布、冰、雪、青砖、舱壁、竹编，全是代码画的，存 `art/tex/`（要 cairocffi、numpy、opencv、pillow） |
 | `scripts/ui-font.py` | 界面字体：把代码里写到的中文字挑出来做成小文件。加了新的中文要重跑 |
 | `scripts/run-levels.mjs` | 关卡验收（`npm run levels`）：每关的格式、大小、检查点、机关、回放都得过；难关和按人数摆的关另有规则（`CONTRACTS.md`「关卡契约」） |

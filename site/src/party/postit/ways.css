@@ -1,0 +1,169 @@
+/* 额头便利贴 on one phone: which way it's played, over the button that starts, and who is with whom (Ways.tsx). */
+.pi-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* (the row of the shell's own choices stood here, without the space over it that buttons get) */
+.game-actions > .pi-start {
+  margin-top: calc(-1 * var(--space-3));
+}
+.pi-ways {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pi-ways > .ui-tabs {
+  flex: 1;
+  flex-wrap: nowrap;
+  padding: 2px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.pi-ways .ui-tab {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  transition: color var(--dur-exit) var(--ease-out), background-color var(--dur-exit) var(--ease-out);
+}
+/* (quieter than the button under it: lit from behind in the game's colour, not filled) */
+.pi-ways .ui-tab[aria-checked="true"] {
+  background: color-mix(in oklab, var(--gel) 20%, var(--color-surface));
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gel) 60%, transparent);
+  color: var(--gel);
+}
+/* (three words, or five kinds of deck, across the narrowest phone) */
+@media (max-width: 350px) {
+  .pi-ways .ui-tab,
+  .pi-shelf-tabs .ui-tab {
+    font-size: var(--text-sm);
+  }
+}
+.pi-ways-more {
+  position: relative;
+  flex: none;
+  min-width: 64px;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-ways-more:active {
+  scale: 0.96;
+}
+.pi-camps {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+.pi-camps-all {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  width: min(100%, 460px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* a sheet of the side's paper, the glue along its top */
+.pi-camp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 190px;
+  padding: var(--space-4) var(--space-3) var(--space-4);
+  border-radius: 3px 3px 22px 3px;
+  background:
+    linear-gradient(rgb(14 12 34 / 0.07), transparent 46px),
+    var(--paper);
+  box-shadow: 0 18px 30px -16px rgb(0 0 0 / 0.75);
+  color: var(--color-on-accent);
+  rotate: -1.2deg;
+  animation: pi-camp-in var(--dur-emphasis) var(--ease-out) backwards;
+}
+.pi-camp:nth-child(even) {
+  rotate: 1.4deg;
+  animation-delay: 70ms;
+}
+@keyframes pi-camp-in {
+  from {
+    opacity: 0;
+    translate: 0 -22px;
+    rotate: 6deg;
+  }
+}
+.pi-camp > strong {
+  font: 400 var(--text-2xl) / 1.1 "Changle Marker", var(--font-zh);
+  -webkit-text-stroke: 0.03em currentColor;
+}
+.pi-camp-people {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.pi-camp-one {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-on-accent) 12%, transparent);
+  color: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  transition: scale var(--dur-exit) var(--ease-out);
+  animation: pi-camp-one var(--dur-enter) var(--ease-pop);
+}
+@keyframes pi-camp-one {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+.pi-camp-one:active {
+  scale: 0.95;
+}
+.pi-camp-one:focus-visible {
+  outline: 3px solid var(--color-on-accent);
+  outline-offset: 2px;
+}
+.pi-camp-one > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 800;
+}
+.pi-camp-one > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-camps-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-camp,
+  .pi-camp-one {
+    animation: none;
+  }
+}

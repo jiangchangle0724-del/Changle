@@ -45,7 +45,8 @@ export default async (h) => {
       await h.shot("8-keyboard");
       await h.js(`(() => { const pen = document.querySelector(".po-pen"); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(pen, "把老板的杯子打碎了，还装不知道"); pen.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
       await h.wait(400);
-      await h.tap(".po .ui-button-primary");
+      h.check(await h.js(`(() => { const r = document.querySelector("dialog[open] .ui-button-primary").getBoundingClientRect(), v = visualViewport; return r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height + 1; })()`), "the button is over the keyboard");
+      await h.tap("dialog[open] .ui-button-primary");
     } else await flick(160);
     h.check(await h.until(`${KEPT}?.who.pile.length === ${i + 1}`, 4000), i === 2 ? "written, and handed in" : "to the right: handed in");
     await h.wait(900);

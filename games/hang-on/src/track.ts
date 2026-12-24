@@ -3,7 +3,8 @@
  * 只有每天的总数，没有任何跟人有关的东西：没有名字、没有编号、没有房间码。只在 changle.ca 上发，检查用的机器人不算，
  * 发不出去就算了，不挡着玩。
  */
-type Happening = 'start' | 'again' | 'join' | 'share';
+/** open、fill、set 是来追我的几步（item 是 hangon-chase）：点开链接、追到了顶、追完又发了自己的。后台把它们排成一行。 */
+type Happening = 'start' | 'again' | 'join' | 'share' | 'open' | 'fill' | 'set';
 /** 一部手机自己玩、几部手机一起、电视当大屏。 */
 export type Where = 'one' | 'net' | 'tv';
 

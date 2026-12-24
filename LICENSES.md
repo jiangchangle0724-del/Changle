@@ -87,6 +87,14 @@ with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent a
 the wood drawn over it are the site's own code. The people in the tests' pictures
 (`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
 
+## The face model (憋住别笑)
+
+`site/public/models/crack/face_landmarker.task` is Google's
+[MediaPipe face landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (float 16, 3.6 MB,
+from Google's own `mediapipe-models` store), Apache License 2.0, run on the phone itself with the same
+`@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The dumplings, the tune and the
+words are ours.
+
 # 一起跳 · Dance Along: the teachers' voices
 
 What the two teachers say (`games/party-server/assets/voice/`, since 2026-12-24: the counts, the words called on
