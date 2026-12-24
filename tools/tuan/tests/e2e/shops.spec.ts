@@ -123,6 +123,22 @@ test("a page of goods that doesn't come says so, and comes when asked again", as
   await expect(all.getByRole("alert")).toHaveCount(0);
 });
 
+test("a jump from over the kinds to far past them, which never were on the screen, has them under the search too", async ({ browser, request }) => {
+  const w = word();
+  await shopOf(request, "farm", Array.from({ length: 30 }, (_, n) => `萝卜 ${w} ${n + 1} 号`));
+  await shopOf(request, "handmade", [`手串 ${w}`]);
+  const page = await phone(browser, { viewport: { width: 390, height: 260 } });
+  await page.goto("/tuan/");
+  await expect(goods(page).first()).toBeVisible();
+  await still(page);
+  expect((await page.locator(".home-kinds").first().boundingBox())!.y).toBeGreaterThan(260);
+  await expect(page.locator(".finder-kinds")).toHaveCount(0);
+  await page.locator(".home-all").evaluate((el) => el.scrollIntoView());
+  await expect(page.locator(".finder-kinds")).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.locator(".finder-kinds")).toHaveCount(0);
+});
+
 test("the kinds follow down the list, by name; one picked there starts it over right under them, and stands in the address", async ({ browser, request }) => {
   const w = word();
   await shopOf(request, "farm", Array.from({ length: 30 }, (_, n) => `萝卜 ${w} ${n + 1} 号`));
