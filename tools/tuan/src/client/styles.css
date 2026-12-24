@@ -1102,9 +1102,10 @@ a.shop-name {
   display: none;
 }
 .tab {
+  --sides: var(--space-4);
   flex: 0 0 auto;
   min-height: var(--tap);
-  padding: 0 var(--space-4);
+  padding: 0 var(--sides);
   border-radius: var(--r-pill);
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
@@ -2403,28 +2404,33 @@ html[data-merchant] .choice-tick:has(input:checked) {
   box-shadow: none;
   background: color-mix(in oklab, var(--gel) 8%, var(--color-sheet));
 }
-/* The chip's check fits in its existing padding, even on a wrapping permit. */
-html[data-merchant] button.tab[aria-pressed] {
-  position: relative;
+/* A chip's check stands beside its words, in room the chip's two sides give up: it stays as wide, and nothing beside it moves. */
+html[data-merchant] button.tab[aria-pressed="true"] {
+  padding-inline: max(2px, calc(var(--sides) - 7px));
 }
-html[data-merchant] button.tab[aria-pressed]::before {
+html[data-merchant] button.tab[aria-pressed="true"]::before {
   content: "";
-  position: absolute;
-  left: var(--space-1);
-  top: calc(50% - var(--space-1));
-  width: var(--space-2);
-  height: var(--space-2);
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 9px;
+  margin-right: 4px;
   background: currentColor;
   clip-path: polygon(0 47%, 16% 31%, 39% 54%, 84% 9%, 100% 25%, 39% 86%);
 }
-.tick svg,
-html[data-merchant] button.tab[aria-pressed]::before {
+/* (one with a drawing or a price beside its words has a gap there already) */
+html[data-merchant] button:is(.ding, .made-pick)[aria-pressed="true"]::before {
+  margin-right: -4px;
+}
+html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
+  margin-right: 0;
+}
+.tick svg {
   opacity: 0;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tick svg,
-  html[data-merchant] button.tab[aria-pressed]::before {
+  .tick svg {
     transform: scale(0.6);
     transition:
       opacity var(--dur-enter) var(--ease-out),
@@ -2438,8 +2444,7 @@ html[data-merchant] button.tab[aria-pressed]::before {
   color: var(--on-press);
 }
 .choice-tick input:checked + .tick svg,
-.cust-pick input:checked + .tick svg,
-html[data-merchant] button.tab[aria-pressed="true"]::before {
+.cust-pick input:checked + .tick svg {
   opacity: 1;
   transform: none;
 }
@@ -13304,10 +13309,10 @@ article[data-decided] {
   gap: 2px;
 }
 .made-week .tab {
-  padding: 0;
+  --sides: 0px;
 }
 /* (seven in a row leave no room for the merchant's ticks: the ink says which are on) */
-html[data-merchant] .made-week button.tab[aria-pressed]::before {
+html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   content: none;
 }
 .made-kind-line .made-kind-pic {
@@ -13340,7 +13345,7 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   background: var(--color-paper);
 }
 .made-ask-edit .made-how .tab {
-  padding: 0 var(--space-2);
+  --sides: var(--space-2);
 }
 .made-choices {
   display: flex;
@@ -15336,7 +15341,7 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   min-height: var(--tap-crowded);
 }
 .plan-week .tab {
-  padding: 0 var(--space-2);
+  --sides: var(--space-2);
 }
 
 /* ---------- 商家后台 (T81: Desk.tsx and its places): whose shop it is along the top, the places along the
