@@ -107,8 +107,11 @@
 .pd-ask.is-alone {
   grid-template-columns: minmax(0, 1fr);
 }
-/* looking for one: what to look for, and the way to write it instead */
+/* what to look for and the way to write it instead; what's handed in and the way to take it back */
 .pd-ask.wd-ask {
+  /* (over the hat of whoever stands on tiptoe under it) */
+  position: relative;
+  z-index: 1;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
 }
@@ -223,6 +226,30 @@
 }
 .pd-ways button:disabled {
   opacity: 0.55;
+}
+
+/* (they take a row on a phone, before the first card: everyone stands closer together, and the card keeps its room) */
+@media (max-height: 760px) {
+  .pd-table:has(> .pd-ways) .pd-people {
+    --n: var(--across-short);
+    row-gap: 0;
+  }
+  .pd-table:has(> .pd-ways) .pd-one {
+    padding-top: 4px;
+  }
+  .pd-table:has(> .pd-ways) .pd-one-face {
+    zoom: var(--short);
+  }
+  /* (nobody has picked anybody yet, and there's nothing to go back to) */
+  .pd-table:has(> .pd-ways) .pd-one-from {
+    display: none;
+  }
+  .pd-table:has(> .pd-ways) .pd-ask {
+    min-height: 26px;
+  }
+  .pd-table:has(> .pd-ways) .pd-undo:disabled {
+    height: 0;
+  }
 }
 
 /* ---------- the two buttons: the one on the left goes when there's nothing to count ---------- */
@@ -344,12 +371,8 @@
   .pd-ask {
     min-height: 38px;
   }
-  /* (before the first card there's nothing to go back to: the line is only as tall as its words) */
   .pd-table:has(> .pd-ways) .pd-ask {
     min-height: 0;
-  }
-  .pd-table:has(> .pd-ways) .pd-undo {
-    height: 0;
   }
   .pd-ask > p {
     font-size: var(--text-sm);

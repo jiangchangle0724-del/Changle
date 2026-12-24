@@ -201,7 +201,7 @@ export function TvWho({ v, h, sound }: { v: PromptsView; h: HuntView; sound: boo
     if (!verdict || !out) return step === "shaking" ? says(tx("到底是……", "And it was…"), undefined, "and") : says(tx("都点了谁？", "Who picked whom?"), undefined, "who");
     const who = verdict.by ? name(verdict.by) : "";
     if (verdict.how === "caught") return says(tx(`是 ${who}！`, `It was ${who}!`), tx(`${names(verdict.right)} 猜中了。${story}`, `${names(verdict.right)} got it. ${story}`), "caught");
-    if (verdict.how === "owned") return says(tx(`是 ${who}！`, `It was ${who}!`), tx("自己认了，讲讲吧", "They owned up. Story time"), "owned");
+    if (verdict.how === "owned") return says(tx(`是 ${who}！`, `It was ${who}!`), tx("自己认了，讲讲吧", "Owned up. Story time"), "owned");
     if (verdict.how === "last") return says(tx(`只剩 ${who} 了！`, `That leaves ${who}!`), `${tx("没人猜中", "Nobody got it")}${rest}`, "last");
     return says(tx("没人猜中！", "Nobody got it!"), `${all}${all && tx("。", ". ")}${verdict.left.length < n ? tx(`就在这 ${verdict.left.length} 个人里`, `It's one of these ${verdict.left.length}`) : ""}`, "cold");
   })();

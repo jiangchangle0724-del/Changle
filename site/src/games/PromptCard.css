@@ -440,6 +440,12 @@
   line-height: 1.45;
   text-wrap: pretty;
 }
+/* (a card as low as that has room for the name in one language) */
+@container (max-height: 125px) {
+  .pd-title-2 {
+    display: none;
+  }
+}
 /* (a line that runs on breaks at its comma) */
 .pd-how:lang(zh) {
   word-break: keep-all;
