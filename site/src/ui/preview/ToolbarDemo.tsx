@@ -3,7 +3,7 @@ import type { Lang } from "../../i18n";
 import { ToolbarDemo } from "../ToolbarDemo";
 import type { ToolbarDemoKind } from "../types";
 
-const KINDS: ToolbarDemoKind[] = ["safari18", "safari26", "safari27", "android", "wechat", "wechat-android"];
+const KINDS: ToolbarDemoKind[] = ["safari17", "safari18", "safari26", "safari27", "android", "wechat", "wechat-android"];
 
 function One({ lang, kind, upright }: { lang: Lang; kind: ToolbarDemoKind; upright?: boolean }) {
   const [step, setStep] = useState(-1);

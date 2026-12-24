@@ -82,7 +82,7 @@
   gap: var(--space-1);
   transition: inset calc(var(--dur-emphasis) * 1.5) var(--ease-out);
 }
-.ui-demo[data-kind="safari18"] .ui-demo-page {
+.ui-demo:is([data-kind="safari17"], [data-kind="safari18"]) .ui-demo-page {
   top: 37%;
 }
 /* the game takes the screen; what's left of the bar floats over it */
@@ -241,7 +241,7 @@
   color: var(--color-text);
   font-weight: 800;
 }
-/* Safari 18's aA: a small A and a big one */
+/* the aA of Safari before 18: a small A and a big one */
 .ui-demo-aa {
   display: flex;
   align-items: baseline;
@@ -272,14 +272,14 @@
     opacity var(--dur-enter) var(--ease-out),
     transform var(--dur-emphasis) var(--ease-pop);
 }
-.ui-demo[data-kind="safari18"] .ui-demo-menu {
+.ui-demo:is([data-kind="safari17"], [data-kind="safari18"]) .ui-demo-menu {
   top: 26%;
 }
 .ui-demo-screen[data-menu] .ui-demo-menu[data-level="1"] {
   opacity: 1;
   transform: translateZ(12px);
 }
-/* More opens over the page menu, which steps back */
+/* what its ⋯ opens comes over the page menu, which steps back */
 .ui-demo-menu[data-level="2"] {
   top: 38%;
   left: 27%;
@@ -305,6 +305,9 @@
   color: var(--color-text);
   font-weight: 700;
   white-space: nowrap;
+}
+.ui-demo-row .ui-demo-icon {
+  color: var(--color-text);
 }
 .ui-demo-size {
   justify-content: space-between;

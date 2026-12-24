@@ -20,7 +20,8 @@ async function beside(left: Locator, right: Locator, where: string) {
 test("home and 商家 on a computer: the places in the header, the search beside the words and then in the header, rows as wide as the page", async ({ browser, request }) => {
   // (of two kinds, so there are kinds to pick from)
   const shops = await Promise.all([start(request), start(request), start(request, {}, { kind: "bakery" })]);
-  await Promise.all(shops.map(({ slug }) => storeOf(request, slug)));
+  // (and goods enough to scroll the kinds out of sight, whatever else is on it)
+  await Promise.all(shops.map(({ slug }) => storeOf(request, slug, 12)));
   const page = await phone(browser, WIDE);
   await page.goto("/tuan/");
   await expect(page.locator("ul.deck > li").first()).toBeVisible();
