@@ -12,7 +12,15 @@ export default async (h) => {
   h.check(await h.seen(".shf-crowd .guest", 15000), "the shelf");
   await h.wait(1500);
   await h.tap(".crate-pick", 0);
-  h.check(await h.until("document.querySelector('.sl.is-now')?.innerText.includes('一人一首')", 6000), "一人一首 is one tap to the left");
+  const there = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
+  if (!h.check(await h.until(there, 6000), "一人一首 is one tap to the left")) {
+    // (then by the sheet of all of them, or there's nothing more to learn here)
+    await h.tap(".crate-all");
+    await h.seen("dialog[open] .crate-grid button", 5000);
+    await h.wait(700);
+    await h.tap(".crate-grid button", 0);
+    h.check(await h.until(there, 6000), "...or in the sheet of all the records");
+  }
   await h.wait(900);
   await h.shot("1-shelf");
   await h.tap(".tb-acts .btn-primary");

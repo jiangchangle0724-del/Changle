@@ -17,6 +17,11 @@ const page = () => {
   const me = Math.random().toString(36).slice(2);
   window.touchDowns = 0;
   addEventListener("pointerdown", (e) => ((window.touchDowns += 1), (window.touchAt = [e.clientX, e.clientY])), { capture: true, passive: true });
+  // (what became of the last press: a phone too busy to notice the finger lifting takes a tap for a long press, and no click comes)
+  let last = [];
+  for (const what of ["pointerdown", "pointerup", "pointercancel", "contextmenu", "click"])
+    addEventListener(what, (e) => (what === "pointerdown" && (last = []), last.push([what, Math.round(e.timeStamp)])), { capture: true, passive: true });
+  window.touchLast = () => last.map(([what, t]) => `${what} +${t - last[0][1]}`);
   const work = async () => {
     let back = {};
     for (;;) {
@@ -219,9 +224,18 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       for (let k = 0; k < 2; k++) {
         const p = await spot(css, i, offset);
         await finger({ do: "tap", x: p.x, y: p.y });
-        if (await felt(p.downs, css)) return;
+        if (!(await felt(p.downs, css))) continue;
+        // a tap is a finger that lifts at once (some buttons act as it comes down, and never want a click); a long press,
+        // or one the phone took for something else, is pressed again. (A page that has gone has nothing to say about it)
+        for (const end = Date.now() + 1500 * patience; Date.now() < end; await wait(150)) {
+          const last = await js("window.touchLast?.() ?? ['click +0']", 8000).catch(() => ["click +0"]);
+          const at = (what) => Number(/\+(\d+)/.exec(last.find((x) => x.startsWith(what)) ?? "")?.[1] ?? NaN);
+          if (at("click") >= 0 || at("pointerup") < 450) return;
+          if (at("pointercancel") >= 0 || at("contextmenu") >= 0) break;
+        }
+        say(`no tap on ${css} [${i ?? 0}]:`, (await js("window.touchLast()").catch(() => [])).join(", "));
       }
-      throw new Error(`${css} [${i}]: pressed twice, and the page felt nothing`);
+      throw new Error(`${css} [${i}]: pressed twice, and it was no tap`);
     },
     hold: async (css, ms) => {
       const p = await spot(css);
