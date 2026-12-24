@@ -11,8 +11,8 @@ import { desk, levelled, piece, RATE } from "../../../film/filming";
 import { sectionOf } from "../../../shared/engine/games/freezeRound";
 import { clubNoise, creak, woodWave, type On } from "../club/noise";
 import { slowGrid, slowSteps, styleOf } from "../groove";
-import { playTape, warm, type Tape } from "../tape";
-import { voiceOf } from "../voice";
+import { playTape, tapeFor, type Tape } from "../tape";
+import { voiceFor } from "../voice";
 import { VOICE } from "../voiceLines";
 import type { Part, Script } from "./script";
 import type { Clip } from "./shoot";
@@ -26,7 +26,8 @@ const RING = 1.4;
 /** The songs this film dances to, fetched while its first pictures are drawn. (One that can't be had is played live.) */
 export async function songsOf(script: Script): Promise<Map<string, Tape | null>> {
   const ids = new Set(script.parts.flatMap((p) => (p.k === "dance" ? [p.take.song] : p.k === "end" ? [p.song] : [])));
-  return new Map(await Promise.all([...ids].map(async (id) => [id, await warm(id, true)] as const)));
+  const c = new OfflineAudioContext(2, 1, RATE);
+  return new Map(await Promise.all([...ids].map(async (id) => [id, await tapeFor(c, id)] as const)));
 }
 
 /** The music cuts out: a scratch and a power-down (lib/sfx.ts scratch, on another bus). */
@@ -128,7 +129,7 @@ export async function filmSound(script: Script, o: { heard: Heard[]; clips: Map<
         });
       }),
     ),
-    voiceOf(lang).catch(() => null),
+    voiceFor(new OfflineAudioContext(2, 1, RATE), lang).catch(() => null),
   ]);
 
   const c = new OfflineAudioContext(2, Math.ceil(secs * RATE), RATE);

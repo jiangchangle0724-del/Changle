@@ -2314,8 +2314,15 @@ def t_freeze_film(browser):
     pg = phone(browser, "solo-film", players=PLAYERS[:3])
     # (the film is drawn in 3D, here by the processor: a small one with few pictures in it. The game is played in the drawn club)
     pg.add_init_script("window.__fzFilm = { wide: 180, fps: 5 };")
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url) if "/sounds/freeze/" in r.url else None)
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="过节", exact=True).click()
+    pg.get_by_role("button", name="铃儿响叮当", exact=True).click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
     for r in (1, 2, 3):
         ok(until(lambda: fz_phase(pg) == "dance", 8000), f"round {r}")
@@ -2328,7 +2335,9 @@ def t_freeze_film(browser):
             pg.wait_for_timeout(700)
             clear_stamps([pg])
     ok(until(lambda: fz_phase(pg) == "end", 8000), "one left: the end")
+    ok(not asked, "with the phone's sound off nothing was fetched to play")
     fz_film(pg, "solo")
+    ok(any("jingle" in u for u in asked) and any(u.endswith("/zh.mp3") for u in asked), "but its film has the song they danced to, and the voice")
     errors([pg])
     pg.context.close()
 
