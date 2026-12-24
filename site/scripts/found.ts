@@ -229,6 +229,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["先清出一块空地。手机竖着贴在胸口，屏幕朝外。", "往后仰，听声音：音往下掉是再仰一点，往上走是回来一点。", "到了横杆的角度，撑住一秒多就算过，手机传给下一个人。", "横杆每轮更低。没过的出局，最后剩下的人赢。"],
       asks: [
         ["安全吗？", "横杆低到 56° 以后，后面要站个人护着；一个人练，就在床或者沙发前面。腰背不舒服的别硬仰。"],
+        ["老人、小孩、腰硬的能一起玩吗？", "能。开局前点一下他的小人，他的横杆就一直比别人高两格，每一杆少仰一截，能多玩几轮。"],
         ["有真的杆子怎么玩？", "两个人拉一根杆子或者绳子，手机放音乐、记分，裁判点谁过了。"],
       ],
     },
@@ -238,6 +239,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Clear some floor. Hold the phone upright on your chest, screen out.", "Lean back and listen: falling notes mean lower, rising notes mean come up a bit.", "Hold it at the bar's angle for a second and you're under. Pass the phone on.", "The bar drops every round. Miss it and you're out; the last one standing wins."],
       asks: [
         ["Is it safe?", "From the 56° bar on, have someone stand behind whoever leans. On your own, practise in front of a bed or a sofa. If your back complains, don't push it."],
+        ["Can kids, grandparents and stiff backs join in?", "Yes. Tap their figure before the game and their bar stays two notches higher than everyone else's, so every bar asks less of them."],
         ["We have a real pole. Can we use it?", "Yes. Two people hold a pole or a rope, the phone plays the music and keeps score, and the judge taps who made it."],
       ],
     },
