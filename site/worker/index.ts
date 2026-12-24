@@ -13,6 +13,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
@@ -219,6 +220,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
+  // 猜歌名's 一人一首 on one phone: the few songs its players found
+  if (path === "/songs" && req.method === "GET") return cors(songRows(url), req, "public, max-age=3600");
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
   if (path.startsWith("/yt/") && req.method === "GET") {
     const res = await youtube(path, url, env, ctx);

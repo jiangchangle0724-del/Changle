@@ -3,6 +3,7 @@ import { TopBar } from "../../components/TopBar";
 import { setLight } from "../../lib/motion";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { Snowing } from "../../season/Snowing";
 import { HallButton } from "../../ui/HallButton";
 import { LangSwitch } from "../../ui/LangSwitch";
 import { dishes } from "./menu";
@@ -27,6 +28,7 @@ export function TablePage({ code, onBack, seats = NOBODY, host = "", ghost, you,
       <div className="lobby">
         <div className={`lobby-scene ${quiet ? "is-quiet" : ""}`} inert>
           <div className="lobby-light" aria-hidden="true" />
+          <Snowing />
           <RoundTable seats={seats} host={host} me={ghost} you={you} ghost={ghost} games={games} first={0} hub={<TableSign code={code} label="" />} className={waiting ? "is-waiting" : ""} />
         </div>
         <div className="pick lobby-pick">

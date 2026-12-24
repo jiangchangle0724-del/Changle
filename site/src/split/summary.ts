@@ -3,9 +3,9 @@
  * many expenses; the tips and tax its receipts said, and on how many; who paid the most, and whose
  * share came to the most. All in the ledger's currency: a tip or tax paid in another currency comes
  * across at that expense's own rate (its amount, for what was paid in the other one). Only the
- * expenses that count (core/ledger.ts, expensesOf); a transfer is no spending.
+ * expenses that count (core/ledger.ts, boughtOf); a transfer is no spending, nor is what was brought from another ledger.
  */
-import { expensesOf, paidBy, portionsOf, type Expense, type Ledger } from "./core";
+import { boughtOf, paidBy, portionsOf, type Expense, type Ledger } from "./core";
 
 /** Who came to the most (more than one, in the roster's order, when they came to the same), and how much. */
 export type Most = { who: string[]; amount: number };
@@ -40,7 +40,7 @@ export function summaryOf(l: Ledger): Summary {
   const paid = new Map<string, number>();
   const share = new Map<string, number>();
   const s: Summary = { spent: 0, count: 0, refunds: 0, refunded: 0, tips: 0, tipped: 0, tax: 0, taxed: 0, paidMost: null, spentMost: null };
-  for (const e of expensesOf(l)) {
+  for (const e of boughtOf(l)) {
     // (a refund the other way round: it comes off what was spent, what whoever got it paid, and each one's share)
     const way = e.refund ? -1 : 1;
     s.spent += way * e.amount;

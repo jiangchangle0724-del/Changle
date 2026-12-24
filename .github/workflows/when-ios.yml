@@ -6,8 +6,10 @@
 #   ios-finger   a finger does it: taps, drags, types on the phone's keyboard, turns the phone. The summary says
 #                where every field and button was and whether the finger reached it; the artifact has pictures.
 #   webkit-when  the first of them in WebKit on Linux, which starts within minutes (ios-when asks for it as well).
-# Free on a public repository. On an Intel Mac: every chat waits for the others, and on 2026-12-22 none came for
-# 25 minutes, so the run was given up. Nothing here blocks a merge.
+# Free on a public repository. On the Mac with the newest iPhone (iOS 27), which every chat waits for, sometimes the
+# better part of an hour: a line "ios-mac: intel" in the pull request's text asks for an Intel one instead, which comes
+# sooner, with an older iPhone and no graphics chip. What that one draws isn't to be trusted (2026-12-24: a whole sheet
+# gone blank while a finger held its field, and nothing of it on the newest iPhone). Nothing here blocks a merge.
 name: when ios
 
 on:
@@ -27,7 +29,7 @@ concurrency:
 jobs:
   look:
     if: contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-15-intel
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && 'macos-15-intel' || 'xcode-27' }}"
     timeout-minutes: 40
     steps:
       - name: Take the label off, so putting it on again runs this again

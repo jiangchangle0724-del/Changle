@@ -32,6 +32,29 @@
 .rg-drinkers > span > img + img {
   top: -9.85%;
 }
+/* a phone held sideways (landscape.css): in the middle, where the glass would be, and no wider than leaves the word and
+   the buttons their room: four of them at most, close together */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .stamp-figure {
+    grid-area: glass;
+    margin: 0;
+  }
+  .stamp-figure > .rg-drinkers:not([data-n="1"]) > * {
+    width: min(20vh, 10.5vw);
+  }
+  .stamp-figure > .rg-drinkers:not([data-n="1"]) > * + * {
+    margin-left: max(-9vh, -4.7vw);
+  }
+  .stamp-figure > .rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) > * {
+    width: min(15vh, 8vw);
+  }
+  .stamp-figure > .rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) > * + * {
+    margin-left: max(-6.4vh, -3.4vw);
+  }
+  .stamp-figure > .rg-drinkers > :nth-child(n + 5) {
+    display: none;
+  }
+}
 /* the big screen's: read from across the room */
 .tv-stamp .rg-drinkers > * {
   width: 340px;

@@ -22,12 +22,17 @@
 /* (two lines of words or one button, the same height: nothing moves as the records go by) */
 .shf-sub {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
   height: max(var(--tap), 2 * 1.45 * var(--text-md));
   padding: 0 var(--space-4);
   color: var(--color-text-2);
   font-size: var(--text-md);
+}
+/* (a button has its own room round its words) */
+.shf-sub:has(> button) {
+  padding: 0;
 }
 .shf-sub > p {
   align-self: start;

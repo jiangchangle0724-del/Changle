@@ -11,7 +11,7 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { ArrowRightLeft, Camera, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
+import { ArrowRightLeft, Camera, CircleAlert, CloudOff, CornerUpRight, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
@@ -38,8 +38,10 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine, transferLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, paysLine, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
+import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from "./Carry";
+import { endsOf } from "./carrying";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -60,7 +62,7 @@ import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { useSpoken } from "./spoken";
 import { heldOf, useSaved } from "./store";
-import type { Held } from "./sync";
+import { shown, type Held } from "./sync";
 import { dismissLost, iAm, joinLedger, record, useBack, useHeard, useMine, useSync, watch, type Joined } from "./syncing";
 import { seatHere, seatTaken } from "./table";
 import { takeBeside } from "./tables";
@@ -181,6 +183,9 @@ export function LedgerPage({ id }: { id: string }) {
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  /** 把没转的带过来: open on this ledger ("": the last one used); null, shut. And the entry that was, opened */
+  const [carrying, setCarrying] = useState<string | null>(null);
+  const [carried, setCarried] = useState<string | null>(null);
   /** 换小世界's sheet is open */
   const [worlds, setWorlds] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
@@ -189,7 +194,10 @@ export function LedgerPage({ id }: { id: string }) {
   const [people, setPeople] = useState(false);
   /** a payment open (已转), from its row in the list */
   const [paid, setPaid] = useState<string | null>(null);
-  const takeBack = useTakeBack(id, lang);
+  const takeBack = useTakeBack(ledger, lang);
+  const sendBack = useSendBack(ledger, lang);
+  const carries = useCarries(ledger, me, true);
+  const anyCarry = useCarries(ledger, me);
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);
@@ -369,6 +377,12 @@ export function LedgerPage({ id }: { id: string }) {
     toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
   }
   const deleteRow = (goneId: string) => {
+    // (brought from another ledger: it goes back there; where this phone can't, what can be done is said, opened)
+    const e = ledger.entries.find((x) => x.id === goneId);
+    if (e?.kind === "expense" && e.carried) return typeof endsOf(e, ledger) === "string" ? setCarried(goneId) : sendBack(e);
+    takeOut(goneId);
+  };
+  const takeOut = (goneId: string) => {
     if (record(id, { do: "out", entry: goneId, at: Date.now() })) {
       kept.current.delete(keptKey(id, goneId));
       deleted(goneId);
@@ -433,7 +447,8 @@ export function LedgerPage({ id }: { id: string }) {
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
     const e = ledger.entries.find((x) => x.id === id);
-    if (e?.kind === "expense" && e.items) setClaiming(id);
+    if (e?.kind === "expense" && e.carried) setCarried(id);
+    else if (e?.kind === "expense" && e.items) setClaiming(id);
     else openEntry(id);
   };
 
@@ -454,6 +469,7 @@ export function LedgerPage({ id }: { id: string }) {
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
+          {!locked && <CarryNudge ledger={ledger} carries={carries} lang={lang} onSee={setCarrying} />}
           {/* (one of the two at a time: a bill to record is no time to settle) */}
           {!locked &&
             hasExpenses &&
@@ -588,6 +604,22 @@ export function LedgerPage({ id }: { id: string }) {
       />
       <WorldSheet open={worlds} onClose={() => setWorlds(false)} ledger={ledger} lang={lang} />
       <PaidSheet ledger={ledger} id={paid} me={me} lang={lang} mayChange={!locked} onClose={() => setPaid(null)} />
+      <CarrySheet
+        open={carrying !== null}
+        from={carrying || null}
+        onClose={() => setCarrying(null)}
+        ledger={ledger}
+        me={me}
+        lang={lang}
+        onCarried={(entry) => {
+          setView("list");
+          setQuery("");
+          setLanded([entry]);
+          const e = heldOf(id) && shown(heldOf(id)!).entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
+          toast(say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => sendBack(e) } } : undefined);
+        }}
+      />
+      <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -612,6 +644,7 @@ export function LedgerPage({ id }: { id: string }) {
         onPeople={setPeople}
         onWorlds={() => setWorlds(true)}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
+        onCarry={!locked && anyCarry.length ? () => setCarrying("") : undefined}
         onInviteSent={steps.onSent}
       />
     </div>
@@ -1098,7 +1131,7 @@ export function ExpenseList({
                     </div>
                   )
                 ) : onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} undo={!!e.carried} onAgain={e.carried ? undefined : () => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       <ExpenseRow e={e} ledger={ledger} me={me} lang={lang} />
                     </button>
@@ -1125,10 +1158,10 @@ export function ExpenseList({
 function PaymentRow({ e, ledger, me, lang }: { e: Transfer; ledger: Ledger; me: string | undefined; lang: Lang }) {
   return (
     <>
-      <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
+      <span className="split-kind-mark is-neutral" aria-hidden="true">{e.moved ? <CornerUpRight /> : <ArrowRightLeft />}</span>
       <span className="split-row-text">
-        <strong>{transferLine(ledger, e, me, lang)}</strong>
-        <span>{say(lang, "paid")}</span>
+        <strong>{e.moved ? paysLine(ledger, e.from, e.to, me, lang) : transferLine(ledger, e, me, lang)}</strong>
+        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : say(lang, "paid")}</span>
       </span>
       <RowValue e={e} ledger={ledger} me={me} lang={lang} />
     </>

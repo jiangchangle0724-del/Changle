@@ -42,7 +42,7 @@ export function WinScene({ winners, names, title, handle, said, quiet, children 
 }
 
 /** Under the winner: what the vote said beyond the name, the count, who else was in it; or else the floor is theirs. */
-export function Said({ zh, winners, counts, voted, streak, name }: { zh: boolean; winners: string[]; counts: Record<string, number>; voted: string[]; streak: number; name: (id: string) => string }) {
+export function Said({ zh, winners, counts, voted, streak, name, plain = true }: { /** nothing to say about the vote: the floor is theirs (not when something else is asked of them) */ plain?: boolean; zh: boolean; winners: string[]; counts: Record<string, number>; voted: string[]; streak: number; name: (id: string) => string }) {
   const f = flavorOf({ winners, counts, voted, streak, name });
   const n = counts[winners[0]];
   // (every vote but the winner's own, and "Jay 1" beside "unanimous" reads as a mistake)
@@ -52,7 +52,7 @@ export function Said({ zh, winners, counts, voted, streak, name }: { zh: boolean
       {f && <span className={`aw-flavor is-${f.kind}`}>{zh ? f.text.zh : f.text.en}</span>}
       {!!n && <span>{zh ? `${n} 票` : `${n} vote${n > 1 ? "s" : ""}`}</span>}
       {others.length > 0 && <span className="is-quiet">{others.slice(0, 4).map(([id, k]) => `${name(id)} ${k}`).join(" · ")}</span>}
-      {!f && !n && <span>{zh ? "请发表获奖感言" : "Acceptance speech, please"}</span>}
+      {plain && !f && !n && <span>{zh ? "请发表获奖感言" : "Acceptance speech, please"}</span>}
     </>
   );
 }

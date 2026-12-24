@@ -6,6 +6,7 @@
 import type { Mode, Prompt } from "../data/prompts";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
+import { fitCard } from "../shared/prompts";
 
 const SEEN_KEY = "changle.prompts.seen.v1";
 type Seen = Record<Mode, string[]>;
@@ -60,7 +61,6 @@ export function freshFirst(mode: Mode, cards: readonly (T & { off?: boolean })[]
 /** A card the table wrote: what comes after the lead line, in whatever language they wrote it. */
 export type OwnPrompt = { id: string; mode: Mode; text: string };
 export const OWN_MAX = 60;
-export const OWN_TEXT = 40;
 /** What friends wrote for each other isn't dealt to the family, nor the other way round: a list each. */
 const ownKey = (family: boolean) => (family ? "changle.prompts.own.family.v1" : "changle.prompts.own.v1");
 
@@ -85,14 +85,15 @@ export function writeOwn(list: readonly OwnPrompt[], family: boolean) {
   }
 }
 
-/** What they typed, reading on from the lead line: without the lead line if they typed that too. */
-export const tidyOwn = (text: string) =>
-  text
+/** What they typed, reading on from the lead line: without the lead line if they typed that too (`deed`: 谁干的's says 我, and so does whoever writes one). */
+export const tidyOwn = (text: string, deed = false) => {
+  const said = text
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^(我(曾经|从来没有)|在座谁最有可能|谁最有可能|never have i ever|who'?s most likely to|most likely to)[\s.,…，。：:]*/i, "")
-    .replace(/[。.]$/, "")
-    .slice(0, OWN_TEXT);
+    .replace(/[。.]$/, "");
+  return fitCard(deed ? said.replace(/^(我(?!们)|i(['’]ve| have)?\s+)/i, "") : said);
+};
 
 /** As a card: it has one language, so both are what they wrote. */
 export const ownCard = (c: OwnPrompt): Prompt => ({ zh: c.text, en: c.text, cat: "life" });

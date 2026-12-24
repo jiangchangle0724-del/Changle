@@ -4,6 +4,7 @@
  * Everything is scheduled on the audio clock, and grooves can start on a shared wall-clock moment
  * so every phone at an online table lands on the same beat.
  */
+import { seasonOf } from "../shared/season";
 import { bus, clap, clave, crash, ctxTimeAt, hat, kick, midiHz, note, onAudioReset, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
 
 type Hits = number[]; // 16 velocities (0 = silent)
@@ -286,6 +287,8 @@ let holds = 0;
 let starting = false;
 /** the set's level on the music bus: these songs are busier than the lofi loop (0.4 x 0.8) was */
 const SET_VOLUME = 0.42;
+/** ...and the carols', which are recordings, mixed and mastered: as loud to the ear (scripts/xmas_songs/README.md) */
+const CAROL_VOLUME = 0.46;
 
 /** The last half bar before a drop or the next song: the drums give way to a snare roll. */
 function roll(b: Bus, i: number, t: number, dest: AudioNode) {
@@ -425,8 +428,17 @@ function resume() {
   starting = true;
   void loadStation()
     .then((st) => st.ready().then(() => st))
-    .then((st) => {
-      if (wants.size && !holds && !background) background = playStation(st);
+    .then(async (st) => {
+      // Christmas has a programme of its own (carols.ts), unless this phone was asked to save data
+      const carols = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? null : seasonOf(st.serverNow()) === "xmas" ? await import("./carols").catch(() => null) : null;
+      if (!wants.size || holds || background) return;
+      const b = carols && bus();
+      background = b
+        ? carols.playCarols(b, CAROL_VOLUME, () => {
+            background = null;
+            if (wants.size && !holds) background = playStation(st);
+          })
+        : playStation(st);
     })
     .catch(() => {
       station = null; // offline: the next start tries again
