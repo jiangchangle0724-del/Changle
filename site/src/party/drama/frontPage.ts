@@ -112,7 +112,7 @@ export function frontPage(s: Story, nameOf: (pid: string) => string): FrontPage 
       const words: Record<string, string> = { n: nameOf(pid), c: g === "zh" ? label.zh : cap(known(label.en)), r: g === "zh" ? role.zh : cap(inside(role.en)), v: String(s.framed?.votes ?? 0), l: s.culprit ? nameOf(s.culprit) : "", f: String(roses), t: String(tomatoes), ...(won ? { g: sideName(won.team, g, cap), s: g === "zh" ? ngTime(won.ms, true) : ngTime(won.ms, false).replace(/ s$/, cap(" seconds")) } : {}), ...(last ? { b: sideName(last.team, g, cap), k: String(last.takes), m: String(last.whys.length) } : {}) };
       return x.replace(/\{(\w)\}/g, (_, k: string) => words[k] ?? "");
     };
-    return { zh: fill(t.zh, "zh"), en: fill(t.en, "en").replace(/^the /, "The ") };
+    return { zh: fill(t.zh, "zh"), en: fill(t.en, "en").replace(/(^|[:.?!] )the /g, "$1The ") };
   };
   if (beat === "ngNone") return { head: say(pick(heads), true), pid, role, mood: "sad", caption: say(pick(CAPTIONS.other)), barred: false, quote: say(pick(QUOTES.ngNone, 1)), critic: pick(CRITICS), stars: 0, filler: pick(FILLERS, 2) };
   const face = beat === "caught" || beat === "escaped" || beat === "framed" ? beat : s.best.includes(pid) || stars >= 4 ? "best" : "other";

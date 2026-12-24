@@ -112,10 +112,10 @@ export function useFamous(v: DramaView, tv: boolean, send: (rest: Record<string,
 }
 
 /** 就演到这里 (不 NG 挑战): how much of it they'll do over again is whatever they have seen when somebody presses this. */
-function HereButton({ onHere }: { onHere: () => void }) {
+function HereButton({ onHere, off }: { onHere: () => void; /** (it has only just begun) */ off?: boolean }) {
   const zh = useStore().lang === "zh";
   return (
-    <button type="button" className="dm-film-here" onClick={() => (haptic([12, 30, 12]), onHere())}>
+    <button type="button" className="dm-film-here" disabled={off} onClick={() => (haptic([12, 30, 12]), onHere())}>
       <Scissors size={22} strokeWidth={2.4} aria-hidden="true" />
       <span>
         <strong>{zh ? "就演到这里" : "Stop: we'll do this much"}</strong>
@@ -225,7 +225,7 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
           {zh ? "关掉" : "Close"}
         </button>
       </header>
-      {f.say !== "bad" && v.ng?.act && v.phase === "brief" && <HereButton onHere={() => send({ do: "here" })} />}
+      {f.say !== "bad" && v.ng?.act && v.phase === "brief" && <HereButton off={at < 4} onHere={() => send({ do: "here" })} />}
       {f.say !== "bad" && (
         <div className="dm-film-keys">
           <button type="button" className="dm-film-play" onClick={() => (haptic(12), send({ do: f.paused ? "play" : "pause" }))}>

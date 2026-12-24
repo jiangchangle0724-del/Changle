@@ -379,6 +379,11 @@ export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v
   const called = !!me && calling.includes(me);
   const spent = a.ngs >= NG_MOST;
   const cast = (a.casts[k] ?? []).flatMap((pid, j) => (pid ? [{ pid, role: a.parts[j].role }] : []));
+  // (stopped: everyone feels it, whoever they were watching)
+  const stopped = a.stage === "ng" ? a.ngs : 0;
+  useEffect(() => {
+    if (stopped) haptic([60, 40, 140]);
+  }, [stopped]);
   // the team, in costume
   const onStage = (mood: Mood) => (
     <div className="dm-ng-stage" aria-hidden="true">

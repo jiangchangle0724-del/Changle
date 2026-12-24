@@ -212,8 +212,11 @@
   background: color-mix(in oklab, var(--marquee) 14%, transparent);
   color: var(--marquee);
 }
-.dm-film-here:active {
+.dm-film-here:active:not(:disabled) {
   transform: scale(0.98);
+}
+.dm-film-here:disabled {
+  opacity: 0.45;
 }
 .dm-film-here > span {
   display: grid;

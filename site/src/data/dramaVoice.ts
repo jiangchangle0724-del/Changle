@@ -70,7 +70,23 @@ export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; ng: Lines; s
    "credits": [29.22, 2.29]
   },
   "ng": {
-
+   "learn": [0.12, 2.63],
+   "side0": [3.2, 1.3],
+   "side1": [4.95, 1.28],
+   "side2": [6.68, 1.28],
+   "side3": [8.41, 1.45],
+   "three": [10.31, 0.55],
+   "two": [11.31, 0.5],
+   "one": [12.26, 0.47],
+   "action": [13.18, 0.85],
+   "cut0": [14.48, 1.43],
+   "cut1": [16.36, 1.68],
+   "cut2": [18.48, 2.65],
+   "check": [21.58, 2.62],
+   "wrap": [24.66, 1.21],
+   "over": [26.31, 1.68],
+   "fastest": [28.44, 1.51],
+   "crew": [30.41, 2.0]
   },
   "scenes": {
    "family-new-year-dumplings": ["t4nasb", 12.44, "11f7eu1", 13.01, 3.97],
@@ -341,7 +357,23 @@ export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; ng: Lines; s
    "credits": [27.15, 2.99]
   },
   "ng": {
-
+   "learn": [0.12, 1.54],
+   "side0": [2.11, 1.17],
+   "side1": [3.73, 1.15],
+   "side2": [5.33, 1.21],
+   "side3": [6.98, 1.23],
+   "three": [8.67, 0.66],
+   "two": [9.78, 0.56],
+   "one": [10.79, 0.61],
+   "action": [11.85, 0.73],
+   "cut0": [13.03, 1.05],
+   "cut1": [14.53, 1.29],
+   "cut2": [16.26, 2.3],
+   "check": [19.01, 1.85],
+   "wrap": [21.31, 1.22],
+   "over": [22.98, 1.59],
+   "fastest": [25.02, 1.39],
+   "crew": [26.86, 1.35]
   },
   "scenes": {
    "family-new-year-dumplings": ["1nr6b73", 13.55, "14c5xme", 14.12, 5.31],

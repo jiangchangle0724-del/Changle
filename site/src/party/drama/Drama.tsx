@@ -347,7 +347,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           {zh ? "换一段" : "Another"}
         </button>
         <button type="button" className="btn btn-primary btn-lg dm-main" onClick={settle(() => act(host, "go"))}>
-          {zh ? "对好词了，开拍" : "Lines learned. Let's roll"}
+          {zh ? "准备好了" : "We're ready"}
         </button>
       </>
     );

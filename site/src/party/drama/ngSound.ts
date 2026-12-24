@@ -35,15 +35,10 @@ export function useNgShow(v: DramaView, a: NgNow | null, on: boolean, voice: boo
     if (on && voice && v.ng) warmVoice(lang, ["ng"]);
   }, [on, voice, !!v.ng, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the original has been on: time to learn it
-  const learn = !!a && v.phase === "brief" && !v.film && a.to !== null ? `${v.round}|${a.to}` : "";
-  useEffect(() => {
-    if (on && learn) say(500, "learn");
-  }, [on, learn]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const key = a && v.phase === "act" ? `${v.round}|${a.turn}|${a.stage}|${a.ngs}` : "";
   useEffect(() => {
-    drop();
+    // (「开拍！」 belongs to the count, and may still be a moment off as the clock starts)
+    if (!(a?.stage === "run" && a.take === 1)) drop();
     if (!a || !key || !on || now() - a.at > FRESH) return;
     if (a.stage === "wait") {
       hushVoice();
@@ -79,6 +74,12 @@ export function useNgShow(v: DramaView, a: NgNow | null, on: boolean, voice: boo
       }
     }
   }, [on, key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the original has been on: time to learn it (after the one above, which drops whatever was still to be said)
+  const learn = !!a && v.phase === "brief" && !v.film && a.to !== null ? `${v.round}|${a.to}` : "";
+  useEffect(() => {
+    if (on && learn) say(500, "learn");
+  }, [on, learn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the board
   const end = v.phase === "reveal" && v.result?.ng ? `${v.round}` : "";
