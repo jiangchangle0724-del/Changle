@@ -80,7 +80,7 @@ function skinAt(ms: number, search = "", hostname = "changle.ca") {
   class Clock extends Date {
     static now = () => ms;
   }
-  new Function("document", "location", "Date", script[0])(document, { search, hostname }, Clock);
+  new Function("document", "location", "Date", script[0])(document, { search, hostname, pathname: "/" }, Clock);
   const on = document.documentElement.dataset.skin === "xmas";
   ok(on === (written.length === 1) && on === (bar.content !== "#0e0c22"), `  ${new Date(ms).toISOString()} ${search}: ${on ? "the skin, its stylesheet and its bar" : "nothing changed"}`);
   return on;

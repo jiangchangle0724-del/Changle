@@ -45,7 +45,9 @@
         document.documentElement.dataset.skin = "xmas";
         var bar = document.querySelector("meta[name=theme-color]");
         if (bar.content === "#0e0c22") bar.content = "#071713";
-        document.write('<link class="skin" rel="stylesheet" href="/src/styles/xmas.css">');
+        // (its table is the largest thing on the first screen: asked for now, not once the stylesheet has named it)
+        var table = /^\/($|t\/)/.test(location.pathname) ? '<link rel="preload" as="image" href="/art/xmas/v1/table.webp" fetchpriority="high">' : "";
+        document.write(table + '<link class="skin" rel="stylesheet" href="/src/styles/xmas.css">');
       })();
     </script>
     <meta name="description" content="开席 Lazy Susan：中英双语聚会游戏和生活工具，一台手机传着玩，也能和朋友联机。Bilingual party games and everyday tools. Pass one phone around or play together online." />
