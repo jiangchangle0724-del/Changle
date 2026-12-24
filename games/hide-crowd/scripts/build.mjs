@@ -3,12 +3,14 @@
 //   starts), app.css (fonts, changle.ca's tokens, the game's styles), fonts/, art/, licences.txt.
 //   node scripts/build.mjs           build once
 //   node scripts/build.mjs --watch   rebuild on change
+//   node scripts/build.mjs --maps    with maps back to the source beside the scripts (scripts/where.mjs; never published)
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
+const maps = process.argv.includes("--maps");
 const out = "dist/client/hide";
 await rm("dist/client", { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -78,6 +80,9 @@ for (const [name, url, file] of THIRD_PARTY) {
 }
 await writeFile(`${out}/licences.txt`, licences);
 
+/** the commit: a page that breaks says which one it was built from (src/client/oops.ts) */
+const BUILD = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 8) || "here";
+
 const context = await esbuild.context({
   entryPoints: { app: "src/client/main.tsx" },
   outdir: out,
@@ -86,9 +91,9 @@ const context = await esbuild.context({
   splitting: true,
   format: "esm",
   chunkNames: "parts/[name]-[hash]",
-  define: { ART_MARKS: JSON.stringify(artMarks) },
+  define: { ART_MARKS: JSON.stringify(artMarks), BUILD: JSON.stringify(BUILD) },
   minify: !watch,
-  sourcemap: watch ? "inline" : false,
+  sourcemap: watch ? "inline" : maps ? "external" : false,
   target: ["es2020", "chrome80", "safari14.1"],
   jsx: "automatic",
   jsxImportSource: "preact",

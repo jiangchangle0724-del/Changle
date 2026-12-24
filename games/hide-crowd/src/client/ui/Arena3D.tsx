@@ -8,6 +8,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, frameFloorIn, type FloorBox, type ScreenMargins, type ScreenPart } from "../camera";
 import { isHeld, wallNow } from "../now";
+import { oops } from "../oops";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { hourAt, roundHour } from "../daylight";
 import { ownBlend, OwnPunch } from "../moves";
@@ -923,6 +924,7 @@ export function Arena3D(props: Props) {
     };
     const letGo = (event: Event) => {
       event.preventDefault();
+      if (!lost && !disposed && !document.hidden) oops("webgl", "the 3D picture was lost");
       lose();
     };
     try {
@@ -930,6 +932,7 @@ export function Arena3D(props: Props) {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: props.bigScreen ? "high-performance" : "low-power" });
       drewBefore = true;
     } catch {
+      oops("webgl", "no 3D picture to be had");
       lose();
       return () => window.clearTimeout(retry);
     }
