@@ -83,8 +83,8 @@ export function Jian({ handoff }: { handoff?: string }) {
         lang={lang}
         title={{ zh: "会员接着写，不限次", en: "Members can keep going" }}
         line={{
-          zh: "Claude 照着你的四个回答和报告开头的名字，给你写一段话。不带生日，写完不留底。不是会员，等免费的次数回来再写。",
-          en: "Claude writes a few lines from your four answers and the name your report opens with. Your birthday stays behind and no copy is kept. Not a member? The free ones will be back.",
+          zh: "Claude 照着你的四个回答和报告开头的名字，给你写一段话。生日不送，写完见山不留底。不是会员，等免费的次数回来再写。",
+          en: "Claude writes a few lines from your four answers and the name your report opens with. Your birthday stays behind, and Worth the Climb keeps no copy. Not a member? The free ones will be back.",
         }}
       />
     );

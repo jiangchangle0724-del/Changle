@@ -29,9 +29,10 @@
  *   const open = await env.SITE.aiOpen(phone, session, { tool: "jian", ip });
  *
  * A member's turn is a member's, as before. Whoever has none gets one of these instead of "limit" or
- * "signin", and { off: "day" } once their network has had today's, { off: "month" } once the month's
- * money for them is spent: that is where to show a member the way on. The addresses are counted in
- * memory for the day, and nothing else is kept.
+ * "signin", and { off: "day" } once today's are used up, their network's or everybody's, { off: "month" }
+ * once the month's money for them is spent: that is where to show a member the way on. (Only so many are
+ * out at once: the next one hears "error", and may try again.) The addresses are counted in memory for the
+ * day, and nothing else is kept.
  *
  * A pass, for a tool on an address of its own, where the site's sign-in never goes. The tool puts a
  * nonce in a cookie of its own and sends the browser to changle.ca/tools/<tool>?handoff=<nonce>;

@@ -185,7 +185,7 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
   return { zh, en };
 }
 
-/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts; "jian@2026-12", worker/aiFree.ts), which counts beside it. */
+/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts; "jian@2026-12", worker/aiFree.ts) or on that day ("jian@2026-12-24"), which counts beside it. */
 export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -304,7 +304,7 @@ export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][]
   release(sql, uid);
   for (const u of usage) {
     recordCost(sql, month, u);
-    if (purse) recordCost(sql, `${purse}@${month}`, u);
+    if (purse) for (const when of [month, day]) recordCost(sql, `${purse}@${when}`, u);
   }
   if (!ok) return { off: "error" };
   const used = purse ? { ok: true as const, left: null } : useTool(sql, uid, "ai", now, master);

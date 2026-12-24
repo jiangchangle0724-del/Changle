@@ -136,14 +136,28 @@ try {
 
   // ---------- a tool that has some for everybody (worker/aiFree.ts) ----------
   {
-    const { net, usd } = FREE_TOOLS.jian;
+    // (the month's money is Steve's to say)
+    assert.deepEqual(FREE_TOOLS, { jian: { net: 60, atOnce: 10, dayUsd: 0.5, usd: 5 } });
+    const { net, atOnce, dayUsd, usd } = FREE_TOOLS.jian;
     const home = { tool: "jian", ip: "192.0.2.77" }, next = { tool: "jian", ip: "2001:db8:1:2" };
+    const PURSE = "LIKE 'jian@____-__'", TODAY = "LIKE 'jian@____-__-__'";
     const micro = (which: string) => Number((db.prepare(`SELECT SUM(micro_usd) AS n FROM ai_spend WHERE month ${which}`).get() as { n: number | null }).n ?? 0);
-    const purse = () => micro("LIKE 'jian@%'"), month = () => micro("NOT LIKE '%@%'");
-    const have = async (session: string, free: typeof home) => {
-      const got = await door.aiOpen("", session, free);
+    /** What has been spent: by everybody here this month, by whoever isn't a member this month, and today. */
+    const books = () => [micro("NOT LIKE '%@%'"), micro(PURSE), micro(TODAY)];
+    const leave = (which: string, part: number, micro: number) => assert.equal(db.prepare(`UPDATE ai_spend SET micro_usd = ? WHERE month ${which}`).run(part * 1_000_000 - micro).changes, 1);
+    const have = async (session: string, free: typeof home, at = door) => {
+      const got = await at.aiOpen("", session, free);
       assert.ok("turn" in got, JSON.stringify(got));
       return got.turn;
+    };
+    const now = Date.now;
+    const later = async (ms: number, what: () => Promise<unknown>) => {
+      Date.now = () => now() + ms;
+      try {
+        await what();
+      } finally {
+        Date.now = now;
+      }
     };
     let asked = 0;
     const free = async (session = "", from = home) => {
@@ -159,11 +173,11 @@ try {
     // two people on one network, at once
     const [one, two] = [await free(), await free()];
     assert.deepEqual(await door.aiClose(one, [usage, usage], true), { left: null });
-    assert.deepEqual([purse(), month(), written() - before], [600, 600, 1]);
+    assert.deepEqual([...books(), written() - before], [600, 600, 600, 1]);
     assert.deepEqual(await door.aiClose(two, [usage, undefined], false), { off: "error" });
-    assert.deepEqual([purse(), month(), written() - before], [900, 900, 1]);
+    assert.deepEqual([...books(), written() - before], [900, 900, 900, 1]);
     for (const tool of ["teahouse", "constructor", ""]) assert.deepEqual(await door.aiOpen("", "", { tool, ip: home.ip }), { off: "limit" });
-    console.log("ok   Where a tool has some for everybody, nobody signs in for one; it costs the month, and the tool's own part of it.");
+    console.log("ok   Where a tool has some for everybody, nobody signs in for one; it costs the month, and the tool's own part of it and of the day.");
 
     // a sign-in that is over, and an account that isn't a member's: one of these, and nobody's use
     const ben = await signUp("ben@example.test", "Ben", "+1 604 555 0142");
@@ -172,13 +186,13 @@ try {
     db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) SELECT id, 'life', NULL, 0, 'admin', '', '' FROM users WHERE name = 'Ben'").run();
     // a member's stays a member's, whatever network it comes from
     const theirs = async () => {
-      const was = [purse(), month()];
+      const was = books();
       const turn = await have(ben, home);
       assert.deepEqual(turn, { phone: "", session: ben });
       // (one at a time, and the second isn't one of the free ones)
       assert.deepEqual(await door.aiOpen("", ben, home), { off: "error" });
       assert.deepEqual(await door.aiClose(turn, [usage], true), { left: null });
-      assert.deepEqual([purse() - was[0], month() - was[1]], [0, 300]);
+      assert.deepEqual(books().map((n, i) => n - was[i]), [300, 0, 0]);
     };
     await theirs();
     console.log("ok   Whoever may not have a member's turn has one of those, and a member's never comes out of them.");
@@ -188,24 +202,46 @@ try {
     assert.deepEqual(await door.aiOpen("", "not-a-session-not-a-session", home), { off: "day" });
     await door.aiClose(await free("", next), [], true);
     await theirs();
-    const now = Date.now;
-    Date.now = () => now() + 86_400_000;
-    try {
-      await door.aiClose(await have("", home), [], true);
-    } finally {
-      Date.now = now;
-    }
+    await later(86_400_000, async () => door.aiClose(await have("", home), [], true));
     console.log("ok   One network has so many a day; the next one has its own, members go on, and tomorrow it starts again.");
 
-    // the last of the month's money: the one that is out holds it, and then it is spent
-    db.prepare("UPDATE ai_spend SET micro_usd = ? WHERE month LIKE 'jian@%'").run(usd * 1_000_000 - 1);
-    const last = await free("", next);
+    // a crowd: so many are out at once, whoever they are, and a member's turn isn't one of them
+    const member = await have(ben, home), out = [];
+    for (let i = 0; i < atOnce; i++) out.push(await have("", { tool: "jian", ip: `198.51.100.${i}` }));
     assert.deepEqual(await door.aiOpen("", "", next), { off: "error" });
+    await door.aiClose(member, [], true);
     await theirs();
-    assert.deepEqual(await door.aiClose(last, [usage], true), { left: null });
-    for (const from of [home, next]) assert.deepEqual(await door.aiOpen("", "", from), { off: "month" });
-    await theirs();
-    console.log("ok   All of them together spend no more than their part of the month, and members go on past it.");
+    await door.aiClose(out.pop()!, [], true);
+    out.push(await have("", next));
+    assert.deepEqual(await door.aiOpen("", "", next), { off: "error" });
+    // one that never comes back keeps its place for a minute: longer than any asking takes
+    await later(59_000, async () => assert.deepEqual(await door.aiOpen("", "", next), { off: "error" }));
+    await later(61_000, async () => out.push(await have("", next)));
+    for (const turn of out) await door.aiClose(turn, [], true);
+    console.log("ok   Only so many are out at once, and members have their turns beside them.");
+
+    // the last of a part's money: the one that is out holds back all that it may cost, two of the longest tries, and then it is spent
+    const longest = { input_tokens: 3000, output_tokens: 6000 };
+    for (const [which, part, off] of [[TODAY, dayUsd, "day"], [PURSE, usd, "month"]] as const) {
+      leave(which, part, 6600);
+      const last = await free("", next);
+      assert.deepEqual(await door.aiOpen("", "", next), { off: "error" });
+      await theirs();
+      assert.deepEqual(await door.aiClose(last, [longest, longest], true), { left: null });
+      assert.equal(micro(which), part * 1_000_000);
+      for (const from of [home, next]) assert.deepEqual(await door.aiOpen("", "", from), { off });
+      await theirs();
+      if (off === "month") break;
+      // a hub that has slept forgets which network had how many, and not what was spent
+      const slept = new Hub({ ...ctx, storage: { ...ctx.storage, sql: { ...ctx.storage.sql } } } as never, env);
+      await ready;
+      const woken = new Tool({} as never, { ...env, HUB: { idFromName: () => "hub", get: () => slept } } as never);
+      assert.deepEqual(await woken.aiOpen("", "", home), { off });
+      await later(86_400_000, async () => woken.aiClose(await have("", home, woken), [], true));
+      leave(TODAY, dayUsd, 100_000);
+      await woken.aiClose(await have("", home, woken), [], true);
+    }
+    console.log("ok   All of them together spend no more than their part of the day and of the month, also when the hub has slept, and members go on past it.");
 
     db.prepare("DELETE FROM ai_spend WHERE month LIKE 'jian@%'").run();
     const site = hub as unknown as { paused: boolean };
