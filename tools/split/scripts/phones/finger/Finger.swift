@@ -91,38 +91,19 @@ final class Finger: XCTestCase {
     sleep(2)
   }
 
-  /// A finger in from the left edge, in more ways than one: a script's isn't quite a person's, and Safari lets go of some.
-  enum Edge: String, CaseIterable { case carried, thrown, short, slow }
-  func edge(_ how: Edge) {
-    let side = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-    switch how {
-    case .carried: side.press(forDuration: 0.05, thenDragTo: side.withOffset(CGVector(dx: 330, dy: 0)), withVelocity: .default, thenHoldForDuration: 0)
-    case .thrown: side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 380, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
-    case .short: side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 200, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
-    case .slow: side.press(forDuration: 0.1, thenDragTo: side.withOffset(CGVector(dx: 300, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
-    }
-  }
+  // ---------- a finger that stays down, where there is nothing of 两清's (serve.mjs, HOLD) ----------
 
-  // ---------- whether that goes back at all, where there is nothing of 两清's (serve.mjs, PLAIN) ----------
-
-  func test3Edge() throws {
+  func test3Held() throws {
     let root = site.replacingOccurrences(of: "/split", with: "")
-    let one = called("page one")
-    for how in Edge.allCases {
-      try open(URL(string: "\(root)/plain-one")!, until: one)
-      page.links["go on"].firstMatch.tap()
-      _ = called("page two").waitForExistence(timeout: 20)
-      sleep(1)
-      edge(how)
-      sleep(4)
-      say("30 two plain pages, \(how.rawValue)", "back", one.exists ? "yes" : "no", one.exists)
-      if !one.exists { try open(URL(string: "\(root)/plain-one")!, until: one) }
-      page.buttons["push"].firstMatch.tap()
-      _ = called("page three").waitForExistence(timeout: 20)
-      sleep(1)
-      edge(how)
-      sleep(4)
-      say("31 one put on top by a tap, \(how.rawValue)", "back", one.exists ? "yes" : "no", one.exists)
+    let heard = page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'heard'")).firstMatch
+    try open(URL(string: "\(root)/plain-hold")!, until: page.buttons["a button"].firstMatch)
+    for (name, thing) in [("a link", called("a link")), ("a link that stays put", called("a link that stays put")), ("a button", page.buttons["a button"].firstMatch)] {
+      for long in [0.1, 0.6, 1.2, 2.5] {
+        thing.press(forDuration: long)
+        sleep(2)
+        // (what it is, not whether it is right)
+        say("30 \(name), held \(long) s", "it", heard.exists ? heard.label : "nothing", true)
+      }
     }
   }
 
@@ -237,15 +218,8 @@ final class Finger: XCTestCase {
     sleep(4)
     look("18 upright again", [("record", record), ("its row", row)])
 
-    // a finger from the screen's edge goes back, as anywhere in Safari
-    var went = "no way did"
-    for how in Edge.allCases {
-      edge(how)
-      sleep(4)
-      if !record.exists { went = how.rawValue; break }
-    }
-    say("19 back from the edge", "my ledgers", went, saying("周末露营").exists && !record.exists)
-    picture("19 back from the edge")
+    // (a finger in from the screen's edge isn't tried: a script's, carried, thrown, short or slow, takes Safari back from
+    // no page here, two plain ones of nothing but a link included. 2026-12-24)
 
     // everything the page keeps gone, as after a week away: the ledger is still this phone's
     safari.open(URL(string: "\(site)?wiped")!)
@@ -255,10 +229,18 @@ final class Finger: XCTestCase {
     say("20 what it kept wiped", "the ledger", back ? "back" : "lost", back)
     picture("20 what it kept wiped")
     guard back else { return }
-    mine.tap()
+    // a slow finger, well past a long press: lifted where it came down, it is a tap (src/split/held.ts)
+    mine.press(forDuration: 1.5)
     sleep(4)
-    say("21 opened again", "its expense", row.exists ? row.label : "not there", row.exists)
-    picture("21 opened again")
+    say("21 its card held, then let go", "its expense", row.exists ? row.label : "not there", row.exists)
+    picture("21 its card held, then let go")
+    if !row.exists { tap(mine, for: row, "21 its card, tapped") }
+    row.press(forDuration: 1.5)
+    sleep(4)
+    let kept = button("删掉这一笔")
+    say("21 its row held, then let go", "the expense", kept.exists ? "open" : "not open", kept.exists)
+    picture("21 its row held, then let go")
+    if kept.exists { button("关闭").tap(); sleep(3) }
 
     // the phone's own share sheet takes the invitation (last: what it looks like is Apple's)
     let invite = button("邀请")
