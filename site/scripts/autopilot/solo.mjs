@@ -12,7 +12,7 @@ for (const game of games) {
   console.log(`${game.padEnd(20)} ${r.says}`);
   if (r.bad.length) {
     bad.push(game);
-    await p.screenshot({ path: `local-shots/autopilot-${game}.png` });
+    await p.screenshot({ path: `local-shots/autopilot/solo-${game}.png` });
   }
   await p.context().close();
 }

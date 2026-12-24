@@ -15,8 +15,8 @@ for (const game of games) {
     await start(phones[0], game);
     const half = await play(phones, ms / 2, { watch: [tv], say: !!process.env.SAY });
     // (pictures for a look: the big screen and the host's phone, in the middle of it)
-    await tv.screenshot({ path: `local-shots/table-${game}-tv.png` });
-    await phones[0].screenshot({ path: `local-shots/table-${game}-host.png` });
+    await tv.screenshot({ path: `local-shots/autopilot/table-${game}-tv.png` });
+    await phones[0].screenshot({ path: `local-shots/autopilot/table-${game}-host.png` });
     const rest = await play(phones, ms / 2, { watch: [tv] });
     console.log(`${game} ${code}\n    ${half.says}\n    ${rest.says}`);
     if (half.bad.length + rest.bad.length) bad.push(game);

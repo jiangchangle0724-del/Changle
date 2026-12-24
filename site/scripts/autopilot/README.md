@@ -24,5 +24,5 @@ node scripts/autopilot/accidents.mjs               # no signal, reloads, somebod
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
 games). `SAY=1` prints what each phone pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
 Chrome's engine instead of Safari's. `tables.mjs` leaves a picture of the big screen and of the host's phone
-for each game in `local-shots/`: look at them, the script can't. Seven pages with 3D in them on a machine
+for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
 without a graphics card are slow (`still for 15 s`): that is the machine, not the game.

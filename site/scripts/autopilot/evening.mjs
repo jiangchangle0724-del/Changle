@@ -37,7 +37,7 @@ for (const game of games) {
     bad.push(game);
   }
   if (!home) {
-    await phones[0].screenshot({ path: `local-shots/evening-${game}.png` });
+    await phones[0].screenshot({ path: `local-shots/autopilot/evening-${game}.png` });
     break;
   }
 }
