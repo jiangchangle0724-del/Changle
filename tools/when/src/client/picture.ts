@@ -23,8 +23,8 @@ type Common = {
   /** where the code leads, and the address printed for anyone who would rather type it */
   url: string;
   site: string;
-  /** where it is */
-  place?: string;
+  /** where it is, and whose name for it that is, where they have to be named */
+  place?: { name: string; credit?: string };
 };
 export type Invitation = Common & {
   kind: "invite";
@@ -187,6 +187,38 @@ function write(ctx: Ctx, text: string, x: number, y: number, color: string, styl
   return y + (lines.length - 1) * size * leading + size / 2;
 }
 
+/** The page's own pin (lucide's MapPin), drawn on 24 by 24. */
+const PIN = "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z M15 10a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z";
+/** Where it is, on one line in the middle at `y`, no wider than `max`. */
+function writePlace(ctx: Ctx, { name, credit }: NonNullable<Common["place"]>, y: number, [ink, soft]: readonly [string, string], family: string, max: number) {
+  const [pin, gap] = [40, 10];
+  const small = `400 24px ${family}`;
+  ctx.font = small;
+  const after = credit ? ctx.measureText(credit).width + gap * 1.6 : 0;
+  const { size, lines } = fit(ctx, name, { family, weight: 800, size: 38, min: 28, lines: 1, max: max - pin - gap - after });
+  ctx.font = `800 ${size}px ${family}`;
+  const wide = ctx.measureText(lines[0]).width;
+  const left = W / 2 - (pin + gap + wide + after) / 2;
+  ctx.save();
+  ctx.translate(left, y - pin / 2);
+  ctx.scale(pin / 24, pin / 24);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 2.3;
+  ctx.lineJoin = "round";
+  ctx.stroke(new Path2D(PIN));
+  ctx.restore();
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.fillStyle = ink;
+  ctx.fillText(lines[0], left + pin + gap, y + size * 0.36);
+  if (credit) {
+    ctx.fillStyle = soft;
+    ctx.font = small;
+    ctx.fillText(credit, left + pin + gap + wide + gap * 1.6, y + size * 0.36);
+  }
+  ctx.restore();
+}
+
 /** The code, dark on its white card, with the gathering's dish in the middle of it. */
 async function code(ctx: Ctx, p: Picture, card: Card) {
   const qr = qrcode(0, "Q");
@@ -235,6 +267,10 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
     let at = write(ctx, p.title, W / 2, 112, ink, { family: display, weight: 800, size: 116, min: 56, lines: 2, max: W - PAD * 2 }, 1.12);
     at = write(ctx, p.ask, W / 2, at + 48, ink, { family: body, weight: 800, size: 52, min: 36, lines: 1, max: W - PAD * 2 });
     at = write(ctx, p.days, W / 2, at + 38, soft, { family: body, weight: 600, size: 36, min: 28, lines: 1, max: W - PAD * 2 });
+    if (p.place) {
+      writePlace(ctx, p.place, at + 40, [ink, soft], body, W - PAD * 2);
+      at += 60;
+    }
     write(ctx, p.scan, W / 2, H - 92, ink, { family: body, weight: 700, size: 34, min: 26, lines: 1, max: W - PAD * 2 });
     write(ctx, `${p.brand}  ·  ${p.site}`, W / 2, H - 46, soft, { family: body, weight: 600, size: 26, min: 20, lines: 1, max: W - PAD * 2 });
     const { x, y, scale, card } = tablePlace(at);
@@ -261,19 +297,23 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
   }
 
   // ---------- the ticket ----------
+  // under the date the forecast and where it is, whichever of them there are: the ticket grows with them
+  const notes = (p.weather ? 1 : 0) + (p.place ? 1 : 0);
+  const TALL = TICKET.h + notes * 36;
+  const card = { ...TICKET_CARD, y: TICKET_CARD.y + notes * 25 };
   ctx.fillStyle = WOOD.top;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = WOOD.edge;
   ctx.beginPath();
   ctx.arc(W / 2, -330, 900, 0, Math.PI * 2);
   ctx.fill();
-  const cut = TICKET.y + TICKET.h - 176;
+  const cut = TICKET.y + TALL - 176;
   ctx.save();
   ctx.shadowColor = "rgba(122, 74, 0, 0.3)";
   ctx.shadowBlur = 70;
   ctx.shadowOffsetY = 34;
   ctx.fillStyle = INKS.paper;
-  rounded(ctx, TICKET.x, TICKET.y, TICKET.w, TICKET.h, TICKET.r);
+  rounded(ctx, TICKET.x, TICKET.y, TICKET.w, TALL, TICKET.r);
   ctx.fill();
   ctx.restore();
   // the ticket's stub: two bites out of its sides, and the line to tear along
@@ -305,12 +345,13 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
   // the date: the number as large as the lines beside it are tall, the two together in the middle
   const lines = p.side.map((line) => ({ ...line, size: line.small ? 44 : 78 }));
   const tall = lines.reduce((sum, line) => sum + line.size * 1.2, 0);
-  const middle = (under + 24 + (p.weather ? cut - 74 : cut - 16)) / 2;
+  const [over, below] = [under + 24, notes ? cut - 22 - notes * 54 : cut - 16];
+  const middle = (over + below) / 2;
   const numSize = 300;
   ctx.font = `800 ${numSize}px ${display}`;
   const numWide = ctx.measureText(p.num).width;
   const sideWide = Math.max(...lines.map((line) => ((ctx.font = `${line.small ? 700 : 800} ${line.size}px ${line.small ? body : display}`), ctx.measureText(line.text).width)));
-  const shrink = Math.min(1, (TICKET.w - 130) / (numWide + 46 + sideWide));
+  const shrink = Math.min(1, (TICKET.w - 130) / (numWide + 46 + sideWide), (below - over) / tall);
   let left = W / 2 - ((numWide + 46 + sideWide) * shrink) / 2;
   ctx.textAlign = "left";
   ctx.fillStyle = ink;
@@ -325,7 +366,8 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
     y += line.size * shrink * 1.2;
   }
   ctx.textAlign = "center";
-  if (p.weather) write(ctx, p.weather, W / 2, cut - 52, soft, { family: body, weight: 600, size: 34, min: 24, lines: 1, max: TICKET.w - 100 });
+  if (p.place) writePlace(ctx, p.place, cut - 54, [ink, soft], body, TICKET.w - 100);
+  if (p.weather) write(ctx, p.weather, W / 2, cut - (p.place ? 108 : 52), soft, { family: body, weight: 600, size: 34, min: 24, lines: 1, max: TICKET.w - 100 });
 
   // who's coming: their heads, a few of them, and the count
   const heads = p.coming.length > 7 ? p.coming.slice(0, 6) : p.coming;
@@ -353,11 +395,11 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
   const set = fit(ctx, p.who, who);
   write(ctx, p.who, TICKET.x + TICKET.w - 60, row - ((set.lines.length - 1) * set.size * 1.25) / 2, ink, who, 1.25);
 
-  await code(ctx, p, TICKET_CARD);
+  await code(ctx, p, card);
   ctx.textAlign = "left";
-  const beside = TICKET_CARD.x + TICKET_CARD.side / 2 + 44;
+  const beside = card.x + card.side / 2 + 44;
   const style = { family: body, weight: 800, size: 44, min: 30, lines: 3, max: W - PAD - beside };
-  const end = write(ctx, p.scan, beside, TICKET_CARD.y - 56, ink, style, 1.28);
+  const end = write(ctx, p.scan, beside, card.y - 56, ink, style, 1.28);
   write(ctx, p.site, beside, end + 40, ink, { family: body, weight: 600, size: 28, min: 20, lines: 1, max: W - PAD - beside });
   write(ctx, p.brand, beside, end + 84, ink, { family: body, weight: 600, size: 28, min: 20, lines: 1, max: W - PAD - beside });
   return canvas;

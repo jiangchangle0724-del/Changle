@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
+import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
 import type { Answer, Lang, Named, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, rememberSpot, seated } from "../api";
@@ -294,6 +294,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (asked.current === false && asking && showTicket && !g.host && scrollY > 200) say("startLive", undefined, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
     asked.current = asking;
   }, [state === undefined, asking]);
+  // or has opened a table in 随便 to choose where to eat
+  const voting = eating?.at === "choosing" ? (state?.spot as { table: string }).table : "";
+  const voted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    if (voted.current === "" && voting && showTicket && !g.host && scrollY > 200) say("spotLive", undefined, { label: t("spotVote"), run: () => location.assign(tableLink(code, voting)) }, 8000);
+    voted.current = voting;
+  }, [state === undefined, voting]);
   // and so is anyone, when somebody has said what it came to (算账)
   const billed = state?.ledger;
   const said = useRef<string | null>(null);
@@ -751,7 +759,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         />
       )}
       {open?.kind === "qr" && <QrSheet link={open.link} activity={view.activity} onClose={() => setOpen(null)} />}
-      {open?.kind === "manage" && <ManageSheet state={state} say={view.say} late={late} place={whereSaid.where} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
+      {open?.kind === "manage" && <ManageSheet state={state} say={view.say} late={late} place={whereSaid.where ?? (view.where ? t("spotChoosing") : undefined)} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
       {open?.kind === "admin" && <AdminSheet code={code} onClose={() => setOpen(null)} />}
       {open?.kind === "person" && state.people.some((p) => p.id === open.id) && (
         <PersonSheet
@@ -784,7 +792,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         <SpotSheet
           now={state.spot && isNamed(state.spot) ? state.spot : null}
           onTicket={!!state.settled}
-          eat={eatFrom(view)}
+          // (back to the table there is, to choose something else)
+          eat={state.spot && !isNamed(state.spot) && view.where ? tableLink(code, state.spot.table) : eatFrom(view)}
           onSave={putSpot}
           onClear={state.spot ? () => putSpot(null) : undefined}
           onClose={() => setOpen(null)}

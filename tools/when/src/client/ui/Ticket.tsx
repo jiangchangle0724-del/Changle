@@ -237,7 +237,7 @@ export function Ticket({
         <div class="ticket-card" aria-live="polite">
           <p class="ticket-tag">{t(past ? "settledPast" : !begun ? (day === view.today ? "settledToday" : "settledTitle") : settled.part === "day" ? "settledToday" : "settledNow")}</p>
           <h1 ref={titleRef}>{state.title}</h1>
-          <p class="ticket-date">
+          <p class="ticket-date" data-long={long ? "" : undefined}>
             <span class="sr-only">{dayLabel(day, lang)}</span>
             <b class="ticket-num" aria-hidden="true">
               {Number(date)}

@@ -181,19 +181,21 @@ export function Fill({
     </>
   );
 
-  // (where it is says more to someone who is deciding than how many have answered, whose faces are beside it)
-  const place = view.where?.kind === "known" ? view.where.name : null;
+  /** where it is, which someone deciding whether they can come wants to know */
+  const place = view.where?.kind === "known" ? view.where : null;
+  const pin = <MapPin size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />;
   const meta = (
-    <p class="meta" data-place={place ? "" : undefined}>
-      {place ? (
-        <span class="meta-place">
-          <MapPin size={15} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-          <span>{place}</span>
+    <p class="meta" data-place={tight && place ? "" : undefined}>
+      {tight && place ? (
+        // (little height: it takes the place of how many have answered, whose faces are beside it)
+        <span class="ask-place">
+          {pin}
+          <span>{place.name}</span>
         </span>
       ) : (
         <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
       )}
-      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: say.soon(state.deadline, Date.now()) }) : t("deadlineMeta", { when: say.moment(state.deadline) })}</span>}
+      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: say.soon(state.deadline, Date.now()) }) : t("deadlineMeta", { when: tight && place ? say.soon(state.deadline, Date.now()) : say.moment(state.deadline) })}</span>}
     </p>
   );
   /** whose days and hours these are: in a call, where a tap reads them by another place's clock, and to someone elsewhere asked to something here */
@@ -250,7 +252,24 @@ export function Fill({
             {meta}
           </div>
         ) : (
-          (whose ?? <p>{t("askHow")}</p>)
+          // (what a finger does, the grid shows to whoever is new)
+          (whose ??
+          (place ? (
+            place.map ? (
+              <a class="ask-place" href={place.map} target="_blank" rel="noopener" aria-label={t("spotOnMap", { place: place.name })}>
+                {pin}
+                <span>{place.name}</span>
+                <ChevronRight size={16} strokeWidth={2.6} aria-hidden="true" focusable="false" />
+              </a>
+            ) : (
+              <p class="ask-place">
+                {pin}
+                <span>{place.name}</span>
+              </p>
+            )
+          ) : (
+            <p>{t("askHow")}</p>
+          )))
         )}
         {g.me && !g.proxy ? <YouAre me={g.me} tone={view.tones.get(g.me.id) ?? 0} onOpen={onMe} /> : tight && see}
       </div>

@@ -14,6 +14,7 @@ import { api } from "../net";
 import { identity, prefs } from "../prefs";
 import { keepSession, signIn, siteSession } from "../session";
 import { loadMe, toast, update, useApp } from "../store";
+import { along, ticketFor } from "../ticket";
 import { track, typedCode } from "../track";
 import { dayLabel, timeLabel, whenLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
@@ -44,7 +45,7 @@ interface Start {
   cant?: CantId;
 }
 
-/** What 约时间 sends along with its 「去随便挑餐厅」: the day, the time and what it's for (docs/briefs/when.md). */
+/** What 约时间 sends along with its 「去哪吃」: the day, the time and what it's for (docs/briefs/when.md); and which ticket (../ticket.ts). */
 function fromLink(): { at: number | null; occasion: OccasionId } {
   const q = new URLSearchParams(location.search);
   const day = q.get("date")?.match(/^(\d{4})-(\d\d)-(\d\d)$/);
@@ -57,6 +58,7 @@ function fromLink(): { at: number | null; occasion: OccasionId } {
 export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   const { me } = useApp();
   const link = useMemo(fromLink, []);
+  const mine = useMemo(() => ticketFor(link.at), []);
   /** Back from the places: what was chosen is still chosen. */
   const was = useMemo(() => {
     const d = draft.get();
@@ -103,7 +105,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     if (!res.ok || !res.data.code) return refused(res);
     keepLikes(picks);
     track("start");
-    go(`/r/${res.data.code}`);
+    go(`/r/${res.data.code}${along(mine, at)}`);
   };
 
   /**
@@ -131,13 +133,13 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
     const sit = (code: string) => {
       Object.assign(opening, { code, openOnly: !!open, cant: cant ?? "", ask });
-      go(`/r/${code}`, true);
+      go(`/r/${code}${along(mine, s.at)}`, true);
     };
-    const mine = askedTable.get();
-    const again = !!mine && (await api(`/api/rooms/${mine}/ask`, { method: "POST", body })).ok;
+    const last = askedTable.get();
+    const again = !!last && (await api(`/api/rooms/${last}/ask`, { method: "POST", body })).ok;
     const res = again ? null : await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body });
     await shown;
-    if (!res) return sit(mine!);
+    if (!res) return sit(last!);
     if (!res.ok || !res.data.code) {
       return slide("back", () => {
         setLooking(null);
@@ -227,7 +229,9 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     <main class="home">
       <TopBar title="title" tools />
       {me && <DemoBanner demo={me.demo} />}
-      <p class="tagline"><b>{t("tagline")}</b> <span>{t("tagline2")}</span></p>
+      {mine?.ticket.title
+        ? <p class="tagline"><b>{t("forTicket", { title: mine.ticket.title })}</b> <span>{t("forTicket2")}</span></p>
+        : <p class="tagline"><b>{t("tagline")}</b> <span>{t("tagline2")}</span></p>}
 
       <HomeTable
         picks={picks}

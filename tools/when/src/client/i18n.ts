@@ -428,6 +428,7 @@ const STRINGS = {
   spotWay: { zh: "怎么去", en: "Get there" },
   spotChoosing: { zh: "正在选去哪吃", en: "Choosing where to eat" },
   spotVote: { zh: "去投票", en: "Vote" },
+  spotLive: { zh: "去哪吃？来投一票", en: "Where to eat? Come and vote" },
   settledToday: { zh: "就是今天", en: "It's today" },
   settledNow: { zh: "正在聚", en: "On now" },
   // 算账: what was spent, once it has begun

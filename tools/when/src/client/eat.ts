@@ -37,6 +37,8 @@ export function useTable(spot: AtTable | null): TableSays | null {
       const now = await ask(spot);
       if (over) return;
       if (now && JSON.stringify(now) !== JSON.stringify(last)) setSays((last = now));
+      // (nothing heard yet, and there may be no signal: the way to the table is there all the same)
+      else if (!last) setSays((before) => before ?? { at: "choosing" });
       if (last?.at === "gone" || document.hidden) return;
       clearTimeout(timer);
       timer = setTimeout(() => void look(), AGAIN_MS[last?.at === "chosen" ? "chosen" : "choosing"]);

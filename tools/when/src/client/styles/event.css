@@ -78,29 +78,6 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-/* where it is, in one line with the deadline: a long name is cut short */
-.meta[data-place] {
-  flex-wrap: nowrap;
-}
-.meta[data-place] > :not(.meta-place) {
-  flex: none;
-}
-.meta-place {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--color-text);
-  font-weight: 700;
-}
-.meta-place svg {
-  flex: none;
-}
-.meta-place span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .meta [data-late] {
   color: var(--ink-warn);
   font-weight: 700;
@@ -127,6 +104,42 @@
 .ask h2 {
   font-size: var(--text-xl);
   line-height: 1.25;
+}
+/* where it is, under the question, to open on a map: one line, and a long name is cut short. The finger has more room than the eye sees */
+.ask .ask-place {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+a.ask-place {
+  width: fit-content;
+  max-width: 100%;
+  margin-block: calc((var(--tap) - 1lh) / -2);
+  padding-block: calc((var(--tap) - 1lh) / 2);
+}
+.ask-place svg {
+  flex: none;
+}
+.ask-place svg:last-child:not(:first-child) {
+  color: var(--color-text-3);
+}
+.ask-place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* little height: in one line with the deadline */
+.meta[data-place] {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.meta[data-place] > :not(.ask-place) {
+  flex: none;
 }
 .ask p {
   grid-column: 1;

@@ -166,7 +166,7 @@ test("many maybes are counted, not listed", () => {
 // ---------- once the time is set ----------
 
 test("the words to paste back into the group chat", async () => {
-  const { eatLink, eatWhen, mealTime, resultText, resultWords } = await import("../src/engine");
+  const { mealTime, resultText, resultWords } = await import("../src/engine");
   const people = [person("老王", free(`${SAT}:eve`)), person("Jenny", free(`${SAT}:eve`)), person("阿May", { [`${SAT}:eve`]: 1 })];
   const [t] = tally({ days: [SAT], grain: "half", people, minPeople: 1 }).filter((x) => x.slot === `${SAT}:eve`);
   const url = "https://changle.ca/when/abcdefgh";
@@ -176,17 +176,9 @@ test("the words to paste back into the group chat", async () => {
   assert.equal(resultText(words, "plain", "zh"), `「周末火锅」\n定了：11月21日 周六 晚上。3 个人里 2 个有空，阿May 尽量来。详情见链接。\n${url}`);
   assert.equal(resultText({ ...words, title: "Hot pot" }, "plain", "en"), `"Hot pot"\nThe time is set: Sat, Nov 21, evening. 2 of 3 free, 阿May will try. See the link for details.\n${url}`);
 
-  // on to 随便: lunch for a morning or an afternoon, dinner otherwise; everyone who can come
+  // on to 随便 (spot.test.ts has the link): lunch for a morning or an afternoon, dinner otherwise
   assert.equal(mealTime("am"), "12:00");
   assert.equal(mealTime("pm"), "12:00");
   assert.equal(mealTime("eve"), "18:30");
   assert.equal(mealTime("day"), "18:30");
-  assert.equal(eatLink({ day: SAT, part: "eve" }), "/eat/?from=when&date=2026-11-21&time=18%3A30&occasion=friends");
-  assert.match(eatLink({ day: SAT, part: "am" }), /time=12%3A00&occasion=friends$/);
-
-  // 随便 plans today and the six days after
-  assert.equal(eatWhen(SAT, "2026-11-22"), "past");
-  assert.equal(eatWhen(SAT, SAT), "open");
-  assert.equal(eatWhen(SAT, "2026-11-15"), "open", "six days ahead");
-  assert.equal(eatWhen(SAT, "2026-11-14"), "later", "seven days ahead is too far for now");
 });

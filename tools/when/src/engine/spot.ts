@@ -68,7 +68,8 @@ function nameIn(link: string): string | null {
 export function readSpot(text: string): { name: string; link: string | null; other: boolean } {
   const links = text.match(LINKS) ?? [];
   const link = links.map(mapLink).find((found) => found !== null) ?? null;
-  const rest = text.replace(LINKS, " ").replace(/^[\s,，、:：|·\-–—]+|[\s,，、:：|·\-–—]+$/g, "");
+  // (what led up to the link goes with it: "科学馆：…，周五见")
+  const rest = text.replace(LINKS, " ").replace(/\s*[:：]\s+(?=[,，、。;；])/g, "").replace(/^[\s,，、:：|·\-–—]+|[\s,，、:：|·\-–—]+$/g, "");
   return { name: cleanText(rest, SPOT_MAX) ?? (link && nameIn(link)) ?? "", link, other: !link && links.length > 0 };
 }
 

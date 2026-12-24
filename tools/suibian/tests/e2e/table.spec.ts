@@ -1379,3 +1379,69 @@ test("a line read by the AI, and by the phone when that can't answer", async ({ 
   await expect(page.locator(".say-note")).toHaveText("没听出想吃什么、在哪吃或什么时候，换个说法试试");
   await expect(page).toHaveURL(/\/eat\/$/);
 });
+
+test("a meal for a ticket in 约时间: the table goes on it, friends come in from it by the name they have there, and the result leads back", async ({ browser }) => {
+  // (约时间 is another Worker: here its server is stood in for. What a phone keeps of a ticket: tools/when/src/ticket.ts.)
+  const ticket = "abcdefgh";
+  const key = "k".repeat(43);
+  const withTicket = async (name: string, mine = "") => {
+    const page = await phone(browser, name);
+    await page.addInitScript(([code, key, name]) => {
+      localStorage.setItem("when.recent", JSON.stringify([{ code, title: "周五火锅" }]));
+      localStorage.setItem("when.name", name);
+      if (key) localStorage.setItem(`when.k.${code}`, key);
+    }, [ticket, mine, name] as const);
+    return page;
+  };
+  const host = await withTicket("小美", key);
+  const told: { key?: string; body: unknown }[] = [];
+  let heard = false;
+  await host.route(`**/when/api/e/${ticket}/host`, (route) => {
+    told.push({ key: route.request().headers()["x-when-key"], body: route.request().postDataJSON() });
+    return heard ? route.fulfill({ json: {} }) : route.abort();
+  });
+  const day = new Date(Date.now() + 41 * 3600_000 - 7 * 3600_000).toISOString().slice(0, 10);
+  await host.goto(`/eat/?from=when&date=${day}&time=18%3A30&occasion=friends&ticket=${ticket}`);
+  await expect(host.locator(".tagline")).toContainText("给「周五火锅」选餐厅。");
+  await host.locator(".start").click();
+  await expect(host).toHaveURL(new RegExp(`/eat/r/\\d{4}\\?ticket=${ticket}$`));
+  const table = new URL(host.url()).pathname.slice(-4);
+  const info = async () => (await (await host.request.get(`/eat/api/rooms/${table}`)).json()) as { born: number; phase: string; winner?: string };
+  const { born } = await info();
+  expect(born).toBeGreaterThan(Date.now() - 60_000);
+  await expect.poll(() => told.length).toBe(1);
+  expect(told[0]).toEqual({ key, body: { do: "edit", spot: { table, born } } });
+  // The ticket didn't hear it: nothing is claimed.
+  await host.locator(".diet-none").click();
+  await expect(host.locator(".ask h2")).toHaveText("叫朋友来坐");
+  await expect(host.locator(".ask p")).toHaveText("让他们扫桌上的码，或者把链接发到群里");
+  heard = true;
+  await host.reload();
+  await expect(host.locator(".ask p")).toHaveText("「周五火锅」的票上能点进来了，也可以扫桌上的码");
+  expect(told).toHaveLength(2);
+
+  // A friend taps the ticket: at the table under the name they have there, with one question left.
+  const friend = await withTicket("老王");
+  let asked = false;
+  await friend.route(`**/when/api/e/${ticket}/host`, (route) => ((asked = true), route.abort()));
+  await friend.goto(`/eat/r/${table}?from=when&ticket=${ticket}`);
+  await expect(friend.locator(".diet-none")).toBeVisible();
+  await expect(friend.locator(".name-input")).toHaveCount(0);
+  await friend.locator(".diet-none").click();
+  await expect(host.locator(".member", { hasText: "老王" })).toHaveCount(1);
+  await start(host);
+  for (const page of [host, friend]) await ready(page);
+  await host.locator(".place").first().locator(".approve").click();
+  for (const page of [host, friend]) await ready(page);
+  for (const page of [host, friend]) {
+    await expect(page.locator(".nudge")).toHaveText("「周五火锅」的票上已经写好了看票 ›", { timeout: 30_000 });
+    await expect(page.locator(".nudge")).toHaveAttribute("href", `/when/${ticket}`);
+  }
+  // What the ticket is told when it asks; and it isn't written to again (its host may have changed the place there).
+  const chose = await info();
+  expect(chose).toMatchObject({ phase: "result", born, winner: (await host.locator(".place.win h3").innerText()).replace(/\s+/g, " ") });
+  await host.reload();
+  await expect(host.locator(".nudge")).toBeVisible();
+  expect(told).toHaveLength(2);
+  expect(asked, "only its host's phone writes on a ticket").toBe(false);
+});

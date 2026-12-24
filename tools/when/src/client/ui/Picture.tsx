@@ -27,7 +27,7 @@ export function inviteLine(state: EventState, lang: Lang): string {
 }
 
 /** Where it is, once that's known. */
-const placeOf = ({ where }: View): string | undefined => (where?.kind === "known" ? where.name : undefined);
+const placeOf = ({ where }: View): Picture["place"] => (where?.kind === "known" ? { name: where.name, ...(where.google ? { credit: "Google Maps" } : {}) } : undefined);
 
 /** The invitation: what it is, which days (and by when), who is at the table already, and a code in the middle of it. */
 export function invitePicture(state: EventState, view: View, link: string, lang: Lang): Picture {
