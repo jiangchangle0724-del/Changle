@@ -149,6 +149,10 @@ function headerAt(rows: readonly string[][]): number {
   return -1;
 }
 
+/** A row that adds the others up: it says so in a cell of its own, and has no day. */
+const SUM = /^(?:sub ?total|sous total|(?:grand )?totals?|合计|总计|小计)$/;
+const isSum = (row: readonly string[]): boolean => row.some((cell) => cell.length < 16 && SUM.test(plain(cell))) && !row.some(anyDay);
+
 /**
  * The table in those rows: the rows of the commonest width. What comes before and after it (a
  * title, the day of the export, a total) is not part of it, and neither is a row of another
@@ -185,7 +189,7 @@ function tableIn(all: readonly string[][], delimiter: Delimiter, fixed?: number)
   const inside = rows.slice(first, last + 1);
   const table = inside.filter((row) => row.length === width);
   const at = headerAt(table);
-  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: at < 0 ? table : table.slice(at + 1), stray: inside.length - table.length };
+  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: (at < 0 ? table : table.slice(at + 1)).filter((row) => !isSum(row)), stray: inside.length - table.length };
 }
 
 /** Does the table have a column of days? A statement does. */
