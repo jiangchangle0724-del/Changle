@@ -3,9 +3,10 @@
 // the one before it is through, or has been lost three times (nobody is stuck for good). Nothing breaks
 // without storage: the next visit starts from the first.
 import type { Level } from "../room/computers";
+import { dayIn } from "../room/daily";
 import { CHAPTER, isLimit, LEVELS, wanted, type GoalNow, type LevelSpec } from "../room/levels";
 import { asHat, HATS, type Hat } from "./dango";
-import { t, type Key } from "./i18n";
+import { currentLang, t, type Key } from "./i18n";
 
 const KEPT = "hc.levels";
 const HAT_KEPT = "hc.hat";
@@ -96,6 +97,23 @@ export function saveHat(hat: Hat): void {
 
 /** a level's own name */
 export const levelName = (id: number): string => t(`lv${id}` as Key);
+/**
+ * A day (room/daily.ts counts them) in the parts it's said in: the month (12, Dec), the date and the weekday (周四, Thu).
+ * A day's number counts whole days from 1970's first: that many on from it, whatever the phone thinks of the time here.
+ */
+export function dayParts(day: number): { m: string; d: number; weekday: string } {
+  const date = new Date(day * 86_400_000);
+  const said = (options: Intl.DateTimeFormatOptions, lang: string) => date.toLocaleDateString(lang, { ...options, timeZone: "UTC" });
+  const zh = currentLang() === "zh";
+  return { m: zh ? String(date.getUTCMonth() + 1) : said({ month: "short" }, "en-US"), d: date.getUTCDate(), weekday: said({ weekday: "short" }, zh ? "zh-CN" : "en-US") };
+}
+/** 12 月 24 日, Dec 24 */
+export const dayDate = (day: number): string => t("dayDate", { m: dayParts(day).m, d: dayParts(day).d });
+/** What a level goes by, wherever it's named: its number and its name, or 今日一关 and its date. */
+export function levelHead(id: number): [string, string] {
+  const day = dayIn(id);
+  return day === null ? [t("levelNo", { n: id }), levelName(id)] : [t("today"), dayDate(day)];
+}
 
 /** A goal in words. */
 export function goalText(spec: LevelSpec, { k, n }: Pick<GoalNow, "k" | "n">): string {
