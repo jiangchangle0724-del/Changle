@@ -1,6 +1,6 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, counted, everyoneIn, isNamed, leftOf, offClock, onMap, onMapById, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
+import { atTime, best, counted, dishOf, everyoneIn, isNamed, leftOf, offClock, onMap, onMapById, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
 import type { Day, EventState, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
 import type { TableSays } from "../eat";
 import { UNNAMED, type Gathering } from "../gathering";
@@ -92,7 +92,7 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     named,
     mine: mine !== null,
     guestsAt,
-    activity: activityOf(state.title),
+    activity: dishOf(state),
     settledSlot,
     settledTally,
     /** who the ticket counts: free then, or trying to be */
