@@ -13,6 +13,12 @@
   min-height: 0;
   padding-top: var(--space-3);
 }
+/* they've been at the field: the page stays long enough to hold the question and the field at the top. Without it the page
+   grew and shrank with every letter (as many songs as that finds), and dropped back down under the eyes of who typed */
+.pk.is-up {
+  min-height: 100vh;
+  min-height: 100lvh;
+}
 /* the question's two halves: whole, on one line or two */
 .ga-half {
   display: inline-block;
@@ -28,6 +34,7 @@
   justify-content: center;
   gap: var(--space-2);
   margin: 0;
+  scroll-margin-top: calc(var(--safe-top) + var(--space-2));
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 800;
@@ -54,7 +61,6 @@
 }
 .pk-field {
   flex: none;
-  scroll-margin-top: calc(var(--bar-h) + var(--space-2));
 }
 .pk-field > svg {
   flex: none;
@@ -100,6 +106,10 @@
 .pk-list > li {
   min-width: 0;
   animation: pk-in 320ms var(--ease-out) calc(var(--i, 0) * 26ms) both;
+}
+/* (another list with every letter: there at once) */
+.pk-list.is-typed > li {
+  animation: none;
 }
 @keyframes pk-in {
   from {
@@ -643,6 +653,9 @@
   }
   .ga-hand strong {
     font-size: var(--text-2xl);
+  }
+  .pk.is-up {
+    min-height: 0;
   }
   /* (finding a song: what to look for on the left, and stays; what there is on the right) */
   .pk:not(.is-chosen),

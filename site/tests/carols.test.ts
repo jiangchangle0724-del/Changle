@@ -1,14 +1,14 @@
 /*
  * Christmas: the carols' programme (src/lib/carols.ts) and the days the site wears its skin (index.html).
  * Run with `npx tsx tests/carols.test.ts`
- * From December 17 to Boxing Day, B.C. time, every phone and TV works out the same carol at the same
+ * From December 17 to the 29th, B.C. time, every phone and TV works out the same carol at the same
  * moment, one after another without a gap; the page's own script puts the skin on for the same days.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { CAROLS, CAROL_POOLS, carolsOn, slotAt, type Slot } from "../src/lib/carols";
 import { WEEK, moodAt } from "../src/lib/station";
-import { seasonOf } from "../src/shared/season";
+import { skinOf } from "../src/shared/season";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -44,10 +44,10 @@ ok(
 
 // the whole of Christmas, song after song
 const from = at("2026-12-17T00:00:00-07:00");
-const to = at("2026-12-27T00:00:00-07:00");
+const to = at("2026-12-30T00:00:00-07:00");
 const slots: Slot[] = [];
 for (let t = from; t < to; t = slots[slots.length - 1].end) slots.push(slotAt(t));
-ok(slots.length > 12_000, `${slots.length} songs from the 17th to Boxing Day`);
+ok(slots.length > 16_000, `${slots.length} songs from the 17th to the 29th`);
 ok(
   slots.every((s, i) => !i || Math.abs(s.start - slots[i - 1].end) < 0.01),
   "each starts the moment the one before it ends",
@@ -85,10 +85,10 @@ function skinAt(ms: number, search = "", hostname = "changle.ca") {
   ok(on === (written.length === 1) && on === (bar.content !== "#0e0c22"), `  ${new Date(ms).toISOString()} ${search}: ${on ? "the skin, its stylesheet and its bar" : "nothing changed"}`);
   return on;
 }
-for (const iso of ["2026-12-16T23:59:59-07:00", "2026-12-17T00:00:00-07:00", "2026-12-24T20:00:00-07:00", "2026-12-26T23:59:59-07:00", "2026-12-27T00:00:00-07:00", "2027-01-01T00:00:00-07:00", "2027-07-01T12:00:00-07:00", "2027-12-20T09:00:00-07:00"])
-  ok(skinAt(at(iso)) === (seasonOf(at(iso)) === "xmas") && carolsOn(at(iso)) === (seasonOf(at(iso)) === "xmas"), `${iso}: ${carolsOn(at(iso)) ? "Christmas" : "an ordinary day"}, for the skin and for the music`);
+for (const iso of ["2026-12-16T23:59:59-07:00", "2026-12-17T00:00:00-07:00", "2026-12-24T20:00:00-07:00", "2026-12-27T00:00:00-07:00", "2026-12-29T23:59:59-07:00", "2026-12-30T00:00:00-07:00", "2027-01-01T00:00:00-07:00", "2027-07-01T12:00:00-07:00", "2027-12-20T09:00:00-07:00"])
+  ok(skinAt(at(iso)) === (skinOf(at(iso)) === "xmas") && carolsOn(at(iso)) === (skinOf(at(iso)) === "xmas"), `${iso}: ${carolsOn(at(iso)) ? "Christmas" : "an ordinary day"}, for the skin and for the music`);
 ok(skinAt(at("2026-07-01T12:00:00-07:00"), "?skin=xmas") && !skinAt(at("2026-12-24T12:00:00-07:00"), "?skin=none"), "?skin=xmas puts it on any day, ?skin=none leaves it off");
-ok(!skinAt(at("2026-12-24T12:00:00-07:00"), "?now=2026-12-28T12:00", "127.0.0.1") && skinAt(at("2026-12-24T12:00:00-07:00"), "?now=2026-12-28T12:00"), "only a test on this computer moves the date with ?now=");
+ok(!skinAt(at("2026-12-24T12:00:00-07:00"), "?now=2026-12-31T12:00", "127.0.0.1") && skinAt(at("2026-12-24T12:00:00-07:00"), "?now=2026-12-31T12:00"), "only a test on this computer moves the date with ?now=");
 
 if (failed) {
   console.log(`\n${failed} failed`);

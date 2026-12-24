@@ -248,7 +248,7 @@ export const MAKE_STRINGS = {
   czTryIt: { zh: "自己填一次试试，看看问得清不清楚。", en: "Fill it in yourself once: is it clear what you're asking?" },
   czListLine: { zh: "有人来问，会出现在这里，也会提醒你。", en: "Whoever asks shows up here, and you're told." },
   czReady: { zh: "定制设好了", en: "Your custom orders are set up" },
-  czReadyLine: { zh: "店铺审核通过以后，客人马上就能来问。", en: "People can ask as soon as your shop is approved." },
+  czReadyLine: { zh: "一开门，客人马上就能来问。", en: "People can ask as soon as the shop opens." },
   czSaved: { zh: "存好了", en: "Saved" },
   czSavedOff: { zh: "存好了，现在不接定制", en: "Saved. You're not taking any now" },
   czToList: { zh: "看定制单", en: "See the requests" },

@@ -14,6 +14,7 @@
 import { resolveArea } from "./area";
 import { USER_AGENT } from "./sources";
 import { windowOf } from "./time";
+import { TOWN } from "./towns";
 import type { Area } from "./types";
 
 /** A venue as the database has it, to be found. */
@@ -38,9 +39,6 @@ export const inRegion = (lat: number, lon: number) => lat >= REGION.south && lat
 
 /** Asked again after this long, when neither found it. */
 export const RETRY_DAYS = 30;
-
-const MUNICIPALITIES =
-  /^(vancouver|north vancouver|west vancouver|burnaby|richmond|surrey|white rock|delta|ladner|tsawwassen|langley|langley city|township of langley|fort langley|coquitlam|port coquitlam|port moody|new westminster|maple ridge|pitt meadows|abbotsford|mission|chilliwack|bowen island|lions bay|anmore|belcarra|university endowment lands|ubc)$/i;
 
 /**
  * The town named with a street or a name that names none: the venue's own, else its area's main
@@ -86,7 +84,7 @@ export function streetOf(address: string | null): { street: string; city: string
     street = i >= 0 ? parts[i].match(STREET_IN)![0] : null;
   }
   if (!street) return null;
-  const city = parts.slice(i + 1).find((p) => MUNICIPALITIES.test(p)) ?? null;
+  const city = parts.slice(i + 1).find((p) => TOWN.test(p)) ?? null;
   return { street: street.replace(/\s+/g, " "), city };
 }
 
@@ -94,7 +92,7 @@ export function streetOf(address: string | null): { street: string; city: string
 /** The town to name: the address's, the venue's own, else its area's (when that's one town and known for sure). */
 function townOf(v: VenueRow): string | null {
   const s = streetOf(v.address);
-  return s?.city ?? (v.city && MUNICIPALITIES.test(v.city.trim()) ? v.city.trim() : null) ?? (v.area && !v.area_check ? AREA_CITY[v.area] : null);
+  return s?.city ?? (v.city && TOWN.test(v.city.trim()) ? v.city.trim() : null) ?? (v.area && !v.area_check ? AREA_CITY[v.area] : null);
 }
 
 export function bcQueries(v: VenueRow): string[] {
@@ -107,7 +105,7 @@ export function bcQueries(v: VenueRow): string[] {
 /** A room in a building ("Room 1700", "Studio T"): not a place to look for by itself. */
 const ROOM = /^(room|rm|suite|unit|floor|level|studio|hall [a-z0-9]{1,3}|[a-z]{2,4} \d{3,4})\b/i;
 const isPlaceName = (name: string) =>
-  /\p{L}{2}/u.test(name) && !NOT_A_PLACE.test(name) && !MUNICIPALITIES.test(name) && !ROOM.test(name) && !/^(north shore|tri-cities|fraser valley|metro vancouver|greater vancouver|lower mainland)$/i.test(name);
+  /\p{L}{2}/u.test(name) && !NOT_A_PLACE.test(name) && !TOWN.test(name) && !ROOM.test(name) && !/^(north shore|tri-cities|fraser valley|metro vancouver|greater vancouver|lower mainland)$/i.test(name);
 
 /**
  * What Nominatim is asked, best first: the place's name with its town, the name alone (the town
@@ -121,7 +119,7 @@ export function osmQueries(v: VenueRow): string[] {
   const withTown = (n: string) => (town && !n.toLowerCase().includes(town.toLowerCase()) ? `${n}, ${town}, BC` : `${n}, BC`);
   // the address's own words for a place: without rooms, towns, the province, the country or a postal code
   const also = partsOf((v.address ?? "").replace(/\s+/g, " "))
-    .filter((p) => !ROOM.test(p) && !MUNICIPALITIES.test(p) && !/^(BC|B\.C\.|British Columbia|Canada|[A-Z]\d[A-Z] ?\d[A-Z]\d|BC [A-Z]\d[A-Z] ?\d[A-Z]\d)$/i.test(p))
+    .filter((p) => !ROOM.test(p) && !TOWN.test(p) && !/^(BC|B\.C\.|British Columbia|Canada|[A-Z]\d[A-Z] ?\d[A-Z]\d|BC [A-Z]\d[A-Z] ?\d[A-Z]\d)$/i.test(p))
     .join(", ");
   const qs: string[] = [];
   if (isPlaceName(name)) qs.push(withTown(name), `${name}, BC`);

@@ -104,7 +104,7 @@ export function Backdrop({ scene, kind, pk, classic, famous, group, live, childr
   const near = useRef<HTMLCanvasElement>(null);
   const lit = live && look ? look : null;
   return (
-    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""} ${lit ? "has-look" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"} data-lit={lit?.light}>
+    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""} ${lit ? "has-look" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"} data-lit={lit?.light} data-set={lit ? names[0] : undefined}>
       {src && (
         <div className="dm-shake">
           <div className="dm-cam" data-step={lit ? lit.step : undefined}>

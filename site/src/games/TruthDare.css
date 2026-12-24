@@ -363,32 +363,86 @@
   height: 100%;
   pointer-events: none;
 }
-/* the game's light round its lip, as the glass one has it; and its lacquer and gold till their picture has come (without them the inlay lay on nothing) */
+/* the room's two neons and its lamp, as the glass one has them (truthGlass.ts GLASS_ROOMS), so that nobody sees one table take over from the other */
+.td-table {
+  --neon: var(--gel-pink);
+  --neon-2: var(--gel-periwinkle);
+}
+.td-table[data-heat="2"] {
+  --neon: var(--gel-coral);
+  --neon-2: var(--gel-amber);
+}
+.td-table[data-heat="3"] {
+  --neon: var(--stop);
+  --neon-2: var(--gel-tangerine);
+}
+.td-laid {
+  isolation: isolate;
+}
+/* the light outside its lip (which is 76.9% of the way out) */
+.td-laid-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 50deg, var(--neon-2) 0 45deg, var(--neon) 135deg 225deg, var(--neon-2) 315deg);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 72%, var(--night) 76%, color-mix(in srgb, var(--night) 42%, transparent) 80%, color-mix(in srgb, var(--night) 14%, transparent) 88%, transparent);
+  mask-image: radial-gradient(circle closest-side, transparent 72%, var(--night) 76%, color-mix(in srgb, var(--night) 42%, transparent) 80%, color-mix(in srgb, var(--night) 14%, transparent) 88%, transparent);
+}
+/* its lacquer and gold till their picture has come (without them the inlay lay on nothing) */
 .td-laid::before {
   content: "";
   position: absolute;
   inset: 11.6%;
   border-radius: 50%;
   background: radial-gradient(circle closest-side, color-mix(in oklab, var(--gel-violet) 26%, var(--night)) 95%, color-mix(in oklab, var(--gel-honey) 60%, var(--night)) 97% 100%);
-  box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel) 60%, transparent);
 }
-.td-table[data-heat="2"] .td-laid::before {
-  box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel-coral) 70%, transparent);
-}
-.td-table[data-heat="3"] .td-laid::before {
-  box-shadow: 0 0 var(--space-8) color-mix(in oklab, var(--stop) 80%, transparent);
+/* the lamp over it */
+.td-laid::after {
+  content: "";
+  position: absolute;
+  inset: 14.2%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 44%, color-mix(in srgb, var(--neon) 37%, transparent), color-mix(in srgb, var(--neon) 20%, transparent) 60%);
+  mix-blend-mode: screen;
 }
 .td-drawn {
   display: grid;
   place-items: center;
   will-change: transform;
 }
+/* where the picture lies in the glass's box, and the label on it: scripts/art/truth_bottle.py has the same numbers in table radii */
 .td-drawn-bottle {
-  position: relative;
+  position: absolute;
+  left: 38.077%;
+  top: 15.923%;
+  width: 23.846%;
+  height: 65.846%;
 }
-.td-drawn-bottle > img:first-child {
+.td-drawn-bottle > img {
   display: block;
   width: 100%;
+  height: 100%;
+}
+.td-drawn-label {
+  position: absolute;
+  left: 22.6%;
+  top: 56.8%;
+  width: 54.8%;
+  height: 25.5%;
+  overflow: hidden;
+  border-radius: 3.5% / 2.7%;
+  mix-blend-mode: multiply;
+}
+.td-drawn-label img {
+  position: absolute;
+  left: -2.25%;
+  top: -6.24%;
+  width: 104.5%;
+  height: 112.5%;
+}
+/* it has landed on someone: the cork is on its way to their head */
+.td-table[data-picked] .td-drawn-bottle {
+  clip-path: inset(5.8% 0 0);
 }
 
 /* everyone round it, on the neon itself */

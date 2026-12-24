@@ -77,7 +77,8 @@ export function weeklyPicks(pub: Published, now: number, lang: Lang): { days: st
     if (gone(e) || e.status === "cancelled" || e.status === "postponed") return false;
     const start = dayOf(e.start);
     const end = dayOf(e.end ?? e.start);
-    if (start < first) return end >= first;
+    // (Thursday night's party, over at four on Friday, isn't on this weekend)
+    if (start < first) return end > first || (end === first && !(e.end!.length > 10 && e.end!.slice(11, 16) <= "05:00"));
     return wk.days.includes(start) && (start !== wk.friday || fridayEvening(e));
   });
   const shared = sharedPictures(pub.events);
