@@ -1,6 +1,6 @@
 // 定制 (T83): what only its own pages ask for (ui/Custom.tsx, and the shop's ui/CustomDesk.tsx and ui/CustomSetup.tsx), so
 // that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
-import { TAIL_HEADER, type CustomPage, type CustomSetup, type CustomsPage, type Made, type ShopCustomPage } from "../api";
+import { TAIL_HEADER, type CustomPage, type CustomSetup, type CustomsPage, type Door, type Made, type ShopCustomPage } from "../api";
 import { BASE } from "../base";
 import type { CustomMove, CustomPlan } from "../engine/custom";
 import { ask, CUSTOMS_KEPT, merchant, myCustoms, readJson, sendCopies, session, write, type HeldCustom } from "./api";
@@ -50,7 +50,7 @@ export function keepCustomDraft(slug: string, draft: Omit<CustomInput, "photos">
 
 /** The shop's side: what it makes to order, what it's been asked for, and one of those with what's written on it. */
 export const getCustomSetup = (slug: string): Promise<CustomSetup> => merchant(`/my/shops/${slug}/custom`);
-export const saveCustomSetup = (slug: string, plan: CustomPlan): Promise<CustomSetup> => ask(`/my/shops/${slug}/custom`, { method: "POST", body: plan, signedIn: true });
+export const saveCustomSetup = (slug: string, plan: CustomPlan & Door): Promise<CustomSetup> => ask(`/my/shops/${slug}/custom`, { method: "POST", body: plan, signedIn: true });
 export const getCustoms = (slug: string): Promise<CustomsPage> => merchant(`/my/shops/${slug}/customs`);
 export const getShopCustom = (code: string): Promise<ShopCustomPage> => merchant(`/my/customs/${code}`);
 export const moveShopCustom = (code: string, move: CustomMove): Promise<ShopCustomPage> => ask(`/my/customs/${code}`, { method: "POST", body: move, signedIn: true });

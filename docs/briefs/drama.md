@@ -36,6 +36,9 @@
 | #2161 老剧本改短 | 最早那批和八个人群的 47 个剧本，台词整出重写：短一截，包袱也更密。全书一句台词的中位数从中文 27 个字、英文 83 个字母，减到 24 和 74；最长的十分之一从 36 和 103 减到 30 和 94。英文里的 Mum 统一成 Mom。舞台左上角「找出谁」那颗按钮只占一行，英文不再盖住人脸 |
 | #2173 身份牌两面 | 单机传手机时，身份牌一张纸写得太长：在 Steve 的手机上中文有近一半的牌、英文每一张都有字压在按钮底下，压着的正好是「台上要做的两件事」。现在翻开是大字的「你是谁、你的秘密」，再翻过来是「怎么演」，每面一眼看完；人人的牌一样翻两次，不会露出谁是坏人。自己手机上的牌自动挑字号，也不用滑了。前台不再穿成服务员；倒计时的数字不再碰到圈 |
 | #2184 头一分钟 | iPhone 模拟器的片子拍到两件检查脚本看不见的事。一，每个刚进来的人，「开演」上面都压着一张「横过来玩，画面更大」的卡，要先点掉；这个游戏竖着最好，不再出那张卡。二，网慢的时候整个第一幕都是「台词还在路上」：以前每部手机和电视都要等整本台词加剧本库（压缩后 600 KB），现在发到哪一出就只拿哪一出的一页，3 KB，慢网也赶在第一句前面到；单机在第一幕演着的时候再把整本拿下来，没信号也能接着玩。游戏卡一打开就先悄悄下载这个游戏，看完三张图点「马上开始」就到海报（以前慢网要等 8 秒） |
+| #2226 与「听着我读」 | 12-22 Steve：「这一页不需要一个一个点下一句，并且我还得左右滑动才能看全屏……可不可以开启录音选项，可以识别我读到哪里了，读到哪就 highlight 到哪」。#2226 先让句子换行。然后朗读这一页整个重写（`Reader.tsx`）：读的人不用点了。手机自己的语音识别听着他读（`ear.ts`），`follow.ts` 把听到的字和稿子对齐，念过的字变红，正念的这句一直停在上三分之一；大屏和别的手机跟着换句。没有语音识别的（微信）只听有没有声音，不给麦克风就按速度自己走，三档；点哪个字就从哪个字接着读；念完最后一个字两秒自己去打星。朗读的卡上有开关，默认开。听的时候这台手机不放配乐也不出旁白（iPhone 上一出声就听不见了，WebKit 321436）。引擎里 `cue` 多认一个 `to`，朗读一幕最长 5 分钟。检查：`tests/drama-follow.test.ts`（141 篇、两种语言，故意听错一成）、`scripts/drama_read_check.py`（假的语音识别）。**没有在真 iPhone 上试过** |
+| 旁白换了声音 | 12-22 Steve：「你的配音没有最佳称号的配音好，用最佳称号的其他配音选项」，听了几个以后选「中 5 英 3」：中文 `Humorous_Elder`（爱讲故事的老爷爷），英文 `Jovialman`（乐呵呵的主持人），都是 MiniMax 的。全部 607 句中文、392 句英文重录，花了约 US$9.5；名场面的四步引导词也录了。**余额用完了**：43 段名场面的英文还是旧声音（`OLD_VOICE`，约 US$1.9，Steve 充值以后跑「drama voices」补上，再把那张单子清空）；中文报童的「号外」新声音念糊了，也留着旧的。每个反转在台上停多久现在照着录音来（`dramaTwistTimes.ts`），颁奖每个奖多停一点，念完才开 |
+| 名场面大改 | 12-22 Steve：引导词「会自动播放，但在开始前，和开始后都可以选择关闭」；「能不能也找到 youtube 的链接可以给所有人看……联机模式有连接电视的话 youtube 或 bilibili 的视频就只在电视显示，但是手机这边可以控制关闭增大音量或者暂停」；「电视的背景也是要和剧情的每一幕进行匹配」。三件事：一，48 段各有一张自己的布景（豆包画的，`classic-<id>.webp`）。二，每一步到了就念（`useStepsAloud`），今晚怎么演、剧情页、身份牌、台上的卡都能关，能再念一遍。三，看原片（`film.tsx`、`FilmPlayer.tsx`、`dramaClips.ts`）：48 段都找好了，43 段 YouTube，5 段 B 站，各有一段备用；有电视就只在电视上放，每个人的手机都是遥控器（暂停、音量、关掉），没电视就在自己手机上放；幕布等它放完；演完还能再看看原版。B 站的播放器不听外面的话：调不了音量，暂停是先收起来、再从那一秒接着放。检查：`scripts/drama_famous_check.py`（假的 YouTube）。**没在真电视上试过** |
 
 ### 一晚上怎么走
 
@@ -76,7 +79,7 @@
 - 全桌打平不颁奖（最佳演员除外）；三个人以上打平也不颁，两个人可以并列。
 - 报纸只笑演技，不笑长相、年纪、口音；笑话轮完一遍之前不重样（规则给每张报纸编号，`result.paper`）；罚酒的章等标题念完再盖（`STAMP_AFTER`）。
 - 旁白不念任何人的名字（录好的念不了）：念到「获奖的是」就停，鼓一响、灯一照，全屋的人自己喊。
-- **改了剧本的开场白或者反转，要重录那一句**，不然 `drama-stage.test.ts` 不过：`scripts/drama_voice.py`（免费，在电脑上跑，声音是开源的 Kokoro；怎么装写在文件开头）。没录的那句会退回浏览器的声音，不会没声。
+- **改了剧本的开场白、反转或者名场面的四步，要重录那一句**（不重录，那一句退回浏览器自带的声音，不会没声）：GitHub 上跑「drama voices」（花 Steve 的 MiniMax 余额，一出一两分钱，先问他），下载录音，再跑 `scripts/drama_voice.py <录音的文件夹>` 做成游戏用的文件。
 - 战报上只画木偶的脸，不放任何人的照片：战报是要发出去的。
 - 名场面的角色穿一般的戏服，不画认得出的影视人物。
 - 给 iPhone 写动画：同一个东西上不能同时有 `filter` 和 `transform` 两个动画（会崩）；藏秘密不能只靠 `backface-visibility`（会反着露出来），
@@ -86,7 +89,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--6` 只跑带大屏的那段）；名场面 `drama_famous_check.py`（可加 en）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，

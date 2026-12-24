@@ -1,0 +1,180 @@
+import { useEffect, useRef } from "react";
+import { loadYt, tapFirst, type YtPlayer } from "../dj/tube";
+
+/**
+ * 看原片: one clip in its own site's player (never downloaded). A chunk of its own (film.tsx): nobody else needs
+ * YouTube's API.
+ *
+ * YouTube's player does as it's told: paused, louder, over. Bilibili's takes no orders from another page, so pausing
+ * one takes it away, and it comes back where it was; how loud it is stays between it and the television.
+ */
+export type FilmSay = "on" | "tap" | "over" | "bad";
+type Props = {
+  id: string;
+  /** how long it runs, seconds (Bilibili's player never says when it's over) */
+  secs?: number;
+  /** how far in it is now, seconds */
+  at: () => number;
+  paused?: boolean;
+  /** of 100 */
+  vol?: number;
+  /** on the big screen: no buttons on it, the phones have them */
+  bare?: boolean;
+  say: (what: FilmSay) => void;
+};
+
+/** Removed or private, or not allowed outside YouTube: it'll never play here. */
+const FOR_GOOD = new Set([2, 100, 101, 150, 153]);
+const ENDED = 0;
+const PLAYING = 1;
+/** Not a picture in this long: something's in its way. */
+const STUCK_MS = 14_000;
+
+const isBili = (id: string) => /^BV\w{10}$/.test(id);
+
+export default function FilmPlayer(p: Props) {
+  return isBili(p.id) ? <Bili key={p.id} {...p} /> : <Tube key={p.id} {...p} />;
+}
+
+function Tube({ id, at, paused = false, vol = 100, bare = false, say }: Props) {
+  const slot = useRef<HTMLDivElement>(null);
+  const player = useRef<YtPlayer | null>(null);
+  const live = useRef({ say, paused, vol });
+  live.current = { say, paused, vol };
+  useEffect(() => {
+    const el = document.createElement("div");
+    slot.current?.append(el);
+    let gone = false;
+    let seen = false;
+    let muted = false;
+    let again = false;
+    const timers: number[] = [];
+    const tell = (x: FilmSay) => !gone && live.current.say(x);
+    // the browser wants a tap before it plays with sound: the picture goes on without, till somebody touches this page
+    const blocked = () => {
+      const p = player.current;
+      if (gone || muted || !p) return;
+      tell("tap");
+      if (!bare) return;
+      muted = true;
+      p.mute();
+      p.playVideo();
+    };
+    const touched = () => {
+      const p = player.current;
+      if (!p || (seen && !muted)) return;
+      muted = false;
+      p.unMute();
+      p.setVolume(live.current.vol);
+      if (!live.current.paused) p.playVideo();
+      if (seen) tell("on");
+    };
+    window.addEventListener("pointerdown", touched);
+    window.addEventListener("keydown", touched);
+    loadYt().then(
+      (YT) => {
+        if (gone) return;
+        const from = Math.floor(at());
+        player.current = new YT.Player(el, {
+          host: "https://www.youtube-nocookie.com",
+          videoId: id,
+          width: "100%",
+          height: "100%",
+          playerVars: { autoplay: live.current.paused ? 0 : 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, ...(bare ? { controls: 0, disablekb: 1, fs: 0 } : {}), ...(from > 2 ? { start: from } : {}) },
+          events: {
+            onReady: ({ target }) => {
+              if (gone) return;
+              player.current = target;
+              target.setVolume(live.current.vol);
+              if (!live.current.paused) target.playVideo();
+              // (Safari, and every browser on an iPhone: the first one starts from a tap on the video itself)
+              if (!bare && tapFirst()) return;
+              timers.push(window.setTimeout(() => !seen && !live.current.paused && blocked(), 5000));
+            },
+            onStateChange: ({ data }) => {
+              if (data === PLAYING) {
+                seen = true;
+                if (!muted) tell("on");
+              } else if (data === ENDED) tell("over");
+            },
+            onError: ({ data }) => {
+              if (FOR_GOOD.has(data) || again) return tell("bad");
+              // (a hiccup in the player: once more)
+              again = true;
+              timers.push(window.setTimeout(() => !gone && player.current?.loadVideoById(id), 1500));
+            },
+            onAutoplayBlocked: blocked,
+          },
+        });
+        if (bare || !tapFirst()) timers.push(window.setTimeout(() => !seen && !muted && !live.current.paused && tell("bad"), STUCK_MS));
+      },
+      () => tell("bad"),
+    );
+    return () => {
+      gone = true;
+      timers.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+      try {
+        player.current?.destroy();
+      } catch {
+        /* already gone */
+      }
+      player.current = null;
+      el.remove();
+    };
+    // one player a clip
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // (calls to a player that isn't there yet are lost: it reads both as it comes up)
+  useEffect(() => {
+    const p = player.current;
+    try {
+      if (paused) p?.pauseVideo?.();
+      else p?.playVideo?.();
+    } catch {
+      /* not up yet */
+    }
+  }, [paused]);
+  useEffect(() => {
+    try {
+      player.current?.setVolume?.(vol);
+    } catch {
+      /* not up yet */
+    }
+  }, [vol]);
+  return <div className="dm-film-slot" ref={slot} />;
+}
+
+function Bili({ id, secs, at, paused = false, say }: Props) {
+  const live = useRef(say);
+  live.current = say;
+  const from = Math.max(0, Math.floor(at()));
+  // (where it comes back to is fixed as it comes back: a new address would start it again)
+  const start = useRef(from);
+  const was = useRef(paused);
+  if (was.current !== paused) {
+    was.current = paused;
+    start.current = from;
+  }
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setTimeout(() => live.current("on"), 1500);
+    const over = secs ? window.setTimeout(() => live.current("over"), Math.max(4, secs - start.current + 5) * 1000) : 0;
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(over);
+    };
+  }, [paused, secs]);
+  if (paused) return <div className="dm-film-slot" />;
+  return (
+    <div className="dm-film-slot">
+      <iframe
+        src={`https://player.bilibili.com/player.html?isOutside=true&bvid=${id}&p=1&autoplay=1&danmaku=0&high_quality=1&t=${start.current}`}
+        title="Bilibili"
+        allow="autoplay; fullscreen; encrypted-media"
+        allowFullScreen
+      />
+    </div>
+  );
+}

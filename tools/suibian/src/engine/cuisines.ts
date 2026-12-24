@@ -15,13 +15,15 @@ export const CUISINE_GROUPS: Record<CuisineGroup, Text> = {
 };
 
 /**
- * How to look for a cuisine when someone at the table wants it: Google's place types where Google
- * has them (a Nearby Search), otherwise words (a Text Search; Google has no type for Sichuan,
- * Shanghainese or Hong Kong-style cafés). Types are all from Google's Table A.
+ * How to look for a cuisine when someone at the table wants it. Types are all from Google's Table A.
  */
 export interface CuisineSearch {
+  /** Google's place types for it, where Google has them (it has none for Sichuan, Shanghainese or Hong Kong-style cafés). */
   types?: string[];
-  text?: string;
+  /** Where it has none: the type its places carry. Only their names, or Google's words, tell which they are. */
+  near?: string[];
+  /** The words for it: a Text Search can be held to a city's own edges and turned page by page, which a search by types can't. */
+  text: string;
   /**
    * Words for a second search, when the table wants only one or two things (Steve, 2026-12-21: what was
    * asked for is what should fill the list): in the other language, where half the places are known by it.
@@ -30,40 +32,40 @@ export interface CuisineSearch {
 }
 
 export const CUISINES: Record<CuisineId, Text & { emoji: string; group?: CuisineGroup; search?: CuisineSearch }> = {
-  cantonese: { zh: "粤菜 · 点心", en: "Cantonese · dim sum", emoji: "🥟", group: "chinese", search: { types: ["cantonese_restaurant", "dim_sum_restaurant"], more: "粤菜 点心" } },
-  hk_cafe: { zh: "港式茶餐厅", en: "HK café", emoji: "🧋", group: "chinese", search: { text: "Hong Kong style cafe", more: "茶餐厅" } },
-  sichuan: { zh: "川菜 · 湘菜", en: "Sichuan · Hunan", emoji: "🌶️", group: "chinese", search: { text: "Sichuan restaurant", more: "川菜" } },
-  hotpot: { zh: "火锅", en: "Hot pot", emoji: "🍲", group: "chinese", search: { types: ["hot_pot_restaurant"], more: "火锅" } },
-  taiwanese: { zh: "台湾菜", en: "Taiwanese", emoji: "🍚", group: "chinese", search: { types: ["taiwanese_restaurant"], more: "台湾菜" } },
-  shanghai: { zh: "上海 · 江浙菜", en: "Shanghai · Jiangzhe", emoji: "🦀", group: "chinese", search: { text: "Shanghainese restaurant", more: "上海菜 小笼包" } },
-  northern: { zh: "东北 · 西北菜", en: "Northern Chinese", emoji: "🫓", group: "chinese", search: { text: "Northern Chinese restaurant Lanzhou Xi'an Dongbei", more: "东北菜 西北菜" } },
-  noodles: { zh: "面馆 · 饺子", en: "Noodles · dumplings", emoji: "🍜", group: "chinese", search: { types: ["chinese_noodle_restaurant", "dumpling_restaurant"], more: "面馆 饺子" } },
-  chinese_bbq: { zh: "中式烧烤 · 串串", en: "Chinese BBQ skewers", emoji: "🍢", group: "chinese", search: { text: "Chinese BBQ skewers", more: "烧烤 串串" } },
-  chinese: { zh: "其他中餐", en: "Other Chinese", emoji: "🥡", group: "chinese", search: { types: ["chinese_restaurant"], more: "中餐馆" } },
-  japanese: { zh: "日料 · 寿司", en: "Japanese · sushi", emoji: "🍣", group: "asian", search: { types: ["japanese_restaurant", "sushi_restaurant"], more: "sushi" } },
-  ramen: { zh: "拉面", en: "Ramen", emoji: "🍥", group: "asian", search: { types: ["ramen_restaurant"], more: "ramen" } },
-  izakaya: { zh: "居酒屋 · 日式烤肉", en: "Izakaya · yakiniku", emoji: "🏮", group: "asian", search: { types: ["japanese_izakaya_restaurant", "yakiniku_restaurant", "yakitori_restaurant"], more: "izakaya yakiniku" } },
-  korean: { zh: "韩国菜", en: "Korean", emoji: "🥘", group: "asian", search: { types: ["korean_restaurant"], more: "Korean food" } },
-  kbbq: { zh: "韩国烤肉", en: "Korean BBQ", emoji: "🔥", group: "asian", search: { types: ["korean_barbecue_restaurant"], more: "Korean BBQ" } },
-  vietnamese: { zh: "越南菜", en: "Vietnamese", emoji: "🍲", group: "asian", search: { types: ["vietnamese_restaurant"], more: "pho" } },
-  thai: { zh: "泰国菜", en: "Thai", emoji: "🍤", group: "asian", search: { types: ["thai_restaurant"], more: "Thai food" } },
-  filipino: { zh: "菲律宾菜", en: "Filipino", emoji: "🍖", group: "asian", search: { types: ["filipino_restaurant"], more: "Filipino food" } },
-  sea: { zh: "马来 · 新加坡 · 印尼", en: "Malaysian · Singaporean · Indonesian", emoji: "🥥", group: "asian", search: { types: ["malaysian_restaurant", "indonesian_restaurant"], more: "Malaysian Singaporean Indonesian food" } },
-  indian: { zh: "印度 · 巴基斯坦", en: "Indian · Pakistani", emoji: "🍛", group: "asian", search: { types: ["indian_restaurant", "north_indian_restaurant", "south_indian_restaurant", "pakistani_restaurant"], more: "Indian Pakistani food" } },
-  italian: { zh: "意大利 · 披萨", en: "Italian · pizza", emoji: "🍝", group: "west", search: { types: ["italian_restaurant", "pizza_restaurant"], more: "Italian food pizza" } },
-  mexican: { zh: "墨西哥 · 拉美", en: "Mexican · Latin", emoji: "🌮", group: "west", search: { types: ["mexican_restaurant", "latin_american_restaurant", "taco_restaurant"], more: "tacos Latin American food" } },
-  western: { zh: "美式 · 汉堡", en: "American · burgers", emoji: "🍔", group: "west", search: { types: ["american_restaurant", "hamburger_restaurant", "bar_and_grill"], more: "burgers" } },
-  steak: { zh: "牛排 · 烧烤", en: "Steak · barbecue", emoji: "🥩", group: "west", search: { types: ["steak_house", "barbecue_restaurant"], more: "steakhouse smokehouse" } },
-  french: { zh: "法国 · 西班牙", en: "French · Spanish", emoji: "🥖", group: "west", search: { types: ["french_restaurant", "spanish_restaurant", "tapas_restaurant", "bistro"], more: "French bistro tapas" } },
-  mediterranean: { zh: "希腊 · 地中海", en: "Greek · Mediterranean", emoji: "🫒", group: "west", search: { types: ["mediterranean_restaurant", "greek_restaurant"], more: "Greek food" } },
-  middle_eastern: { zh: "中东 · 波斯 · 土耳其", en: "Middle Eastern · Persian · Turkish", emoji: "🥙", group: "west", search: { types: ["middle_eastern_restaurant", "lebanese_restaurant", "turkish_restaurant", "persian_restaurant"], more: "shawarma Persian food" } },
-  seafood: { zh: "海鲜", en: "Seafood", emoji: "🦞", group: "west", search: { types: ["seafood_restaurant"], more: "seafood oysters" } },
-  vegetarian: { zh: "素食", en: "Vegetarian", emoji: "🥗", group: "west", search: { types: ["vegetarian_restaurant", "vegan_restaurant"], more: "vegetarian vegan food" } },
-  brunch: { zh: "早午餐", en: "Brunch", emoji: "🥞", group: "west", search: { types: ["brunch_restaurant", "breakfast_restaurant"], more: "brunch" } },
-  cafe: { zh: "咖啡 · 甜品", en: "Café · desserts", emoji: "☕", group: "west", search: { types: ["cafe", "coffee_shop", "dessert_restaurant"], more: "cafe dessert" } },
+  cantonese: { zh: "粤菜 · 点心", en: "Cantonese · dim sum", emoji: "🥟", group: "chinese", search: { types: ["cantonese_restaurant", "dim_sum_restaurant"], text: "Cantonese dim sum restaurant", more: "粤菜 点心" } },
+  hk_cafe: { zh: "港式茶餐厅", en: "HK café", emoji: "🧋", group: "chinese", search: { near: ["chinese_restaurant"], text: "Hong Kong style cafe", more: "茶餐厅" } },
+  sichuan: { zh: "川菜 · 湘菜", en: "Sichuan · Hunan", emoji: "🌶️", group: "chinese", search: { near: ["chinese_restaurant"], text: "Sichuan restaurant", more: "川菜" } },
+  hotpot: { zh: "火锅", en: "Hot pot", emoji: "🍲", group: "chinese", search: { types: ["hot_pot_restaurant"], text: "hot pot", more: "火锅" } },
+  taiwanese: { zh: "台湾菜", en: "Taiwanese", emoji: "🍚", group: "chinese", search: { types: ["taiwanese_restaurant"], text: "Taiwanese restaurant", more: "台湾菜" } },
+  shanghai: { zh: "上海 · 江浙菜", en: "Shanghai · Jiangzhe", emoji: "🦀", group: "chinese", search: { near: ["chinese_restaurant"], text: "Shanghainese restaurant", more: "上海菜 小笼包" } },
+  northern: { zh: "东北 · 西北菜", en: "Northern Chinese", emoji: "🫓", group: "chinese", search: { near: ["chinese_restaurant"], text: "Northern Chinese restaurant Lanzhou Xi'an Dongbei", more: "东北菜 西北菜" } },
+  noodles: { zh: "面馆 · 饺子", en: "Noodles · dumplings", emoji: "🍜", group: "chinese", search: { types: ["chinese_noodle_restaurant", "dumpling_restaurant"], text: "Chinese noodles and dumplings", more: "面馆 饺子" } },
+  chinese_bbq: { zh: "中式烧烤 · 串串", en: "Chinese BBQ skewers", emoji: "🍢", group: "chinese", search: { near: ["chinese_restaurant"], text: "Chinese BBQ skewers", more: "烧烤 串串" } },
+  chinese: { zh: "其他中餐", en: "Other Chinese", emoji: "🥡", group: "chinese", search: { types: ["chinese_restaurant"], text: "Chinese restaurant", more: "中餐馆" } },
+  japanese: { zh: "日料 · 寿司", en: "Japanese · sushi", emoji: "🍣", group: "asian", search: { types: ["japanese_restaurant", "sushi_restaurant"], text: "Japanese restaurant", more: "sushi" } },
+  ramen: { zh: "拉面", en: "Ramen", emoji: "🍥", group: "asian", search: { types: ["ramen_restaurant"], text: "ramen", more: "ラーメン 拉面" } },
+  izakaya: { zh: "居酒屋 · 日式烤肉", en: "Izakaya · yakiniku", emoji: "🏮", group: "asian", search: { types: ["japanese_izakaya_restaurant", "yakiniku_restaurant", "yakitori_restaurant"], text: "izakaya", more: "yakiniku Japanese BBQ" } },
+  korean: { zh: "韩国菜", en: "Korean", emoji: "🥘", group: "asian", search: { types: ["korean_restaurant"], text: "Korean restaurant", more: "한식 韩国料理" } },
+  kbbq: { zh: "韩国烤肉", en: "Korean BBQ", emoji: "🔥", group: "asian", search: { types: ["korean_barbecue_restaurant"], text: "Korean BBQ", more: "韩国烤肉" } },
+  vietnamese: { zh: "越南菜", en: "Vietnamese", emoji: "🍲", group: "asian", search: { types: ["vietnamese_restaurant"], text: "Vietnamese restaurant", more: "pho" } },
+  thai: { zh: "泰国菜", en: "Thai", emoji: "🍤", group: "asian", search: { types: ["thai_restaurant"], text: "Thai restaurant", more: "Thai food" } },
+  filipino: { zh: "菲律宾菜", en: "Filipino", emoji: "🍖", group: "asian", search: { types: ["filipino_restaurant"], text: "Filipino restaurant", more: "Filipino food" } },
+  sea: { zh: "马来 · 新加坡 · 印尼", en: "Malaysian · Singaporean · Indonesian", emoji: "🥥", group: "asian", search: { types: ["malaysian_restaurant", "indonesian_restaurant"], text: "Malaysian Singaporean Indonesian restaurant", more: "laksa nasi lemak" } },
+  indian: { zh: "印度 · 巴基斯坦", en: "Indian · Pakistani", emoji: "🍛", group: "asian", search: { types: ["indian_restaurant", "north_indian_restaurant", "south_indian_restaurant", "pakistani_restaurant"], text: "Indian restaurant", more: "Pakistani food curry" } },
+  italian: { zh: "意大利 · 披萨", en: "Italian · pizza", emoji: "🍝", group: "west", search: { types: ["italian_restaurant", "pizza_restaurant"], text: "Italian restaurant", more: "pizza" } },
+  mexican: { zh: "墨西哥 · 拉美", en: "Mexican · Latin", emoji: "🌮", group: "west", search: { types: ["mexican_restaurant", "latin_american_restaurant", "taco_restaurant"], text: "Mexican restaurant", more: "tacos Latin American food" } },
+  western: { zh: "美式 · 汉堡", en: "American · burgers", emoji: "🍔", group: "west", search: { types: ["american_restaurant", "hamburger_restaurant", "bar_and_grill"], text: "American restaurant", more: "burgers" } },
+  steak: { zh: "牛排 · 烧烤", en: "Steak · barbecue", emoji: "🥩", group: "west", search: { types: ["steak_house", "barbecue_restaurant"], text: "steakhouse", more: "smokehouse barbecue" } },
+  french: { zh: "法国 · 西班牙", en: "French · Spanish", emoji: "🥖", group: "west", search: { types: ["french_restaurant", "spanish_restaurant", "tapas_restaurant", "bistro"], text: "French restaurant", more: "Spanish tapas bistro" } },
+  mediterranean: { zh: "希腊 · 地中海", en: "Greek · Mediterranean", emoji: "🫒", group: "west", search: { types: ["mediterranean_restaurant", "greek_restaurant"], text: "Greek restaurant", more: "Mediterranean food" } },
+  middle_eastern: { zh: "中东 · 波斯 · 土耳其", en: "Middle Eastern · Persian · Turkish", emoji: "🥙", group: "west", search: { types: ["middle_eastern_restaurant", "lebanese_restaurant", "turkish_restaurant", "persian_restaurant"], text: "Middle Eastern restaurant", more: "shawarma Persian food" } },
+  seafood: { zh: "海鲜", en: "Seafood", emoji: "🦞", group: "west", search: { types: ["seafood_restaurant"], text: "seafood restaurant", more: "oysters" } },
+  vegetarian: { zh: "素食", en: "Vegetarian", emoji: "🥗", group: "west", search: { types: ["vegetarian_restaurant", "vegan_restaurant"], text: "vegetarian restaurant", more: "vegan food" } },
+  brunch: { zh: "早午餐", en: "Brunch", emoji: "🥞", group: "west", search: { types: ["brunch_restaurant", "breakfast_restaurant"], text: "brunch", more: "breakfast" } },
+  cafe: { zh: "咖啡 · 甜品", en: "Café · desserts", emoji: "☕", group: "west", search: { types: ["cafe", "coffee_shop", "dessert_restaurant"], text: "cafe", more: "dessert" } },
   // Korean BBQ, hot pot, sushi, skewers and buffets: words find them all; Google's buffet type only the last.
   // Not "... restaurant": that word made Google fill the list with any restaurant nearby.
-  ayce: { zh: "自助 · 放题", en: "All you can eat", emoji: "🍽️", group: "west", search: { text: "all you can eat", more: "自助餐 放题" } },
+  ayce: { zh: "自助 · 放题", en: "All you can eat", emoji: "🍽️", group: "west", search: { near: ["buffet_restaurant"], text: "all you can eat", more: "自助餐 放题" } },
   other: { zh: "其他", en: "Other", emoji: "🍴" },
 };
 
@@ -442,8 +444,11 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   const words = `${name} ${text}`;
   const main = primaryType ? typed(primaryType, ctx, all, words) : undefined;
   const others = all.filter((t) => t !== primaryType).flatMap((t) => typed(t, ctx, all, words) ?? []);
+  // Tea and desserts among a restaurant's tags are on its menu, not what it is: Lao Cai, noodles and
+  // dumplings, is a "tea house" to Google too, and came out as a café (2026-12-23).
+  const asideFrom = primaryType && BY_TYPE[primaryType] === "cafe" ? undefined : "cafe";
   /** The type that says most: the main one, or another when the main one is vague. */
-  const best = main?.sure ? main : others.find((o) => o.sure);
+  const best = main?.sure ? main : (others.find((o) => o.sure && o.c !== asideFrom) ?? others.find((o) => o.sure));
   const n = named[0];
   // A Chinese restaurant called "… Cafe" is a 茶餐厅; one called "… Seafood" is Cantonese.
   const zhFood = all.some((t) => t === "chinese_restaurant" || t === "cantonese_restaurant" || t === "dim_sum_restaurant");
@@ -457,8 +462,8 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   else if (said.length) cuisine = said[0];
   else if (main) ({ c: cuisine, sure, vague } = main);
   else {
-    // Only vague types, or none: "Chinese restaurant", "café", "pub".
-    cuisine = all.map((t) => BY_TYPE[t]).find(Boolean) ?? "other";
+    // Only vague types, or none: "Chinese restaurant", "café", "pub". A Chinese name says that much itself.
+    cuisine = all.map((t) => BY_TYPE[t]).find(Boolean) ?? (ctx === "zh" ? "chinese" : "other");
     sure = false;
   }
   // All you can eat (Google's buffet type, or the name or a description says so): what it is when
@@ -481,7 +486,7 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   const grill = cuisine === "western";
   const menu: CuisineId[] = [];
   const addType = (o: Typed) => {
-    if (grill && isEast(o.c)) menu.push(o.c);
+    if ((grill && isEast(o.c)) || (o.c === asideFrom && cuisine !== "cafe")) menu.push(o.c);
     else if (!(east && !isEast(o.c) && !SERVES.includes(o.c))) add(o.c);
     o.also?.forEach(add);
   };
@@ -491,6 +496,47 @@ export function cuisineGuess(name: string, primaryType?: string, types: string[]
   if (!sweets) said.forEach(add);
   if (ayce) add("ayce");
   return { cuisine, also, sure, zh: ctx === "zh", ...(vague ? { vague } : {}), ...(menu.length ? { menu } : {}) };
+}
+
+/**
+ * What people write when they ate there: words that say more about the kitchen than the dishes any Chinese
+ * menu has (mapo tofu says nothing). For the rest of the menu, the words Google's descriptions use will do.
+ */
+const BY_REVIEW: Rule[] = [
+  [/hot ?pot|shabu|火[锅鍋]|麻辣[烫燙]|mala ?tang/i, "hotpot"],
+  [/(lamb|beef|meat|bbq|chinese|grilled) skewers?|shao ?kao|[烧燒]烤|串串|烤串|[肉羊]串/i, "chinese_bbq"],
+  [/hong kong[- ]style|\bhk[- ]style|(hong kong|\bhk) milk tea|cha chaan|茶餐[厅廳]|港式|[丝絲][袜襪]奶茶|菠[萝蘿]油/i, "hk_cafe"],
+  [/si ?chuan|sze ?chuan|szechwan|hunan|chongqing|\bmala\b|numbing|dan ?dan|(boiled|sauerkraut|sour (cabbage|vegetable)|pickled (cabbage|mustard|vegetables?)) fish|川菜|湘菜|四川|重[庆慶]|湖南|麻辣|水煮|酸菜[鱼魚]|毛血旺|辣子[鸡雞]|剁椒/i, "sichuan"],
+  [/taiwan|popcorn chicken|braised pork rice|[台臺][湾灣]|台式|[卤滷魯]肉[饭飯]|[盐鹽]酥[鸡雞]/i, "taiwanese"],
+  [/shanghai|xiao ?long ?bao|soup dumplings?|sheng ?jian|上海|小[笼籠]包|生煎|本[帮幫]菜/i, "shanghai"],
+  [/northern chinese|dong ?bei|lanzhou|xinjiang|uyghur|uighur|shaanxi|\bxi['’]?an\b|biang|rou ?jia ?mo|hand[- ]?(pulled|cut|torn) noodles|knife[- ]cut|lamb (burger|noodle)|[东東]北|西北|[兰蘭]州|西安|[陕陝]西|新疆|肉[夹夾][馍饃]|[凉涼]皮/i, "northern"],
+  [/cantonese|dim ?sum|har gow|siu ?ma?i|siu ?mei|shunde|guangdong|roast(ed)? (goose|duck)|bbq (pork|duck)|char ?siu|[粤粵]菜|[点點]心|早茶|[顺順]德|[广廣][东東]|[烧燒][腊臘]|叉[烧燒]/i, "cantonese"],
+  [/noodles?|dumplings?|wontons?|[面麵][条條食]|牛肉[面麵]|米[线線]|[饺餃]子|[馄餛][饨飩]|[云雲]吞/i, "noodles"],
+];
+
+/** Does anyone say it's this kind of place? */
+export const speaksOf = (reviews: readonly string[], c: CuisineId): boolean => {
+  const rules = [...BY_REVIEW, ...BY_TEXT].filter(([, x]) => x === c).map(([re]) => re);
+  return reviews.some((r) => rules.some((re) => re.test(r)));
+};
+
+/** This many of Google's (at most five) reviews have to agree. */
+const AGREE = 2;
+
+/**
+ * What a "Chinese restaurant" is by what people say they ate there, when nothing else tells: the one most of
+ * them talk about, the others they do as well. Noodles are on every menu: they only count when that's all
+ * they talk about. A café isn't more than one for its noodles or its popcorn chicken, unless it's an HK café.
+ */
+export function cuisineHeard(g: CuisineGuess, reviews: readonly string[]): CuisineGuess {
+  if (g.sure || !(g.zh || g.cuisine === "other")) return g;
+  const rules = g.vague === "cafe" ? BY_REVIEW.filter(([, c]) => c === "hk_cafe") : g.zh ? BY_REVIEW : [...BY_REVIEW.filter(([, c]) => c !== "noodles"), ...BY_TEXT];
+  const talk = new Map<CuisineId, number>();
+  for (const [re, c] of rules) talk.set(c, Math.max(talk.get(c) ?? 0, reviews.filter((r) => re.test(r)).length));
+  const heard = [...talk].filter(([, n]) => n >= AGREE).sort((a, b) => Number(a[0] === "noodles") - Number(b[0] === "noodles") || b[1] - a[1]).map(([c]) => c);
+  if (!heard.length) return g;
+  const was: CuisineId[] = g.cuisine === "noodles" || g.cuisine === "ayce" ? [g.cuisine] : [];
+  return { cuisine: heard[0], also: [...new Set([...heard, ...was, ...g.also])].filter((c) => c !== heard[0]), sure: true, zh: g.zh, ...(g.menu ? { menu: g.menu } : {}) };
 }
 
 /** Best guess at a place's main cuisine (see cuisineGuess). */
@@ -508,9 +554,12 @@ const VAGUE_FOR: Record<NonNullable<CuisineGuess["vague"]>, CuisineId[]> = {
 /**
  * A Text Search for cuisine `c` ("Sichuan restaurant") found this place: when nothing said what it
  * is (a "Chinese restaurant" called "Chef Tony", a barbecue place with an English name), it's that
- * cuisine. Whatever search found it first, the same answer.
+ * cuisine. Whatever search found it first, the same answer. `sure`: something says the search meant it.
+ * Where there are only a few places, Google fills up with their neighbours: in West Vancouver, "Hong Kong
+ * style cafe" is every Chinese restaurant there is (2026-12-23). Without it, only a place that is vaguely
+ * that already (a barbecue, for skewers) counts.
  */
-export function foundBy(g: CuisineGuess, c: CuisineId): CuisineGuess {
+export function foundBy(g: CuisineGuess, c: CuisineId, sure = true): CuisineGuess {
   if (g.cuisine === c || g.also.includes(c)) return g;
   // All you can eat is a way of eating, and Google's search for it lists plenty of places that
   // aren't (a sushi bar, a noodle shop nearby): only what the place itself says counts, its name,
@@ -521,12 +570,12 @@ export function foundBy(g: CuisineGuess, c: CuisineId): CuisineGuess {
   if (g.zh && CUISINES[c].group !== "chinese") return g;
   const vague = g.vague && VAGUE_FOR[g.vague].includes(c);
   // A café only its vague type named stays one (a bubble tea shop isn't an HK café): see `vague`.
-  if (vague || (!g.sure && g.cuisine !== "cafe" && (g.zh || g.cuisine === "other"))) {
+  if (vague || (sure && !g.sure && g.cuisine !== "cafe" && (g.zh || g.cuisine === "other"))) {
     // A noodle shop is still one, a buffet still all you can eat; "Chinese restaurant" and an
     // unsure barbecue said nothing.
     const keep: CuisineId[] = g.vague === "noodles" ? ["noodles"] : g.cuisine === "ayce" ? ["ayce"] : [];
     return { cuisine: c, also: [...keep, ...g.also.filter((x) => x !== c && !keep.includes(x))], sure: true, zh: g.zh };
   }
-  if (FOUND_TOO[c]?.includes(g.cuisine)) return { ...g, also: [...g.also, c] };
+  if (sure && FOUND_TOO[c]?.includes(g.cuisine)) return { ...g, also: [...g.also, c] };
   return g;
 }

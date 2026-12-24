@@ -63,6 +63,11 @@ export type ClientMsg =
    */
   | { t: "research"; range: RangeId }
   /**
+   * Host, in round 2 (接着找, Steve 2026-12-22): Google had more of what they want than one search brings.
+   * More of it, on the end of the list; the votes stay. It counts toward the table's searches.
+   */
+  | { t: "dig" }
+  /**
    * Anyone at the table, in round 2, once everyone there ticked the same place and nobody vetoed
    * it (RoomView.match; Steve, 2026-11-26): that's where they eat, without waiting for the rest of
    * the votes. Several such places: the wheel picks among them.
@@ -293,6 +298,8 @@ export interface RoomView {
   better: number | null;
   /** Google searches this table can still run (see MAX_SEARCHES). */
   searchesLeft: number;
+  /** Round 2: Google has more of what they want ("dig" brings it), is being asked for it, or has no more. Null: nobody can say. */
+  left: "more" | "looking" | "none" | null;
   /** Round 2: places everyone at the table ticked and nobody vetoed, best first (two phones or more). */
   match: string[];
   /** Round 2: places of this search that haven't been at the top yet ("换一批", the "more" message). */
@@ -312,8 +319,9 @@ export interface RoomView {
   at: number | null;
   /** What the meal is for. */
   occasion: OccasionId;
-  /** Places open then but over someone's budget, left off the list (the list says how many). */
+  /** Places open then but over someone's budget, left off the list (the list says how many); and those of what they want. */
   overBudget: number;
+  wantedOver: number;
   /**
    * Everyone's limits merged, with no names, sent only with the result: shown live, a line appearing
    * as one person saves their card would give away whose it is.

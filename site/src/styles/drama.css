@@ -1748,9 +1748,6 @@ li.is-ready .dm-roster-state {
   margin-right: var(--space-1);
   vertical-align: -0.15em;
 }
-.dm-see-original {
-  margin: calc(-1 * var(--space-1)) 0;
-}
 
 /* ---------- whose stories: the groups the host picks ---------- */
 

@@ -173,6 +173,10 @@ const TABLE: Table = { code: "abcd2345", key: "w".repeat(43), name: "周五火�
   handSeat({ ledger: "led-1", me: "p2", view: "settle", lang: "zh" }, NOW);
   eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2", view: "settle", lang: "zh" }, "a seat in a ledger, which of its views first, and in what language");
   eq(takeSeat("led-1", NOW), null, "taken once");
+  handSeat({ ledger: "led-1", me: "p2", view: "add", day: "2026-12-25" }, NOW);
+  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2", view: "add", day: "2026-12-25" }, "for one more expense, of that day");
+  handSeat({ ledger: "led-1", me: "p2", view: "delete", day: "yesterday" } as never, NOW);
+  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2" }, "a view there isn't, a day that is none: the seat alone");
   handSeat({ ledger: "led-1", me: "p2" }, NOW);
   eq([takeSeat("led-2", NOW), takeSeat("led-1", NOW)], [null, null], "another ledger opened first: it isn't for that one, and is gone");
   handSeat({ ledger: "led-1", me: "<b>", view: "settle" }, NOW);

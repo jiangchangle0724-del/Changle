@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { ACTS, type ShowLine } from "../../data/dramaVoiceWords";
 import { MOODS } from "../../data/dramaKit";
 import type { DramaView } from "../../shared/protocol";
-import { hushVoice, sceneLine, tell, warmVoice, type Line } from "./voice";
+import { hushVoice, sceneLine, stepLine, tell, warmVoice, type Line } from "./voice";
 
 /*
  * 旁白 (Steve on Dec 2: 开场旁白和舞台灯光): a voice from the wings, in the screen's language, on the
@@ -246,4 +246,39 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
       hushVoice();
     }
   }, [on]);
+}
+
+/**
+ * 名场面: each step is read out as the act gets to it (Steve on Dec 22: "影视名场面的这些剧情引导词会自动播放，但在开始前，
+ * 和开始后都可以选择关闭"), on the screen that plays the show (`on`); 再念一遍 says it again. The first one waits
+ * for the slate and 「开演！」.
+ */
+export function useStepsAloud(v: DramaView, on: boolean, zh: boolean) {
+  const lang: Lang = zh ? "zh" : "en";
+  const famous = v.mode === "classic" && !!v.classic;
+  const say = on && famous && v.steps !== false;
+  const file = say && (v.phase === "brief" || v.phase === "act") ? `classic-${v.classic!.id}` : "";
+  useEffect(() => {
+    if (file) warmVoice(lang, [file]);
+  }, [file, lang]);
+  const c = say && v.phase === "act" && v.cue && v.cue.i < v.cue.n ? v.cue : null;
+  const key = c ? `${v.round}|${c.i}|${c.at}` : "";
+  const first = useRef("");
+  useEffect(() => {
+    if (!c) return;
+    const line = stepLine(v, c.i);
+    if (!line) return;
+    // (the act's very first step, and not when it's gone back to or asked for again)
+    const opening = c.i === 0 && first.current !== `${v.round}`;
+    first.current = `${v.round}`;
+    const words = v.classic!.beats[c.i];
+    const id = window.setTimeout(() => narrate(lang, [line], zh ? words.zh : words.en, opening), opening ? 2100 : 180);
+    return () => {
+      window.clearTimeout(id);
+      // (switched off, or on to the next: not another word of this one)
+      hushVoice();
+      hush();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, lang]);
 }

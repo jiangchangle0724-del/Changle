@@ -37,6 +37,7 @@ const tools: Record<string, T> = {
   eat: { zh: "随便", en: "Whatever's Fine" },
   split: { zh: "两清", en: "All Square" },
   jian: { zh: "见山", en: "Worth the Climb" },
+  wish: { zh: "许愿罐", en: "The Wish Jar" },
 };
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -45,6 +46,16 @@ const steps = {
   fill: { zh: "填好", en: "Filled in" },
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
+};
+/** A tool that says them in words of its own, and shows only these. (Its `start`: whoever came to the site by its page.) */
+const own: Record<string, Partial<Record<StepName, T>>> = {
+  wish: {
+    start: { zh: "先到这一页", en: "Came here first" },
+    open: steps.open,
+    fill: { zh: "点亮了星星", en: "Lit a star" },
+    set: { zh: "许了愿", en: "Made a wish" },
+    share: steps.share,
+  },
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
 const inner: Record<string, T> = {
@@ -104,7 +115,7 @@ function summarize({ today, totals, rows, steps: inside = [] }: Report) {
     if (day < week) continue;
     const walk = walks.get(i);
     // made again with the same people is made, too
-    const step = e === "again" ? "start" : e;
+    const step = e === "again" || (e === "visit" && i in own) ? "start" : e;
     if (walk && step in walk) walk[step as StepName] += n;
     if (e === "visit") visits.set(s, (visits.get(s) ?? 0) + n);
     if (e === "step") stepped.set(i, (stepped.get(i) ?? 0) + n);
@@ -280,11 +291,12 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
       {walks.map(([id, walk]) => {
         // how many of those at the step it depends on got this far
         const share = (n: number, of: number, zhOf: string, enOf: string) => (of ? (zh ? `${zhOf} ${percent.format(n / of)}` : `${percent.format(n / of)} ${enOf}`) : undefined);
-        const notes: Partial<Record<StepName, string>> = { fill: share(walk.fill, walk.open, "点开的", "of opened"), set: share(walk.set, walk.start, "建了的", "of made") };
+        const words = own[id] ?? steps;
+        const notes: Partial<Record<StepName, string>> = id in own ? {} : { fill: share(walk.fill, walk.open, "点开的", "of opened"), set: share(walk.set, walk.start, "建了的", "of made") };
         return (
           <div key={id}>
             <h3 style={heading}>{nameOf(id)}{zh ? "，走到哪一步 · 近 7 天" : ", step by step · Last 7 days"}</h3>
-            <Bars of={Math.max(...Object.values(walk))} rows={(Object.keys(steps) as StepName[]).map((step) => ({ key: step, name: steps[step][lang], n: walk[step], note: notes[step] }))} />
+            <Bars of={Math.max(...Object.values(walk))} rows={(Object.keys(words) as StepName[]).map((step) => ({ key: step, name: words[step]![lang], n: walk[step], note: notes[step] }))} />
           </div>
         );
       })}

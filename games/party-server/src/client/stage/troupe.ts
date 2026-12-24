@@ -4,7 +4,7 @@
 // stands clapping along while their phone isn't following them. At the results they line up.
 import { Color, Vector3 } from "three";
 import { poseOf, type Doing } from "../coach/moves";
-import { BASE, groove, mix, over } from "../coach/pose";
+import { BASE, groove, mix, over, type Pose } from "../coach/pose";
 import { Dancer, type FaceName } from "./dancer";
 import { playerDress } from "./dress";
 import { handsOf } from "./hands";
@@ -73,7 +73,7 @@ export class Troupe {
   /** How somebody comes on: called as each lands (the page plays a sound). */
   onLand: ((id: string) => void) | null = null;
 
-  frame(o: { players: readonly PlayerNow[]; line: Line; away: boolean; star: string | null; scene: "lobby" | "dance" | "results" | "still"; doing: Doing; p: number; secs: number; local: number; dt: number; wide: number; frac: number }): [number, number, number][] {
+  frame(o: { players: readonly PlayerNow[]; line: Line; away: boolean; star: string | null; scene: "lobby" | "dance" | "results" | "still"; doing: Doing; p: number; /** what the coach's body is doing now, moves joined */ move: Pose; secs: number; local: number; dt: number; wide: number; frac: number }): [number, number, number][] {
     const { players, dt, local, secs } = o;
     const here = new Set(players.map((p) => p.id));
     const rest = o.line === "bow" ? players.filter((p) => p.id !== o.star) : players;
@@ -155,19 +155,18 @@ export class Troupe {
         } else {
           doing = o.doing;
           const e = p.quiet ? 0 : Math.min(1, p.e * 1.45);
-          const move = poseOf(o.doing, o.p, o.secs);
-          pose = e > 0.995 ? move : mix(still, move, e, false);
+          pose = e > 0.995 ? o.move : mix(still, o.move, e, false);
           if (e < 0.35) doing = { kind: "idle" };
         }
       } else if (o.scene === "results") {
         doing = starring ? o.doing : { kind: i % 3 === 1 ? "clap" : "cheer" };
-        pose = starring ? poseOf(o.doing, o.p, o.secs) : poseOf(doing, (local / 1000) * 1.9 + i * 0.37, own);
+        pose = starring ? o.move : poseOf(doing, (local / 1000) * 1.9 + i * 0.37, own);
       } else {
         // the lobby: shake your phone and your 团子 dances with the coach, as hard as you do
         const e = o.scene === "lobby" ? Math.min(1, Math.max(0, p.e * 1.7 - 0.12)) : 0;
         const idle = poseOf({ kind: "idle" }, 0, own);
         const along: Doing = o.doing.kind === "move" ? o.doing : { kind: "cheer" };
-        pose = e > 0.02 ? mix(idle, poseOf(along, along.kind === "move" ? o.p : (local / 1000) * 2.6, own), e, false) : idle;
+        pose = e > 0.02 ? mix(idle, along.kind === "move" ? o.move : poseOf(along, (local / 1000) * 2.6, own), e, false) : idle;
         if (e > 0.4) doing = along;
       }
     }

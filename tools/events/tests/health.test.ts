@@ -50,6 +50,24 @@ describe("the daily check", () => {
     expect(checkHealth(s, NOW).problems[1]).toEqual({ key: "source:ticketmaster", text: "Ticketmaster（ticketmaster）11月18日没读完，还从来没读完过。" });
   });
 
+  it("gives a small source three days (a theatre's site down for an evening), a big one none", () => {
+    const s = fine();
+    const found = (source: string, n: number) => ["2026-11-14", "2026-11-15", "2026-11-16"].map((run) => ({ run, source, found: n }));
+    s.counts = [...found("vpl", 3), ...found("ticketmaster", 80)];
+    // both last read on the 16th: out on the 17th and the 18th
+    for (const i of [1, 2]) s.sources[i] = { ...s.sources[i], lastOkRun: "2026-11-16", lastError: "HTTP 502" };
+    expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:ticketmaster"]);
+    // a third day, and it's news too
+    s.sources[1] = { ...s.sources[1], lastOkRun: "2026-11-15" };
+    expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:vpl", "source:ticketmaster"]);
+  });
+
+  it("says when the pages are still on the list before the one that's up", () => {
+    const up = "2026-11-18T14:31:00.000Z";
+    expect(checkHealth({ ...fine(), published: { generatedAt: up }, editions: { zh: up, en: up } }, NOW).ok).toBe(true);
+    expect(checkHealth({ ...fine(), published: { generatedAt: up }, editions: { zh: up, en: "2026-11-17T14:31:00.000Z" } }, NOW).problems).toEqual([{ key: "edition", text: "清单更新了，英文页面还是上一版。" }]);
+  });
+
   it("names a source read to the end that found next to nothing against its own usual; not one that usually finds a few", () => {
     const s = fine();
     const runs = ["2026-11-18", "2026-11-17", "2026-11-16", "2026-11-15", "2026-11-14"];

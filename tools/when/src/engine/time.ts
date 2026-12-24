@@ -8,12 +8,13 @@ export const VANCOUVER_OFFSET_MS = -7 * 3_600_000;
 const DAY_MS = 86_400_000;
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const fromUtc = (ms: number): Day => {
+/** The date a clock on UTC reads. */
+export const fromUtc = (ms: number): Day => {
   const d = new Date(ms);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 };
 /** Midnight UTC of the day's own date: a handle for calendar arithmetic, not an instant in Vancouver. */
-const utcMidnight = (day: Day) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+export const utcMidnight = (day: Day) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 
 /** A real calendar day, written "2026-11-21". */
 export function isDay(value: unknown): value is Day {

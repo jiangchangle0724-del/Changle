@@ -20,6 +20,15 @@ const DAY = 86_400_000;
 
 const ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&rsquo;": "'", "&lsquo;": "'", "&ndash;": "-", "&mdash;": "-" };
 
+/** One HTML character reference as its character: `&#8217;` is ’, not a gap in the word. */
+function character(ref: string): string {
+  const known = ENTITIES[ref.toLowerCase()];
+  if (known) return known;
+  const n = /^&#(x?)([0-9a-f]+);$/i.exec(ref);
+  const cp = n ? parseInt(n[2], n[1] ? 16 : 10) : 0;
+  return cp > 32 && cp < 0x110000 && cp !== 160 && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : " ";
+}
+
 /** HTML and iCal escapes out, whitespace tidied, at most `max` characters. */
 export function plainText(s: string | null | undefined, max = 600): string | null {
   if (!s) return null;
@@ -28,7 +37,7 @@ export function plainText(s: string | null | undefined, max = 600): string | nul
     .slice(0, max * 8)
     .replace(/<(br\s*\/?|\/(p|li|div|h\d))>/gi, "\n")
     .replace(/<[^<>]*>/g, " ")
-    .replace(/&[a-z#0-9]+;/gi, (m) => ENTITIES[m.toLowerCase()] ?? " ")
+    .replace(/&[a-z#0-9]+;/gi, character)
     .replace(/[^\S\n]+/g, " ")
     .replace(/\s*\n[\s\n]*/g, "\n")
     .trim();

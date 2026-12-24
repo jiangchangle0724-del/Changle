@@ -33,8 +33,9 @@ export const moveSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `Expected ${move.id}.${extension}` });
     }
   }
-  if (move.difficulty === 'easy' && !move.seated_ok) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['seated_ok'], message: 'Easy moves must support seated play' });
+  // (a dance for the arms alone is one you can do in a chair)
+  if (move.body === 'arms' && !move.seated_ok) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['seated_ok'], message: 'Moves for the arms alone must support seated play' });
   }
 });
 
@@ -74,9 +75,9 @@ function checkUniqueIds(items: { id: string }[], ctx: z.RefinementCtx) {
   });
 }
 
-export const movesSchema = z.array(moveSchema).length(20).superRefine((moves, ctx) => {
+export const movesSchema = z.array(moveSchema).length(35).superRefine((moves, ctx) => {
   checkUniqueIds(moves, ctx);
-  for (const [difficulty, count] of Object.entries({ easy: 8, medium: 7, hard: 5 })) {
+  for (const [difficulty, count] of Object.entries({ easy: 11, medium: 10, hard: 14 })) {
     if (moves.filter(move => move.difficulty === difficulty).length !== count) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Expected ${count} ${difficulty} moves` });
     }
@@ -112,8 +113,8 @@ export const librarySchema = z.object({ moves: movesSchema, routines: routinesSc
         ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'Warmup and cooldown require easy seated moves' });
       } else if (difficultyRank[move.difficulty] > difficultyRank[routine.difficulty]) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'Move exceeds routine difficulty' });
-      } else if (routine.difficulty === 'easy' && !move.seated_ok) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'Easy routines require seated moves' });
+      } else if (routine.difficulty === 'easy' && routine.style === 'pop' && !move.seated_ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'The chair dance requires seated moves' });
       }
     }
   });

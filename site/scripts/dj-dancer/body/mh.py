@@ -29,7 +29,9 @@ def target(v,name,k):
     for l in gzip.decompress(git(f'src/mpfb/data/targets/{name}.target.gz')).decode().splitlines():
         if not l or l[0]=='#': continue
         i,x,y,z=l.split(); v[int(i)]+=k*np.array([float(x),float(y),float(z)])
-def shape(asian=.55,muscle=.42,weight=.36,height=.62,ideal=.85,cup=.60,firm=.75,extra={}):
+# (Steve on Dec 22: "性感美丽的中国网红身材长相": a small waist, round hips, full thighs over slim calves, a slim neck)
+HER={'torso/measure-waist-circ-decr':.42,'torso/measure-hips-circ-incr':.36,'buttocks/buttocks-volume-incr':.55,'torso/measure-underbust-circ-decr':.35,'breast/breast-dist-decr':.55,'breast/breast-trans-up':.35,'stomach/stomach-tone-incr':.35,'legs/measure-thigh-circ-incr':.30,'legs/measure-knee-circ-decr':.30,'feet/measure-ankle-circ-decr':.25,'neck/measure-neck-circ-decr':.35,'hands/l-hand-scale-decr':.25,'hands/r-hand-scale-decr':.25}
+def shape(asian=.55,muscle=.42,weight=.36,height=.62,ideal=.85,cup=.72,firm=.80,extra=HER):
     """MakeHuman's own mixing of its big shapes (each name's share is the product of its parts')"""
     v,uv,f,ft,g=base(); v=v.copy()
     for r,k in (('asian',asian),('caucasian',1-asian)): target(v,f'macrodetails/{r}-female-young',k)
