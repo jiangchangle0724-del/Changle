@@ -85,7 +85,11 @@ export type ParsedStatement = {
   /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
   unreadWords?: string[];
   warnings: Warning[];
+  /** What the app itself says each month came to, where its pictures show it (shots.ts): what the lines are checked against. */
+  months?: MonthSaid[];
 };
+/** A month's own sums on a payment app's bill, in the smallest unit: what went out and what came in. */
+export type MonthSaid = { month: string; out?: number; in?: number };
 
 /** Why a file was refused. Nothing of it is saved (IMP-3, T-11). */
 export type ImportError =
