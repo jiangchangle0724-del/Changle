@@ -8,7 +8,8 @@ import { pageOf, type BookPage } from "../src/data/dramaPages";
 import { hasScript, pagePath } from "../src/data/dramaScriptIds";
 import { FX, PLACES, TUNES } from "../src/data/dramaFoley";
 import { STAGING } from "../src/data/dramaStaging";
-import { readStage, readStaging } from "../src/data/dramaReadStaging";
+import { readSets } from "../src/data/dramaReadSets";
+import { readStaging } from "../src/data/dramaReadStaging";
 import { READINGS } from "../src/data/dramaReadings";
 import { DRESSES } from "../src/data/dramaSets";
 import { TWIST_S } from "../src/data/dramaTwistTimes";
@@ -324,7 +325,7 @@ test("every reading has its own set, clothes, place and music, and each of its s
     if (new Set(s.cues.map((x) => x.line)).size < r.lines.length * 0.7) say("quiet on too many lines");
   }
   ok(!bad.length, `${bad.length} to put right: ${bad.slice(0, 8).join("; ")}`);
-  ok(readStage("zh-cry-ex-message")?.turn === 13 && readStage("nobody's") === null, "the rules find a piece's turn");
+  ok(readSets().size === READINGS.length && readSets().get("zh-cry-ex-message")?.turn === 13, "the rules have every piece's set, and find its turn");
   // the sounds come as the words do, in either language: a word it doesn't know in this one, as far in as in its own
   const say = { zh: "你坐在我前排，马尾辫扫过我的作业本。", en: "You sat in front of me, and your ponytail swept across my homework." };
   const x = { line: 0, name: "giggle", at: { zh: "马尾辫" } };

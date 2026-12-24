@@ -51,7 +51,7 @@ import { MORE_SCRIPTS as DRAMA_MORE_SCRIPTS } from "../src/data/dramaScripts2";
 import { SPICY_SCRIPTS as DRAMA_SPICY_SCRIPTS } from "../src/data/dramaScripts3";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
-import { readStage as dramaReadStage } from "../src/data/dramaReadStaging";
+import { readSets as dramaReadSets } from "../src/data/dramaReadSets";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
 import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
@@ -7134,7 +7134,7 @@ test("drama: 跟读: a reading goes line by line and a duel one after the other,
   for (const [id, jump] of [["zh-cry-ex-message", false], ["en-cry-employee-month", true], ["both-voice-captain", true]] as const) {
     ({ t, s, v } = open("read"));
     s.read = DRAMA_READINGS.findIndex((r) => r.id === id);
-    const stage = dramaReadStage(id)!;
+    const stage = dramaReadSets().get(id)!;
     const n = DRAMA_READINGS[s.read].lines.length;
     ok(v().read?.art === stage.set && v().cast[0].dress === stage.dress, `${id}: ${stage.set}, in a ${stage.dress}'s clothes`);
     if (stage.turn) {

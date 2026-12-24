@@ -66,7 +66,7 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read" | "classic"
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
     const kind = at === "classic" ? undefined : (at ?? undefined);
-    // its own set (data/dramaReadStaging.ts), or its kind's; the kind still says what the reader wears
+    // its own set (data/dramaReadSets.ts), or its kind's; the kind still says what the reader wears
     const [, of, id] = /^(scene|classic|kind)-(.+)$/.exec(v.read.art ?? "") ?? [];
     if (of === "classic") return { classic: true, famous: id, kind };
     if (of === "scene") return { scene: id, kind };
