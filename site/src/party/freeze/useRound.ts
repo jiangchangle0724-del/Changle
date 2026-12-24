@@ -15,6 +15,7 @@ import { perfAt } from "../sensors";
 import { atEase, gotcha, woodWave } from "./club/noise";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
 import { kickAudio } from "./sound";
+import { warm } from "./tape";
 import { usePart, type Tempo } from "./usePart";
 import { loadVoice, roundLead, say, sayRound } from "./voice";
 
@@ -22,11 +23,12 @@ const OLD_BPM: Record<string, number> = { disco: 118, house: 124, funk: 104, ele
 
 export function useRound(v: FreezeView, lang: Lang, sound: boolean) {
   const { now } = useRoom();
-  const song = v.song ?? v.groove;
+  // (a server from before Dec 23 only names one of the nine it had; one from before Dec 21, a groove)
+  const song = v.tune ?? v.song ?? v.groove;
   // the round on this device's clock, worked out once per round
   const tempo = useMemo<Tempo>(() => {
     const at = (t: number | undefined) => (t ? perfAt(t, now()) : undefined);
-    return { bpm: v.song ? songBpm(v.song) : (OLD_BPM[v.groove] ?? 120), start: perfAt(v.musicAt, now()), slowAt: at(v.slowAt), slowEnd: at(v.slowEnd), fakeAt: at(v.fakeAt), fakeEnd: at(v.fakeEnd) };
+    return { bpm: v.tune || v.song ? songBpm(song) : (OLD_BPM[v.groove] ?? 120), start: perfAt(v.musicAt, now()), slowAt: at(v.slowAt), slowEnd: at(v.slowEnd), fakeAt: at(v.fakeAt), fakeEnd: at(v.fakeEnd) };
   }, [v.round, v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const cutAt = useMemo(() => perfAt(v.stopAt, now()), [v.stopAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const holdEnds = useMemo(() => perfAt(v.judgeAt, now()), [v.judgeAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,6 +36,10 @@ export function useRound(v: FreezeView, lang: Lang, sound: boolean) {
   useEffect(() => {
     if (sound) loadVoice(lang);
   }, [sound, lang]);
+  // the next round's song, fetched while this one plays (the first while everyone gets ready)
+  useEffect(() => {
+    if (sound && v.phase !== "end") void warm(v.next);
+  }, [sound, v.phase, v.next]);
 
   // the cut, once a round: at its time on this device's clock, or when the server says so if that comes first
   const cutDone = useRef(-1);
@@ -68,7 +74,7 @@ export function useRound(v: FreezeView, lang: Lang, sound: boolean) {
     const play = () => {
       if (gone || !audioRunning() || performance.now() > cutAt - 300) return;
       quiet();
-      h = startFreezeGroove(song, { startPerf: start, slowAtPerf: slowAt, slowEndPerf: slowEnd, fakeAtPerf: fakeAt, fakeEndPerf: fakeEnd });
+      h = startFreezeGroove(song, { startPerf: start, slowAtPerf: slowAt, slowEndPerf: slowEnd, fakeAtPerf: fakeAt, fakeEndPerf: fakeEnd, round: v.round });
       h?.stopAt(cutAt);
     };
     restart.current = () => void kickAudio().then(play);
