@@ -30,9 +30,12 @@ export function clockLink(ms: number | null, ids: string[], from: string, origin
  */
 export const voteLink = (ms: number, ids: string[]) => `/when/?c=${ids.slice(0, MAX_CITIES).join(",")}&t=${stamp(ms)}`;
 
-/** What a link asks for: a time (or none), and its cities (none when it names nothing we know). */
-export function readLink(search: string): { at: number | null; ids: string[] } {
+/**
+ * What a link asks for: a time (or none), and its cities (none when it names nothing we know). `set`:
+ * it's from 约时间's ticket ("&s=1"), and the time is the one everybody settled on.
+ */
+export function readLink(search: string): { at: number | null; ids: string[]; set: boolean } {
   const q = new URLSearchParams(search);
   const ids = [...new Set((q.get("c") ?? "").split(","))].filter((id) => Object.prototype.hasOwnProperty.call(CITY_BY_ID, id)).slice(0, MAX_CITIES);
-  return { at: readStamp(q.get("t")), ids };
+  return { at: readStamp(q.get("t")), ids, set: q.get("s") === "1" };
 }

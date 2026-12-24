@@ -23,6 +23,14 @@ const WHY: Record<string, Key> = {
   network: "offline",
 };
 
+/** This page, to come back to: with what its link said (which ticket, what day), without a failed sign-in's word. */
+const here = () => {
+  const q = new URLSearchParams(location.search);
+  q.delete("login");
+  const said = q.toString();
+  return location.pathname + (said && `?${said}`);
+};
+
 export function SignIn({ why, close, done }: { why?: Key; close: () => void; done: () => void }) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -69,14 +77,14 @@ export function SignIn({ why, close, done }: { why?: Key; close: () => void; don
         <p class="muted center">{t(why ?? "signWhy")}</p>
         {googleWorks() && (
           <>
-            <button type="button" class="btn wide press google-btn" onClick={() => goToGoogle(location.pathname)}><GoogleMark />{t("login")}</button>
+            <button type="button" class="btn wide press google-btn" onClick={() => goToGoogle(here())}><GoogleMark />{t("login")}</button>
             <p class="or"><span>{t("or")}</span></p>
           </>
         )}
         {fresh ? (
           <>
             <Message>{t("signNew", { email: sentTo ?? "" })}</Message>
-            <a class="btn primary wide press" href={`/signin?next=${encodeURIComponent(location.pathname)}`}>{t("signUp")}</a>
+            <a class="btn primary wide press" href={`/signin?next=${encodeURIComponent(here())}`}>{t("signUp")}</a>
           </>
         ) : (
           <form

@@ -22,14 +22,25 @@ describe("许可和证书", () => {
 
 describe("T63 04 permits by shop", () => {
   it("keeps selections visible and counts only the remaining permits", () => {
-    for (const [kind, first] of [["kitchen", "food"], ["bakery", "food"], ["farm", "farm"], ["other", "other"]] as const) {
+    const { food, farm } = PERMIT_GROUPS;
+    for (const [kind, first] of [["kitchen", food], ["bakery", food], ["farm", farm], ["other", ["business", "cosmetic", "other"]]] as const) {
       const chosen = ["health", "bees", "business"] as const;
       const { visible, more } = permitChoices(kind, chosen);
-      expect(visible.slice(0, PERMIT_GROUPS[first].length)).toEqual(PERMIT_GROUPS[first]);
+      expect(visible.slice(0, first.length)).toEqual(first);
       expect(visible).toEqual(expect.arrayContaining([...chosen]));
       expect([...visible, ...more].sort()).toEqual([...PERMITS].sort());
     }
-    expect(permitChoices("kitchen", []).more).toHaveLength(7);
+    expect(permitChoices("kitchen", []).more).toHaveLength(9);
     expect(permitChoices("kitchen", PERMITS).more).toHaveLength(0);
+  });
+
+  it("asks a hall and a salon about their own first, and has the rest behind (T106)", () => {
+    expect(permitChoices("play", []).visible).toEqual(["business", "liquor", "health", "other"]);
+    expect(permitChoices("salon", []).visible).toEqual(["business", "personal", "other"]);
+    expect(permitChoices("handmade", []).visible).toEqual(["business", "cosmetic", "other"]);
+    for (const kind of ["play", "salon", "handmade"] as const) {
+      const { visible, more } = permitChoices(kind, []);
+      expect([...visible, ...more].sort()).toEqual([...PERMITS].sort());
+    }
   });
 });

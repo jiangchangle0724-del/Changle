@@ -78,6 +78,9 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
   const round = L(zh, "扫码点歌 · 一点就放 · CHANGLE.CA/DJ · ", "SCAN · PICK A SONG · IT PLAYS · CHANGLE.CA/DJ · ");
   // (asked for by name only: this screen is finding its video, find.ts)
   const up = !start ? v.deck?.up : null;
+  // (2026-12-23) its page opened again in the middle of the night: the music waits for a press
+  const held = !!start && !!v.deck?.still;
+  const on = held && v.deck?.song ? nowOf(v, zh).title : null;
   return (
     <section className={`tvx-idle${start ? " is-before" : ""}`} aria-label={L(zh, "扫码点歌", "Scan to pick a song")}>
       <div className={`tvx-disc${start ? "" : " is-on"}`} data-lit>
@@ -100,9 +103,13 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <Arm down={!start} />
       </div>
       <div className="tvx-idle-side">
-        <h1 className={!zh && !up && players ? "is-lines" : undefined}>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
+        <h1 className={!zh && !up && players ? "is-lines" : undefined}>{held ? L(zh, "歌停在这儿了", "The music\nstopped") : up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
-          {up
+          {held
+            ? on
+              ? L(zh, `《${on}》放到一半，歌单都还在`, `Halfway through ${on}. Your playlist is still here`)
+              : L(zh, "歌单都还在", "Your playlist is still here")
+            : up
             ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，${up.find ? "正在找视频" : "马上开始"}`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, ${up.find ? "finding the video" : "coming right up"}`)
             : start || !players
               ? L(zh, "手机当遥控器，不用下载", "Your phone is the remote. No app")

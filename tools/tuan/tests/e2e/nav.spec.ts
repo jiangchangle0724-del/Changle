@@ -307,7 +307,7 @@ test.describe("T66 #14 merchant startup", () => {
     // (a buyer's other pages come in while the phone has nothing else to do, T93)
     await page.waitForLoadState("networkidle");
     const buyer = new Set(scripts);
-    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][async][src]')
+    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][src]')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute("href") ?? node.getAttribute("src")!));
     expect(await links()).not.toContainEqual(expect.stringMatching(/\/my-/));
     scripts.clear();
@@ -323,8 +323,13 @@ test.describe("T66 #14 merchant startup", () => {
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
     expect((await page.reload())?.headers()["cache-control"]).toBe("no-store");
     expect(await links()).toEqual(cold);
+    // (another page of theirs brings its own script instead of 今天's, T107)
+    scripts.clear();
     await page.goto("/tuan/my/t/" + id);
-    expect(await links()).toEqual(expect.arrayContaining(cold));
+    await expect(page.locator(".loading")).toBeHidden();
+    const orders = await links();
+    expect(orders).not.toContainEqual(expect.stringMatching(/\/my-/));
+    expect(orders.length).toBeGreaterThan(5);
   });
 
   test("the service worker never keeps merchant HTML with the buyer shell", async ({ browser }) => {

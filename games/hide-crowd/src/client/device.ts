@@ -27,6 +27,9 @@ export function homeScreenApp(): boolean {
 /** Inside another app's browser (WeChat, Instagram, Facebook, LINE, Weibo, QQ): it has to go to Safari first. */
 export const inAppBrowser = () => /MicroMessenger|Instagram|FBAN|FBAV|Line\/|Weibo|QQ\//i.test(agent());
 
+/** WeChat's own browser: its pages have no share sheet and save no file; its ··· menu sends the page, and a picture is pressed and held. */
+export const inWeChat = () => /MicroMessenger/i.test(agent());
+
 /** An iPhone or an iPod: Safari won't put a page full screen there (an iPad's will). */
 export const iPhone = () => /iPhone|iPod/i.test(agent());
 

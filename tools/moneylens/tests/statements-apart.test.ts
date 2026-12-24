@@ -71,11 +71,11 @@ test("the calendar takes each account as far as its own statements go", async ()
   const [plan] = monthPlan(await household(APART), today, "2026-12");
   const on = (day: string) => plan!.days.find((d) => d.day === `2026-12-${day}`)!.items.map((i) => `${i.name}: ${i.landed ? "in" : i.missing ? "missing" : "expected"}`);
   // the pay of the 15th is in the bank's own statement, though a card's is older; the power's new price is that bill, come
-  assert.deepEqual(["01", "05", "15"].map(on), [["ALDER COURT RENT: in"], ["RIVER POWER: in"], ["Payroll: in"]]);
+  assert.deepEqual(["01", "05", "15"].map(on), [["ALDER COURT RENT: in"], ["RIVER POWER: in"], ["BRIGHT FOUNDRY PAYROLL: in"]]);
   assert.deepEqual(["08", "14"].map(on), [["CLOUDSHELF: in"], ["TUNEBOX: in"]]);
   // the older card's: its days have gone by, and its statement is not in yet
   assert.deepEqual(["09", "12", "20"].map(on), [["STREAMBOX: expected"], ["PINWHEEL MOBILE: expected"], ["HUM GYM: expected"]]);
-  assert.deepEqual(on("28"), ["Payroll: expected"]);
+  assert.deepEqual(on("28"), ["BRIGHT FOUNDRY PAYROLL: expected"]);
   // a line that a statement should have and does not have is missing
   const [gap] = monthPlan(await household({ ...APART, a: "2026-12-14" }, { skip: ["2026-12-12 PINWHEEL MOBILE"] }), today, "2026-12");
   assert.deepEqual(gap!.days.flatMap((d) => d.items).filter((i) => i.missing).map((i) => i.name), ["PINWHEEL MOBILE"]);

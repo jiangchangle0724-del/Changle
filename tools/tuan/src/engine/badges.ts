@@ -18,7 +18,7 @@ export interface Badge<Id extends string = string> {
 }
 
 /** 卫生许可: the permits that come from health and food safety rules (src/engine/permits.ts). */
-export const HEALTH_PERMITS = ["health", "foodsafe", "sfc", "market"] as const;
+export const HEALTH_PERMITS = ["health", "foodsafe", "sfc", "market", "personal"] as const;
 
 /** What a shop has done, as its badges count it. */
 export interface ShopFacts {

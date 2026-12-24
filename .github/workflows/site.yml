@@ -67,6 +67,7 @@ jobs:
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
+      - run: npx tsx tests/superlatives-met.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -88,6 +89,7 @@ jobs:
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
+      - run: npx tsx tests/found.test.ts
       - run: npx tsx tests/keep.test.ts
       - run: npx tsx tests/handout.test.ts
       - run: npx tsx tests/install.test.ts
@@ -118,6 +120,7 @@ jobs:
       - run: npx tsx tests/split-phone.test.ts
       - run: npx tsx tests/split-sentence.test.ts
       - run: npx tsx tests/split-gesture.test.ts
+      - run: npx tsx tests/split-held.test.ts
       - run: npx tsx tests/split-swipe.test.ts
       - run: npx tsx tests/split-zoom.test.ts
       - run: npx tsx tests/split-keys.test.ts
@@ -145,6 +148,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-words.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-gloss.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

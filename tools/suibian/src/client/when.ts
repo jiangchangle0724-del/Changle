@@ -53,6 +53,20 @@ export function whenInside(ms: number, now = Date.now()): string {
 /** When a place opens next: "11:00", "明天 11:00". */
 export const opensLabel = (ms: number, now = Date.now()) => (sameDay(vancouverDay(ms), vancouverDay(now)) ? timeLabel(ms) : whenInside(ms, now));
 
+const DAY = 24 * 3600_000;
+const relative = new Map<string, Intl.RelativeTimeFormat>();
+/** How long ago, in round words: "3天前", "2个月前", "8年前". */
+export function agoLabel(ms: number, now = Date.now()): string {
+  const days = Math.floor((now - ms) / DAY);
+  if (days < 1) return t("today");
+  let f = relative.get(getLang());
+  if (!f) relative.set(getLang(), (f = new Intl.RelativeTimeFormat(locale())));
+  if (days < 7) return f.format(-days, "day");
+  if (days < 30) return f.format(-Math.floor(days / 7), "week");
+  if (days < 350) return f.format(-Math.round(days / 30.44), "month");
+  return f.format(-Math.max(1, Math.floor(days / 365)), "year");
+}
+
 /** What to know about opening hours on the meal's day: a holiday changes them, and a day past the coming week only has the usual ones. */
 export function hoursNote(at: number | null | undefined, now = Date.now()): string | null {
   const day = holidayOn(vancouverDay(at ?? now));

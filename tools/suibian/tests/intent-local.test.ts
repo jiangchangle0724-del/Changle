@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CUISINES, MENU, NEIGHBOURHOODS, NO_LIMITS, cleanIntent, cleanWords, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
+import { isCuisineName, CUISINES, MENU, NEIGHBOURHOODS, NO_LIMITS, cleanIntent, cleanWords, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
 
 const NOW = vancouverMs({ y: 2026, m: 12, d: 12 }, 9 * 60);
 type Fixture = { text: string; expect: Partial<Record<keyof Intent, unknown>> & { halal?: boolean }; local?: boolean };
@@ -172,4 +172,9 @@ test("local intent: distance in either order, by the hour, and the weekend", () 
   assert.equal(readLine("这周末去UBC", NOW).day, 0);
   assert.equal(readLine("周末", vancouverMs({ y: 2026, m: 12, d: 9 }, 9 * 60)).day, 3); // Wednesday → Saturday
   assert.equal(readLine("下周末", NOW).day, 7);
+});
+
+test("a cuisine's name, or a dish: only a dish's answer from Google says more of a place than its cuisine does (2026-12-23)", () => {
+  for (const w of ["中餐", "川菜", "粵菜", "火锅", "日料", "韩餐", "日本料理", "上海菜", "Chinese food", "sushi", "Korean BBQ", "italian restaurant"]) assert.ok(isCuisineName(w), w);
+  for (const w of ["酸菜鱼", "小龙虾", "小笼包", "烤鸭", "自助烤肉", "海底捞", "bubble tea", "din tai fung"]) assert.ok(!isCuisineName(w), w);
 });

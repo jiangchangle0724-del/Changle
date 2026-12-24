@@ -46,6 +46,7 @@ import { readyAgain, type Press } from "../moves";
 import { wallNow } from "../now";
 import { coast, COAST_MS, drawn } from "../predict";
 import { sfx } from "../sound";
+import { wide } from "../turned";
 
 /** (a tag has no word of its own: the call says it on every screen, with both faces, and the point flies up into your chip) */
 const NOTICE: Partial<Record<EventView["t"], Key>> = { foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
@@ -396,7 +397,7 @@ export function Play(props: {
     intro,
     ready: game.readyMs > 0,
     // (beside the card, or held upright, above it)
-    aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
+    aside: props.results ? (wide() ? { x: -0.56, y: -0.32 } : { x: 0, y: 0.3 }) : null,
     you: me ? { seat, mood: game.hot?.you ? "shock" : moodOf(mine && punching && mine.p !== "stunned" ? { ...mine, p: "punch" } : mine, faces.get(seat)) } : null,
     show: modeShow(game),
     hold: card,

@@ -19,6 +19,7 @@ import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
 import { turnStep } from "./turn";
 import { Up, standOf, standTf } from "./up";
 import { file, served } from "../base";
+import { lineAt } from "../stride";
 import { stage } from "../ui/stage3d";
 
 export interface SpaceMark {
@@ -167,23 +168,60 @@ export function slots(n: number, scale: number): Slot[] {
 const ROOM = { near: 1.08, aside: 24, inner: 205 };
 
 export interface Spot extends Slot {
+  /** The space it stands on. */
+  at: number;
   x: number;
   y: number;
 }
 
+/** The shortest way round the board from one space to another, in spaces (back: negative). */
+const shortWay = (d: number) => {
+  const k = ((d % BOARD.length) + BOARD.length) % BOARD.length;
+  return k > BOARD.length / 2 ? k - BOARD.length : k;
+};
+
+/**
+ * Who takes which of their space's places (`to`; a place for each of `seats`): together they step as little as
+ * can be from where they stood (`was`), so nobody changes sides as one of them leaves or another comes. A
+ * newcomer takes what's left, on the side it walks in from.
+ */
+function placesOf(at: number, seats: readonly number[], to: readonly [number, number][], was?: ReadonlyMap<number, Spot>): number[] {
+  const all = seats.map((_, i) => i);
+  if (!was || seats.length < 2) return all;
+  const price = seats.map((seat) => {
+    const w = was.get(seat);
+    if (!w) return to.map(() => 0);
+    const [x, y] = w.at === at ? [w.x, w.y] : xy(angleOf(at) - STEP * Math.sign(shortWay(at - w.at)), RT);
+    return to.map(([tx, ty]) => ((tx - x) ** 2 + (ty - y) ** 2) * (w.at === at ? 1 : 0.1));
+  });
+  let least = Infinity;
+  let best = all;
+  const take = (taken: number[], cost: number) => {
+    if (cost >= least) return;
+    if (taken.length < seats.length) return all.forEach((i) => !taken.includes(i) && take([...taken, i], cost + price[taken.length][i]));
+    least = cost;
+    best = taken;
+  };
+  take([], 0);
+  return best;
+}
+
 /**
  * Where everybody stands: each on its own space (`slots`), and, where another team stands close by on the next
- * one, a little aside from it, so that neither hides the other. Always the same for the same places.
+ * one, a little aside from it, so that neither hides the other. The same places for the same spaces, whatever
+ * went before; which of a space's places each team has goes by where it stood till now (`was`).
  */
-export function standing(list: readonly { seat: number; at: number }[], scale: number): Map<number, Spot> {
+export function standing(list: readonly { seat: number; at: number }[], scale: number, was?: ReadonlyMap<number, Spot>): Map<number, Spot> {
   const bySpace = new Map<number, number[]>();
   for (const t of list) bySpace.set(t.at, [...(bySpace.get(t.at) ?? []), t.seat]);
-  const all = [...bySpace].flatMap(([at, seats]) =>
-    slots(seats.length, scale).map((s, i) => {
+  const all = [...bySpace].flatMap(([at, seats]) => {
+    const spots = slots(seats.length, scale);
+    const has = placesOf(at, seats, spots.map((s) => xy(angleOf(at) + s.fan, s.ring)), was);
+    return spots.map((s, i) => {
       const a = ((angleOf(at) + s.fan) * Math.PI) / 180;
-      return { seat: seats[i], at, k: s.k, a, home: { a, r: s.ring }, r: s.ring };
-    }),
-  );
+      return { seat: seats[has.indexOf(i)], at, k: s.k, a, home: { a, r: s.ring }, r: s.ring };
+    });
+  });
   const xyOf = (o: { a: number; r: number }): [number, number] => [o.r * Math.sin(o.a), -o.r * Math.cos(o.a)];
   for (let round = 0; round < 40; round++) {
     let moved = 0;
@@ -214,7 +252,7 @@ export function standing(list: readonly { seat: number; at: number }[], scale: n
     all.map((o) => {
       const [x, y] = xyOf(o);
       const fan = ((((o.a * 180) / Math.PI - angleOf(o.at)) % 360) + 540) % 360 - 180;
-      return [o.seat, { x, y, fan, ring: o.r, k: o.k }];
+      return [o.seat, { at: o.at, x, y, fan, ring: o.r, k: o.k }];
     }),
   );
 }
@@ -739,6 +777,11 @@ const STRAIGHT_HOP = 90;
 const SENT_ON_MS = 450;
 /** A token walking round: how high it hops (board units) and how long it stays squashed as it lands (ms). */
 const HOP = { h: 22, land: 160 };
+/** Making room, or closing up as one leaves: a little hop over to its new place (board units, ms by how far). */
+const OVER = { h: 7, ms: (far: number) => Math.min(620, 220 + 1.6 * far) };
+/** How far from where it stands a token is drawn, stepping over there, and how much bigger. */
+type Off = { x: number; y: number; k: number };
+const inOut = (p: number) => (p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p));
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -1201,57 +1244,95 @@ export function RoundBoard({
   const straightRef = useRef(straight);
   straightRef.current = straight;
   const posKey = tokens.map((t) => `${t.seat}:${t.at}`).join(",");
-  const spots = standing(tokens, toyScale);
-  const stood = useRef(spots);
+  // (where everybody stands: worked out when somebody has moved, from where they stood till then)
+  const spotsKey = `${posKey}@${toyScale}`;
+  const stood = useRef<{ key: string; spots: Map<number, Spot> } | null>(null);
+  const spots = stood.current?.key === spotsKey ? stood.current.spots : standing(tokens, toyScale, stood.current?.spots);
+  // (who is still on the way there; who has a walk to go, till when, and where it stood)
+  const onWay = useRef(new Map<number, Off>());
+  const setOff = useRef(new Map<number, { spot: Spot; till: number }>());
+  // (till one that's sent on sets off, everybody is drawn in the order they stood in; in the order of their new
+  // places as they close up: `redraw`)
+  const waiting = useRef<{ till: number; spots?: ReadonlyMap<number, Spot> }>({ till: 0 });
+  const [, redraw] = useState(0);
+  // How far in front a team is drawn: the nearer to the viewer, the table where it comes to rest, the further. By
+  // where it's drawn now: where it stood, while one that's sent on waits among them (`before`: as it's sent), and
+  // that one till it's there.
+  const layer = (seat: number, places: ReadonlyMap<number, Spot>, before?: ReadonlyMap<number, Spot>) => {
+    const lies = ((focusRef.current.focusAt - angleOf(focusRef.current.focus)) * Math.PI) / 180;
+    const now = performance.now();
+    const walk = setOff.current.get(seat);
+    const stoodAt = before?.get(seat) ?? (now < waiting.current.till ? waiting.current.spots?.get(seat) : undefined);
+    const { x, y } = stoodAt ?? (walk && now < walk.till ? walk.spot : places.get(seat)!);
+    return x * Math.sin(lies) + y * Math.cos(lies);
+  };
+  // (as they set off and as they come to their places: drawn again only if somebody is over one it stands behind)
+  const inFront = () => {
+    const places = stood.current?.spots;
+    if (!places || !ref.current) return;
+    const drawn = Array.from(ref.current.querySelectorAll<SVGGElement>("[data-seat]"), (el) => Number(el.dataset.seat)).filter((s) => places.has(s));
+    const order = [...drawn].sort((a, b) => layer(a, places) - layer(b, places));
+    if (order.some((s, i) => s !== drawn[i])) redraw((n) => n + 1);
+  };
   useLayoutEffect(() => {
-    // (where each stood that now goes: a move picks it up there, ui/Ride.tsx)
-    for (const tk of tokens) {
-      const was = stood.current.get(tk.seat);
-      if (was && shown.current.get(tk.seat) !== tk.at) stage.stood.set(tk.seat, { x: was.x, y: was.y });
-    }
-    stood.current = spots;
     const g = ref.current;
-    const moves: { seat: number; from: number; delta: number; el: SVGGElement; fan: number; ring: number; start: number; per: number; pressed: number; straight: boolean }[] = [];
+    const now = performance.now();
+    const moves: { seat: number; from: number; delta: number; el: SVGGElement; fan: number; ring: number; own: number; start: number; per: number; pressed: number; straight: boolean; lead: Off; drawn?: Off }[] = [];
+    // Those who stay, but not quite where they stood: they make room for one that comes, or close up behind one
+    // that goes. (The 3D board's toys step over by themselves, world3d/main.ts: they're only told when.)
+    const asides: { seat: number; el: SVGGElement; was: Off; spot: Spot; by: Off; ms: number; h: number; done: boolean }[] = [];
     for (const tk of tokens) {
       const from = shown.current.get(tk.seat);
       shown.current.set(tk.seat, tk.at);
-      if (from === undefined || from === tk.at || reduced || !g || tk.seat === riding) continue;
-      let delta = (tk.at - from + BOARD.length) % BOARD.length;
-      if (delta > BOARD.length / 2) delta -= BOARD.length;
+      const spot = spots.get(tk.seat)!;
+      const was = stood.current?.spots.get(tk.seat);
+      const on = onWay.current.get(tk.seat);
+      // (where it's drawn till now: a move picks it up there, here and in ui/Ride.tsx)
+      const here: Off = was ? { x: was.x + (on?.x ?? 0), y: was.y + (on?.y ?? 0), k: was.k * (on?.k ?? 1) } : spot;
+      if (was && from !== tk.at) stage.stood.set(tk.seat, here);
+      if (from === undefined || reduced || !g || tk.seat === riding) continue;
       const el = g.querySelector<SVGGElement>(`[data-seat="${tk.seat}"]`);
       if (!el) continue;
+      if (from === tk.at) {
+        const by = { x: here.x - spot.x, y: here.y - spot.y, k: here.k / spot.k };
+        const far = Math.hypot(by.x, by.y);
+        if (far > 1 || Math.abs(by.k - 1) > 0.01) asides.push({ seat: tk.seat, el, was: here, spot, by, ms: OVER.ms(far), h: far > 12 ? OVER.h : 0, done: false });
+        continue;
+      }
+      const delta = shortWay(tk.at - from);
+      const { fan, ring, k: own } = spot;
+      // (it steps from where it stood onto the ring beside the spaces, as big as one alone, and at the end aside
+      // to its place among the others there: stride.ts lineAt)
+      const [x0, y0] = xy(angleOf(from), RT);
+      const lead = { x: here.x - x0, y: here.y - y0, k: here.k };
       const w = walksRef.current?.[tk.seat];
-      const now = performance.now();
       const fly = straightRef.current?.[tk.seat];
       const straight = fly !== undefined && fly > now - 4000;
-      const shortest = (d: number) => {
-        const k = ((d % BOARD.length) + BOARD.length) % BOARD.length;
-        return k > BOARD.length / 2 ? k - BOARD.length : k;
-      };
       if (w?.via !== undefined && w.via !== tk.at && w.via !== from) {
         // Walked to where the throw took it, in step, then sent straight on from there (to Immigration):
         // the walk, a moment on the space, then the flight over the middle.
-        const fan = Number(el.dataset.fan ?? 0);
-        const ring = Number(el.dataset.ring ?? RT);
-        const d1 = shortest(w.via - from);
-        const d2 = shortest(tk.at - w.via);
+        const d1 = shortWay(w.via - from);
+        const d2 = shortWay(tk.at - w.via);
         const start = w.start > now - 4000 ? w.start : now;
-        moves.push({ seat: tk.seat, from, delta: d1, el, fan, ring, start, per: w.per, pressed: 0, straight: false });
-        if (d2) moves.push({ seat: tk.seat, from: w.via, delta: d2, el, fan, ring, start: Math.max(now, start + w.per * Math.abs(d1) + SENT_ON_MS), per: STRAIGHT_MS / Math.abs(d2), pressed: 0, straight: true });
+        if (was) setOff.current.set(tk.seat, { spot: was, till: start + w.per * Math.abs(d1) + SENT_ON_MS + STRAIGHT_MS });
+        moves.push({ seat: tk.seat, from, delta: d1, el, fan: 0, ring: RT, own, start, per: w.per, pressed: 0, straight: false, lead });
+        if (d2) moves.push({ seat: tk.seat, from: w.via, delta: d2, el, fan, ring, own, start: Math.max(now, start + w.per * Math.abs(d1) + SENT_ON_MS), per: STRAIGHT_MS / Math.abs(d2), pressed: 0, straight: true, lead: { x: 0, y: 0, k: 1 } });
         continue;
       }
       // (a beat we know of: the walk starts when the thrower's does, a space at its pace; otherwise now)
       // (a flight the board couldn't show as it set off, under a move's camera, sets off now)
       const start = straight ? Math.max(fly!, now) : w && w.start > now - 4000 ? w.start : now;
       const per = straight ? STRAIGHT_MS / Math.abs(delta) : w ? w.per : perSpace(Math.abs(delta), 1);
-      moves.push({ seat: tk.seat, from, delta, el, fan: Number(el.dataset.fan ?? 0), ring: Number(el.dataset.ring ?? RT), start, per, pressed: 0, straight });
+      if (was) setOff.current.set(tk.seat, { spot: was, till: start + per * Math.abs(delta) });
+      moves.push({ seat: tk.seat, from, delta, el, fan, ring, own, start, per, pressed: 0, straight, lead });
     }
-    if (!moves.length) return;
+    onWay.current.clear();
+    if (!moves.length && !asides.length) return;
     // Publish the line while the dice are still in the air, so a traveler can step onto it.
     // Only the first part of a walk followed by a flight goes round the ring.
     const lines = moves.map(({ seat, from, delta, start, per, fan, ring, straight }) => {
       if (straight) return;
-      const line = { from, delta, start, per, fan, ring };
+      const line = { from, delta, start, per, mid: RT, fan, ring };
       stage.walks.set(seat, line);
       return line;
     });
@@ -1261,8 +1342,35 @@ export function RoundBoard({
     };
     // A hop to each space: up and stretched a little in the air, its shadow staying on the board and
     // shrinking under it, and squashed onto its feet as it lands (on each space, and after the last).
-    const parts = moves.map((m) => ({ token: m.el.querySelector<SVGGElement>(".token"), shadow: m.el.querySelector<SVGEllipseElement>(".token > ellipse") }));
+    const partsOf = (el: SVGGElement) => ({ token: el.querySelector<SVGGElement>(".token"), shadow: el.querySelector<SVGEllipseElement>(".token > ellipse") });
+    const parts = moves.map((m) => partsOf(m.el));
+    const asideParts = asides.map((m) => partsOf(m.el));
     let raf = 0;
+    // (they close up once the one that goes has set off: while it waits for the dice it still stands among them.
+    // And by the frames that are drawn, not by the clock: a throw is just when a slow big screen draws none for
+    // a moment, and they'd be over there before anybody saw them go)
+    const free = moves.length ? Math.min(...moves.map((m) => m.start)) : 0;
+    waiting.current = { till: moves.length && asides.length ? free : 0, spots: stood.current?.spots };
+    const ends = moves.map((m) => m.start + m.per * Math.abs(m.delta));
+    const looks = ahead ? [...(asides.length ? [free] : []), ...ends].map((t) => window.setTimeout(inFront, Math.max(0, t - now) + 5)) : [];
+    // (and by the clock, a moment after they should be: a page that draws no frames for now, a phone put aside or
+    // a big screen too busy, has everybody in place all the same)
+    const by = Math.max(...ends, ...asides.map((m) => Math.max(now, free) + m.ms)) + 400;
+    const settle = window.setTimeout(() => {
+      if (!asides.every((m) => m.done) || !moves.every((m) => m.pressed)) {
+        cancelAnimationFrame(raf);
+        stepped = Infinity;
+        step(performance.now());
+      }
+      if (ahead) inFront();
+    }, by - now);
+    let stepped = 0;
+    let last = 0;
+    const frame = (now: number) => {
+      stepped += last && now > free ? Math.min(100, now - last) : 0;
+      last = now;
+      step(now);
+    };
     const step = (now: number) => {
       let going = false;
       const k = standRef.current;
@@ -1277,11 +1385,15 @@ export function RoundBoard({
         }
         const p = Math.max(0, Math.min(1, e / dur));
         if (e < dur + HOP.land) going = true;
-        let x: number, y: number, air: number, hop: number, since: number, land: number;
+        // (`left`: how much is left of the way over from where it stood; `near`: how much it has of the way to
+        // where it will stand)
+        let x: number, y: number, air: number, hop: number, since: number, land: number, left: number, near: number;
         if (m.straight) {
           // (straight over the middle, easing off and in, high up in the air between)
-          const q = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-          const [x0, y0] = xy(angleOf(m.from) + m.fan, m.ring);
+          const q = inOut(p);
+          left = 1 - q;
+          near = q;
+          const [x0, y0] = xy(angleOf(m.from), RT);
           const [x1, y1] = xy(angleOf(m.from + m.delta) + m.fan, m.ring);
           x = x0 + (x1 - x0) * q;
           y = y0 + (y1 - y0) * q;
@@ -1298,17 +1410,26 @@ export function RoundBoard({
           // (since it last landed: on a space on the way, a quick push off it; on the last one, settling)
           since = p >= 1 ? e - dur : done >= 1 ? u * m.per : Infinity;
           land = p >= 1 ? HOP.land : Math.min(HOP.land, 0.15 * m.per);
-          [x, y] = xy(angleOf(at) + m.fan, m.ring);
+          const line = lineAt({ ...m, mid: RT }, done);
+          near = line.near;
+          left = line.left;
+          [x, y] = xy(angleOf(at) + line.fan, line.ring);
         }
         const squash = since < land ? (1 - since / land) * (p >= 1 ? 1 : 0.6) : 0;
+        x += m.lead.x * left;
+        y += m.lead.y * left;
+        const size = (1 + (m.lead.k - 1) * left + (m.own - 1) * near) / m.own;
+        m.drawn = { x, y, k: size };
         m.el.dataset.x = x.toFixed(1);
         m.el.dataset.y = y.toFixed(1);
         m.el.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(-rot.current).toFixed(2)}) translate(0 ${(-hop).toFixed(1)})${up}`);
         const { token, shadow } = parts[i];
         const feet = Number(shadow?.getAttribute("cy") ?? 0);
+        // (a 3D toy is as big as its token says: it waits among the others as big as it was)
+        if (!ahead && token) token.dataset.k = String(e < 0 ? m.lead.k : m.own);
         if (token) {
-          const sx = 1 + 0.12 * squash - 0.05 * air;
-          const sy = 1 - 0.14 * squash + 0.07 * air;
+          const sx = (1 + 0.12 * squash - 0.05 * air) * size;
+          const sy = (1 - 0.14 * squash + 0.07 * air) * size;
           if (Math.abs(sx - 1) + Math.abs(sy - 1) < 0.002) token.removeAttribute("transform");
           else token.setAttribute("transform", `translate(0 ${feet.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(0 ${(-feet).toFixed(1)})`);
         }
@@ -1329,21 +1450,71 @@ export function RoundBoard({
           if (now - (m.start + steps * m.per) < 300) pressSpace(svgRef.current, (((m.from + m.delta) % BOARD.length) + BOARD.length) % BOARD.length, true);
         }
       });
-      if (going) raf = requestAnimationFrame(step);
+      asides.forEach((m, i) => {
+        if (m.done) return;
+        const { token, shadow } = asideParts[i];
+        // (a 3D toy stands where its token says, and as big: there till they're let go)
+        if (!ahead) {
+          m.done = now >= free;
+          going ||= !m.done;
+          const { x, y, k } = m.done ? m.spot : m.was;
+          m.el.dataset.x = x.toFixed(1);
+          m.el.dataset.y = y.toFixed(1);
+          if (token) token.dataset.k = String(k);
+          return;
+        }
+        const p = Math.min(1, stepped / m.ms);
+        if (p >= 1) {
+          m.done = true;
+          onWay.current.delete(m.seat);
+          token?.removeAttribute("transform");
+          shadow?.removeAttribute("transform");
+          return;
+        }
+        going = true;
+        const left = 1 - inOut(p);
+        const at = { x: m.by.x * left, y: m.by.y * left, k: 1 + (m.by.k - 1) * left };
+        onWay.current.set(m.seat, at);
+        // (on its space's own upright drawing, so in the screen's directions, not the turned table's)
+        const a = (rot.current * Math.PI) / 180;
+        const feet = Number(shadow?.getAttribute("cy") ?? 0);
+        const hop = m.h * Math.sin(Math.PI * p);
+        const x = at.x * Math.cos(a) - at.y * Math.sin(a);
+        const y = (at.x * Math.sin(a) + at.y * Math.cos(a) - hop) / k;
+        token?.setAttribute("transform", `translate(${x.toFixed(1)} ${(y + feet).toFixed(1)}) scale(${at.k.toFixed(3)}) translate(0 ${(-feet).toFixed(1)})`);
+        shadow?.setAttribute("transform", `translate(0 ${(hop / k / at.k).toFixed(1)})`);
+      });
+      if (going) raf = requestAnimationFrame(frame);
     };
     // (straight away, before the board is painted: a token waiting for the thrower's beat stays put)
     step(performance.now());
     return () => {
       cancelAnimationFrame(raf);
+      for (const t of [...looks, settle]) clearTimeout(t);
       // (cut short: nothing left squashed or in the air, and each token where the board has it now,
       // `data-hx`, `data-hy`: left part of the way, it stayed there till the board moved it again, as
       // a flat token, and as a 3D traveler reading where it stands from it)
       const up = standTf(standRef.current);
+      for (const { token, shadow } of [...parts, ...asideParts]) {
+        token?.removeAttribute("transform");
+        shadow?.removeAttribute("transform");
+      }
+      if (!ahead) {
+        // (those still waiting too: where the board has them now, `data-hk` as big)
+        for (const { el } of [...asides, ...moves]) {
+          const { hx, hy, hk } = el.dataset;
+          const token = el.querySelector<SVGGElement>(".token");
+          if (token && hk) token.dataset.k = hk;
+          if (hx) el.dataset.x = hx;
+          if (hy) el.dataset.y = hy;
+        }
+      }
       moves.forEach((m, i) => {
         release(i);
         delete m.el.dataset.walking;
-        parts[i].token?.removeAttribute("transform");
-        parts[i].shadow?.removeAttribute("transform");
+        // (part of the way there: the drawn board's goes on from where it is)
+        const to = spots.get(m.seat);
+        if (ahead && to && m.drawn) onWay.current.set(m.seat, { x: m.drawn.x - to.x, y: m.drawn.y - to.y, k: m.drawn.k });
         const { hx, hy } = m.el.dataset;
         if (hx === undefined || hy === undefined || !m.el.isConnected) return;
         m.el.dataset.x = hx;
@@ -1352,6 +1523,9 @@ export function RoundBoard({
       });
     };
   }, [posKey, reduced]);
+  useLayoutEffect(() => {
+    stood.current = { key: spotsKey, spots };
+  }, [spotsKey]);
 
   // Life on the board between moves: now and then one token looks round or bobs, and a hotel's sign
   // (or a city's owner mark) catches the light. One at a time, for a second, so a phone draws only
@@ -1453,9 +1627,10 @@ export function RoundBoard({
     const city = m?.owner && CITY_AT[at];
     if (city) held[city.id] = { color: m!.owner!.color, down: !!m!.mortgaged };
   });
-  // (how near the viewer a spot of the board is, the table where it comes to rest)
+  // (how the table comes to rest, for what stands on the islands: the nearer to the viewer, the further in front)
   const lies = focusAt - angleOf(focus);
-  const nearness = ({ x, y }: Spot) => x * Math.sin((lies * Math.PI) / 180) + y * Math.cos((lies * Math.PI) / 180);
+  // (one is sent on, and this is the first it's drawn since: they're still where they stood)
+  const before = !reduced && tokens.some((tk) => tk.seat !== riding && (shown.current.get(tk.seat) ?? tk.at) !== tk.at) ? stood.current?.spots : undefined;
 
   return (
     <>
@@ -1625,14 +1800,14 @@ export function RoundBoard({
         {tokens
           .map((tk) => ({ tk, slot: spots.get(tk.seat)! }))
           // (the nearer to the viewer, the further in front)
-          .sort((a, b) => nearness(a.slot) - nearness(b.slot))
+          .sort((a, b) => layer(a.tk.seat, spots, before) - layer(b.tk.seat, spots, before))
           .map(({ tk, slot }) => {
             const { x, y } = slot;
             const s = tokenScale * slot.k;
             const now = (turn === undefined ? tk.at === active : tk.seat === turn) && tk.mood !== "sad";
             const shared = tokens.some((o) => o.at === tk.at && o.seat !== tk.seat);
             return (
-              <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
+              <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1), "data-hk": slot.k }}>
                 <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
                   <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
                   <g class="hop">

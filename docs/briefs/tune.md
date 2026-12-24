@@ -27,6 +27,7 @@
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
 - 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
   卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
+- 宣传用的图和视频：`site/scripts/tune_film/`（README 里有用法）。在本地网站上拍真的游戏，视频带着游戏自己的声音：`tape.py` 让页面的钟、动画和声音一格一格一起走，别的页面也能用
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `tune` 的那一项；上手三步在 `site/src/games/rules/frames.ts`
 - 打开得快：卡片一打开就先下载游戏（`site/src/games/ahead.ts` → `site/src/party/tune/ahead.ts`）；挑战链接的地址 `/g/name-that-tune/play` 有自己的一页（`site/scripts/postbuild.ts`），聊天里的预览写着猜歌名，游戏的文件和首页的一起下载
 
@@ -63,7 +64,7 @@
   - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
-  - 老的舞台和两个会跳舞的小人（`stage.tsx` `old-stage.css` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
+  - 老的舞台没有地方用了：`stage.tsx` `old-stage.css` `crew.tsx`、`scripts/stage_check.py`、`proto/stage-lab.*`。不进网页，留着不碍事，要删先问 Steve。会跳舞的小人（`performer.ts` `moves.ts`、`tests/performer.test.ts`）不能删：打碟的电视上还在用（`party/dj/Coach.tsx`）。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
@@ -127,3 +128,4 @@
 - 2026-11-20 Steve 说没做完的接着做（他不在家）。用 WebKit 查了 iPhone 闪退，联机也能发起挑战了；按新的项目规则，CI 过了自己合并（#714）。建了 `docs/status/tune.md`。在 changle.ca 上两部手机实玩了一局联机再发出挑战，发现没赢的人发出时话里写成「我拿了 3 分」，改成写赢的人的名字（#719）。
 - 2026-12-21 Steve 要全面扫描加大升级。扫出 15 个问题（设置太多、歌太冷门、抢答要裁判、第四个歌名在屏幕外、揭晓被罚酒盖住、一首歌加载不出来就没声音……），整个重做，12-22 上线。 12-22 下午 #1984 合并上线，上线后在 changle.ca 上三部手机加电视走了一遍。合并前又找出三处看不见的错：「写上名字」打开的弹层藏在后面、微信里「发挑战」没有任何反应、唱片换了颜色按钮还是紫的，一起修了。
 - 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。接着又补了三处：放歌时手机会自己黑屏；iPhone 上拍下去手里没有感觉；「放你自己的歌」一拍，音乐 App 就停了。
+- 2026-12-22 夜里：做了小红书的四张图和一段 18 秒的竖屏视频，建议 12-28（周一）晚上发（12-27 是戏精大赏的），文字在 Project 文档 `claude/name-that-tune-2026-12.md`。视频里的歌是八音盒的《友谊地久天长》，不用苹果的试听。

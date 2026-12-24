@@ -26,18 +26,33 @@ export type PdfLine = { y: number; h: number; runs: PdfRun[] };
 /**
  * A page's runs gathered into lines, top to bottom. Two runs are on one line when the lines their
  * letters stand on are less than a third of the type's height apart: the cents of an amount set
- * a little higher, or a column set by another hand, stay on their line.
+ * a little higher, or a column set by another hand, stay on their line. A line stands where the
+ * longest of its runs does, so that a mark beside it does not part it. The same text set again a
+ * hair beside itself, as some PDFs print what is bold, is there once.
  */
 export function linesOf(page: PdfPage): PdfLine[] {
   const lines: PdfLine[] = [];
+  let longest = 0;
   for (const run of [...page.runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const line = lines[lines.length - 1];
     if (line && Math.abs(run.y - line.y) <= Math.max(run.h, line.h, 1) * 0.35) {
       line.runs.push(run);
       line.h = Math.max(line.h, run.h);
-    } else lines.push({ y: run.y, h: run.h, runs: [run] });
+      if (run.text.length > longest) line.y = run.y;
+    } else {
+      lines.push({ y: run.y, h: run.h, runs: [run] });
+      longest = 0;
+    }
+    longest = Math.max(longest, run.text.length);
   }
-  for (const line of lines) line.runs.sort((a, b) => a.x - b.x);
+  for (const line of lines) {
+    line.runs.sort((a, b) => a.x - b.x);
+    line.runs = line.runs.filter((run, i) => {
+      // (closer than the narrowest letter is wide: the second l of "bill" stands further on)
+      for (let j = i - 1; j >= Math.max(0, i - 8) && run.x - line.runs[j]!.x < run.h * 0.15; j--) if (line.runs[j]!.text === run.text) return false;
+      return true;
+    });
+  }
   return lines;
 }
 

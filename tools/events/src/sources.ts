@@ -1,6 +1,6 @@
 // Where the events come from, and how each is fetched and read, part by part (a page of a listing).
 // Adding a source: an entry here, a parser in src/parsers/, a saved response in tests/fixtures/.
-import { parseBiblioCommons, lastStartMs, type BcPage } from "./parsers/bibliocommons";
+import { feedParts, feedReaches, isLibraryFeed, moreAfter, parseLibraryFeed } from "./parsers/bibliocommons";
 import { parseBpl, type BplFeed } from "./parsers/bpl";
 import { parseIcal } from "./parsers/ical";
 import { isLwPage, parseLiveWhale } from "./parsers/livewhale";
@@ -68,11 +68,14 @@ export interface SourceDef extends Source {
   /** At most this many parts in a run. */
   maxParts: number;
   /**
-   * The site refuses the Worker's requests: each morning a GitHub job reads its parts before the
-   * run, with the same requests, and hands them over (src/handoff.ts). The run reads those, and asks
-   * the site itself only for a part nothing was handed over for. (BiblioCommons pages only, for now.)
+   * The site refuses the Worker's requests: each morning a GitHub job reads its answer before the run,
+   * with the same request, and hands it over in the parts this cuts it into (src/handoff.ts). The run
+   * reads those, and asks the site itself only for a part nothing was handed over for. (The
+   * libraries' feeds, for now.)
    */
-  handoff?: boolean;
+  handoff?(raw: string, w: Window): string[];
+  /** The answer goes on for months, the soonest first: it's read until this says the newest of it is past the window. */
+  enough?(newest: string, w: Window): boolean;
 }
 
 /** Who's asking, for the sites we read (they can see it's us, and how to reach us). */
@@ -101,11 +104,10 @@ const DAY = 86_400_000;
 const vanDay = (ms: number) => vanIso(ms).slice(0, 10);
 
 /**
- * A public library's events on BiblioCommons (`lib`: its name there). 25 a page keeps a step well
- * inside its 10 ms of CPU (a page is 250 to 420 KB of JSON); two weeks is 7 to 12 pages. (It serves
- * at most 50 a page whatever the limit: never ask for more.) BiblioCommons has answered 403 to the
- * Worker since its first live run (2 November 2026), and 200 to the same request from anywhere else:
- * a GitHub job reads these pages at 05:50 and hands them over (src/handoff.ts).
+ * A public library's events on BiblioCommons (`lib`: its name there), from its own feed. BiblioCommons
+ * has answered 403 to the Worker since its first live run (2 November 2026), and 200 to the same
+ * request from anywhere else: a GitHub job reads the feed before the run and hands it over, some
+ * 50 events a part (src/handoff.ts).
  */
 function library(id: string, name: string, lib: string): SourceDef {
   return {
@@ -114,18 +116,16 @@ function library(id: string, name: string, lib: string): SourceDef {
     kind: "bibliocommons",
     tier: 1,
     lang: "en",
-    url: `https://gateway.bibliocommons.com/v2/libraries/${lib}/events/search`,
+    url: `https://${lib}.bibliocommons.com/events/rss/all`,
     maxParts: 24,
-    handoff: true,
-    request(part) {
-      return `${this.url}?limit=25&page=${part + 1}`;
+    enough: (newest, w) => feedReaches(newest, w.toMs),
+    handoff: (raw, w) => feedParts(raw, w.toMs),
+    request() {
+      return this.url;
     },
-    parse(raw, _part, w) {
-      const page = JSON.parse(raw) as BcPage;
-      const events = parseBiblioCommons(page, { source: this.id, library: lib });
-      const p = page.events.pagination;
-      const more = !!p && p.page < p.pages && lastStartMs(page) < w.toMs;
-      return { events, more };
+    parse(raw) {
+      if (!isLibraryFeed(raw)) throw new Error("not a library's events feed");
+      return { events: parseLibraryFeed(raw, this.id), more: moreAfter(raw) };
     },
   };
 }

@@ -4,7 +4,7 @@
  * picture does: the phone's own share sheet where it takes a picture (iPhone's Safari, Android's Chrome), a
  * download on a computer, and in WeChat's own browser, which does neither, a long press on the picture.
  */
-import { Download, Share } from "lucide-react";
+import { Download, PenLine, Share } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { track } from "../../lib/track";
@@ -25,7 +25,7 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
-export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: boolean; /** whose card; null is everyone's photo */ who: string | null; onWho: (id: string | null) => void; onClose: () => void; night: NightPoster; mode: "one" | "net" }) {
+export function PosterSheet({ open, who, onWho, onClose, night, mode, nameless }: { open: boolean; /** whose card; null is everyone's photo */ who: string | null; onWho: (id: string | null) => void; onClose: () => void; night: NightPoster; mode: "one" | "net"; /** how many on it are still a number (3号), and the way to write their names down first */ nameless?: { n: number; ask: () => void } }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   /** each picture once made, by whose it is ("" everyone's); null: this phone couldn't */
@@ -107,6 +107,13 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: 
             </button>
           ))}
         </div>
+        {nameless && (
+          <button type="button" className="sup-poster-names" onClick={nameless.ask}>
+            <PenLine size={18} aria-hidden="true" />
+            <span>{zh ? `${nameless.n} 个人还没写名字` : `${nameless.n} ${nameless.n > 1 ? "people have" : "person has"} no name yet`}</span>
+            <b>{zh ? "写上" : "Add"}</b>
+          </button>
+        )}
         {now === null ? (
           <p className="hint">{zh ? "这台手机画不出图。截个屏也行。" : "This phone couldn't draw the picture. A screenshot works too."}</p>
         ) : (

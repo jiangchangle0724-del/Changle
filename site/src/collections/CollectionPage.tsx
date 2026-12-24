@@ -6,6 +6,7 @@ import { setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { go, pathOf, type CollectionId } from "../router";
 import { usePenaltyText, useStore } from "../store";
+import { Guide } from "../ui/Guide";
 import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { Tile } from "../ui/Tile";
@@ -54,6 +55,7 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
           />
         ))}
       </div>
+      <Guide of={id} />
       <nav aria-labelledby="more-collections">
         <h2 id="more-collections">{zh ? "更多合集" : "More collections"}</h2>
         {COLLECTIONS.filter((c) => c.id !== id).map((c) => (

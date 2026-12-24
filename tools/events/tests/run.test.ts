@@ -2,14 +2,15 @@
 // what they said on 2026-10-31 and 2026-11-01 (tests/fixtures). No network.
 import { env } from "cloudflare:workers";
 import luma from "./fixtures/luma/vancouver-2026-10-31.ics?raw";
-import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
-import rpl from "./fixtures/bibliocommons/rpl-2026-11-01-p1.json?raw";
+import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
+import rpl from "./fixtures/bibliocommons/rpl-2026-11-01.xml?raw";
 import ubc from "./fixtures/ical/ubc-2026-10-31.ics?raw";
 import { NOTHING_ON } from "./fakes";
 import bpl from "./fixtures/bpl/events-2026-11-01.json?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useArrival } from "../src/arrival";
 import { keepHandoff } from "../src/handoff";
+import { feedParts } from "../src/parsers/bibliocommons";
 import { LIVE_KEY, publish } from "../src/publish";
 import { fetchStep, morningTurn, runDay as trigger, type RunOptions, type StepRunner } from "../src/run";
 import { MEETUP_GROUPS } from "../src/follows";
@@ -20,7 +21,7 @@ import worker from "../src/worker";
 import type { Published } from "../src/types";
 
 /** The fake morning's steps, in order: one a source, more of the ones with more to read (Meetup's groups are read five a step). */
-const PARTS: Record<string, number> = { vpl: 2, rpl: 2, ubc: 2, langara: 2, meetup: Math.ceil(MEETUP_GROUPS.length / 5) };
+const PARTS: Record<string, number> = { ubc: 2, langara: 2, meetup: Math.ceil(MEETUP_GROUPS.length / 5) };
 const MORNING = SOURCES.flatMap((s) => Array.from({ length: PARTS[s.id] ?? 1 }, (_, part) => `${s.id}:${part}`));
 
 const steps: StepRunner = { fetchSource: (a) => fetchStep(env, a), publish: (a) => publish(env, a.runId, a.note ?? null) };
@@ -30,40 +31,19 @@ const steps: StepRunner = { fetchSource: (a) => fetchStep(env, a), publish: (a) 
  */
 const runDay = (s: StepRunner, db: D1Database, runId: string, opts: RunOptions = {}) => trigger(s, db, runId, { maxSteps: 200, ...opts });
 
-/** A library's next page once the events run out: the first page with no events on it. */
-function emptyAfter(page: string): string {
-  const empty = JSON.parse(page);
-  empty.events.results = [];
-  return JSON.stringify(empty);
-}
-
-/** A library's second page: the first one's events again, as other events (other ids, "(page 2)" titles). */
-function secondPage(page: string): string {
-  const p = JSON.parse(page);
-  const ids: string[] = p.events.results;
-  p.entities.events = Object.fromEntries(
-    ids.map((id) => {
-      const ev = structuredClone(p.entities.events[id]);
-      ev.id = `${id}-2`;
-      ev.definition.title = `${ev.definition.title} (page 2)`;
-      return [ev.id, ev];
-    }),
-  );
-  p.events.results = ids.map((id) => `${id}-2`);
-  p.events.pagination.page = 2;
-  return JSON.stringify(p);
-}
+/** Vancouver's feed as the GitHub job hands it over, had it 25 events a part: 25, and the 15 after them. */
+const vplParts = feedParts(vpl, Date.parse("2026-12-01T00:00:00Z"), 25);
+/** Its first 25 events alone: what the library has once it takes the others off its list. */
+const vplLess = feedParts(vplParts[0], Date.parse("2026-12-01T00:00:00Z"))[0];
 
 /**
- * The sources, as they answered: Luma's feed; each library's first page, then nothing; UBC's first
- * two days, then nothing. `librariesRefuse`: BiblioCommons answers the Worker 403, as since 2 November.
- * `vplSecond`: Vancouver's library lists a second page of events ("listed"), or that page fails ("fails").
+ * The sources, as they answered: Luma's feed; the libraries' feeds; UBC's first two days, then nothing.
+ * `librariesRefuse`: BiblioCommons answers the Worker 403, as since 2 November.
  */
 const SFU_EMPTY = JSON.stringify({ meta: { page: 1, total_pages: 0, total_results: 0 }, data: [] });
 const SHOWPASS_EMPTY = JSON.stringify({ count: 0, next: null, previous: null, results: [] });
 
-
-function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean; vplSecond?: "listed" | "fails" } = {}) {
+function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean } = {}) {
   const calls: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -84,16 +64,8 @@ function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean; vplSecon
       if (new Headers(init?.headers).get("if-none-match") === '"luma-1"') return new Response(null, { status: 304, headers: { etag: '"luma-1"' } });
       return new Response(luma, { headers: { "content-type": "text/calendar", etag: '"luma-1"' } });
     }
-    const lib = /\/libraries\/(\w+)\/events/.exec(url)?.[1];
-    if (lib) {
-      if (opts.librariesRefuse) return new Response("Forbidden", { status: 403 });
-      const page = lib === "vpl" ? vpl : lib === "yourlibrary" ? rpl : null;
-      if (!page) return new Response("not found", { status: 404 });
-      if (url.includes("page=1")) return new Response(page, { headers: { "content-type": "application/json" } });
-      if (lib === "vpl" && url.endsWith("page=2") && opts.vplSecond === "fails") return new Response("oops", { status: 500 });
-      if (lib === "vpl" && url.endsWith("page=2") && opts.vplSecond) return new Response(secondPage(page), { headers: { "content-type": "application/json" } });
-      return new Response(emptyAfter(page), { headers: { "content-type": "application/json" } });
-    }
+    const feed = url === "https://vpl.bibliocommons.com/events/rss/all" ? vpl : url === "https://yourlibrary.bibliocommons.com/events/rss/all" ? rpl : null;
+    if (feed) return opts.librariesRefuse ? new Response("Forbidden", { status: 403 }) : new Response(feed, { headers: { "content-type": "application/rss+xml;charset=UTF-8" } });
     return new Response("not found", { status: 404 });
   });
   return calls;
@@ -133,9 +105,7 @@ describe("a morning run", () => {
     expect(log).toMatchObject([
       { source: "luma-vancouver", part: 0, via: "fetch", http_status: 200, found: 15, error: null, note: null },
       { source: "vpl", part: 0, ...direct, http_status: 200, found: 40, in_window: 40, added: 40, error: null },
-      { source: "vpl", part: 1, ...direct, http_status: 200, found: 0, error: null },
       { source: "rpl", part: 0, ...direct, http_status: 200, found: 25, in_window: 25, added: 25, error: null },
-      { source: "rpl", part: 1, ...direct, http_status: 200, found: 0, error: null },
       // Burnaby: 113 programs still to come, 27 of them in the window
       { source: "bpl", part: 0, http_status: 200, found: 113, in_window: 27, added: 27, error: null },
       // UBC: 30 in its answer, 6 anyone can walk into (all 6 overlap the window), then an empty answer
@@ -229,7 +199,7 @@ describe("a morning run", () => {
     // Richmond wasn't reached today: its events from yesterday stay up
     expect(pub.events.some((e) => e.title === "Cambie Scavenger Hunt")).toBe(true);
     const status = await api("/go/api/status");
-    expect(status.body.progress).toMatchObject({ nextSource: "vpl", nextPart: 1, steps: 2, triggers: 1 });
+    expect(status.body.progress).toMatchObject({ nextSource: "rpl", nextPart: 0, steps: 2, triggers: 1 });
   });
 
   it("a source that fails keeps yesterday's events; under half of yesterday's isn't published", async () => {
@@ -251,64 +221,60 @@ describe("a morning run", () => {
 
   it("a source that fails part-way keeps what it listed on the pages it couldn't read; read to the end, it drops what it stopped listing", async () => {
     const vancouver = (p: Published) => p.events.filter((e) => e.sourceName === "Vancouver Public Library");
-    const onPage2 = (p: Published) => vancouver(p).filter((e) => e.title.endsWith("(page 2)")).length;
-    // 31 October: Vancouver's library has two pages of events
-    sources({ vplSecond: "listed" });
+    const second = new Set([...vplParts[1].matchAll(/<link>([^<]+\/events\/[0-9a-f]{24})</g)].map((m) => m[1]));
+    const onPart2 = (p: Published) => vancouver(p).filter((e) => second.has(e.url)).length;
+    const live = async () => (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
+    // 31 October: Vancouver's library, in two parts
+    sources({ librariesRefuse: true });
+    for (const [part, raw] of vplParts.entries()) await keepHandoff(env.CACHE, "2026-10-31", "vpl", part, raw);
     await runDay(steps, env.DB, "2026-10-31");
-    expect(onPage2((await env.CACHE.get<Published>(LIVE_KEY, "json"))!)).toBe(40);
-    // 1 November: its first page reads, the second fails
-    sources({ vplSecond: "fails" });
+    expect([vancouver(await live()).length, onPart2(await live())]).toEqual([40, 15]);
+    // 1 November: its first part came, the second didn't, and the library won't say
+    await keepHandoff(env.CACHE, "2026-11-01", "vpl", 0, vplParts[0]);
     await runDay(steps, env.DB, "2026-11-01");
     expect((await logOf("2026-11-01")).filter((l) => l.source === "vpl")).toMatchObject([
-      { part: 0, found: 40, error: null },
-      { part: 1, http_status: 500, error: "HTTP 500: oops" },
+      { part: 0, found: 25, error: null },
+      { part: 1, via: "fetch", http_status: 403, error: "HTTP 403: Forbidden" },
     ]);
-    // the second page's events still to come stay up (they were there yesterday), with today's first page
-    const { n: upcoming } = (await env.DB.prepare("SELECT count(*) AS n FROM events WHERE source = 'vpl' AND title LIKE '%(page 2)' AND end_utc >= ?1").bind(Date.parse("2026-11-01T07:00:00Z")).first<{ n: number }>())!;
-    expect(upcoming).toBeGreaterThan(0);
-    const failedPartWay = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
-    expect(failedPartWay.runId).toBe("2026-11-01");
-    expect(onPage2(failedPartWay)).toBe(upcoming);
-    expect(vancouver(failedPartWay).length).toBeGreaterThan(upcoming);
-    // 2 November: read to the end, and the second page is gone from the library: so are its events
-    sources();
+    // the second part's events stay up (they were there yesterday), with today's first part
+    expect((await live()).runId).toBe("2026-11-01");
+    expect(onPart2(await live())).toBe(15);
+    expect(vancouver(await live()).length).toBeGreaterThan(15);
+    // 2 November: read to the end, and those are gone from the library: so are they from the list
+    await keepHandoff(env.CACHE, "2026-11-02", "vpl", 0, vplLess);
     await runDay(steps, env.DB, "2026-11-02");
-    const readToTheEnd = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
-    expect(readToTheEnd.runId).toBe("2026-11-02");
-    expect(onPage2(readToTheEnd)).toBe(0);
-    expect(vancouver(readToTheEnd).length).toBeGreaterThan(0);
+    expect((await live()).runId).toBe("2026-11-02");
+    expect(onPart2(await live())).toBe(0);
+    expect(vancouver(await live()).length).toBeGreaterThan(0);
   });
 });
 
 describe("the libraries' hand-over (src/handoff.ts)", () => {
-  /** What the GitHub job hands over for a day's run: each library's first page, then the empty next one. */
-  async function handedOver(date: string, libraries: [source: string, page: string][]) {
-    for (const [source, page] of libraries) {
-      await keepHandoff(env.CACHE, date, source, 0, page);
-      await keepHandoff(env.CACHE, date, source, 1, emptyAfter(page));
-    }
+  /** What the GitHub job hands over for a day's run: each library's feed, in its parts. */
+  async function handedOver(date: string, libraries: [source: string, parts: string[]][]) {
+    for (const [source, parts] of libraries) for (const [part, raw] of parts.entries()) await keepHandoff(env.CACHE, date, source, part, raw);
   }
   const libraryRows = (log: Record<string, unknown>[]) => log.filter((l) => l.source === "vpl" || l.source === "rpl");
   /** What's published, in a stable order, without the time each row was stored. */
   const published = (p: Published) => p.events.map(({ updatedAt: _, ...e }) => e).sort((a, b) => a.id.localeCompare(b.id));
 
-  it("the run reads the pages handed over instead of asking the libraries, and publishes the very same", async () => {
+  it("the run reads the parts handed over instead of asking the libraries, and publishes the very same", async () => {
     sources();
     await runDay(steps, env.DB, "2026-10-31");
     const direct = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     await reset();
     // Since 2 November the libraries refuse the Worker; at 05:50 the job handed their pages over.
     const calls = sources({ librariesRefuse: true });
-    await handedOver("2026-10-31", [["vpl", vpl], ["rpl", rpl]]);
-    expect(await runDay(steps, env.DB, "2026-10-31")).toEqual({ steps: MORNING.length, done: true, published: true });
+    await handedOver("2026-10-31", [["vpl", vplParts], ["rpl", [rpl]]]);
+    // (Vancouver's in two parts: a step more)
+    expect(await runDay(steps, env.DB, "2026-10-31")).toEqual({ steps: MORNING.length + 1, done: true, published: true });
     expect(calls.filter((u) => u.includes("bibliocommons"))).toEqual([]);
     const log = await logOf("2026-10-31");
     const handed = { via: "handoff", http_status: null, error: null };
     expect(libraryRows(log)).toMatchObject([
-      { source: "vpl", part: 0, ...handed, found: 40, in_window: 40, added: 40 },
-      { source: "vpl", part: 1, ...handed, found: 0 },
+      { source: "vpl", part: 0, ...handed, found: 25, in_window: 25, added: 25 },
+      { source: "vpl", part: 1, ...handed, found: 15, in_window: 15, added: 15 },
       { source: "rpl", part: 0, ...handed, found: 25, in_window: 25, added: 25 },
-      { source: "rpl", part: 1, ...handed, found: 0 },
     ]);
     for (const row of libraryRows(log)) expect(row.note).toMatch(/^handed over at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-0[78]:00$/);
     // the same raw answers kept, and the same 103 events published, field for field
@@ -319,7 +285,7 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
     // /go/api/status says how each step got its answer
     const status = await api("/go/api/status");
     expect((status.body.steps as { source: string; via: string | null }[]).map((s) => `${s.source}:${s.via}`)).toEqual([
-      ...MORNING.map((step) => {
+      ...MORNING.flatMap((step) => (step === "vpl:0" ? [step, "vpl:1"] : [step])).map((step) => {
         const source = step.split(":")[0];
         // (VCC has nothing coming up, two have no key: they asked for nothing, nor did the publish)
         return `${source}:${source === "vpl" || source === "rpl" ? "handoff" : ["vcc", "eventbrite", "ticketmaster"].includes(source) ? null : "fetch"}`;
@@ -330,13 +296,13 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
 
   it("with nothing handed over for today, the run asks the library itself and the log says why", async () => {
     const calls = sources({ librariesRefuse: true });
-    await handedOver("2026-10-31", [["vpl", vpl]]); // today's, for Vancouver only
-    await handedOver("2026-10-30", [["rpl", rpl]]); // yesterday's, for Richmond: not today's run
+    await handedOver("2026-10-31", [["vpl", vplParts]]); // today's, for Vancouver only
+    await handedOver("2026-10-30", [["rpl", [rpl]]]); // yesterday's, for Richmond: not today's run
     await runDay(steps, env.DB, "2026-10-31");
-    expect(calls.filter((u) => u.includes("bibliocommons"))).toEqual(["https://gateway.bibliocommons.com/v2/libraries/yourlibrary/events/search?limit=25&page=1"]);
+    expect(calls.filter((u) => u.includes("bibliocommons"))).toEqual(["https://yourlibrary.bibliocommons.com/events/rss/all"]);
     expect(libraryRows(await logOf("2026-10-31"))).toMatchObject([
-      { source: "vpl", part: 0, via: "handoff", found: 40, added: 40, error: null },
-      { source: "vpl", part: 1, via: "handoff", found: 0, error: null },
+      { source: "vpl", part: 0, via: "handoff", found: 25, added: 25, error: null },
+      { source: "vpl", part: 1, via: "handoff", found: 15, added: 15, error: null },
       { source: "rpl", part: 0, via: "fetch", http_status: 403, found: 0, error: "HTTP 403: Forbidden", note: "nothing handed over for this page today: fetched directly" },
     ]);
     const pub = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
@@ -359,11 +325,11 @@ describe("pages handed over after the run went past their library (src/arrival.t
     const morning = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     expect(vancouver(morning)).toEqual([]);
     // 12:53: the job hands Vancouver's pages over, one by one
-    await keepHandoff(env.CACHE, RUN, "vpl", 0, vpl);
-    expect(await arrives(0, at("12:53"))).toEqual({ read: true, found: 40, inWindow: 40, added: 40, updated: 0, error: null, published: null });
+    await keepHandoff(env.CACHE, RUN, "vpl", 0, vplParts[0]);
+    expect(await arrives(0, at("12:53"))).toEqual({ read: true, found: 25, inWindow: 25, added: 25, updated: 0, error: null, published: null });
     expect((await env.CACHE.get<Published>(LIVE_KEY, "json"))!.count).toBe(morning.count);
-    await keepHandoff(env.CACHE, RUN, "vpl", 1, emptyAfter(vpl));
-    expect(await arrives(1, at("12:53"))).toEqual({ read: true, found: 0, inWindow: 0, added: 0, updated: 0, error: null, published: { count: morning.count + 40, kept: false } });
+    await keepHandoff(env.CACHE, RUN, "vpl", 1, vplParts[1]);
+    expect(await arrives(1, at("12:53"))).toEqual({ read: true, found: 15, inWindow: 15, added: 15, updated: 0, error: null, published: { count: morning.count + 40, kept: false } });
     const later = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     expect(later.runId).toBe(RUN);
     expect(vancouver(later)).toHaveLength(40);
@@ -372,8 +338,8 @@ describe("pages handed over after the run went past their library (src/arrival.t
     expect(log).toMatchObject([
       { source: "vpl", part: 0, via: "fetch", http_status: 403, error: "HTTP 403: Forbidden" },
       { source: "publish", error: null, note: null },
-      { source: "vpl", part: 0, via: "handoff", found: 40, added: 40, error: null },
-      { source: "vpl", part: 1, via: "handoff", found: 0, error: null },
+      { source: "vpl", part: 0, via: "handoff", found: 25, added: 25, error: null },
+      { source: "vpl", part: 1, via: "handoff", found: 15, added: 15, error: null },
       { source: "publish", error: null, note: "again, with Vancouver Public Library's pages as they came" },
     ]);
     for (const row of log.filter((l) => l.via === "handoff")) expect(row.note).toMatch(/^handed over at .+, read when it came$/);
@@ -385,8 +351,8 @@ describe("pages handed over after the run went past their library (src/arrival.t
   it("come before the run gets to their library: left for the run, which reads them", async () => {
     sources({ librariesRefuse: true });
     // before 06:00: no run yet
-    await keepHandoff(env.CACHE, RUN, "vpl", 0, vpl);
-    await keepHandoff(env.CACHE, RUN, "vpl", 1, emptyAfter(vpl));
+    await keepHandoff(env.CACHE, RUN, "vpl", 0, vplParts[0]);
+    await keepHandoff(env.CACHE, RUN, "vpl", 1, vplParts[1]);
     expect(await arrives(0, at("05:52"))).toEqual({ read: false });
     // 06:00, its first step only (Luma): the run hasn't got to Vancouver yet
     await runDay(steps, env.DB, RUN, { maxSteps: 1 });
@@ -395,8 +361,8 @@ describe("pages handed over after the run went past their library (src/arrival.t
     // the run reads them when it gets there, as it always did
     await runDay(steps, env.DB, RUN);
     expect((await logOf(RUN)).filter((l) => l.source === "vpl")).toMatchObject([
-      { part: 0, via: "handoff", found: 40, error: null },
-      { part: 1, via: "handoff", found: 0, error: null },
+      { part: 0, via: "handoff", found: 25, error: null },
+      { part: 1, via: "handoff", found: 15, error: null },
     ]);
     expect(vancouver((await env.CACHE.get<Published>(LIVE_KEY, "json"))!)).toHaveLength(40);
   });
@@ -406,9 +372,9 @@ describe("pages handed over after the run went past their library (src/arrival.t
     // 06:00, three steps: Luma, Vancouver (refused), Richmond (refused); not published yet
     await runDay(steps, env.DB, RUN, { maxSteps: 3 });
     expect(await env.CACHE.get(LIVE_KEY)).toBeNull();
-    await keepHandoff(env.CACHE, RUN, "vpl", 0, vpl);
-    await keepHandoff(env.CACHE, RUN, "vpl", 1, emptyAfter(vpl));
-    expect(await arrives(0, at("06:10"))).toMatchObject({ read: true, added: 40, published: null });
+    await keepHandoff(env.CACHE, RUN, "vpl", 0, vplParts[0]);
+    await keepHandoff(env.CACHE, RUN, "vpl", 1, vplParts[1]);
+    expect(await arrives(0, at("06:10"))).toMatchObject({ read: true, added: 25, published: null });
     expect(await arrives(1, at("06:10"))).toMatchObject({ read: true, error: null, published: null });
     expect(await env.CACHE.get(LIVE_KEY)).toBeNull();
     // 06:20: the run goes on, and publishes with Vancouver in
@@ -436,8 +402,8 @@ describe("pages handed over after the run went past their library (src/arrival.t
       expect(res.status).toBe(200);
       return (await res.json()) as Record<string, unknown>;
     };
-    expect(await handOver(0, vpl)).toMatchObject({ ok: true, source: "vpl", date: today, part: 0, read: true, found: 40, error: null, published: null });
-    expect(await handOver(1, emptyAfter(vpl))).toMatchObject({ ok: true, part: 1, read: true, found: 0, error: null, published: { kept: false } });
+    expect(await handOver(0, vplParts[0])).toMatchObject({ ok: true, source: "vpl", date: today, part: 0, read: true, found: 25, error: null, published: null });
+    expect(await handOver(1, vplParts[1])).toMatchObject({ ok: true, part: 1, read: true, found: 15, error: null, published: { kept: false } });
     const publishes = (await logOf(today)).filter((l) => l.source === "publish");
     expect(publishes.map((p) => p.note)).toEqual([null, "again, with Vancouver Public Library's pages as they came"]);
   });
@@ -471,7 +437,7 @@ describe("the API", () => {
     expect(ids).toEqual(SOURCES.map((s) => s.id).sort());
     expect(status.body.sources).toContainEqual({ id: "vpl", name: "Vancouver Public Library", enabled: 1, lastOkRun: "2026-10-31", lastError: null });
     expect(status.body.history).toEqual([{ run: "2026-10-31", count: all.body.count }]);
-    // and how many each source found in each run, its parts added up (VPL's two pages; not the publish row)
+    // and how many each source found in each run, its parts added up (not the publish row)
     const counts = status.body.counts as { run: string; source: string; found: number }[];
     expect(counts.find((c) => c.source === "vpl")).toMatchObject({ run: "2026-10-31" });
     expect(counts.find((c) => c.source === "vpl")!.found).toBeGreaterThan(0);

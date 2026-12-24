@@ -165,7 +165,7 @@ const whoseTime = (when: string, id: string, lang: Lang): string => (lang === "z
 /** A call's deadline as the group reads it: by the first place's clock, and whose that is. */
 export const callDeadline = (places: readonly string[], ms: number, lang: Lang): string => whoseTime(deadlineLabel(ms, lang, CITY_BY_ID[places[0]].tz), places[0], lang);
 
-/** The world clock at a moment of a call, with its cities: where everyone can see what sky the others have. */
+/** The world clock at the time that was set for a call ("s=1" says so there), with its cities: where everyone can see what sky the others have. */
 export function clockLink(places: readonly string[], ms: number): string {
-  return `/tools/clock?t=${new Date(ms).toISOString().slice(0, 16).replace(/[-:]/g, "")}Z&c=${places.join(",")}`;
+  return `/tools/clock?t=${new Date(ms).toISOString().slice(0, 16).replace(/[-:]/g, "")}Z&c=${places.join(",")}&s=1`;
 }

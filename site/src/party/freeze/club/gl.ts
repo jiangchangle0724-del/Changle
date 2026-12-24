@@ -38,3 +38,6 @@ export function ratio(el: HTMLElement): number {
   const laid = el.clientWidth || shown || 1;
   return Math.max(0.75, Math.min(2, (window.devicePixelRatio || 1) * (shown > 0 ? shown / laid : 1)));
 }
+
+/** The floor on the page stands still while this is on (a film of it is being made). */
+export const resting = { on: false };
