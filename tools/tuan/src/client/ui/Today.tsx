@@ -18,7 +18,7 @@ import { AwayBar } from "./AwayBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
-import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconBox, IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
@@ -26,6 +26,7 @@ import { ShopBadges } from "./MyBadges";
 import { OfferRow, SellWays } from "./Lists";
 import { ShopPoster } from "./ShopPoster";
 import { Step, type NextStep } from "./Step";
+import { ToBring } from "./ToBring";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Keep the 新店 window in step with Home.tsx. */
@@ -133,6 +134,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
       {live && <Floor shop={shop} now={now} />}
       {live && <CustomDoor shop={shop} />}
+      {live && can(shop.rights, "handle") && (shop.bring || (looking && sellsGoods(shop))) && <ToBring slug={shop.slug} n={shop.bring?.n ?? 0} runs={shop.bring?.runs} looking={looking} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
     </>
   );

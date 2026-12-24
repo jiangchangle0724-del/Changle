@@ -2,7 +2,7 @@
 // (src/engine/run.ts); then the Worker with a local D1. Made-up people at made-up doors.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MinePage, type OfferPage, type OrderPage, type RunPage, type StepsPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MinePage, type MyHome, type OfferPage, type OrderPage, type RunPage, type StepsPage } from "../src/api";
 import { areaAt } from "../src/engine/fsa";
 import { makeCode } from "../src/engine/ids";
 import { runMessage } from "../src/engine/push";
@@ -218,7 +218,8 @@ async function shop(helpers: string[] = []) {
   const go = (codes: string[], session: string = LEADER) => call<RunPage>("POST", `/my/shops/${slug}/run`, { codes }, session);
   const move = (id: string, body: RunMove, session: string = LEADER) => call<RunPage>("POST", `/my/shops/${slug}/run/${id}`, body, session);
   const ticket = async ({ code, tail }: { code: string; tail: string }) => (await call<OrderPage>("GET", `/orders/${code}`, undefined, undefined, { [TAIL_HEADER]: tail })).data;
-  return { slug, offer, order, page, go, move, ticket };
+  const home = async (session: string = LEADER) => (await call<MyHome>("GET", "/my", undefined, session)).data.shops.find((one) => one.slug === slug)!;
+  return { slug, offer, order, page, go, move, ticket, home };
 }
 const pushed = async () => ((await (await env.ROOMS.fetch("https://rooms.test/test/pushes")).json()) as { endpoint: string }[]).map((one) => one.endpoint.split("/").at(-1)!);
 
@@ -237,6 +238,8 @@ describe("送货路线 at a shop", () => {
     expect(page.from).toEqual([expect.objectContaining({ name: "温哥华西区", side: "richmond" })]);
     expect(page.goods).toBeUndefined();
     expect([page.fresh, page.run, page.others]).toEqual([1, null, []]);
+    // (今天 says how many, by post and unconfirmed left out)
+    expect((await at.home()).bring).toEqual({ n: 2 });
     // whoever isn't the shop's sees nothing of it
     expect(said(await call("GET", `/my/shops/${at.slug}/run`, undefined, SESSION.visitor))).toBe("403 forbidden");
     expect(said(await call("GET", `/my/shops/${at.slug}/run`))).toBe("401 signin");
@@ -263,6 +266,7 @@ describe("送货路线 at a shop", () => {
     expect(cards[0].run).toEqual({ gone: 0, ahead: 2 });
     // the shop's list says so, and an order's own story
     expect((await call<DeskPage>("GET", `/my/shops/${at.slug}/orders`, undefined, LEADER)).data.runs).toEqual([{ who: "团长", gone: 0, of: 3, mine: true }]);
+    expect((await at.home()).bring).toEqual({ n: 3, runs: [{ who: "团长", gone: 0, of: 3, mine: true }] });
     expect((await call<StepsPage>("GET", `/my/orders/${a.code}/steps`, undefined, LEADER)).data.steps.at(-1)).toMatchObject({ kind: "out", who: "shop" });
 
     // at the first door: handed over and its money taken; the next one hears
@@ -290,6 +294,7 @@ describe("送货路线 at a shop", () => {
     const again = await at.page();
     expect([again.run, again.orders.map((order) => order.code)]).toEqual([null, [b.code]]);
     expect((await call<DeskPage>("GET", `/my/shops/${at.slug}/orders`, undefined, LEADER)).data.runs).toBeUndefined();
+    expect((await at.home()).bring).toEqual({ n: 1 });
   });
 
   it("taken back, with the money taken at that door; and one that came to something else is said first", async () => {

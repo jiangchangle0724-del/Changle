@@ -31,6 +31,18 @@ export async function runsOn(db: D1Database, shopId: string, now: number, also =
   return results.map(runIn);
 }
 
+/** …of several shops at once, by their addresses. */
+export async function roundsAt(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, KeptRun[]>> {
+  const at = new Map<string, KeptRun[]>();
+  if (!slugs.length) return at;
+  const { results } = await db
+    .prepare(`SELECT s.slug, ${COLS.replace(/\w+/g, "r.$&")} FROM json_each(?1) j JOIN shops s ON s.slug = j.value JOIN runs r ON r.shop_id = s.id WHERE r.started_at > ?2 AND r.ended_at IS NULL ORDER BY r.started_at`)
+    .bind(JSON.stringify(slugs), now - RUN_MS)
+    .all<Row>();
+  for (const row of results) at.set(text(row.slug), [...(at.get(text(row.slug)) ?? []), runIn(row)]);
+  return at;
+}
+
 /** One set off on: the round, and each of its orders in it. */
 export async function beginRun(db: D1Database, shopId: string, account: string, run: Run, by: string): Promise<void> {
   const codes = JSON.stringify(run.stops.map((stop) => stop.code));

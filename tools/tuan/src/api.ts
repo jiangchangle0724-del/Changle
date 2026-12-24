@@ -801,6 +801,14 @@ export interface PayOrder {
   createdAt: number;
 }
 
+/** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */
+export interface RoundSaid {
+  who: string;
+  gone: number;
+  of: number;
+  mine: boolean;
+}
+
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
 /** 商家后台 · 订单 (T81, src/engine/desk.ts): a shop's orders of the last 30 days, from all its group buys on one list. */
 export interface DeskPage {
@@ -809,7 +817,7 @@ export interface DeskPage {
   offers: Record<string, string>;
   orders: DeskOrder[];
   /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it */
-  runs?: { who: string; gone: number; of: number; mine: boolean }[];
+  runs?: RoundSaid[];
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
   rights: readonly Right[];
@@ -1404,6 +1412,8 @@ export interface MyShop {
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
+  /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
+  bring?: { n: number; runs?: RoundSaid[] };
   custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
 }
 

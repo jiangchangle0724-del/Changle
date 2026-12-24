@@ -2050,6 +2050,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
              t.orders,
              (SELECT COUNT(*) FROM orders o INDEXED BY orders_new WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
              (SELECT COUNT(*) FROM issues i WHERE i.offer_id = f.id AND i.closed_at IS NULL) AS issues,
+             (SELECT COUNT(*) FROM orders o INDEXED BY orders_to_bring LEFT JOIN delivery_rules d ON d.id = o.rule_id WHERE o.offer_id = f.id AND o.how = 'delivery' AND o.status = 'confirmed' AND o.picked_at IS NULL
+               AND COALESCE(json_extract(o.agreement, '$.rule.kind'), d.kind, 'area') != 'post') AS bring,
              (SELECT COUNT(*) FROM orders o INDEXED BY orders_unweighed WHERE o.offer_id = f.id AND o.final IS NULL AND o.status != 'cancelled') AS unweighed,
              t.due + (SELECT COALESCE(SUM(MAX(0, MAX(0, ${HOME_AMOUNT} - o.off) + o.gst + o.pst + o.tip - o.refunded)), 0) FROM orders o INDEXED BY orders_unweighed WHERE o.offer_id = f.id AND o.final IS NULL AND o.status != 'cancelled') AS total,
              (EXISTS (SELECT 1 FROM pickup_points p WHERE p.offer_id = f.id)
@@ -2101,6 +2103,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       pulse: can(rights, "numbers") ? pulses[at] : { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [], next: pulses[at].next },
       reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(talk ? said.get(text(shop.id)) : undefined),
       questions: (talk && asked.get(text(shop.id))) || { count: 0, waiting: 0 },
+      // (送货路线, T115)
+      ...((n) => (n && can(rights, "handle") ? { bring: { n } } : {}))(offers[at].results.reduce((sum, offer) => sum + num(offer.bring), 0)),
       ...(earned ? { badges: shopBadges(earned) } : {}),
       // (once let in, the asking is history: nothing more to show)
       ...(role === "full" && shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),

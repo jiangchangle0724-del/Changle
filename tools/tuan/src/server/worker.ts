@@ -313,7 +313,7 @@ import {
   shopDoorOf,
   shopFactsOf,
 } from "./store";
-import { beginRun, expireRuns, mayBeOut, runsOn, runsWith, saveRun, someGoods } from "./runs";
+import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, saveRun, someGoods } from "./runs";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 
@@ -4493,6 +4493,12 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
         for (const shop of home.shops) {
           const at = makes.get(shop.slug);
           if (at && can(shop.rights, "handle")) shop.custom = at;
+        }
+        // 送货路线 (T115): who's on the road with some of what's to be brought
+        const out = await roundsAt(db, home.shops.filter((shop) => shop.bring).map((shop) => shop.slug), now);
+        for (const shop of home.shops) {
+          const on = out.get(shop.slug);
+          if (on && shop.bring) shop.bring.runs = on.map((run) => ({ ...howFar(run), mine: run.account === who.id }));
         }
         if (who.owner) {
           // (where the mail about a new application goes)

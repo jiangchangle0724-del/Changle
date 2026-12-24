@@ -11,7 +11,6 @@ import { BASE } from "../../base";
 import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, stepOf, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
-import { SAMPLE_STOPS } from "../../engine/run";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
@@ -22,7 +21,7 @@ import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, 
 import { confetti } from "./confetti";
 import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, TroublePanel, useMerchant } from "./My";
-import { IconVan } from "./Slip";
+import { ToBring } from "./ToBring";
 
 export function MyOrders() {
   return (
@@ -292,7 +291,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       </label>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
-      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} page={page} looking={looking} />}
+      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length} runs={page.runs} looking={looking && sellsGoods(shop)} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>
@@ -379,26 +378,6 @@ function headOf(group: DeskGroup, view: DeskView, now: number): string {
     return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockOf(slot.at)}–${clockOf(slot.end)} · ${where}`;
   }
   return t(VIEW_WORDS[view]);
-}
-
-/** 送货路线 (T115, Run.tsx): what's to be brought to people's doors, a tap from putting it in order; and once somebody's on the road, how far they are. */
-function ToBring({ slug, page, looking }: { slug: string; page: DeskPage; looking: boolean }) {
-  // (an example shop's are made up by the page that plays them)
-  const n = looking ? SAMPLE_STOPS : page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length;
-  const runs = page.runs ?? [];
-  const mine = runs.find((run) => run.mine);
-  const others = runs.filter((run) => !run.mine);
-  if (!n && !runs.length) return null;
-  return (
-    <a class="wb-owed wb-run" href={`${BASE}/my/s/${slug}/run`}>
-      <IconVan size={26} />
-      <span>
-        <strong>{mine ? t("wbRunMine", { n: mine.gone, of: mine.of }) : n ? t("wbRun", { n }) : t("wbRunOther", { who: others[0].who, n: others[0].gone, of: others[0].of })}</strong>
-        <span class="hint">{mine ? t("wbRunMineLine") : n ? (others.length ? t("wbRunOther", { who: others[0].who, n: others[0].gone, of: others[0].of }) : t("wbRunLine")) : ""}</span>
-      </span>
-      <IconNext />
-    </a>
-  );
 }
 
 /** The views along the top, how many orders each holds; the ink slides to the one shown. */
