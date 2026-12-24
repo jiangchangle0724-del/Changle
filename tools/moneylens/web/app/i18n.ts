@@ -683,6 +683,7 @@ const STRINGS = {
   previewHeld: { zh: "已经有的 {n} 笔", en: "{n} already in the account" },
   previewLikely: { zh: "可能重复的 {n} 笔", en: "{n} possibly repeated" },
   rowExact: { zh: "已经有了", en: "Already in" },
+  rowFills: { zh: "已经有了，补成「{category}」", en: "Already in; filed as {category}" },
   rowLikely: { zh: "可能重复", en: "Possibly repeated" },
   rowAlsoNew: { zh: "这笔是新的，也存", en: "This one is new: save it too" },
   uncategorized: { zh: "未分类", en: "Uncategorized" },

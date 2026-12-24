@@ -1025,6 +1025,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
   const taking = shown.counts.fresh + step.alsoNew.length;
   const r = shown.reconciliation;
   const own = new Set(book.aliases.map((alias) => alias.name));
+  const fills = new Map(shown.fills.map((fill) => [fill.id, fill.category]));
   const category = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -1049,13 +1050,15 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
       ) : (
         <Note>{t("previewUnchecked")}</Note>
       )}
-      <p class="hint">{countsText(shown.counts)}</p>
+      <p class="hint">{countsText(shown.counts)}{taking > 0 && shown.fills.length > 0 && <> {t("previewFillsToo", { n: shown.fills.length })}</>}</p>
+      {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
+      {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       <ul class="list lines">
         {/* (under the name it will have among the transactions; the statement's own words after it, where they say more) */}
         {shown.rows.map((row, i) => {
-          const said = row.classified.merchant ?? lineTitle(row.line), words = wording(row.line);
+          const said = row.classified.merchant ?? lineTitle(row.line), words = wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held);
           return <li class={`list-item line preview-line line-${row.status}`} key={i}>
-            {row.status === "fresh" ? <Swatch category={row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
+            {row.status === "fresh" || fill ? <Swatch category={fill ?? row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
             <span class="list-main">
               <span><MerchantName name={said} own={own} /></span>
             </span>
@@ -1063,7 +1066,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
             {![said, merchantText(said, own)].some((name) => repeatsName(words, name)) && <span class="list-sub line-words">{words}</span>}
             <span class="list-sub facts">
               <span>{dayOf(row.line.posted)}</span>
-              <span>{row.status === "fresh" ? category(row.classified.category) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>
+              <span>{row.status === "fresh" ? category(row.classified.category) : fill ? t("rowFills", { category: category(fill) }) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>
             </span>
             {row.status === "likely" && (
               <label class="check">
@@ -1075,8 +1078,6 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
         })}
       </ul>
       {step.why && <Note tone="error">{t(step.why === "changed-account" ? "saveChangedAccount" : step.why === "wrong-account" ? "saveWrongAccount" : step.why === "nothing-new" ? "previewNothing" : step.why === "too-big" ? "saveTooBig" : "saveAgain")}</Note>}
-      {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
-      {shown.fills.length > 0 && <Note tone="done">{t(taking === 0 ? "previewFills" : "previewFillsToo", { n: shown.fills.length })}</Note>}
       {taking === 0 && shown.fills.length === 0 ? (
         <Note>{t("previewNothing")}</Note>
       ) : (

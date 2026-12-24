@@ -170,9 +170,9 @@ export type Preview = {
   counts: { fresh: number; exact: number; likely: number };
   /**
    * Lines the account holds and nothing files, that this file says the kind of merchant of (trade.ts) and an earlier
-   * reading of it did not: saving it fills that in, and files them.
+   * reading of it did not: saving it fills that in, and files them under `category`.
    */
-  fills: { id: string; trade: string }[];
+  fills: { id: string; trade: string; category: string }[];
 };
 
 /**
@@ -201,7 +201,9 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
   const byId = new Map(held.map((t) => [t.id, t]));
   const fills = rows.flatMap(({ status: is, held: id, line: { trade } }) => {
     const t = is === "exact" && trade ? byId.get(id!) : undefined;
-    return t && !t.trade && !t.splits?.length && classify(t, book).category === null && classify({ ...t, trade: trade! }, book).category !== null ? [{ id: t.id, trade: trade! }] : [];
+    if (!t || t.trade || t.splits?.length || classify(t, book).category !== null) return [];
+    const { category } = classify({ ...t, trade: trade! }, book);
+    return category ? [{ id: t.id, trade: trade!, category }] : [];
   });
   // The balances to check the lines against (ACC-2) are the file's own. Many files state only the balance at the end.
   // Then, if this file carries on from the account's last import (every line up to that import's last day is one the

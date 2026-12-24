@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPlain, nothingNew, ready, saveTogether, type FoundItem, type Target } from "../src/app/batch";
 import { DICTIONARY } from "../src/app/dictionary";
+import { maybeTrade } from "../src/app/hints";
 import { readFile, type Reading } from "../src/app/importing";
 import { accounts, bookOf, imports, preview, save, txns } from "../src/app/ledger";
 import { choose } from "../src/app/transactions";
@@ -14,7 +15,7 @@ import { readCsvAs } from "../src/core/anycsv";
 import { CATEGORIES, classify, type Book } from "../src/core/classify";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { readPdfStatement } from "../src/core/pdfstatement";
-import { maybeTrade, tradeOf } from "../src/core/trade";
+import { tradeOf } from "../src/core/trade";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { headed } from "./pdflayouts";
@@ -33,22 +34,39 @@ const reading = (text: string): Reading & { is: "read" } => {
   return read as Reading & { is: "read" };
 };
 
-test("a trade is the category it plainly is; one that covers two is only a guess; one that says nothing, neither", () => {
-  for (const [category, trades] of Object.entries({
-    groceries: ["Grocery Stores, Supermarkets", "Bakeries", "Miscellaneous Food Stores - Convenience Stores and Specialty Markets", "Candy, Nut, and Confectionery Stores", "Freezer and Locker Meat Provisioners", "Wholesale Clubs", "Grocery", "Épiceries et supermarchés"],
-    dining: ["Eating Places, Restaurants", "Fast Food Restaurants", "Drinking Places (Alcoholic Beverages), Bars, Taverns", "Restaurants", "Dining"],
-    transport: ["Service Stations (with or without ancillary services)", "Automated Fuel Dispensers", "Taxicabs and Limousines", "Local/Suburban Commuter Passenger Transportation", "Automobile Parking Lots and Garages", "Toll and Bridge Fees", "Gas/Automotive", "Car Washes", "Public Transportation and Parking"],
-    travel: ["Hotels, Motels, Resorts", "Airlines, Air Carriers", "Travel Agencies and Tour Operations", "Car Rental Agencies", "Hotel-Motel", "Airfare", "Lodging"],
-    utilities: ["Utilities - Electric, Gas, Water and Sanitary", "Telecommunication Services", "Cable, Satellite and Other Pay Television and Radio Services", "Phone/Cable"],
-    health: ["Drug Stores and Pharmacies", "Doctors and Physicians (not elsewhere classified)", "Dentists and Orthodontists", "Opticians, Optical Goods, and Eyeglasses", "Health Care"],
-    shopping: ["Department Stores", "Family Clothing Stores", "Stationery Stores, Office and School Supply Stores", "Home Supply Warehouse Stores", "Sporting Goods Stores", "Furniture, Home Furnishings, and Equipment Stores", "Merchandise"],
-    entertainment: ["Motion Picture Theaters", "Bowling Alleys", "Membership Clubs (Sports, Recreation, Athletic), Country Clubs, and Private Golf Courses", "Tourist Attractions and Exhibits", "Entertainment"],
-    education: ["Elementary and Secondary Schools", "Colleges, Universities, Professional Schools, and Junior Colleges"], subscriptions: ["Digital Goods: Media, Books, Movies, Music", "Direct Marketing - Continuity/Subscription Merchants"],
-    insurance: ["Insurance Sales, Underwriting, and Premiums"], gifts: ["Charitable and Social Service Organizations", "Florists"], family: ["Child Care Services"], taxes: ["Tax Payments"],
-  })) for (const trade of trades) assert.deepEqual([tradeOf(trade), maybeTrade(trade)], [category, null], trade);
-  for (const [trade, category] of [["Retail and Grocery", "groceries"], ["Hotel, Entertainment and Recreation", "entertainment"], ["Health & Fitness", "health"], ["Food & Dining", "dining"], ["Recurring Bill Payments", "subscriptions"]] as const) assert.deepEqual([tradeOf(trade), maybeTrade(trade)], [null, category], trade);
-  for (const trade of ["Other", "Payment Service Provider", "Professional and Financial Services", "Business Services (not elsewhere classified)", "Miscellaneous and Specialty Retail Shops", "Foreign Currency Transactions", "Payment/Credit", "Veterinary Services", "", "constructor"]) assert.deepEqual([tradeOf(trade), maybeTrade(trade)], [null, null], trade);
-  for (const category of new Set(["Restaurants", "Groceries", "Travel"].map(tradeOf))) assert.ok(CATEGORIES.some((c) => c.id === category));
+/** The card networks' own words for the kinds of merchant there are, their public list, and what each is here. */
+const KINDS: Record<string, string> = {
+  groceries: "Wholesale Clubs|Grocery Stores, Supermarkets|Freezer and Locker Meat Provisioners|Candy, Nut, and Confectionery Stores|Dairy Products Stores|Bakeries|Miscellaneous Food Stores - Convenience Stores and Specialty Markets",
+  dining: "Caterers|Eating Places, Restaurants|Drinking Places (Alcoholic Beverages), Bars, Taverns, Nightclubs and Cocktail Lounges|Fast Food Restaurants",
+  transport: "Local/Suburban Commuter Passenger Transportation|Taxicabs and Limousines|Bus Lines|Toll and Bridge Fees|Transportation Services (not elsewhere classified)|Motor Vehicle Supplies and New Parts|Petroleum and Petroleum Products|Car and Truck Dealers (New and Used) Sales, Service, Repairs, Parts, and Leasing|Automotive Tire Stores|Automotive Parts and Accessories Stores|Service Stations (with or without ancillary services)|Automated Fuel Dispensers|Electric Vehicle Charging|Motorcycle Shops and Dealers|Automobile Parking Lots and Garages|Automotive Body Repair Shops|Tire Retreading and Repair Shops|Automotive Paint Shops|Automotive Service Shops (Non-Dealer)|Car Washes|Towing Services",
+  travel: "Passenger Railways|Steamship and Cruise Lines|Airlines, Air Carriers|Travel Agencies and Tour Operations|Package Tour Operators|Direct Marketing - Travel-Related Arrangement Services|Hotels, Motels, Resorts|Lodging - Hotels, Motels, Resorts, Central Reservation Services|Trailer Parks and Campgrounds|Car Rental Agencies|Automobile Rental Agency|Motor Home and Recreational Vehicle Rentals",
+  utilities: "Telecommunications Equipment including telephone sales|Telecommunication Services|Utilities - Electric, Gas, Water and Sanitary|Fuel Dealers - Fuel Oil, Wood, Coal, and Liquefied Petroleum|Telephone Service/Equipment",
+  health: "Ambulance Services|Drugs, Drug Proprietaries, and Druggist Sundries|Drug Stores and Pharmacies|Doctors and Physicians (not elsewhere classified)|Dentists and Orthodontists|Osteopaths|Chiropractors|Optometrists and Ophthalmologists|Opticians, Optical Goods, and Eyeglasses|Podiatrists and Chiropodists|Nursing and Personal Care Facilities|Hospitals|Medical and Dental Laboratories|Medical Services and Health Practitioners (not elsewhere classified)",
+  shopping: "Office and Commercial Furniture|Hardware, Equipment, and Supplies|Precious Stones and Metals, Watches and Jewelry|Stationery, Office Supplies, Printing and Writing Paper|Home Supply Warehouse Stores|Lumber and Building Materials Stores|Hardware Stores|Nurseries and Lawn and Garden Supply Stores|Duty Free Stores|Discount Stores|Department Stores|Variety Stores|Miscellaneous General Merchandise|Men's and Boys' Clothing and Accessories Stores|Women's Ready-To-Wear Stores|Children's and Infants' Wear Stores|Family Clothing Stores|Sports and Riding Apparel Stores|Shoe Stores|Furniture, Home Furnishings, and Equipment Stores|Miscellaneous Home Furnishing Specialty Stores|Household Appliance Stores|Electronics Stores|Music Stores - Musical Instruments, Pianos, and Sheet Music|Used Merchandise and Secondhand Stores|Bicycle Shops - Sales and Service|Sporting Goods Stores|Book Stores|Stationery Stores, Office and School Supply Stores|Jewelry Stores, Watches, Clocks, and Silverware Stores|Hobby, Toy, and Game Shops|Camera and Photographic Supply Stores|Luggage and Leather Goods Stores|Sewing, Needlework, Fabric and Piece Goods Stores|Artist's Supply and Craft Shops|Cosmetic Stores|Electric Razor Stores - Sales and Service|Pet Shops, Pet Foods and Supplies Stores|Clothing Rental - Costumes, Uniforms, Formal Wear|Electronics Repair Shops",
+  entertainment: "Digital Goods: Games|Government-Owned Lotteries|Betting, including Lottery Tickets, Casino Gaming Chips, Off-Track Betting, and Wagers at Race Tracks|Motion Picture Theaters|Theatrical Producers (except Motion Pictures) and Ticket Agencies|Bands, Orchestras, and Miscellaneous Entertainers (not elsewhere classified)|Billiard and Pool Establishments|Bowling Alleys|Tourist Attractions and Exhibits|Public Golf Courses|Video Game Arcades/Establishments|Amusement Parks, Circuses, Carnivals, and Fortune Tellers|Aquariums, Seaquariums, Dolphinariums, and Zoos|Recreation Services (not elsewhere classified)",
+  education: "Elementary and Secondary Schools|Colleges, Universities, Professional Schools, and Junior Colleges|Correspondence Schools|Business and Secretarial Schools|Trade and Vocational Schools|Schools and Educational Services (not elsewhere classified)",
+  subscriptions: "Digital Goods: Media, Books, Movies, Music|Digital Goods: Applications (Excludes Games)|Direct Marketing - Continuity/Subscription Merchants", family: "Child Care Services",
+  insurance: "Insurance Sales, Underwriting, and Premiums|Direct Marketing - Insurance Services", gifts: "Florists|Charitable and Social Service Organizations|Religious Organizations", taxes: "Tax Payments",
+  "health?": "Massage Parlors|Health and Beauty Spas|Membership Clubs (Sports, Recreation, Athletic), Country Clubs, and Private Golf Courses", "education?": "Dance Halls, Studios and Schools", "entertainment?": "Commercial Sports, Professional Sports Clubs, Athletic Fields, and Sports Promoters",
+  "subscriptions?": "Cable, Satellite and Other Pay Television and Radio Services|Cable, Satellite, and Other Pay Television/Radio/Streaming Services|Computer Network/Information Services|Computers and Computer Peripheral Equipment and Software|Computer Software Stores|Computer Programming, Data Processing, and Integrated Systems Design Services|Information Retrieval Services",
+  "housing?": "Landscaping and Horticultural Services|General Contractors - Residential and Commercial|Heating, Plumbing, and Air Conditioning Contractors|Electrical Contractors|Real Estate Agents and Managers - Rentals|Exterminating and Disinfecting Services|Cleaning, Maintenance, and Janitorial Services|Public Warehousing and Storage - Farm Products, Refrigerated Goods, Household Goods, and Storage",
+  "shopping?": "Women's Accessory and Specialty Shops|Glass, Paint, and Wallpaper Stores|Floor Covering Stores|Antique Shops - Sales, Repairs, and Restoration Services|Gift, Card, Novelty and Souvenir Shops|Glassware/Crystal Stores|Direct Marketing - Catalog Merchant|Direct Marketing - Other Direct Marketers (not elsewhere classified)|Religious Goods Stores|Stamp and Coin Stores|Tent and Awning Shops|Miscellaneous and Specialty Retail Shops",
+  "": "Veterinary Services|Motor Freight Carriers and Trucking - Local and Long Distance, Moving and Storage Companies, and Local Delivery Services|Courier Services|Airports, Flying Fields, and Airport Terminals|Money Transfer|Wire Transfers and Money Orders|Electrical Parts and Equipment|Mobile Home Dealers|Camper, Recreational and Utility Trailer Dealers|Truck and Utility Trailer Rentals|Package Stores - Beer, Wine, and Liquor|Swimming Pools - Sales and Service|Financial Institutions - Manual Cash Disbursements|Financial Institutions - Merchandise, Services, and Debt Repayment|Non-Financial Institutions - Foreign Currency, Non-Fiat Currency (for example: Cryptocurrency), Money Orders (not Money Transfer), Travelers Cheques, and Debt Repayment|Security Brokers/Dealers|Payment Service Provider|Laundry, Cleaning, and Garment Services|Dry Cleaners|Photographic Studios|Barber and Beauty Shops|Funeral Services and Crematories|Tax Preparation Services|Counseling Services - Debt, Marriage, and Personal|Advertising Services|Computer Maintenance, Repair and Services (not elsewhere classified)|Equipment, Tool, Furniture, and Appliance Rental and Leasing|Business Services (not elsewhere classified)|Air Conditioning and Refrigeration Repair Shops|Miscellaneous Repair Shops and Related Services|Legal Services and Attorneys|Civic, Social, and Fraternal Associations|Testing Laboratories (Non-Medical Testing)|Accounting, Auditing, and Bookkeeping Services|Professional Services (not elsewhere classified)|Fines|Government Services (not elsewhere classified)|Postal Services - Government Only",
+};
+/** And the banks' own, shorter ones, in either of the country's languages. */
+const BANKS: Record<string, string> = {
+  groceries: "Grocery|Groceries|Merchandise & Supplies-Groceries|Épiceries et supermarchés", dining: "Restaurants|Dining|Restaurant-Bar & Café", transport: "Gas|Gas/Automotive|Auto & Transport|Transportation|Public Transportation and Parking|Essence et stationnement", travel: "Travel|Hotel-Motel|Airfare|Lodging|Voyages",
+  utilities: "Phone/Cable|Internet|Bills & Utilities|Communications-Cable & Internet Comm", health: "Drug Store|Health Care|Health & Fitness|Santé", shopping: "Merchandise|Merchandise & Supplies-Internet Purchase|Furniture|Home Improvement|Shopping|Magasinage", entertainment: "Entertainment", education: "Education", insurance: "Insurance", gifts: "Gifts & Donations", housing: "Mortgage & Rent|Rent", fees: "Fee/Interest Charge|Fees & Adjustments", taxes: "Taxes",
+  "groceries?": "Retail and Grocery", "dining?": "Food & Dining|Food & Drink", "entertainment?": "Hotel, Entertainment and Recreation", "health?": "Health and Education|Health & Wellness", "travel?": "Travel/Entertainment", "subscriptions?": "Recurring Bill Payments|Bills and Subscriptions", "shopping?": "Home and Office Improvement|Personal and Household Expenses|Household",
+  "": "Other|Other Services|Professional and Financial Services|Foreign Currency Transactions|Payment/Credit|Transfers|Pets|Miscellaneous||constructor",
+};
+
+test("every kind of merchant there is, and what it is here: a category it plainly is, a guess where it covers two or says little, or nothing", () => {
+  for (const [is, kinds] of [...Object.entries(KINDS), ...Object.entries(BANKS)]) {
+    const [category, guess] = is.endsWith("?") ? [null, is.slice(0, -1)] : [is || null, null];
+    for (const kind of kinds.split("|")) for (const said of [kind, kind.toUpperCase()]) assert.deepEqual([tradeOf(said), maybeTrade(said)], [category, guess], said);
+    assert.ok(!is || CATEGORIES.some((c) => c.id === is.replace("?", "")), is);
+  }
 });
 
 const HEAD = "Date,Posted Date,Reference Number,Activity Type,Card Number,Merchant Category Description,Merchant Name,Merchant City,Amount";
@@ -111,7 +129,7 @@ test("brought in again, a file saved before fills in what was not read then, and
   // one the person has filed is theirs, and nothing is written on it
   assert.ok(choose(store, txns(store).find((t) => t.description === "DUSKFOG")!.id, "family").ok);
   const shown = preview(store, statements[0]!, card);
-  assert.deepEqual([shown.counts, shown.fills.map((f) => f.trade)], [{ fresh: 0, exact: 5, likely: 0 }, ["Grocery Stores, Supermarkets"]]);
+  assert.deepEqual([shown.counts, shown.fills.map((f) => [f.trade, f.category])], [{ fresh: 0, exact: 5, likely: 0 }, [["Grocery Stores, Supermarkets", "groceries"]]]);
   const lines = txns(store).length, before = imports(store).length;
   assert.deepEqual(save(store, shown, { account: card }), { ok: true, account: card, added: 0, skipped: 5, filled: 1 });
   assert.deepEqual([filed(), txns(store).length, imports(store).length], [["groceries", "family", null, "dining"], lines, before], "no line and no import is added");

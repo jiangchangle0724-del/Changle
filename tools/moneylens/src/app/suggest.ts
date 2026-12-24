@@ -6,9 +6,8 @@ import type { Txn } from "../core/model";
 import { howName, said } from "../core/how";
 import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
-import { maybeTrade } from "../core/trade";
 import type { Store } from "../vault/sync";
-import { HINTS } from "./hints";
+import { HINTS, maybeTrade } from "./hints";
 import { accounts, bookOf, txns } from "./ledger";
 import { learnable } from "./transactions";
 

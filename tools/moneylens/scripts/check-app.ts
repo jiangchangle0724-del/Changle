@@ -4207,6 +4207,8 @@ try {
     await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
     await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
     await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
+    // (which lines, and what each becomes, before anything is changed)
+    assert.match(await demo.locator("ul.lines").innerText(), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
     await screen(demo, "demo-import-fills-zh");
     await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
     await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();
