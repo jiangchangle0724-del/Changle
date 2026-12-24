@@ -39,6 +39,7 @@
 //   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
+//   POST /tuan/api/orders/account             the orders of the account signed in on this phone (x-account), for it to keep with its own; its own ({ orders: [{ code, tail }] }) that are nobody's yet join them
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/foryou                     为你推荐: goods this phone may like ({ orders: [{ code, tail }], shops: [slug], goods: [{ offerId, itemId }] })
@@ -58,6 +59,7 @@
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
+//   GET  /tuan/api/my/shops/<slug>/top        推上首页: what it has at the front of 为你推荐 (热门 15, src/server/top.ts) and may put there; POST { offerId, itemId, days } puts one there, POST …/top/off { offerId, name, days } takes it down
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
@@ -82,6 +84,7 @@
 // Merchant posts:
 //   POST /tuan/api/my/shops/<slug>/ai/xhs     write a Xiaohongshu post from the sheet and its template
 //   GET, POST /tuan/api/my/shops/<slug>/words what the shop wrote, in the other language: its list, and its own wording for one (T82)
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readAnnouncement } from "../engine/announce";
@@ -91,7 +94,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -111,6 +114,7 @@ import { shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, l
 import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
+import { pickedDays } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
@@ -166,6 +170,9 @@ import {
   insertOffer, readMeals, readPacks, readTaxed,
   offerByKey,
   insertOrder,
+  keepAccount,
+  claimOrders,
+  forgetAccount,
   isMember,
   keepPhoto,
   loadBook,
@@ -181,6 +188,7 @@ import {
   orderByCode,
   orderByKey,
   ordersOf,
+  ordersOfAccount,
   ownersSince,
   replaceOrder,
   resendApplication,
@@ -300,7 +308,8 @@ import {
   shopDoorOf,
   shopFactsOf,
 } from "./store";
-import { lookSlug, tokenOf, whoIs, type Who } from "./who";
+import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
+import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
@@ -724,7 +733,9 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
     const held = [...taken, ...made].map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
     return [slug, { unit: plan.unit, free: plan.live && openAt(plan, now).open ? spareNow(plan, held, now).free : null }];
   }));
-  return { windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods: sold, sales: onSale, now } satisfies HomePage;
+  // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
+  const top = filter || weekly ? null : await homeTop(db, now).catch((e) => (console.error("tuan top", e), null));
+  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods: sold, sales: onSale, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -1013,6 +1024,35 @@ async function answerMine(req: Request, db: D1Database, code: string, now: numbe
 async function stepped(db: D1Database, code: string, kind: StepKind, name: string | null, now: number, note = ""): Promise<void> {
   await noteStep(db, code, kind, name, now, note).catch((e) => console.error("tuan step", code, kind, e));
 }
+/**
+ * 推上首页 (热门 15): what this shop has at the front of 为你推荐, and putting one of its goods there ({ offerId, itemId, days }) or
+ * taking it down again ({ offerId, name, days }, to …/off). For whoever may change what the shop sells.
+ */
+async function myTop(req: Request, db: D1Database, who: Who, slug: string, off: boolean, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const page = async () => topPage(db, { ...shop, listed: await shopListed(db, shop.id) }, who, now);
+  if (req.method === "GET") return json((await page()) satisfies TopPage);
+  const input = await body(req, 2000);
+  const days = pickedDays(input?.days, vancouverDay(now));
+  if (!input || !days || typeof input.offerId !== "string" || !OFFER_RE.test(input.offerId)) return refuse("bad");
+  if (off) {
+    if (typeof input.name !== "string") return refuse("bad");
+    await takeDown(db, shop, input.offerId, input.name, days, now);
+    return json((await page()) satisfies TopPage);
+  }
+  const before = await page();
+  if (before.why) return refuse("forbidden");
+  const good = before.goods.find((one) => one.offerId === input.offerId && one.id === input.itemId);
+  if (!good) return refuse("item");
+  // (休息几天: a place on a day it isn't to be had would stand empty)
+  const shut = good.rests ? days.filter((day) => isAway(shop.away, now, day)) : [];
+  const { got, full } = await putUp(db, shop, who, good.offerId, good.name, days.filter((day) => !shut.includes(day)), now);
+  if (!got.length) return refuse("full");
+  return json({ page: await page(), got, full: [...full, ...shut].sort() } satisfies TopPut);
+}
+
 /** One of a shop's people as a step names them: their name, else their email. */
 const nameOf = (who: Who): string => who.name.trim() || who.email;
 
@@ -1021,6 +1061,9 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const initial = await publicBook(db, offerId);
   // 示例店 (T72): anyone may order there to see how it goes; nobody is told, and the shop's own people place its samples
   const sample = !!initial?.shop.demo && (await ownPeople(req, env, ctx, initial.shop.id, now));
+  // 下单先登录 (Steve, 2026-12-22): whose account it's placed from (nobody's at an example shop: it's only to see how it goes)
+  const account = initial?.shop.demo ? null : await buyerOf(req, env, ctx, now);
+  if (account instanceof Response) return account;
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);
   if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
@@ -1076,6 +1119,12 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
     const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book, sample);
     if (inserted) {
+      // (its account's too, to be found from any phone signed in to it; without that it's still an order)
+      // (热门 15: one of the shop's own people isn't somebody who wanted it)
+      if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => console.error("tuan account", code, e));
+      // (and the goods in it that came of 热门 15, as the phone says)
+      const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
+      if (top.length) await noteTopSale(db, code, top, now).catch((e) => console.error("tuan top sale", code, e));
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
       const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => console.error("tuan notice", e));
@@ -1093,6 +1142,46 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
   }
   return refuse("busy");
+}
+
+/**
+ * The account an order is placed from, or null: nobody is signed in on this phone, and the owner lets
+ * them order so. A sign-in that's no longer good, or none, is refused only while an order asks for one.
+ */
+async function buyerOf(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Who | null | Response> {
+  const token = buyerToken(req);
+  if (token) {
+    const network = `signin:${await networkOf(req)}`;
+    const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
+    if (asked.ok) return asked.who;
+    // (the rooms server not answering never costs a shop an order)
+    if (asked.error === "down") return null;
+    if (asked.error === "signin") await bump(env.DB, network, now);
+  }
+  return (await orderDoor(env)) ? refuse("signin") : null;
+}
+
+/**
+ * The orders placed from the account signed in on this phone, for the phone to keep with its own. The ones it holds
+ * already (each with its last four) that are nobody's yet, placed before it signed in, become the account's too.
+ */
+async function seeAccountOrders(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Response> {
+  const token = buyerToken(req);
+  if (!token) return refuse("signin");
+  const network = `signin:${await networkOf(req)}`;
+  const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
+  if (!asked.ok) {
+    if (asked.error === "signin") await bump(env.DB, network, now);
+    return refuse(asked.error);
+  }
+  const input = await body(req, REVIEW_BODY_MAX);
+  const mine = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
+  if (!mine || mine.length > MINE_MAX) return refuse("bad");
+  const held = mine.length ? await ordersHeld(req, env.DB, mine, now) : [];
+  if (held instanceof Response) return held;
+  if (held.length) await claimOrders(env.DB, held.map((card) => card.code), asked.who.id);
+  const orders = await ordersOfAccount(env.DB, asked.who.id, MINE_MAX);
+  return json({ orders: orders.map(({ phone, ...order }) => ({ ...order, tail: tailOf(phone) })) } satisfies AccountOrders);
 }
 
 /** The most a code check's body may be. */
@@ -3808,10 +3897,13 @@ function held(req: Request, url: URL, res: Response): Response {
 
 /** The first picture home shows (T61), as its page asks for it: 为你推荐's first tile with one, as a phone that remembers
  * nothing has it (T113, src/engine/foryou.ts homeRow); a small square. (A phone that remembers what it likes may have
- * another there: then this one is asked for early, no more.) */
+ * another there: then this one is asked for early, no more. Where promoted goods stand first, each phone has an order of
+ * its own: which it is, only the phone knows.) */
 function homeFirst(data: HomePage, now: number): string | null {
+  const best = data.top?.best ?? [];
+  if (!best.length && data.top?.picks.length) return null;
   const apart = new Set(data.sales.filter((good) => good.sale && good.sale.from <= now && now < good.sale.until).map((good) => `${good.offerId}:${good.id}`));
-  const good = homeRow([], data.goods, new Set(data.shops.filter((shop) => shop.demo).map((shop) => shop.slug)), apart).find((one) => one.photo);
+  const good = homeRow(best, [], data.goods, new Set(data.shops.filter((shop) => shop.demo).map((shop) => shop.slug)), apart).find((one) => one.photo);
   return good?.photo && PHOTO_RE.test(good.photo) ? `${BASE}/img/${good.photo}/s` : null;
 }
 
@@ -4147,6 +4239,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
+  if (n === 2 && a === "orders" && b === "account" && post) return seeAccountOrders(req, env, ctx, now);
   if (n === 1 && a === "foryou" && post) return seeForYou(req, db, now);
   if (n === 2 && a === "orders" && b === "push" && post) return minePush(req, env, now);
   // a button pressed on a merchant's notification (src/client/sw.js): what its pass allows
@@ -4304,6 +4397,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (n === 4 && d === "photos" && post) return shopCustomPhoto(req, env, url, who, tidyOrderCode(c), now);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
+    // 推上首页 (src/server/top.ts)
+    if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, n === 5, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(req, db, who, c, now);
@@ -4365,6 +4460,20 @@ function apiRoute([, area, resource, , action]: string[]): string {
   return "/api/*";
 }
 
+/**
+ * What only the rooms server reaches, through a Service Binding to this entrypoint (no address of changle.ca leads here):
+ * a changle.ca account is deleted. Its orders stay with their shops, for their books, and are nobody's account's any more.
+ */
+export class Internal extends WorkerEntrypoint<Env> {
+  async accountGone(account: unknown): Promise<{ orders: number }> {
+    if (typeof account !== "string" || !ACCOUNT_RE.test(account)) return { orders: 0 };
+    await ensureSchema(this.env.DB);
+    return { orders: await forgetAccount(this.env.DB, account) };
+  }
+}
+/** An account's id, as the rooms server makes them (site/worker/hub.ts). */
+const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -4403,9 +4512,11 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       // One ten-minute tick per day. Manual runs also sweep expired events.
-      if (!_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000) {
+      const daily = !_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000;
+      if (daily) {
         await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
         await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
+        await expireTop(env.DB, Date.now()).catch(() => console.error("tuan top cleanup failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
         await freshenDemos(env.DB, Date.now()).catch(() => console.error("tuan demo refresh failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
@@ -4416,6 +4527,8 @@ export default {
       }
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
       if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => console.error("tuan back tomorrow", e));
+      // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
+      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => console.error("tuan best sellers", e));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       const slots = (await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10)))

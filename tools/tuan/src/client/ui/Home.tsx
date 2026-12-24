@@ -34,6 +34,7 @@ import { MyNumbers, unitCount } from "./BookCard";
 import { IconMade } from "./CustomCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { Good, tilesOf } from "./Good";
+import { countedAs, openedTop, saidOf, TileMark, useFront, useSeen, YoursTile } from "./Top";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
@@ -579,46 +580,60 @@ export function Home({ search }: { search: URLSearchParams }) {
 }
 
 /**
- * 为你推荐 (T113): first on home, for everybody. What this phone may like at the shops it kept or bought from, each with why
- * (asked as home opens; a phone that remembers nothing asks nothing), then goods of the shops here (src/engine/foryou.ts
- * homeRow). What's picked under it, a kind or a day, leaves it as it is: nothing moves under a finger.
+ * 为你推荐 (T113): first on home, for everybody. At its front the best sellers and what merchants put there today, marked as
+ * what they are (Top.tsx); then what this phone may like at the shops it kept or bought from, each with why (asked as home
+ * opens; a phone that remembers nothing asks nothing); then goods of the shops here (src/engine/foryou.ts homeRow). What's
+ * picked under it, a kind or a day, leaves it as it is: nothing moves under a finger.
  */
 function ForYou({ page }: { page: HomePage }) {
   const [input] = useState(recommendations);
-  // (null: on its way, its place kept)
+  // (null: on its way, its place kept after the front, which is here with home)
   const [mine, setMine] = useState<ForYouPage["goods"] | null>(() => (input ? (getForYou.kept(input)?.goods ?? null) : []));
   useEffect(() => {
     if (input) getForYou(input).then((got) => setMine(got.goods), () => setMine((had) => had ?? []));
   }, []);
+  const front = useFront(page.top, page.now);
+  const demo = useMemo(() => new Set(page.shops.filter((shop) => shop.demo).map((shop) => shop.slug)), [page]);
   const tiles = useMemo(() => {
     const at = saleNow();
     const apart = new Set(page.sales.filter((good) => saleState(good.sale, at) === "on").map((good) => `${good.offerId}:${good.id}`));
-    const demo = new Set(page.shops.filter((shop) => shop.demo).map((shop) => shop.slug));
-    return tilesOf(homeRow(mine ?? [], page.goods, demo, apart), (good) => `${good.offerId}\n${good.name}`);
-  }, [mine, page]);
-  if (!tiles.length) return null;
+    return tilesOf(homeRow(front.goods, mine ?? [], mine ? page.goods : [], demo, apart), (good) => `${good.offerId}\n${good.name}`);
+  }, [front, mine, page]);
+  const row = useRef<HTMLUListElement>(null);
+  useSeen(row, front);
+  if (mine && !tiles.length) return null;
   return (
     <section class="home-block" aria-labelledby="home-for-you" aria-busy={mine === null}>
       <h2 class="home-title" id="home-for-you">
         {t("homeForYou")}
       </h2>
-      {mine === null ? (
-        <ul class="goods goods-row" role="status" aria-label={t("loading")}>
-          {[0, 1, 2].map((at) => (
-            <li key={at} class="good-cell good-ghost" aria-hidden="true">
-              <span class="ghost ghost-pic" />
-              <span class="ghost ghost-line" />
-              <span class="ghost ghost-short" />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul data-scroll-row="picks" class={tiles.length > 2 ? "goods goods-row goods-picks" : "goods goods-picks"}>
-          {tiles.map(({ good, options }, at) => (
-            <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={"why" in good ? `${good.shop.name} · ${t(WHY[good.why])}` : good.shop.name} first={at < 3} />
-          ))}
-        </ul>
-      )}
+      {mine === null && <span class="hidden-words" role="status">{t("loading")}</span>}
+      <ul data-scroll-row="picks" class={!mine || tiles.length > 1 ? "goods goods-row goods-picks" : "goods goods-picks"} ref={row}>
+        {tiles.map(({ good, options }, at) => {
+          const said = saidOf(front, good);
+          return (
+            <Good
+              key={`${good.offerId}:${good.id}`}
+              good={good}
+              options={options}
+              offerId={good.offerId}
+              shop={"why" in good ? `${good.shop.name} · ${t(WHY[good.why])}` : good.shop.name}
+              first={at < 3}
+              badge={<TileMark said={said} demo={demo.has(good.shop.slug)} />}
+              {...(said ? { mine: countedAs(good), onOpen: () => openedTop(good) } : {})}
+            />
+          );
+        })}
+        {mine === null
+          ? [0, 1, 2].map((at) => (
+              <li key={at} class="good-cell good-ghost" aria-hidden="true">
+                <span class="ghost ghost-pic" />
+                <span class="ghost ghost-line" />
+                <span class="ghost ghost-short" />
+              </li>
+            ))
+          : tiles.length > 1 && <YoursTile key="yours" />}
+      </ul>
     </section>
   );
 }

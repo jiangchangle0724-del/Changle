@@ -577,6 +577,10 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   Steve's own; never the same twice until all have been.
 - 票夹 (`client/saved.ts`): localStorage `changle.go.saved.v1`, as it has been kept since November (id, day, last day, time, name,
   place, link); a past one drops off. Sent on as `/go/s/…`.
+  Signed in to changle.ca (收藏时登录, Steve 2026-12-22), the list is the account's: what changed goes to `POST /go/api/saved`
+  (`src/wallet.ts`, D1 `saved`) a moment later, several at once, and the answer is the whole list; with no signal it's said the
+  next time (`changle.go.saved.due.v1`). While the owner's switch says so (`keep`, `site/src/shared/doors.ts`) the first heart on a phone
+  nobody is signed in on asks for a sign-in, and what was tapped is kept on the way back (`changle.go.wanted.v1`).
 - 叫上朋友 (`client/share.ts`, `client/poster.ts`): a 1080 × 1440 picture of the ticket over the city at its hour, with a code
   (`?from=poster`); the phone's share sheet, or in WeChat the picture to long-press and the link copied (`?from=friend`).
 - 地图 (`client/map.ts`): Leaflet 1.9.4 (BSD-2-Clause, copied into the Worker by `npm run vendor`, `tests/map.test.ts` checks the copy;
