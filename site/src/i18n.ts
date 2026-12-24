@@ -3,6 +3,11 @@ export type T = { zh: string; en: string };
 
 export const t = (lang: Lang, s: T) => (lang === "zh" ? s.zh : s.en);
 
+/** The language an address has in front (changle.ca/en/g/undercover): the pages search engines list, in one language each (scripts/found.ts). */
+export const langIn = (path: string) => /^\/(zh|en)(?=\/|$)/.exec(path)?.[1] as Lang | undefined;
+/** The same address without it. */
+export const bare = (path: string) => (langIn(path) ? path.slice(3) || "/" : path);
+
 export const UI = {
   players: { zh: "玩家", en: "Players" },
   playersCount: { zh: "{n} 人", en: "{n} players" },
