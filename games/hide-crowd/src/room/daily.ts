@@ -20,9 +20,8 @@ export const dayIn = (id: number): number | null => (id > FROM ? id - FROM : nul
 
 const goal = (k: GoalKind, n = 0): Goal => ({ k, n });
 
-/** Round and round, a day each: never the same place two days running, nor the same way to play three. */
+/** Round and round, a day each: never the same place two days running, nor the same way to play three. (The first is one everybody knows, and gets through.) */
 export const DAILIES: readonly LevelSpec[] = [
-  { arena: "market", play: "classic", rivals: [1, 0, 0], seconds: 150, hearts: 3, look: 20, twists: ["alike"], goals: [goal("tags", 2), goal("clean", 1), goal("fast", 50)] },
   { arena: "plaza", play: "statues", rivals: [1, 0, 1], laps: 2, goals: [goal("top", 3), goal("still", 0), goal("fast", 45)] },
   { arena: "metro", play: "crown", rivals: [0, 1, 0], crown: 40, crowd: 12, twists: ["few"], goals: [goal("worn", 18), goal("hidden", 1), goal("fast", 45)] },
   { arena: "gallery", play: "hot", rivals: [0, 1, 0, 1], lives: 2, goals: [goal("passes", 2), goal("burnt", 0), goal("fast", 60)] },
@@ -49,7 +48,8 @@ export const DAILIES: readonly LevelSpec[] = [
   { arena: "metro", play: "hot", rivals: [1, 0, 1, 0], lives: 2, crowd: 14, goals: [goal("passes", 2), goal("burnt", 0), goal("fast", 75)] },
   { arena: "gallery", play: "classic", rivals: [1, 0, 1], seconds: 150, hearts: 3, crowd: 10, twists: ["few"], goals: [goal("tags", 2), goal("hidden", 0), goal("fast", 60)] },
   { arena: "plaza", play: "statues", rivals: [1, 1, 0, 1], laps: 3, goals: [goal("top", 3), goal("still", 0), goal("fast", 70)] },
-  { arena: "metro", play: "crown", rivals: [1, 0, 1], crown: 40, goals: [goal("worn", 20), goal("hidden", 1), goal("fast", 50)] }
+  { arena: "metro", play: "crown", rivals: [1, 0, 1], crown: 40, goals: [goal("worn", 20), goal("hidden", 1), goal("fast", 50)] },
+  { arena: "market", play: "classic", rivals: [1, 0, 0], seconds: 150, hearts: 3, look: 20, twists: ["alike"], goals: [goal("tags", 2), goal("clean", 1), goal("fast", 50)] }
 ];
 export const dailyAt = (day: number): LevelSpec => DAILIES[(((day - FIRST_DAY) % DAILIES.length) + DAILIES.length) % DAILIES.length];
 

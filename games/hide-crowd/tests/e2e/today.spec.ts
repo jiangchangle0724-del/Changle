@@ -5,8 +5,8 @@ import { challengeCode, seconds } from "../../src/room/challenge";
 import { DAILIES, dayOf, dayStart, FIRST_DAY } from "../../src/room/daily";
 import { bigTargets, noErrors, noSideScroll, phone, shot, test, until, view } from "./helpers";
 
-/** The second day there was: 木头人 across the seawall, over and back. */
-const STATUES_DAY = FIRST_DAY + 1;
+/** The list's first day, come round again (a Thursday, January 21): 木头人 across the seawall, over and back. */
+const STATUES_DAY = FIRST_DAY + DAILIES.length;
 
 /** This phone's own clock says it's an hour before the evening of `day`, and it remembers these days. */
 async function itIs(me: Page, day: number, days: Record<number, number[]> = {}) {
@@ -44,7 +44,7 @@ const cross = (me: Page) =>
 
 test("today's level has a page of its own: the day, what it asks, the week, and it goes with its tab", async ({ browser }) => {
   const me = await phone(browser, "Steve");
-  await itIs(me, STATUES_DAY + 1, { [FIRST_DAY]: [44_100, 7, 2] });
+  await itIs(me, FIRST_DAY + 2, { [FIRST_DAY]: [44_100, 7, 2] });
   await me.goto("/hide/today?flat=1");
   await expect(me.getByRole("tab", { name: "今日" })).toHaveAttribute("aria-selected", "true");
   await expect(me.locator(".leaf")).toHaveText(/12.月26周六/);
@@ -62,7 +62,7 @@ test("today's level has a page of its own: the day, what it asks, the week, and 
   await expect(days.nth(3)).toBeDisabled();
   await days.nth(1).click();
   await expect(me.locator("h1")).toContainText("25");
-  await expect(me.locator(".today-name")).toContainText("木头人");
+  await expect(me.locator(".today-name")).toContainText("抢皇冠");
   await days.nth(2).click();
   await expect(me.locator("h1")).toHaveText("今日一关");
   // the address goes with the tab
@@ -76,7 +76,7 @@ test("today's level has a page of its own: the day, what it asks, the week, and 
 
 test("a go at it is timed, its best is kept, and sent on it's a friend's to beat", async ({ browser }) => {
   const me = await phone(browser, "Steve");
-  await itIs(me, STATUES_DAY, { [FIRST_DAY]: [44_100, 1, 2] });
+  await itIs(me, STATUES_DAY, { [STATUES_DAY - 1]: [44_100, 1, 2] });
   await me.addInitScript(() => {
     (window as unknown as { __sent: unknown[] }).__sent = [];
     navigator.share = async (what) => void (window as unknown as { __sent: unknown[] }).__sent.push(what);
@@ -89,7 +89,7 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   await until(me, (v) => v.game!.intoMs > 4_000);
   // (the clock says how long it's been, and waits with the rest of it)
   await me.getByRole("button", { name: "暂停" }).click();
-  await expect(me.locator(".level-asks p")).toHaveText(/今日一关 · 12.月.25.日/);
+  await expect(me.locator(".level-asks p")).toHaveText(/今日一关 · 1.月.21.日/);
   const stood = await me.locator(".hud-clock").textContent();
   expect(Math.abs(Number(stood) * 1_000 - (await view(me))!.game!.intoMs)).toBeLessThan(400);
   await me.waitForTimeout(900);
@@ -114,7 +114,7 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   await itIs(mia, STATUES_DAY + 1);
   await mia.goto(`${sent.url}&flat=1`);
   await expect(mia.locator(".dare")).toHaveText(`Steve did it in ${seconds(end.ms)} s. Can you beat that?`);
-  await expect(mia.locator(".leaf")).toHaveText("Dec25Fri");
+  await expect(mia.locator(".leaf")).toHaveText("Jan21Thu");
   await noSideScroll(mia);
   await bigTargets(mia);
   await shot(mia, "phone-today-dare");
