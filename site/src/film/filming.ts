@@ -12,7 +12,7 @@ export const RATE = 48_000;
 
 /** One way to make it: how wide, how many bits a second that takes, and how long it may take (seconds, going by its first pictures) before the next way is tried instead. */
 export type Way = { wide: number; bits: number; within: number; /** drawn plainer, for a phone that can't keep up */ plain?: boolean };
-export type Shooting = { signal: AbortSignal; /** how far it is (0 to 1) */ progress(p: number): void };
+export type Shooting = { signal: AbortSignal; /** how far it is (0 to 1) */ progress(p: number): void; /** it's going to be a silent one: nothing here writes sound */ silent?(): void };
 
 /** Nothing has come of a picture (or of the last of it) for this long (seconds): this way isn't going to work. */
 const STUCK_S = 30;
@@ -195,7 +195,11 @@ async function soundOf(): Promise<AudioCodec | null> {
   };
   try {
     if (await soon(writes(), 10).catch(() => false)) return "aac";
-    const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+    // (286 KB, over whatever connection a bar has: asked for twice)
+    const { registerAacEncoder } = await import("@mediabunny/aac-encoder").catch(async () => {
+      await new Promise((r) => window.setTimeout(r, 1500));
+      return import("@mediabunny/aac-encoder");
+    });
     registerAacEncoder();
     return (await soon(writes(), 15)) ? "aac" : null;
   } catch {
@@ -214,6 +218,7 @@ export async function makeFilm(name: string, on: HTMLCanvasElement, ways: Way[],
   let most = 0;
   const work: Shooting = { signal: how.signal, progress: (p) => how.progress((most = Math.max(most, p))) };
   const sound = await soundOf();
+  if (!sound) how.silent?.();
   /** what went wrong with each way */
   const notes: string[] = [];
   for (const way of ways) {

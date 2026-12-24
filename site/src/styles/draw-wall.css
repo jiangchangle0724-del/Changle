@@ -709,6 +709,22 @@
   white-space: nowrap;
 }
 
+/* (in English it can be four words long: on a phone it takes two lines, and the blanks keep their room) */
+@media (max-width: 430px) {
+  html:lang(en) .dg-kind > span {
+    max-width: 112px;
+    padding: 4px 10px 4px 7px;
+    border-radius: var(--r-field);
+    font-size: var(--text-xs);
+    line-height: 1.12;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .dg-kind svg {
+    flex: none;
+  }
+}
+
 /* the word as blanks: a place for each character or letter, as wide as there is room for */
 .dg-slots {
   container-type: inline-size;
@@ -741,6 +757,10 @@
   background: color-mix(in oklab, var(--night) 70%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--edge);
   font-style: normal;
+}
+.dg-slots[data-pieces="two"] > span {
+  display: grid;
+  grid-template-columns: repeat(var(--k), auto);
 }
 .dg-slots[data-pieces] i {
   min-width: 2em;
@@ -904,6 +924,7 @@
 
 /* the pieces to tap */
 .dg-tiles {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(var(--row), minmax(0, 1fr));
   gap: 6px;
@@ -921,11 +942,11 @@
     0 5px 0 -1px color-mix(in oklab, var(--gel) 20%, var(--night));
   color: var(--moon);
   font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 800;
-}
-.dg-tile[data-long] {
+  /* (an old browser without container units: a size that three letters fit in) */
   font-size: var(--text-md);
+  /* as big as the key has room for: `--w` is how wide the letters on it are (Word.tsx) */
+  font-size: min(var(--text-xl), calc(((100cqw + 6px) / var(--row) - 14px) / var(--w, 1)));
+  font-weight: 800;
 }
 .dg-tile:disabled:not(.is-key) {
   box-shadow: inset 0 0 0 1px var(--line);
@@ -1270,6 +1291,13 @@
 
 /* a very narrow phone: the arrow beside the seconds would lie under the tools */
 @media (max-width: 350px) {
+  .game-screen:has(.dg) .ui-game-header h1 {
+    font-size: var(--text-sm);
+  }
+  .net-screen:has(.dg) .bi-title > :first-child:lang(en) {
+    font-size: var(--text-xs);
+    letter-spacing: -0.06em;
+  }
   .dg-clock:not(.is-side) svg {
     display: none;
   }

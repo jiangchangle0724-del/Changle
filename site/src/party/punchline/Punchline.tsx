@@ -274,9 +274,9 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
   };
 
-  // (all of a round's at once, while the phone is put in the middle; on its own, one that hadn't come by then)
+  // (a round's from the moment it is all written, while the phone is put in the middle: what is up next goes first)
   const glossing = mayGloss() && choices.gloss && !say;
-  const typed = phase.k === "ready" ? matches : phase.k === "show" ? [matches[phase.m]] : [];
+  const typed = phase.k === "ready" ? matches : phase.k === "show" ? matches.slice(phase.m) : [];
   useGloss(
     glossing,
     typed.flatMap((m) => m.answers.flatMap((text) => (glosses[text] ? [] : [{ text, ask: m.prompt }]))),
