@@ -120,7 +120,7 @@ const statements: readonly [string, string, string | undefined][] = [
 for (const [description, category, merchant] of statements) test(`statement: ${description}`, () => {
   const result = classify(txn(description, { amount: ["pay", "benefits", "interest"].includes(category) ? 1234 : -1234 }), book);
   assert.equal(result.category, category);
-  assert.equal(result.source, "dictionary");
+  assert.equal(result.source, category === "pay" || merchant === undefined ? "kind" : "dictionary"); // (what the line says it is for, not who it is)
   assert.equal(result.merchant, merchant);
 });
 

@@ -7,9 +7,28 @@ import type { ParsedStatement } from "../src/core/model";
 import { readPdfStatement } from "../src/core/pdfstatement";
 import type { PdfPage } from "../src/core/pdftext";
 import { reconcile } from "../src/core/reconcile";
-import { BANK, CARD, dayAfter, dayOnce, funds, headed, iso, month, namesOverTwo, nameUnder, numbered, OPEN, OWED, unsigned, type Kind } from "./pdflayouts";
+import { BANK, CARD, dayAfter, dayOnce, funds, headed, iso, month, namesOverTwo, nameUnder, numbered, OPEN, OWED, SET, setAs, unsigned, type Kind } from "./pdflayouts";
+import type { MadeRun } from "./pdfmake";
+import { BANK_PAGE_1, BANK_PAGE_2, BANK_PAGE_3, CARD_SUMMARY, CARD_TABLE, width } from "./pdfsamples";
 import { seeded } from "./seeded";
 
+/** Every way, by what it is: the ones of pdflayouts.ts, and the first two real layouts (pdfsamples.ts). */
+const paper = (runs: readonly MadeRun[]): PdfPage => ({ width: 612, height: 792, runs: runs.map(({ text, x, y, size = 9 }) => ({ text, x, y, w: width(text, size), h: size })) });
+const LAYOUTS: Record<string, PdfPage[]> = {
+  "the day once": dayOnce(), "the day after": dayAfter(), "the name under": nameUnder(false), "the name under, the day each time": nameUnder(true), "funds out and in": funds(), "no signs": unsigned(),
+  "numbered": numbered(), "names over two lines": namesOverTwo(), "headings": headed(), "the first card": [paper(CARD_SUMMARY), paper(CARD_TABLE)], "two accounts": [paper(BANK_PAGE_1), paper(BANK_PAGE_2), paper(BANK_PAGE_3)],
+};
+/** What a layout reads as, and that it is right as it stands. */
+const readAll = (pages: PdfPage[], how: string): ParsedStatement[] => {
+  const read = readPdfStatement(pages, { currency: "CAD" });
+  assert.ok(read.ok, `${how}: ${read.ok ? "" : read.error}`);
+  return read.statements;
+};
+const sound = (name: string, pages: PdfPage[]): ParsedStatement[] => {
+  const statements = readAll(pages, name);
+  for (const s of statements) assert.equal(reconcile(s.lines, s.opening, s.closing).status, "reconciled", name);
+  return statements;
+};
 const one = (pages: PdfPage[], how: string): ParsedStatement => {
   const read = readPdfStatement(pages, { currency: "CAD" });
   assert.ok(read.ok, `${how}: ${read.ok ? "" : read.error}`);
@@ -45,6 +64,41 @@ test("a card's statement, three ways: purchases are money out, a payment and a r
     assert.equal(reconcile(s.lines, s.opening, s.closing).status, "reconciled", how);
     assert.deepEqual(s.lines.map((l) => guessMerchant(whoOf(l))).filter((_, i) => CARD[i]!.kind !== "thanks"), CARD.filter((e) => e.kind !== "thanks").map((e) => e.who), how);
     assert.ok(!s.lines.some((l) => /retail and grocery/i.test(`${l.description} ${l.memo ?? ""}`)), how);
+  }
+});
+
+test("the same statement is read whatever way its file sets the words: in pieces, letter by letter, out of order, twice", () => {
+  const random = seeded(99);
+  for (const [name, pages] of Object.entries(LAYOUTS)) {
+    const whole = sound(name, pages);
+    for (const how of SET) for (let n = 0; n < (/pieces|off|order/.test(how) ? 12 : 1); n++) assert.deepEqual(readAll(pages.map((page) => setAs(page, how, random)), `${name}, ${how}`), whole, `${name}, ${how}`);
+  }
+});
+
+test("a dash is a dash, a space a space and a letter a letter, whichever of them a statement is printed with", () => {
+  for (const [name, pages] of Object.entries(LAYOUTS)) {
+    const whole = sound(name, pages);
+    for (const [how, print] of Object.entries<(text: string) => string>({
+      "an en dash": (t) => t.replace(/-/g, "\u2013"), "an em dash": (t) => t.replace(/-/g, "\u2014"), "a minus": (t) => t.replace(/-/g, "\u2212"), "a hyphen that holds": (t) => t.replace(/-/g, "\u2011"),
+      "a space that holds": (t) => t.replace(/ /g, "\u00a0"), "letters set as one": (t) => t.replace(/fi/g, "\ufb01").replace(/ff/g, "\ufb00"),
+    })) assert.deepEqual(readAll(pages.map((page) => ({ ...page, runs: page.runs.map((run) => ({ ...run, text: print(run.text) })) })), `${name}, ${how}`), whole, `${name}, ${how}`);
+  }
+});
+
+test("a mark in the margin at any height, a panel beside the table, a foot and small print are no part of a statement; nor does the size it is printed at change it", () => {
+  const run = (text: string, x: number, y: number, h = 8) => ({ text, x, y, w: text.length * h * 0.5, h });
+  const sized = (page: PdfPage, by: number): PdfPage => ({ ...page, runs: page.runs.map((r) => ({ ...r, x: r.x * by, y: r.y * by, w: r.w * by, h: r.h * by })) });
+  const around: Record<string, (page: PdfPage, i: number) => PdfPage> = {
+    "a panel to the right": (page) => ({ ...page, runs: [...page.runs, ...Array.from({ length: 40 }, (_, i) => run(["Important information", "Interest rate 19.99%", "Call us at 1 800 555 0199", "$10.00", "Dec 30"][i % 5]!, 612, 90 + i * 11))] }),
+    "a foot on each page": (page, i) => ({ ...page, runs: [...page.runs, run(`Page ${i + 1}`, 520, 770), run("Invented Financial, PO Box 555, Vancouver BC", 60, 770), run("0001234-0005678", 60, 780, 6)] }),
+    "small print under it": (page) => { const last = Math.max(...page.runs.map((r) => r.y)); return { ...page, runs: [...page.runs, run("Your account is protected. A fee of $5.00 applies from December 31, 2026.", 60, last + 26), run("Interest is worked out on the daily closing balance and is $0.00 this month.", 60, last + 38)] }; },
+    "printed larger": (page) => sized(page, 1.25), "printed smaller": (page) => sized(page, 0.75), "further to the right": (page) => ({ ...page, runs: page.runs.map((r) => ({ ...r, x: r.x + 30 })) }),
+  };
+  for (const [name, pages] of Object.entries(LAYOUTS)) {
+    const whole = sound(name, pages);
+    for (const [how, put] of Object.entries(around)) assert.deepEqual(readAll(pages.map(put), `${name}, ${how}`), whole, `${name}, ${how}`);
+    for (const [text, x] of [["12", 20], ["*", 30], ["0001234", 5], ["$12.34", 15]] as const) for (let y = 22; y < 500; y += 4)
+      assert.deepEqual(readAll(pages.map((page) => ({ ...page, runs: [...page.runs, { text, x, y, w: text.length * 3.5, h: 7 }] })), `${name}, "${text}" at ${y}`), whole, `${name}, "${text}" at ${y}`);
   }
 });
 

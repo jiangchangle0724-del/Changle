@@ -109,3 +109,19 @@ test('a collection says how each of its games goes', async ({ browser }) => {
   await expect(page).toHaveTitle(/^全家一起玩的游戏/);
   await page.context().close();
 });
+
+test('the three tools answer what people ask, in daylight', async ({ browser }) => {
+  for (const id of ['clock', 'currency', 'price']) {
+    const page = await open(browser, `/en/tools/${id}`);
+    const guide = page.locator('#guide');
+    await expect(guide).toBeVisible();
+    await guide.locator('summary').first().tap();
+    await expect(guide.locator('details[open] p')).toBeVisible();
+    // dark words on a bright page, and nothing against its edge
+    const [light, left] = await guide.evaluate(el => [getComputedStyle(el).color, el.querySelector('h2')!.getBoundingClientRect().left] as const);
+    expect(light, id).toBe('rgb(14, 12, 34)');
+    expect(left, id).toBeGreaterThanOrEqual(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), id).toBeLessThanOrEqual(0);
+    await page.context().close();
+  }
+});

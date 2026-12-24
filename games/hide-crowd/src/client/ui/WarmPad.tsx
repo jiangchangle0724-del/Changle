@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { wallNow } from "../now";
 import { SOON_MS, turned } from "../stick";
 import { buzz, sfx } from "../sound";
+import { boxOf } from "../turned";
 import { clauses, Icon } from "./chrome";
 import { push } from "./Controls";
 import { Dango, seatStyle } from "./Dango";
@@ -61,7 +62,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
     if (since >= SAY_EVERY_MS || (!next.x && !next.y) || (since >= SOON_MS && turned(sent.current.v, rounded(next)))) say(false);
   };
   const drag = (at: At) => {
-    const box = stick.current!.getBoundingClientRect();
+    const box = boxOf(stick.current!);
     const x = at.x - box.left - box.width / 2;
     const y = at.y - box.top - box.height / 2;
     const away = Math.hypot(x, y) || 1;

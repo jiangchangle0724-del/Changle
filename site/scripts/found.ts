@@ -468,18 +468,20 @@ const WORDS: Partial<Record<GameId, Found>> = {
     zh: {
       title: "你画我猜网页版：一部手机就能玩",
       about: `三个词挑一个，一分钟画出来，谁猜中谁得分。${over(DRAW_WORDS.length)} 多个词分简单、中等、困难。一部手机传着玩，或者各用各的。{min} 到 {max} 人，免费，不用下载。`,
-      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈，画完看领奖台，所有的画都能存成图片。"],
+      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈。画完是一条下雨的霓虹街，挂着所有的画，能存成一张海报。"],
       asks: [
         ["画得很丑怎么办？", "画完一笔，手指停住不动，它会自己变直、变圆。两根手指一起点一下是撤销。"],
+        ["朋友不在身边怎么玩？", "画给朋友猜：画好就是一条链接，发到微信里。朋友点开，看它一笔一笔亮起来，猜完画一幅发回来。"],
         ["一个人能玩吗？", "能，画给团子猜：六个词，每个 20 秒，它一边看一边猜。"],
       ],
     },
     en: {
       title: "Draw & Guess: a free drawing game in the browser",
       about: `Pick one of three words, draw it in a minute, and score if anyone gets it. ${over(DRAW_WORDS.length)}+ words, easy to hard. One phone or many, {min} to {max} players, free, no app.`,
-      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn there's a podium, and every drawing can be saved as a picture."],
+      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn, the drawings all hang in a neon street in the rain, and you can keep it as a poster."],
       asks: [
         ["What if I can't draw?", "Hold still at the end of a line, and it turns into a true line, circle or shape. Two fingers tapped together undo."],
+        ["What if my friend isn't here?", "Draw for a friend: the drawing is a link you send. They watch it light up line by line, guess, and draw one back."],
         ["Can I play alone?", "Yes, draw for Dumpling: six words, 20 seconds each, and it guesses as you draw."],
       ],
     },
@@ -585,8 +587,8 @@ export const FOUND = Object.fromEntries(
   }),
 ) as typeof WORDS;
 
-/** The pages that aren't a game's: a title and what a result says under it. */
-export const PAGES: Record<string, Record<Lang, { title: string; about: string }>> = {
+/** The pages that aren't a game's: a title, what a result says under it, and on a tool's page what people ask. */
+export const PAGES: Record<string, Record<Lang, { title: string; about: string; asks?: [string, string][] }>> = {
   "/": {
     zh: { title: "聚会游戏：一部手机就能玩，免费不用下载", about: "谁是卧底、真心话大冒险、国王游戏、你画我猜……{n} 个聚会游戏，一部手机传着玩，也能各用各的手机，还能投到电视上。中文英文都有，不用下载，不用注册。" },
     en: { title: "Free party games for one phone, or everyone's", about: "{n} party games in your browser: Truth or Dare, Undercover, King's Game, Draw & Guess and more. One phone, everyone's own, or the TV. No app, no sign-up." },
@@ -595,17 +597,68 @@ export const PAGES: Record<string, Record<Lang, { title: string; about: string }
     zh: { title: "生活小工具：单价、汇率、世界时间、AA 记账", about: "哪个更划算、加元人民币汇率、温哥华和北京的时差、一起出去玩怎么 AA，还有今天吃什么。打开网页就能用，免费，不用下载。" },
     en: { title: "Everyday tools: unit price, currency, time zones", about: "Which is the better buy, what it costs in your money, what time it is there, who owes whom, and what to eat tonight. Free, in the browser, nothing to install." },
   },
+  // (the sums are checked against the tools' own: tests/found.test.ts)
   "/tools/price": {
-    zh: { title: "单价计算器：两样东西哪个更划算，磅、公斤、斤", about: "照着价签打数字，马上知道买哪个、省多少。磅、公斤、斤、每 100 克、每升都能比；常买的记一次价，下次看到特价就知道是不是真便宜。免费，不用下载。" },
-    en: { title: "Unit price calculator: which is the better buy?", about: "Type two price tags and see which is cheaper, and by how much. Per lb, kg, 100 g, litre or item. Note what you usually pay, and spot a real sale. Free." },
+    zh: {
+      title: "单价计算器：两样东西哪个更划算，磅、公斤、斤",
+      about: "照着价签打数字，马上知道买哪个、省多少。磅、公斤、斤、每 100 克、每升都能比；常买的记一次价，下次看到特价就知道是不是真便宜。免费，不用下载。",
+      asks: [
+        ["一磅是多少公斤、多少斤？", "1 磅是 0.4536 公斤，也就是 0.907 斤。反过来，1 公斤是 2.205 磅，1 斤是 1.102 磅。"],
+        ["每磅的价钱怎么换成每公斤？", "乘以 2.205。$4.99 一磅，就是 $11.00 一公斤。"],
+        ["每 100 克的价钱怎么换成每磅？", "乘以 4.536。$1.29 每 100 克，就是 $5.85 一磅。"],
+        ["大包装一定更划算吗？", "不一定，有时候小的单价反而低。把两张价签的价钱和分量打进去，看一眼就知道。"],
+      ],
+    },
+    en: {
+      title: "Unit price calculator: which is the better buy?",
+      about: "Type two price tags and see which is cheaper, and by how much. Per lb, kg, 100 g, litre or item. Note what you usually pay, and spot a real sale. Free.",
+      asks: [
+        ["How do I turn a price per pound into a price per kilogram?", "Multiply by 2.205. $4.99 a pound is $11.00 a kilogram."],
+        ["And a price per 100 grams into a price per pound?", "Multiply by 4.536. $1.29 per 100 g is $5.85 a pound."],
+        ["Is the bigger pack always cheaper?", "No. Sometimes the small one costs less for the same amount. Type in both tags, price and size, and you'll see at a glance."],
+        ["What is a jin?", "The pound of a Chinese market: 500 grams, or 1.102 lb."],
+      ],
+    },
   },
   "/tools/currency": {
-    zh: { title: "汇率换算：加元、人民币、美元，能加税和小费", about: "加元、人民币、美元、港元一起换算，实时汇率；能把税和小费加进去，也能看一年的走势。打开就能用，免费。" },
-    en: { title: "Currency converter with tax and tip: CAD, USD, CNY", about: "Canadian and US dollars, yuan, Hong Kong dollars and more at live rates. Add tax and tip to see what you'll really pay, and look back over a year. Free." },
+    zh: {
+      title: "汇率换算：加元、人民币、美元，能加税和小费",
+      about: "加元、人民币、美元、港元一起换算，实时汇率；能把税和小费加进去，也能看一年的走势。打开就能用，免费。",
+      asks: [
+        ["刷卡、换汇为什么和这里不一样？", "这里是市场中间价。银行和换汇的店会加一点差价，信用卡在外币消费上一般再收一笔手续费，加拿大的卡常见的是 2.5%。"],
+        ["BC 买东西要加多少税？", "大多数东西加 12%：5% 的 GST 和 7% 的 PST。餐馆的饭菜只加 5%，酒另算。点「税和小费」，自动帮你加上。"],
+        ["小费按税前还是税后算？", "一般按税前的价钱算，这里也是。"],
+      ],
+    },
+    en: {
+      title: "Currency converter with tax and tip: CAD, USD, CNY",
+      about: "Canadian and US dollars, yuan, Hong Kong dollars and more at live rates. Add tax and tip to see what you'll really pay, and look back over a year. Free.",
+      asks: [
+        ["Why does my card or the bank give a different rate?", "This is the mid-market rate. Banks and exchange shops add a margin, and most credit cards charge a fee on top for foreign currency, often 2.5% on a Canadian one."],
+        ["How much tax is there in B.C.?", "12% on most things: 5% GST and 7% PST. Restaurant meals are 5%, and alcohol is taxed differently. Tap Tax and tip, and it's added for you."],
+        ["Is the tip worked out before or after tax?", "Before tax, as is usual, and that's how it's done here."],
+      ],
+    },
   },
   "/tools/clock": {
-    zh: { title: "世界时间：温哥华和北京时差，找大家都醒着的时间", about: "每个城市一扇窗，看得到那边的时间、天气和灯。拖一下，全世界一起转；一键找出大家都醒着的时间，还能发给朋友投票。免费。" },
-    en: { title: "World clock and meeting planner: Vancouver, Beijing…", about: "A window on every city's time, weather and lights. Drag to turn the whole world, find the hours when everyone is awake, and let friends vote on one. Free." },
+    zh: {
+      title: "世界时间：温哥华和北京时差，找大家都醒着的时间",
+      about: "每个城市一扇窗，看得到那边的时间、天气和灯。拖一下，全世界一起转；一键找出大家都醒着的时间，还能发给朋友投票。免费。",
+      asks: [
+        ["温哥华和北京差几个小时？", "15 个小时，全年都一样：温哥华早上 9 点，是北京第二天的零点。BC 从 2026 年 11 月起不再调回冬令时，写着「冬天差 16 个小时」的是以前的说法。"],
+        ["温哥华和多伦多差几个小时？", "冬天 2 个小时，夏天 3 个小时，多伦多早。安大略还在换夏令时，BC 不换了。"],
+        ["手机上的温哥华时间怎么慢了一个小时？", "旧一点的手机还以为 BC 冬天会把钟调回去，更新一下系统就好。这一页已经按新的算。"],
+      ],
+    },
+    en: {
+      title: "World clock and meeting planner: Vancouver, Beijing…",
+      about: "A window on every city's time, weather and lights. Drag to turn the whole world, find the hours when everyone is awake, and let friends vote on one. Free.",
+      asks: [
+        ["What's the time difference between Vancouver and Beijing?", "15 hours, all year round: 9 in the morning in Vancouver is midnight in Beijing, where the next day begins. B.C. stopped setting its clocks back in November 2026, so a page that says 16 hours in winter is out of date."],
+        ["And between Vancouver and Toronto?", "2 hours in winter and 3 in summer, with Toronto ahead. Ontario still changes its clocks, B.C. no longer does."],
+        ["Why is my phone an hour behind in winter?", "An older phone still expects B.C. to set its clocks back. An update to the phone puts it right, and this page has it right already."],
+      ],
+    },
   },
   "/split": {
     zh: { title: "两清：一起出去玩怎么 AA，最少几笔转账", about: "谁付的都记一笔，最后用最少几笔转账两清。不用下载，不用注册，一天记几笔都行，Splitwise 的账本能整本搬过来。" },

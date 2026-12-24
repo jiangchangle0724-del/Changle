@@ -1,6 +1,6 @@
-// The host's own tools, in one sheet: who was asked, by when, how few is too few, filling in for
-// someone, and running the gathering from another phone. Each opens a sheet of its own.
-import { CalendarX2, ChevronRight, HandHelping, KeyRound, ListChecks, Smartphone, UsersRound } from "lucide-preact";
+// The host's own tools, in one sheet: who was asked, by when, where it is, how few is too few, filling
+// in for someone, and running the gathering from another phone. Each opens a sheet of its own.
+import { CalendarX2, ChevronRight, HandHelping, KeyRound, ListChecks, MapPin, Smartphone, UsersRound } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { addDays, clock, dayLabel, deadlineAt, deadlineDays, deadlinePicks, INVITED_MAX, sameName, splitNames, wallAt, weekdayLabel, withNames } from "../../engine";
 import type { Day, EventState, Person, Reader } from "../../engine";
@@ -13,7 +13,7 @@ import { field, minutesOf } from "./Times";
 
 const icon = { size: 22, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-export function ManageSheet({ state, say, late, onAct, onOpen, onClose }: { state: EventState; say: Reader; late: boolean; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
+export function ManageSheet({ state, say, late, place, onAct, onOpen, onClose }: { state: EventState; say: Reader; late: boolean; /** where it is, once that's known */ place?: string; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "spot" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
   const lang = useLang();
   const names = state.invited.join(lang === "zh" ? "、" : ", ");
   return (
@@ -39,6 +39,19 @@ export function ManageSheet({ state, say, late, onAct, onOpen, onClose }: { stat
             <ChevronRight {...icon} />
           </button>
         </li>
+        {/* (for a call nobody goes anywhere) */}
+        {!say.call && (
+          <li>
+            <button type="button" class="row-btn row-icon" onClick={() => onOpen("spot")}>
+              <MapPin {...icon} />
+              <span>
+                <b>{t("spotTitle")}</b>
+                <small>{place ?? t("spotWhy")}</small>
+              </span>
+              <ChevronRight {...icon} />
+            </button>
+          </li>
+        )}
         <li>
           <div class="row-btn row-icon">
             <UsersRound {...icon} />

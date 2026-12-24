@@ -1,0 +1,82 @@
+# 藏在人群里 · Hide in the Crowd in a real iPhone's Safari (Apple's simulator), before it ships: put the label
+# `ios-hide` on a pull request and this opens a round with friends, 闯关's map and the four places, photographs them,
+# and says how many pictures a second it draws and how long a punch takes (games/hide-crowd/scripts/ios-look.mjs).
+# The pictures are the run's artifact (`gh run download`), what it measured is in its log. Chromium and WebKit on
+# Linux can't show what only the phone does. Free on a public repository. Nothing here blocks a merge.
+name: hide-crowd ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: hide-crowd-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'ios-hide' && github.event.pull_request.head.repo.full_name == github.repository
+    # (the newest iPhone, with a queue of its own that is mostly minutes; the other arm Macs take an hour or two, and
+    # the Intel ones have no graphics chip: hang-on-ios.yml)
+    runs-on: xcode-27
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: games/hide-crowd
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-hide" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/hide-crowd/package-lock.json
+      - run: npm ci
+      - name: Start the server
+        run: |
+          (LOOK=1 npx wrangler dev --port 8787 --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --var STANDALONE:1 > wrangler.log 2>&1 &)
+          for i in $(seq 1 90); do curl -s http://127.0.0.1:8787/hide/practice | grep -q "/hide/look.js" && break; sleep 2; done
+      - name: Upright, as most phones are held
+        id: up
+        continue-on-error: true
+        timeout-minutes: 34
+        run: node scripts/ios-look.mjs up
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: hide-ios-up-${{ github.run_id }}
+          path: |
+            games/hide-crowd/ios-look/
+            games/hide-crowd/wrangler.log
+          retention-days: 14
+      - name: Held sideways
+        id: side
+        continue-on-error: true
+        timeout-minutes: 34
+        run: node scripts/ios-look.mjs side
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: hide-ios-${{ github.run_id }}
+          path: |
+            games/hide-crowd/ios-look/
+            games/hide-crowd/wrangler.log
+          retention-days: 14
+      - if: steps.up.outcome != 'success' || steps.side.outcome != 'success'
+        run: cat ios-look/log.txt; exit 1

@@ -415,6 +415,13 @@
   gap: var(--space-2);
   width: 100%;
 }
+/* what there is to keep of the night: the film, and the photos */
+.fz-keep {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
 .fz-photo {
   margin: 0;
   padding: 5px 5px 0;

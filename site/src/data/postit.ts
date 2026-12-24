@@ -116,13 +116,17 @@ export type HeadsDeck = {
 /** Words family mode leaves out of the decks it does show: drinks, and shows children don't watch. */
 const GROWN_UP = new Set([
   "啤酒", "红酒", "喝醉了", "清酒", "居酒屋", "烧酒", "炸鸡配啤酒", "鱿鱼游戏", "寄生虫", "香槟", "干邑", "红磨坊",
-  "龙舌兰", "玛格丽特", "莫吉托", "冰酒", "干杯", "教父", "权力的游戏", "被裁员",
+  "龙舌兰", "玛格丽特", "莫吉托", "冰酒", "干杯", "教父", "权力的游戏", "被裁员", "开香槟", "宿醉",
 ]);
 /** A deck's words for this table. */
 export const wordsOf = (deck: HeadsDeck, family: boolean) => (family && deck.group !== "own" ? deck.words.filter((w) => !GROWN_UP.has(w.zh)) : deck.words);
 
-/** Is a holiday's deck in season? `day` is "MM-DD". */
-export const inSeason = (deck: HeadsDeck, day: string) => !!deck.season && day >= deck.season[0] && day <= deck.season[1];
+/** Is a holiday's deck in season? `day` is "MM-DD" (New Year's Eve goes on into January). */
+export function inSeason(deck: HeadsDeck, day: string) {
+  if (!deck.season) return false;
+  const [from, to] = deck.season;
+  return from <= to ? day >= from && day <= to : day >= from || day <= to;
+}
 
 /** The decks this table can play, the holiday's own first while it lasts. */
 export function decksFor(family: boolean, day: string): HeadsDeck[] {
@@ -312,7 +316,7 @@ export const HEADS_DECKS: HeadsDeck[] = [
   },
   {
     id: "xmas",
-    season: ["12-01", "12-27"],
+    season: ["12-01", "12-26"],
     group: "party",
     name: s("圣诞", "Christmas"),
     words: [
@@ -326,6 +330,25 @@ export const HEADS_DECKS: HeadsDeck[] = [
       s("北极", "North Pole"), s("圣诞｜贺卡", "Christmas card"), s("圣诞帽", "Santa hat"), s("天使", "Angel"), s("倒数｜日历", "Advent calendar"),
       s("水果｜蛋糕", "Fruitcake"), s("雪花", "Snowflake"), s("玛丽亚·｜凯莉", "Mariah Carey"), s("收到｜袜子", "Getting socks"),
       s("给圣诞老人｜留饼干", "Cookies for Santa"), s("彩灯｜缠成一团", "Tangled lights"),
+    ],
+  },
+  {
+    id: "nye",
+    season: ["12-27", "01-02"],
+    group: "party",
+    name: s("跨年", "New Year's Eve"),
+    words: [
+      s("倒数｜十秒", "Ten-second countdown"), s("放烟花", "Setting off fireworks"), s("新年｜愿望", "New Year's wish"), s("零点｜的吻", "Midnight kiss"),
+      s("水晶球｜落下", "The ball drop"), s("时代｜广场", "Times Square"), s("友谊｜地久天长", "Auld Lang Syne"), s("大本钟", "Big Ben"),
+      s("开香槟", "Popping champagne"), s("礼花筒", "Party popper"), s("仙女棒", "Sparkler"), s("派对帽", "Party hat"), s("亮片裙", "Sequin dress"),
+      s("迪斯科｜球", "Disco ball"), s("楼顶｜派对", "Rooftop party"), s("跨年｜演唱会", "New Year's concert"), s("跨年｜火锅", "New Year's hot pot"),
+      s("跳舞到｜天亮", "Dancing till dawn"), s("通宵", "Pulling an all-nighter"), s("看日出", "Watching the sunrise"), s("北极熊｜冬泳", "Polar Bear Swim"),
+      s("元旦", "New Year's Day"), s("新年｜计划", "New Year's resolution"), s("办健身卡", "Joining a gym"), s("早睡｜早起", "Going to bed early"),
+      s("戒奶茶", "Quitting bubble tea"), s("存钱", "Saving money"), s("明年｜脱单", "Not single next year"), s("明年见", "See you next year"),
+      s("写错｜年份", "Writing the wrong year"), s("换日历", "New calendar"), s("年度｜总结", "Year in review"), s("群发｜祝福", "Copy-paste wishes"),
+      s("打不到车", "No cab to be found"), s("末班｜天车", "Last SkyTrain home"), s("拎着｜高跟鞋", "Carrying your heels"), s("冷到｜发抖", "Shivering outside"),
+      s("手机｜没电", "Dead phone battery"), s("邻居｜投诉", "Noise complaint"), s("睡过｜零点", "Sleeping through midnight"), s("时差", "Time zones"),
+      s("扫彩纸", "Sweeping up confetti"), s("睡到｜中午", "Sleeping till noon"), s("宿醉", "Hangover"),
     ],
   },
   {
