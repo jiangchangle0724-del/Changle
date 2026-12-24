@@ -97,10 +97,10 @@ const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u
 /**
  * The characters the second network saw along a line (each column says which, or none; one that goes on is said once), with
  * the spaces it leaves out between English words put back where the line has room for one. `ink`: which columns of the
- * line have anything on them.
+ * line have anything on them. `sure`: how sure it was of its characters together; `low`: of the digit it was least sure of.
  */
-export function wordsOf(map: Float32Array, steps: number, kinds: number, characters: readonly string[], wide: number, ink: Uint8Array): { text: string; sure: number } {
-  let text = "", last = 0, sum = 0, n = 0, at = 0;
+export function wordsOf(map: Float32Array, steps: number, kinds: number, characters: readonly string[], wide: number, ink: Uint8Array): { text: string; sure: number; low: number } {
+  let text = "", last = 0, sum = 0, n = 0, at = 0, low = 1;
   for (let step = 0; step < steps; step++) {
     let best = 0, by = 0;
     for (let k = 0, p = step * kinds; k < kinds; k++, p++) if (map[p]! > by) (by = map[p]!, best = k);
@@ -113,12 +113,13 @@ export function wordsOf(map: Float32Array, steps: number, kinds: number, charact
       }
       text += said;
       sum += by;
+      if (/\d/.test(said)) low = Math.min(low, by);
       n++;
       at = here;
     }
     last = best;
   }
-  return { text: text.trim(), sure: n ? sum / n : 0 };
+  return { text: text.trim(), sure: n ? sum / n : 0, low };
 }
 
 /** Which columns of a line as `taken` have anything on them: what differs from the colour most of it is. */
@@ -144,6 +145,11 @@ export function partsOf(ink: Uint8Array): [number, number][] {
   // (a speck is no part)
   return parts.filter(([from, to]) => to - from >= 3);
 }
+
+/** Less sure than this of a digit, a line is looked at again. */
+const DOUBT = 0.9;
+/** A box with so many dots more on every side of it, or fewer. */
+const grown = (box: Box, by: number, { width, height }: Picture): Box => ({ x: Math.max(0, box.x - by), y: Math.max(0, box.y - by), x1: Math.min(width, box.x1 + by), y1: Math.min(height, box.y1 + by) });
 
 /** A long picture (a list sent on as one) in parts, each a little over the next: from which row to which, and the rows whose lines it is the one to read. */
 export function slicesOf(width: number, height: number): { from: number; to: number; keep: [number, number] }[] {
@@ -177,13 +183,24 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
     const dots = taken(picture, box, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
     return { box, w, wide, dots, ink: inkOf(dots, w, HIGH, wide) };
   };
+  const said = async (one: ReturnType<typeof lineOf>) => {
+    const { data, dims } = await run("read", one.dots, [1, 3, HIGH, one.wide]);
+    return wordsOf(data, dims[1]!, dims[2]!, characters, one.wide, one.ink);
+  };
   for (const [i, whole] of boxes.entries()) {
     const had = pieces.length;
     // (only a line that runs across: in a short one, the space before a time can be as wide)
     const line = lineOf(whole), parts = whole.x1 - whole.x > width * 0.6 ? partsOf(line.ink) : [], by = (whole.x1 - whole.x) / line.w;
     for (const one of parts.length > 1 ? parts.map(([from, to]) => lineOf({ ...whole, x: Math.max(whole.x, whole.x + (from - 5) * by), x1: Math.min(whole.x1, whole.x + (to + 5) * by) })) : [line]) {
-      const { data, dims } = await run("read", one.dots, [1, 3, HIGH, one.wide]);
-      const { text, sure } = wordsOf(data, dims[1]!, dims[2]!, characters, one.wide, one.ink);
+      let { text, sure, low } = await said(one);
+      if (low < DOUBT) {
+        // (a 1 can pass for a 7: a line with such a digit is looked at twice more, a little closer and from a little further, and is what two of the three say)
+        const looks = [text];
+        for (const by of [-0.05, 0.08]) looks.push((await said(lineOf(grown(one.box, by * (one.box.y1 - one.box.y), picture)))).text);
+        const agreed = looks.find((look, i) => looks.indexOf(look) !== i);
+        if (agreed) text = agreed;
+        else sure = low;
+      }
       if (text) pieces.push({ x: one.box.x / width, y: one.box.y / width, x1: one.box.x1 / width, y1: one.box.y1 / width, text, sure });
     }
     went(0.35 + (0.65 * (i + 1)) / boxes.length, pieces[had]);
