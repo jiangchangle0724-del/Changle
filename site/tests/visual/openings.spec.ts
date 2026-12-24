@@ -71,9 +71,11 @@ for (const { path, file } of pages)
 // 一个人当裁判 (scripts/openingSerious.ts): its first page is the app's own, drawn while the site is built
 const ALONE = '/g/in-all-seriousness/play?c=solo';
 const ALONE_PARTS = ['.solo-bench > img', '.solo-bench i:nth-child(1)', '.solo-bench i:nth-child(3)', '.solo-hello .sf-title', '.solo-hello .sf-lead', '.solo-hello .sf-note', '.game-actions .btn'];
-// (and with Vancouver's words, where changle.ca/cidian leads)
-for (const at of [ALONE, `${ALONE}_vancouver`])
- for (const { width, height, isMobile, lang } of sizes)
+// (and with Vancouver's words, where changle.ca/cidian leads; and by a friend's link, whose line only the app knows: it
+// has room for one there, which is enough from 360 wide)
+const DARED = `${ALONE}_vancouver_d20811zh3000`;
+for (const at of [ALONE, `${ALONE}_vancouver`, DARED])
+ for (const { width, height, isMobile, lang } of sizes.filter(({ width }) => at !== DARED || width >= 360))
   test(`${at} at ${width} by ${height}: the first picture is the app's`, async ({ browser }) => {
     const look = async (app: boolean) => {
       const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile, locale: lang === 'zh' ? 'zh-CN' : 'en-CA', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
@@ -83,8 +85,9 @@ for (const at of [ALONE, `${ALONE}_vancouver`])
       if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
       await page.goto(at, { waitUntil: 'commit' });
       await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
-      await expect(page.locator('.solo-hello .sf-title')).toHaveText(lang === 'zh' ? '一个人当裁判' : 'Be the judge');
-      await expect(page.locator('.game-actions .btn')).toHaveText(lang === 'zh' ? '开庭' : 'Begin');
+      // (as lists: for a moment the page has the words in both languages, and a single one is no single one then)
+      await expect(page.locator('.solo-hello .sf-title')).toHaveText([lang === 'zh' ? '一个人当裁判' : 'Be the judge']);
+      await expect(page.locator('.game-actions .btn')).toHaveText([lang === 'zh' ? '开庭' : 'Begin']);
       await expect(page.locator('.solo-bench .guest[data-whole]')).toHaveCount(3);
       await page.evaluate(() => document.fonts.ready);
       const said = await page.locator('.solo-hello').innerText();
@@ -96,7 +99,8 @@ for (const at of [ALONE, `${ALONE}_vancouver`])
       return { boxes, said };
     };
     const [first, app] = [await look(false), await look(true)];
-    expect(first.said).toBe(app.said);
+    if (at === DARED) expect(first.said.trim().split('\n').length).toBeLessThan(app.said.trim().split('\n').length);
+    else expect(first.said).toBe(app.said);
     for (const [i, part] of ALONE_PARTS.entries()) for (const k of [0, 1, 2, 3]) expect(Math.abs(first.boxes[i]![k] - app.boxes[i]![k]), `${part}: ${first.boxes[i]} and ${app.boxes[i]}`).toBeLessThanOrEqual(1);
   });
 

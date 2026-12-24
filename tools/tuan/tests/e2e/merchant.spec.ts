@@ -1226,7 +1226,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.locator('[name="item-price"]').fill("18");
   await asker.locator(".sheet").getByRole("button", { name: "确定" }).click();
   await asker.locator('[name="point-name"]').fill("温西家门口");
-  await asker.getByRole("button", { name: "放好，通过后就开卖" }).click();
+  await asker.getByRole("button", { name: "放好，开门后就开卖" }).click();
   await expect(asker.getByRole("heading", { name: "商品放好了" })).toBeVisible();
   await fits(asker, "its goods ready, and waiting");
   await asker.getByRole("link", { name: "回到今天" }).click();

@@ -12,7 +12,15 @@
 :root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal) .ui-hint {
   display: none;
 }
-.pi-hand {
+/* "No sound yet: tap the screen" (components/SoundNudge.tsx) isn't said here either. To an iPhone a swipe is no tap: the
+   first one along the shelf, which is the first thing anybody does, dropped that line in over the pads and pushed them
+   all down, until something was tapped. Every screen here goes on with a tap, and that tap brings the sound. */
+.game-screen:has(.pi) > .sound-nudge {
+  display: none;
+}
+/* (the built site puts party.css after this file, whatever the order of the imports: a rule of the same weight would
+   lose to its .pass-curtain there, and only there) */
+.pass-curtain.pi-hand {
   gap: var(--space-1);
 }
 .pi-hand-who {

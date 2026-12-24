@@ -1,6 +1,7 @@
 // Builds the statement check (web/check) into one file, dist/moneylens-check.html, with everything
 // inside it: the page's own code, PDF.js, and the source of PDF.js's worker as a string the page
 // starts a Web Worker from. The page loads nothing and can send nothing (web/check/page.html).
+import { spelling } from "./spelled.mjs";
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
@@ -9,6 +10,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 const wrapped = await build({
   // (the build for browsers that are not the newest, as the page's own half of PDF.js is: web/check/main.ts)
   entryPoints: ["node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"],
+  plugins: [spelling],
   bundle: true,
   format: "iife",
   target: "es2022",

@@ -43,6 +43,8 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
 | `pdftext.ts` | The text of a PDF as runs with where they sit on the page, and those runs gathered into lines (IMP-4) |
+| `pdfcells.ts` | What such a statement is read from: the cells of a line, an amount and a day as printed, a row of column names |
+| `pdfrows.ts` | A table set as a web page sets one (names over several lines, the amounts beside the middle of them) put back in rows of one line |
 | `pdfstatement.ts` | A statement in PDF read into its lines and its balances, from those runs: the table found by its row of column names (IMP-3) |
 | `model.ts`, `ids.ts` | The shapes kept in the vault; random 128-bit identifiers (ISO-3) |
 
@@ -216,7 +218,7 @@ is back in the app's script (the browser check looks).
 
 **Phones that are not the newest** open it too, from about Safari 15.4 and Chrome 93 on (by what the code uses; no
 such phone was at hand). A test and the browser check hold it to that (`tests/older-phones.test.ts`; the check opens the
-demo with what such a phone lacks taken away). Two things would
+demo with what such a phone lacks taken away, in its workers too, and reads a CSV and a PDF). Two things would
 leave one with an empty page or white words on white, and are easily written without noticing:
 
 - A pattern that looks behind itself (`(?<!…)`, `(?<=…)`; Safari has it since 16.4). Use `swap` (`src/core/text.ts`),
@@ -224,6 +226,10 @@ leave one with an empty page or white words on white, and are easily written wit
 - `color-mix` (Safari since 16.2). Go on writing the styles with it: the build works out every mix of colours that
   never change (`scripts/mix.mjs`), and puts the nearest plain colour behind one that is known only on the page
   (`currentColor`, an account's `--card`).
+
+PDF.js is built for such a phone as well (`scripts/build-app.mjs`): it takes `Promise.withResolvers` for granted, which
+an iPhone has since iOS 17.4 (`web/app/older.ts` fills it in, for the page and for the worker), and is written with static
+blocks, which stop a whole script before 16.4. Until both were seen to, every PDF was called damaged there.
 
 Where the app cannot start at all, `index.html` says so by itself after twelve seconds: no script is needed for it.
 
@@ -592,7 +598,10 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   than a week past the statement's date or the end of its period. A statement that gives neither
   has those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
-  `lines-left-out`), never dropped silently.
+  `lines-left-out`), never dropped silently, and the first few are kept as words (`unreadWords`,
+  numbers masked): the preview shows them, for the person to look up on the statement itself. Of
+  several files, one with such lines waits to be looked at, unless its sums agree without them
+  (`lookOf`). The same holds for a CSV or OFX file.
 - What only stands beside the table is none of it: a mark or a code in the margin, a panel to its
   right, the foot of the page. Text that does not read the way most of its page does (a code up the
   margin, a stamp across) is left out as the text is taken from the file (`src/web/pdf.ts`), and a page
@@ -600,6 +609,24 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   two, lost them.
 - How the file sets the words makes no difference: letter by letter, in pieces, in any order, or
   twice a hair apart for what is bold; nor which dash, space or joined letter it prints.
+- Many statements are web pages printed to a file. A long name goes on under itself in its own
+  column there, and so may a day, with the amounts beside the first of its lines, the last or the
+  middle; the names of the columns take several lines too, and may stand at the other edge of their
+  column than its amounts; the end of a page can cut a row in two. Read line by line such a table
+  falls apart, so `pdfrows.ts` puts it back in rows first: it measures where the days, the wording
+  and the amounts stand, and how much closer the lines of one cell are than two rows, and gives each
+  row back as one line. A statement is read both ways, as its lines lie and in rows, and the reading
+  its own sums bear out is kept (`worth`, in `pdfstatement.ts`); in doubt, the plain one.
+- Other programs print web pages too, each untidy in its own way where a page ends: cells of one row a
+  few points up or down from each other, a row pushed apart, a line that the page's end cuts through
+  printed on both pages. `pdfrows.ts` puts the first two together again and has the third once (by the
+  balance after it: two purchases alike have two). Two days or two amounts that touch are two.
+- A browser prints the minus and the figures of some fonts as glyphs no letter stands for, and says
+  beside each what it reads as (`ActualText`). PDF.js passes over that, and "−$12.34" lost its minus:
+  its worker is built with one property more (`scripts/spelled.mjs`; the build stops if PDF.js is
+  written another way), and `src/web/pdf.ts` puts the letter in the glyph's place.
+- A page that names a font, a picture or a look the file does not have is read on
+  (`stopAtErrors: false`): stopping there lost what else it says, or the whole file.
 
 What comes back is a `ReadResult` like any other reader's, and goes through the same check:
 opening balance plus lines against closing balance (ACC-2). That check matters more here than for
@@ -613,7 +640,14 @@ statement in that layout, through PDF.js in the tests and through the built page
 `scripts/check-page.ts`. `tests/pdflayouts.ts` (23 December 2026) sets one invented month out in six
 more ways bank statements and three more ways card statements are publicly known to be laid out;
 `tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
-random months broken over pages anywhere. A new layout belongs there. Known limits, left for when a real statement shows them:
+random months broken over pages anywhere. A new layout belongs there. `tests/webtable.ts` sets a table
+as a web page does, without a browser, and `tests/pdfrows.test.ts` reads 160 of them, every option at
+random; `npm run test:app` has the browser itself print a statement, and imports it. (On 24 December
+2026, 2,000 fresh statements printed by Chrome with type, size, alignment, spacing and width at random
+were read back: 1,995 right, two saying that lines were not read, three with a word of a name out of
+place, all five with columns so narrow that one prints over the next. Two programs that servers print
+web pages with, WeasyPrint and wkhtmltopdf, 400 each: 398 and 400. No amount or day was read wrong. The
+reader before it got one in five right.) Known limits, left for when a real statement shows them:
 
 - A statement in French, or one with dates in numbers only, is read by the same rules and has not
   met a real one yet.
@@ -623,8 +657,8 @@ random months broken over pages anywhere. A new layout belongs there. Known limi
 - Interest and fees that a statement states only in its summary, and not as lines of the table,
   are not made into lines: the sums will differ by them, and the page says by how much.
 - A scan has no text at all and is refused (IN-1). Text set in a font the PDF does not map to
-  Unicode comes out as other characters: such a statement is not recognised, or does not
-  reconcile.
+  Unicode, and does not spell out either, comes out as other characters: such a statement is not
+  recognised, or does not reconcile.
 - `readStatementFile` still answers `pdf-not-yet` for a PDF's bytes: it has no PDF.js. A screen
   calls `pdfPages` (in a worker) and then `readPdfStatement`.
 

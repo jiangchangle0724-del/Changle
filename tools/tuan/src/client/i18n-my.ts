@@ -72,7 +72,7 @@ export const MY_STRINGS = {
   wayCustomOn: { zh: "定制", en: "Custom orders" },
   wayBookOn: { zh: "预约", en: "Bookings" },
   wayOn: { zh: "正在接，点这里改", en: "It's on. Tap to change it" },
-  wayReady: { zh: "设好了，店铺通过后就能接", en: "All set. It opens with your shop" },
+  wayReady: { zh: "设好了，开门后就能接", en: "All set. It opens with your shop" },
   // (今天's first steps, by the way it took to selling)
   firstShare: { zh: "把店铺海报发出去", en: "Send your shop's poster" },
   firstShareLine: { zh: "发到群里、朋友圈，客人扫一扫就能下单。", en: "In a group or a post: people scan it and order." },
@@ -1485,6 +1485,7 @@ export const MY_STRINGS = {
   applyDoneReady: { zh: "先把店准备好", en: "Get your shop ready" },
   applyDoneBook: { zh: "先把预约设好", en: "Set up bookings now" },
   applyBookSet: { zh: "预约设好了，再看看", en: "Bookings are set up. Look them over" },
+  giveWaits: { zh: "还没交给店主", en: "Not handed over yet" },
   applyHave: { zh: "这个账号已经有店了。", en: "This account already has a shop." },
   applyOwner: { zh: "站长不用申请，在「站长」里直接建店。", en: "The site's owner doesn't apply: set shops up under Site." },
   // (where it stands, in the shop's panel)
@@ -1501,8 +1502,8 @@ export const MY_STRINGS = {
   applyDeclined: { zh: "申请没有通过。", en: "Your application wasn't approved." },
   applyChipReturned: { zh: "退回修改", en: "Sent back" },
   applyChipDeclined: { zh: "没有通过", en: "Not approved" },
-  applyPendingOffer: { zh: "店铺审核通过以后，买家才打得开这个团。", en: "Buyers can open this group buy once your shop is approved." },
-  applyPendingShelf: { zh: "店铺审核通过以后，买家才看得到这些商品。", en: "Buyers can see these goods once your shop is approved." },
+  applyPendingOffer: { zh: "店铺开门以后，买家才打得开这个团。", en: "Buyers can open this group buy once the shop is open." },
+  applyPendingShelf: { zh: "店铺开门以后，买家才看得到这些商品。", en: "Buyers can see these goods once the shop is open." },
 
   // ---------- the site's owner: answering applications ----------
   reviewTitle: { zh: "开店申请（{n}）", en: "Shop applications ({n})" },
@@ -1642,8 +1643,8 @@ export const MY_STRINGS = {
   // (…at a shop still waiting for the site's owner, T108)
   firstShelved: { zh: "商品放好了", en: "Your goods are ready" },
   firstGrouped: { zh: "团开好了", en: "Your group buy is ready" },
-  firstShelvedLine: { zh: "店铺审核通过以后，马上开卖。", en: "They go on sale as soon as your shop is approved." },
-  openWhenIn: { zh: "放好，通过后就开卖", en: "Ready: on sale once approved" },
+  firstShelvedLine: { zh: "一开门就开卖。", en: "They go on sale the moment the shop opens." },
+  openWhenIn: { zh: "放好，开门后就开卖", en: "Ready: on sale once you open" },
   firstCopyLine: { zh: "点一下就复制好。发到群里，大家点开就能下单。", en: "One tap copies it. Send it to your groups: people open it and order." },
   firstViewLine: { zh: "自己走一遍，看看缺不缺照片和说明。", en: "Walk through it once: is a picture or a word missing?" },
   openedHomeLine: { zh: "订单一来就在那里，会响一声。", en: "Orders show up there as they come, with a ring." },

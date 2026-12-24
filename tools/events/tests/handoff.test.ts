@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
 import rpl from "./fixtures/bibliocommons/rpl-2026-11-01.xml?raw";
+import aberdeen from "./fixtures/lists/aberdeen-centre.html?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { feedParts } from "../src/parsers/bibliocommons";
 import { fetchPages, handOver, HANDOFF_MAX_BYTES, HANDOFF_SOURCES, handoffDates, handoffKey, takeHandoff, whatCameOf, type Get, type Page } from "../src/handoff";
@@ -20,8 +21,9 @@ const call = (req: Request, e: Env = keyed) => worker.fetch(req as Request<unkno
 const post = (query: string, body: BodyInit, headers: Record<string, string> = { authorization: `Bearer ${KEY}` }, e: Env = keyed) =>
   call(new Request(`${ENDPOINT}?${query}`, { method: "POST", headers, body }), e);
 
-/** The libraries' feeds, as they answered; anything else 404. */
+/** The libraries' feeds and Aberdeen Centre's page, as they answered; anything else 404. */
 function library(url: string): Response {
+  if (url === "https://www.aberdeencentre.com/en/events.php") return new Response(aberdeen, { headers: { "content-type": "text/html;charset=UTF-8" } });
   const feed = url === "https://vpl.bibliocommons.com/events/rss/all" ? vpl : url === "https://yourlibrary.bibliocommons.com/events/rss/all" ? rpl : null;
   return feed ? new Response(feed, { headers: { "content-type": "application/rss+xml;charset=UTF-8" } }) : new Response("not found", { status: 404 });
 }
@@ -123,9 +125,9 @@ describe("POST /go/api/handoff", () => {
       [`source=vpl&date=${d}&part=0`, "", "body: not a library's events feed"],
       [`source=vpl&date=${d}&part=0`, JSON.stringify([vpl]), "body: not a library's events feed"],
       [`source=vpl&date=${d}&part=0`, '<?xml version="1.0"?><rss version="2.0"><channel><title>News</title></channel></rss>', "body: not a library's events feed"],
-      [`source=luma-vancouver&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
-      [`source=constructor&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
-      [`date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
+      [`source=luma-vancouver&date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],
+      [`source=constructor&date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],
+      [`date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],
       [`source=vpl&date=2026-10-31&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
       [`source=vpl&date=${addDays(d, 2)}&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
       [`source=vpl&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
@@ -207,14 +209,14 @@ describe("the GitHub job (scripts/libraries.ts)", () => {
       pages.push(...read.days[0].pages);
     }
     expect(job).toEqual(run);
-    expect(job.map((r) => r.url)).toEqual(["https://vpl.bibliocommons.com/events/rss/all", "https://yourlibrary.bibliocommons.com/events/rss/all"]);
+    expect(job.map((r) => r.url)).toEqual(["https://vpl.bibliocommons.com/events/rss/all", "https://yourlibrary.bibliocommons.com/events/rss/all", "https://www.aberdeencentre.com/en/events.php"]);
     expect(job[0]).toEqual({
       url: "https://vpl.bibliocommons.com/events/rss/all",
       method: "GET",
       headers: { "user-agent": "changle.ca events (+https://changle.ca/go)", accept: "application/json, text/calendar, text/html;q=0.8, */*;q=0.5" },
       redirect: "follow",
     });
-    const logged = (await env.DB.prepare("SELECT found, in_window FROM fetch_log WHERE run_id = ?1 AND source IN ('vpl', 'rpl') ORDER BY id").bind(runId).all()).results;
+    const logged = (await env.DB.prepare("SELECT found, in_window FROM fetch_log WHERE run_id = ?1 AND source IN ('vpl', 'rpl', 'aberdeen-centre') ORDER BY id").bind(runId).all()).results;
     expect(pages.map((p) => ({ found: p.found, in_window: p.inWindow }))).toEqual(logged);
   });
 

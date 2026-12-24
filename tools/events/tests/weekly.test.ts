@@ -52,6 +52,8 @@ const events: PublicEvent[] = [
   ev({ id: "tm:series", title: "Candlelight Concerts", start: "2026-02-14", end: "2027-02-13", category: "shows" }),
   // Thursday, and Friday's morning: not the weekend
   ev({ id: "tm:thu", title: "Thursday Thing", start: "2026-12-03T19:00:00-07:00", category: "shows" }),
+  // (and Thursday night's, over at four on Friday)
+  ev({ id: "tm:thu-night", title: "Thursday Guest List", start: "2026-12-03T23:00:00-07:00", end: "2026-12-04T04:00:00-07:00", category: "festivals", isFree: true }),
   ev({ id: "tm:fri-am", title: "Friday Morning", start: "2026-12-04T09:00:00-07:00", category: "festivals" }),
   ev({ id: "tm:fri-pm", title: "Friday Night Lights", start: "2026-12-04T19:00:00-07:00", category: "festivals", area: "langley", featured: true }),
   ev({ id: "tm:gone", title: "Cancelled Thing", start: "2026-12-05T12:00:00-07:00", status: "cancelled", category: "festivals" }),
@@ -67,6 +69,7 @@ describe("the weekend's picks", () => {
     expect(days).toEqual(["2026-12-04", "2026-12-05", "2026-12-06"]);
     const all = [...picks, ...more].map((p) => p.t);
     expect(all).not.toContain("Thursday Thing");
+    expect(all).not.toContain("Thursday Guest List");
     expect(all).not.toContain("Friday Morning");
     expect(all).not.toContain("Cancelled Thing");
     // a pass, a pack of tickets, a series "until February": not outings

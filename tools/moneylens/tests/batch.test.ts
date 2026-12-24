@@ -188,3 +188,18 @@ test("the rest are made ready for the vault as it is after each save, and keep w
   assert.ok(nothingNew(other));
   assert.equal(other.read, found(items[1]).read);
 });
+
+test("a file with lines nobody could read is looked at before it goes in, unless its sums agree without them", async () => {
+  const store = await empty();
+  await looked(store, month("08"), "Maple");
+  // (a name with a comma in it, not in quotes: a cell too many)
+  const odd = month("09").replace("2026-09-14,MAPLE TRANSIT", "2026-09-10,MAPLE BOOKS, SOUTH GATE,8.40,\n2026-09-14,MAPLE TRANSIT");
+  const [item, plain] = await listOf(store, [odd, month("10")]);
+  assert.deepEqual([found(item).statement.unread, found(item).statement.unreadWords], [1, ["2026-09-10 MAPLE BOOKS SOUTH GATE 8.40"]]);
+  assert.deepEqual([lookOf(found(item)), isOpen(item!), isPlain(item!), isPlain(plain!)], ["unread", true, false, true]);
+  // with balances on its lines that follow one from another, the row left out was none of the account's
+  const summed = "Date,Description,Debit,Credit,Balance\n2026-11-03,BIRCH CAFE,12.50,,987.50\nPage 2\n2026-11-14,BIRCH TRANSIT,3.15,,984.35\n2026-11-29,BIRCH PAYROLL,,1200.00,2184.35\n";
+  await looked(store, summed.replaceAll("2026-11", "2026-10").replace("Page 2\n", ""), "Birch");
+  const [agrees] = await listOf(store, [summed]);
+  assert.deepEqual([found(agrees).statement.unread, found(agrees).shown.reconciliation.status, lookOf(found(agrees))], [1, "reconciled", null]);
+});
