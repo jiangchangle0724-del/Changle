@@ -35,6 +35,7 @@
   font-weight: 700;
   line-height: var(--leading-tight);
   text-align: center;
+  text-wrap: balance;
 }
 .tb-line b {
   font-family: var(--font-display);

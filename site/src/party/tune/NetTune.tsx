@@ -554,7 +554,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)
           <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${last || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
-            {last ? (zh ? "看结果" : "See the scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
+            {last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}

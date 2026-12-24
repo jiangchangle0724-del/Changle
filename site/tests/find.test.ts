@@ -37,6 +37,11 @@ test("a title, a singer, both, either way round", () => {
   has("taylor", "Love Story", "Taylor Swift", 40);
   has("jay chou", "晴天", "周杰伦", 40);
 });
+test("a song we have twice, once with its title in two languages, is found once", () => {
+  assert.equal(f.find("bohemian rhapsody", 20).filter((x) => x.a === "Queen").length, 1);
+  has("bohemian rhapsody", "Bohemian Rhapsody", "Queen", 1);
+  has("昨日重现", "昨日重现 · Yesterday Once More", "Carpenters", 1);
+});
 test("the way a KTV finds it: first letters, whole syllables, or some of each", () => {
   has("qt", "晴天", "周杰伦", 4);
   has("qingtian", "晴天", "周杰伦", 1);
