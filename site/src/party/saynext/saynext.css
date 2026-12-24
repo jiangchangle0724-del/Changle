@@ -1,0 +1,541 @@
+/*
+ * 接得上 (docs/DESIGN.md): one card with a fuse round it, and a side for each team. Whoever has to answer has the
+ * light. In the middle of a table the far side is upside down, for the people sitting there.
+ */
+[data-side="left"] {
+  --sn: var(--gel-tangerine);
+}
+[data-side="right"] {
+  --sn: var(--gel-violet);
+}
+
+/* ------------------------------------------------------------------ the card and its fuse */
+.sn-fuse {
+  position: relative;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  transition: rotate var(--dur-emphasis) var(--ease-out);
+}
+.sn-fuse[data-turned] {
+  rotate: 180deg;
+}
+.sn-fuse > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.sn-ash,
+.sn-rope {
+  fill: none;
+  stroke-linecap: round;
+}
+.sn-ash {
+  fill: color-mix(in oklab, var(--sn) 14%, var(--color-bg));
+  stroke: color-mix(in oklab, var(--color-text) 14%, var(--color-bg));
+  stroke-width: 5;
+  transition: fill var(--dur-emphasis);
+}
+.sn-rope {
+  stroke: var(--gel-honey);
+  stroke-width: 8;
+}
+svg[data-hot="yes"] .sn-rope {
+  stroke: var(--gel-coral);
+}
+.sn-fuse[data-out] :is(.sn-rope, .sn-spark) {
+  display: none;
+}
+.sn-charge rect {
+  fill: var(--gel-coral);
+}
+.sn-charge path {
+  stroke: color-mix(in oklab, var(--gel-coral) 60%, var(--color-bg));
+  stroke-width: 2;
+}
+.sn-spark path {
+  fill: var(--gel-lemon);
+}
+.sn-spark circle {
+  fill: var(--color-text);
+}
+.sn-card {
+  position: absolute;
+  inset: 11% 8% 13%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  container-type: inline-size;
+  text-align: center;
+}
+.sn-card small {
+  color: var(--sn);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.sn-card strong {
+  max-width: 100%;
+  font: 900 min(19cqi, calc(94cqi / var(--n))) / 1.12 var(--font-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.sn-card strong[data-letters] {
+  font-size: min(17cqi, calc(94cqi / var(--n)));
+}
+.sn-card em {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-style: normal;
+  line-height: var(--leading);
+}
+
+/* ------------------------------------------------------------------ in the middle of the table */
+.sn-middle {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+  background: var(--color-bg);
+  color: var(--color-text);
+  user-select: none;
+}
+.sn-middle[data-hot] {
+  background: color-mix(in oklab, var(--gel-coral) 18%, var(--color-bg));
+}
+.sn-stop {
+  position: absolute;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-bg) 70%, transparent);
+  inset-inline-start: max(var(--space-2), env(safe-area-inset-left));
+  top: max(var(--space-2), env(safe-area-inset-top));
+  z-index: 2;
+}
+.sn-half {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.sn-half[data-side="right"] {
+  rotate: 180deg;
+}
+.sn-half .sn-wait {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: 0;
+  border: 2px dashed color-mix(in oklab, var(--sn) 40%, transparent);
+  border-radius: var(--r-sheet);
+  color: color-mix(in oklab, var(--sn) 70%, var(--color-text));
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.sn-slap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 96px;
+  border-radius: var(--r-sheet);
+  background: var(--sn);
+  color: var(--color-bg);
+}
+.sn-slap b {
+  font: 900 var(--text-2xl) / 1.2 var(--font-display);
+}
+.sn-slap:active {
+  scale: 0.985;
+}
+.sn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+:is(.sn-no, .sn-name) {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sn-no {
+  background: var(--color-danger);
+  color: var(--color-bg);
+}
+.sn-name {
+  background: color-mix(in oklab, var(--sn) 26%, var(--color-bg));
+  color: var(--color-text);
+}
+/* (six names and 不算 still fit under the hand, on the smallest phone) */
+.sn-half .sn-slap {
+  min-height: 64px;
+}
+.sn-half .sn-row > * {
+  flex: 1 1 28%;
+  padding-inline: var(--space-2);
+}
+.sn-half .sn-no {
+  flex: 0 0 auto;
+  padding-inline: var(--space-3);
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .sn-half .sn-slap svg {
+    display: none;
+  }
+}
+.sn-vote {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--color-surface);
+  text-align: center;
+}
+.sn-vote h2 {
+  font: 800 var(--text-2xl) / 1.25 var(--font-display);
+}
+.sn-vote > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+}
+.sn-look {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 520px;
+  min-height: 48px;
+  margin-inline: auto;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-text) 9%, transparent);
+  text-align: start;
+}
+.sn-look input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+}
+.sn-look svg {
+  flex: none;
+}
+.sn-look output {
+  color: var(--gel-lemon);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ between rounds, and a phone of one's own */
+:is(.sn-over, .sn-net) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  text-align: center;
+}
+:is(.sn-over, .sn-net) h2 {
+  font: 800 var(--text-2xl) / 1.3 var(--font-display);
+  text-wrap: balance;
+}
+.sn-over h2 i {
+  display: block;
+  color: var(--sn);
+  font-size: var(--text-lg);
+  font-style: normal;
+}
+.sn-over > img {
+  width: min(52%, 24vh);
+  height: auto;
+}
+.sn-net .sn-slap {
+  min-height: min(32vh, 220px);
+}
+.sn-ask {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+.sn-ask .sn-row .btn {
+  flex: 1;
+}
+.sn-wins {
+  display: flex;
+  gap: var(--space-3);
+}
+.sn-wins span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  color: var(--sn);
+}
+.sn-wins span[data-now] {
+  background: color-mix(in oklab, var(--sn) 22%, var(--color-bg));
+}
+.sn-wins i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--sn);
+  border-radius: 50%;
+}
+.sn-wins i[data-on] {
+  background: var(--sn);
+}
+.sn-answers {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-surface) 80%, transparent);
+}
+.sn-answers h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.sn-answers p {
+  margin: 0;
+  font-weight: 700;
+  line-height: var(--leading);
+}
+.sn-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+.sn-teams > button {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.sn-teams section {
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--sn) 16%, var(--color-bg));
+  text-align: center;
+}
+.sn-teams h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--sn);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.sn-teams ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sn-teams li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 36px;
+}
+.sn-teams li > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font-weight: 700;
+}
+.sn-teams li > button svg {
+  flex: none;
+  color: var(--color-text-2);
+}
+.sn-teams li > button:disabled svg {
+  visibility: hidden;
+}
+.sn-teams li > span:last-child {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* on its side (and on a computer): the teams sit left and right of it, nobody upside down */
+@media (orientation: landscape) {
+  .sn-middle {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: stretch;
+    padding-top: max(64px, env(safe-area-inset-top));
+  }
+  .sn-half .sn-name {
+    flex-basis: 40%;
+  }
+  .sn-middle > .sn-half[data-side="left"] {
+    order: -1;
+  }
+  .sn-middle > .sn-half[data-side="right"] {
+    order: 1;
+    rotate: none;
+  }
+  .sn-middle > .sn-fuse {
+    align-self: center;
+    rotate: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .sn-net {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 780px;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    grid-template-rows: auto 1fr;
+  }
+  .sn-net > .sn-wins {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .sn-net > .sn-fuse {
+    grid-row: 2 / 4;
+  }
+  .sn-net > h2:not(:last-child),
+  .sn-net > .sn-slap {
+    align-self: end;
+  }
+  .sn-net .sn-slap {
+    min-height: 120px;
+  }
+  .sn-over > .sn-fuse {
+    width: min(100%, 300px);
+  }
+  .sn-over > img {
+    width: 110px;
+  }
+}
+
+@media (max-width: 359px) {
+  :is(.sn-over, .sn-net) h2,
+  .sn-slap b {
+    font-size: var(--text-xl);
+  }
+}
+
+/* ------------------------------------------------------------------ the big screen */
+.sn-tv-floor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  width: 100%;
+  height: 100%;
+}
+.sn-tv-floor h2 {
+  font: 800 64px / 1.2 var(--font-display);
+}
+.sn-tv-floor .sn-tv-mid {
+  display: grid;
+  grid-template-columns: 300px 720px 300px;
+  align-items: center;
+  gap: 40px;
+  width: auto;
+}
+.sn-tv-mid section {
+  font-size: 30px;
+}
+.sn-tv-mid section[data-now] {
+  outline: 6px solid var(--sn);
+}
+.sn-tv-mid h3 {
+  font-size: 38px;
+}
+.sn-tv-mid li {
+  min-height: 66px;
+}
+.sn-tv-mid li[data-called] {
+  border-radius: var(--r-pill);
+  background: var(--sn);
+  color: var(--color-bg);
+}
+.sn-tv-mid > .sn-fuse {
+  width: 720px;
+}
+.sn-tv-mid > img,
+.sn-tv-boom > img {
+  width: 400px;
+  height: auto;
+  justify-self: center;
+}
+.sn-tv-floor > .sp-awards div {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.sn-tv-floor:has(> .sn-answers, > .sp-awards) {
+  gap: 14px;
+}
+.sn-tv-floor .sn-tv-boom > img {
+  width: 330px;
+}
+.sn-tv-boom {
+  display: grid;
+  justify-items: center;
+}
+.sn-tv-floor .sn-card small {
+  font-size: 34px;
+}
+.sn-tv-floor .sn-card em {
+  font-size: 28px;
+}
+.sn-tv-floor .sn-wins {
+  font-size: 32px;
+}
+.sn-tv-floor .sn-wins i {
+  width: 24px;
+  height: 24px;
+}
+.sn-tv-floor .sn-answers {
+  width: auto;
+  max-width: 980px;
+  font-size: 30px;
+  text-align: center;
+}
+.sn-tv-floor .sn-answers h3 {
+  font-size: 26px;
+}
+.sn-tv-floor .sp-awards {
+  grid-template-columns: repeat(3, auto);
+  width: auto;
+  font-size: 28px;
+}

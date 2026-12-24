@@ -406,6 +406,31 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  saynext: {
+    zh: {
+      title: "接得上：成语接龙、叠词、首字母造句，引线烧完就输",
+      about: "分两队，手机放中间，屏幕上一根引线在烧。说出下一个，拍一下手机，轮到对面。成语接龙、叠词、首字母造句三种题。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["分两队坐两边，手机放中间当话筒，点火。", "引线在谁那边，谁就大声接上，再拍一下手机。第一次 10 秒，越接越快，最短 4 秒。", "想点名就拍对面一个人的名字，这次只能由那个人接。", "觉得不对就喊不算，引线停住，大家来定。引线烧完在谁手里谁输这局，三局两胜。"],
+      asks: [
+        ["成语接龙要同一个字吗？", "默认同音也行，不管声调。想难一点，在设置里关掉同音。说的是不是成语有人不服，投票的时候可以查。"],
+        ["首字母造句怎么玩？", "屏幕上出五个拼音首字母，像 s t y d s，说一句每个字都对上的话：上堂要抖擞。这种题时间多一倍。"],
+        ["手机会听我说的对不对吗？", "不会，手机不录音。对不对由对面听，不服就全场投票。"],
+        ["大家不在一起能玩吗？", "能。每人用自己的手机开一桌，开着语音说，轮到自己就拍自己的屏幕，还能投到电视上。"],
+      ],
+    },
+    en: {
+      title: "Say Next: a fast word game with a burning fuse",
+      about: "Two teams, one phone, one fuse. Say the next word out loud and slap it over: Last Letter, Word Chain or Initials. {min} to {max} players, one phone, free.",
+      steps: ["Split into two teams with the phone in the middle, and light the fuse.", "If it's on your side, say an answer out loud and slap the phone. You start with 10 seconds and it shrinks every time, down to 4.", "Want one person to sweat? Slap their name and only they may answer.", "Don't buy it? Stop the fuse and let everybody decide. If it burns out on your side you lose the round. Best of three."],
+      asks: [
+        ["What do you have to say?", "There are three kinds. In Last Letter each word starts with the letter the last one ended on. In Word Chain you reuse the second half: rainbow, bow tie, tie break. In Initials you get a few letters and make a sentence out of them."],
+        ["Does the phone listen to us?", "No, nothing is recorded. The other team listens, and if they object the whole table votes."],
+        ["Can we play from different places?", "Yes. Start a table, get on a call and slap your own screens. It works on a TV too."],
+      ],
+    },
+    like: ["hangon", "passphrase", "prompts"],
+  },
+
   topoff: {
     zh: {
       title: "顶住了：手机当水杯顶在头上的接力游戏",
@@ -648,7 +673,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },
-    like: ["undercover", "hangon", "trip"],
+    like: ["undercover", "saynext", "trip"],
   },
 
   dance: {

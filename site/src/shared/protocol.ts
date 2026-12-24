@@ -18,6 +18,7 @@ import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
+import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
@@ -53,13 +54,14 @@ export type GameId =
   | "spill"
   | "crack"
   | "topoff"
+  | "saynext"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -86,6 +88,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   spill: 2,
   crack: 2,
   topoff: 2,
+  saynext: 2,
   dance: 1,
   hangon: 1,
 };
@@ -302,6 +305,25 @@ export type CrackView = {
   wins: Record<string, number>;
   champions: string[];
   nextAt: number;
+};
+
+/** 接得上: a fuse between two teams (engine/games/saynext.ts). Times are the table's clock. */
+export type SaynextView = {
+  id: "saynext";
+  lang: "zh" | "en";
+  kind: SaynextKind | "mix";
+  /** 同音也行 */
+  sound: boolean;
+  teams: Record<SaynextSide, string[]>;
+  /** null: nobody has started yet */
+  table: SaynextTable | null;
+  /** how many have said whether it counts, and who said what */
+  votes: number;
+  voted: Record<string, boolean>;
+  voteEnd: number;
+  nextAt: number;
+  winner: SaynextSide | null;
+  awards: SaynextAwards | null;
 };
 
 /** 顶住了: a glass on a forehead, two teams and two tubs (engine/games/topoff.ts). */
@@ -1578,6 +1600,7 @@ export type GameView =
   | SpillView
   | CrackView
   | TopoffView
+  | SaynextView
   | DrawView
   | KingView
   | PromptsView

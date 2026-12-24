@@ -10,7 +10,7 @@ export const kindFor = (g: GameMeta, family: boolean): GameMeta["category"] => (
 export const fits = (g: GameMeta, n: number) => n >= (g.solo?.min ?? g.minPlayers) && n <= g.maxPlayers;
 
 /** Easy to start, fun at any size: what the table serves first. */
-const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "passphrase", "punchline", "limbo", "freeze", "spill", "topoff", "crack", "euchre", "trip"];
+const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "passphrase", "saynext", "punchline", "limbo", "freeze", "spill", "topoff", "crack", "euchre", "trip"];
 
 /** Every game on the board, the ones that suit this many people first, what was played last further round. */
 export function menu(board: GameMeta[], n: number, played: GameId[]): GameMeta[] {

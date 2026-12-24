@@ -37,6 +37,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 一本正经 | [straightface.md](straightface.md) | changle.ca/g/in-all-seriousness（简短状态在 `docs/status/straightface.md`） |
 | 游戏 · 接头暗号 | [passphrase.md](passphrase.md) | changle.ca/g/passphrase |
 | 游戏 · 端稳了 | [spill.md](spill.md) | changle.ca/g/dont-spill |
+| 游戏 · 接得上 | [saynext.md](saynext.md) | changle.ca/g/say-next |
 | 游戏 · 顶住了 | [topoff.md](topoff.md) | changle.ca/g/top-it-off |
 | 游戏 · 憋住别笑 | [crack.md](crack.md) | changle.ca/g/dont-crack |
 | 游戏 · 最后一张 | [lastcard.md](lastcard.md) | changle.ca/g/last-card（先藏着，`/play` 开一桌，只能联机） |
