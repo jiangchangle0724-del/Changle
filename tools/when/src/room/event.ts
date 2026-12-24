@@ -10,10 +10,11 @@ import { awakeHours, cleanPlaces } from "../engine/call";
 import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
 import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
-import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
+import { cleanAnswers, cleanDays, parseSlot, partRange, slotKey, slotsOf } from "../engine/slots";
 import { cleanSpot, type Spot } from "../engine/spot";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
+import { turnOf } from "../engine/weekly";
 import type { Day, EventState, Grain, Here, OnTicket, Person, SlotKey } from "../engine/types";
 
 export const MAX_PEOPLE = 40;
@@ -24,8 +25,10 @@ export const MAX_PEOPLE = 40;
 export const QUIET_MS = 75_000;
 export const NAME_MAX = 16;
 export const TITLE_MAX = 40;
-/** A gathering and everything in it is deleted this long after it was made. */
+/** A gathering and everything in it is deleted this long after it was made; a call that is every week, this long after somebody last opened it (`stay`). */
 export const KEEP_MS = 60 * 86_400_000;
+/** (written down once a day at most) */
+const STAY_MS = 86_400_000;
 /** Wrong admin codes in a row before the gathering stops taking any for a while. */
 export const ADMIN_TRIES = 5;
 export const ADMIN_LOCK_MS = 3_600_000;
@@ -72,6 +75,8 @@ export type HostAction =
   /** `from` and `to`: part of it to the minute, in a gathering asked by the period (left out, or all of it: the slot itself) */
   | { do: "settle"; slot: SlotKey; from?: unknown; to?: unknown }
   | { do: "reopen" }
+  /** a call: every week at the time that was set, or no longer (engine/weekly.ts) */
+  | { do: "weekly"; on: unknown }
   /** ask everyone what time to start (几点开始): 2 to 5 times within the set time; [] stops asking */
   | { do: "starts"; times: unknown }
   /** set the start: one of those, or any time the set time allows */
@@ -223,8 +228,11 @@ export class EventRoom {
         if (at < 0) return fail("bad");
         const { day, part } = parseSlot(action.slot)!;
         const range = partRange(meta.grain, part, meta.hours);
+        // (another day than the one a weekly call had stopped at)
+        const other = meta.settled && slotKey(meta.settled.day, meta.settled.part) !== action.slot;
         if (!range || (action.from === undefined && action.to === undefined)) {
           meta.settled = { day, part, at: now };
+          if (other) delete meta.weeks;
           this.stopAsking();
           break;
         }
@@ -234,11 +242,26 @@ export class EventRoom {
         if (f < range[0] || t > range[1] || t - f < MIN_SPAN) return fail("bad");
         // the whole period is the slot itself: no minutes, as with an answer
         meta.settled = isWhole([f, t], range) ? { day, part, at: now } : { day, part, at: now, from: f, to: t };
+        if (other) delete meta.weeks;
         this.stopAsking();
+        break;
+      }
+      case "weekly": {
+        // (people who meet have a place, and a bill, that are each time's own: that is another gathering)
+        const next = meta.places && turnOf(meta, now);
+        if (!next || typeof action.on !== "boolean") return fail("bad");
+        delete meta.weekly;
+        delete meta.weeks;
+        if (action.on) {
+          meta.weekly = true;
+          meta.expiresAt = now + KEEP_MS;
+        } else if (next.n > 0) meta.weeks = next.n; // the one that is next is the last
         break;
       }
       case "reopen":
         meta.settled = null;
+        delete meta.weekly;
+        delete meta.weeks;
         // chosen again by hand: it doesn't set itself at the next answer
         meta.auto = false;
         this.stopAsking();
@@ -484,6 +507,14 @@ export class EventRoom {
     }
     this.store.saveMeta(meta);
     return { ok: true };
+  }
+
+  /** Somebody has opened it: the 60 days of a call that is every week start again. */
+  stay(now: number): void {
+    const meta = this.meta;
+    if (!meta?.weekly || meta.expiresAt > now + KEEP_MS - STAY_MS) return;
+    meta.expiresAt = now + KEEP_MS;
+    this.store.saveMeta(meta);
   }
 
   /** Delete everything (the 60 days are up). */

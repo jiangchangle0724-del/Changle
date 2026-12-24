@@ -151,6 +151,8 @@ test("the back button during a round with friends brings up the menu, and doesn'
   for (let times = 0; times < 2; times++) {
     await steve.evaluate(() => history.back());
     await expect(steve.locator(".sheet.is-open")).toBeVisible();
+    // (it has its own step in the page's history a moment after it's up: no thumb is quicker, a test is)
+    await expect.poll(() => steve.evaluate(() => !!(history.state as { hcSheet?: string } | null)?.hcSheet)).toBe(true);
     // (and again: the menu goes, the round's still there)
     await steve.evaluate(() => history.back());
     await expect(steve.locator(".sheet.is-open")).toHaveCount(0);

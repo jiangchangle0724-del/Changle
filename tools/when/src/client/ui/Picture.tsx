@@ -35,9 +35,9 @@ export function invitePicture(state: EventState, view: View, link: string, lang:
   return { kind: "invite", brand: BRAND, title: state.title, activity: view.activity, ask: t("picAsk"), days: inviteLine(state, lang), place: placeOf(view), guests, scan: t("picScanInvite"), url: passed(link, "qr"), site: bare(link) };
 }
 
-/** The result: the ticket, with who can make it in the words the page uses, and its forecast where there is one; a call's is the time in its other places. */
+/** The result: the ticket, with who can make it in the words the page uses, and its forecast where there is one; a call's is the time in its other places. One that is every week says so, over the date of the next. */
 export function resultPicture(state: EventState, tally: Tally, view: View, link: string, lang: Lang, weather: Weather | null = null): Picture {
-  const { day, part, from, to } = state.settled!;
+  const { day, part, from, to } = view.set!;
   const { yes, maybe } = counted(tally);
   const { say } = view;
   const hours = say.call && from !== undefined && to === undefined ? say.clock(day, from) : say.hoursOf(day, part, from, to);
@@ -48,7 +48,7 @@ export function resultPicture(state: EventState, tally: Tally, view: View, link:
     brand: BRAND,
     title: state.title,
     activity: view.activity,
-    tag: t("picSet"),
+    tag: state.weekly ? say.every(day, part, from) : undefined,
     num: String(Number(here.slice(8, 10))),
     side: [
       { text: lang === "zh" ? `${Number(here.slice(5, 7))}月` : dateLabel(here, "en").slice(0, 3), small: true },

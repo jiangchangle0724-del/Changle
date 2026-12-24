@@ -5,9 +5,8 @@
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
-/** A group buy taking orders that closes within CLOSE_SOON (or has closed) moves, by whole weeks, to close at least CLOSE_LATER ahead. */
-export const CLOSE_SOON = 21 * DAY;
-export const CLOSE_LATER = 35 * DAY;
+/** A group buy taking orders closes within the coming week, as one that runs every week does: closing before CLOSE_SOON (or closed), or more than a week after that, it moves by whole weeks. (More than a day: the next look is tomorrow's.) */
+export const CLOSE_SOON = 26 * 3_600_000;
 /** A 定时开团 that opens within OPEN_SOON moves, by whole weeks, to open at least OPEN_LATER ahead: it never opens. */
 export const OPEN_SOON = 2 * DAY;
 export const OPEN_LATER = 7 * DAY;
@@ -24,16 +23,20 @@ const weeksTo = (at: string, target: string) => `CAST((${target} - ${at} + ${WEE
 /** A change the merchant's open editor must hear of (as a save would record it: src/engine/edit.ts changedFields). */
 const revised = (...fields: string[]) => `doc_rev = doc_rev + 1, doc_fields = json_patch(doc_fields, json_object(${fields.map((field) => `'${field}', doc_rev + 1`).join(", ")}))`;
 
+/** …and the same for one that's too far off: so many weeks back. */
+const weeksBack = (at: string, from: string) => `CAST((${at} - ${from}) / ${WEEK} AS INTEGER)`;
+
 /** The day's move for every demo shop: a few statements for all of them, and a second run the same day finds nothing to move. */
 export async function freshenDemos(db: D1Database, now: number): Promise<void> {
-  const close = weeksTo("closes_at", `?1 + ${CLOSE_LATER}`);
+  const soon = `?1 + ${CLOSE_SOON}`;
+  const close = `(CASE WHEN closes_at < ${soon} THEN ${weeksTo("closes_at", soon)} ELSE -${weeksBack("closes_at", soon)} END)`;
   const open = weeksTo("opens_at", `?1 + ${OPEN_LATER}`);
   await db.batch([
     // taking orders, or closed by its time: its closing moves; its opening, already past, stays (or it would be 即将开团 again)
     db
       .prepare(
         `UPDATE offers SET closes_at = closes_at + ${close} * ${WEEK}, ${revised("closesAt")}
-         WHERE kind = 'group' AND status = 'open' AND arrived_at IS NULL AND (opens_at IS NULL OR opens_at <= ?1) AND closes_at < ?1 + ${CLOSE_SOON}
+         WHERE kind = 'group' AND status = 'open' AND arrived_at IS NULL AND (opens_at IS NULL OR opens_at <= ?1) AND (closes_at < ${soon} OR closes_at >= ${soon} + ${WEEK})
            AND shop_id IN (${DEMO})`,
       )
       .bind(now),

@@ -15,6 +15,7 @@ import { HEADS_DECKS } from "../src/data/postit";
 import { LIKELY, NEVER } from "../src/data/prompts";
 import { PUNCH_NAMED, PUNCH_PROMPTS } from "../src/data/punchline";
 import { RULES } from "../src/data/rogue13";
+import { ORDER_WORDS } from "../src/data/orderup";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -401,6 +402,35 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  orderup: {
+    zh: {
+      title: "暗号上菜：一个词加一个数字的猜词对战",
+      about: `一桌 25 道盖着的菜，只有传菜员知道哪道是自己队的，他一次只能说一个词加一个数字。两队抢着上菜，别掀到魔鬼椒。${ORDER_WORDS.zh.all.length} 个词，{min} 到 {max} 人，免费。`,
+      steps: ["分两队，每队一个传菜员。25 道菜盖着盖子，每个盖子上一个词。", "只有传菜员看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 道菜跟海边有关。", "队友商量着掀盖子。掀到自己的接着掀，掀到别人的换对面。", "先把自己的菜上齐的队赢。谁掀到魔鬼椒，那队当场输。"],
+      asks: [
+        ["几个人最好玩？", "6 到 8 个人，分两队。两三个人也能玩：大家一队，一个人传菜，九个回合里上齐九道。"],
+        ["要几部手机？", "一部就够：手机放桌子中间，传菜员按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个传菜员的手机上。"],
+        ["暗号有什么规矩？", "只能是一个词，不能是桌上还盖着的词，也不能跟它有相同的字。打字报的，手机会当场提醒；口头报的，对面可以按犯规。"],
+      ],
+    },
+    en: {
+      title: "Order Up: a one-word clue party game for two teams",
+      about: `Twenty-five covered dishes and one word to go on. Your caller knows which are yours; you lift the lids. Mind the devil pepper. {min} to {max} players, free, no app.`,
+      steps: ["Two teams, a caller each. Twenty-five dishes with a word on every lid.", 'Only the callers see the key. One word and one number: "Beach, 3" means three of your dishes have to do with the beach.', "The team talks it over and lifts lids. Your own: keep going. Anybody else's: the turn goes over.", "First to have all its dishes served wins. Lift the devil pepper and you lose on the spot."],
+      asks: [
+        ["How many people is best?", "Six to eight, in two teams. Two or three can play as one team: one calls, the rest lift, nine dishes in nine rounds."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the caller holds a button to see the key. With a phone each, the key is only ever on the two callers' phones."],
+        ["What counts as a clue?", "One word that isn't on the table, or part of a word that is. Type it and the phone checks; say it out loud and the other team can call a foul."],
+      ],
+    },
+    like: ["undercover", "draw", "postit"],
+    some: {
+      title: t("盖子上的词", "Words on the lids"),
+      items: few(ORDER_WORDS.zh.all, 8).map((w, i) => t(w, few(ORDER_WORDS.en.all, 8)[i])),
+      tail: t(`一共 ${ORDER_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${ORDER_WORDS.en.all.length} of them, and a Vancouver set.`),
+    },
+  },
+
   straightface: {
     zh: {
       title: "一本正经：冷门词是什么意思，谁在瞎编",
@@ -420,7 +450,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
-    like: ["undercover", "punchline", "drama"],
+    like: ["orderup", "undercover", "punchline"],
   },
 
   tune: {
