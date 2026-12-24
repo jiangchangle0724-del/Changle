@@ -114,6 +114,10 @@ Version 0.48 retires waiting erasure (1.32, C49) and caps queued erasure confirm
 Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; reviewed under SEC-9 on #1794 (Antigravity, Gemini Neon), its seven findings fixed there; its second look found them fixed, and one more (low) fixed as it said.
 版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，Antigravity（Gemini Neon）作为非作者按 SEC-9 在 #1794 审过，七条意见都改了；复查确认都改好，又提了一条小的，也照它说的改了。
 
+Version 0.50 adds exchange rates and lines written down by hand (1.34): one public route, and one more thing kept in the
+browser, neither with anything of a person's records in it. No sign-in, session, encryption or sync code changes.
+版本 0.50 加入汇率和手记的账（1.34）：多一条公开的路，浏览器里多存一样东西，都不带任何人的账。登录、会话、加密、同步的代码没有动。
+
 ## 1. The vault
 
 ### 1.1 What is used
