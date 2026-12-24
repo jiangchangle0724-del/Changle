@@ -321,7 +321,9 @@ test.describe("T66 #14 merchant startup", () => {
       expect(cold).toContain(path);
     }
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
-    expect((await page.reload())?.headers()["cache-control"]).toBe("no-store");
+    // (never read from the phone's disk again; a browser may keep it whole to go back to, T124)
+    const again = (await page.reload())!.headers();
+    expect([again["cache-control"], again.vary]).toEqual(["private, no-cache", "*"]);
     expect(await links()).toEqual(cold);
     // (another page of theirs brings its own script instead of 今天's, T107)
     scripts.clear();
