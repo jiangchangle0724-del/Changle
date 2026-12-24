@@ -8,6 +8,7 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
        python3 scripts/prompts_check.py [base_url] flick
        python3 scripts/prompts_check.py [base_url] who   [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] hunt  [seed] [steps] [phones] [family]
+       python3 scripts/prompts_check.py [base_url] side
   play   one phone: faces, throws, the button, the last card back, the settings, a reload, the other language.
          Every ten steps the card lies straight, the page is as wide as the phone and the button leads on
   table  the same online: answers, the host's settings, cards of their own, a reload, a phone without signal
@@ -20,6 +21,8 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
   who    谁干的 on one phone, the same hands: handing in, taking back, skipping, pointing, a reload, away to the
          cards and back. Every ten steps the page fits the phone and the button leads on
   hunt   谁干的 on every phone. Every ten steps all of them are at the same place, and it goes on from there
+  side   phones on their side, as low as the browser's own bars leave them, one phone and a table of five: at every
+         step nothing is under the header or the buttons, nobody has to scroll to their button, and it holds its words
   flick  quick flicks and slow drags on a phone that draws four frames a second, twelve, and as many as it likes:
          every flick throws the card, no slow short drag does (src/lib/trail.ts)
 CHROME=/path/to/chrome for a browser other than Playwright's own.
@@ -76,7 +79,7 @@ def bare(pg):
       const b = document.querySelector('.pd-main'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), out = [];
       if (!b.contains(t)) out.push('over the button: ' + (t?.className || t?.tagName));
       const body = document.querySelector('.game-body').getBoundingClientRect(), badge = document.querySelector('.pd-ways em')?.getBoundingClientRect();
-      if (badge && (badge.top < body.top || badge.right > body.right)) out.push('新 is cut off');
+      if (badge?.height && (badge.top < body.top || badge.right > body.right)) out.push('新 is cut off');
       return out;
     }""")
     for what in over:
@@ -667,6 +670,105 @@ def hunt(browser):
     print(f"谁干的 at table {code}, seed {SEED}, {STEPS} steps, {many} phones: {rounds} rounds seen to the end, {bad} wrong")
 
 
+SIDE = """() => {
+  const out = [], body = document.querySelector('.game-body'), q = body.getBoundingClientRect(), says = (e) => e.textContent.trim() || e.getAttribute('aria-label');
+  if (body.scrollHeight > body.clientHeight) out.push(`the column is ${body.scrollHeight - body.clientHeight}px too tall`);
+  for (const e of document.querySelectorAll('.pd-ways button, .pd-ways em, .pd-one-name, .pdn-top button, .pdn-foot button')) {
+    const r = e.getBoundingClientRect();
+    if (r.height && (r.top < q.top - 0.5 || r.bottom > q.bottom + 0.5)) out.push(`${says(e)} is cut off (${Math.round(r.top)} to ${Math.round(r.bottom)}, of ${Math.round(q.top)} to ${Math.round(q.bottom)})`);
+  }
+  for (const e of document.querySelectorAll('.game-foot .btn, .pd-ways button, .react-btn')) {
+    const r = e.getBoundingClientRect(), seen = [...e.childNodes].filter((k) => k.nodeType === 3 ? k.textContent.trim() : k.className !== 'pd-main-who' && !['none', 'absolute'].includes(getComputedStyle(k)[getComputedStyle(k).display === 'none' ? 'display' : 'position']));
+    if (!r.height || e.closest('.is-away') || !seen.length) continue;
+    const words = document.createRange();
+    words.setStartBefore(seen[0]);
+    words.setEndAfter(seen.at(-1));
+    const t = words.getBoundingClientRect();
+    if (t.left < r.left + 3 || t.right > r.right - 3 || (e.matches('.btn') && t.height > 40 && !/^(我是|I'm) /.test(says(e)))) out.push(`${says(e)} fills its button`);
+  }
+  const dock = document.querySelector('.react-dock')?.getBoundingClientRect(), deck = document.querySelector('.pd-deck').getBoundingClientRect();
+  if (dock && dock.left < deck.right && dock.top < deck.bottom + 8) out.push('the reactions lie on the card');
+  return out;
+}"""
+
+
+def side(browser):
+    low = [(780, 280), (667, 331), (844, 340), (844, 390)]
+    for lang in ("zh", "en"):
+        for w, h in low:
+            for n in (5, 12):
+                pg = alone(browser, n, w, h, lang, reduced=True)
+                main = pg.locator(".pd-main")
+
+                def look(step):
+                    pg.wait_for_timeout(500)
+                    for x in pg.evaluate(SIDE):
+                        wrong(f"{w}x{h}, {lang}, {n} people, {step}:", x)
+
+                look("the cover")
+                main.tap()
+                look("a card")
+                pg.locator(".pd-one:not([aria-disabled])").first.tap()
+                look("a face tapped")
+                pg.evaluate("localStorage.removeItem('changle.game.prompts')")
+                pg.reload()
+                pg.wait_for_selector(".pd-ways")
+                pg.locator(".pd-ways button").last.tap()
+                look("谁干的")
+                for _ in range(n * 2 + 6):
+                    at = pg.evaluate(WHO)
+                    if at["phase"] == "guess":
+                        break
+                    look(at["phase"])
+                    main.tap()
+                look("guess")
+                pg.locator(".pd-one:not([aria-disabled])").first.tap()
+                main.tap()
+                pg.wait_for_timeout(2600)
+                look("told")
+                pg.context.close()
+        print(f"one phone on its side, {lang}: {bad} wrong", flush=True)
+    host, guests, code = P.seat_table(browser, NAMES[:5])
+    everyone = [host] + guests
+    P.start_game(host, everyone, "prompts")
+
+    def look(step):
+        for who, g in (("the host", host), ("a guest", guests[0])):
+            for w, h in low:
+                g.set_viewport_size({"width": w, "height": h})
+                g.wait_for_timeout(300)
+                for x in g.evaluate(SIDE):
+                    wrong(f"at a table, {who}, {w}x{h}, {step}:", x)
+            g.set_viewport_size({"width": 390, "height": 664})
+            g.wait_for_timeout(200)
+
+    look("the cover")
+    host.locator(".pdn-foot .btn").first.tap()
+    until(lambda: view(host)["phase"] == "answer")
+    look("answer")
+    host.locator(".game-setup").first.tap()
+    host.wait_for_timeout(500)
+    host.locator(".set-way").nth(2).tap()
+    until(lambda: view(host).get("hunt"))
+    host.locator("dialog[open]").get_by_role("button", name="好了", exact=True).tap()
+    host.wait_for_timeout(600)
+    look("hand one in")
+    for g in everyone:
+        g.locator(".nw-give").tap()
+    host.wait_for_timeout(1500)
+    look("all in")
+    host.locator(".pdn-foot .btn-primary").last.tap()
+    until(lambda: view(host)["hunt"]["phase"] == "guess")
+    host.wait_for_timeout(900)
+    look("guess")
+    for g in everyone:
+        g.locator(".pd-one:not([aria-disabled])").first.tap()
+    host.wait_for_timeout(4500)
+    P.clear_stamps(everyone, wait=False)
+    look("told")
+    print(f"a table of five on its side: {bad} wrong")
+
+
 def flick(browser):
     count = "() => Number((document.querySelector('header').innerText.match(/第 (\\d+) 张/) || [0, 0])[1])"
     for busy in (240, 80, 0):
@@ -689,6 +791,6 @@ def flick(browser):
 with sync_playwright() as p:
     chrome = os.environ.get("CHROME")
     b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
-    {"play": play, "table": table, "fit": fit, "flick": flick, "who": who, "hunt": hunt}[WHAT](b)
+    {"play": play, "table": table, "fit": fit, "flick": flick, "who": who, "hunt": hunt, "side": side}[WHAT](b)
     b.close()
 sys.exit(1 if bad else 0)

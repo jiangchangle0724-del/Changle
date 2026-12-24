@@ -281,6 +281,9 @@
 }
 
 /* ---------- the two buttons: the one on the left goes when there's nothing to count ---------- */
+.game-body:has(> .pd-table) + .game-foot > .game-actions {
+  container-type: inline-size;
+}
 .game-actions > .pd-aside {
   flex: 1 1 0;
   display: flex;
@@ -309,6 +312,10 @@
   height: 32px;
   margin-inline-start: -4px;
   object-fit: contain;
+}
+.pd-aside > .btn:lang(en) img {
+  width: 26px;
+  height: 26px;
 }
 .game-actions > .pd-main {
   flex: 1.2 1 0;
@@ -413,17 +420,64 @@
     min-height: var(--tap-crowded);
   }
   /* (nothing over the row here but the header, which would take 新's head off) */
-  .pd-ways:has(em) {
+  .pd-table:not(.pdn) > .pd-ways:has(em) {
     margin-top: var(--space-2);
   }
 }
-/* (and on the shortest there's no room for it) */
+/* (lower still, with the browser's own bars there: the row that says what's being played stands beside the buttons as a
+   round one, and the faces have its room) */
 @media (orientation: landscape) and (max-height: 335px) and (pointer: coarse) {
-  .pd-ways:has(em) {
-    margin-top: 0;
+  .game-screen:has(.pd-table) > .game-foot {
+    display: flex;
+    gap: var(--space-3);
   }
-  .pd-ways em {
+  .game-screen:has(.pd-table) > .game-foot > .game-setup {
+    flex: none;
+    justify-content: center;
+    width: var(--tap-crowded);
+    padding: 0;
+  }
+  /* (still said to whoever can't see it) */
+  .game-screen:has(.pd-table) > .game-foot > .game-setup > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .game-screen:has(.pd-table) > .game-foot > .game-actions {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0;
+  }
+}
+/* (two rows of people under the three ways: the button says what to do) */
+@media (orientation: landscape) and (max-height: 400px) and (pointer: coarse) {
+  .pd-table:not(.pdn):has(> .pd-ways):has(.pd-one:nth-child(9)) :is(.pd-ask, .pd-ways em) {
     display: none;
+  }
+  .pd-table:not(.pdn):has(.pd-one:nth-child(9)) > .pd-ways {
+    margin-block: 0;
+  }
+}
+/* (where the buttons have little room they are words only: "Count to 3" is long, 数到三 isn't) */
+@container (max-width: 350px) {
+  .pd-aside > .btn:lang(en) img,
+  .game-actions > .wd-count:lang(en) > img {
+    display: none;
+  }
+}
+@container (max-width: 290px) {
+  .pd-aside > .btn img,
+  .game-actions > .wd-count > img,
+  .game-actions > .pd-main > svg {
+    display: none;
+  }
+  .game-actions > .btn {
+    padding-inline: var(--space-2);
+  }
+  .game-actions > .btn:lang(zh) {
+    word-break: keep-all;
   }
 }
 
