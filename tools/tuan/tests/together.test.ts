@@ -116,8 +116,8 @@ it("a page asks the database in a few trips, however much is on it", async () =>
   const mine = { orders: [{ code: order.code, tail: "0148" }] };
   const slug = slugs[2];
   for (const [path, most, how] of [
-    ["/tuan/", 4], [`/tuan/s/${slug}`, 4], [`/tuan/t/${group}`, 3], [`/tuan/t/${store}/${offer.items[0].id}`, 3],
-    ["/tuan/api/home", 4], ["/tuan/api/home?area=richmond", 5], [`/tuan/api/shops/${slug}`, 4], [`/tuan/api/offers/${group}`, 3], ["/tuan/api/search?q=大米", 3],
+    ["/tuan/", 4], ["/tuan/shops", 4], [`/tuan/s/${slug}`, 4], [`/tuan/t/${group}`, 3], [`/tuan/t/${store}/${offer.items[0].id}`, 3],
+    ["/tuan/api/home", 4], ["/tuan/api/home?area=richmond", 5], ["/tuan/api/goods?kind=kitchen", 5], ["/tuan/api/goods?from=24&area=richmond", 5], [`/tuan/api/shops/${slug}`, 4], [`/tuan/api/offers/${group}`, 3], ["/tuan/api/search?q=大米", 3],
     [`/tuan/api/orders/${order.code}`, 3, { tail: "0148" }], ["/tuan/api/orders/mine", 3, { method: "POST", body: mine }], ["/tuan/api/foryou", 5, { method: "POST", body: { ...mine, shops: slugs, goods: [] } }],
     ["/tuan/api/my", 3, { session: SESSION.leader }], [`/tuan/api/my/shops/${slug}`, 2, { session: SESSION.leader }], [`/tuan/api/my/shops/${slug}/orders`, 3, { session: SESSION.leader }], [`/tuan/api/my/offers/${store}`, 4, { session: SESSION.leader }],
     // (what never asks it anything doesn't start to)

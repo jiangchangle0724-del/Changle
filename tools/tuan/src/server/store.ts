@@ -1725,19 +1725,19 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
   const had = goodsHad(now, allow.sql.replace("?", "?4"));
   const { results } = await db
     .prepare(
-      `WITH tiles AS (
-         SELECT t.key AS turn, s.demo, f.shop_id, f.id AS offer_id, f.kind AS offer_kind, i.name, CASE WHEN COALESCE(i.variant, '') = '' THEN i.id ELSE '' END AS one,
-           FIRST_VALUE(f.id) OVER (PARTITION BY s.id, i.name ORDER BY f.kind = 'store' DESC, f.closes_at, f.id) AS said_in,
-           MAX(i.photo IS NOT NULL) AS pictured, SUM(i.sold) AS sold, MIN(i.pos) AS pos
-         FROM json_each(?2) t JOIN shops s ON s.id = t.value JOIN offers f ON f.shop_id = s.id JOIN items i ON i.offer_id = f.id
-         WHERE ${had}
-         GROUP BY f.id, one, i.name
-       ), page AS (
+      // (one SELECT with others in it and no WITH: together.ts sends those in one trip with whatever else is asked for)
+      `SELECT page.total, page.shop_id, i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, page.offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
+       FROM (
          SELECT *, ROW_NUMBER() OVER (PARTITION BY shop_id ORDER BY pictured DESC, sold DESC, offer_kind = 'store' DESC, pos, one) AS round, COUNT(*) OVER () AS total
-         FROM tiles WHERE offer_id = said_in ORDER BY demo, pictured DESC, round, turn LIMIT ${GOODS_PAGE} OFFSET ?3
-       )
-       SELECT page.total, page.shop_id, i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, page.offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
-       FROM page JOIN shops s ON s.id = page.shop_id JOIN items i ON i.offer_id = page.offer_id AND i.name = page.name AND (i.id = page.one OR (page.one = '' AND COALESCE(i.variant, '') != ''))
+         FROM (
+           SELECT t.key AS turn, s.demo, f.shop_id, f.id AS offer_id, f.kind AS offer_kind, i.name, CASE WHEN COALESCE(i.variant, '') = '' THEN i.id ELSE '' END AS one,
+             FIRST_VALUE(f.id) OVER (PARTITION BY s.id, i.name ORDER BY f.kind = 'store' DESC, f.closes_at, f.id) AS said_in,
+             MAX(i.photo IS NOT NULL) AS pictured, SUM(i.sold) AS sold, MIN(i.pos) AS pos
+           FROM json_each(?2) t JOIN shops s ON s.id = t.value JOIN offers f ON f.shop_id = s.id JOIN items i ON i.offer_id = f.id
+           WHERE ${had}
+           GROUP BY f.id, one, i.name
+         ) WHERE offer_id = said_in ORDER BY demo, pictured DESC, round, turn LIMIT ${GOODS_PAGE} OFFSET ?3
+       ) page JOIN shops s ON s.id = page.shop_id JOIN items i ON i.offer_id = page.offer_id AND i.name = page.name AND (i.id = page.one OR (page.one = '' AND COALESCE(i.variant, '') != ''))
        ORDER BY page.demo, page.pictured DESC, page.round, page.turn, i.pos`,
     )
     .bind(now, JSON.stringify(turns.map((turn) => turn.id)), from, ...allow.args)
