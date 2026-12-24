@@ -21,13 +21,13 @@ import "./replay.css";
 const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 
 /** Before the phone goes up: whether it films. Off until somebody says so, and it says where the film stays. */
-export function FilmSwitch({ film, zh }: { film: Filming; zh: boolean }) {
+export function FilmSwitch({ film, zh, acting = false }: { film: Filming; zh: boolean; /** they may only act it out */ acting?: boolean }) {
   if (film.state === "none") return null;
   const on = film.state === "on";
   return (
     <div className={`pi-film-switch ${on ? "is-on" : ""}`}>
       <Switch block on={on} disabled={film.state === "asking"} onChange={(yes) => (tick(), yes ? void film.turnOn() : film.turnOff())}>
-        <strong>{zh ? "录下大家给提示的样子" : "Film everyone giving clues"}</strong>
+        <strong>{zh ? `录下大家${acting ? "比划" : "给提示"}的样子` : `Film everyone ${acting ? "acting it out" : "giving clues"}`}</strong>
         <small>
           {film.state === "denied"
             ? zh

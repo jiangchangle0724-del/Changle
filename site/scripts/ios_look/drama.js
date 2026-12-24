@@ -4,10 +4,11 @@
  * the posters, the lots, the cards, some lines, three-two-one, the mask, the stars; two more acts cut short;
  * the awards, the bows and the poster. In the corner: how many pictures a second it draws, and the slowest.
  * Its drama-read scene is 朗读: a piece scrolled by hand, then one with a microphone that nobody lets it have.
+ * Its drama-ng scene is 不 NG 挑战: two teams, one of them stopped once, to the front page and the next act.
  */
 (() => {
   const drive = sessionStorage.getItem("ios.drive");
-  if (drive !== "drama" && drive !== "drama-read") return;
+  if (!["drama", "drama-read", "drama-ng"].includes(drive)) return;
   sessionStorage.removeItem("ios.drive");
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
@@ -166,5 +167,52 @@
     }
     step = "done";
   };
-  addEventListener("load", () => (drive === "drama" ? play() : read()).catch((e) => (step = `! ${e.message}`)));
+  /** 不 NG 挑战: the phone lies with somebody from the other team, who is all the judges there are. */
+  const oneTake = async () => {
+    step = "posters";
+    await until(() => $(".dm-bills-tabs button").length);
+    await wait(1500);
+    tap($(".dm-bills-tabs button")[3]);
+    await wait(1100);
+    tap(await until(() => $(".dm-way-pick button")[1]));
+    await wait(2200);
+    step = "teams";
+    tap(await until(() => $(".dm-teams-list button")[0]));
+    await wait(1400);
+    await press();
+    step = "rehearsal";
+    await until(() => $(".dm-ng-brief").length);
+    await wait(2800);
+    await press();
+    for (const k of [1, 2]) {
+      step = `team ${k}: places`;
+      await until(() => $(".dm-ng-wait").length);
+      await wait(1800);
+      await press();
+      step = `team ${k}: rolling`;
+      const button = await until(() => $(".dm-ng-button")[0]);
+      await wait(2600);
+      if (k === 1) {
+        touch(button, "pointerdown", ...mid(button));
+        touch(button, "pointerup", ...mid(button));
+        await wait(900);
+        tap(await until(() => $(".dm-ng-whys button")[0]));
+        step = "team 1: from the top";
+        await until(() => $(".dm-ng-button").length);
+        await wait(2600);
+      }
+      await press();
+      step = `team ${k}: through`;
+      await until(() => !$(".dm-ng-button").length);
+      await wait(1500);
+    }
+    step = "the board";
+    await until(() => $(".dm-reveal").length);
+    await wait(9000);
+    await press();
+    await until(() => $(".dm-ng-brief").length);
+    await wait(2500);
+    step = "done";
+  };
+  addEventListener("load", () => ({ drama: play, "drama-read": read, "drama-ng": oneTake })[drive]().catch((e) => (step = `! ${e.message}`)));
 })();
