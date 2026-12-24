@@ -135,8 +135,17 @@ async function iphone() {
   } catch (e) {
     say(String(e).split("\n")[0]);
   }
-  // Safari's first start shows its own welcome: over with on an empty page
-  simctl("openurl", d.udid, `${BASE}/touch-setup.html`);
+  // Safari's first start shows its own welcome: over with on an empty page (a phone that has just come up may refuse the
+  // first time or two; if it never takes it, the driver opens Safari itself)
+  for (let k = 0; k < 6; k++) {
+    try {
+      simctl("openurl", d.udid, `${BASE}/touch-setup.html`);
+      break;
+    } catch (e) {
+      say(String(e).split("\n")[0]);
+      await wait(15_000);
+    }
+  }
   await wait(20000);
   // (an iPhone just started looks through itself for minutes, and Safari's driver gives up on it meanwhile: wait for quiet)
   for (const end = Date.now() + 600_000; Date.now() < end; await wait(12_000)) {
