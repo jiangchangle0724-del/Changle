@@ -113,13 +113,6 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     for (const p of ["idle", "blink", "left", "right", "point", "cheer", "wow", "dizzy", "wave"]) new Image().src = `/art/v1/mascot/${p}.webp`;
   }, [invited, load]);
   useEffect(() => {
-    const html = document.documentElement;
-    html.dataset.portrait = "";
-    return () => {
-      delete html.dataset.portrait;
-    };
-  }, []);
-  useEffect(() => {
     if (neon) calm();
   }, [neon, calm]);
 

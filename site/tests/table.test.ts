@@ -112,8 +112,11 @@ ok(wardrobe().length === HATS.length, "every hat can be worn on any day");
   (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
   saveLastRoom("KQ7B");
   ok(lastRoom() === "KQ7B" && lastRoom(Date.now() + 6 * 3600_000) === "", "the last table is remembered for an evening");
+  saveLastRoom("KQ7B", true);
+  ok(lastRoom() === "" && lastRoom(undefined, true) === "KQ7B", "left on purpose: nobody is taken back there, but the home page can offer it");
+  ok(lastRoom(Date.now() + 6 * 3600_000, true) === "", "for an evening too");
   saveLastRoom(null);
-  ok(lastRoom() === "", "leaving on purpose forgets it");
+  ok(lastRoom(undefined, true) === "", "不回去了 forgets it");
   store.set("lazysusan.lastRoom", "KQ7B");
   ok(lastRoom() === "", "one saved before it had a time isn't offered");
 }

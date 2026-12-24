@@ -23,6 +23,7 @@ export const HINTS: Partial<Record<GameId, T>> = {
   hide: t("一台手机：闯 32 关，每天还有新的一关", "One phone: 32 levels, and a new one every day"),
   lastcard: t("只能联机", "Online only"),
   passphrase: t("手机放桌子中间，分两队，不用填名字", "The phone goes in the middle. Two teams, no names needed"),
+  shot: t("先清空地上，只横着走，离楼梯远一点", "Clear the floor. Go sideways, and keep away from stairs"),
   saynext: t("手机放中间，两队坐两边，大声说", "The phone in the middle, a team on each side, out loud"),
   topoff: t("一部手机两队接力，一个人也能破纪录", "One phone, two teams in turns. Or just you and your record"),
   crack: t("手机立在桌上看着两个人，其他人来逗", "The phone watches two of you. Everyone else is ridiculous"),

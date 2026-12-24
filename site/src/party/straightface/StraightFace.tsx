@@ -43,7 +43,7 @@ import { cue } from "./sounds";
 import { CountIn, GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, warmThings, warmVerdict } from "./things";
-import { useFromTheTop, useUpright } from "./upright";
+import { useFromTheTop } from "./fromTheTop";
 import { usePhonePeople, type Who } from "./who";
 import "../../styles/party.css";
 import "./straightface.css";
@@ -120,7 +120,6 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
   // whose face stands on the penalty stamp
   const [figure, setFigure] = useState<string | null>(null);
 
-  useUpright();
   useEffect(() => warmThings(), []);
   useEffect(() => {
     const id = window.setTimeout(() => warmPacks(packs), 1200);

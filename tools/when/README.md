@@ -422,10 +422,11 @@ There are two ways to one:
   (`src/engine/activity.ts`) is the dish of a gathering, by its title and then by its cities. Everything that
   draws one asks it, the picture a link carries into a chat too.
 - **The world clock** (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake, and its
-  投票 comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
-  found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
-  then has the phone in front, the coming days on its calendar and the cities in the line, and it stays a
-  call whatever dish is in front.
+  约视频 comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
+  found (`callLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). People that far
+  apart aren't off to eat or to play, so there is no turntable then: the phone stands on the table alone
+  (`ui/CallTable.tsx`), under it the hours when everyone is awake, by the clock here, and all there is to pick is
+  the days. A call made again (再约一次) comes the same way. With its cities all taken off again the turntable is back.
 
 On a screen lower than 700 px (every iPhone in Safari but the largest) and on a wide one the line stands
 beside the button instead of over it: the days keep their room, and nothing moves when the phone comes to

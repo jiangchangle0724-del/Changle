@@ -79,15 +79,6 @@ export function Friend({ code, onBack }: { code?: string; onBack: () => void }) 
   const state = useRef({ phase, zh });
   state.current = { phase, zh };
 
-  // the board is as big held upright as it is sideways: no card that says to turn the phone
-  useEffect(() => {
-    const html = document.documentElement;
-    html.dataset.portrait = "";
-    return () => {
-      delete html.dataset.portrait;
-    };
-  }, []);
-
   /** The lights go on over a drawing; `then` once the sign is lit. */
   const lightUp = (lines: readonly Ink[], then?: () => void) => {
     lights.hush();

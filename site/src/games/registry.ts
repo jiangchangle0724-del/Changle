@@ -22,6 +22,7 @@ export type GameId =
   | "crack"
   | "topoff"
   | "saynext"
+  | "shot"
   | "tune"
   | "punchline"
   | "draw"
@@ -43,8 +44,6 @@ export type GameMeta = {
   maxPlayers: number;
   /** stage gel: the color the room turns when this game is up */
   gel: string;
-  /** made for a phone held upright: nobody is told to turn it sideways for a bigger picture (ui/ScreenHints) */
-  upright?: boolean;
   /** built and playable today; the rest show as coming soon */
   ready: boolean;
   /**
@@ -119,7 +118,6 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
-    upright: true,
   },
 
   {
@@ -211,7 +209,6 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-15",
     solo: { min: 0 },
-    upright: true,
   },
   {
     id: "limbo",
@@ -242,8 +239,6 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
-    // (the card is at its biggest held upright: nothing over 开始 that says to turn the phone)
-    upright: true,
   },
   {
     id: "euchre",
@@ -345,8 +340,6 @@ export const GAMES: GameMeta[] = [
     minutes: 15,
     ready: true,
     newUntil: "2027-01-22",
-    // (the record player is bigger held upright: no card over the button that says to turn the phone)
-    upright: true,
     solo: { min: 1 },
   },
   {
@@ -361,7 +354,6 @@ export const GAMES: GameMeta[] = [
     minutes: 20,
     ready: true,
     newUntil: "2027-01-15",
-    upright: true,
     solo: { min: 3 },
   },
   {
@@ -526,6 +518,21 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 12,
     gel: "#dbe24a",
     category: "brain",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+  },
+  {
+    // 追着镜头跑 (2026-12-24): a squad in their poses after a phone that won't stand still (rules: src/shared/shot/rules.ts)
+    id: "shot",
+    family: true,
+    slug: "in-the-shot",
+    name: t("追着镜头跑", "In the Shot"),
+    blurb: t("对手拿着镜头到处走，全队摆好动作追着入镜", "They run off with the camera. Hold your pose and stay in the picture."),
+    minPlayers: 4,
+    maxPlayers: 15,
+    gel: "#a9c4ff",
+    category: "body",
     minutes: 10,
     ready: true,
     newUntil: "2027-01-24",

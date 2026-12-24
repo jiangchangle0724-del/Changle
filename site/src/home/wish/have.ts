@@ -25,6 +25,7 @@ const ALSO: Partial<Record<GameId, string>> = {
   undercover: "卧底",
   crack: "憋笑|忍笑|不许笑|别笑|谁先笑|straight face|don't laugh|try not to laugh",
   passphrase: "行动代号|猜词对战|暗号|codenames|code names|word association",
+  shot: "拍照游戏|拍照达人|追镜头|团队拍照|摆姿势|摆 pose|photo game|pose game|group photo game",
   saynext: "成语接龙|词语接龙|接龙游戏|首字母造句|word chain|last letter|word association game",
   topoff: "顶水杯|顶杯子|头顶水杯|水杯接力|接力赛|balance a cup|cup on head|water relay",
   spill: "端汤|传碗|体感|johann sebastian joust|joust|hot potato",

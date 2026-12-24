@@ -13,7 +13,7 @@ import { alpha, evening, fit, sheet, typefaces, type Plane } from "./sky";
  * to come and try. Drawn on this phone; it goes nowhere until its owner sends it (Keepsake.tsx).
  */
 
-export type PosterRow = { place: number; name: string; color: string; title: string; mark: string };
+export type PosterRow = { place: number; name: string; color: string; title: string; mark: string; /** a word after the name (ease.ts `easeWord`) */ chip?: string };
 export type Poster = {
   lang: Lang;
   /** the giant word, and the line over it */
@@ -88,7 +88,7 @@ function giant(c: CanvasRenderingContext2D, word: string, face: string, shade: s
 
 /** The whole poster. */
 export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
-  const { display, body } = await typefaces([p.word, p.over, p.sub, p.scan, ...(p.dare ?? []), ...p.rows.flatMap((r) => [r.name, r.title, r.mark])].join(""));
+  const { display, body } = await typefaces([p.word, p.over, p.sub, p.scan, ...(p.dare ?? []), ...p.rows.flatMap((r) => [r.name, r.title, r.mark, r.chip ?? ""])].join(""));
   const [cv, c] = sheet(W, H);
   const hour = hourAt(p.angle);
   evening(c, SKY, hour, p.angle);
@@ -182,9 +182,23 @@ export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
     c.fillText(r.title, EDGE + wide - 26 - mark - 22, mid);
     const title = c.measureText(r.title).width;
     c.textAlign = "left";
+    // (after their name: their bar was two notches higher)
+    c.font = `800 23px ${body}`;
+    const chip = r.chip ? c.measureText(r.chip).width + 26 : 0;
     c.font = `800 33px ${body}`;
     c.fillStyle = first ? "#0e0c22" : "#f5f4fd";
-    c.fillText(fit(c, r.name, wide - 26 - mark - 22 - title - 26 - 76), EDGE + 82, mid);
+    const called = fit(c, r.name, wide - 26 - mark - 22 - title - 26 - 76 - (chip ? chip + 14 : 0));
+    c.fillText(called, EDGE + 82, mid);
+    if (r.chip) {
+      const x = EDGE + 82 + c.measureText(called).width + 14;
+      c.fillStyle = first ? "rgba(14, 12, 34, 0.86)" : "rgba(255, 255, 255, 0.12)";
+      c.beginPath();
+      c.roundRect(x, mid - 20, chip, 38, 19);
+      c.fill();
+      c.font = `800 23px ${body}`;
+      c.fillStyle = p.gel;
+      c.fillText(r.chip, x + 13, mid);
+    }
     ry += step;
   });
   if (more) {

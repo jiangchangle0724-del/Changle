@@ -17,10 +17,10 @@ import "../styles/tools.css";
 const leave = () => (mark()?.inSite ? back() : go({ kind: "home", tab: "tools" }, true));
 
 /**
- * changle.ca/tools/jian: where 见山 sends someone who pressed 「让 Claude 写」 there (jianDoor.ts). A member
- * is sent straight back with a code. Anyone else reads that it is the members', and has the way back. (No
- * sign-in sheet by itself, as MoneyLens's page has: most who come aren't members, and would sign in for
- * nothing.) Opened without a nonce it only leads to 见山.
+ * changle.ca/tools/jian: where 见山 sends someone who says they're a member, once the free 「让 Claude 写」
+ * there are used up (jianDoor.ts). A member is sent straight back with a code. Anyone else reads that members
+ * go on, and has the way back. (No sign-in sheet by itself, as MoneyLens's page has: whoever isn't a member
+ * would sign in for nothing.) Opened without a nonce it only leads to 见山.
  */
 export function Jian({ handoff }: { handoff?: string }) {
   const { lang, setLang } = useStore();
@@ -81,10 +81,10 @@ export function Jian({ handoff }: { handoff?: string }) {
     body = (
       <MembersAi
         lang={lang}
-        title={{ zh: "让 Claude 写，会员专用", en: "“Let Claude write” is for members" }}
+        title={{ zh: "会员接着写，不限次", en: "Members can keep going" }}
         line={{
-          zh: "它照着你的四个回答，给你写一段话。不带生日，写完不留底。见山别的都免费，不用登录。",
-          en: "It writes a few lines about you from your four answers. Your birthday stays behind and no copy is kept. The rest of it is free, with no sign-in.",
+          zh: "Claude 照着你的四个回答和报告开头的名字，给你写一段话。生日不送，写完见山不留底。不是会员，等免费的次数回来再写。",
+          en: "Claude writes a few lines from your four answers and the name your report opens with. Your birthday stays behind, and Worth the Climb keeps no copy. Not a member? The free ones will be back.",
         }}
       />
     );

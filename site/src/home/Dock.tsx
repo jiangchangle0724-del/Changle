@@ -58,7 +58,7 @@ export function Dock({ at }: { at: Place }) {
 
   return (
     <>
-      {lastRoom() && (
+      {lastRoom(undefined, true) && (
         <Suspense fallback={null}>
           <BackToTable />
         </Suspense>

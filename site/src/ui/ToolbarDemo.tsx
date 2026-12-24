@@ -91,11 +91,11 @@ const STILL: Record<ToolbarDemoKind, Frame> = {
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * A phone held sideways, drawn in 3D, that shows where to tap to hide this browser's toolbar: a
+ * A phone drawn in 3D, on its side or `upright`, that shows where to tap to hide this browser's toolbar: a
  * fingertip goes to each button in turn and the page grows when the bar goes. It loops, and says
  * which step it is at, for the steps written beside it. Only a picture: the steps are the words.
  */
-export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProps) {
+export function ToolbarDemo({ lang, kind, upright = false, play = true, onStep }: ToolbarDemoProps) {
   const zh = lang === "zh";
   const frames = FRAMES[kind];
   const [n, setN] = useState(0);
@@ -148,7 +148,7 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
       box.removeAttribute("data-jump");
       placed.current = true;
     }
-  }, [f, kind]);
+  }, [f, kind, upright]);
 
   // a spot the finger can be over (it's ringed) or pressing (it lights up)
   const spot = (s: Spot) => ({
@@ -190,9 +190,12 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
   );
 
   return (
-    <div className="ui-demo" data-kind={kind} aria-hidden="true">
+    <div className="ui-demo" data-kind={kind} data-upright={upright ? "" : undefined} aria-hidden="true">
       <i className="ui-demo-shadow" />
       <div className="ui-demo-phone">
+        {/* its back and its rim, behind the face; first, so that a browser that doesn't sort layers by depth paints them behind it too */}
+        <i className="ui-demo-back" />
+        <i className="ui-demo-rim" />
         <div
           ref={screen}
           className="ui-demo-screen"
