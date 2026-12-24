@@ -41,6 +41,8 @@ export type SceneAsk = { ideas: string[]; cast: number; level: "all" | "spicy"; 
 export type SceneHub = {
   aiSceneOpen(g: { token: string; device: string; hold?: number; ms?: number }): Promise<{ off: Off } | { uid: string; master: boolean }>;
   aiSceneClose(g: { uid: string; master: boolean; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }>;
+  /** A line in the back office's list of troubles (oops.ts): nobody at the table can tell who wrote it, so someone has to. */
+  toolOops?(from: string, trouble: Record<string, unknown>): Promise<void>;
 };
 
 /** Who writes the scene, and who does the errands: what was left out, the other language, a scene in a hurry. */
@@ -669,7 +671,13 @@ const NOT_AGAIN: Record<Fault, (g: Lang) => string> = {
 };
 
 type Turn = { role: "user" | "assistant"; content: string };
-type Went = { text: string; usage: Answer["usage"]; failed?: boolean; cut?: boolean };
+type Went = { text: string; usage: Answer["usage"]; failed?: boolean; cut?: boolean; /** what went wrong, for the back office: never a word of what was asked or written */ why?: string };
+
+/** What the server said was the matter: "529 overloaded_error". */
+async function said(res: Response) {
+  const e = ((await res.json().catch(() => null)) as { error?: { type?: string; message?: string } } | null)?.error;
+  return `${res.status} ${e?.type ?? ""} ${res.status === 400 || res.status === 404 ? (e?.message ?? "").slice(0, 160) : ""}`.trim();
+}
 
 /** Sonnet always thinks first, a little (it can't be told not to): that counts as writing, so there's room for it. */
 const THINKS = 4000;
@@ -683,7 +691,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
   // time's up for this one: the whole lines there are (what they cost is only told at the end, so it's reckoned)
   const late = (): Went => {
     text = text.slice(0, text.lastIndexOf("\n") + 1);
-    return { text, usage: { ...usage, output_tokens: Math.ceil(text.length * 1.5) + 500 }, cut: true, failed: !text };
+    return { text, usage: { ...usage, output_tokens: Math.ceil(text.length * 1.5) + 500 }, cut: true, failed: !text, why: own?.aborted ? "out of time" : "the line went dead" };
   };
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -703,7 +711,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
     if (signal.aborted) throw e;
     return null;
   });
-  if (!res?.ok || !res.body) return { text: "", usage, failed: true };
+  if (!res?.ok || !res.body) return { text: "", usage, failed: true, why: res ? await said(res) : own?.aborted ? "out of time" : "no answer" };
   const lines = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let rest = "";
   let cut = false;
@@ -734,7 +742,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
       else if (e.type === "message_delta") {
         Object.assign(usage, { output_tokens: e.usage?.output_tokens ?? usage.output_tokens });
         cut = e.delta?.stop_reason === "max_tokens";
-        if (e.delta?.stop_reason === "refusal") return { text: "", usage, failed: true };
+        if (e.delta?.stop_reason === "refusal") return { text: "", usage, failed: true, why: "refusal" };
       } else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
         text += e.delta.text ?? "";
         grew ||= !!e.delta.text?.includes("\n");
@@ -742,7 +750,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
     }
     if (grew) heard?.(text);
   }
-  return { text, usage, cut, failed: !text.trim() };
+  return { text, usage, cut, failed: !text.trim(), why: text.trim() ? undefined : "not a word" };
 }
 
 /** What the writer is asked. `wrong`: what was the matter with the last try. */
@@ -871,6 +879,7 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
           if (go) by = QUICK;
           let wrote = await write();
           usage.push(wrote.usage);
+          if (wrote.why && by === WRITER) late.push(Promise.resolve(hub.toolOops?.("ai-scene", { k: "error", m: `the playwright (${WRITER}) ${wrote.failed ? "didn't write" : "didn't finish"}: ${wrote.why}`, w: "g/drama-queens/writer", b: "server" })).catch(() => {}));
           if (wrote.failed && by === WRITER) {
             // busy, or it won't: the quick one sits down in its place (whatever the table has seen of it goes)
             if (wrote.told) tell({ again: true });

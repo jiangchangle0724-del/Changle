@@ -298,7 +298,8 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
 
 {
   // the playwright can't be had, or won't: the quick one sits down in its place, and nobody sees a thing
-  for (const [k, answer] of [no, () => stream("", 37, "refusal"), () => stream("I can't.", 37, "refusal")].entries()) {
+  const wrongly = () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "output_config: not here" } }, { status: 400 });
+  for (const [k, answer] of [no, wrongly, () => stream("", 37, "refusal"), () => stream("I can't.", 37, "refusal")].entries()) {
     const from = requests.length;
     respond = (r) => (r.model === WRITER ? answer() : stream(good));
     const { lines } = await ask(table, `stand-in-phone-${k}`);
@@ -307,7 +308,7 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   }
   // it stops in the middle of the story: the table starts afresh with the quick one's
   respond = (r) => (r.model === WRITER ? stream(good.slice(0, good.indexOf("STEP 1")), 37, "refusal") : stream(good));
-  const twice = (await ask(table, "stand-in-phone-3")).lines;
+  const twice = (await ask(table, "stand-in-phone-4")).lines;
   assert.equal(twice.filter((l) => l.again).length, 1);
   assert.equal(twice.filter((l) => l.title).length, 2);
   assert.ok(twice.at(-1)!.scene && twice.at(-1)!.by === QUICK);
@@ -330,6 +331,10 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   assert.equal((await ask(table, "a-silent-phone")).lines.at(-1)!.by, QUICK);
   clearInterval(awake);
   Object.assign(PACE, was);
+  // nobody at the table can tell who wrote it: the back office's list of troubles can, and why (none of it anybody's words)
+  const told = db.prepare("SELECT m, w FROM oops ORDER BY m").all() as { m: string; w: string }[];
+  assert.deepEqual(told.map((t) => t.m.replace(`the playwright (${WRITER}) `, "")), ["didn't finish: out of time", "didn't write: 400 invalid_request_error output_config: not here", "didn't write: 529", "didn't write: out of time", "didn't write: refusal"]);
+  assert.ok(told.every((t) => /^\{"g\/drama-queens\/writer":\d+\}$/.test(t.w)), told[0]?.w);
   console.log("ok   Busy, unwilling or late: the quick one stands in, or fills in the end.");
 }
 
