@@ -477,7 +477,7 @@ const S = {
   callFriends: ["叫朋友来坐", "Bring your friends"],
   callHint: ["让他们扫桌上的码，或者把链接发到群里", "Let them scan this, or send the link"],
   // the ticket in 约时间 this meal is for (ticket.ts)
-  forTicket: ["给「{title}」选餐厅。", "Where to eat: “{title}”."],
+  forTicket: ["给「{title}」选餐厅。", "Where to eat for “{title}”?"],
   forTicket2: ["开了桌，大家在票上点一下就能来选。", "Once there's a table, everyone joins it from the ticket."],
   ticketHint: ["「{title}」的票上能点进来了，也可以扫桌上的码", "They can come in from the “{title}” ticket, or scan this"],
   onTicket: ["「{title}」的票上已经写好了", "It's on the “{title}” ticket"],

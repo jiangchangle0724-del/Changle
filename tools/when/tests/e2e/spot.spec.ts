@@ -190,6 +190,19 @@ test("chosen in 随便: the ticket is the way to the table, and then says what i
   await expect(spot(guest)).toHaveCount(0);
 });
 
+test("someone reading further down is told when there's a table to vote at", async ({ browser, request }) => {
+  const p = await set(request, "聚餐");
+  const guest = await open(browser, p, "小美");
+  await table(guest, () => ({ exists: true, born: 5000, phase: "lobby" }));
+  await guest.evaluate(() => scrollTo(0, 600));
+  await expect.poll(() => guest.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await act(request, p, { do: "edit", spot: { table: "1234", born: 5000 } });
+  await expect(guest.locator(".toast")).toContainText("去哪吃？来投一票");
+  await guest.route("**/eat/r/1234*", (route) => route.fulfill({ contentType: "text/html", body: "<h1>随便</h1>" }));
+  await guest.locator(".toast").getByRole("button", { name: "去投票" }).click();
+  await expect(guest).toHaveURL(new RegExp(`/eat/r/1234\\?from=when&ticket=${p.code}$`));
+});
+
 test("where it was written by hand, a calendar file's address can't say otherwise", async ({ request }) => {
   const p = await set(request, "聚会");
   await act(request, p, { do: "edit", spot: { name: "科学馆" } });

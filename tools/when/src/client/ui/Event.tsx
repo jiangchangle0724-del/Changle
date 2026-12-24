@@ -295,7 +295,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     asked.current = asking;
   }, [state === undefined, asking]);
   // or has opened a table in 随便 to choose where to eat
-  const voting = eating?.at === "choosing" ? (state?.spot as { table: string }).table : "";
+  const voting = state?.spot && !isNamed(state.spot) ? state.spot.table : "";
   const voted = useRef<string | null>(null);
   useEffect(() => {
     if (!state) return;
