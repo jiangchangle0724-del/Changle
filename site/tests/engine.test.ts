@@ -7571,7 +7571,7 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   t.g("p0", "writing", { on: false });
   ok(v().own!.writing === null && v().own!.ideas.length === 2, "called off: the ideas are still there");
   t.g("p0", "writing", { on: true });
-  t.advance(80_000);
+  t.advance(100_000);
   ok(v().own!.writing === null, "a phone that went away doesn't leave the table waiting");
 
   t.g("p1", "write", { ai: true, scene: scene() });

@@ -2,6 +2,9 @@
  * 现编一出 (戏精大赏, Dec 21): the table throws in a few ideas, and an AI writes the scene they play
  * next: the story, everyone's secret, and every line.
  *
+ * The playwright is Sonnet (Steve, Dec 24: funnier is worth a few cents a scene). Haiku does the errands, and writes
+ * the scene itself when the playwright can't be had, or is no good at it: the table never waits for nothing.
+ *
  * It writes in one language, the table's. What it leaves out (the last of five to speak, now and then) it is
  * asked for again, those lines alone. If somebody at the table reads the other language, the scene is put into
  * that too: the story and the roles while the lines are still being written, then the lines.
@@ -10,7 +13,8 @@
  * lines of JSON as the writing goes along, so the table watches it take shape:
  *   {"title": {zh, en}}, {"role": {name, dress}} for each role, {"lines": k} as the lines come (of 4 for
  *   each role), {"mended": n} when lines left out were asked for, {"again": true, "fault": ..., "why": ...} if a
- *   first try was no good and it starts over, then {"scene": {...}, "left": n | null} or {"off": "limit" | "cap" | ...}.
+ *   first try was no good and it starts over, then {"scene": {...}, "left": n | null, "by": the model that wrote it,
+ *   "ms": how long it took} or {"off": "limit" | "cap" | ...}.
  *
  * The Worker makes the call, not the hub: a scene takes several seconds, and the hub answers for
  * everyone. The hub says whether it may start (`aiSceneOpen`) and settles up after (`aiSceneClose`). The
@@ -35,12 +39,22 @@ export type SceneAsk = { ideas: string[]; cast: number; level: "all" | "spicy"; 
 
 /** The hub's side of it. */
 export type SceneHub = {
-  aiSceneOpen(g: { token: string; device: string }): Promise<{ off: Off } | { uid: string; master: boolean }>;
+  aiSceneOpen(g: { token: string; device: string; hold?: number; ms?: number }): Promise<{ off: Off } | { uid: string; master: boolean }>;
   aiSceneClose(g: { uid: string; master: boolean; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }>;
 };
 
-/** Longer than it has ever needed; past it, the table plays a scene from the book instead. */
-const LIMIT_MS = 55_000;
+/** Who writes the scene, and who does the errands: what was left out, the other language, a scene in a hurry. */
+const WRITER = "claude-sonnet-5-6";
+const QUICK = "claude-haiku-5-5";
+type By = typeof WRITER | typeof QUICK;
+/**
+ * `writer`: the playwright puts the pen down after this long, and what's there is played, with the last lines filled in
+ * (or written anew by the quick one). `limit`: longer than all of it has ever needed; past it, the table plays a scene
+ * from the book instead. (An object for the tests, which can't wait.)
+ */
+export const PACE = { writer: 48_000, limit: 80_000 };
+/** What one may come to, held back of the month until it's settled: millionths of a dollar. */
+const HOLD = 60_000;
 
 /** What was asked for, if it makes sense. */
 export function sceneAsk(b: unknown): SceneAsk | null {
@@ -657,30 +671,51 @@ const NOT_AGAIN: Record<Fault, (g: Lang) => string> = {
 type Turn = { role: "user" | "assistant"; content: string };
 type Went = { text: string; usage: Answer["usage"]; failed?: boolean; cut?: boolean };
 
+/** Sonnet always thinks first, a little (it can't be told not to): that counts as writing, so there's room for it. */
+const THINKS = 4000;
+
 /** One go with the model: what it wrote, as far as it got, and what that cost. `heard`: all of it so far, whenever there's another line. */
-async function model(env: SceneEnv, system: string, messages: Turn[], max: number, signal: AbortSignal, heard?: (soFar: string) => void): Promise<Went> {
-  const usage: NonNullable<Answer["usage"]> = {};
+async function model(env: SceneEnv, system: string, messages: Turn[], max: number, signal: AbortSignal, heard?: (soFar: string) => void, by: By = QUICK): Promise<Went> {
+  const usage: NonNullable<Answer["usage"]> = { model: by };
+  const slow = by === WRITER;
+  const own = slow ? AbortSignal.timeout(PACE.writer) : null;
+  let text = "";
+  // time's up for this one: the whole lines there are (what they cost is only told at the end, so it's reckoned)
+  const late = (): Went => {
+    text = text.slice(0, text.lastIndexOf("\n") + 1);
+    return { text, usage: { ...usage, output_tokens: Math.ceil(text.length * 1.5) + 500 }, cut: true, failed: !text };
+  };
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": env.ANTHROPIC_API_KEY?.trim() ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    signal,
+    signal: own ? AbortSignal.any([signal, own]) : signal,
     body: JSON.stringify({
-      model: "claude-haiku-5-5",
-      max_tokens: max,
+      model: by,
+      max_tokens: max + (slow ? THINKS : 0),
       stream: true,
       // (its notes come first in the script, where the table can see that it has begun)
-      thinking: { type: "disabled" },
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+      ...(slow ? { output_config: { effort: "low" } } : { thinking: { type: "disabled" } }),
+      // (the playwright's brief is most of what a scene costs to ask for: kept an hour, a night of them pays for it once)
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ...(slow ? { ttl: "1h" } : {}) } }],
       messages,
     }),
+  }).catch((e: unknown) => {
+    if (signal.aborted) throw e;
+    return null;
   });
-  if (!res.ok || !res.body) return { text: "", usage, failed: true };
+  if (!res?.ok || !res.body) return { text: "", usage, failed: true };
   const lines = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let rest = "";
-  let text = "";
   let cut = false;
   for (;;) {
-    const { done, value } = await lines.read();
+    let next: Awaited<ReturnType<typeof lines.read>>;
+    try {
+      next = await lines.read();
+    } catch (e) {
+      if (signal.aborted) throw e;
+      return late();
+    }
+    const { done, value } = next;
     if (done) break;
     rest += value;
     const parts = rest.split("\n");
@@ -699,6 +734,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
       else if (e.type === "message_delta") {
         Object.assign(usage, { output_tokens: e.usage?.output_tokens ?? usage.output_tokens });
         cut = e.delta?.stop_reason === "max_tokens";
+        if (e.delta?.stop_reason === "refusal") return { text: "", usage, failed: true };
       } else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") {
         text += e.delta.text ?? "";
         grew ||= !!e.delta.text?.includes("\n");
@@ -706,7 +742,7 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
     }
     if (grew) heard?.(text);
   }
-  return { text, usage, cut };
+  return { text, usage, cut, failed: !text.trim() };
 }
 
 /** What the writer is asked. `wrong`: what was the matter with the last try. */
@@ -800,7 +836,8 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
       const fake = env.DEV_FAKE_SCENE === "1";
       if (offLimits(ask.ideas.join("\n"), ask.family)) return tell({ off: "words" });
       if (fake) return tell({ scene: await pretend(ask, tell), left: 2 });
-      const open = await hub.aiSceneOpen(who);
+      const began = Date.now();
+      const open = await hub.aiSceneOpen({ ...who, hold: HOLD, ms: PACE.limit + 10_000 });
       if ("off" in open) return tell({ off: open.off });
       const usage: Answer["usage"][] = [];
       // (what's still being written when nobody needs it any more is paid for all the same)
@@ -811,18 +848,36 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
       let off: Off = "error";
       // (what was wrong with a try, for whoever looks after this: the phones only show that there was another)
       let wrong: { fault: Fault; why: string } | null = null;
-      const stop = AbortSignal.timeout(LIMIT_MS);
+      const stop = AbortSignal.timeout(PACE.limit);
+      let by: By = WRITER;
       try {
         // one more go if it came back with too much missing, or something in it that can't be said
         for (let go = 0; go < 2 && !scene; go++) {
           if (go) tell({ again: true, ...wrong });
           let story: Promise<Story | null> = Promise.resolve(null);
           const asked = asking(ask, wrong?.fault ?? null);
-          const wrote = await model(env, briefFor(ask), [{ role: "user", content: asked }], 2500 + ask.cast * 1500, stop, reader(tell, ask, ask.both ? (s) => {
-            story = storyTold(env, ask, s, stop);
-            late.push(story.then((x) => x && usage.push(x.told.usage)));
-          } : undefined));
+          const write = () => {
+            let told = false;
+            const say: Tell = (line) => {
+              told = true;
+              tell(line);
+            };
+            return model(env, briefFor(ask), [{ role: "user", content: asked }], 2500 + ask.cast * 1500, stop, reader(say, ask, ask.both ? (s) => {
+              story = storyTold(env, ask, s, stop);
+              late.push(story.then((x) => x && usage.push(x.told.usage)));
+            } : undefined), by).then((x) => ({ ...x, told }));
+          };
+          // (another go is the quick one's: there's no time for the playwright again)
+          if (go) by = QUICK;
+          let wrote = await write();
           usage.push(wrote.usage);
+          if (wrote.failed && by === WRITER) {
+            // busy, or it won't: the quick one sits down in its place (whatever the table has seen of it goes)
+            if (wrote.told) tell({ again: true });
+            by = QUICK;
+            wrote = await write();
+            usage.push(wrote.usage);
+          }
           if (wrote.failed) break;
           let script = readScript(wrote.text);
           let c = checkedScene(script, ask);
@@ -865,7 +920,7 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
       await Promise.all(late);
       const done = await hub.aiSceneClose({ uid: open.uid, master: open.master, usage, ok: !!scene });
       if (!scene) return tell({ off, ...wrong });
-      tell("off" in done ? { off: done.off } : { scene, left: done.left });
+      tell("off" in done ? { off: done.off } : { scene, left: done.left, by, ms: Date.now() - began });
     } catch {
       tell({ off: "error" });
     } finally {
