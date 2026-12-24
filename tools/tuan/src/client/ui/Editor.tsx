@@ -14,6 +14,7 @@ import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
 import { cents, centsText } from "../cents";
+import { listWaits } from "../list";
 import { replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { BASE } from "../../base";
@@ -1859,10 +1860,16 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       },
       () => setToast(t("netDown")),
     );
+  // a list that's in a group chat already comes over whole: the quickest way to a first shelf, and to a group buy with its times and places
+  const pasteWay = draft && draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste }} />;
+  // (one pasted on the 开店 page before there was a shop is put in as soon as there's somewhere to put it: list.ts)
+  const empty = draft !== null && draft.items.length === 0;
+  useEffect(() => {
+    if (empty && listWaits()) openPaste();
+  }, [empty]);
   const goods = draft && (
     <>
-      {/* a list that's in a group chat already comes over whole: the quickest way to a first shelf */}
-      {draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: "pasteOpenLine", icon: <IconCopy />, onClick: openPaste }} />}
+      {!guided && pasteWay}
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
@@ -2123,6 +2130,11 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </p>
           )}
 
+          {pasteWay && (
+            <section class="panel">
+              {pasteWay}
+            </section>
+          )}
           <section class="panel">
             <div class="stack">
               {/* (the bar above says where: the name needs no heading of its own) */}
@@ -2303,10 +2315,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           {sheet?.kind === "paste" && pasting && shop && (
             <pasting.PasteSheet
               slug={shop.slug}
+              shop={shop.name}
               kind={shop.kind ?? mine?.kind ?? "other"}
               had={draft.items}
+              wants={{ title: !store && !draft.title.trim(), closes: !store && status !== "open", points: draft.points.map((one) => one.name).filter(Boolean), rules: draft.rules.map((one) => one.label) }}
               room={ITEMS_MAX - draft.items.length}
-              onAdd={(items, prices, said) => {
+              onAdd={(items, prices, terms, said) => {
                 const now = [...draft.items];
                 // (a good that's there keeps everything but its price: a sale or a price before it that no longer holds goes, as in 一起改)
                 for (const { at, price, compareAt } of prices) {
@@ -2318,7 +2332,16 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   const by = now.map((one) => one.name).lastIndexOf(item.name);
                   now.splice(by < 0 ? now.length : by + 1, 0, item);
                 }
-                setDraft({ ...draft, items: now });
+                // (a place with no name yet, as the page starts with, makes room for one that has)
+                const points = [...draft.points.filter((one) => one.id || one.name.trim() || one.address.trim()), ...terms.points];
+                setDraft({
+                  ...draft,
+                  items: now,
+                  title: terms.title ?? draft.title,
+                  closes: terms.closesAt === null ? draft.closes : toField(terms.closesAt),
+                  points: terms.points.length ? points.slice(0, PLACES_MAX) : draft.points,
+                  rules: terms.rules.length ? [...draft.rules, ...terms.rules.map((rule) => ({ kind: "area" as const, hours: "", ...rule }))].slice(0, PLACES_MAX) : draft.rules,
+                });
                 setSheet(null);
                 setSaid(null);
                 setToast(said);

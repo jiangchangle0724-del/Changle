@@ -9,8 +9,9 @@ import { can } from "../../engine/helpers";
 import type { ShopKind } from "../../engine/types";
 import { ApiFail, photoUrl, savedDraft, startStore } from "../api";
 import { t, type Key } from "../i18n";
+import { listWaits } from "../list";
 import { go } from "../nav";
-import { awayWords, IconCalendar, IconCheck, IconNext, IconPlus, money } from "./common";
+import { awayWords, IconCalendar, IconCheck, IconCopy, IconNext, IconPlus, money } from "./common";
 import { IconMade } from "./CustomCard";
 import { IconBox, IconEdit, IconHourglass, IconPodium } from "./icons-my";
 import { offerState, stateLine, stateWord } from "./My";
@@ -94,7 +95,14 @@ export function SellWays({ shop, first = false }: { shop: MyShop; first?: boolea
     custom: page && <WayTile key="custom" way="custom" href={`${at}/custom`} {...(shop.custom?.on ? ({ on: true, name: "wayCustomOn", line: on } as const) : ({ name: "wayCustom", line: t("wayCustomLine") } as const))} />,
     book: page && <WayTile key="book" way="book" href={`${at}/booking`} {...(shop.booking?.on ? ({ on: true, name: "wayBookOn", line: on } as const) : ({ name: "wayBook", line: t("wayBookLine") } as const))} />,
   };
-  if (first) return <div class="wb-ways">{LIKELY[shop.kind].map((way) => tiles[way])}</div>;
+  if (first)
+    return (
+      <>
+        {/* (the list pasted on the 开店 page, before there was a shop: whichever is picked opens with it) */}
+        {listWaits() && <p class="ways-list"><IconCopy size={16} />{t("pasteWays")}</p>}
+        <div class="wb-ways">{LIKELY[shop.kind].map((way) => tiles[way])}</div>
+      </>
+    );
   const taken = (way: Way) => (way === "custom" ? shop.custom?.on : way === "book" ? shop.booking?.on : true);
   const more = page ? LIKELY[shop.kind].filter((way) => !taken(way)) : [];
   return (

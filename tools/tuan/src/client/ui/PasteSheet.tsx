@@ -6,13 +6,16 @@
 import { useRef, useState } from "preact/hooks";
 import { asItem, readList, type Pasted, type PastedGood } from "../../engine/paste";
 import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
+import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
+import { areas } from "../../engine/areas";
 import { fullName, UNITS, type ShopKind, type Unit } from "../../engine/types";
 import { photoUrl } from "../api";
+import { dropList, keptList, sawList } from "../list";
 import { cents, centsText } from "../cents";
-import { t, unitName, type Key } from "../i18n";
+import { getLang, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import "../i18n-paste";
-import { IconClose, IconCopy, IconPhoto, money, Sheet } from "./common";
+import { IconCheck, IconClose, IconCopy, IconPhoto, money, Sheet } from "./common";
 import { multiText } from "./Deals";
 import { photoProblem } from "./Editor";
 import { tick as felt } from "./haptic";
@@ -25,6 +28,21 @@ interface Had {
   price: number;
 }
 export type PastedItem = ReturnType<typeof asItem>;
+/** What else goes in with the goods: as the page it goes into keeps them. */
+export interface PastedTerms {
+  title: string | null;
+  closesAt: number | null;
+  /** `door`: where exactly, kept for the ones whose order is confirmed (T111) */
+  points: (TermsPoint & { door?: string })[];
+  rules: { label: string; min: number; fee: number; freeFrom: number | null }[];
+}
+/** What the page can still take: a title or a closing time where a group buy is being written, places where it has none by that name. */
+export interface Wants {
+  title: boolean;
+  closes: boolean;
+  points: readonly string[];
+  rules: readonly string[];
+}
 
 interface Option {
   read: PastedGood;
@@ -76,23 +94,89 @@ async function glance(file: File): Promise<string | null> {
   }
 }
 
-/** What was being looked over, for a sheet closed by a slip: there again when it's opened again, until it's added. */
-let kept: { slug: string; text: string; rows: Row[]; left: string[]; looking: boolean } | null = null;
+/** One more thing the list says, to tick: what it is in words, and what it fills in. */
+interface Also {
+  on: boolean;
+  what: string;
+  more: string;
+  fills: Partial<PastedTerms>;
+}
+/** An area's fee as a rule says it: free from so much, and no fee said, is brought from that much on. */
+function ruleOf({ areas: where, fee, min, freeFrom }: TermsDelivery): PastedTerms["rules"][number] {
+  const names = where.map((id) => (id === "vancouver" ? t("psCity") : areas.find((area) => area.id === id)![getLang()]));
+  return { label: names.join(getLang() === "zh" ? "、" : ", ").slice(0, 60) || t("psMetro"), fee, min: fee ? min : Math.max(min, freeFrom ?? 0), freeFrom: fee ? freeFrom : null };
+}
+/** A shop that's likely someone's home. */
+const AT_HOME: readonly ShopKind[] = ["kitchen", "bakery"];
+function alsoOf(title: string, terms: Terms, wants: Wants, kind: ShopKind): Also[] {
+  const list: Also[] = [];
+  if (title && wants.title) list.push({ on: true, what: t("psAlsoTitle", { name: title }), more: "", fills: { title } });
+  if (terms.closesAt !== null && wants.closes) list.push({ on: true, what: t("psAlsoCloses", { when: whenText(terms.closesAt) }), more: "", fills: { closesAt: terms.closesAt } });
+  // (one that has its places already is offered them, and nothing's put in unasked)
+  for (const point of terms.points) {
+    if (wants.points.includes(point.name)) continue;
+    // (a home's street and number isn't put on a public page: it goes where only confirmed customers read it)
+    const home = point.address !== "" && AT_HOME.includes(kind);
+    list.push({ on: !wants.points.length, what: t("psAlsoPoint", { name: point.name }), more: [point.address, point.hours, home ? t("psAlsoDoor") : ""].filter(Boolean).join(" · "), fills: { points: [home ? { ...point, address: "", door: point.address } : point] } });
+  }
+  for (const one of terms.delivery) {
+    const rule = ruleOf(one);
+    if (wants.rules.includes(rule.label)) continue;
+    list.push({ on: !wants.rules.length, what: t("psAlsoBring", { where: rule.label }), more: [rule.min ? t("editRowMin", { m: money(rule.min) }) : "", rule.fee ? t("editRowFee", { m: money(rule.fee) }) : t("editRowNoFee"), rule.freeFrom ? t("editRowFree", { m: money(rule.freeFrom) }) : ""].filter(Boolean).join(" · "), fills: { rules: [rule] } });
+  }
+  return list;
+}
 
-export function PasteSheet({ slug, kind, had, room, onAdd, onClose }: {
+interface Into {
+  shop: string;
+  kind: ShopKind;
+  had: readonly Had[];
+  wants: Wants;
+}
+/** A list as it's looked over: its goods in rows, what else it says, and the lines that are neither. */
+function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into): { rows: Row[]; also: Also[]; left: string[] } {
+  const at = Date.now();
+  const title = list.title.startsWith(shop) ? list.title.slice(shop.length).trim() : list.title;
+  return {
+    rows: rowsOf(list, had),
+    also: alsoOf(title || list.title, termsOf(text, at), wants, kind),
+    // (a line that became one of those isn't left out)
+    left: list.left.filter((line) => {
+      const { closesAt, points, delivery } = termsOf(line, at);
+      return !((closesAt !== null && wants.closes) || points.length || delivery.length);
+    }),
+  };
+}
+/** The list kept from before the shop was open, looked over at once; or nothing yet. */
+function first({ slug, ...into }: Into & { slug: string }): typeof kept {
+  const text = keptList();
+  const list = text ? readList(text) : null;
+  sawList();
+  return list?.goods.length ? { slug, text, ...lookedOver(list, text, into), looking: true } : null;
+}
+
+/** What was being looked over, for a sheet closed by a slip: there again when it's opened again, until it's added. */
+let kept: { slug: string; text: string; rows: Row[]; also: Also[]; left: string[]; looking: boolean } | null = null;
+
+export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose }: {
   slug: string;
+  /** its name, which a group buy's title needn't say again */
+  shop: string;
   kind: ShopKind;
   /** the goods there already */
   had: readonly Had[];
+  wants: Wants;
   /** how many more fit */
   room: number;
-  /** the new ones, and those whose price changes by their place in the list; `said`: what was done, in words */
-  onAdd: (items: PastedItem[], prices: { at: number; price: number; compareAt: number | null }[], said: string) => void;
+  /** the new ones, those whose price changes by their place in the list, and the rest that was ticked; `said`: what was done, in words */
+  onAdd: (items: PastedItem[], prices: { at: number; price: number; compareAt: number | null }[], terms: PastedTerms, said: string) => void;
   onClose: () => void;
 }) {
-  const was = kept?.slug === slug ? kept : null;
+  // (the one pasted before there was a shop, on the 开店 page, is what it opens with: list.ts)
+  const was = kept?.slug === slug ? kept : first({ slug, shop, kind, had, wants });
   const [text, setText] = useState(was?.text ?? "");
   const [rows, setRowsNow] = useState<Row[]>(was?.rows ?? []);
+  const [also, setAlso] = useState<Also[]>(was?.also ?? []);
   const [left, setLeft] = useState<string[]>(was?.left ?? []);
   const [looking, setLooking] = useState(was?.looking ?? false);
   /** the row whose photo was tapped, to change places with another */
@@ -109,7 +193,7 @@ export function PasteSheet({ slug, kind, had, room, onAdd, onClose }: {
   const found = read ? new Set(read.goods.map((good) => good.name)).size : 0;
 
   const keep = (more: Partial<NonNullable<typeof kept>>) => {
-    kept = { slug, text, rows: now.current, left, looking, ...more };
+    kept = { slug, text, rows: now.current, also, left, looking, ...more };
   };
   const setRows = (next: Row[]) => {
     now.current = next;
@@ -123,13 +207,14 @@ export function PasteSheet({ slug, kind, had, room, onAdd, onClose }: {
   function look(from: string) {
     const list = readList(from);
     if (!list.goods.length) return;
-    const next = rowsOf(list, had);
-    setRows(next);
-    setLeft(list.left);
+    const next = lookedOver(list, from, { shop, kind, had, wants });
+    setRows(next.rows);
+    setAlso(next.also);
+    setLeft(next.left);
     setLooking(true);
     setWrong(null);
     setSaid(null);
-    keep({ text: from, rows: next, left: list.left, looking: true });
+    keep({ text: from, ...next, looking: true });
     felt();
   }
   function write(next: string) {
@@ -212,10 +297,13 @@ export function PasteSheet({ slug, kind, had, room, onAdd, onClose }: {
       }
     }
     kept = null;
+    dropList();
     // (counted as the rows are: a good with three sizes is one)
     const n = going.filter((row) => row.options.some((one) => one.had === null)).length;
     const m = going.length - n;
-    onAdd(items, prices, n && m ? t("psBoth", { n, m }) : n ? t("psAdded", { n }) : t("psRepriced", { n: m }));
+    const fills = also.filter((one) => one.on).map((one) => one.fills);
+    const terms: PastedTerms = { title: fills.find((one) => one.title)?.title ?? null, closesAt: fills.find((one) => one.closesAt)?.closesAt ?? null, points: fills.flatMap((one) => one.points ?? []), rules: fills.flatMap((one) => one.rules ?? []) };
+    onAdd(items, prices, terms, n && !m && fills.length ? t("psAddedAll", { n }) : n && m ? t("psBoth", { n, m }) : n ? t("psAdded", { n }) : t("psRepriced", { n: m }));
   }
 
   if (!looking) {
@@ -345,6 +433,32 @@ export function PasteSheet({ slug, kind, had, room, onAdd, onClose }: {
           />
         ))}
       </ul>
+      {also.length > 0 && (
+        <section class="paste-also" aria-labelledby="paste-also">
+          <h3 id="paste-also">{t("psAlso")}</h3>
+          {also.map((one, at) => (
+            <label key={at} class="choice choice-tick">
+              <input
+                type="checkbox"
+                name={`paste-also-${at}`}
+                checked={one.on}
+                onChange={(event) => {
+                  const next = also.map((other, n) => (n === at ? { ...other, on: event.currentTarget.checked } : other));
+                  setAlso(next);
+                  keep({ also: next });
+                }}
+              />
+              <span class="tick" aria-hidden="true">
+                <IconCheck size={14} />
+              </span>
+              <span class="choice-what">
+                {one.what}
+                {one.more && <span class="hint">{one.more}</span>}
+              </span>
+            </label>
+          ))}
+        </section>
+      )}
       {left.length > 0 && (
         <details class="paste-left">
           <summary>{t("psRest", { n: left.length })}</summary>

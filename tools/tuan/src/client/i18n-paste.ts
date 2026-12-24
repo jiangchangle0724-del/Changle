@@ -43,6 +43,15 @@ export const PASTE_STRINGS = {
   psEach: { zh: "每人限 {n}", en: "{n} each at most" },
   psHave: { zh: "店里已经有了", en: "Already in your shop" },
   psHaveNew: { zh: "店里已经有了，价钱从 {was} 改成 {now}", en: "Already in your shop: {was} becomes {now}" },
+  // …and what else the list says, filled in with the goods
+  psAlso: { zh: "这些也认出来了，一起填好", en: "Found these too, to fill in with the goods" },
+  psAlsoTitle: { zh: "团名：{name}", en: "Title: {name}" },
+  psAlsoCloses: { zh: "{when} 截单", en: "Closes {when}" },
+  psAlsoPoint: { zh: "自提：{name}", en: "Pickup: {name}" },
+  psAlsoDoor: { zh: "门牌只告诉确认过的客人", en: "The street address is only told once you confirm an order" },
+  psAlsoBring: { zh: "送货：{where}", en: "Delivery: {where}" },
+  psCity: { zh: "温哥华", en: "Vancouver" },
+  psMetro: { zh: "大温地区", en: "Metro Vancouver" },
   psRest: { zh: "没放进来的 {n} 行", en: "{n} line(s) not used" },
   psRestLine: { zh: "取货、送货、付款和截单时间，在开店和开团的页面里另外设。", en: "Pickup, delivery, payment and closing times are set on their own pages." },
   psNoName: { zh: "有一样没写名字", en: "One of them has no name" },
@@ -51,6 +60,7 @@ export const PASTE_STRINGS = {
   psAdd: { zh: "加上这 {n} 样", en: "Add {n} good(s)" },
   psNothing: { zh: "没有要加的", en: "Nothing to add" },
   psAdded: { zh: "加好了 {n} 样，再看一眼就能保存", en: "{n} good(s) added. Look them over, then save." },
+  psAddedAll: { zh: "加好了 {n} 样，时间地点也填了，再看一眼就能保存", en: "{n} good(s) added, and the rest filled in. Look it over, then save." },
   psRepriced: { zh: "改好了 {n} 样的价钱，记得保存", en: "{n} price(s) changed. Remember to save." },
   psBoth: { zh: "加了 {n} 样，改了 {m} 样的价钱，记得保存", en: "{n} added and {m} repriced. Remember to save." },
 } as const;

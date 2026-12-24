@@ -713,6 +713,17 @@ export function readList(text: string): Pasted {
   return !read.goods.length || (bare.goods.length >= read.goods.length + 2 && bare.goods.length * 2 >= full) ? bare : read;
 }
 
+/** What a list calls the shop it's from ("【阿婆私房菜】本周六自提"), or itself; "" for neither. */
+export function listName(text: string): string {
+  for (const raw of text.slice(0, PASTE_MAX).split(/\r?\n/).slice(0, 4)) {
+    const line = plain(raw);
+    const m = /【([^】]{2,16})】|「([^」]{2,16})」/.exec(line);
+    const said = m && trimmed(unTagged(`【${m[1] ?? m[2]}】`));
+    if (said && !NOT_GOODS.test(said) && !pricesIn(line, false).length) return shown(said);
+  }
+  return cut(readList(text).title, 20);
+}
+
 /** A good read from a list, as one the shop's page is saved with: what the list doesn't say is as this kind of shop usually sells. */
 export function asItem(good: PastedGood, kind: ShopKind) {
   const unit: Unit = good.unit ?? (kind === "kitchen" || kind === "leader" ? "portion" : "each");

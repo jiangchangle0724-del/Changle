@@ -140,7 +140,7 @@ const client = (path) => read(`../src/client/${path}`);
 const uiFiles = readdirSync(here("../src/client/ui/"));
 /** The files of a buyer's pages: what src/client/main.tsx brings in. The build checks the same from the other side (scripts/build.mjs). */
 /** The 开店 page: a script of its own, with its own words (and the buyer's it shares, which every page has). */
-const sellFiles = ["ui/Sell.tsx"];
+const sellFiles = ["ui/Sell.tsx", "ui/TryList.tsx"];
 /** The halls' page (T94): the same way. */
 const hallFiles = ["ui/Hall.tsx"];
 /** 在线预约 (T80): booking, and a booking's own page, a script of their own; the shop's side of it comes with the merchant's pages and these words. */
