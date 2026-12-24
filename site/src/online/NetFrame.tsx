@@ -22,6 +22,7 @@ import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
 import { TvSheet } from "./TvSheet";
 import { SoundNudge } from "../components/SoundNudge";
 import { LateSheet } from "../components/ScreenGuard";
+import { pageAgain } from "../ui/footEdge";
 import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
@@ -97,6 +98,8 @@ export function NetFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useActionsInView(screenRef, bodyRef, following, lang);
+  // (the lobby and a game are different darks: the strip behind Safari's bar goes along)
+  useEffect(pageAgain, []);
   const more = useMoreBelow(bodyRef, following && dock);
   // (whoever has the table is the one who puts it on a TV: once the line is quiet, so is the picture of one)
   useEffect(() => {
