@@ -33,3 +33,32 @@ test("城市照片：点棋盘上的城市，照片在海报上淡入，可以�
   await expect(frame).toHaveClass(/photo-on/);
   expect(p.errors).toEqual([]);
 });
+
+// The big happy portrait is a picture of its own, asked for the first time somebody that big is happy. On a
+// slow network the small one from the strip stands in its ring till it's here; the ring is never empty.
+test("头像：清楚的大张笑脸还在下载时，圈里先放小张的，不会空着", async ({ browser, contextOptions }) => {
+  const p = await newPhone(browser, "看", contextOptions);
+  let send = () => {};
+  const held = new Promise<void>((done) => (send = done));
+  await p.page.route("**/portrait-*-hero.webp*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await p.page.goto("/trip/demo");
+  await p.page.getByRole("button", { name: "怎么玩" }).click();
+  const faces = p.page.locator(".how-cards .face.portrait");
+  await expect(faces).toHaveCount(3);
+  // (A picture the page has got is listed among its resources; one still on its way isn't.)
+  const empty = () =>
+    faces.evaluateAll((all) => {
+      const here = new Set(performance.getEntriesByType("resource").map((r) => r.name));
+      const pic = (el: Element) => new URL(/url\("?([^")]+)"?\)/.exec((el as HTMLElement).style.getPropertyValue("--pic"))![1], location.href).href;
+      return all.map(pic).filter((url) => !here.has(url));
+    });
+  await expect.poll(empty).toEqual([]);
+  await expect(p.page.locator(".how-cards .face.hero")).toHaveCount(0);
+  send();
+  await expect(p.page.locator(".how-cards .face.hero")).toHaveCount(2);
+  expect(await empty()).toEqual([]);
+  expect(p.errors).toEqual([]);
+});
