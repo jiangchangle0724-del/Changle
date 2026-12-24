@@ -119,6 +119,7 @@ jobs:
       - run: npx tsx tests/split-phone.test.ts
       - run: npx tsx tests/split-sentence.test.ts
       - run: npx tsx tests/split-gesture.test.ts
+      - run: npx tsx tests/split-held.test.ts
       - run: npx tsx tests/split-swipe.test.ts
       - run: npx tsx tests/split-zoom.test.ts
       - run: npx tsx tests/split-keys.test.ts
@@ -146,6 +147,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-words.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-gloss.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

@@ -229,7 +229,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
         await seenAgain(env.DB, src.id, args.runId, win.fromMs);
       } else {
         if (!res.ok) throw new Error(`HTTP ${res.status}${await refusal(res, env)}`);
-        raw = await readCapped(res, MAX_BYTES);
+        raw = await readCapped(res, MAX_BYTES, src.enough && ((newest) => src.enough!(newest, win)));
       }
       if (single) {
         etag = res.headers.get("etag");

@@ -14,7 +14,7 @@ Object.assign(globalThis, {
     return Promise.race([answer(), new Promise<Response>((_, no) => o?.signal?.addEventListener("abort", () => no(new Error("aborted"))))]);
   },
 });
-const { atTheDoor, shutLast, signedIn } = await import("../src/lib/door");
+const { atTheDoor, shutLast, signedIn, signInAt, signInFirst } = await import("../src/lib/door");
 let n = 0;
 const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
 
@@ -48,4 +48,20 @@ answer = async () => (kept.set("changle.session", "just-now"), Response.json({ e
 assert.equal(await atTheDoor("eat", "/eat/"), false);
 assert.equal(went, "");
 ok("signed in in another tab meanwhile: straight in");
+kept.delete("changle.session");
+kept.delete("changle.doors");
+went = "";
+answer = async () => Response.json({ eat: true, order: true });
+assert.deepEqual([await signInFirst("order"), await signInFirst("keep"), shutLast("order"), went], [true, false, true, ""]);
+for (const bad of [async () => new Response("no", { status: 503 }), async () => Promise.reject(new Error("offline"))]) {
+  answer = bad;
+  assert.equal(await signInFirst("order"), true, "no answer: as it last stood");
+}
+kept.delete("changle.doors");
+assert.equal(await signInFirst("order"), false, "and nobody is stopped who never heard");
+kept.set("changle.session", "a-session");
+asked = 0;
+assert.deepEqual([await signInFirst("order"), asked], [false, 0]);
+assert.equal(signInAt("/tuan/t/k7m?go=checkout"), "/signin?next=%2Ftuan%2Ft%2Fk7m%3Fgo%3Dcheckout");
+ok("looked at first: whether it's time to sign in is said, and nobody is sent anywhere");
 console.log(`\nall ${n} passed`);

@@ -334,8 +334,10 @@ def main():
         g.wait_for_selector(".ui-toast", timeout=6000)
         check("isn't in the jar" in g.locator(".ui-toast").inner_text() and where(g) == "/wish", "a link to one that's gone says so")
         gone = f"Paper boat race {tag}"
-        g.locator(".pick-start").tap()
-        g.wait_for_selector("#wish-text")
+        # (as a game's 下一道 opens it)
+        g.goto(f"{BASE}/wish/new")
+        g.wait_for_selector("#wish-text", timeout=8000)
+        check(where(g) == "/wish", "/wish/new is the jar with a paper up already")
         g.fill("#wish-text", gone)
         g.locator(".write-send button").tap()
         g.wait_for_selector(".wish-after", timeout=8000)

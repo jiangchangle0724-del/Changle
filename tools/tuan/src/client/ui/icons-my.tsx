@@ -11,6 +11,8 @@ export const IconScan = () => svg(22, <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M1
 export const IconBox = () => svg(22, <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />, 2);
 /** a group buy: the time it closes at */
 export const IconHourglass = () => svg(22, <path d="M6.500 3.500h11M6.500 20.500h11M8 3.500v3c0 2.500 4 3.500 4 5.500s-4 3-4 5.500v3M16 3.500v3c0 2.500-4 3.500-4 5.500s4 3 4 5.500v3" />, 2);
+/** 推上热门: a podium, the first place the tallest */
+export const IconPodium = () => svg(22, <path d="M9 20V10.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V20M9 20H5a1 1 0 0 1-1-1v-3.5a1 1 0 0 1 1-1h4M15 20h4a1 1 0 0 0 1-1v-1.500a1 1 0 0 0-1-1h-4M9 20h6M12 5v0" />, 2);
 export const IconLock = () => svg(22, <path d="M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-4.5A2.5 2.5 0 0 1 7.5 11zM8 11V8a4 4 0 0 1 8 0v3" />, 2);
 export const IconEdit = () => svg(22, <path d="M15 5l4 4L8.5 19.5h-4v-4zM13 7l4 4" />, 2);
 export const IconAgain = () => svg(22, <path d="M11 8.5h6.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5H11a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 11 8.5zM5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5M14.25 11.75v5M11.75 14.25h5" />, 2);

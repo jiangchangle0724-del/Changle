@@ -154,6 +154,16 @@ describe("what a phone is told", () => {
     return { code: "ABC123", offerId: "aaaa2222", seq: 8, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note, status: "new", paidAt: null, pickedAt: null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: taken.dealCode, pieces: taken.pieces, rev: 0, createdAt: NOW, updatedAt: NOW, lines: taken.lines.map((line) => ({ ...line, actual: null })), ...extra };
   };
 
+  it("a buyer hears that the ticket has the exact address once it's confirmed and when it's in (T111), never the address; nothing of it where the shop gave none", () => {
+    const exact: OfferBook = { ...book(), points: book().points.map((point) => ({ ...point, exact: true })) };
+    const order = orderOf({}, { status: "confirmed" });
+    for (const event of ["confirmed", "arrived"] as const) {
+      expect(orderMessage(event, "zh", exact, order).b).toMatch(/ · 具体地址在你的取货票上$/);
+      expect(orderMessage(event, "en", exact, order).b).toMatch(/ · The exact address is on your ticket$/);
+      expect(orderMessage(event, "zh", book(), order).b).not.toContain("具体地址");
+    }
+  });
+
   it("a merchant sees only the new order's number before opening it", () => {
     const order = orderOf();
     expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123" });
