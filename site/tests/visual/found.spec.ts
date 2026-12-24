@@ -72,7 +72,7 @@ test('the home page in English: every game in words at its end, and one tap back
   await expect(page).toHaveTitle(/^Free party games/);
   const guide = page.locator('.library #guide');
   await expect(guide).toBeVisible();
-  await expect(guide.locator('a[href^="/en/g/"]')).toHaveCount(22);
+  await expect(guide.locator('a[href^="/en/g/"]')).toHaveCount(23);
   // the bar at the bottom takes the tools on top of the games, as on the home page itself
   await page.locator('.dock-item', { hasText: 'Tools' }).tap();
   await expect(page).toHaveURL(/\/tools$/);
