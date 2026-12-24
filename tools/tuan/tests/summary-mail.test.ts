@@ -11,8 +11,8 @@ const pulse = (more: Partial<Pulse> = {}): Pulse => ({
   todo: { confirm: 1, pay: 2, hand: 0 },
   best: [{ name: "土鸡蛋 30 枚", orders: 4 }, { name: "五常大米 10kg", orders: 2 }],
   low: [
-    { name: "手切羊肉片", unit: "lb", left: 0, out: true },
-    { name: "土鸡蛋 30 枚", unit: "box", left: 2000, out: false },
+    { id: "lamb", offerId: "shelf", name: "手切羊肉片", unit: "lb", left: 0, out: true, waiting: 0 },
+    { id: "eggs", offerId: "shelf", name: "土鸡蛋 30 枚", unit: "box", left: 2000, out: false, waiting: 0 },
   ],
   next: [],
   ...more,

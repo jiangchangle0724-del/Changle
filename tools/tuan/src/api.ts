@@ -37,6 +37,7 @@ import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
 import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
+import type { StockGood } from "./engine/stock";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
@@ -190,6 +191,8 @@ export interface PublicItem {
   ordered?: number;
   /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
   taxed?: number;
+  /** 每天自动补 (T126): as much of it again every morning; absent: not */
+  daily?: number;
 }
 
 /** One line of the public list of who's in. */
@@ -1520,6 +1523,29 @@ export interface PushState {
   goods?: number;
   /** a phone's kept shops (POST /tuan/api/shops/push): how many it's told of (the live ones) */
   shops?: number;
+}
+/** 到货告诉我 (T126): a phone asks to hear when a sold-out good is back (POST /tuan/api/offers/<id>/goods/<good>/wait), takes it back, or asks whether it still waits. `sub`: where it can be told; one that can't be still counts. */
+export interface WaitInput {
+  do: "on" | "off" | "check";
+  /** what it was given when it asked */
+  token?: string;
+  sub?: PushInput["sub"];
+  lang?: "zh" | "en";
+}
+export interface WaitState {
+  on: boolean;
+  token?: string;
+  /** it can be had now: nothing to wait for */
+  here?: boolean;
+  /** an example shop's: nothing is kept, and nobody's told */
+  demo?: boolean;
+}
+/** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
+export interface StockPage {
+  offer: { id: string; kind: OfferKind; title: string };
+  goods: StockGood[];
+  /** just changed: how many phones that waited are told, and whether at once or in the morning */
+  told?: { phones: number; now: boolean };
 }
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {

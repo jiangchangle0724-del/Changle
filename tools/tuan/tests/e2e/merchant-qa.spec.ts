@@ -87,7 +87,7 @@ test("M07 · grams in the item sheet and on the list match even with pricing per
   await expect(page.locator('[name="item-stock"]')).toHaveValue("500");
   await expect(page.locator('[name="item-case"]')).toHaveValue("250");
   await page.getByRole("button", { name: "确定" }).click();
-  await expect(row).toContainText("共 500 g · 一箱 250 g");
+  await expect(row).toContainText("还有 500 g · 一箱 250 g");
 });
 
 test("M08 · a bulk price cut ends the invalid sale and leaves a valid one intact", async ({ browser, request }) => {

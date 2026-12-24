@@ -402,18 +402,20 @@ test("changing one that has orders: what an order names can change but not go, a
   await page.goto(`/tuan/my/t/${id}/edit`);
   await expect(page.locator(".hero h1")).toHaveText("改这个团");
   await expect(page.getByRole("button", { name: "开始接单" })).toHaveCount(0);
-  // the rice is in an order: it stays, sold the way it was; its limit can't go below what's ordered
+  // the rice is in an order: it stays, sold the way it was; what's asked for is what's there now (T126), the two ordered off it
   await row(page, "五常大米 10kg").click();
   await expect(page.getByText("已经有人下单了：不能删，「怎么卖」也不能改。不想再卖，就勾上「先不卖」。")).toBeVisible();
   await expect(field(page, "item-unit"), "nothing to choose there").toHaveCount(0);
   await expect(page.locator(".sheet").getByRole("button", { name: "删掉" })).toHaveCount(0);
-  await field(page, "item-stock").fill("1");
-  await expect(page.locator(".sheet .problem")).toHaveText("已经卖出 2，不能比这个少。");
+  await expect(field(page, "item-stock")).toHaveValue("38");
+  await expect(page.locator(".sheet")).toContainText("卖出的 2 袋不用算");
+  await field(page, "item-stock").fill("1.5");
+  await expect(page.locator(".sheet .problem")).toHaveText("要写整数。");
   await done(page).click();
   await expect(page.locator(".sheet"), "it isn't kept while something is wrong").toHaveCount(1);
-  // 先不卖: as much of it as is ordered already, so buyers see it sold out
+  // 先不卖: none of it now, so buyers see it sold out
   await page.locator(".sheet label.choice", { hasText: "先不卖" }).click();
-  await expect(field(page, "item-stock")).toHaveValue("2");
+  await expect(field(page, "item-stock")).toHaveValue("0");
   await field(page, "item-price").fill("39.99");
   await done(page).click();
   // what nobody ordered can go; so can a pickup point no order names, but not the one that order goes to
@@ -690,7 +692,7 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await expect(setup.locator(".setup-step[data-done]")).toHaveText(["上架商品（做好了）", "写上怎么收款、怎么找你（做好了）"]);
   await expect(shop.locator(".wb-lists li").first()).toContainText("店里的商品");
   await shop.locator(".tabbar-tab", { hasText: "商品" }).click();
-  await expect(shop.getByRole("link", { name: /^改商品和库存/ })).toHaveAttribute("href", /\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
+  await expect(shop.getByRole("link", { name: /^加商品、改商品/ })).toHaveAttribute("href", /\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
   await expect(shop.getByRole("button", { name: /^上架商品/ })).toHaveCount(0);
 
   const buyer = await phone(browser);
@@ -1143,10 +1145,11 @@ test("prices and stock together: the merchant changes them in one list, what's w
   await page.getByRole("button", { name: "一起改价钱和库存" }).click();
   await expect(page.locator(".sheet .bulk-row")).toHaveCount(5);
   await field(page, "bulk-price-0").fill("36");
-  await field(page, "bulk-stock-0").fill("1");
+  await expect(field(page, "bulk-stock-0"), "forty there were, and two ordered").toHaveValue("38");
+  await field(page, "bulk-stock-0").fill("1.5");
   await field(page, "bulk-price-3").fill("12.5");
   await done(page).click();
-  await expect(page.locator(".sheet .problem")).toHaveText("已经卖出 2，不能比这个少。");
+  await expect(page.locator(".sheet .problem")).toHaveText("要写整数。");
   await field(page, "bulk-stock-0").fill("30");
   await fits(page, "every price and stock in one list");
   await done(page).click();
@@ -1156,8 +1159,8 @@ test("prices and stock together: the merchant changes them in one list, what's w
   await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
   const items = (await offerOf(request, id)).items;
   expect(items.map((item) => [item.name, item.price])).toEqual([["五常大米 10kg", 3600], ["东北珍珠米 15lb", 2250], ["黄小米 2lb", 880], ["土鸡蛋 30 枚", 1250], ["手切羊肉片", 1699]]);
-  // (30 there are, 2 of them ordered)
-  expect(items[0].left).toBe(28_000);
+  // (30 there now, whatever's been ordered)
+  expect(items[0].left).toBe(30_000);
 });
 
 test("goods kept on a phone: a heart on a good's page, 我的 lists them as they are now, cheaper ones said so, gone ones cleared", async ({ browser, request }) => {

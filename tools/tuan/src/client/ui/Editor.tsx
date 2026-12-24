@@ -26,13 +26,15 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
+import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
+import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
-import { slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { amountOf, slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { DailyTick } from "./Daily";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
@@ -95,6 +97,8 @@ interface ItemDraft {
   meal?: MealLine[];
   /** 税 (T73): GST 1, PST 2 as ticked; null or none: the shop's usual way */
   taxed?: number | null;
+  /** 每天自动补 (T126): as much of it again every morning (a shop's own goods only), or null */
+  daily?: number | null;
 }
 interface PointDraft {
   area?: string;
@@ -356,28 +360,22 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
  * reached goes; how much there is can't go under what's ordered.
  */
 function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (items: ItemDraft[]) => void; onClose: () => void }) {
-  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : quantity(item.unit, item.stock) })));
+  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: leftText(item.unit, nowOf(item.stock, item.sold ?? 0)) })));
   const [tried, setTried] = useState(false);
   const rows = items.map((item, at) => {
     const price = cents(typed[at].price);
     const { unit } = item;
-    const value = amount(typed[at].stock);
-    // Reject fractions finer than the stored unit before weightOf can round them.
-    const stock = value === null || !weighed(unit) ? value
-      : (value * WEIGHTS[unit].scale) % MILLI === 0 ? weightOf(unit, value / MILLI) : null;
+    // (what's there now: src/engine/stock.ts)
+    const left = readLeft(typed[at].stock, unit, item.step);
     const per = weighed(unit) ? priceUnit(unit).replace(unit, unitName(unit)) : unitName(unit);
     const sold = item.sold ?? 0;
     const problem =
       price === null
         ? t("editErrPrice")
-        : !typed[at].stock.trim()
-          ? null
-          : stock === null || stock > STOCK_MAX || stock % item.step !== 0
-            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(item.unit, item.step) })
-            : stock < sold
-              ? t("editErrStockLow", { sold: quantity(item.unit, sold) })
-              : null;
-    return { price, stock, problem, per };
+        : left === undefined || (left !== null && left + sold > STOCK_MAX)
+          ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(item.unit, item.step) })
+          : null;
+    return { price, stock: totalOf(sold, left ?? null), problem, per };
   });
   const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
   function done() {
@@ -386,7 +384,7 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
       const price = rows[at].price ?? item.price;
       const compareAt = item.compareAt != null && item.compareAt > price ? item.compareAt : null;
       const sale = item.sale && item.sale.price < price ? item.sale : null;
-      return { ...item, price, compareAt, sale, stock: rows[at].stock };
+      return { ...item, price, compareAt, sale, stock: rows[at].stock, ...(rows[at].stock === null ? { daily: null } : {}) };
     }));
   }
   return (
@@ -597,8 +595,10 @@ async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
   slug: string;
+  /** what's sold any day: as much of it may be there again every morning (T126) */
+  daily: boolean;
   /** 税 (T73): what the shop charges, and its kind for its usual way */
   tax?: ShopTax;
   kind: ShopKind;
@@ -637,7 +637,9 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
     unit: was?.unit ?? previous?.unit ?? ("box" as Unit),
     step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
     least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
-    stock: was?.stock == null ? "" : quantity(was.unit, was.stock),
+    // (what's there now: what's ordered of it is off already)
+    stock: was ? leftText(was.unit, nowOf(was.stock, was.sold ?? 0)) : "",
+    daily: was?.daily == null ? "" : quantity(was.unit, was.daily),
     perBuyer: was?.perBuyer == null ? "" : quantity(was.unit, was.perBuyer),
     case: was?.case == null ? "" : quantity(was.unit, was.case),
     allergens: was?.allergens ?? "",
@@ -647,6 +649,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   const [mealOn, setMealOn] = useState(() => !!was?.meal?.length);
   // 税 (T73): as the merchant ticks it here, or null for the shop's usual way
   const [taxed, setTaxed] = useState<number | null>(() => was?.taxed ?? null);
+  // 每天自动补 (T126), for what the shop sells any day
+  const [dailyOn, setDailyOn] = useState(() => was?.daily != null);
   const taxBits = goodTaxes(taxed, tax, kind);
   // asked for the next option while this one has none: it needs one first
   const [noOption, setNoOption] = useState(false);
@@ -763,7 +767,10 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   const [saleFrom, saleUntil] = ([["saleFrom", item?.sale?.from], ["saleUntil", item?.sale?.until]] as const).map(([field, was]) => (was !== undefined && toField(was) === typed[field] ? was : fromField(typed[field])));
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
-  const stock = typed.stock.trim() ? readAmount(typed.stock) : null;
+  const left = readLeft(typed.stock, unit, step);
+  const stock = totalOf(sold, left ?? null);
+  const everyDay = daily && dailyOn && left != null;
+  const each = everyDay ? readLeft(typed.daily, unit, step) : null;
   const perBuyer = typed.perBuyer.trim() ? readAmount(typed.perBuyer) : null;
   const size = typed.case.trim() ? readAmount(typed.case) : null;
   const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: quantity(unit, step) });
@@ -781,20 +788,22 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
     saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
-    stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: quantity(unit, sold) }) : null,
+    stock: left === undefined || (stock !== null && stock > STOCK_MAX) ? inSteps : null,
+    daily: !everyDay || (each && each >= step) ? null : inSteps,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
     case: !typed.case.trim() ? null : size === null || size > STOCK_MAX || size % step !== 0 ? inSteps : size <= step ? t("editErrCaseSmall") : null,
     meal: !mealOn || byWeight || mealLines !== null ? null : t("editErrMeal"),
   };
   const good = Object.values(wrong).every((one) => one === null);
 
-  // 先不卖: there's as much of it as is ordered already, so buyers see it sold out; what was typed comes back with it
-  const paused = !!item?.id && stock === sold;
-  const before = useRef(typed.stock);
+  // 先不卖: there's none of it now, nor again in the morning, so buyers see it sold out; what was typed comes back with it
+  const paused = !!item?.id && left === 0 && !everyDay;
+  const before = useRef({ stock: typed.stock, daily: dailyOn });
   function pause() {
-    if (!paused) before.current = typed.stock;
-    const back = readAmount(before.current);
-    set({ stock: !paused ? quantity(unit, sold) : back !== null && back > sold ? before.current : "" });
+    if (!paused) before.current = { stock: typed.stock, daily: dailyOn };
+    const back = readLeft(before.current.stock, unit, step);
+    setDailyOn(paused && before.current.daily);
+    set({ stock: !paused ? "0" : back ? before.current.stock : "" });
   }
   // what's set in each folded part, or what the part is for
   const food = sellsFood(kind);
@@ -822,7 +831,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
       });
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed, daily: each ?? null };
   }
   function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
     if (!one.id && aiKey.current) one.aiKey = aiKey.current;
@@ -891,7 +900,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
         <Field label={unit === "g" ? t("priceGrams") : unit === "each" ? t("priceEach") : t("pricePer", { per: unitName(unit) })} problem={wrong.price}>
           <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
         </Field>
-        <Field label={unit === "each" ? t("gdStock") : t("editStock", { unit: unitName(unit) })} problem={wrong.stock} hint={t("editStockHint")}>
+        <Field label={unit === "each" ? t("gdStock") : t("editStock", { unit: unitName(unit) })} problem={wrong.stock} hint={sold > 0 ? t("editStockSold", { sold: amountOf(unit, sold) }) : t("editStockHint")}>
           <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
         </Field>
       </div>
@@ -899,6 +908,13 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
         <p class="hint sell-example" key={unit} aria-live="polite">
           {t(byWeight ? "weighExample" : "sellExample", { qty: quantity(unit, example), unit: unitName(unit), m: money(lineAmount(price, example)).replace(/\.00$/, "") })}
         </p>
+      )}
+      {/* 每天自动补 (T126): once how much there is has been written, and only of what's sold any day */}
+      {daily && left != null && !paused && (
+        <DailyTick unit={unit} on={dailyOn} typed={typed.daily} problem={wrong.daily} onTick={(on) => {
+          setDailyOn(on);
+          if (on && !typed.daily.trim()) set({ daily: left ? typed.stock.trim() : "" });
+        }} onType={(text) => set({ daily: text })} />
       )}
       {/* 先不卖, and on sale again: how a good is taken off the shelf without taking it out */}
       {item?.id && (
@@ -1875,7 +1891,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: qtyText(item.unit, item.stock) }), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
+        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
         empty={t("editNoItems")}
         add={t("editAddItem")}
@@ -2299,6 +2315,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               kind={shop.kind ?? mine?.kind ?? "other"}
               ai={home.page?.ai}
               cover={mine?.cover}
+              daily={store}
               key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
               from={sheet.from}
