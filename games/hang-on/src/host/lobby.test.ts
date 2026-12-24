@@ -127,10 +127,11 @@ vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () 
 vi.mock('../ui/glyphs', () => ({ star: () => new harness.Element() }));
 vi.mock('../ui/pics', () => ({ setRich: (el: { textContent: string }, t: string) => (el.textContent = t) }));
 vi.mock('../ui/today', () => ({ todayChip: () => new harness.Element() }));
-// 陪练的那一份用到才下（真的要去读文件）：这里一问就有，不然哪一步读完全看这台机器快慢
+// 陪练的那一份用到才下（真的要去读文件）：测试里先读好，一问就有，不然哪一步读完全看这台机器快慢
 vi.mock('../guides', async (real) => {
-  const { readFileSync } = await import('node:fs');
-  return { ...(await real<typeof import('../guides')>()), loadGuide: async (id: string) => JSON.parse(readFileSync(new URL(`../guides/${id}.json`, import.meta.url), 'utf8')) as unknown };
+  const m = await real<typeof import('../guides')>();
+  const one = await m.loadGuide('table-02');
+  return { ...m, loadGuide: async (id: string) => (id === 'table-02' ? one : m.loadGuide(id)) };
 });
 vi.mock('../ui/hud', async (real) => ({ alongOf: (await real<typeof import('../ui/hud')>()).alongOf, mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), back: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), fallen: () => false, hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
 vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
