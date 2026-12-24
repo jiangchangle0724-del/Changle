@@ -410,5 +410,165 @@ for (const text of ["我和小李每人50", "lunch $20 each for me and Alice", "
   ok(!lost, "4,000 lists of anything: nothing throws, and of several every expense has an amount");
 }
 
+// ---------- 14. nobody is said to have paid, but someone went and got it (2026-12-24, before Christmas dinner) ----------
+{
+  const w = { amount: "60", payer: "w" };
+  for (const t of ["红酒 60 小王买的", "小王买的红酒 60", "小王买了红酒 60", "红酒是小王带的 60", "红酒 60 小王带来的", "小王昨天买的红酒 60".replace("昨天", ""), "小王刚买的红酒 60", "小王顺便买的红酒 60", "小王先买了红酒 60", "红酒 60，小王买的。", "小王给的红酒 60"]) reads(t, { ...w, note: "红酒" });
+  reads("小王昨天买的红酒 60", { ...w, daysAgo: 1, note: "红酒" });
+  reads("小王上周五付的 60", { ...w, daysAgo: 5 });
+  reads("小王 60 付的", w);
+  // what it was says what they did: it stays
+  reads("小王买菜 60", { ...w, note: "买菜" });
+  reads("小王打车 60", { ...w, note: "打车" });
+  reads("小王叫的外卖 60", { ...w, note: "叫的外卖" });
+  reads("小王去超市 60", { ...w, note: "去超市" });
+  reads("外卖 60 小王叫的", { ...w, note: "外卖" });
+  reads("油 60 小王加的", { ...w, note: "油" });
+  reads("酒店 600 小王订", { amount: "600", payer: "w", note: "酒店" });
+  reads("机票 1200 Jason 抢的", { amount: "1200", payer: "j", note: "机票" });
+  reads("押金 200 小王交的", { amount: "200", payer: "w", note: "押金" });
+  // where they got it stays with it
+  reads("小王在超市买的 60", { ...w, note: "超市" });
+  reads("小王去 Costco 买菜 60", { ...w, note: "Costco 买菜" });
+  // more ways to have paid
+  for (const t of ["小王花了 60", "小王刷了 60", "小王先给了 60", "小王付完了 60", "小王已付 60", "小王代付 60", "小王出 60", "小王请 60", "小王买了单 60", "刷小王的卡 60", "用的小王的卡 60", "60 小王的卡"]) reads(t, w);
+  reads("小王花了 60 买菜", { ...w, note: "买菜" });
+  reads("小王请大家喝奶茶 60", { ...w, among: all, note: "喝奶茶" });
+  reads("小王请我们吃饭 60", { ...w, note: "吃饭" });
+  reads("晚饭 60 都是小王付的", { ...w, note: "晚饭" });
+  reads("机票 成都 60 小王付的", { ...w, note: "机票 成都" });
+  // in English
+  const j = { amount: "60", payer: "j" };
+  for (const t of ["Jason bought wine 60", "wine 60 Jason bought it", "wine Jason brought 60", "Jason got wine 60", "Jason picked up wine 60", "Jason spent 60 on wine", "wine 60 bought by Jason", "wine 60 on Jason's card", "Jason fronted 60 for wine", "Jason just ordered wine 60"]) reads(t, { ...j, note: "wine" });
+  reads("Jason picked up the tab 60", j);
+  reads("I paid 60 for dinner", { amount: "60", payer: "s", note: "dinner" });
+  reads("I got lunch 60", { amount: "60", payer: "s", note: "lunch" });
+  // whoever is said to have paid has, whoever went for it
+  reads("小王买的红酒 60 我付的", { amount: "60", payer: "s", note: "小王买的红酒" });
+  // and nobody is, when it isn't said, or it is two of them
+  for (const t of ["小王点的啤酒 60", "小王要的面 60", "小王吃的面 60", "小王的生日蛋糕 60", "小王的卡片 60", "小王交通费 60", "小王订婚礼物 60", "小王出差酒店 60", "小王请假 60", "小王带了两个朋友 60", "Jason brought his friends dinner 60", "送小王去机场打车 60", "还小王买菜钱 60", "和小王买菜 60", "小王和阿美买的酒 60", "小王叫了两瓶啤酒 60"]) {
+    const got = readSentence(t, people, "s", 3);
+    ok(got.payer === undefined && got.amount === "60" && !!got.note, `${t}: nobody is said to have paid, ${JSON.stringify(got)}`);
+  }
+}
+
+// ---------- 15. one person for another ----------
+{
+  // (小王 after 帮 was taken for the one who paid)
+  reads("帮小王付的 45", { amount: "45", among: ["w"] });
+  reads("我帮小王付的 45", { amount: "45", payer: "s", among: ["w"] });
+  reads("小王帮我付的 45", { amount: "45", payer: "w", among: ["s"] });
+  reads("小王先帮我垫了 45", { amount: "45", payer: "w", among: ["s"] });
+  reads("小王帮我买的票 45", { amount: "45", payer: "w", among: ["s"], note: "票" });
+  reads("给小王买的票 45", { amount: "45", among: ["w"], note: "票" });
+  reads("小王给阿美带的饭 45", { amount: "45", payer: "w", among: ["m"], note: "饭" });
+  reads("小王帮阿美和Jason买的票 90", { amount: "90", payer: "w", among: ["m", "j"], note: "票" });
+  reads("帮小王买的票 45 阿美付的", { amount: "45", payer: "m", among: ["w"], note: "票" });
+  reads("小王帮我付的 45 大家平分", { amount: "45", payer: "w", among: all });
+  reads("Jason bought me a coffee 5", { amount: "5", payer: "j", among: ["s"], note: "coffee" });
+  // for everyone it is everyone's; a present is nobody's to pay back
+  reads("小王给大家买了水果 32", { amount: "32", payer: "w", among: all, note: "水果" });
+  reads("小王帮我们大家订的酒店 600", { amount: "600", payer: "w", note: "酒店" });
+  reads("给小王买的生日蛋糕 58", { amount: "58", note: "给小王买的生日蛋糕" });
+  reads("我给小王买的蛋糕 58", { amount: "58", payer: "s", note: "给小王买的蛋糕" });
+  // somebody's part of it
+  reads("小王那份 45 我付的", { amount: "45", payer: "s", among: ["w"] });
+  reads("小王那份我先垫了 45", { amount: "45", payer: "s", among: ["w"] });
+  reads("小王和阿美那份 90 我付的", { amount: "90", payer: "s", among: ["w", "m"] });
+  // for whoever types, and nobody says by whom: only the sum, and what was said
+  reads("帮我付的 45", { amount: "45", note: "帮我付" });
+  reads("小王帮我付的 45", { amount: "45", payer: "w", note: undefined } as Said, people, null);
+}
+
+// ---------- 16. several of them in one breath ----------
+{
+  const today = "2026-12-24";
+  const several = (text: string, want: Said[]) => {
+    const got = readLines(text, people, "s", 4, today).each.map((e) => e.said);
+    const right = got.map(sorted).join() === want.map(sorted).join();
+    ok(right, `${JSON.stringify(text)} → ${got.map((s) => JSON.stringify(s)).join(" ")}${right ? "" : `, wanted ${JSON.stringify(want)}`}`);
+  };
+  const [turkey, wine, cake]: Said[] = [{ amount: "180", payer: "w", note: "火鸡" }, { amount: "60", payer: "j", note: "红酒" }, { amount: "50", payer: "m", note: "蛋糕" }];
+  for (const t of ["火鸡 180 小王买的，红酒 60 Jason 带的，蛋糕 50 阿美买的", "火鸡 180 小王买的 红酒 60 Jason 带的 蛋糕 50 阿美买的", "火鸡180小王买的红酒60 Jason带的蛋糕50阿美买的", "小王买的火鸡 180 Jason 带的红酒 60 阿美买的蛋糕 50", "火鸡一百八小王买的，红酒六十 Jason 带的，蛋糕五十阿美买的。", "火鸡 180，小王买的，红酒 60，Jason 带的，蛋糕 50，阿美买的", "小王买了火鸡 180，Jason 带了红酒 60，阿美买了蛋糕 50", "火鸡 180 小王买的、红酒 60 Jason 带的、蛋糕 50 阿美买的"]) several(t, [turkey, wine, cake]);
+  // what is said once, before or after, holds for each of them
+  several("火鸡 180 小王买的，红酒 60 Jason 带的，大家平分", [{ ...turkey, among: all }, { ...wine, among: all }]);
+  several("昨天火鸡 180 小王买的，红酒 60 Jason 带的", [{ ...turkey, daysAgo: 1 }, { ...wine, daysAgo: 1 }]);
+  several("昨天，火鸡 180 小王买的，红酒 60 Jason 带的", [{ ...turkey, daysAgo: 1 }, { ...wine, daysAgo: 1 }]);
+  several("12月20日火鸡 180 小王买的，红酒 60 Jason 带的", [{ ...turkey, date: "2026-12-20" }, { ...wine, date: "2026-12-20" }]);
+  several("火鸡 180，蛋糕 50，小王买的", [turkey, { ...cake, payer: "w" }]);
+  several("火鸡 180 蛋糕 50 都是小王买的", [turkey, { ...cake, payer: "w" }]);
+  several("小王买的：火鸡 180，蛋糕 50", [turkey, { ...cake, payer: "w" }]);
+  several("小王：火鸡 180，蛋糕 50", [turkey, { ...cake, payer: "w" }]);
+  several("dinner 186, Uber 24, all paid by Jason", [{ amount: "186", payer: "j", note: "dinner" }, { amount: "24", payer: "j", note: "Uber" }]);
+  several("Jason bought wine 60, I got the cake 45", [{ amount: "60", payer: "j", note: "wine" }, { amount: "45", payer: "s", note: "cake" }]);
+  // one with somebody's name keeps it; the one before a name by itself is theirs
+  several("火鸡 180 小王买的，蛋糕 50，阿美买的", [turkey, cake]);
+  several("火鸡 180 小王买的，蛋糕 50", [turkey, { amount: "50", note: "蛋糕" }]);
+  several("火鸡 180 小王买的，特别好吃，红酒 60 Jason 带的", [{ ...turkey, note: "火鸡 特别好吃" }, wine]);
+  several("周六火鸡 180 小王买的，周日红酒 60 Jason 带的", [{ ...turkey, daysAgo: 5 }, { ...wine, daysAgo: 4 }]);
+  several("火鸡 180 小王买的，红酒 60 Jason 带的。\n蛋糕 50 阿美买的", [turkey, wine, cake]);
+  // one expense is one, commas and all
+  several("火鸡 180，小王买的，大家平分", [{ ...turkey, among: all }]);
+  several("两个人吃饭，180，小王付的", [{ amount: "180", payer: "w", note: "两个人吃饭" }]);
+  several("超市 1,234，小王付的", [{ amount: "1234", payer: "w", note: "超市" }]);
+  for (const t of ["超市 138，其中酒 40", "原价 200，打完折 150 小王付的", "酒店 3 晚，每晚 200，小王付的", "晚饭 小王 45，阿美 30，Jason 20", "超市 45，23.5，12"]) {
+    const got = readLines(t, people, "s", 4, today).each;
+    ok(got.length === 1 && got[0].text === t, `${t}: one, as it was written`);
+  }
+}
+
+// ---------- 17. whatever is said around it, the sum is there, and who paid is one of them ----------
+{
+  const whos = ["小王", "阿美", "我", "Jason"];
+  const verbs = [...SENTENCE_SAYS.paidAfter, ...SENTENCE_SAYS.gotAfter, ...SENTENCE_SAYS.gotWhat, ...SENTENCE_SAYS.gotAtEnd, ...SENTENCE_SAYS.paidAtEnd];
+  const things = ["火鸡", "生日蛋糕", "wine"];
+  let lost = "", wrong = "", n = 0;
+  for (const v of verbs) for (const [i, a] of whos.entries()) for (const f of ["", ...SENTENCE_SAYS.forSomeone]) for (const x of things) {
+    const b = whos[(i + 1) % whos.length];
+    const does = f ? `${f}${b} ${v}` : v;
+    for (const t of [`${a} ${does} ${x} 58`, `${x} 58 ${a} ${does}`, `${a}${does}${x} 58`, ...(f ? [`${f}${b} ${v} ${x} 58`] : [])]) {
+      n++;
+      const got = readSentence(t, people, "s", 3);
+      if (got.amount !== "58") lost ||= `${t} → ${JSON.stringify(got)}`;
+      if (got.payer !== undefined && !people.some((p) => p.id === got.payer)) wrong ||= t;
+    }
+  }
+  ok(!lost && n > 5000, `${n.toLocaleString("en")} ways to say who got it, for whom: the sum is never lost${lost && `: ${lost}`}`);
+  ok(!wrong, `and whoever paid is one of them${wrong && `: ${wrong}`}`);
+}
+
+// ---------- 18. what it was, without the little word between it and getting it (老王买了个蛋糕) ----------
+for (const [t, note, amount, payer] of [
+  ["小王买了个蛋糕 50", "蛋糕", "50", "w"],
+  ["小王买了点水果 30", "水果", "30", "w"],
+  ["小王买了些零食 20", "零食", "20", "w"],
+  ["阿美带了瓶酒 40", "酒", "40", "m"],
+  ["我订了个房间 300", "房间", "300", "s"],
+  ["Jason 付了个停车费 12", "停车费", "12", "j"],
+  ["小王买了张票 30", "票", "30", "w"],
+  ["Jason bought the turkey 180", "turkey", "180", "j"],
+  ["I got a cab 24", "cab", "24", "s"],
+  ["Jason got us an Uber 24", "Uber", "24", "j"],
+  ["Jason bought some wine 60", "wine", "60", "j"],
+  ["Jason paid for the tickets 60", "tickets", "60", "j"],
+  // a word that begins the same, a shop, a number: as they were said
+  ["小王买了点心 30", "点心", "30", "w"],
+  ["小王买了瓶装水 6", "瓶装水", "6", "w"],
+  ["小王买了杯子 20", "杯子", "20", "w"],
+  ["小王买了盒饭 15", "盒饭", "15", "w"],
+  ["小王买了一只火鸡 180", "一只火鸡", "180", "w"],
+  ["小王买了两瓶红酒 60", "两瓶红酒", "60", "w"],
+  ["Jason bought The Bay gift card 50", "The Bay gift card", "50", "j"],
+  ["Jason bought A&W 23", "A&W", "23", "j"],
+  ["个人保险 90 小王付的", "个人保险", "90", "w"],
+  ["dinner at the Keg 180 Jason paid", "dinner at the Keg", "180", "j"],
+  // a cab, a delivery: whoever called it
+  ["小王打了个车 24", "打了个车", "24", "w"],
+  ["阿美叫了个外卖 45", "叫了个外卖", "45", "m"],
+  ["阿美点了外卖 45", "点了外卖", "45", "m"],
+] as const) reads(t, { amount, payer, note });
+reads("阿美点了个披萨 40", { amount: "40", note: "阿美点了个披萨" });
+reads("Jason bought me a coffee 5", { amount: "5", payer: "j", among: ["s"], note: "coffee" });
+
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");
 if (failed) process.exit(1);

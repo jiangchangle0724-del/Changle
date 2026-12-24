@@ -302,7 +302,12 @@ async function start() {
     await wait(4000);
     await picture("27 handed to the phone's share sheet");
     say("27 handed to the phone's share sheet", "in front", front(), !front().includes("chrome"));
-    for (let i = 0; i < 5 && !front().includes("chrome"); i++) await key("BACK"), await wait(3000);
+    // (and it goes slowly too: back is when Chrome is in front, and still is a moment later)
+    for (let i = 0, still = 0; i < 12 && still < 2; i++) {
+      still = front().includes("chrome") ? still + 1 : 0;
+      if (!still && i % 2 === 0) await key("BACK");
+      await wait(1500);
+    }
     say("27 handed to the phone's share sheet", "back to the page", front(), front().includes("chrome"));
   }
   await drag(sheet.locator("h2"), 0, 380);
