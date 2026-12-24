@@ -4253,10 +4253,7 @@ try {
       globalThis.RegExp = Then;
       for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [Document.prototype, ["startViewTransition"]], [globalThis, ["requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
     }`);
-    await older.route("**/*.css", async (route) => {
-      const answer = await route.fetch();
-      await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("color-mix(", "no-such-mix(") });
-    });
+    await older.route("**/*.css", (route) => route.fulfill({ contentType: "text/css", body: readFileSync(`dist/app${new URL(route.request().url()).pathname}`, "utf8").replaceAll("color-mix(", "no-such-mix(") }));
     const aged = await older.newPage(), agedErrors: string[] = [];
     aged.on("pageerror", (error) => agedErrors.push(String(error)));
     await aged.goto(`${ORIGIN}/demo`);
