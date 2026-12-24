@@ -129,8 +129,6 @@ export function homeSeason(now: Date) {
   if (date >= 1220 || date === 101) return "nye";
   if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
-/** Days from today to the day itself, the New Year's or the Lunar New Year's: 1 means tonight, 0 or less that it has come. */
-export const daysTo = (season: "nye" | "cny", now: Date) => Math.round(((season === "cny" ? Date.UTC(2027, 1, 6) : Date.UTC(now.getFullYear() + (now.getMonth() ? 1 : 0), 0, 1)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 

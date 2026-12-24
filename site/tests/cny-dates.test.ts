@@ -1,7 +1,8 @@
 // Run with npx tsx tests/cny-dates.test.ts. All boundaries are midnight on this device.
 import { strict as assert } from "node:assert";
 import { GAME_BY_ID } from "../src/games/registry";
-import { daysTo, homeSeason, parse, pathOf } from "../src/router";
+import { homeSeason, parse, pathOf } from "../src/router";
+import { daysTo } from "../src/season/days";
 import { hostHat } from "../src/online/table/season";
 import { cnyClock, dinnerGames, LUCK } from "../src/season/cnyText";
 

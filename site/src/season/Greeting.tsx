@@ -2,15 +2,17 @@ import type { ReactNode } from "react";
 import { bus, burst, strike, tone } from "../lib/audio/core";
 import { homeSfx, unlockAudio } from "../lib/homeAudio";
 import { skin } from "../lib/skin";
-import { nyeNow } from "../router";
+import { homeSeason, nyeNow } from "../router";
 import type { Skin } from "../shared/season";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
+import { daysTo } from "./days";
 import "./tune";
 
 /*
- * The greeting in the front page's top bar while the site wears a skin (styles/skin.css is what it looks like,
- * lib/feasts.ts what the radio plays).
+ * The front page's top bar on a feast: the greeting of the one whose skin the site wears (styles/skin.css is what it
+ * looks like, lib/feasts.ts what the radio plays), or the invitation to the page of the next (New Year's Eve, the Lunar
+ * New Year).
  */
 
 /** Sleigh bells, two shakes: the carols are coming. */
@@ -34,11 +36,38 @@ const SAYS: Record<Skin, (year: number) => Words> = {
   newyear: (year) => ({ art: "nye", hello: ["新年快乐", `Happy ${year}`], play: ["点我放新年歌", "Play music"], ring: cork }),
 };
 
-/** A tap plays the feast's music (the music switch beside it, with a name to it), another stops it. */
 export default function Greeting(): ReactNode {
-  const { lang, sound, setSound, music, setMusic } = useStore();
+  const now = nyeNow();
+  const season = homeSeason(now);
   const worn = skin();
-  if (!worn) return null;
+  // (Christmas is worn to the 29th, but its greeting is for the days themselves: after Boxing Day it's on to New Year's Eve)
+  if (worn && (!season || (worn === "xmas" && daysTo("nye", now) > 5))) return <Hello worn={worn} />;
+  return season ? <Invitation season={season} now={now} /> : null;
+}
+
+/** The way to the feast's own page, with the days until it. */
+function Invitation({ season, now }: { season: "nye" | "cny"; now: Date }): ReactNode {
+  const zh = useStore().lang === "zh";
+  const cny = season === "cny";
+  const left = daysTo(season, now);
+  // (跨年夜 is the 31st and the New Year the day after it, as 世界时间 counts them; the evening before the day it's tonight, not a day away)
+  const days = zh && !cny ? left - 1 : left;
+  return (
+    <a href={"/" + season} className="season-tag">
+      <Art name={season} eager />
+      <span>
+        {/* (which one, its red and its lantern say; there is no room for the word on a phone) */}
+        {cny && !zh && <span className="ui-visually-hidden">Lunar </span>}
+        {zh ? (cny ? "春节" : "跨年夜") : "New Year"}
+        <small>{left < 1 ? (zh ? (cny ? "新春快乐" : "新年快乐") : "Happy New Year") : left < 2 ? (zh ? "就在今晚" : "Tonight") : zh ? `还有 ${days} 天` : `${days} days to go`}</small>
+      </span>
+    </a>
+  );
+}
+
+/** A tap plays the feast's music (the music switch beside it, with a name to it), another stops it. */
+function Hello({ worn }: { worn: Skin }): ReactNode {
+  const { lang, sound, setSound, music, setMusic } = useStore();
   const i = lang === "zh" ? 0 : 1;
   const says = SAYS[worn](nyeNow().getFullYear());
   const on = sound && music;
