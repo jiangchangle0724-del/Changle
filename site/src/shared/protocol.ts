@@ -183,6 +183,8 @@ export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
+  | { k: "lady"; pid: string; pen: string; line: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
   | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
@@ -1712,6 +1714,8 @@ export type Action =
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
   | { a: "buddy"; pen: string }
+  /** 流氓十三张: have 小姐 over to whoever is drinking, with this to say (RoomEvent "lady") */
+  | { a: "lady"; pen: string; line: string }
   | { a: "penalty"; text: string }
   | { a: "g"; g: GameAction };
 

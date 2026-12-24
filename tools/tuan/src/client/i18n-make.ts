@@ -185,7 +185,7 @@ export const MAKE_STRINGS = {
   czFeastTastes: { zh: "清淡,家常,微辣,够辣", en: "Light,Homestyle,A little spicy,Spicy" },
   czOther: { zh: "别的", en: "Something else" },
   czOn: { zh: "接受定制", en: "Take custom orders" },
-  czOnHint: { zh: "开着的时候，店铺主页和首页会写「可定制」。", en: "While it's on, your page and the home page say Custom orders." },
+  czOnHint: { zh: "开着的时候，店铺主页和「商家」里会写「可定制」。", en: "While it's on, your page and your card in Shops say Custom orders." },
   czOffOpen: { zh: "关了就不再收新的。手上还有 {n} 单，照样要做完。", en: "Off means no new ones. You still have {n} going to finish." },
   czWhat: { zh: "能定制的", en: "What you make" },
   czAdd: { zh: "再加一种", en: "Add another" },

@@ -3,6 +3,7 @@
 // once, with the first frame.
 export interface PageScripts {
   home: typeof import("./ui/Home");
+  shops: typeof import("./ui/Shops");
   shop: typeof import("./ui/Shop");
   offer: typeof import("./ui/Offer");
   order: typeof import("./ui/Order");

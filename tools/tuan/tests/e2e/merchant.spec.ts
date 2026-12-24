@@ -1115,8 +1115,8 @@ test("dressing a shop: a style, a color, a type, a cover and logo, a line, the p
   await buyer.keyboard.press("Escape");
   await expect(buyer.getByRole("button", { name: "微信 soap_lab" })).toBeVisible();
   await fits(buyer, "a dressed shop's page");
-  // home's card wears its cover and logo
-  await buyer.goto("/tuan/");
+  // its card in 商家 wears its cover and logo
+  await buyer.goto("/tuan/shops");
   const card = buyer.locator(".store-cell", { hasText: line });
   await expect(card.locator(".store-wide img")).toBeVisible();
   await expect(card.locator(".store-logo img")).toBeVisible();
@@ -2206,7 +2206,7 @@ test("a new shop can share its poster from home or turn its listing back on", as
   await expect(page.locator(".wb-name")).toHaveText(name);
   const strip = page.locator(".boost");
   await expect(strip.locator(".boost-tag")).toHaveText("新店");
-  await expect(strip.getByText("首页上挂着「新店」，还有 30 天")).toBeVisible();
+  await expect(strip.getByText("「商家」里挂着「新店」，还有 30 天")).toBeVisible();
   await fits(page, "a new shop on home");
   await strip.getByRole("button", { name: "发海报" }).click();
   await expect(page.getByRole("dialog", { name: "分享海报" })).toBeVisible();
@@ -2215,7 +2215,7 @@ test("a new shop can share its poster from home or turn its listing back on", as
   const kept = await request.post(path, { headers, data: { ...shop, listed: false } });
   expect(kept.ok(), await kept.text()).toBe(true);
   await page.reload();
-  await expect(strip.getByText("没上首页，顾客看不到「新店」")).toBeVisible();
+  await expect(strip.getByText("没有公开展示，顾客看不到「新店」")).toBeVisible();
   await expect(strip.getByRole("link", { name: "去打开" })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
   await fits(page, "a new shop off home");
 });
