@@ -676,7 +676,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </>
     );
 
-  const announcer = <Toggle label={zh ? "主持人念称号" : "Announcer"} note={zh ? "念给大家听，不用凑过来看" : "Reads every title out, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />;
+  const announcer = <Toggle label={zh ? "主持人念称号" : "Announcer"} note={heatOf(packs) ? (zh ? "18+ 的称号也大声念出来" : "Reads the 18+ titles out loud too") : zh ? "念给大家听，不用凑过来看" : "Reads every title out, so nobody has to lean in"} on={talks} onChange={(on) => (letHostTalk(on), setTalks(on))} />;
   const setup =
     phase.k === "setup"
       ? {

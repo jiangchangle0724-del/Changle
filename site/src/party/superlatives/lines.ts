@@ -4,6 +4,7 @@
  */
 import { isHotTitle, TITLES } from "../../data/superlatives";
 import type { T } from "../../i18n";
+import { UNREAD } from "./unread";
 
 export type Tongue = "zh" | "en";
 const t = (zh: string, en: string): T => ({ zh, en });
@@ -32,12 +33,11 @@ export const HOST = {
 } satisfies Record<string, T[]>;
 export type Cue = keyof typeof HOST;
 
-/** The titles are recorded up to here, by place: the 18+ ones of 2026-12-24 after it are not (tests/superlatives-host.test.ts looks). */
-export const RECORDED = 232;
-/** How the host puts a title: read out; or (an 18+ one without a recording) bleeped, as television would; or nothing. */
-export function saidHow(t: T): "read" | "bleep" | null {
-  const at = TITLES.findIndex((x) => x.zh === t.zh);
-  return at >= 0 && at < RECORDED ? "read" : isHotTitle(t) ? "bleep" : null;
+/** How the host puts a title, in this language: read out; or (an 18+ one without a recording, `unread.ts`) bleeped, as television would; or nothing. */
+export function saidHow(t: T, lang: Tongue): "read" | "bleep" | null {
+  // (one the table wrote itself is the table's to read)
+  if (!TITLES.some((x) => x.zh === t.zh)) return null;
+  return !UNREAD[lang].includes(nameOf(t[lang])) ? "read" : isHotTitle(t) ? "bleep" : null;
 }
 
 /** A recording's name: its words, as a number in letters (the script names what it makes by this too). */
