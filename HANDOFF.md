@@ -337,6 +337,12 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the plan: the DJ's brain (A4), songs players describe (A5); Codex's cards are in
   `docs/codex-tasks/dj/` (C1 presets is done).
 
+* 暗号上菜 · Order Up (brief `docs/briefs/orderup.md`): word clues for two teams over 25 covered dishes. The
+  rules are one pure file (`site/src/shared/orderup/rules.ts`), used by one phone
+  (`site/src/party/orderup/OrderUp.tsx`) and the rooms server (`site/src/shared/engine/games/orderup.ts`).
+  Whose dish is under which lid (`key`) is sent to the two callers only: never to the others, a watcher or the
+  big screen (`tests/orderup.test.ts` and `scripts/orderup_check.cjs`, which reads what each phone receives).
+
 * 一本正经 · In All Seriousness (brief `docs/briefs/straightface.md`, first plan `docs/straight-face.md`):
   everyone holds a 3D dictionary and only the honest one's has the meaning in it. The engine
   (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`, and the reveal's
