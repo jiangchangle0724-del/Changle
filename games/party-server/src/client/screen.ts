@@ -28,6 +28,7 @@ import { Crowd, type Dancer as FlatDancer } from "./coach/crowd";
 import { doingAt } from "./coach/index";
 import { footOn, sheetOf, type Doing } from "./coach/moves";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
+import { stayFresh } from "./fresh";
 import type { Moment, Scene, Show as Show3D } from "./stage/show";
 import { loadStage } from "./stage/load";
 import type { PlayerNow } from "./stage/troupe";
@@ -382,6 +383,9 @@ function sideways() {
   else turn();
 }
 
+/** An old page loads itself anew between dances (one device by itself: its phone half does, join.ts). */
+const opened = stayFresh(() => (state?.phase === "lobby" ? 0 : state?.phase === "results" ? 20 : null));
+
 async function openRoom(tries = 0): Promise<void> {
   rejoining = false;
   try {
@@ -404,6 +408,7 @@ function connect(c: string) {
   fatal = null;
   sock = new RoomSocket(() => wsUrl(c, { role: "speaker" }), onMsg, (open) => {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
+    if (open && !SOLO) opened();
     render();
   });
 }
@@ -1276,6 +1281,8 @@ Object.assign(window, {
     now: pageClock,
     origin: () => PAGE_ORIGIN,
     sync: () => sync.estimate(),
+    /** the connection drops for `ms`, as when a new version goes live (fresh-check) */
+    drop: (ms: number) => sock?.pause(ms),
     state: () => state,
     pulses: () => Object.fromEntries(pulses),
     tube: () => ({ status: tube.status, zero: tube.zero() }),
