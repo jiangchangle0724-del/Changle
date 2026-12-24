@@ -9,6 +9,7 @@ final class Finger: XCTestCase {
   let webapp = XCUIApplication(bundleIdentifier: "com.apple.webapp")
   let address = URL(string: ProcessInfo.processInfo.environment["PAGE"] ?? "http://127.0.0.1:8793/tuan/")!
   var n = 0
+  var part = ""
 
   override func setUp() {
     continueAfterFailure = true
@@ -18,19 +19,19 @@ final class Finger: XCTestCase {
   func picture(_ name: String) {
     n += 1
     let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    picture.name = "\(String(format: "%02d", n)) \(name)"
+    picture.name = "\(String(format: "%02d", n)) \(part) \(name)"
     picture.lifetime = .keepAlways
     add(picture)
   }
   func say(_ when: String, _ what: String, _ found: String, _ good: Bool) {
-    print("FINGER | \(when) | \(what) | \(found) | \(good ? "yes" : "NO") |")
+    print("FINGER | \(part) \(when) | \(what) | \(found) | \(good ? "yes" : "NO") |")
   }
   /// Everything on the screen a finger can press, as the phone calls it.
   func names(_ app: XCUIApplication, _ when: String) {
     for line in app.debugDescription.split(separator: "\n") where line.contains("label: ") || line.contains("identifier: ") {
       let l = line.trimmingCharacters(in: .whitespaces)
       if l.hasPrefix("Button") || l.hasPrefix("Cell") || l.hasPrefix("MenuItem") || l.hasPrefix("Switch") || l.hasPrefix("TextField") || l.hasPrefix("Icon") || l.hasPrefix("NavigationBar") {
-        print("NAMES \(when) :: \(l.prefix(220))")
+        print("NAMES \(part) \(when) :: \(l.prefix(220))")
       }
     }
   }
@@ -53,7 +54,11 @@ final class Finger: XCTestCase {
     return true
   }
 
-  func testHomeScreen() {
+  /// The page that says what the phone tells it (probe.mjs), then 温村好物 itself.
+  func test1Probe() { part = "probe"; walk(URL(string: "http://127.0.0.1:8799/?in=safari")!) }
+  func test2HomeScreen() { part = "tuan"; walk(address) }
+
+  func walk(_ address: URL) {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }
     sleep(4)
     safari.open(address)
@@ -102,7 +107,7 @@ final class Finger: XCTestCase {
     sleep(5)
     picture("the home screen")
     names(springboard, "the home screen")
-    let icon = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "好物", "Van Finds", "温村")).firstMatch
+    let icon = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", part == "probe" ? "商家" : "好物", part == "probe" ? "商家" : "Van Finds")).firstMatch
     guard icon.waitForExistence(timeout: 10) else { say("its icon", "on the home screen", "not there", false); return }
     say("its icon", icon.label, "\(icon.frame)", true)
     icon.tap()

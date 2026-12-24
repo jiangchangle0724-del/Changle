@@ -16,9 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27, macos-26, macos-15]
+        include:
+          - { os: xcode-27, tongues: "zh en tw hk" }
+          - { os: macos-26, tongues: "zh en" }
+          - { os: macos-15, tongues: "zh" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: tools/tuan
@@ -32,7 +35,7 @@ jobs:
           cache: npm
           cache-dependency-path: tools/tuan/package-lock.json
       - run: npm ci
-      - run: bash scripts/ios/run.sh ios-out zh
+      - run: bash scripts/ios/run.sh ios-out "${{ matrix.tongues }}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
