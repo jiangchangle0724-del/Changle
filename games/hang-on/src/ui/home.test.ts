@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Menu } from '../net/protocol';
+import { DEFAULT_LOOK } from '../look';
 import { startOf, whatText } from './home';
 
 let lang = 'zh';
@@ -23,6 +24,11 @@ const menu = (m: Partial<Menu> = {}): Menu => ({
 });
 
 describe('大厅的大键：不会只是灰着，写清楚差什么、一按就去办', () => {
+  test('来追我：链接带来的影子在等，大键是「开始追」；自己发出去的还是「开始」', () => {
+    const chase = { name: '小明', look: DEFAULT_LOOK, t: 30, rows: [], of: 0, won: 0 };
+    expect(startOf(menu({ chase }))).toMatchObject({ text: '开始追', act: 'start', ic: 'run' });
+    expect(startOf(menu({ chase: { ...chase, own: true } }))).toMatchObject({ text: '开始', ic: 'play' });
+  });
   test('能开就是开始；还在摆场地是灰的「开始」', () => {
     expect(startOf(menu())).toMatchObject({ text: '开始', act: 'start' });
     expect(startOf(menu(), { busy: true })).toMatchObject({ text: '开始', act: null });

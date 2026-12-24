@@ -118,7 +118,7 @@ function LineList({ lines, currency, today, own }: { lines: AskLine[]; currency:
 function Held({ accounts, all, today }: { accounts: HomeAccount[]; all: readonly string[]; today: Day }) {
   return <ul class="ask-rows">{accounts.map((a) => <li class="ask-row" key={a.id}>
     <span class={`ask-account ${accountColour(Math.max(0, all.indexOf(a.id)))}`} aria-hidden="true" />
-    <span class="ask-row-words"><strong>{heldName(a.name)}</strong><small>{a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind)}</small></span>
+    <span class="ask-row-words"><strong>{heldName(a.name)}</strong><small>{a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet)}</small></span>
     <strong class={a.balance !== null && a.balance < 0 ? "ask-owed" : undefined}>{a.balance === null ? t("askNotKnown") : amountText(a.balance, a.currency)}</strong>
   </li>)}</ul>;
 }

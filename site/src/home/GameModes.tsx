@@ -1,5 +1,6 @@
 import { Bot, Gavel, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
+import { HINTS } from "../games/hints";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { useReady } from "../games/ahead";
@@ -191,7 +192,7 @@ export function Modes({
           <Smartphone size={22} />
           <span>
             <strong>{tr(words.onePhone)}</strong>
-            <small>{g.solo ? tr(g.solo.hint) : tr(words.onePhoneHint)}</small>
+            <small>{tr(HINTS[g.id] ?? words.onePhoneHint)}</small>
           </span>
         </button>
       )}

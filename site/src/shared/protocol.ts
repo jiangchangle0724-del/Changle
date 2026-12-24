@@ -15,6 +15,11 @@ import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Trac
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
+import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
+import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
+import type { Fall, RoundLog, Stretch } from "./spill/rules";
+import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
+import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -45,13 +50,18 @@ export type GameId =
   | "hide"
   | "lastcard"
   | "straightface"
+  | "passphrase"
+  | "spill"
+  | "crack"
+  | "topoff"
+  | "saynext"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -74,6 +84,11 @@ export const ONLINE_MIN: Record<GameId, number> = {
   hide: 2,
   lastcard: 2,
   straightface: 3,
+  passphrase: 2,
+  spill: 2,
+  crack: 2,
+  topoff: 2,
+  saynext: 2,
   dance: 1,
   hangon: 1,
 };
@@ -264,6 +279,151 @@ export type TruthView = {
 };
 
 export type UcRole = "civ" | "uc" | "blank";
+/** 憋住别笑: everyone's phone watches its owner (engine/games/crack.ts). Times in `fell` and `log` are ms into the round. */
+export type CrackView = {
+  id: "crack";
+  phase: "ready" | "play" | "result" | "end";
+  /** who is playing, and what watches them: their phone's camera, or everybody's eyes */
+  how: Record<string, "cam" | "eyes">;
+  round: number;
+  rounds: number;
+  startAt: number;
+  /** the round stands still while the table makes up its mind (`review`) */
+  pausedAt: number | null;
+  /** this round's lines, by their place in the deck */
+  lines: number[];
+  in: string[];
+  fell: Laugh[];
+  /** away from the game: until when they may come back */
+  away: Record<string, number>;
+  /** did they laugh? `by`: who says so (null: their own phone wasn't sure) */
+  review: { pid: string; by: string | null; votes: Record<string, boolean>; until: number } | null;
+  /** "who>whom": said so in this round already, and the table didn't agree */
+  cried: string[];
+  log: LaughLog[];
+  points: Record<string, number>;
+  wins: Record<string, number>;
+  champions: string[];
+  nextAt: number;
+};
+
+/** 接得上: a fuse between two teams (engine/games/saynext.ts). Times are the table's clock. */
+export type SaynextView = {
+  id: "saynext";
+  lang: "zh" | "en";
+  kind: SaynextKind | "mix";
+  /** 同音也行 */
+  sound: boolean;
+  teams: Record<SaynextSide, string[]>;
+  /** null: nobody has started yet */
+  table: SaynextTable | null;
+  /** how many have said whether it counts, and who said what */
+  votes: number;
+  voted: Record<string, boolean>;
+  voteEnd: number;
+  nextAt: number;
+  winner: SaynextSide | null;
+  awards: SaynextAwards | null;
+};
+
+/** 顶住了: a glass on a forehead, two teams and two tubs (engine/games/topoff.ts). */
+export type TopoffView = {
+  id: "topoff";
+  phase: "ready" | "place" | "run" | "result" | "end";
+  glass: Glass;
+  pose: TopoffPose;
+  /** seconds a trip may take */
+  limit: number;
+  both: boolean;
+  teams: Record<TopoffSide, string[]>;
+  heat: number;
+  heats: number;
+  /** trips each team makes */
+  trips: number;
+  /** who carries now. `left`: 1 as it was served, 0 empty */
+  up: { side: TopoffSide; pid: string; st: "place" | "set" | "run" | "done"; left: number }[];
+  next: { side: TopoffSide; pid: string }[];
+  /** 起！, by the table's clock (0: somebody isn't lying still yet) */
+  goAt: number;
+  away: Record<string, number>;
+  log: (TopoffTrip & { heat: number })[];
+  tubs: Record<TopoffSide, number>;
+  winner: TopoffSide | null;
+  awards: TopoffAwards | null;
+  nextAt: number;
+};
+
+/** 端稳了: every phone a bowl of soup (engine/games/spill.ts). Times in `fell` and `log` are ms after the music started. */
+export type SpillView = {
+  id: "spill";
+  phase: "ready" | "play" | "result" | "end";
+  teams: boolean;
+  sides: Record<string, "red" | "clear">;
+  /** phones that can feel themselves move: only they play */
+  sensors: string[];
+  round: number;
+  rounds: number;
+  musicAt: number;
+  /** every change of gear in the round */
+  stretches: Stretch[];
+  in: string[];
+  fell: Fall[];
+  /** away from the game: until when they may come back */
+  away: Record<string, number>;
+  /** who has used their 上菜啦 this round, and the last one */
+  shook: string[];
+  shake: { by: string; at: number } | null;
+  log: RoundLog[];
+  points: Record<string, number>;
+  wins: Record<string, number>;
+  champions: string[];
+  nextAt: number;
+};
+
+/** 接头暗号 */
+export type PassphraseView = {
+  id: "passphrase";
+  phase: "setup" | "call" | "rule" | "pick" | "cover" | "end";
+  lang: WordLang;
+  /** some of 温哥华's words among them */
+  van: boolean;
+  timer: boolean;
+  /** what three people play: one team, or two captains and one agent for both */
+  three: Three;
+  /** one team, against nobody */
+  coop: boolean;
+  teams: Record<string, Team>;
+  callers: Record<Team, string | null>;
+  /** three people, two captains: the one who guesses for both */
+  shared: string | null;
+  words: string[];
+  /** what everyone can see: null behind a word still open (all of them, once it's over) */
+  shown: (Owner | null)[];
+  /** which cards were turned over in the game */
+  up: boolean[];
+  /** on the two captains' phones only: who is behind each word */
+  key: Owner[] | null;
+  first: Team;
+  team: Team;
+  /** guesses this team still has */
+  left: number;
+  /** the captain who is up may cover one of their own first */
+  gift: boolean;
+  waiting: Record<Team, number>;
+  turns: Turn[];
+  winner: Team | null;
+  why: "found" | "killer" | null;
+  /** who points at which card (-1: that'll do), and how many it takes */
+  votes: Record<string, number>;
+  need: number;
+  /** more than half agree: this card turns over at `at` */
+  flipping: { i: number; at: number } | null;
+  last: { i: number; what: Owner; at: number } | null;
+  /** 0: no sand-glass */
+  endsAt: number;
+  step: number;
+};
+
 export type UndercoverView = {
   id: "undercover";
   /** guess: the blank was voted out and has one try at the civilians' word */
@@ -1067,6 +1227,56 @@ export type DramaReadKind = "cry" | "deadpan" | "breakup" | "court" | "anchor" |
 /** 朗读: where the pieces come from: the Chinese internet, the English internet, or things everyone knows. */
 export type DramaReadSet = "zh" | "en" | "both";
 
+/**
+ * 戏精大赏 · 不 NG 挑战 (Dec 24): two to four teams watch the same famous moment and do it over again, word for word and
+ * face for face. The others can stop them (NG, from more than half of them), and it's from the top, the clock still
+ * going. The quickest team wins. The rules are engine/games/dramaNg.ts.
+ */
+export type DramaNg = {
+  /** who is in each team (the first is red, then blue, green, yellow), and the most teams there are people for */
+  teams: string[][];
+  most: number;
+  /** the act on now */
+  act: {
+    /** the parts on this time, and who has them in each team (null: nobody); the rest of a team help from the side */
+    parts: { role: T; play: T; first: T }[];
+    casts: (string | null)[][];
+    /** which team goes when, and whose go it is (a place in `order`) */
+    order: number[];
+    turn: number;
+    /** the teams that have rehearsed enough */
+    ready: number[];
+    /** 就演到这里: how far into the original the scene goes, seconds (null: nobody has said) */
+    to: number | null;
+    /**
+     * `wait`: the team is getting into place; `count`: three, two, one; `run`: the clock is going; `ng`: stopped, and back
+     * to the top (the clock still going); `check`: they say that's it, does anyone object; `out`: their time is on the board
+     */
+    stage: "wait" | "count" | "run" | "ng" | "check" | "out";
+    /** since when, and when the team's clock started (0: it hasn't) */
+    at: number;
+    from: number;
+    /** when they said that was it (0: they haven't) */
+    done: number;
+    /** 第几条; how many NGs they have had, and why the last one (a place in `NG_WHYS`; null: nobody has said) */
+    take: number;
+    ngs: number;
+    why: number | null;
+    /** who may stop them, who has called it in the last few seconds and when, and how many it takes */
+    judges: string[];
+    calls: { pid: string; at: number }[];
+    need: number;
+    /** at the check: who has said it's fine */
+    oks: string[];
+    /** how each team did, as they finish */
+    rows: DramaNgRow[];
+  } | null;
+};
+/** A team's go: how long it took, in how many takes, and what each NG was for. `out`: they never got to the end. */
+export type DramaNgRow = { team: number; ms: number; takes: number; out?: boolean; whys: (number | null)[] };
+/** The board, quickest first; who was in each team; which team won (null: nobody finished); how much of the original it was. */
+export type DramaNgEnd = { rows: DramaNgRow[]; teams: string[][]; win: number | null; to?: number | null };
+
 export type DramaView = {
   id: "drama";
   phase: "setup" | "brief" | "act" | "vote" | "reveal" | "end";
@@ -1087,7 +1297,11 @@ export type DramaView = {
    * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
    * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
    */
-  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null } | null;
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** times it has been moved ten seconds on or back: the player goes to where it is now */ hops?: number; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
+  /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
+  way?: "stars" | "ng";
+  /** 不 NG 挑战, while that's the way 名场面 is played */
+  ng?: DramaNg | null;
   /** when the act on now was dealt */
   dealtAt?: number;
   round: number;
@@ -1162,6 +1376,8 @@ export type DramaView = {
     thrown?: Record<string, [number, number]>;
     /** 客厅日报: which one this is, counted from a number of the night's own (it says which jokes are in it) */
     paper?: number;
+    /** 不 NG 挑战: how it ended */
+    ng?: DramaNgEnd;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1220,6 +1436,8 @@ export type DramaView = {
     twist?: T;
     show?: T;
     set?: { scene?: string; kind?: string; group?: string };
+    /** 不 NG 挑战 (`cast` is everybody who was on, the winners first) */
+    ng?: DramaNgEnd;
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
@@ -1378,6 +1596,11 @@ export type GameView =
   | RogueView
   | TruthView
   | UndercoverView
+  | PassphraseView
+  | SpillView
+  | CrackView
+  | TopoffView
+  | SaynextView
   | DrawView
   | KingView
   | PromptsView

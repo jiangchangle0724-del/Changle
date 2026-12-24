@@ -37,7 +37,9 @@
 - `site/tests/whodid.test.ts`：谁干的的规则、联机一整轮、「哪部手机都查不出是谁干的」、单机一桌、自己写的字数
 - `site/tests/engine.test.ts` 里名字以 `prompts` 开头的测试（卡片、称号、单机的一桌、联机、旧房间）；`site/tests/ai-prompts.test.ts`（AI 出题：格式、敏感词、次数）
 - `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，跑过，都过
-- 真手指：`site/scripts/ios_touch/prompts.mjs`（2026-12-24）在 iPhone 模拟器的 Safari 里把全家版玩到上台，再把谁干的传着玩一整轮：甩、按住、慢拖、撤回、键盘、揭晓的声音、每秒几帧。PR 正文写 `ios-touch: prompts`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only=prompts`。在这里先试：`PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts`（先 `npm run build`）
+- `prompts_check.py iphone`（2026-12-24，三分钟）：照 iPhone 的规矩来：没点过就没声音，划不算点；第一下划了画面不许跳；每个按钮点一下震一下、只做一次；每个按钮从边到边都按得到
+- `prompts_check.py side`（2026-12-24，十分钟）：手机横着拿、浏览器的栏都在的时候，单机和五个人的牌桌每一步量一遍：没有东西被顶栏或按钮盖住，不用滚就点得到，字没撑满按钮。`fit`、`play`、`who` 开头也多看一眼：开始按钮上没有压着东西
+- 真手指（2026-12-24，苹果 iPhone 模拟器的 Safari）：`site/scripts/ios_touch/prompts.mjs` 把全家版玩到上台，`prompts-who.mjs` 把谁干的传着玩一整轮。看的是：开始按钮上有没有压着东西、甩、按住、慢拖、撤回、键盘、听不听得到声音、每秒几帧。PR 正文写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only="prompts prompts-who"`（一次一个，分开派）。GitHub 的 Mac 不好排：两种都要（`-f mac=xcode-27` 是 iOS 27，PR 正文里写 `ios-mac: xcode-27`；默认那种是 iOS 26.5），二三十分钟没排上会自己取消，再要一次。在这里先试：`npm run build`，再 `HAND=finger PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts prompts-who`
 - iPhone 模拟器里的 Safari：`site/scripts/ios_scenes.mjs` 里名字以 `prompts-` 开头的十八个画面。PR 正文写一行 `ios-look: prompts`，贴标签 `ios-look`，图在那次运行的 artifact 里
 - CI 的截图 `game-never-have-i-ever.png` 只拍单机打开时的封面；封面下面那张是随机抽的，边上露出的颜色不算（`screens.spec.ts` 的 `HIDE`）
 
@@ -116,6 +118,17 @@
   - 自己写的一张卡放得下 40 个汉字或 80 个英文字母，别处自己出的题也一样。
   - 三种玩法摆在封面上面，抽了第一张就收起，之后在设置里换。小手机上人多时，封面这一步大家站得挤一点，卡片不变矮；联机屏幕太矮就只留设置里的。
   - 还开着旧页面的手机不会坏：服务器同时给它旧的说法（等着抽、在答、亮了）。
+- 2026-12-24 这个游戏是竖着拿的（`registry.ts` 的 `upright`）：真手机上不再弹「横过来玩，画面更大」。横着照样能玩，而且手机浏览器的上下栏都在的时候（安卓 780×280）也什么都点得到：
+  - 单机最矮的那几种，「在玩什么」那一行变成按钮旁边的一个圆钮，名字和三种玩法有地方站。
+  - 联机横着拿，干杯那一排放到卡片下面，右边一整列都给大家和按钮，谁也不用往下滚才点得到「做过 / 没做过」。横着就不放三种玩法的切换，点「换」一样有。
+- 2026-12-24 iPhone 手里的感觉：
+  - 每个按钮、每张脸点下去，iPhone 会轻轻震一下（`lib/tick.tsx` 的 `<Tick />`，安卓照旧是 `haptic`）。点了会让自己消失、或者打开一张纸的按钮，动作外面包一层 `afterTap`，不然还没震按钮就没了。划卡片震不出来：Safari 要手指停够 0.2 秒才算，快甩没有那么久。
+  - 「声音还没出来：点一下屏幕就有」不在这个游戏里出（`PromptDecks.css`）。iPhone 不把「划」当成「点」，而封面第一句就叫人划：那一条掉下来把卡片压矮 70 点，点了第一张脸又弹回去。点一下声音自己就来。
+  - 要打字的纸（自己写、自己出题、AI 出题），按钮放在纸的最底下（`Sheet` 的 `footer`），键盘上来它就在键盘上面；写字的那张卡按键盘剩下的高度变矮。以前按钮在卡片下面，键盘一上来就被挡住，只能按键盘上的对勾。
+  - Safari 工具栏后面那一条的颜色，全站一起管了（#2444，`docs/DESIGN.md`「iPhone 屏幕外面的两条」），这个游戏自己不用再写。
+  - 卡片下面那句话、封面上那句话，只在一小句和一小句之间换行（`PromptSay.tsx`）。电脑和安卓自己会找标点，iPhone 不会：它只认空格，名字两边正好都有空格，于是「是 小雨！Steve / 猜中了」，没有空格的就写满一行再断，最后剩一个「谁」字在下一行。
+  - 「收回这个章」那颗按钮在人的前面（`.pd-ask`）：小人的方框比看得见的高，左边第一个人喝了踮起来，会把它下半截盖住，点了没反应。
+- 2026-12-24 联机点人的时候（谁最有可能、谁干的），自己的脸退到后面，点不了：本来点了就没反应，iPhone 还照样震一下。谁干的里，交这件事的人最怕露馅，那句话改成「装一下，随便点个别人」。
 
 ## 还剩什么
 
@@ -124,6 +137,10 @@
 
 ## 交给别的对话
 
+- 所有中文写了 `word-break: keep-all` 的地方：iPhone 不在标点后面换行，只认空格。话长过一行就断在怪地方（这里量过，见「定过的事」）。包一层 `home/wish/Clauses.tsx`，或者 `games/PromptSay.tsx`（连名字两边的空格也管），就和电脑上一样了。想知道自己的那句在 iPhone 上断在哪，`site/scripts/webkit.py` 在这台电脑上就能看。
+- 有打字框的纸：按钮放进 `Sheet` 的 `footer`，别放在内容里，不然 iPhone 的键盘会挡住它。
+- 所有游戏：**脚本开的浏览器看不到网站自己的提示卡**（`ui/ScreenHints.tsx` 看到 `navigator.webdriver` 就不弹），所以「横过来玩，画面更大」压着你的按钮，你的检查、截图都不会告诉你。竖着玩的游戏在 `registry.ts` 写 `upright: true`；检查脚本里加一句 `Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})` 就能看到真手机上的样子（记得挡住 `/api/ev`）。真心话大冒险先发现的（#2379）。
+- 所有联机游戏：手机横着拿，干杯那一排占掉底下 68 像素，矮屏上主按钮要滚下去才看得到。这里把它放到卡片下面了（`NetPrompts.css` 最后几段），你画我猜早就这么做；左边有大图的游戏都可以照搬。
 - 游戏 · 你画我猜：`site/tests/visual/guess-opening.spec.ts` 第 28 行只等 5 秒，GitHub 忙的时候会超时，别人的 PR 会跟着红（2026-12-24 #2317 碰到一次，重跑就过）。把那一句的 `timeout` 放长一点就好。
 - 平台 · 首页与上线（`home.md`）：`/cny` 的游戏改了一个（一本正经换成我从来没有），想换回来改 `season/cnyText.ts` 的 `dinnerGames` 和两个测试里的名单。`/nye`「带小朋友」那六个没动，想放它也行（`family: true` 了）。
 - 安防（`claude/security-2026-12.md` 那个对话）：Cloudflare 往每一页塞一段自己的机器人检测脚本（`__CF$cv$params`），被我们自己的页面规矩（CSP）挡住，所以线上每页的控制台都有一条红字。不影响玩家；要放行还是在 Cloudflare 里关掉它，由那边定。
@@ -138,6 +155,11 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 我从来没有 on an iPhone: a line breaks where it pauses, and one's own face says it can't be pointed at
+- 2026-12-24 我从来没有: the button of the card one writes is over the keyboard (#2440)
+- 2026-12-24 我从来没有 in an iPhone's hand: every button ticks, the first swipe moves nothing, the way back can be pressed on all of it (#2428)
+- 2026-12-24 我从来没有 on an iPhone on its side: the notch and the home bar are counted in (#2420)
+- 2026-12-24 我从来没有: nothing over 开始 on a real phone, and everything in reach with the phone on its side (#2409)
 - 2026-12-24 我从来没有: 谁干的, a third way to play (#2317)
 - 2026-12-24 我从来没有：「自己出题」的卡片点得到了 (#2314)
 - 2026-12-22 我从来没有: 全家版, a finger instead of a drink (#2187)
@@ -175,3 +197,4 @@
 - 2026-12-22 夜 全家版上线（#2187，见「定过的事」）。试过：全家的 362 张卡和 20 个小节目在 14 种屏幕、6 到 15 人上量过，大屏用的几种大小第一次也量了（以前没量过，改小了几处字，句子长的在逗号断），全部放得下；单机和联机随机点了一遍，朋友局也重跑了；`net_test`、`watch_test` 过，无障碍检查 26 个画面都过；Safari 的引擎里从封面玩到金卡。合并后在 changle.ca 上：全家模式的首页有它，一台手机玩到上台；主人开着全家模式、三位客人没开，四部手机加大屏都是全家版，没有一个「喝」字；`/games/family` 点开会打开全家模式，`/cny` 有它；朋友局和原来一样。顺手量出来修掉的：联机「谁最有可能」8 个人在小手机上被切掉 18 像素；数手指时亮答案前手指先弯；大屏数手指时封面压住标题。
   - 本地开发（`npm run dev`）时，从游戏页开一桌，主人的桌子会停在真心话大冒险：是开发模式把动作做两遍造成的，正式版没有；脚本里先用手把桌子转过去再开始。
 - 2026-12-24 谁干的上线（#2317，见「定过的事」）。试过：每个阶段在 8 种手机尺寸、3 到 15 人、中英文、全家模式、自定惩罚下量过，都放得下；单机和联机随机乱点，乱点查出「再交一件」点了以后没有退路、主人卡在那里全桌等着，加了一个返回；`net_test`、`watch_test` 加了这一段；Safari 的引擎里从封面玩到结案；无障碍检查每个画面都过。上线后在 changle.ca 上：一部手机玩完一轮（撤回、自己写、揭晓），四部手机加大屏玩了破案、悬案、自首，再切回我从来没有；全家模式里没有一个「喝」字。写真手指的检查脚本时查出一个线上的毛病：v5 起「自己出题」的卡片用手指点不进去（以前的脚本直接填字，没点过），先单独修好上线（#2314）。苹果模拟器那天排不上（GitHub 的 Mac 太忙，一次开机用了 16 分钟，Safari 没连上），真手指那一遍还欠着：`gh workflow run ios-touch.yml -f only=prompts`。
+- 2026-12-24 白天 照「真手机才有的样子」又查了一遍。起因是真心话大冒险那边在苹果模拟器里看到「横过来玩」的卡片压着按钮：我们的检查都用脚本开的浏览器，网站的提示卡碰到它就不出来。换成像真手机的浏览器一看，这个游戏也中了，而且每次进来都中。顺着查出并修掉的：横着拿、浏览器的栏都在的时候，单机三种玩法被切掉一半、12 个人时点不到，联机要往下滚才点得到「做过 / 没做过」（#2409、#2420，刘海和底部横条也算进去量了）；第一下划，画面跳 70 点；收回按钮有一半按不到；iPhone 上按钮不震。上线后在 changle.ca 上用像真手机的浏览器核对过。苹果模拟器排了一天，GitHub 的 Mac 不够用，多半等二三十分钟就被取消；中午终于排上一次（iPhone 18 Pro，iOS 27）：真手指把谁干的从封面玩到第三个人自己写，甩、撤回、换人都对，画面每秒 57 张，然后停在键盘挡住按钮那里，就是上面说的那一处。

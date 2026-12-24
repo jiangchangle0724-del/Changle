@@ -23,6 +23,7 @@ import { accounts as accountsOf } from "./ledger";
 import { aheadOf, type Due, type Left } from "./left";
 import { movedOf, standingOf, STARTS_BY, type Standing } from "./month";
 import { onceFor } from "./once";
+import { inOne, rawOf } from "./onemoney";
 import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
 import { allKnown, FRESH_DAYS, reachOf, wholeBy, type Reach } from "./reach";
@@ -354,11 +355,11 @@ function aheadStands(asked: Asked, home: Home, store: Store, today: Day, index: 
 function hadOn(on: Day, ids: ReadonlySet<string> | null, home: Home, store: Store, answer: (told: Told) => AskResult): AskResult {
   const then = balancesOn(store, on), left = new Set(accountsOf(store).filter((a) => a.excluded).map((a) => a.id));
   const shown = home.accounts.filter((a) => (ids ? ids.has(a.id) : !left.has(a.id))), sumOf = (list: (number | null)[]): number | null => (list.length && list.every((n) => n !== null) ? total(list as number[]) : null);
-  const totals = [...group(shown, (a) => a.currency)].map(([currency, list]) => {
-    const had = list.map((a) => then.get(a.id) ?? null), amount = sumOf(had), now = sumOf(list.map((a) => a.balance));
+  const totals = [...group(shown, (a) => a.counted)].map(([currency, list]) => {
+    const had = list.map((a) => then.get(a.id)?.worth ?? null), amount = sumOf(had), now = sumOf(list.map((a) => a.worth));
     return { currency, amount, owed: total(had.map((n) => (n !== null && n < 0 ? -n : 0))), ...(amount !== null && now !== null ? { now } : {}) };
   });
-  return answer({ about: "have", accounts: shown.map(({ asOf: _, ...a }) => ({ ...a, balance: then.get(a.id) ?? null })), totals, all: !ids, on });
+  return answer({ about: "have", accounts: shown.map(({ asOf: _, ...a }) => ({ ...a, balance: then.get(a.id)?.amount ?? null, worth: then.get(a.id)?.worth ?? null })), totals, all: !ids, on });
 }
 
 /** Where things stand: a question no list of lines answers. `null`: it asks about lines after all. */
@@ -408,11 +409,11 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
     if (rest.length || !now || accounts.length !== named.length || !only("have", "owe", "held", "left", "list", "bills")) return no;
     const ids = idsOf(accounts);
     const shown = home.accounts.filter((a) => (!ids || ids.has(a.id)) && (told === "have" || (a.balance ?? 0) < 0 || (a.kind === "credit" && a.balance === null)));
-    const totals = [...group(shown, (a) => a.currency)].map(([currency, list]) => {
-      const known = list.filter((a) => a.balance !== null), asOf = known.map((a) => a.asOf).filter((d) => d !== undefined).sort()[0];
+    const totals = [...group(shown, (a) => a.counted)].map(([currency, list]) => {
+      const known = list.filter((a) => a.worth !== null), asOf = known.map((a) => a.asOf).filter((d) => d !== undefined).sort()[0];
       // (a whole that leaves an account out would not be the whole: then none is given, as in "what you have")
       const whole = !ids && told === "have" ? home.worth.find((w) => w.currency === currency) : undefined;
-      return { currency, amount: whole ? whole.today : known.length === list.length ? total(known.map((a) => a.balance!)) : null, owed: total(known.filter((a) => a.balance! < 0).map((a) => -a.balance!)), ...(asOf ? { asOf } : {}) };
+      return { currency, amount: whole ? whole.today : known.length === list.length ? total(known.map((a) => a.worth!)) : null, owed: total(known.filter((a) => a.worth! < 0).map((a) => -a.worth!)), ...(asOf ? { asOf } : {}) };
     });
     return answer({ about: told, accounts: shown, totals, all: !ids });
   };
@@ -432,7 +433,9 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   return null;
 }
 
-export function ask(question: string, store: Store, today: Day): AskResult {
+export function ask(question: string, book: Store, today: Day): AskResult {
+  // (every amount in one currency: onemoney.ts)
+  const store = inOne(book);
   const text = question.normalize("NFKC").replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ");
   // Never answer just the first part of a longer question.
   if (!text || text.length > 100) return unknown();
@@ -521,7 +524,7 @@ export function ask(question: string, store: Store, today: Day): AskResult {
   // (a word of the statement's, whole: "am" is not found in AMAZON)
   const found = rest.map((p) => p.text.toLowerCase()).map((s) => (/\p{Script=Han}/u.test(s) ? (text: string) => text.includes(s) : (text: string) => ` ${text.replace(/[^\p{L}\p{N}&]+/gu, " ")} `.includes(` ${s} `)));
   const holds = ({ txn }: Shown): boolean => found.every((f) => f(index.wording.get(txn.id)!.toLowerCase()));
-  const lineOptions = { index, today, near: copies ? nearTwice(store) : [], copies: copies ? twice(store) : [], search };
+  const lineOptions = { index, today, near: copies ? nearTwice(rawOf(store)) : [], copies: copies ? twice(rawOf(store)) : [], search };
   /** The rows of some of the parts; parts of one kind are taken together. */
   const rowsOf = (list: Part[]): Shown[] => {
     const kinds = [...group(list.filter((p) => !p.not && p.search === undefined && p.kind !== "rest"), (p) => (p.when?.days ? "days" : p.kind)).values()].map((same) => same.map(fits));
@@ -754,7 +757,8 @@ const numberIn = (text: string | undefined): number => {
  * "那上个月呢", "what about dining": the question asked before it, with this in place of what that one said of the same
  * kind. Any other question is given back as it is, and so is one that this cannot be put into.
  */
-export function inTurn(question: string, last: string | undefined, store: Store, today: Day): string {
+export function inTurn(question: string, last: string | undefined, book: Store, today: Day): string {
+  const store = inOne(book);
   const said = question.normalize("NFKC").trim().replace(/[?!.。]+$/, "").trim();
   const m = /^(?:那么?|还有)?\s*(.+?)\s*(?:呢|又怎样)$/.exec(said) ?? /^(?:and|(?:and )?(?:what|how) about|what of)\s+(.+)$/i.exec(said);
   if (!last || !m) return question;
@@ -777,7 +781,8 @@ export function inTurn(question: string, last: string | undefined, store: Store,
 
 /** What is worth asking of this book today, the most telling first. */
 export type Idea = "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
-export function ideasOf(store: Store, today: Day): { idea: Idea; merchant?: string }[] {
+export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: string }[] {
+  const store = inOne(book);
   return onceFor(store, `ask ideas ${today}`, () => {
     const home = homeOf(store, today, 6), main = home.months[0], ahead = home.ahead.flatMap((a) => a.items);
     const standing = main?.standing(main.first), out: { idea: Idea; merchant?: string }[] = [];

@@ -14,7 +14,7 @@ ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
 os.makedirs(OUT, exist_ok=True)
 # the lobby's games in order (ONLINE_GAMES in shared/protocol.ts): a game's index is its tile
-ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"]
+ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"]
 GAME_INDEX = {g: i for i, g in enumerate(ORDER)}
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Kev"])]
 
@@ -1237,7 +1237,7 @@ def t_superlatives_people(browser):
 
 
 def t_superlatives_hot(browser):
-    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host is bleeped, and the photo goes out pixelated."""
+    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host says them out loud (or is bleeped, where there is no recording), and the photo goes out pixelated."""
     pg = phone(browser, "solo-hot", players=PLAYERS[:4], sound=True)
     pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
     pg.wait_for_selector(".aw-front")
@@ -1270,7 +1270,10 @@ def t_superlatives_hot(browser):
     sup_btn(pg, "开始颁奖").click()
     pg.wait_for_selector(".aw-tags")
     pg.wait_for_timeout(1200)
-    ok(until(lambda: any(x.get("bleep") for x in pg.evaluate("() => window.__hostSaid || []")), 9000), "hot: the host is bleeped")
+    # (a recording MiniMax wouldn't make, or nobody has made yet, is a bleep: unread.ts)
+    how = pg.evaluate("async (zh) => { const { TITLES } = await import('/src/data/superlatives.ts'); const { saidHow } = await import('/src/party/superlatives/lines.ts'); return saidHow(TITLES.find((t) => t.zh.replace(/\\s+/g, '') === zh), 'zh'); }", sup_title(pg))
+    heard = lambda: pg.evaluate("() => window.__hostSaid || []")
+    ok(until(lambda: len(heard()) == 2, 9000) and re.sub(r"\s+", "", heard()[1]["line"]) == sup_title(pg) and bool(heard()[1].get("bleep")) == (how == "bleep"), f"hot: the host says it out loud, or is bleeped ({how}, {heard()[1:]})")
     seen = []
     for k in range(6):
         seen += sup_packs(pg)
@@ -1942,7 +1945,7 @@ def t_postit_single(browser):
     ok(until(lambda: pads.nth(1).get_attribute("aria-checked") == "true"), "a tap on the next pad picks it")
     pg.get_by_role("radio", name="派对").click()
     ok(until(lambda: "有点辣" in (pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label") or "")), "the party shelf starts with its first deck")
-    pg.locator(".game-setup").click()
+    pg.locator(".pi-ways-more").click()
     pg.get_by_role("button", name="45 秒").click()
     pg.get_by_role("button", name="好了").click()
     pg.wait_for_timeout(500)
@@ -2079,6 +2082,28 @@ def t_postit_phone(browser):
     pg.wait_for_timeout(600)
     ok(not card(), "nor over the notes afterwards")
     shot(pg, "pi-iphone")
+    # face to face the phone is passed twice and then lies between them, turned by lying there more often than not
+    pg.set_viewport_size({"width": 402, "height": 700})
+    pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="重新开始").click()
+    pg.get_by_role("radio", name="面对面").click()
+    pg.get_by_role("button", name="开始", exact=True).click()
+    for n in range(2):
+        pad = pg.locator(".pi-peek-pad")
+        pad.wait_for()
+        pg.wait_for_timeout(700)
+        n or ok(taller() == 0, "a look at the other's word is no taller than the glass either")
+        pad.focus()
+        pg.keyboard.down(" ")
+        pg.wait_for_timeout(500)
+        pg.keyboard.up(" ")
+        pg.locator(".game-actions .btn-primary:enabled").click()
+    pg.wait_for_selector(".pi-board")
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(2300)
+    ok(pg.locator(".ui-hint").count() == 1 and not card(), "nothing of the site's lies on the table between them")
+    ok(ticks(".pi-say") > 95 and ticks(".pi-got") > 95 and ticks(".pi-band-more") > 95, "and there, too, the whole of a button ticks")
     errors([pg])
     ctx.close()
 
@@ -2176,6 +2201,380 @@ def t_postit_nye(browser):
         ok(on.startswith(first) and toy, f"{now[:10]}: {on} first, with its toy")
         errors([pg])
         pg.context.close()
+
+
+PI_MIDDLE = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); return document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot')?.getAttribute('aria-label') ?? ''; }"
+
+
+def t_postit_mime(browser):
+    """只比划: sides, whose people may only act it out. Three passes a turn, and a stamp for whoever talks."""
+    pg = phone(browser, "mime", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="只比划").click()
+    ok(until(lambda: "动作表演" in pg.evaluate(PI_MIDDLE)), "the shelf goes to the deck this is best with, as nobody has picked one")
+    pg.get_by_role("button", name="开始", exact=True).click()
+    pg.wait_for_selector(".pi-camps")
+    who = lambda: [c.locator(".pi-camp-one").all_inner_texts() for c in pg.locator(".pi-camp").all()]
+    at = who()
+    ok([len(x) for x in at] == [2, 2], "four people make two sides")
+    pg.locator(".pi-camp").first.locator(".pi-camp-one").first.click()
+    ok(until(lambda: [len(x) for x in who()] == [1, 3]), "a tap takes somebody over to the other side")
+    pg.locator(".pi-camp").nth(1).locator(".pi-camp-one").last.click()
+    ok(until(lambda: [len(x) for x in who()] == [2, 2]), "and back")
+    pg.get_by_role("button", name="打乱").click()
+    pg.wait_for_timeout(300)
+    ok(sorted(sum(who(), [])) == sorted(sum(at, [])), "shuffled, and nobody is lost")
+    shot(pg, "pi-sides")
+    sides = who()
+    pg.get_by_role("button", name="就这么分").click()
+    pg.wait_for_selector(".pi-hand")
+    ok("粉队派出" in pg.locator(".pi-hand").inner_text() and pg.locator(".pi-hand .pass-name").inner_text() in sides[0][0], "a side sends one of its own up")
+    ok("只能比划" in pg.locator(".pi-hush").inner_text(), "and is told that acting is all they may do")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(500)
+    word = lambda: pg.locator(".heads-pad").get_attribute("aria-label")
+    score = lambda: pg.locator(".heads-score > span").last.inner_text()
+    left = lambda: pg.locator(".heads-passes svg:not(.is-used)").count()
+
+    def does(key):
+        was = word()
+        pg.keyboard.press(key)
+        pg.wait_for_timeout(560)
+        return word() != was
+
+    ok(does("ArrowDown") and score() == "1" and left() == 3, "one right, three passes")
+    ok(does("ArrowUp") and does("ArrowUp") and does("ArrowUp") and left() == 0, "three passes, and they are gone")
+    ok(not does("ArrowUp") and pg.locator(".heads-nope").count() == 1 and score() == "1", "a fourth one is no pass: the word stays on")
+    was = word()
+    pg.locator(".heads-foul").click()
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_timeout(120)
+    ok(word() == was and score() == "1", "somebody talked: the word is stamped, and can't be got any more")
+    ok(until(lambda: word() != was) and score() == "1", "then it's off, and counts for nothing")
+    ok(does("ArrowDown") and score() == "2", "the next one counts again")
+    shot(pg, "pi-mime")
+    pg.locator(".heads-icon").click()
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.wait_for_timeout(1700)
+    ok(pg.locator(".pi-haul-note").count() == 7 and pg.locator(".pi-haul-note.is-ok").count() == 2 and pg.locator(".pi-haul-foul").count() == 1, "on the wall: two right, three passed, the one it ended on, and the void one says why")
+    pg.get_by_role("button", name="下一队：蓝队").click()
+    pg.wait_for_selector(".pi-hand")
+    ok("蓝队派出" in pg.locator(".pi-hand").inner_text(), "then the other side")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(500)
+    ok(left() == 3 and does("ArrowDown"), "with three passes of its own")
+    pg.locator(".heads-icon").click()
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.get_by_role("button", name="看哪队猜得最多").click()
+    pg.wait_for_selector(".pi-share.is-in", timeout=15000)
+    ok([x.strip() for x in pg.locator(".pi-podium-name").all_inner_texts()] == ["粉队", "蓝队"] and "粉队" in pg.locator(".pi-podium > .is-top").inner_text(), "two piles, a side each, and the taller one has won")
+    pg.wait_for_selector(".stamp-layer", timeout=6000)
+    ok("蓝队" in pg.locator(".stamp-layer").inner_text(), "the penalty is the side's")
+    clear_stamps([pg], wait=False)
+    pg.get_by_role("button", name="再来一轮").click()
+    pg.wait_for_selector(".pi-hand")
+    ok(pg.locator(".pi-hand .pass-name").inner_text() in sides[0][1], "one more round, and somebody else goes up for them")
+    # a table that hasn't said its names plays in colours
+    errors([pg])
+    pg.context.close()
+    pg = phone(browser, "colours", lang="en")
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="Charades").click()
+    pg.get_by_role("button", name="Start", exact=True).click()
+    pg.wait_for_selector(".pi-hand")
+    ok("Pink" in pg.locator(".pi-hand").inner_text(), "nobody's name given: the sides are colours, and there is nobody to share out")
+    errors([pg])
+    pg.context.close()
+
+
+# A phone in a hand: which way its screen looks (yaw, 0 away from whoever holds it, 180 at them) and how far up, in degrees,
+# and what its sensors say of that. window.__hand(yaw, up, ms) moves it there.
+PI_HAND = """(() => {
+  for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) if (E && E.requestPermission) E.requestPermission = async () => "granted";
+  const R = Math.PI / 180, at = { yaw: 180, up: 45 };
+  const says = (yaw, up) => {
+    // (held upright: beta is all there is to its tilt, and gamma nothing, on both sides of straight up)
+    return [((yaw + 540) % 360) - 180, 90 - up, 0];
+  };
+  window.__hand = (yaw, up, ms) => new Promise((done) => {
+    const was = { ...at }, t0 = performance.now();
+    const go = () => {
+      const t = Math.min(1, (performance.now() - t0) / ms), e = t * t * (3 - 2 * t);
+      at.yaw = was.yaw + (yaw - was.yaw) * e;
+      at.up = was.up + (up - was.up) * e;
+      t < 1 ? setTimeout(go, 12) : done();
+    };
+    go();
+  });
+  setInterval(() => {
+    const k = 0.5 * Math.sin(performance.now() / 40), [alpha, beta, gamma] = says(at.yaw + k, at.up + k);
+    dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha, beta, gamma }));
+  }, 16);
+})()"""
+
+
+def t_postit_two(browser):
+    """面对面 with a phone each: a code from one to the other, a word on each forehead, covered before whoever wears it can read it."""
+    host, guest = phone(browser, "two", players=PLAYERS[:2]), phone(browser, "two-other")
+    for pg in (host, guest):
+        pg.add_init_script(PI_HAND)
+    up = lambda pg: pg.evaluate("() => window.__hand(0, 2, 500)")
+    down = lambda pg: pg.evaluate("() => window.__hand(180, 45, 500)")
+    word = lambda pg: pg.locator(".heads-pad").get_attribute("aria-label")
+    at = lambda pg, step: pg.locator(f".pi-worn.is-{step}").count() == 1
+
+    host.goto(BASE + "#/g/postit", wait_until="networkidle")
+    host.get_by_role("radio", name="面对面").click()
+    host.locator(".pi-ways-more").click()
+    host.get_by_role("button", name="2 部", exact=True).click()
+    host.get_by_role("button", name="好了", exact=True).click()
+    ok(until(lambda: "2 部" in host.locator(".pi-ways-more").inner_text()), "a phone each: it says so beside the ways to play")
+    until(lambda: host.locator(".sheet-backdrop").count() == 0)
+    host.get_by_role("button", name="开始", exact=True).click()
+    host.wait_for_selector(".pi-code-note svg")
+    link = host.locator(".pi-code-note").get_attribute("data-link")
+    ok(len(link) < 90 and "#vs=people." in link, "a code with little in it, and what is in it after the #")
+    shot(host, "pi-code")
+    guest.goto(BASE.rstrip("/") + "/" + link.split("/", 3)[3], wait_until="networkidle")
+    ok(until(lambda: "人物角色" in guest.locator(".pi-hand").inner_text()) and "#" not in guest.url, "the phone that scanned it is in: it knows what kind of word it will be")
+    guest.get_by_role("button", name="准备好了").click()
+    guest.wait_for_selector(".pi-worn.is-raise")
+    guest.evaluate("() => window.__hand(176, 6, 300)")
+    guest.wait_for_timeout(1500)
+    guest.locator(".heads-pad").click(force=True)
+    guest.wait_for_timeout(300)
+    ok(at(guest, "raise"), "held up straight to be read, it waits, and a tap doesn't start it in their hand either")
+    host.get_by_role("button", name="扫好了").click()
+    words = []
+    for pg in (guest, host):
+        up(pg)
+        ok(until(lambda: at(pg, "on"), 9000), "on the forehead: 3, 2, 1, and the word")
+        words.append(word(pg))
+    ok(len(set(words)) == 2, "another word on each")
+    shot(guest, "pi-worn")
+    for pg in (guest, host):
+        down(pg)
+        ok(until(lambda: at(pg, "off") and word(pg) == "", 1500), "down it comes, and it is covered")
+    shot(guest, "pi-cover")
+    guest.evaluate("() => window.__hand(178, 5, 300)")
+    guest.wait_for_timeout(1500)
+    ok(at(guest, "off"), "whoever reads what is on it sees nothing of the word, however they hold it")
+    up(guest)
+    ok(until(lambda: at(guest, "on"), 4000) and word(guest) == words[0], "nobody has said it yet: back up, and it goes on")
+    down(guest)
+    guest.locator(".pi-cover .pi-say").first.click()
+    guest.wait_for_selector(".pi-reveal")
+    ok(not any(w in guest.locator(".pi-reveal").inner_text() for w in words[0].split(" ")), "first! And it is still under the note")
+    guest.locator(".pi-reveal-pull").click()
+    ok(until(lambda: guest.locator(".pi-reveal.is-open").count() == 1), "the note comes off")
+    guest.locator(".pi-reveal-foot button").first.click()
+    guest.wait_for_selector(".pi-outcome")
+    score = lambda pg: [x.strip() for x in pg.locator(".pi-outcome-score b").all_inner_texts()]
+    ok(score(guest) == ["1", "0"], "a point for this side")
+    host.locator(".pi-cover .pi-say").last.click()
+    host.wait_for_selector(".pi-outcome")
+    ok(score(host) == ["0", "1"] and until(lambda: host.locator(".stamp-layer").count() == 1, 5000), "the other phone counts it for them, and whoever holds it drinks")
+    clear_stamps([host], wait=False)
+    guest.wait_for_timeout(2200)
+    ok(guest.locator(".stamp-layer").count() == 0, "whoever was first doesn't")
+    host.get_by_role("button", name="再来一张").click()
+    up(host)
+    ok(until(lambda: at(host, "on"), 9000) and word(host) not in words, "another word")
+    host.reload(wait_until="networkidle")
+    host.get_by_role("button", name="继续这局").click()
+    ok(until(lambda: host.locator(".pi-hand").count() == 1) and host.locator(".pi-worn").count() == 0, "closed and opened again: the word isn't there to be read")
+    errors([host, guest])
+    host.context.close()
+    # (the same sense starts a turn of the other ways: not in the hand of whoever is still reading what to do)
+    guest.get_by_role("button", name="换一本词").click()
+    guest.get_by_role("radio", name="给提示").click()
+    guest.evaluate("() => window.__hand(178, 5, 1)")
+    guest.get_by_role("button", name="开始", exact=True).click()
+    guest.get_by_role("button", name="准备好了").click()
+    guest.wait_for_selector(".heads-stage.is-raise")
+    guest.wait_for_timeout(1600)
+    ok(guest.locator(".heads-stage.is-raise").count() == 1, "one phone, for clues: held up straight to be read, it waits too")
+    up(guest)
+    ok(until(lambda: guest.locator(".heads-stage.is-play").count() == 1, 9000), "and starts on the forehead")
+    errors([guest])
+    guest.context.close()
+    # a phone that can't feel itself move, on its side; and a code that lost its end
+    pg = phone(browser, "two-still", lang="en", w=750, h=340)
+    pg.goto(BASE.rstrip("/") + "/" + link.split("/", 3)[3], wait_until="networkidle")
+    pg.get_by_role("button", name="I'm ready").click()
+    pg.locator(".heads-start").click()
+    ok(until(lambda: at(pg, "on"), 9000), "no sensors: a tap starts it")
+    pg.locator(".pi-worn-tap").click()
+    ok(until(lambda: at(pg, "off")), "and a tap covers it")
+    pg.get_by_role("button", name="Carry on").click()
+    ok(until(lambda: at(pg, "raise")), "on it goes, from the start")
+    pg.locator(".heads-start").click()
+    ok(until(lambda: at(pg, "on"), 9000), "3, 2, 1 again")
+    pg.locator(".pi-worn-tap").click()
+    pg.get_by_role("button", name="Give up, show it").click()
+    ok(until(lambda: "Neither" in pg.locator(".pi-outcome").inner_text()) and until(lambda: pg.locator(".stamp-layer").count() == 1, 5000), "nobody got it: a drink here too")
+    pg.goto(BASE.rstrip("/") + "/" + link.split("/", 3)[3].split(".")[0] + ".")
+    ok(until(lambda: pg.locator(".sheet").count() == 1), "a code that lost its end says so")
+    errors([pg])
+    pg.context.close()
+
+
+def t_postit_face(browser):
+    """面对面: a word each that only the other one has seen, yes or no questions by turns, the phone flat between the two."""
+    pg = phone(browser, "face", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="面对面").click()
+    ok(until(lambda: "人物" in pg.evaluate(PI_MIDDLE)) and "1 部手机" in pg.locator(".pi-ways-more").inner_text(), "the shelf goes to the people, and one phone is enough")
+    pg.get_by_role("button", name="开始", exact=True).click()
+    words = []
+
+    def look():
+        pg.wait_for_selector(".pi-peek-pad")
+        # (the sheet that was over it is still on its way down)
+        until(lambda: pg.locator(".sheet-backdrop").count() == 0)
+        pg.wait_for_timeout(300)
+        pad = pg.locator(".pi-peek-pad")
+        on = pg.locator(".game-actions .btn-primary")
+        says = lambda: pad.locator("[role=status]").inner_text().strip()
+        ok(on.is_disabled() and says() == "", "nothing is given away, and there is no going on, until somebody has looked")
+        box = pad.bounding_box()
+        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.mouse.down()
+        ok(until(lambda: says() != ""), "held, it shows the word")
+        words.append(says())
+        pg.wait_for_timeout(500)
+        shot(pg, f"pi-peek{len(words)}")
+        pg.mouse.up()
+        ok(until(lambda: says() == "") and until(lambda: on.is_enabled()), "let go, it is covered, and on it goes")
+        on.click()
+
+    look()
+    ok(until(lambda: pg.locator(".pi-peek .pass-name").inner_text() == PLAYERS[1]["name"]), "then the other one looks")
+    look()
+    ok(len(set(words)) == 2, "a word each")
+    pg.wait_for_selector(".pi-board")
+    pg.wait_for_timeout(900)
+    near, far = pg.locator(".pi-half.is-near"), pg.locator(".pi-half.is-far")
+    ok(far.evaluate("(e) => getComputedStyle(e).rotate") == "180deg" and near.evaluate("(e) => getComputedStyle(e).rotate") == "none", "a half each, the far one turned to whoever sits across")
+    ok(not any(w in pg.locator(".pi-board").inner_text() for w in words), "neither word is on the table")
+    asks = lambda: near.evaluate("(e) => e.classList.contains('is-asking')")
+    ok(asks() and far.locator(".pi-say").count() == 2, "one asks, the other one has yes and no in front of them")
+    shot(pg, "pi-board")
+
+    def say(yes, by):
+        by.locator(".pi-say").nth(0 if yes else 1).click()
+
+    say(True, far)
+    ok(until(lambda: pg.locator(".pi-fly").count() == 1, 900), "the answer goes across the table")
+    ok(until(lambda: not asks(), 4000) and near.locator(".pi-trail .is-yes").count() == 1, "it is theirs to keep, and now the other one asks")
+    pg.wait_for_timeout(500)
+    card = far.locator(".pi-offer-card").inner_text()
+    far.locator(".pi-offer-other").click()
+    ok(until(lambda: far.locator(".pi-offer-card").inner_text() != card), "not that question: another")
+    card = far.locator(".pi-offer-card").inner_text()
+    far.locator(".pi-offer-card").click()
+    ok(until(lambda: near.locator(".pi-asked-card").count() == 1 and near.locator(".pi-asked-card").inner_text() == card), "a card pushed across is read by whoever has to answer")
+    pg.wait_for_timeout(500)
+    say(False, near)
+    ok(until(asks, 4000) and len(far.locator(".pi-trail .is-no").first.inner_text()) > 1, "and what it was about is kept with the answer")
+    far.locator(".pi-trail button").click()
+    ok(until(lambda: far.locator(".pi-trail .is-yes").count() == 1), "a wrong tap is put right")
+    # the round button: a hint, a referee
+    pg.locator(".pi-band-more").click()
+    pg.get_by_role("button", name="给个提示").click()
+    ok(until(lambda: near.locator(".pi-covered i").count() == len([c for c in words[1] if c.isalnum()])), "a hint: as many squares as their word has letters")
+    pg.wait_for_timeout(500)
+    pg.locator(".pi-band-more").click()
+    pg.get_by_role("button", name="两边都朝着我").click()
+    ok(until(lambda: far.evaluate("(e) => getComputedStyle(e).rotate") == "none"), "one person with the phone: both halves the same way up")
+    pg.get_by_role("button", name="两边都朝着我").click()
+    pg.get_by_role("button", name="继续").click()
+    pg.wait_for_timeout(600)
+    # the phone is closed in the middle of it
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    pg.wait_for_selector(".pi-board")
+    pg.wait_for_timeout(700)
+    ok(asks() and near.locator(".pi-covered").count() == 1 and far.locator(".pi-trail .is-yes").count() == 1, "it comes back as it was")
+    # forgotten: another look, and on it goes
+    pg.locator(".pi-band-more").click()
+    pg.get_by_role("button", name=re.compile(f"{PLAYERS[1]['name']} ?忘了")).click()
+    look()
+    ok(words[-1] == words[1], "forgotten: the same word again")
+    pg.wait_for_selector(".pi-board")
+    pg.wait_for_timeout(700)
+    far.locator(".pi-got").click()
+    pg.wait_for_selector(".pi-reveal")
+    ok(PLAYERS[0]["name"] in pg.locator(".pi-reveal-title").inner_text() and not any(w in pg.locator(".pi-reveal").inner_text() for w in words), "said it! And the word is still under the note")
+    pg.get_by_role("button", name="点错了，还没猜中").click()
+    ok(until(lambda: pg.locator(".pi-board").count() == 1 and pg.locator(".pi-reveal").count() == 0) and asks(), "a tap beside it: back to the table, nothing lost")
+    pg.wait_for_timeout(700)
+    far.locator(".pi-got").click()
+    pg.locator(".pi-reveal-pull").click()
+    ok(until(lambda: pg.locator(".pi-reveal.is-open").count() == 1), "the note comes off")
+    pg.locator(".pi-reveal-foot button").first.click()
+    pg.wait_for_selector(".pi-outcome")
+    said = pg.locator(".pi-outcome").inner_text()
+    ok(all(w in said for w in words[:2]) and pg.locator(".pi-outcome .is-won strong").inner_text() == PLAYERS[0]["name"], "both words are out, and who was first")
+    ok([x.strip() for x in pg.locator(".pi-outcome-score b").all_inner_texts()] == ["1", "0"], "a point")
+    pg.wait_for_selector(".stamp-layer", timeout=6000)
+    ok(PLAYERS[1]["name"] in pg.locator(".stamp-layer").inner_text(), "the other one drinks")
+    clear_stamps([pg], wait=False)
+    shot(pg, "pi-outcome")
+    pg.get_by_role("button", name="再来一张").click()
+    look()
+    look()
+    ok(len(set(words[-2:] + words[:2])) == 4, "two new words")
+    pg.wait_for_selector(".pi-board")
+    pg.wait_for_timeout(700)
+    ok(not asks() and near.locator(".pi-half-wins").inner_text() == "1", "whoever started last time starts second, and the score goes on")
+    pg.locator(".pi-band-more").click()
+    pg.get_by_role("button", name="都不猜了").click()
+    pg.wait_for_selector(".pi-outcome")
+    ok("谁也没猜出来" in pg.locator(".pi-outcome").inner_text() and [x.strip() for x in pg.locator(".pi-outcome-score b").all_inner_texts()] == ["1", "0"], "nobody got it: no points")
+    pg.get_by_role("button", name="再来一张").click()
+    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 900) and all(p["name"] in pg.locator(".stamp-layer").inner_text() for p in PLAYERS[:2]), "on they go before the penalty came: it comes at once, for both")
+    clear_stamps([pg], wait=False)
+    ok(until(lambda: pg.locator(".pi-peek-pad").count() == 1), "and then on it goes")
+    errors([pg])
+    pg.context.close()
+    # two sides, everybody up once; and a phone lying the other way between them
+    pg = phone(browser, "face-sides", lang="en", players=PLAYERS[:3], w=750, h=340)
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.get_by_role("radio", name="Face off").click()
+    pg.get_by_role("button", name="Start", exact=True).click()
+    ok(until(lambda: pg.locator(".pi-camp").count() == 2), "three people: two sides")
+    pg.get_by_role("button", name="Play", exact=True).click()
+    for n in range(2):
+        look()
+        look()
+        pg.wait_for_selector(".pi-board")
+        pg.wait_for_timeout(700)
+        if not n:
+            box = lambda sel: pg.locator(sel).bounding_box()
+            ok(box(".pi-half.is-near")["x"] < box(".pi-band")["x"] < box(".pi-half.is-far")["x"], "lying the other way, the two sit left and right of it")
+            shot(pg, "pi-board-lying")
+        pg.locator(".pi-half.is-asked .pi-got").click()
+        pg.locator(".pi-reveal-pull").click()
+        pg.wait_for_selector(".pi-reveal.is-open")
+        pg.locator(".pi-reveal-foot button").first.click()
+        pg.wait_for_selector(".stamp-layer", timeout=8000)
+        clear_stamps([pg], wait=False)
+        pg.locator(".game-actions .btn-primary").click()
+    pg.wait_for_selector(".pi-podium")
+    ok(until(lambda: "draw" in pg.locator(".pl-board-title").inner_text()), "one all, everybody has been up: a draw")
+    errors([pg])
+    pg.context.close()
 
 
 def t_postit_own(browser):
@@ -4651,7 +5050,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_real, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_phone, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

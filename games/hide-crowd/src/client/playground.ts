@@ -5,7 +5,7 @@
 // `relays`); the crowd walks here, by the rules themselves (engine createWarmUp): 20 steps a second in
 // the page, nothing for the server to work out. Nobody hides and nothing counts: it's to find yourself,
 // learn the stick, and knock a friend over before the first round.
-import { advanceMatch, characterForOwner, createWarmUp, enterCrowd, INPUT_STALE_MS, leaveCrowd, nextPunch, SIMULATION_STEP_MS, startPunch, type ArenaId, type MatchState, type Vector } from "../engine";
+import { advanceMatch, characterForOwner, createWarmUp, enterCrowd, INPUT_STALE_MS, isDizzy, leaveCrowd, nextPunch, SIMULATION_STEP_MS, startPunch, type ArenaId, type MatchState, type Vector } from "../engine";
 import type { AvatarView } from "../room/protocol";
 import { wallNow } from "./now";
 import { turned } from "./stick";
@@ -124,7 +124,7 @@ export class WarmUp {
       if (event.t === "tag" || event.t === "foul" || event.t === "swing") this.impact = { id: event.id, type: event.t };
     }
     this.seen = this.state.nextEventId;
-    return { arena: this.state.arena, avatars: this.avatars(), impact: this.impact, playing: now < this.playingUntil };
+    return { arena: this.state.arena, avatars: this.avatars(now), impact: this.impact, playing: now < this.playingUntil };
   }
 
   /** where someone is (for the tests) */
@@ -137,9 +137,10 @@ export class WarmUp {
     this.playingUntil = Math.max(this.playingUntil, until);
   }
 
-  private avatars(): AvatarView[] {
+  private avatars(now: number): AvatarView[] {
     return this.state.characters.map((body) => {
       const avatar: AvatarView = { x: r2(body.x), y: r2(body.y), f: r2(body.facing), vx: r2(body.velocity.x), vy: r2(body.velocity.y), p: body.pose };
+      if (isDizzy(body, now)) avatar.z = 1;
       const seat = body.kind === "player" ? seatOf(body.ownerId) : -1;
       if (seat >= 0) Object.assign(avatar, { n: this.names.get(seat) ?? body.name, s: seat, live: 1 });
       return avatar;

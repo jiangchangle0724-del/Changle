@@ -24,7 +24,7 @@ const stepOf = (n: number) => (n > 4 ? 420 : 720);
 const castingMs = (n: number) => LEAD + n * stepOf(n) + TAIL;
 
 /** Someone on stage didn't ask to be: lots were drawn. (Everyone up, or all volunteers: nothing to draw.) */
-const drawn = (v: DramaView, players: number) => v.cast.length > 0 && v.cast.length < players && v.cast.some((c) => v.want?.[c.pid] !== "act");
+const drawn = (v: DramaView, players: number) => !v.ng && v.cast.length > 0 && v.cast.length < players && v.cast.some((c) => v.want?.[c.pid] !== "act");
 
 /** Whether the lots are still being drawn for this act; `skip` is a tap that has seen enough. */
 export function useCasting(v: DramaView, players: number, startedAt: number, now: () => number): { on: boolean; skip: () => void } {

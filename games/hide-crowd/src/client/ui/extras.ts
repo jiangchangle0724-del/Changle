@@ -100,7 +100,7 @@ export function addExtras(scene: THREE.Scene, arena: ArenaId, kit: PeopleKit, co
   }
   return {
     update(dt, now, moodAt, reduced) {
-      for (const person of people) person.update(dt, now, 0, "idle", "over", moodAt(person.root.position.x, person.root.position.z), reduced);
+      for (const person of people) person.update(dt, now, 0, "idle", moodAt(person.root.position.x, person.root.position.z), reduced);
     },
     dispose() {
       for (const person of people) {

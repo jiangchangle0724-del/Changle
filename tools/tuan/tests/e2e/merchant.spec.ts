@@ -766,6 +766,7 @@ test("the owner sets a shop up and starts a group buy by hand", async ({ browser
   await page.goto("/tuan/my/owner");
   await expect(page.locator(".wb-title h1")).toHaveText("站长");
   const panel = page.locator(".panel", { hasText: "建店或改店" });
+  await panel.getByText("自己填：建店、改店、开团").click();
   const slug = `demo-${word()}`;
 
   // a shop
@@ -817,6 +818,7 @@ test("the owner fills the forms from a file: a shop and its group buy in one go"
   const page = await phone(browser, { session: SESSION.owner });
   await page.goto("/tuan/my/owner");
   const panel = page.locator(".panel", { hasText: "建店或改店" });
+  await panel.getByText("自己填：建店、改店、开团").click();
   const pick = panel.locator('input[type="file"]');
   const both = panel.getByRole("button", { name: "建店并开团" });
   const slug = `file-${word()}`;
@@ -892,6 +894,7 @@ test("the owner fills the forms from a file: a shop and its group buy in one go"
 
   // a group buy alone fills only its document: the shop is chosen from the list
   await page.goto("/tuan/my/owner");
+  await panel.getByText("自己填：建店、改店、开团").click();
   await pick.setInputFiles(json({ ...offer, title: "第二个团" }));
   await expect(panel.getByText(read("—", "第二个团"))).toBeVisible();
   await expect(both).toHaveCount(0);
@@ -1765,6 +1768,8 @@ test("on a small phone: the merchant's pages fit, and everything to tap is big e
   await page.locator(".tabbar-tab", { hasText: "站长" }).click();
   await expect(page.locator("form.stack")).toHaveCount(2);
   await fits(page, "站长, with the owner's panel");
+  await page.getByText("自己填：建店、改店、开团").click();
+  await fits(page, "the owner's own forms");
   const file = { shop: { slug: "a-shop-with-a-long-address", name: "名字很长很长的一家测试小店 A Shop With A Long Name" }, offer: { title: "本周大米团 · 周五到货 · 冷冻肉和米面粮油一起团", items: [], points: [], rules: [] } };
   await page.locator('.panel input[type="file"]').setInputFiles({ name: "import.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(page.getByRole("button", { name: "建店并开团" })).toBeVisible();
@@ -2395,7 +2400,7 @@ test.describe("T43 first sale", () => {
     await catchCopies(page);
     const now = Date.now();
     const book = sampleBook(now);
-    const shop = { ...book.shop, slug: "jam-test", name: "果酱小屋", role: "full", rights: ["goods", "page"], since: now, listed: true, firstAt: null };
+    const shop = { ...book.shop, slug: "jam-test", name: "果酱小屋", role: "full", rights: ["goods", "page"], since: now, listed: true, firstAt: null, pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 0, pay: 0, hand: 0 }, best: [], low: [], next: [] } };
     const offer = { ...book.offer, kind: "store", status: "draft", title: "店里的商品", opensAt: null, orders: 0, fresh: 0, total: 0 };
     const me = { name: "小莓", email: "jam@example.test", owner: false };
     await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [{ ...shop, offers: offer.status === "open" ? [offer] : [] }] } }));
@@ -2603,6 +2608,7 @@ test.describe("T31 – payment and shop guards", () => {
     page.on("request", req => {
       if (req.url().endsWith("/api/admin/shops")) sent.push(req.postDataJSON());
     });
+    await page.getByText("自己填：建店、改店、开团").click();
     await page.locator('[name="editShop"]').check();
     await page.locator('[name="slug"]').fill(slug);
     await page.locator('[name="change-name"]').check();
@@ -2679,7 +2685,7 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
   await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 1000]], { source: "poster" });
   const page = await phone(browser, { session: SESSION.owner });
   await page.goto("/tuan/my/owner");
-  await page.getByRole("link", { name: "看全站增长" }).click();
+  await page.getByRole("link", { name: "看增长" }).click();
   await expect(page.getByRole("heading", { name: "站长 · 增长" })).toBeVisible();
   await expect(page.locator(".rep-total")).toHaveText(/^[1-9]\d*$/);
   await expect(page.getByText("这 12 周", { exact: true })).toBeVisible();

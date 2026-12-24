@@ -71,6 +71,12 @@ export function parseAmount(text: string, currency = "CAD", style: AmountStyle =
       s = s.slice(dollar[0].length);
     }
     s = s.replace(/\s*\$$/, "").trim();
+    // (yuan and yen share a sign; "元" after the figure is yuan)
+    const yuan = /^[¥￥]\s*|\s*元$/.exec(s);
+    if (yuan) {
+      if (currency !== "CNY" && (currency !== "JPY" || yuan[0].includes("元"))) return false;
+      s = s.replace(/^[¥￥]\s*/, "").replace(/\s*元$/, "");
+    }
     const code = /^([A-Z]{3})\s+/.exec(s) ?? /\s+([A-Z]{3})$/.exec(s);
     if (code) {
       if (code[1] !== currency) return false;

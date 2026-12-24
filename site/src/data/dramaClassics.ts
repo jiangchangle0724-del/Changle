@@ -216,7 +216,7 @@ export const CLASSICS: ClassicScene[] = [
     ],
     roles: [
       r(t("张麻子", "Zhang Mazi"), t("特别淡定，嘴角带笑，说话很慢，好像一切都在掌握中。", "Utterly calm, a little smile, speaking slowly, as if everything's under control."), t("「让子弹飞一会儿。」", "“Let the bullets fly a while.”")),
-      r(t("老二", "Number Two"), t("急性子，抓耳挠腮，追着大哥问个不停。", "Impatient, scratching your head, hounding the boss with questions."), t("「大哥，没打中啊？」", "“Boss, did you miss?”")),
+      r(t("老二（弟兄）", "Number Two"), t("急性子，抓耳挠腮，追着大哥问个不停。", "Impatient, scratching your head, hounding the boss with questions."), t("「大哥，没打中啊？」", "“Boss, did you miss?”")),
       r(t("师爷", "The counsellor"), t("胆小又精明，一直在算账，一有动静就躲。", "Timid but crafty, always doing sums, ducking at every noise."), t("「这一枪，值多少钱？」", "“How much did that bullet cost us?”")),
     ],
     min: 2,
@@ -983,7 +983,7 @@ export const CLASSICS: ClassicScene[] = [
     roles: [
       r(t("余则成", "Yu Zecheng"), t("斯斯文文，戴眼镜，一着急就推眼镜，说话总压着嗓子。", "Bookish and bespectacled; you push your glasses up when stressed, and always speak in a whisper."), t("「从今天起，你是我老婆，得有个太太的样子。」", "“From today you're my wife. You have to act like one.”")),
       r(t("翠平", "Cuiping"), t("嗓门大，坐没坐相，一不高兴就摸枕头底下。", "Loud, sprawled in your chair, reaching under the pillow whenever you're annoyed."), t("「床我睡，你睡地上！」", "“I get the bed. You get the floor!”")),
-      r(t("站长", "The station chief"), t("笑眯眯地到处看，什么都想问。", "All smiles, eyes everywhere, nosy about everything."), t("「弟妹来啦？来，让我瞧瞧。」", "“So the wife's arrived? Let me have a look at her.”")),
+      r(t("站长（上司）", "The station chief"), t("笑眯眯地到处看，什么都想问。", "All smiles, eyes everywhere, nosy about everything."), t("「弟妹来啦？来，让我瞧瞧。」", "“So the wife's arrived? Let me have a look at her.”")),
     ],
     min: 2,
     see: "潜伏 余则成 翠平",

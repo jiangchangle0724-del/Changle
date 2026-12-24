@@ -35,7 +35,7 @@ export function announceText(name: string, zh: boolean, gift: { to?: string; bda
 const SHOWN_MS = 3200;
 
 /** The browser's voice for the language: Mandarin first (a Cantonese voice reads it differently), any English. */
-function voiceFor(zh: boolean): SpeechSynthesisVoice | null {
+export function voiceFor(zh: boolean): SpeechSynthesisVoice | null {
   const all = typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices();
   const tag = (x: SpeechSynthesisVoice) => x.lang.replace("_", "-").toLowerCase();
   if (!zh) return all.find((x) => tag(x).startsWith("en")) ?? null;

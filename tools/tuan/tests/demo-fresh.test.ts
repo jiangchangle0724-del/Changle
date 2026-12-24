@@ -2,7 +2,7 @@
 // and nobody hears of a demo shop. Made-up shops and goods only.
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CLOSE_LATER, FILL_TO, OPEN_LATER, SALE_AGAIN, VISITS_KEPT, clearDemoVisits, demoGoods, freshenDemos } from "../src/server/demo";
+import { CLOSE_SOON, FILL_TO, OPEN_LATER, SALE_AGAIN, VISITS_KEPT, clearDemoVisits, demoGoods, freshenDemos } from "../src/server/demo";
 import { ensureSchema } from "../src/server/schema";
 import { opensDue, untoldGifts } from "../src/server/store";
 
@@ -20,13 +20,14 @@ const items = async (shop: string) =>
 const offer = async (shop: string, id: string) => (await offers(shop)).find((row) => row.id === id)!;
 const item = async (shop: string, id: string) => (await items(shop)).find((row) => row.id === id)!;
 
-/** A shop with what goes stale: a group buy closing in 3 days, one closed, one put up ahead, one far off; three sales. */
+/** A shop with what goes stale: a group buy closing in 3 days, one closing tonight, one closed, one put up ahead, two far off; three sales. */
 async function shop(id: string, demo: boolean) {
   const at = (offset: number) => now + offset;
   await db.batch([
     db.prepare("INSERT INTO shops (id, slug, name, status, created_at, demo) VALUES (?, ?, ?, 'live', ?, ?)").bind(id, `${id}-fresh`, `Made-up ${id}`, at(-90 * DAY), demo ? 1 : 0),
     ...[
       [`${id}-a-soon`, at(3 * DAY + 2 * 3_600_000), null],
+      [`${id}-a-tonight`, at(3 * 3_600_000), null],
       [`${id}-b-closed`, at(-2 * DAY), null],
       [`${id}-c-ahead`, at(8 * DAY), at(DAY)],
       [`${id}-d-far`, at(30 * DAY), null],
@@ -58,21 +59,26 @@ describe("示例店不过期", () => {
     const demoBefore = await offers("demo");
     await freshenDemos(db, now);
 
-    // taking orders, closing in 3 days: 5 to 6 weeks ahead now, same weekday and hour
-    const soon = await offer("demo", "demo-a-soon");
-    const soonWas = demoBefore.find((row) => row.id === "demo-a-soon")!;
-    expect((soon.closes_at - soonWas.closes_at) % WEEK).toBe(0);
-    expect(soon.closes_at).toBeGreaterThanOrEqual(now + CLOSE_LATER);
-    expect(soon.closes_at).toBeLessThan(now + CLOSE_LATER + WEEK);
+    // taking orders, closing in 3 days: as it was
+    expect(await offer("demo", "demo-a-soon")).toEqual(demoBefore.find((row) => row.id === "demo-a-soon"));
+    // closing before tomorrow's look: next week's now, same weekday and hour
+    const soon = await offer("demo", "demo-a-tonight");
+    const soonWas = demoBefore.find((row) => row.id === "demo-a-tonight")!;
+    expect(soon.closes_at).toBe(soonWas.closes_at + WEEK);
     expect(soon.opens_at).toBeNull();
     // (an open editor hears of it)
     expect(soon.doc_rev).toBe(soonWas.doc_rev + 1);
     expect(JSON.parse(soon.doc_fields)).toMatchObject({ closesAt: soon.doc_rev });
 
-    // closed by its time: taking orders again
-    const closed = await offer("demo", "demo-b-closed");
-    expect((closed.closes_at - (now - 2 * DAY)) % WEEK).toBe(0);
-    expect(closed.closes_at).toBeGreaterThanOrEqual(now + CLOSE_LATER);
+    // closed by its time: taking orders again, this week
+    expect((await offer("demo", "demo-b-closed")).closes_at).toBe(now + 5 * DAY);
+    // weeks off, or opened a minute ago and closing in 25 days: this week's too, the same weekday and hour
+    for (const [id, was] of [["demo-d-far", now + 30 * DAY], ["demo-e-opened", now + 25 * DAY]] as const) {
+      const { closes_at } = await offer("demo", id);
+      expect((was - closes_at) % WEEK).toBe(0);
+      expect(closes_at).toBeGreaterThanOrEqual(now + CLOSE_SOON);
+      expect(closes_at).toBeLessThan(now + CLOSE_SOON + WEEK);
+    }
 
     // put up ahead, opening tomorrow: still ahead, its length kept
     const ahead = await offer("demo", "demo-c-ahead");
@@ -81,10 +87,6 @@ describe("示例店不过期", () => {
     expect(ahead.opens_at).toBeLessThan(now + OPEN_LATER + WEEK);
     expect(ahead.closes_at - ahead.opens_at!).toBe(7 * DAY);
     expect(JSON.parse(ahead.doc_fields)).toMatchObject({ opensAt: ahead.doc_rev, closesAt: ahead.doc_rev });
-
-    // far off, or opened a minute ago and closing in 25 days: as they were
-    expect(await offer("demo", "demo-d-far")).toEqual(demoBefore.find((row) => row.id === "demo-d-far"));
-    expect(await offer("demo", "demo-e-opened")).toEqual(demoBefore.find((row) => row.id === "demo-e-opened"));
 
     // sales ending soon or ended: the same price again, from now for four weeks; the one with weeks left, as it was
     expect(await item("demo", "demo-1-ending")).toEqual({ id: "demo-1-ending", sale_price: 500, sale_from: now, sale_until: now + SALE_AGAIN });
@@ -129,6 +131,21 @@ describe("示例店不过期", () => {
     await freshenDemos(db, now + 3_600_000);
     expect(await stockOf("demo-low")).toEqual({ stock: 3000 + FILL_TO * 1000, sold: 3000 });
     expect((await offer("demo", "demo-store")).doc_rev).toBe(rev);
+  });
+
+  it("T126: the good that's sold out for show, with its made-up few who wait, stays sold out; one that's back every morning is left to that", async () => {
+    const stockOf = async (id: string) => await db.prepare("SELECT stock, sold FROM items WHERE id = ?").bind(id).first<{ stock: number | null; sold: number }>();
+    await db.batch([
+      db.prepare("INSERT INTO items (id, offer_id, pos, name, price, stock, sold, least, step) VALUES ('demo-shown', 'demo-store', 20, 'Made-up cake', 900, 7000, 7000, 1000, 1000), ('demo-daily', 'demo-store', 21, 'Made-up bun', 900, 7000, 6000, 1000, 1000)"),
+      db.prepare("UPDATE items SET daily = 24000, daily_on = '2026-12-20' WHERE id = 'demo-daily'"),
+      db.prepare("INSERT INTO waits (token, item_id, created_at) VALUES ('example1', 'demo-shown', 1), ('example2', 'demo-shown', 2)"),
+    ]);
+    await freshenDemos(db, now);
+    expect([await stockOf("demo-shown"), await stockOf("demo-daily")]).toEqual([{ stock: 7000, sold: 7000 }, { stock: 7000, sold: 6000 }]);
+    // (a visitor's order from a week ago gives back what it held: still none of it there)
+    await db.prepare("UPDATE items SET sold = 5000 WHERE id = 'demo-shown'").run();
+    await clearDemoVisits(db, now);
+    expect(await stockOf("demo-shown")).toEqual({ stock: 5000, sold: 5000 });
   });
 
   it("T72: a visitor's order at a demo shop goes after a week, with its lines and steps, giving back what it held; samples and other shops' stay", async () => {

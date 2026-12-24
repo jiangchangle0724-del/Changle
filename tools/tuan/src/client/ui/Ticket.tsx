@@ -23,10 +23,14 @@ type Booked = { at: number; end: number } | null | undefined;
 /** On the stub: the day booked, else how it comes (a pin, a van, a parcel). */
 function Stub({ slot, how, now }: { slot: Booked; how: How; now: number }) {
   if (!slot) return <span class="ticket-day">{how === "pickup" ? <IconPin size={26} /> : how === "post" ? <IconParcel size={26} /> : <IconVan size={26} />}</span>;
-  const { top, date } = slotDayWords(vancouverDay(slot.at), vancouverDay(now));
+  return <StubDay day={vancouverDay(slot.at)} now={now} />;
+}
+/** A day on a ticket's stub: 今天, 明天 or its weekday (a long word, Tomorrow, smaller), over its date. */
+export function StubDay({ day, now }: { day: string; now: number }) {
+  const { top, date } = slotDayWords(day, vancouverDay(now));
   return (
     <span class="ticket-day">
-      <strong>{top}</strong>
+      <strong data-long={top.length > 5 ? "" : undefined}>{top}</strong>
       <span>{date}</span>
     </span>
   );

@@ -1,5 +1,6 @@
 import { Copy, Ellipsis, EllipsisVertical, Share, SquarePlus, TextAlignStart } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { Clauses } from "../home/wish/Clauses";
 import { copyText } from "../lib/clipboard";
 import { onHomeScreen, stepsFor, stopAsking, way, type Way } from "../lib/install";
 import { homeSfx as sfx } from "../lib/homeAudio";
@@ -88,9 +89,11 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
       <div className="install">
         <HomeScreen key={`${open}${done}`} name={zh ? "开席" : "Lazy Susan"} />
         <p className="install-why" role={done ? "status" : undefined}>
-          {done
-            ? zh ? "放好了，去桌面看看。" : "Done. It's there, have a look."
-            : zh ? "一点就开，没有地址栏。玩过的游戏，没信号也能玩。" : "One tap to open, no address bar. Games you've played work without a signal."}
+          {done ? (
+            zh ? "放好了，去桌面看看。" : "Done. It's there, have a look."
+          ) : (
+            <Clauses>{zh ? "一点就开，没有地址栏。玩过的游戏，没信号也能玩。" : "One tap to open, no address bar. Games you've played work without a signal."}</Clauses>
+          )}
         </p>
         {!done && steps.length > 0 && (
           <ol className="install-steps">

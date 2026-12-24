@@ -14,8 +14,11 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
+import type { SeatWanted } from "../engine/seats";
+import type { StockChange } from "../engine/stock";
+import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -205,6 +208,47 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
   write("tuan.goods", JSON.stringify(kept));
   return kept;
 }
+/** 到货告诉我 (T126): the goods this phone waits for, each with what it was given to take it back with. */
+const waits = (): Record<string, string> => {
+  const kept = readJson<Record<string, unknown>>("tuan.waits", {});
+  return Object.fromEntries(Object.entries(kept).filter((one): one is [string, string] => typeof one[1] === "string").slice(-GOODS_KEPT_MAX));
+};
+export const waitHere = (offerId: string, itemId: string): string | undefined => waits()[`${offerId}:${itemId}`];
+export function noteWait(offerId: string, itemId: string, token: string | null): void {
+  const { [`${offerId}:${itemId}`]: _was, ...others } = waits();
+  write("tuan.waits", JSON.stringify(token ? { ...others, [`${offerId}:${itemId}`]: token } : others));
+}
+export const askWait = (offerId: string, itemId: string, input: WaitInput): Promise<WaitState> => ask(`/offers/${offerId}/goods/${itemId}/wait`, { method: "POST", body: input });
+
+/** 有位告诉我 (T128): a time this phone waits for at a shop that takes bookings, with what it was given to take it back with, and what 我的 says of it. */
+export interface SeatHere extends SeatWanted {
+  token: string;
+  slug: string;
+  shop: string;
+  color: ShopLook["color"];
+  what: string;
+}
+const SEATS_KEPT = 12;
+/** …all of them, the soonest first; what's past isn't among them. */
+export function seatsHere(now = Date.now()): SeatHere[] {
+  const today = vancouverDay(now - 6 * 3_600_000);
+  return readJson<unknown[]>("tuan.seats", [])
+    .filter((one): one is SeatHere => !!one && typeof one === "object" && typeof (one as SeatHere).token === "string" && typeof (one as SeatHere).slug === "string" && typeof (one as SeatHere).day === "string" && typeof (one as SeatHere).minutes === "number")
+    .filter(({ at, day }) => (at === null ? day >= today : at > now))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at ?? 0) - (b.at ?? 0)));
+}
+const writeSeats = (seats: SeatHere[]) => write("tuan.seats", JSON.stringify(seats.slice(-SEATS_KEPT)));
+export const noteSeat = (one: SeatHere): void => writeSeats([...seatsHere(), one]);
+/** Waits for these no more: forgotten here, and the shop's board hears of it. */
+export function leaveSeats(which: (one: SeatHere) => boolean): void {
+  const left = seatsHere().filter(which);
+  if (!left.length) return;
+  writeSeats(seatsHere().filter((one) => !which(one)));
+  void askSeat(left[0].slug, { do: "off", tokens: left.map((one) => one.token) }).catch(() => undefined);
+}
+export const askSeat = (slug: string, input: SeatAsk): Promise<WaitState> => ask(`/shops/${slug}/booking/wait`, { method: "POST", body: input });
+export const lookSeats = (tokens: string[]): Promise<SeatsPage> => ask("/seats", { method: "POST", body: { tokens } });
+
 /** The goods this phone kept, as they stand now. */
 export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));
 /** How long a good back in stock says 到货了: three days from when it was seen back. */
@@ -976,6 +1020,9 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/sh
 /** 休息几天 (T112): the days a shop is away, and what stands for the days asked about; and set, or put off. */
 export const getAway = (slug: string, from = "", until = ""): Promise<AwayPage> => ask(`/my/shops/${slug}/away${from ? `?from=${from}&until=${until}` : ""}`, { signedIn: true });
 export const saveAway = (slug: string, days: Away | { off: true }): Promise<AwayPage> => ask(`/my/shops/${slug}/away`, { method: "POST", body: days, signedIn: true });
+/** 现在有多少 (T126): what there is of a list's goods now; and as it was just counted. */
+export const getStock = (offerId: string): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { signedIn: true });
+export const saveStock = (offerId: string, changes: StockChange[]): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { method: "POST", body: { changes }, signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */

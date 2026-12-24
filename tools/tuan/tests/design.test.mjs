@@ -145,7 +145,7 @@ const sellFiles = ["ui/Sell.tsx", "ui/TryList.tsx"];
 /** The halls' page (T94): the same way. */
 const hallFiles = ["ui/Hall.tsx"];
 /** 在线预约 (T80): booking, and a booking's own page, a script of their own; the shop's side of it comes with the merchant's pages and these words. */
-const bookFiles = ["ui/Book.tsx", "ui/Times.tsx"];
+const bookFiles = ["ui/Book.tsx", "ui/Times.tsx", "ui/SeatWait.tsx"];
 const boardFiles = ["ui/Board.tsx", "ui/BoardLine.tsx", "ui/BoardParts.tsx", "ui/BoardWants.tsx", "ui/BookSetup.tsx", "ui/TableSetup.tsx"];
 /** 排队等位 (T85): taking a number, and one's own page, a script of their own. (LineWatch.tsx says 到你了 on the tool's other pages, in the words those have.) */
 const lineFiles = ["ui/Line.tsx"];
@@ -156,7 +156,7 @@ const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.ts
 const tableFiles = ["ui/TableTop.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["ui/InstallSheet.tsx", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["ui/InstallSheet.tsx", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {

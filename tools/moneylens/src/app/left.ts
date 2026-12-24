@@ -1,8 +1,8 @@
 /**
  * C77: how much is left to spend this month, with nothing to set up first. It is worked out from the person's own
  * lines: the pay and the bills that keep coming (found in what has already happened, series.ts),
- * the goals that have a day, and what has been spent. It describes; it never advises. Every amount stays in its own
- * currency, and nothing is converted.
+ * the goals that have a day, and what has been spent. It describes; it never advises. It is in one currency
+ * (onemoney.ts), or in each by itself.
  *
  * Statements come in late, so "so far" means as far as the lines go (`through`): pay or a bill after that day is
  * still to come, even when today is later. When the lines stop more than a few days before today, the figure says
@@ -18,6 +18,7 @@ import type { Store } from "../vault/sync";
 import { goalsOf, progressOf } from "./goals";
 import { accounts } from "./ledger";
 import { onceFor } from "./once";
+import { inOne } from "./onemoney";
 import { overviewData } from "./overview";
 import { FRESH_DAYS, inUse, reachOf } from "./reach";
 import { comingRound, costNext, eachKnown, following, type Known } from "./series";
@@ -167,7 +168,8 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
 }
 
 /** The home's data, as `overviewData` gives it, for every account that counts (not closed, not left out). */
-export function leftData(store: Store, today: Day): Data {
+export function leftData(book: Store, today: Day): Data {
+  const store = inOne(book);
   const first = `${monthOf(today)}-01`;
   return onceFor(store, `left ${today}`, () => overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: today, asOf: today }));
 }
@@ -177,7 +179,8 @@ export function leftData(store: Store, today: Day): Data {
  * decide, as money is spent from them (a savings statement that comes once a month doesn't hold the figure back);
  * savings accounts only when there is nothing else. No entry: no account in use.
  */
-export function throughOf(store: Store, today: Day): Map<string, { through: Day; since: Day }> {
+export function throughOf(book: Store, today: Day): Map<string, { through: Day; since: Day }> {
+  const store = inOne(book);
   const out = new Map<string, { through: Day; since: Day; spending: boolean }>();
   const since = new Map<string, Day>();
   for (const reach of reachOf(store, today).values()) if (!reach.excluded) {
@@ -194,7 +197,8 @@ export function throughOf(store: Store, today: Day): Map<string, { through: Day;
  * How far each account goes by itself: statements come on days of their own, and what a newer one has in it is not
  * "still to come" because another account's is older. An account no longer in use goes as far as those that are.
  */
-export function knownOf(store: Store, today: Day): Known {
+export function knownOf(book: Store, today: Day): Known {
+  const store = inOne(book);
   const reach = reachOf(store, today), through = throughOf(store, today);
   return (account) => {
     const own = reach.get(account);
@@ -221,7 +225,8 @@ const byDay = (a: Due, b: Due): number => (a.day < b.day ? -1 : a.day > b.day ? 
  * What should land from today to `to` (both included), soonest first, in each currency: the pay and the bills that keep
  * coming and are not in the lines yet.
  */
-export function aheadOf(store: Store, today: Day, to: Day, data: Data = leftData(store, today)): { currency: string; items: Due[] }[] {
+export function aheadOf(book: Store, today: Day, to: Day, data: Data = leftData(book, today)): { currency: string; items: Due[] }[] {
+  const store = inOne(book);
   const held = heldOf(store), known = knownOf(store, today);
   return [...throughOf(store, today).keys()].sort().map((currency) => {
     const series = seriesOf(data, currency, held, known);
@@ -230,7 +235,8 @@ export function aheadOf(store: Store, today: Day, to: Day, data: Data = leftData
 }
 
 /** How much is left to spend this month, in each currency that has lines. */
-export function leftToSpend(store: Store, today: Day, data: Data = leftData(store, today)): (Left | NoLeft)[] {
+export function leftToSpend(book: Store, today: Day, data: Data = leftData(book, today)): (Left | NoLeft)[] {
+  const store = inOne(book);
   const month = monthOf(today), first = `${month}-01`, end = addDays(addMonths(first, 1), -1);
   const held = heldOf(store);
   const out: (Left | NoLeft)[] = [];

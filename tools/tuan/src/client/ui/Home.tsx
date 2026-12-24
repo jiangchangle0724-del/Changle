@@ -19,6 +19,8 @@ import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { otherNames, plainOf, useAlike } from "../alike";
+import { useLookAgain } from "../back";
 import { areas } from "../../engine/areas";
 import { homeRow } from "../../engine/foryou";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
@@ -53,23 +55,31 @@ function lastWord(name: string): [before: string, word: string] {
   return [name.slice(0, name.length - word.length), word];
 }
 
+/** The areas (src/engine/areas.ts) as people call them, each once; one that isn't said is left out. */
+function areaNames(ids: readonly string[]): string[] {
+  const lang = getLang();
+  return areas.filter((area) => area.id !== "other" && ids.includes(area.id)).map((area) => ("short" in area ? area.short : area)[lang]);
+}
+
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
 
 /** What's typed finds a name as its merchant wrote it, and as it's read here. */
 const both = (text: string): string[] => [text, said(text)];
 
-/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿. */
+/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name; however either is written (T127). */
 function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
   if (!query) return rows;
-  const stem = /^\p{Script=Han}+[子儿]$/u.test(query) ? query.slice(0, -1) : "";
-  const exact: T[] = [], shorter: T[] = [];
+  const wanted = plainOf(query);
+  const near = otherNames(wanted);
+  if (/^\p{Script=Han}+[子儿]$/u.test(wanted)) near.push(wanted.slice(0, -1));
+  const exact: T[] = [], others: T[] = [];
   for (const row of rows) {
-    const words = fields(row).map(word => word.normalize("NFKC").toLowerCase());
-    if (words.some(word => word.includes(query))) exact.push(row);
-    else if (stem && words.some(word => word.includes(stem))) shorter.push(row);
+    const words = fields(row).map(plainOf);
+    if (words.some(word => word.includes(wanted))) exact.push(row);
+    else if (near.some(one => words.some(word => word.includes(one)))) others.push(row);
   }
-  return exact.concat(shorter);
+  return exact.concat(others);
 }
 
 /** 为你推荐's why, as its tile says it beside the shop. */
@@ -140,6 +150,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   // (what was being searched for comes back with the address: back from a good, a reload)
   const [query, setQuery] = useState(() => search.get("q") ?? "");
   const q = query.normalize("NFKC").trim().toLowerCase();
+  const alike = useAlike(q);
   const [found, setFound] = useState<{ q: string; key: string; page: SearchPage } | null>(() => {
     const page = searchGoods.kept(q, ...args);
     return page && { q, key, page };
@@ -182,6 +193,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop)) el.scrollIntoView();
   };
 
+  // (looked at again after a while: what's on now)
+  const [round, setRound] = useState(0);
+  useLookAgain(() => setRound((n) => n + 1), 5 * 60_000);
   useEffect(() => {
     let current = true;
     setFailed(false);
@@ -194,7 +208,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (kept) show(kept);
     getHome(...args).then(show, () => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [args]);
+  }, [args, round]);
 
   const publicQuery = looksPersonal(query) ? "" : query.trim();
   // the goods: asked of the server once typing rests (only the latest answer counts)
@@ -235,10 +249,10 @@ export function Home({ search }: { search: URLSearchParams }) {
   const remember = () => publicQuery && setRecent(rememberSearch(publicQuery).filter(word => !looksPersonal(word)));
   const offers = useMemo(() => matchingQuery(
     (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods].flatMap(both),
-  ), [page, kind, q]);
+  ), [page, kind, q, alike]);
   const shops = useMemo(() => matchingQuery(
     (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about, ...(shop.makes ? [...shop.makes, t("customChip")] : [])].flatMap(both),
-  ), [page, kind, q]);
+  ), [page, kind, q, alike]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.
   const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
   const newShops = shops.filter(isNew);
@@ -260,7 +274,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
     const preview = (page?.goods ?? []).filter(good => !kind || kindOf.get(good.shop.slug) === kind);
     return matchingQuery(preview, q, good => [good.name, good.shop.name].flatMap(both)).map(good => ({ ...good, store: true }));
-  }, [page, kind, q, searchResults]);
+  }, [page, kind, q, searchResults, alike]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
   const [ended, setEnded] = useState(0);
@@ -274,7 +288,8 @@ export function Home({ search }: { search: URLSearchParams }) {
   }, [page, kind, ended]);
   const deals = tilesOf(sales, (good) => `${good.offerId}\n${good.name}`);
   const nextEnd = Math.min(...sales.map((good) => good.sale?.until ?? Infinity));
-  const words = q.split(" ").filter(Boolean);
+  // (what to mark in a name found: what was typed, or what it's called instead)
+  const words = q.split(" ").filter(Boolean).map(plainOf).flatMap((word) => [word, ...otherNames(word)]);
   // (a good's options are one tile; not searching, each shop's card has its own: none stands twice)
   const finds = q ? tilesOf(goods, (good) => `${good.offerId}\n${good.name}`) : [];
   // a few of each shop's goods, for its card
@@ -284,12 +299,8 @@ export function Home({ search }: { search: URLSearchParams }) {
     return byShop;
   }, [page]);
   const free = useMemo(() => freeDays(raw?.windows), [raw]);
-  // where each shop's own goods are picked up, by area: its card says so beside the time
-  const placeOf = (slug: string) => {
-    const lang = getLang();
-    const ids = new Set(Object.values(raw?.windows ?? {}).filter((entry) => entry.shop === slug).flatMap((entry) => entry.areas));
-    return areas.filter((area) => ids.has(area.id) && area.id !== "other").map((area) => area[lang]);
-  };
+  // where each shop's own goods are picked up, by area: its card says so beside the time (and a group buy's ticket, its own)
+  const placeOf = (slug: string) => areaNames(Object.values(raw?.windows ?? {}).filter((entry) => entry.shop === slug).flatMap((entry) => entry.areas));
   const matches = shops.length + offers.length + finds.length;
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
@@ -325,7 +336,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       </h2>
       <ul class={openNow.length > 1 ? "deck deck-row" : "deck"} data-scroll-row="deck">
         {openNow.map((offer, at) => (
-          <Deal key={offer.id} offer={offer} color={page?.shops.find((shop) => shop.slug === offer.shop.slug)?.color ?? "amber"} now={page?.now ?? 0} at={at} />
+          <Deal key={offer.id} offer={offer} places={areaNames(raw?.windows?.[offer.id]?.areas ?? [])} color={page?.shops.find((shop) => shop.slug === offer.shop.slug)?.color ?? "amber"} now={page?.now ?? 0} at={at} />
         ))}
       </ul>
     </section>
@@ -691,10 +702,10 @@ const Fact = ({ name, children }: { name: string; children: string }) => (
 
 /**
  * A group buy open now, as a ticket: its first picture with its title and its shop on it; along a
- * torn line under it the stub, when it closes, when it can be picked up (or how many places there
- * are) and how many are in. `at`: its place in the row (the first few come up one after another).
+ * torn line under it the stub, when it closes, when it can be picked up (or where: `places`; or how many places
+ * there are) and how many are in. `at`: its place in the row (the first few come up one after another).
  */
-function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["color"]; now: number; at: number }) {
+function Deal({ offer, places, color, now, at }: { offer: HomeOffer; places: string[]; color: HomeShop["color"]; now: number; at: number }) {
   const left = offer.closesAt - now;
   const slot = offer.pickup?.slot;
   return (
@@ -722,7 +733,7 @@ function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["co
           {slot ? (
             <Fact name={t("stubPickup")}>{shortWhen(slot.at, now)}</Fact>
           ) : offer.pickups > 0 ? (
-            <Fact name={t("stubPickup")}>{t("stubPlaces", { n: offer.pickups })}</Fact>
+            <Fact name={t("stubPickup")}>{places.length ? `${places[0]}${offer.pickups > 1 ? ` +${offer.pickups - 1}` : ""}` : t("stubPlaces", { n: offer.pickups })}</Fact>
           ) : (
             offer.areas.length > 0 && <Fact name={t("stubDelivery")}>{t("stubAreas", { n: offer.areas.length })}</Fact>
           )}

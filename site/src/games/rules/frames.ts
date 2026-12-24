@@ -352,6 +352,141 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
+  // (its own cards and agents: scripts/art/passphrase_how.py)
+  passphrase: [
+    pages(
+      "passphrase-key",
+      f("只有队长看得到谁是自己人", "Only the captain sees who is who.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "card", label: "?" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "passphrase-call",
+      f("他只说一个词，加一个数字", "They say one word and one number.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "passphrase-flip",
+      f("队友翻牌，先找齐的赢，别碰刺客", "Find them all first. Mind the assassin.", {
+        left: { prop: "hand" },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "card", label: "!" },
+      }),
+    ),
+  ],
+  // (its own bowls: scripts/art/spill_how.py)
+  spill: [
+    pages(
+      "spill-hold",
+      f("手机平放在掌心，就是一碗汤", "Lay your phone flat. It's a bowl of soup.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-gears",
+      f("小火别动，大火快走，去碰别人的手", "Simmer: hold still. Boil: go for their hands.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-last",
+      f("洒了就出局，最后一碗赢", "Spill and you're out. Last full bowl wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
+  // (its own fuse: scripts/art/saynext_how.py)
+  saynext: [
+    pages(
+      "saynext-say",
+      f("接着上一个说，要大声", "Say what comes next. Out loud.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-slap",
+      f("说完拍一下，引线到对面", "Slap it over. Now it's their fuse.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "hand", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-boom",
+      f("引线烧完在谁手里，谁输", "If it burns out on you, you lose.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { prop: "phone" },
+        right: { mascot: "hide", tint: 0 },
+      }),
+    ),
+  ],
+  // (its own glass and tubs: scripts/art/topoff_how.py)
+  topoff: [
+    pages(
+      "topoff-lie",
+      f("躺下，手机平放额头，手拿开", "Lie down. Phone on your forehead, hands off.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-walk",
+      f("听到「起！」就站起来走，歪了会洒", "At Up! you walk. Lean and it spills.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "phone", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-pour",
+      f("剩下的倒进桶里，桶更满的队赢", "Pour what's left. The fuller tub wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
+  // (its own faces: scripts/art/crack_how.py)
+  crack: [
+    pages(
+      "crack-sit",
+      f("两个人对着手机坐好，别笑", "Two of you face the phone. Straight faces.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-tease",
+      f("其他人照着提示，想办法逗", "Everyone else does whatever the screen says.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-gone",
+      f("谁先笑谁输，赢的守擂", "First to laugh loses. The winner stays.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { mascot: "hide", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   straightface: [
     real(
       "serious-books",

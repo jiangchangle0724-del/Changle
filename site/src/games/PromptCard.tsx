@@ -3,9 +3,11 @@ import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
 import { CATS, FAMILY, isFamily, type Cat, type Mode, type Way } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
+import { Tick } from "../lib/tick";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
 import { usePenaltyText, useStore } from "../store";
+import { PromptSay } from "./PromptSay";
 import "./PromptCard.css";
 
 /*
@@ -290,7 +292,11 @@ export function CoverCard({ mode, lang, how, family = false, toyStyle }: { mode:
         <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>
           {never ? (zh ? "Never Have I Ever" : "我从来没有") : zh ? "Most Likely To" : "谁最有可能"}
         </p>
-        {how && <p className="pd-how">{how}</p>}
+        {how && (
+          <p className="pd-how">
+            <PromptSay lang={lang}>{how}</PromptSay>
+          </p>
+        )}
       </div>
     </Stock>
   );
@@ -401,6 +407,7 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
           >
             <img src={art("thumb", TOY[k.id])} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
             <span>{zh ? k.zh : k.en}</span>
+            {!disabled && <Tick />}
           </button>
         );
       })}
@@ -409,6 +416,7 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
           <img src={art("thumb", TOY.own)} alt="" width={288} height={288} loading="lazy" decoding="sync" draggable={false} />
           <span>{zh ? "自己出题" : "Write your own"}</span>
           {own > 0 && <em className="tabular">{own}</em>}
+          <Tick />
         </button>
       )}
     </div>

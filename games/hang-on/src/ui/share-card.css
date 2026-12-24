@@ -5,6 +5,7 @@
 .card-img:not([src]) { visibility: hidden; }
 .card-side { display: grid; gap: 12px; width: min(100%, 300px); }
 .card-side .key { width: 100%; box-sizing: border-box; }
+.card-lead { display: contents; }
 .card-note { margin: 0; min-height: 1.4em; font: 600 14px/1.45 var(--fb); color: var(--soft, #6d5a86); text-align: center; }
 /* 横着的手机：图在左边占满高，键在右边 */
 @container frame (orientation: landscape) {

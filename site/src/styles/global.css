@@ -674,11 +674,36 @@ p {
   color: var(--night);
 }
 
+/* ---------- what an iPhone shows past the foot of the screen ----------
+   Since iOS 26 Safari's own bar is see-through, and what stands at the foot of the screen ends above it: the page showed
+   there again, a row that had just sunk behind the dock. Safari paints that strip where it finds a colour along the
+   screen's edge, and it looks for it in an element fixed there, as wide as the screen and more than 10px high; where
+   that has no colour it takes a picture, and the light under a game's button made a slab of brown of it. So whatever
+   stands at the foot has one of these in it, saying a colour: the dock, a game's buttons, a sheet. The one on top
+   counts. It paints nothing itself: its colour is kept to a content box with no height. */
+.foot-edge {
+  position: fixed;
+  z-index: 45;
+  inset: auto 0 0;
+  height: var(--space-3);
+  padding-top: var(--space-3);
+  background: var(--color-bg) content-box;
+  pointer-events: none;
+}
+:is(.sheet, .ui-sheet) > .foot-edge {
+  background-color: inherit;
+}
+
 /* ---------- sheet ---------- */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
+  /* (the dark goes on past the screen's top, behind the clock: as a border, so what is in it has the same room) */
+  --beyond: 160px;
+  box-sizing: content-box;
+  margin-top: calc(-1 * var(--beyond));
+  border-top: var(--beyond) solid transparent;
   background: var(--color-scrim);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -686,14 +711,14 @@ p {
   align-items: flex-end;
   justify-content: center;
 }
-/* (Safari 26 lets the page show through its bar at the bottom, below the sheet: there is more of the sheet there) */
+/* (and there is more of the sheet below its foot, behind Safari's bar) */
 .sheet::after {
   content: "";
   position: absolute;
   top: 100%;
   right: 0;
   left: 0;
-  height: 160px;
+  height: var(--beyond);
   background: inherit;
 }
 .sheet {

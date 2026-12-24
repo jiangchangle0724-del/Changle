@@ -80,7 +80,19 @@ export function PromptOwn({
   const lead = leadOf(deed ? "who" : kind, lang);
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} gel={deed ? "var(--gel-blue)" : "var(--gel-aqua)"} title={deed ? (zh ? "自己写一件" : "In your own words") : zh ? "自己出题" : "Write your own"}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      gel={deed ? "var(--gel-blue)" : "var(--gel-aqua)"}
+      title={deed ? (zh ? "自己写一件" : "In your own words") : zh ? "自己出题" : "Write your own"}
+      // (at the sheet's foot, over the keyboard: under the card it was behind it, on an iPhone 18 Pro)
+      footer={
+        <Button tone="primary" size="lg" block disabled={!said || full} onClick={add}>
+          {deed ? (zh ? "就交这件" : "Hand it in") : zh ? "放进牌堆" : "Into the deck"}
+        </Button>
+      }
+    >
       {(used || open) && <div className="po">
         {!deed && <Tabs
           variant="segmented"
@@ -132,9 +144,6 @@ export function PromptOwn({
             </motion.div>
           </AnimatePresence>
         </div>
-        <Button tone="primary" size="lg" block disabled={!said || full} onClick={add}>
-          {deed ? (zh ? "就交这件" : "Hand it in") : zh ? "放进牌堆" : "Into the deck"}
-        </Button>
         <p className="po-note" role="status">
           {deed
             ? zh

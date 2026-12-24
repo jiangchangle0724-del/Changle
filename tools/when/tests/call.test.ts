@@ -190,11 +190,11 @@ test("a time as each of them reads it", () => {
 
 test("the day it is set for, in the list of gatherings on each phone", () => {
   const call = { ...callOf(["vancouver", "china"]), settled: { day: SAT, part: "eve" as const, at: 0 } };
-  assert.equal(setDay(call, "Asia/Shanghai"), "2026-12-27");
-  assert.equal(setDay(call, "America/Vancouver"), SAT);
-  assert.equal(setDay({ ...call, settled: { ...call.settled, part: "morning" } }, "Asia/Shanghai"), SAT, "their evening is still Saturday");
-  assert.equal(setDay({ ...call, places: undefined, hours: undefined }, "Asia/Shanghai"), SAT, "people who meet go by the day here");
-  assert.equal(setDay({ ...call, settled: null }, "Asia/Shanghai"), undefined);
+  assert.equal(setDay(call, 0, "Asia/Shanghai"), "2026-12-27");
+  assert.equal(setDay(call, 0, "America/Vancouver"), SAT);
+  assert.equal(setDay({ ...call, settled: { ...call.settled, part: "morning" } }, 0, "Asia/Shanghai"), SAT, "their evening is still Saturday");
+  assert.equal(setDay({ ...call, places: undefined, hours: undefined }, 0, "Asia/Shanghai"), SAT, "people who meet go by the day here");
+  assert.equal(setDay({ ...call, settled: null }, 0, "Asia/Shanghai"), undefined);
 });
 
 test("a phone on another clock than Vancouver's is told whose time a gathering here is in", () => {

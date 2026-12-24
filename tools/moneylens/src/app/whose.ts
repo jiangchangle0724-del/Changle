@@ -1,6 +1,6 @@
 /** File-first account suggestions. Nothing is written until ledger.save confirms the preview. */
 import { plain } from "../core/marks";
-import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../core/model";
+import type { Account, AccountKind, CsvLayout, ParsedStatement, Wallet } from "../core/model";
 import type { Store } from "../vault/sync";
 import type { Table } from "./importing";
 import { sameLayout } from "./layouts";
@@ -8,6 +8,8 @@ import { sameLayout } from "./layouts";
 export type Whose =
   | { to: "existing"; account: Account; because: "number" | "layout" }
   | { to: "new"; account: Omit<Account, "id">; because: "file" | "guess" };
+
+const WALLET: Record<Wallet, string> = { cash: "Cash", alipay: "Alipay", wechat: "WeChat Pay" };
 
 /** Words of a bank account's own lines, in the plain words `plain` leaves. Shops bought with a card have none of them. */
 const BANKED = new RegExp("(?:^| )(?:" + [
@@ -59,8 +61,13 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   // readers' worker, which must not gain any runtime dependency on the vault or on the page).
   const all = store.list("account").filter((value) => !value.mergedInto && (value.kind === "chequing" || value.kind === "savings" || value.kind === "credit")
     && typeof value.currency === "string" && typeof value.name === "string") as unknown as Account[];
-  const open = all.filter((account) => !account.closed);
-  if (statement.account.last4) {
+  const { wallet } = statement.account;
+  const open = all.filter((account) => !account.closed && account.wallet === wallet);
+  if (wallet) {
+    // (a payment app: there is one account of it in a currency, and its name says so)
+    const same = open.filter((account) => account.currency === statement.account.currency);
+    if (same.length === 1) return { to: "existing", account: same[0]!, because: "number" };
+  } else if (statement.account.last4) {
     // The number decides; the bank's name only where both the file and the account say one. Most files name no bank
     // (a CSV, many PDFs), and the account made from the first of them has none either: when a named bank was asked
     // for here, every later statement of the same card became a card of its own (the owner's vault, December 2026).
@@ -81,13 +88,13 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "layout" };
   }
   const kind = statement.account.kind ?? kindOfCsv(statement);
-  const label = { credit: "Credit card", chequing: "Chequing", savings: "Savings" }[kind];
+  const label = wallet ? WALLET[wallet] : { credit: "Credit card", chequing: "Chequing", savings: "Savings" }[kind];
   const base = `${statement.institution ? `${statement.institution} ${label.toLowerCase()}` : label}${statement.account.last4 ? ` ·${statement.account.last4}` : ""}`;
-  let n = statement.institution || statement.account.last4 ? 0 : 1;
+  let n = statement.institution || statement.account.last4 || wallet ? 0 : 1;
   let name = `${base}${n ? ` ${n}` : ""}`;
   while (all.some((account) => plain(account.name) === plain(name))) name = `${base} ${++n}`;
   return { to: "new", because: statement.account.kind ? "file" : "guess", account: {
-    name, kind, currency: statement.account.currency || "CAD",
+    name, kind, currency: statement.account.currency || "CAD", ...(wallet ? { wallet } : {}),
     ...(statement.institution ? { institution: statement.institution } : {}),
     ...(statement.account.last4 ? { last4: statement.account.last4 } : {}),
   } };

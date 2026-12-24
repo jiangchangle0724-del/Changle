@@ -7,7 +7,10 @@
 export const HAS_COOKIE = "tuan-has";
 export const HAS_DAYS = 7;
 
-/** By build, the pages whose scripts are there. */
+/** …and that it can take a page the browser may keep whole to go back to (T124, src/client/has.ts saysItKeeps). */
+export const KEEPS = "k";
+
+/** By build, the pages whose scripts are there (and KEEPS, with none). */
 export type Has = Map<string, Set<string>>;
 
 const SAID_RE = new RegExp(`(?:^|;\\s*)${HAS_COOKIE}=([\\w.~]{1,600})(?:;|$)`);
@@ -19,14 +22,18 @@ export function readHas(cookies: string | null | undefined): Has {
   const has: Has = new Map();
   for (const one of (SAID_RE.exec(cookies ?? "")?.[1] ?? "").split("~")) {
     const [build, ...names] = one.split(".");
-    if (BUILD_RE.test(build)) has.set(build, new Set(names.filter((name) => NAME_RE.test(name))));
+    if (one === KEEPS) has.set(KEEPS, new Set());
+    else if (BUILD_RE.test(build)) has.set(build, new Set(names.filter((name) => NAME_RE.test(name))));
   }
   return has;
 }
 
-/** …with these pages of this build too, as the cookie's text: an older build of the same app is forgotten. */
+/** …as the cookie's text. */
+const hasText = (has: Has): string => [...has].map(([one, pages]) => [one, ...pages].join(".")).join("~");
+export const withKeeps = (had: Has): string => hasText(new Map([...had, [KEEPS, new Set()]]));
+/** …with these pages of this build too: an older build of the same app is forgotten. */
 export function withPages(had: Has, build: string, names: readonly string[]): string {
   const has: Has = new Map([...had].filter(([one]) => one === build || one[0] !== build[0]));
   has.set(build, new Set([...(has.get(build) ?? []), ...names]));
-  return [...has].map(([one, pages]) => [one, ...pages].join(".")).join("~");
+  return hasText(has);
 }

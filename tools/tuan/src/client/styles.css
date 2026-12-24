@@ -1598,6 +1598,7 @@ a.shop-name {
   letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .deal-shop {
   font-size: var(--text-sm);
@@ -2000,6 +2001,25 @@ a.shop-name {
   background: var(--color-surface);
   box-shadow: inset 0 0 0 2px var(--press);
   color: var(--color-text);
+}
+/* 到货告诉我 (T126): where the + was on what's sold out, a quiet bell; asked for, a tick in ink */
+.add.add-wait {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+}
+.item .add.add-waits {
+  background: var(--press);
+  color: var(--on-press);
+}
+.wait {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  justify-items: center;
+}
+.wait .btn {
+  width: 100%;
 }
 .stepper {
   display: inline-flex;
@@ -3503,6 +3523,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .ticket-day strong {
   font-size: var(--text-xl);
   font-weight: 800;
+}
+.ticket-day strong[data-long] {
+  font-size: var(--text-md);
 }
 .ticket-facts {
   gap: 2px;
@@ -12516,7 +12539,57 @@ article[data-decided] {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.slot-day[data-shut] {
+/* 有位告诉我 (T128): a full time that can be tapped, to hear if it frees up; what else is free is under the times */
+.book-slot[data-full] {
+  background: var(--color-surface);
+  box-shadow: none;
+  color: var(--color-text-2);
+}
+.book-slot[data-full] .slot-time {
+  text-decoration: line-through;
+}
+.book-slot[data-full] svg {
+  width: 14px;
+  height: 14px;
+}
+.book-slot[data-full][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--press);
+  color: var(--color-text);
+}
+/* (under the row of the time it's about: what follows that time in the list fills its row first) */
+.book-times:has(.book-full) {
+  grid-auto-flow: dense;
+}
+.book-full {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+.book-full p,
+.book-none .wait p {
+  margin: 0;
+}
+.book-near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.book-near .hint {
+  flex-basis: 100%;
+}
+.book-near .slot {
+  flex: 0 1 auto;
+}
+.book-none .wait {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+.slot-day[data-shut]:not([aria-pressed="true"]) {
   color: var(--color-text-2);
 }
 .slot-day:disabled {
@@ -14153,6 +14226,18 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 .board-meter[data-over] strong {
   color: var(--danger-ink);
 }
+/* 有位告诉我 (T128): how many wait for a place that day, and when */
+.board-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.board-seats svg {
+  color: var(--color-text-2);
+}
 .board-next {
   display: flex;
   align-items: center;
@@ -15591,6 +15676,103 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 .wb-row-low {
   color: var(--gel-ink);
   font-size: var(--text-sm);
+}
+/* 库存 (T126): how many wait for what's sold out, under its name; and the way to all of a list's, a card of its own */
+.wb-row-wait {
+  display: block;
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+}
+.wb-stock {
+  margin-top: var(--space-2);
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.wb-stock .hint {
+  display: block;
+  font-weight: 400;
+}
+/* the sheet: a good a row, its number in the middle of − and + */
+.stock-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.stock-row + .stock-row {
+  border-top: 1px solid var(--line-soft);
+}
+.stock-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.stock-pic {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+  color: var(--color-text-3);
+}
+.stock-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stock-what {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stock-wait {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stock-count {
+  flex-shrink: 0;
+}
+.stock-count .step {
+  width: var(--tap);
+  height: var(--tap);
+}
+.stock-count .step:disabled {
+  color: var(--color-text-3);
+}
+.stock-count input {
+  width: 3.5rem;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-small);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+.stock-count input::placeholder {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.daily {
+  display: grid;
+  gap: var(--space-2);
+}
+.daily-to {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 600;
+}
+.daily-to input {
+  width: 6rem;
+  padding: 0 var(--space-3);
+  text-align: center;
 }
 .wb-row-out {
   color: var(--danger-ink);

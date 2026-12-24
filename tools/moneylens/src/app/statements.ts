@@ -58,7 +58,8 @@ export function statementsDue(store: Store, today: Day): StatementDue[] {
     const sets = ends.get(account.id);
     const days = [...(sets?.pdf.size ? sets.pdf : sets?.all ?? [])].sort();
     const last = days.at(-1);
-    if (account.closed || last === undefined) continue;
+    // (a payment app's lines come when the person brings them: no statement of it is ever late)
+    if (account.closed || account.wallet || last === undefined) continue;
     const day = steadyDay(days);
     if (day === null) {
       if (daysBetween(last, today) > BEHIND_AFTER) found.push({ account: account.id, last, missing: [], behind: true });

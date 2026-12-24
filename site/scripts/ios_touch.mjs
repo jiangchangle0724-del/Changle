@@ -23,6 +23,7 @@
  *                      (a film only when asked for, FILM=1: it slows a GitHub Mac down to nothing)
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
+ *   hand.calm(ms)      once the page draws ten of them or more (it has loaded, and has time for a finger), or after this long
  *   hand.errors()      every error the page has had since it opened
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -79,6 +80,16 @@ const ear = () => {
           return Math.sqrt(d.reduce((x, y) => x + y * y, 0) / d.length);
         }),
       ),
+    /** the loudest of the last 0.7 s: a page that looks once a picture misses nothing, however few pictures a slow Mac draws */
+    lately: () => {
+      let most = 0;
+      for (const { b } of ears) {
+        const d = new Float32Array(b.fftSize);
+        b.getFloatTimeDomainData(d);
+        for (const x of d) most = Math.max(most, Math.abs(x));
+      }
+      return most;
+    },
     states: () => ears.map(({ c }) => c.state),
   };
   const connect = AudioNode.prototype.connect;
@@ -86,11 +97,13 @@ const ear = () => {
     if (to instanceof AudioDestinationNode && !(to.context instanceof OfflineAudioContext)) {
       let e = ears.find((x) => x.c === to.context);
       if (!e) {
-        e = { c: to.context, a: to.context.createAnalyser() };
+        e = { c: to.context, a: to.context.createAnalyser(), b: to.context.createAnalyser() };
         e.a.fftSize = 2048;
+        e.b.fftSize = 32768;
         ears.push(e);
       }
       connect.call(this, e.a);
+      connect.call(this, e.b);
     }
     return connect.call(this, to, ...rest);
   };
@@ -402,6 +415,12 @@ try {
         const [n, t] = [await phone.js("window.touchFrames()"), Date.now()];
         await wait(ms);
         return Math.round(((await phone.js("window.touchFrames()")) - n) / ((Date.now() - t) / 1000));
+      },
+      async calm(ms = 12000) {
+        let fps = 0;
+        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; ) if ((fps = await hand.fps(700)) >= 10) return true;
+        say("still busy:", fps, "pictures a second");
+        return false;
       },
       async loud(ms = 1500) {
         let most = 0;

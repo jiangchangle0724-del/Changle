@@ -131,7 +131,9 @@ export function reviewsNotice(shop: string, fresh: readonly Parameters<typeof re
 
 /** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
-  if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
+  // (到货告诉我, T126: and how many wait for it)
+  const waits = good.waiting > 0 ? (zh ? `（${good.waiting} 人等到货）` : ` (${good.waiting} waiting for it)`) : "";
+  if (good.out) return zh ? `${clip(good.name, 20)} 卖完了${waits}` : `${clip(good.name, 20)} sold out${waits}`;
   if (!zh) return `${clip(good.name, 20)}: ${amountIn(good.unit, good.left, "en")} left`;
   return `${clip(good.name, 20)} 还剩 ${weighed(good.unit) ? `${quantity(good.unit, good.left)} ${WEIGHTS[good.unit].zh}` : amountIn(good.unit, good.left, "zh")}`;
 };

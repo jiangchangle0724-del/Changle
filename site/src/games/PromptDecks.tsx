@@ -7,6 +7,7 @@ import { confetti } from "../lib/confetti";
 import { shuffle } from "../lib/random";
 import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import type { Speed } from "../lib/trail";
 import { CARDS, CATS, FAMILY, FAMILY_ALL, MILD, SHOWS, type Cat, type Mode, type Way } from "../data/prompts";
@@ -23,6 +24,7 @@ import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
+import { PromptSay } from "./PromptSay";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { WhoDecks } from "./WhoDecks";
@@ -521,7 +523,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     const now = performance.now();
     if (now - lastTap.current < TAP_GAP) return;
     lastTap.current = now;
-    fn();
+    afterTap(fn);
   };
   const chosen = t.picked;
   const double = up.twist === "double";
@@ -530,10 +532,12 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
       <button key="main" type="button" className="btn btn-lg btn-penalty pd-main" onClick={once(drink)}>
         <span className="pd-main-do">{line({ zh: double ? "喝两口" : "喝", en: double ? "Two sips" : "Drink" }, { zh: double ? "罚两次" : "受罚", en: "Penalty" }, { zh: "弯手指", en: "Finger down" })}</span>
         <span className="pd-main-who">{chosen.length === 1 ? nameOf(chosen[0]) : zh ? `${chosen.length} 个人` : chosen.length}</span>
+        <Tick key="tick" />
       </button>
     ) : (
       <button key="main" type="button" className={`btn btn-lg pd-main ${!never && onCard && !paid ? "btn-ghost" : "btn-primary"}`} onClick={once(() => toss())}>
         {up.kind === "cover" ? (zh ? "开始" : "Start") : up.kind === "show" ? (zh ? "演完了" : "Take a bow") : up.kind === "titles" ? (over ? (zh ? "再来一局" : "Play again") : zh ? "接着玩" : "Play on") : zh ? "下一张" : "Next card"}
+        <Tick key="tick" />
       </button>
     );
   const side = up.kind === "titles" ? "share" : up.kind === "show" ? (customPenalty.trim() ? null : "another") : onCard && !paid ? "count" : null;
@@ -544,16 +548,19 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
           <button type="button" className="btn btn-lg btn-ghost" onClick={share} disabled={sharing}>
             <Share2 size={20} aria-hidden="true" />
             {zh ? "分享" : "Share"}
+            <Tick />
           </button>
         ) : side === "another" ? (
           <button type="button" className="btn btn-lg btn-ghost" onClick={once(another)}>
             <Dices size={20} aria-hidden="true" />
             {zh ? "换一个" : "Another"}
+            <Tick />
           </button>
         ) : (
-          <button type="button" className={`btn btn-lg ${never || chosen.length ? "btn-ghost" : "btn-primary"}`} onClick={() => setCounting(true)}>
+          <button type="button" className={`btn btn-lg ${never || chosen.length ? "btn-ghost" : "btn-primary"}`} onClick={() => afterTap(() => setCounting(true))}>
             <img src={art("thumb", "count-3")} alt="" width={288} height={288} draggable={false} />
             {zh ? "数到三" : "Count to 3"}
+            <Tick />
           </button>
         )}
       </span>
@@ -744,15 +751,17 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
         </Stamped.Provider>
         <div className="pd-side">
           <div className="pd-ask">
-            <button type="button" className="pd-undo" onClick={undo} disabled={!canUndo} aria-label={paid ? (zh ? "点错了，收回这个章" : "Take the stamp back") : zh ? "拿回上一张" : "Bring the last card back"}>
+            <button type="button" className="pd-undo" onClick={() => afterTap(undo)} disabled={!canUndo} aria-label={paid ? (zh ? "点错了，收回这个章" : "Take the stamp back") : zh ? "拿回上一张" : "Bring the last card back"}>
               <Undo2 size={22} aria-hidden="true" />
+              <Tick />
             </button>
             <p role="status" className={paid ? "is-said" : undefined}>
-              {ask()}
+              <PromptSay lang={lang}>{ask()}</PromptSay>
             </p>
             {onCard && up.from === "ai" && !paid && (
-              <button type="button" className="pd-undo" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+              <button type="button" className="pd-undo" onClick={() => afterTap(flag)} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
                 <Flag size={20} aria-hidden="true" />
+                <Tick />
               </button>
             )}
           </div>

@@ -37,6 +37,8 @@ import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
 import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
+import type { SeatWanted } from "./engine/seats";
+import type { StockGood } from "./engine/stock";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
@@ -190,6 +192,8 @@ export interface PublicItem {
   ordered?: number;
   /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
   taxed?: number;
+  /** 每天自动补 (T126): as much of it again every morning; absent: not */
+  daily?: number;
 }
 
 /** One line of the public list of who's in. */
@@ -551,10 +555,17 @@ export interface BoardPage {
   wants: TableWant[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
+  /** 有位告诉我 (T128): how many phones wait for a place that day, by when (`at` null: any time) and for what, the soonest first */
+  seats: SeatCount[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
   newest: { code: string; day: string; at: number; end: number; what: string; name: string } | null;
   rights: readonly Right[];
   now: number;
+}
+export interface SeatCount {
+  kind: string;
+  at: number | null;
+  n: number;
 }
 export interface BoardMoved {
   booking: Booking;
@@ -1520,6 +1531,35 @@ export interface PushState {
   goods?: number;
   /** a phone's kept shops (POST /tuan/api/shops/push): how many it's told of (the live ones) */
   shops?: number;
+}
+/** 到货告诉我 (T126): a phone asks to hear when a sold-out good is back (POST /tuan/api/offers/<id>/goods/<good>/wait), takes it back, or asks whether it still waits. `sub`: where it can be told; one that can't be still counts. */
+export interface WaitInput {
+  do: "on" | "off" | "check";
+  /** what it was given when it asked */
+  token?: string;
+  sub?: PushInput["sub"];
+  lang?: "zh" | "en";
+}
+export interface WaitState {
+  on: boolean;
+  token?: string;
+  /** it can be had now: nothing to wait for */
+  here?: boolean;
+  /** an example shop's: nothing is kept, and nobody's told */
+  demo?: boolean;
+}
+/** 有位告诉我 (T128): a phone waits for a time that's full at a shop that takes bookings, or any time that day (`at` null), or no more (POST /tuan/api/shops/<slug>/booking/wait). The answer is a WaitState: `here`, it's free now. */
+export type SeatAsk = ({ do: "on"; sub?: PushInput["sub"]; lang?: "zh" | "en" } & (SeatWanted | { token: string })) | { do: "off"; tokens: string[] };
+/** How the times a phone waits for stand, in the order it asked ({ tokens }, POST /tuan/api/seats): null where there's nothing to wait for any more. */
+export interface SeatsPage {
+  seats: ("full" | "free" | null)[];
+}
+/** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
+export interface StockPage {
+  offer: { id: string; kind: OfferKind; title: string };
+  goods: StockGood[];
+  /** just changed: how many phones that waited are told, and whether at once or in the morning */
+  told?: { phones: number; now: boolean };
 }
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {

@@ -34,7 +34,7 @@ export async function morningsOf(db: D1Database, emails: readonly string[], now:
   const [from, to] = [vancouverTime(today, 0), vancouverTime(dayAfter(today, 1), 0)];
   const shops = JSON.stringify([...new Set(runs.map((row) => text(row.shop_id)))]);
   const at = "FROM json_each(?1) j CROSS JOIN offers f ON f.shop_id = j.value";
-  const [slots, ready, made, booked, closing, waiting] = await db.batch<Row>([
+  const [slots, ready, made, booked, closing, waiting, wanted] = await db.batch<Row>([
     db.prepare(`SELECT f.shop_id, o.how, COUNT(*) AS n, MIN(o.slot_at) AS first ${at} CROSS JOIN orders o INDEXED BY orders_slot ON o.offer_id = f.id AND o.slot_at >= ?2 AND o.slot_at < ?3 WHERE o.status != 'cancelled' AND o.picked_at IS NULL GROUP BY f.shop_id, o.how`).bind(shops, from, to),
     // (to be brought, for no day in particular: once the goods are in)
     db.prepare(`SELECT f.shop_id, COUNT(*) AS n ${at} CROSS JOIN orders o INDEXED BY orders_to_bring ON o.offer_id = f.id AND o.how = 'delivery' AND o.status = 'confirmed' AND o.picked_at IS NULL LEFT JOIN delivery_rules d ON d.id = o.rule_id
@@ -47,6 +47,9 @@ export async function morningsOf(db: D1Database, emails: readonly string[], now:
         UNION ALL SELECT b.shop_id, COUNT(*) AS n FROM json_each(?1) j CROSS JOIN bookings b INDEXED BY bookings_by_shop ON b.shop_id = j.value AND b.at >= ?2 WHERE b.status = 'new' GROUP BY b.shop_id
         UNION ALL SELECT c.shop_id, COUNT(*) AS n FROM json_each(?1) j CROSS JOIN customs c INDEXED BY customs_by_shop ON c.shop_id = j.value WHERE c.status = 'new' GROUP BY c.shop_id
       ) GROUP BY shop_id`).bind(shops, now),
+    // (到货告诉我, T126: who waits for what's sold out; from those who wait, who are few, not from all there is to sell)
+    db.prepare(`SELECT f.shop_id, COUNT(*) AS n FROM waits w CROSS JOIN items i ON i.id = w.item_id CROSS JOIN offers f ON f.id = i.offer_id
+      WHERE f.shop_id IN (SELECT value FROM json_each(?1)) AND f.status = 'open' AND f.closes_at > ?2 AND i.stock - i.sold < i.least GROUP BY f.shop_id`).bind(shops, now),
   ]);
   const days = new Map<string, Morning>();
   const put = (row: Row, more: (day: Morning) => Partial<Morning>) => {
@@ -59,6 +62,7 @@ export async function morningsOf(db: D1Database, emails: readonly string[], now:
   for (const row of booked.results) put(row, () => ({ booked: num(row.n), bookedAt: numOrNull(row.first) }));
   for (const row of closing.results) put(row, (day) => ({ closing: day.closing + 1, closes: day.closes ?? { title: text(row.title), at: num(row.closes_at) } }));
   for (const row of waiting.results) put(row, () => ({ waiting: num(row.n) }));
+  for (const row of wanted.results) put(row, () => ({ wanted: num(row.n) }));
   for (const row of runs) {
     const day = days.get(text(row.shop_id));
     if (day) out.set(text(row.email), together(out.get(text(row.email)) ?? NOTHING_DUE, day));

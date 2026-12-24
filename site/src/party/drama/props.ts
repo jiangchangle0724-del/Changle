@@ -64,6 +64,13 @@ export const EAGLE_EYE = svg(
     '<path class="w" d="M4 42C13 29 23 25 32 25C41 25 51 29 60 42C51 54 41 59 32 59C23 59 13 54 4 42Z"/>' +
     '<circle class="g" cx="32" cy="42" r="14"/><circle class="gd" cx="32" cy="42" r="10.4"/><circle class="n" cx="32" cy="42" r="6.6"/><circle class="w" cx="28.4" cy="37.6" r="3"/>',
 );
+export const STOPWATCH = svg(
+  "dm-art-prize",
+  64,
+  '<rect class="edge" x="26" y="3" width="12" height="9" rx="3"/><rect class="g" x="26" y="3" width="12" height="9" rx="3"/><path class="grip edge2" d="M50 15L54 11"/><path class="grip" d="M50 15L54 11"/>' +
+    '<circle class="edge" cx="32" cy="36" r="24"/><circle class="gd" cx="32" cy="36" r="24"/><circle class="g" cx="32" cy="35" r="22.6"/><circle class="w" cx="32" cy="36" r="17.6"/>' +
+    '<path class="cut" d="M32 20.5V24M32 48V51.5M16.5 36H20M44 36H47.5"/><path class="n" d="M32 36L41.5 26.5L34.4 38.4Z"/><circle class="n" cx="32" cy="36" r="3"/>',
+);
 /** a lumpy body with thick arms ending in drops, and a few drops flung further (drawn by splatBody) */
 export const SPLAT = svg("dm-art-splat", 100, splatBody());
 export const PETAL = svg("dm-art-petal", 20, '<path class="p" d="M10 19C3 15 2 7 5.5 3C7.5 0.8 12.5 0.8 14.5 3C18 7 17 15 10 19Z"/><path class="sh" d="M7 5C5 8.5 5.5 12.5 8 15C7 11.5 6.8 8 7 5Z"/>');
