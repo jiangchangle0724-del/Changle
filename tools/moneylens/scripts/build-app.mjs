@@ -99,11 +99,12 @@ async function page(metafile, cssName, styles, demo = false) {
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
 // The worker says that it is up once it has started (src/web/pdfload.ts). They are the build for browsers that are not
-// the newest, as on the statement check (scripts/build-check.mjs).
+// the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
+// (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
 const hashed = (name, code) => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.js`;
-const plain = (entry) => esbuild.build({ entryPoints: [entry], bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const plain = (entry) => esbuild.build({ entryPoints: [entry], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
-const workerCode = `${(await plain("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
+const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
 const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
 const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
 await writeFile(`${out}/assets/${pdfName}`, pdfCode);

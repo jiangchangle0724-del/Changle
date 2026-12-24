@@ -4247,11 +4247,11 @@ try {
   }
 
   // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
-  // the methods that came later. It opens all the same, in its own colours, and reads a file. One older still, which
+  // the methods that came later. It opens all the same, in its own colours, and reads a file and a PDF. One older still, which
   // cannot start the app at all, is not left with an empty page.
   const older = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1" });
   try {
-    await older.addInitScript(`{
+    const lacking = `{
       const Now = RegExp, Then = function (pattern, flags) {
         if (/\\(\\?<[=!]/.test(pattern instanceof Now ? pattern.source : pattern)) throw new SyntaxError("Invalid regular expression: invalid group specifier name");
         return new Now(pattern, flags);
@@ -4259,8 +4259,17 @@ try {
       Then.prototype = Now.prototype;
       Object.setPrototypeOf(Then, Now);
       globalThis.RegExp = Then;
-      for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [Document.prototype, ["startViewTransition"]], [globalThis, ["requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
-    }`);
+      const each = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+      for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Array, ["fromAsync"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference", "isSubsetOf"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [URL, ["parse", "canParse"]], [Math, ["sumPrecise"]], [Map.prototype, ["getOrInsert", "getOrInsertComputed"]], [Uint8Array, ["fromBase64", "fromHex"]], [Uint8Array.prototype, ["toBase64", "toHex"]], [ArrayBuffer.prototype, ["transfer"]], [each, ["map", "filter", "take", "drop", "flatMap", "toArray", "forEach", "some", "every", "find"]], [globalThis.Document?.prototype ?? {}, ["startViewTransition"]], [globalThis, ["Iterator", "OffscreenCanvas", "requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
+    }`;
+    await older.addInitScript(lacking);
+    // (a worker starts anew, without what was taken from the page: it lacks the same)
+    const script = (path: string): string => {
+      const text = readFileSync(`dist/app/assets/${path}`, "utf8");
+      assert.ok(!/\bstatic ?\{/.test(text), `${path} has a static block, which stops the whole script before iOS 16.4`);
+      return text;
+    };
+    await older.route("**/assets/{pdf-worker,reader}-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: `${lacking};${script(route.request().url().split("/").at(-1)!)}` }));
     await older.route("**/*.css", (route) => route.fulfill({ contentType: "text/css", body: readFileSync(`dist/app${new URL(route.request().url()).pathname}`, "utf8").replaceAll("color-mix(", "no-such-mix(") }));
     const aged = await older.newPage(), agedErrors: string[] = [];
     aged.on("pageerror", (error) => agedErrors.push(String(error)));
@@ -4274,6 +4283,13 @@ try {
     await aged.getByRole("button", { name: "导入账单", exact: true }).click();
     await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
     await aged.getByText("WILLOW CORNER ****9012 VANCOUVER BC", { exact: true }).waitFor();
+    // and a PDF (before iOS 17.4 the reader of those lacks a method, and called every one of them damaged)
+    await aged.goto(`${ORIGIN}/demo`);
+    await homeTitle(aged).waitFor();
+    await aged.getByRole("button", { name: "导入账单", exact: true }).click();
+    await aged.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
+    await aged.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true }).waitFor();
+    for (const name of readdirSync("dist/app/assets")) if (/^pdf-/.test(name)) script(name);
     assert.deepEqual(agedErrors, []);
     const oldest = await older.newPage();
     await oldest.route("**/*.js", (route) => route.abort());
@@ -4283,7 +4299,7 @@ try {
     await oldest.evaluate(`document.querySelector(".unopened").getAnimations().forEach((wait) => wait.finish())`);
     assert.match(await told.innerText(), /一直停在这里，多半是浏览器太旧了[\s\S]*the browser is probably too old/);
     await screen(oldest, "older-phone-told");
-    console.log("a phone some years old opens the app in its colours and reads a file; one that cannot is told so");
+    console.log("a phone some years old opens the app in its colours and reads a file and a PDF; one that cannot is told so");
   } finally {
     await older.close();
   }
