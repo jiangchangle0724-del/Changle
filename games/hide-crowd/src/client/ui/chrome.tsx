@@ -115,13 +115,19 @@ export function Hall() {
   );
 }
 
-/** The game's top bar: one step back on the left (`hall`: the way out of the game instead), the bilingual title in the middle, the extras on the right. */
-export function TopBar(props: { hall?: boolean; onBack?: () => void; backLabel?: string; right?: ComponentChildren; center?: ComponentChildren }) {
+/**
+ * The game's top bar: one step back on the left (`hall`: the way out of the game instead), the bilingual title in the
+ * middle, the extras on the right. `tabs`: in the title's place where there's room for them, or on a line of their own under it.
+ */
+export function TopBar(props: { hall?: boolean; onBack?: () => void; backLabel?: string; right?: ComponentChildren; tabs?: ComponentChildren }) {
   return (
-    <header class="topbar">
+    <header class={`topbar${props.tabs ? " has-tabs" : ""}`}>
       <div class="topbar-side">{props.hall ? <Hall /> : props.onBack && <IconButton icon="back" label={props.backLabel ?? t("back")} onClick={props.onBack} />}</div>
-      <div class="topbar-title">{props.center ?? <BiTitle k="title" />}</div>
+      <div class="topbar-title">
+        <BiTitle k="title" />
+      </div>
       <div class="topbar-side topbar-right">{props.right}</div>
+      {props.tabs && <div class="topbar-tabs">{props.tabs}</div>}
     </header>
   );
 }

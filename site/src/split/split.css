@@ -2411,6 +2411,16 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-hub-stands.is-personOwes {
   color: var(--gel-coral);
 }
+/* (推荐: the one it makes the most sense to pay) */
+.split-hub-best {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  color: var(--type-tool);
+  background: color-mix(in oklab, var(--type-tool) 16%, transparent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
 .split-hub-check {
   flex: none;
   width: var(--icon-sm);

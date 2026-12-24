@@ -18,6 +18,7 @@ import { RULES } from "../src/data/rogue13";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { FESTIVE } from "../src/data/truthFestive";
 import { BANKS } from "../src/data/undercover";
 import { DEFAULT_SLICES } from "../src/data/wheel";
 import { GAME_BY_ID, type GameId } from "../src/games/registry";
@@ -45,6 +46,9 @@ const t = (zh: string, en: string): T => ({ zh, en });
 const over = (n: number) => (n < 1000 ? Math.floor(n / 10) * 10 : Math.floor(n / 100) * 100);
 const words = over(Object.values(BANKS).reduce((n, bank) => n + bank.length, 0));
 const questions = over(TRUTHS.length + DARES.length + SECRETS.length);
+const festive = over(Object.values(FESTIVE).flat().length);
+/** a mild truth of a feast's, to show what they're like */
+const feasts = (season: "xmas" | "nye" | "cny", lang: Lang) => FESTIVE.truth.find((c) => c.season === season && c.heat === 1)![lang];
 // (Christmas and Lunar New Year have a deck of their own, for as long as they last)
 const decks = HEADS_DECKS.filter((deck) => !deck.season);
 const heads = over(decks.reduce((n, deck) => n + deck.words.length, 0));
@@ -63,6 +67,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       asks: [
         ["有人不想玩太过的题怎么办？", "先选尺度：温和、辣、特辣，每档只抽自己这档的题。再点开「这桌的人」，替他关掉不想碰的那一类，轮到他就跳过。"],
         ["能加自己的题吗？", "能，自己写的题会放进牌堆，和别的题一起抽。"],
+        ["圣诞、跨年、过年有应景的题吗？", `有，${festive} 多道，到日子自己混进牌堆，三张里有一张。圣诞（12 月 17 到 26 日）像「${feasts("xmas", "zh")}」，跨年（12 月 27 日到 1 月 3 日）像「${feasts("nye", "zh")}」，过年（除夕前九天到元宵节）像「${feasts("cny", "zh")}」`],
       ],
     },
     en: {
@@ -72,6 +77,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       asks: [
         ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
         ["Can we add our own?", "Yes. What you write goes into the pile with the rest."],
+        ["Are there Christmas and New Year's truth or dare questions?", `Yes, ${festive}+ that only come up then, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],
@@ -468,18 +474,20 @@ const WORDS: Partial<Record<GameId, Found>> = {
     zh: {
       title: "你画我猜网页版：一部手机就能玩",
       about: `三个词挑一个，一分钟画出来，谁猜中谁得分。${over(DRAW_WORDS.length)} 多个词分简单、中等、困难。一部手机传着玩，或者各用各的。{min} 到 {max} 人，免费，不用下载。`,
-      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈，画完看领奖台，所有的画都能存成图片。"],
+      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈。画完是一条下雨的霓虹街，挂着所有的画，能存成一张海报。"],
       asks: [
         ["画得很丑怎么办？", "画完一笔，手指停住不动，它会自己变直、变圆。两根手指一起点一下是撤销。"],
+        ["朋友不在身边怎么玩？", "画给朋友猜：画好就是一条链接，发到微信里。朋友点开，看它一笔一笔亮起来，猜完画一幅发回来。"],
         ["一个人能玩吗？", "能，画给团子猜：六个词，每个 20 秒，它一边看一边猜。"],
       ],
     },
     en: {
       title: "Draw & Guess: a free drawing game in the browser",
       about: `Pick one of three words, draw it in a minute, and score if anyone gets it. ${over(DRAW_WORDS.length)}+ words, easy to hard. One phone or many, {min} to {max} players, free, no app.`,
-      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn there's a podium, and every drawing can be saved as a picture."],
+      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn, the drawings all hang in a neon street in the rain, and you can keep it as a poster."],
       asks: [
         ["What if I can't draw?", "Hold still at the end of a line, and it turns into a true line, circle or shape. Two fingers tapped together undo."],
+        ["What if my friend isn't here?", "Draw for a friend: the drawing is a link you send. They watch it light up line by line, guess, and draw one back."],
         ["Can I play alone?", "Yes, draw for Dumpling: six words, 20 seconds each, and it guesses as you draw."],
       ],
     },
@@ -516,6 +524,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每人用自己的手机，控制人群里的一个人。", "走得像路人，别让人看出哪个是你。", "认出对手就出拳。打到路人，你会愣一下。", "淘汰挑战赛打 5 关，每关换一种玩法：混战、烫手团子、抢皇冠、木头人。"],
       asks: [
         ["一个人能玩吗？", "能，一台手机闯 32 关，越往后越难。"],
+        ["每天有新的吗？", "有。「今日一关」每天换一个，所有人都一样，过了可以把时间发给朋友，看谁更快。"],
         ["看电视会不会看出谁是真人？", "不会。电视上看得到整个人群，不标出谁是真人。"],
       ],
     },
@@ -525,6 +534,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Everyone steers one person in the crowd from their own phone.", "Walk like a passer-by, so nobody can tell which one is you.", "Spot a rival and punch. Hit a passer-by and you're stunned.", "The Gauntlet has five stages, each a different game: a brawl, a hot dumpling, a crown to grab, statues."],
       asks: [
         ["Can I play alone?", "Yes. On one phone there are 32 levels, harder as you go."],
+        ["Is there something new every day?", "Yes. Today's level changes every day and is the same for everyone. Send a friend your time to beat."],
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },

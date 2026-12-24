@@ -1,8 +1,8 @@
-// The real night on the boards (the big screen's globe, the phone's map): where the sun is, and where it has set.
+// The real night on the drawn world: where the sun is, and where it has set.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isNight, nightPath } from "../src/client/art/geo";
-import { subsolar } from "../src/client/globe/sun";
+import { subsolar, sunNow } from "../src/client/art/sun";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got.toFixed(2)} is not within ${within} of ${want}`);
 
@@ -36,4 +36,13 @@ test("the map's night side holds the pole in winter and leaves it out in summer"
   // In winter the night is one shape around the pole; in summer a ring from the line out to the edge.
   assert.equal((nightPath(Date.UTC(2026, 11, 21, 12), 100).match(/M/g) ?? []).length, 1);
   assert.equal((nightPath(Date.UTC(2026, 5, 21, 12), 100).match(/M/g) ?? []).length, 2);
+});
+
+test("a test can fix the map's sun (window.__sunAt); otherwise it's now", () => {
+  const g = globalThis as { __sunAt?: number };
+  const noon = Date.UTC(2026, 10, 3, 12);
+  assert.ok(Math.abs(sunNow() - Date.now()) < 1000);
+  g.__sunAt = noon;
+  assert.equal(sunNow(), noon);
+  delete g.__sunAt;
 });

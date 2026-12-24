@@ -11,6 +11,7 @@ import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import { challengeScore, challengeUrl } from "./challenge";
+import { drawOurPoster } from "./ourPoster";
 import { drawPoster, POSTER_H, POSTER_W } from "./poster";
 import { cutsOf, headline, joined, mostOf, type Result } from "./result";
 import "./share.css";
@@ -67,7 +68,9 @@ function ShareBody({ r }: { r: Result }) {
     let gone = false;
     const id = window.setTimeout(async () => {
       try {
-        const blob = await drawPoster({
+        const blob = r.ours
+          ? await drawOurPoster({ zh, theme: r.ours.theme, when: recapDate(Date.now()).replaceAll("-", "."), songs: r.songs, people: ranked, link: recapLink(GAME_BY_ID.tune.slug) })
+          : await drawPoster({
           zh,
           rec: r.rec,
           title,
@@ -111,11 +114,16 @@ function ShareBody({ r }: { r: Result }) {
     setDid("picture");
   };
 
+  const namesOf = (ids?: string[]) => (ids ?? []).map((id) => ranked.find((p) => p.id === id)?.name).filter((x) => !!x).join(zh ? "、" : ", ");
   const best = c ? challengeScore(c) : (ranked[0]?.score ?? 0);
   const who = solo || !ranked.length ? "" : ranked[0].name;
   const squares = r.worth.map(({ got }) => ["⬛", "🟧", "🟨", "🟩"][Math.max(0, ...got.map((g) => g.pts))]).join("");
   const songs = c?.ids.length ?? r.worth.length;
-  const words = day
+  const words = r.ours
+    ? zh
+      ? `猜歌名 · 一人一首\n我们这桌${r.ours.theme.zh}：\n${r.songs.map((x) => `《${x.t}》${namesOf(x.from)}`).join("\n")}\n你们会放哪首？`
+      : `Name That Tune · Our Mixtape\nEveryone's ${r.ours.theme.en}:\n${r.songs.map((x) => `${x.t}: ${namesOf(x.from)}`).join("\n")}\nWhat would yours be?`
+    : day
     ? zh
       ? `猜歌名 · 今日唱片 ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${mostOf(r)}\n同样的五首歌，你能拿几分？`
       : `Name That Tune · Today's Record ${day.slice(5).replace("-", "/")}\n${squares} ${best}/${mostOf(r)}\nSame five songs. Your score?`
@@ -154,7 +162,7 @@ function ShareBody({ r }: { r: Result }) {
     <div className="shr">
       <div className="shr-pic">
         {made ? (
-          <img src={made.url} width={POSTER_W} height={POSTER_H} alt={`${title}: ${line}`} />
+          <img src={made.url} width={POSTER_W} height={POSTER_H} alt={r.ours ? words : `${title}: ${line}`} />
         ) : failed ? (
           <p>{zh ? "这台手机画不了海报，链接还能发" : "This phone can't draw the poster. The link still works"}</p>
         ) : (

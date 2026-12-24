@@ -25,7 +25,7 @@ def strands():
         for s_ in (2,5,12,40): q=cv2.GaussianBlur(w_,(0,0),s_); fb=cv2.GaussianBlur(col*w_[...,None],(0,0),s_)/np.maximum(q,1e-4)[...,None]; f=np.where((w_>0)[...,None],f,np.where((q>.01)[...,None],fb,f)); 
         out[:,c*CW:(c+1)*CW,:3]=np.where(al[...,None]>.02,col/np.maximum(al,1e-3)[...,None]*1.,f).clip(0,1); out[:,c*CW:(c+1)*CW,3]=al
     return out
-def resample(G,n,k0=.012):
+def resample(G,n,k0=.006):
     """each lock's 65 points to n, set so that the straight pieces stray from the curve evenly: closer where it bends"""
     m,k,_=G.shape; seg=np.linalg.norm(np.diff(G,axis=1),axis=2); tg=np.diff(G,axis=1)/np.maximum(seg,1e-6)[...,None]; bend=np.zeros_like(seg); bend[:,1:]=np.arccos(np.clip((tg[:,1:]*tg[:,:-1]).sum(2),-1,1)); bend[:,0]=bend[:,1]; from scipy.ndimage import gaussian_filter1d as gf; kap=gf(bend,1.5,axis=1,mode='nearest')/np.maximum(seg,1e-6); den=np.sqrt(kap+k0*(1+2.2*(1-ss(np.cumsum(seg,1)/np.maximum(seg.sum(1,keepdims=True),1e-6),.22,.42))))*seg; c=np.concatenate([np.zeros((m,1)),np.cumsum(den,1)],1); s=np.concatenate([np.zeros((m,1)),np.cumsum(seg,1)/seg.sum(1,keepdims=True)],1); O=np.zeros((m,n,3)); S_=np.zeros((m,n)); q=np.linspace(0,1,n)
     for i in range(m):
@@ -49,23 +49,29 @@ def ribbons(G,W,cell,layer,n,roll,seed,prof='main'):
     c0=cell[:,None]/CELLS; pad=.006; fl=(r.random(m)<.5)[:,None]; ul=np.where(fl,c0+pad,c0+1/CELLS-pad); ur=np.where(fl,c0+1/CELLS-pad,c0+pad); ul,ur=[np.broadcast_to(x,S_.shape) for x in (ul,ur)]
     e=np.radians(34); nl,nr_=N2*np.cos(e)-sd2*np.sin(e),N2*np.cos(e)+sd2*np.sin(e); V=np.stack([L_,R_],2).reshape(-1,3); Nn=np.stack([nl,nr_],2).reshape(-1,3); Tt=np.repeat(tg[:,:,None],2,2).reshape(-1,3); UV=np.stack([np.stack([ul,1-S_],-1),np.stack([ur,1-S_],-1)],2).reshape(-1,2); info=np.stack([np.repeat(r.random(m),n*2),np.repeat(S_.ravel(),2),np.ones(m*n*2),np.repeat(hairline(G[:,0]),n*2)],1)
     i0=(np.arange(m)[:,None]*n*2+np.arange(n-1)[None]*2).ravel(); I=np.concatenate([np.column_stack([i0,i0+2,i0+1]),np.column_stack([i0+1,i0+2,i0+3])]); return V,Nn,Tt,UV,info,I
-def build(seed=1,counts=(130,212,146,44,0)):
-    r=np.random.default_rng(seed); m0=scalp_mask(); c=b[T].mean(1); near=np.exp(-(((c-CROWN)**2).sum(1))/14.); part=np.exp(-((c[:,0]-PART)/1.3)**2)*(c[:,1]>8); side_=np.exp(-((c[:,2]-1.2)/3.)**2)*(np.abs(c[:,0])>4.5)*(c[:,1]>3.)*(c[:,1]<10.); base=m0*(1+1.6*near+1.0*part+.35*(c[:,2]<-3)+1.6*side_)+1e-9; parts=[]
-    def layer(n,w,lift,W,cells,lay,seg,roll,L,sd,prof='main',grown=None,**k):
-        P,N,_,_=sample(T,n,w,r); ln=r.uniform(*L,n)*np.where(P[:,1]<1,.86,1.); G,h,az=grow(P,N,L=ln,seed=sd,lift=lift,**k); wd=r.uniform(*W,n); ce=r.choice(cells,n); o=np.argsort(h); parts.append(ribbons(G[o],wd[o],ce[o].astype(float),lay,seg,roll,sd,prof))
-    layer(counts[0],base,.40,(2.5,3.3),[0,1,2],0,10,.05,(36,46),11); layer(counts[1],base,.78,(1.6,2.3),[0,1,2,3],1,16,.07,(45,54),12); layer(counts[2],m0*(1+2.*near+2.*part+1.2*side_)+1e-9,1.04,(1.25,1.9),[2,3,4],2,22,.08,(45,56),13); layer(counts[3],m0*(1+2*near+2*part)+1e-9,1.16,(1.2,2.0),[6,7],3,15,.30,(24,46),14,ends=0.)     # (single hairs that stray, for a soft outline)
+def build(seed=1,counts=(140,206,146,40,0)):
+    r=np.random.default_rng(seed); m0=scalp_mask(); c=b[T].mean(1); near=np.exp(-(((c-CROWN)**2).sum(1))/14.); part=np.exp(-((c[:,0]-PART)/1.3)**2)*(c[:,1]>8); side_=np.exp(-((c[:,2]-1.2)/3.)**2)*(np.abs(c[:,0])>4.5)*(c[:,1]>3.)*(c[:,1]<10.); base=m0*(1+1.6*near+1.0*part+.35*(c[:,2]<-3)+1.6*side_)+1e-9; raw=[]
+    # every layer grown first, then waved together (`curl`), then cut into ribbons
+    def put(g,full,*how): raw.append((g,full,how))
+    def layer(n,w,lift,W,cells,lay,seg,roll,L,sd,prof='main',full=1.,**k):
+        P,N,_,_=sample(T,n,w,r); ln=r.uniform(*L,n)*np.where(P[:,1]<1,.86,1.); g=grow(P,N,L=ln,seed=sd,lift=lift,**k); wd=r.uniform(*W,n); ce=r.choice(cells,n); o=np.argsort(g[1]); put(tuple(x[o] for x in g),full,wd[o],ce[o].astype(float),lay,seg,roll,sd,prof)
+    layer(counts[0],base,.40,(1.8,2.4),[0,1,2],0,18,.05,(36,46),11); layer(counts[1],base,.78,(1.4,2.0),[0,1,2,3],1,24,.07,(45,54),12); layer(counts[2],m0*(1+2.*near+2.*part+1.2*side_)+1e-9,1.04,(1.15,1.75),[2,3,4],2,27,.08,(45,56),13); layer(counts[3],m0*(1+2*near+2*part)+1e-9,1.16,(1.2,2.0),[6,7],3,14,.30,(24,46),14,full=.8)     # (single hairs that stray, for a soft outline)
     # along the parting and round the crown: rows of locks, close together, so only a thin line of scalp shows
     zz=np.linspace(8.3,-3.,30); q0=np.array([[PART+sd_*(.07+.24*(k%2)+rg.uniform(0,.05)),20.,z+.18*(k%2)] for z in zz for sd_ in (-1,1) for k in (0,1)]); a_=np.linspace(0,2*np.pi,30,endpoint=False); q0=np.concatenate([q0,[[PART+(.30+.7*(i%2))*np.sin(x),20.,CROWN[2]-.3+(.30+.7*(i%2))*np.cos(x)] for i,x in enumerate(a_) if np.cos(x)<.55]])
     for _ in range(60): D,nn=sdf(q0); q0=q0-np.array([0,1.,0])*np.clip(D,-.5,.5)[:,None]*.8
-    D,nn=sdf(q0); r2=np.random.default_rng(31); G,h,az=grow(q0-nn*D[:,None],nn,L=r2.uniform(46,55,len(q0)),seed=31,lift=1.0); parts.append(ribbons(G,r2.uniform(1.3,1.9,len(q0)),r2.choice([1,2,3],len(q0)).astype(float),2,21,.06,31))
+    D,nn=sdf(q0); r2=np.random.default_rng(31); put(grow(q0-nn*D[:,None],nn,L=r2.uniform(46,55,len(q0)),seed=31,lift=1.0),1.,r2.uniform(1.25,1.8,len(q0)),r2.choice([1,2,3],len(q0)).astype(float),2,21,.06,31)
     # the locks that frame her face: from the hairline, one beside the next, finely jointed
     bx=np.abs(c[:,0]-PART*.5); H0=cv2.resize(np.load(R/'albedo.npz')['hair'],(512,512),interpolation=cv2.INTER_AREA)/255.; f0=ft[sk][keepT]; uv0=d['vt'][f0].mean(1); fc0=uv0[:,0]<=1; g0=np.hypot(cv2.Sobel(H0,cv2.CV_64F,1,0),cv2.Sobel(H0,cv2.CV_64F,0,1)); g0=cv2.GaussianBlur(g0,(0,0),5); g0/=g0.max(); q1=np.zeros(len(T)); q1[fc0]=g0[np.clip(((1-uv0[fc0,1])*512).astype(int),0,511),np.clip((uv0[fc0,0]*512).astype(int),0,511)]; fw=m0*(q1>.22)*(c[:,2]>1.)*(c[:,1]>5.)+1e-9
-    P,N,_,_=sample(T,56,fw,r); u_=np.argsort(np.argsort(-P[:,1]))/56.; G,h,az=grow(P,N,L=r.uniform(45,55,56),seed=41,lift=.80,az=A0+np.radians(.5+24.*(1-u_)*r.uniform(.4,1.,56))); parts.append(ribbons(G,r.uniform(1.2,1.8,56),r.choice([2,3,4],56).astype(float),2,28,.05,41))
+    P,N,_,_=sample(T,56,fw,r); u_=np.argsort(np.argsort(-P[:,1]))/56.; put(grow(P,N,L=r.uniform(45,55,56),seed=41,lift=.80,az=A0+np.radians(.5+24.*(1-u_)*r.uniform(.4,1.,56))),1.,r.uniform(1.15,1.7,56),r.choice([2,3,4],56).astype(float),2,28,.05,41)
     # a curtain fringe: from the front of the parting, out over her temples and down beside her cheekbones, its ends turned out
-    bw=q1*((np.abs(c[:,0]-PART)<3.4)&(np.abs(c[:,0]-PART)>.12)&(c[:,1]>7.5)&(c[:,2]>1.5)&(m0>.5))+1e-12; NB=52; P,N,_,_=sample(T,NB,bw,r); far_=np.clip(np.abs(P[:,0]-PART)/3.4,0,1); G,h,az=grow(P,N,L=r.uniform(15.5,22.5,NB)+2.5*far_,seed=43,lift=1.12,az=np.radians(38.+10.*far_+r.uniform(-3.,3.,NB))); u=np.linspace(0,1,G.shape[1])[None]; sg_=np.where(P[:,0]>PART,1.,-1.)[:,None]; G[...,0]+=sg_*(2.1*u**4+.45*np.sin(u*np.pi)); G[...,2]+=.75*u**3+.35*np.sin(u*np.pi); parts.append(ribbons(G,r.uniform(.8,1.35,NB),r.choice([3,4,5],NB).astype(float),2,20,.05,43))
+    bw=q1*((np.abs(c[:,0]-PART)<3.4)&(np.abs(c[:,0]-PART)>.12)&(c[:,1]>7.5)&(c[:,2]>1.5)&(m0>.5))+1e-12; NB=52; P,N,_,_=sample(T,NB,bw,r); far_=np.clip(np.abs(P[:,0]-PART)/3.4,0,1); g=grow(P,N,L=r.uniform(15.5,22.5,NB)+2.5*far_,seed=43,lift=1.12,az=np.radians(38.+10.*far_+r.uniform(-3.,3.,NB))); G=g[0]; u=np.linspace(0,1,G.shape[1])[None]; sg_=np.where(P[:,0]>PART,1.,-1.)[:,None]; G[...,0]+=sg_*(2.1*u**4+.45*np.sin(u*np.pi)); G[...,2]+=.75*u**3+.35*np.sin(u*np.pi); put(g,0.,r.uniform(.8,1.35,NB),r.choice([3,4,5],NB).astype(float),2,16,.05,43)
     # the hairline: short soft hairs, laid back over the photo's own
     H=cv2.resize(np.load(R/'albedo.npz')['hair'],(512,512),interpolation=cv2.INTER_AREA)/255.; f=ft[sk][keepT]; uv=d['vt'][f].mean(1); fc=uv[:,0]<=1; g=np.hypot(cv2.Sobel(H,cv2.CV_64F,1,0),cv2.Sobel(H,cv2.CV_64F,0,1)); g=cv2.GaussianBlur(g,(0,0),4); g/=g.max(); q=np.zeros(len(T)); q[fc]=g[np.clip(((1-uv[fc,1])*512).astype(int),0,511),np.clip((uv[fc,0]*512).astype(int),0,511)]; hl=m0*(q>.35)*q*((np.abs(c[:,0])<6.6)|(c[:,1]>7.))+1e-9
-    if counts[4]: layer(counts[4],hl,.30,(1.0,1.7),[5,6,6],4,7,.2,(5,12),15,prof='short')
+    if counts[4]: layer(counts[4],hl,.30,(1.0,1.7),[5,6,6],4,7,.2,(5,12),15,prof='short',full=0.)
+    G_,ids=curl([(g,full) for g,full,_ in raw]); parts=[ribbons(G,*how) for G,(_,_,how) in zip(G_,raw)]
+    # (which lock each of its points is in: the page swings them by it, person.py `chains`)
+    np.save(BODY/'web/hair_lock.npy',np.concatenate([np.repeat(i,how[3]*2) for i,(_,_,how) in zip(ids,raw)]))
+    global INNER; INNER=sum(len(p[5]) for p in parts[:2])     # (the two layers next her head: nobody sees their edges)
     off=0; A=[[] for _ in range(6)]
     for p in parts:
         for a,q_ in zip(A,p[:5]): a.append(q_)
@@ -88,7 +94,7 @@ def shade(V,N_,step=.5,dirs=44):
     return at
 if __name__=='__main__':
     tx=strands(); cv2.imwrite(str(BODY/'web/hair.png'),(np.dstack([tx[...,2],tx[...,1],tx[...,0],tx[...,3]])*255+.5).astype(np.uint8)); cv2.imwrite(str(R/'ref/strands.jpg'),((tx[...,:1]*tx[...,1:2]*tx[...,3:]+.0)*255).astype(np.uint8))
-    V,Nn,Tt,UV,info,I=build(); at=shade(V,Nn); ao=at(V,Nn); ao=np.clip((ao-np.percentile(ao,1))/(np.percentile(ao,95)-np.percentile(ao,1)),0,1); lay=info[:,3]; Tt,ao=even(V,Tt,ao,lay); bk_=ss(-V[:,1],9.,13.)*(V[:,2]<0); ao=np.maximum(ao,.62*bk_*np.clip(ao*3,0,1)); info[:,2]=ao
+    V,Nn,Tt,UV,info,I=build(); at=shade(V,Nn); ao=at(V,Nn); ao=np.clip((ao-np.percentile(ao,1))/(np.percentile(ao,95)-np.percentile(ao,1)),0,1); lay=info[:,3]; Tt,ao=even(V,Tt,ao,lay); lo_=ss(-V[:,1],7.,14.); ao=np.maximum(ao,.62*lo_*np.clip(ao*3+.35,0,1)); info[:,2]=ao
     # (what lies over her front, less than nothing in the hairline's place, which only a lock's first hairs need: the lights behind her don't reach it)
     info[:,3]=np.where(info[:,1]>.3,-ss(-V[:,1],5.5,10.)*ss(V[:,2],-1.,1.5),info[:,3])
     # the skin's own share of it, for her scalp, forehead, neck and ears
@@ -98,4 +104,4 @@ if __name__=='__main__':
     buf=bytearray(); meta={}
     for k,a,t_ in (('position',V,'f'),('normal',Nn,'f'),('tangent',Tt,'f'),('uv',UV,'f'),('info',info,'f'),('idx',I,'u')):
         a=np.ascontiguousarray(a.astype(np.float32 if t_=='f' else np.uint32)); meta[k]=dict(off=len(buf),n=int(a.size),type=t_); buf.extend(a.tobytes())
-    open(BODY/'web/hair.bin','wb').write(bytes(buf)); json.dump(meta,open(BODY/'web/hair.json','w')); print('cards tris',len(I),'verts',len(V),'shade',ao.min().round(2),np.median(ao).round(2))
+    meta['inner']=INNER; open(BODY/'web/hair.bin','wb').write(bytes(buf)); json.dump(meta,open(BODY/'web/hair.json','w')); print('cards tris',len(I),'verts',len(V),'shade',ao.min().round(2),np.median(ao).round(2))

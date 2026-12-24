@@ -33,7 +33,7 @@ export function toAdd(ids: string[], lang: Lang) {
   return CITIES.filter((c) => !ids.includes(c.id))
     .map((c) => ({ c, a: area(c.tz) }))
     .sort((x, y) => x.a - y.a)
-    .map(({ c, a }) => ({ id: c.id, name: c[lang], other: c[lang === "zh" ? "en" : "zh"], find: `${c.zh} ${c.en}`, group: AREAS[a][lang === "zh" ? 0 : 1] }));
+    .map(({ c, a }) => ({ id: c.id, name: c[lang], other: c[lang === "zh" ? "en" : "zh"], group: AREAS[a][lang === "zh" ? 0 : 1] }));
 }
 
 /** What a new phone starts with: its own city on top, then the usual ones. */

@@ -7,7 +7,7 @@
  * What is read, and how: sentence.ts. On 记一笔 itself a sentence only fills the form in: Sentence.tsx.
  */
 import { Check, SquarePen } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import type { FxState } from "../tools/fx";
@@ -51,6 +51,18 @@ export function SayItSheet({ open, onClose, ledger, me, lang, field, onSaved, on
   useEffect(() => {
     if (open) setText("");
   }, [open]);
+  // (several in one breath run over a line or two on a phone: the field grows with them, two lines at least, six at most)
+  const [lines, setLines] = useState(2);
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!open || !el) return;
+    const was = el.rows;
+    el.rows = 1;
+    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(el);
+    const takes = Math.round((el.scrollHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / parseFloat(lineHeight));
+    el.rows = was;
+    setLines(Math.min(6, Math.max(2, text ? takes || 0 : 0)));
+  }, [text, open, field]);
 
   const now = Date.now();
   const today = localDay(now);
@@ -87,13 +99,14 @@ export function SayItSheet({ open, onClose, ledger, me, lang, field, onSaved, on
     save();
   };
 
-  const other = ledger.members.find((m) => m.id !== me) ?? ledger.members[0];
+  const others = ledger.members.filter((m) => m.id !== me).map((m) => m.name);
+  const other = others[0] ?? "";
   const sum = shown.reduce((a, e) => a + e.amount, 0);
   const said = total === undefined ? null : toMinor(total, decimalsOf(ledger.currency));
   const alone = drafts.length === 1 && !shown.length ? drafts[0] : null;
   /** what is still in the way, and what is worth knowing, a line each */
   const notes = !text.trim()
-    ? [say(lang, "sayHow"), say(lang, "sayMany")]
+    ? [say(lang, "sayHow"), say(lang, "sayMany", { a: others[0] ?? say(lang, "sayMe"), b: others[1] ?? say(lang, "sayMe") })]
     : [
         !ready && away && !fx?.rates && say(lang, fx?.error ? "sayNoRate" : "sayRate"),
         alone && !alone.said.amount && say(lang, Object.keys(alone.said).length ? "sayAmount" : "sentenceNothing"),
@@ -127,12 +140,12 @@ export function SayItSheet({ open, onClose, ledger, me, lang, field, onSaved, on
         <span className="ui-visually-hidden">{say(lang, "sentenceField")}</span>
         <textarea
           ref={field}
-          rows={Math.min(6, Math.max(2, text.split("\n").length))}
+          rows={lines}
           value={text}
           maxLength={2000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
-          placeholder={say(lang, "sentenceExample", { who: other?.name ?? "" })}
+          placeholder={say(lang, "sentenceExample", { who: other })}
           autoComplete="off"
           autoCapitalize="sentences"
         />

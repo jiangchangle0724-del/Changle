@@ -24,6 +24,18 @@
   flex-direction: column;
   padding-bottom: 0;
 }
+/* (everyone's songs going in: NetGather.tsx) */
+.net-body:has(> .ng) {
+  display: flex;
+  flex-direction: column;
+}
+.ng {
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 /* ---- before the first song: the crate and the player, and maybe the reactions bar under them ---- */
 .net-body .shf-crate .crate-row {
   --slot: clamp(140px, min(58vw, 28svh), 320px);
@@ -135,6 +147,7 @@
   font: 800 var(--text-sm) / 1.25 var(--font-display);
   font-style: normal;
   text-align: center;
+  white-space: nowrap;
 }
 .nt-tag.is-good {
   background: var(--tc);
@@ -180,10 +193,10 @@
   .tb.is-net[data-step="reveal"]:not([data-told]) .nt-one {
     opacity: 0;
   }
-  .tb.is-net :is(.fo, .bz) {
+  .tb.is-net :is(.fo, .bz, .nt-mum) {
     transition: opacity 240ms var(--ease-out);
   }
-  .tb.is-net[data-told] :is(.fo, .bz) {
+  .tb.is-net[data-told] :is(.fo, .bz, .nt-mum) {
     opacity: 0;
     pointer-events: none;
   }
@@ -258,8 +271,16 @@
   padding: var(--space-4) var(--gutter) calc(var(--safe-bottom) + var(--space-4));
   background: linear-gradient(to top, var(--color-bg) 78%, transparent);
 }
-.nt-acts.is-one {
+.nt-acts.is-one,
+.nt-pick:has(> :only-child) {
   grid-template-columns: 1fr;
+}
+.nt-acts.is-host {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* (finding a song: nothing on the way yet, nothing under the list) */
+.nt-pick:empty {
+  display: none;
 }
 .nt-wait {
   display: grid;
@@ -270,6 +291,30 @@
   font-size: var(--text-md);
   font-weight: 700;
   text-align: center;
+}
+/* 一人一首: the song is this phone's own, and they're all guessing whose it is */
+.nt-mum {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+.nt-mum .bd {
+  width: 96px;
+  height: 104px;
+  margin-bottom: var(--space-2);
+}
+.nt-mum strong {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.nt-mum small {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 700;
 }
 .nt-judge {
   display: grid;
@@ -387,6 +432,13 @@
   .net-body:has(> .tb.is-net)::after {
     display: none;
   }
+  /* (their own song: the words are enough, they're standing right under them) */
+  .nt-mum .bd {
+    display: none;
+  }
+  .nt-mum strong {
+    font-size: var(--text-xl);
+  }
   /* two lines of a title and its singer fit a pad this low */
   .tb.is-net .fo-one {
     padding-block: 3px 6px;
@@ -420,7 +472,7 @@
   .net-body:has(> .fin)::after {
     display: none;
   }
-  .net-body > .nt-acts.is-end {
+  :is(.net-body, .ng) > .nt-acts.is-end {
     width: auto;
     max-width: none;
     margin: var(--space-2) 0 0;
@@ -477,7 +529,7 @@
   .nt-name {
     font-size: var(--text-sm);
   }
-  .tb.is-net .tb-below:has(> .nt-next) > .fo {
+  .tb.is-net .tb-below:has(> .nt-next) > :is(.fo, .bz, .nt-mum) {
     bottom: 76px;
     height: auto;
   }

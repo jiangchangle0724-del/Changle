@@ -198,6 +198,8 @@ export interface Player {
   /** 长辈小孩模式（11-26）：开着没有；站稳了几秒（自己抓住的手站稳了就松开）。 */
   assist: boolean;
   steadyT: number;
+  /** 他走开了（12-24，主机说的：手机断了、切出去了好几秒）：身体还在原地等他回来，过关、比谁先不等他。回放、验收里一直是 false。 */
+  away: boolean;
 }
 
 /** 顺手（3.0）：一只空手这会儿按下去会抓到的地方，和手要往哪伸（和摇杆一样，长度不超过 1）。 */
@@ -304,6 +306,8 @@ export interface Rules {
    * 不写就是抓多久都行（简单、别的玩法）。
    */
   stamina?: 'medium' | 'hard';
+  /** 抢元宝要抱满几秒（派对夜一局定胜负，抱得久一点）；不写是 CFG.goldHold。 */
+  hold?: number;
 }
 
 /** 外卖无人机（A9c）在干什么：飞来、等人抓、带人走、放人、飞走。 */
@@ -356,10 +360,14 @@ export type SimEvent =
   | { type: 'crumble'; x: number; y: number; w: number; h: number }
   /** 坐不住：一个地方抓太久，手滑了。 */
   | { type: 'slip'; player: number; arm: number }
+  /** 谁走开了、回来了；坐不住打到一半才进来、这一局先看着的（12-24）。都不是物理的事，主机直接交给画面和手机局的快照。 */
+  | { type: 'away'; player: number; on: boolean }
+  | { type: 'sit'; player: number }
   /** 自己按了「卡住了？回检查点」：在哪儿卡的（主机记一份，npm run reports 看得到）。 */
   | { type: 'stuck'; player: number; x: number; y: number }
   /** 这一局结束：闯关是大家都到了；比谁先、坐不住带赢的人（平局可能几个，坐不住一个人玩摔了是空的）。 */
-  | { type: 'win'; who?: number[] }
+  /** late：不是打完的，是派对夜一局的时间到了（callTime）。 */
+  | { type: 'win'; who?: number[]; late?: true }
   /** 拿到一个红包（A9b）：第几个、谁拿的、在哪。 */
   | { type: 'envelope'; index: number; player: number; x: number; y: number }
   /** 抢金元宝（A9d）：有人抓住了元宝（t 是他这一局攒了几秒，整秒报一次）；元宝掉下去回到中间（player 是 -1）。 */
@@ -470,6 +478,8 @@ export class Sim {
   private tidePause = 0;
   won = false;
   winT = 0;
+  /** 是时间到了停下的（派对夜，callTime），不是打完的。 */
+  late = false;
   /** 全队激活到第几个检查点（-1 = 还在起点）。 */
   checkpoint = -1;
   /** 关卡是按几个人摆的（开局的人数；中途进来的人不重摆）。 */
@@ -694,7 +704,7 @@ export class Sim {
       const prop = this.props.length;
       this.addCrate({ x: level.ingot.x - 23, y: level.ingot.y - 13, w: 46, h: 26, mass: 0.6 }, 0.9);
       (this.props[prop] as Prop).kind = 'ingot';
-      this.gold = { prop, holdT: this.players.map(() => 0), need: CFG.goldHold, lostT: 0, holder: -1 };
+      this.gold = { prop, holdT: this.players.map(() => 0), need: rules.hold ?? CFG.goldHold, lostT: 0, holder: -1 };
     }
     // 红包雨（11-26）
     if (rules.mode === 'rain') this.rain = { drops: [], caught: this.players.map(() => 0), left: CFG.rainTime, nextT: 0.6, seq: 0, seed: 20261126 };
@@ -2295,10 +2305,116 @@ export class Sim {
   // ---------------------------------------------------------------- 玩家
 
   /** 把玩家数调到 n：多的加在出生点，少的连同别人抓着它的手一起去掉。 */
+  /** 一共几个人：多的加在最后，少的从最后收掉。玩到一半走的是中间哪个人，用 dropPlayer。 */
   setPlayers(n: number): void {
     while (this.players.length < n) this.addPlayer();
     while (this.players.length > n) this.removePlayer();
     this.syncTethers();
+  }
+
+  /**
+   * 玩到一半第 k 个人走了（12-24）：收掉他的身体，排在他后面的人往前挪一个号。别的人的身体、手里抓着的、摔了几次、接到几个，
+   * 都还是自己的（只收最后一个的话，谁走了后面的人都跟着换到前一个人的身体里）。
+   */
+  dropPlayer(k: number): void {
+    const last = this.players.length - 1;
+    if (k < 0 || k > last) return;
+    // 先把他挪到最后，再收掉
+    this.renumber((i) => (i === k ? last : i > k ? i - 1 : i));
+    this.removePlayer();
+    this.syncTethers();
+  }
+
+  /** 每个人一份的单子（分了队，检查点是按队记的，不在里面）。加了新的写在这里，换号、收人都照它。 */
+  private lists(): unknown[][] {
+    return [
+      this.leads,
+      this.sneezes,
+      this.gravSign,
+      this.offSolid,
+      this.airCut,
+      this.squashed,
+      ...this.pendulums.map((x) => x.kickAt),
+      ...this.bouncers.map((x) => x.hitAt),
+      ...(this.rules.teams ? [] : [this.cpOf]),
+      ...(this.gold ? [this.gold.holdT] : []),
+      ...(this.rain ? [this.rain.caught] : []),
+    ];
+  }
+
+  /** 最后那个人（id 号）收掉以后：名次、比分、每个人一份的单子里都没有他了，下一个进来的人不会接着用他的。 */
+  private forget(id: number): void {
+    for (const list of this.lists()) if (list.length > id) list.length = id;
+    for (const list of [this.finishOrder, this.outOrder, this.winners]) for (let i = list.length - 1; i >= 0; i--) if (list[i] === id) list.splice(i, 1);
+    for (let i = this.betrayals.length - 1; i >= 0; i--) {
+      const b = this.betrayals[i] as Betrayal;
+      if (b.by === id || b.victim === id) this.betrayals.splice(i, 1);
+    }
+    for (const p of this.players) if (p.heldBy?.by === id) p.heldBy = null;
+    if (this.gold?.holder === id) this.gold.holder = -1;
+    if (this.claw?.operator === id) this.claw.operator = -1;
+    if (this.claw?.held === id) this.claw.held = -1;
+    if (this.clawForced === id) this.clawForced = -1;
+    this.parked.delete(id);
+  }
+
+  /** 每个人换个号，to(旧的) 是新的：写着第几个人的地方都得跟着换。 */
+  private renumber(to: (i: number) => number): void {
+    const n = this.players.length;
+    const at = (i: number): number => (i >= 0 && i < n ? to(i) : i);
+    const move = (list: unknown[]): void => {
+      const old = list.slice();
+      for (let i = 0; i < n; i++) delete list[i];
+      for (let i = 0; i < Math.min(n, old.length); i++) if (i in old) list[to(i)] = old[i];
+    };
+    for (const list of this.lists()) move(list);
+    // 人在哪一队跟着人走
+    if (this.rules.teams) move(this.rules.teams);
+    move(this.players);
+    this.players.forEach((p, i) => {
+      p.id = i;
+      if (p.heldBy) p.heldBy.by = at(p.heldBy.by);
+    });
+    for (const i of this.info.values()) if (i.kind === 'player') i.player = at(i.player);
+    for (const e of this.grips.values()) {
+      e.player = at(e.player);
+      if (e.g.player !== undefined) e.g.player = at(e.g.player);
+      if (e.g.noodle !== undefined) e.g.noodle = at(e.g.noodle);
+    }
+    for (const b of this.betrayals) {
+      b.by = at(b.by);
+      b.victim = at(b.victim);
+    }
+    for (const x of this.noodles) x.owner = at(x.owner);
+    for (const list of [this.finishOrder, this.outOrder, this.winners]) list.forEach((v, i) => (list[i] = at(v)));
+    if (this.gold) this.gold.holder = at(this.gold.holder);
+    if (this.claw) {
+      this.claw.operator = at(this.claw.operator);
+      this.claw.held = at(this.claw.held);
+    }
+    this.clawForced = at(this.clawForced);
+    const parked = [...this.parked].map(at);
+    this.parked.clear();
+    for (const i of parked) this.parked.add(i);
+  }
+
+  /** 谁走开了、谁回来了（主机说的）。 */
+  setAway(i: number, away: boolean): void {
+    const p = this.players[i];
+    if (p) p.away = away;
+  }
+
+  /** 坐不住打到一半才进来的人（12-24）：这一局先看着，下一局上。不然半路落下来，手还没酸的倒成了最后一个。 */
+  sitOut(i: number): void {
+    const p = this.players[i];
+    if (!p || p.dead || this.won || this.rules.mode !== 'last') return;
+    this.releaseAll(p);
+    p.out = true;
+    p.dead = true;
+    p.deadT = CFG.respawnDelay;
+    // 名次在最后；endT 是 null：不是掉下去的
+    this.outOrder.unshift(p.id);
+    this.park(p);
   }
 
   private addPlayer(): void {
@@ -2356,6 +2472,7 @@ export class Sim {
       stamina: 1,
       assist: false,
       steadyT: 0,
+      away: false,
     };
     this.players.push(p);
     this.refreshPlayer(p);
@@ -2434,6 +2551,7 @@ export class Sim {
     for (const arm of p.arms) for (const rb of arm.segs) this.world.removeRigidBody(rb);
     this.world.removeRigidBody(p.rb);
     for (const [h, i] of [...this.info]) if (i.kind === 'player' && i.player === p.id) this.info.delete(h);
+    this.forget(p.id);
   }
 
   /** 第 i 个玩家的复活点：最近激活的检查点，没有就是起点；几个人并排错开。 */
@@ -4107,8 +4225,10 @@ export class Sim {
     if (this.rules.mode === 'race') return this.checkRace();
     if (this.rules.mode === 'last') return this.checkLast();
     if (this.rules.mode === 'gold' || this.rules.mode === 'rain') return;
+    // 走开了的不等：大家都到了，不能陪着他挂在半路上的身体干站两分钟（12-24）
+    const here = this.players.filter((p) => !p.away);
     // 端托盘的关：托盘也要端进终点（点心没翻）
-    const allIn = this.players.every((p) => !p.dead && this.inGoal(p)) && (!this.tray || this.tray.home)
+    const allIn = here.length > 0 && here.every((p) => !p.dead && this.inGoal(p)) && (!this.tray || this.tray.home)
       && (!this.level.ingot?.required || this.cargo?.done === true);
     if (allIn) {
       this.won = true;
@@ -4134,13 +4254,15 @@ export class Sim {
     if (this.rules.teams) {
       for (const team of [0, 1]) {
         const members = this.players.filter((p) => this.teamOf(p.id) === team);
-        if (members.length && members.every((p) => p.done)) return this.end(members.map((p) => p.id));
+        const here = members.filter((p) => !p.away || p.done);
+        if (here.length && here.every((p) => p.done)) return this.end(members.map((p) => p.id));
       }
       return;
     }
     const first = this.finishOrder[0];
     if (first === undefined) return;
-    const n = this.players.length;
+    // 走开了、还没到的不算人
+    const n = this.players.filter((p) => !p.away || p.done).length;
     const done = this.finishOrder.length;
     const since = this.time - (this.players[first]?.endT ?? this.time);
     if (done >= n || (n >= 2 && done >= n - 1) || since >= CFG.raceGrace) this.end([first]);
@@ -4173,11 +4295,26 @@ export class Sim {
     }
   }
 
+  /**
+   * 时间到（派对夜一局有时限，src/party.ts）：这一局就停在这儿，who 是这时候最好的几个；一起闯关没到顶，没有人赢。
+   * 主机到点了叫它；回放、验收没有时限。
+   */
+  callTime(who: number[]): void {
+    if (this.won) return;
+    this.late = true;
+    this.end(who);
+  }
+
+  /** 比谁先：这个人（分队时这一队）自己过到第几个检查点，一个没过是 -1。 */
+  passedBy(i: number): number {
+    return this.cpOf[this.teamOf(i)] ?? -1;
+  }
+
   private end(who: number[]): void {
     this.won = true;
     this.winT = 0;
     this.winners = who;
-    this.events.push({ type: 'win', who });
+    this.events.push({ type: 'win', who, ...(this.late ? { late: true as const } : {}) });
     for (const i of who) {
       const p = this.players[i];
       if (p) p.face = 'win';

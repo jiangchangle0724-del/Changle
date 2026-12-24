@@ -18,6 +18,8 @@ export type CalendarEntry = {
   to?: number;
   /** In a call between places (call.ts): the hours its period was asked about. */
   hours?: number[];
+  /** Where it is, in the words on the ticket. */
+  where?: string;
 };
 
 const address = (entry: CalendarEntry): string => `https://changle.ca/when/${entry.code}`;
@@ -88,6 +90,7 @@ export function toIcs(entry: CalendarEntry): string {
     `UID:${entry.code}@when.changle.ca`,
     `DTSTAMP:${utc(entry.setAt)}`,
     `SUMMARY:${text(entry.title)}`,
+    ...(entry.where ? [`LOCATION:${text(entry.where)}`] : []),
     `DTSTART${value}:${start}`,
     `DTEND${value}:${end}`,
     `URL:${address(entry)}`,
@@ -105,6 +108,7 @@ export function googleCalendarUrl(entry: CalendarEntry): string {
     text: entry.title,
     dates: `${start}/${end}`,
     details: description(entry),
+    ...(entry.where ? { location: entry.where } : {}),
   });
   return `https://calendar.google.com/calendar/render?${query}`;
 }

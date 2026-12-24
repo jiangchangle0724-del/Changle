@@ -72,7 +72,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
   const sigOf = (what: string, m: HomeModel): string => {
     const x = m.menu;
     return what === 'map'
-      ? JSON.stringify([x.side, x.mode, x.teams, x.tier, x.holiday, x.level.id, x.list, x.daily, x.fest, x.custom, x.players, x.modes])
+      ? JSON.stringify([x.side, x.mode, x.teams, x.tier, x.holiday, x.level.id, x.list, x.daily, x.fest, x.custom, x.players, x.modes, x.party?.on])
       : what === 'machine'
         ? JSON.stringify(x.gacha)
         : what === 'options'

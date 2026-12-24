@@ -2163,7 +2163,10 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
       l = addTransfer(l, { id: `x${i}`, at: at++, from: d.from, to: d.to, amount: r() < 0.7 ? d.amount : Math.max(1, Math.floor(d.amount * r())) });
     }
     const me = r() < 0.8 ? any(ids) : undefined;
-    const plan0 = settlement(l);
+    // (a third of them with what was ticked here before the way was changed still in its place in the list: SettleView, withTicks)
+    const whole = settlement(l);
+    const pinned = r() < 0.33 ? whole.others.filter(() => r() < 0.7) : [];
+    const plan0 = pinned.length ? { ...whole, steps: pinned.reduce((all, t) => all.toSpliced(Math.floor(r() * (all.length + 1)), 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id }), whole.steps), others: whole.others.filter((t) => !pinned.includes(t)) } : whole;
     const p = pictured(plan0, me, l);
     // (names of every length a face can have under it)
     const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
@@ -2175,14 +2178,14 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     pictures++;
     if (p.steps.some((x) => x.paid)) checked++;
     if (gr.edges.length !== p.steps.length) off = `seed ${seed}: a transfer not drawn`;
-    else if (plan0.steps.length <= GRAPH.most && !plan0.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
+    else if (plan0.steps.length <= GRAPH.most && !whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
     else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 13.9 > gr.height)) off = `seed ${seed}: a face outside the picture`;
     else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width || e.label.y - GRAPH.labelH / 2 < 0 || e.label.y + GRAPH.labelH / 2 > gr.height)) off = `seed ${seed}: an amount outside the picture`;
     else if (clashes(gr)) off = `seed ${seed}: two amounts on each other (${p.steps.length})`;
     else if (over(gr)) off = `seed ${seed}: an amount on a face`;
     else if (gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < (e.label.w + called(n.id)) / 2 && e.label.y + GRAPH.labelH / 2 > n.y + GRAPH.r + 4 && e.label.y - GRAPH.labelH / 2 < n.y + GRAPH.r + 18))) off = `seed ${seed}: an amount on a name`;
   }
-  eq(off, "", `2,000 random ledgers with payments of every kind (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
+  eq(off, "", `2,000 random ledgers with payments of every kind, a third with ticks kept from another way (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
   eq(
     ["小王", "欧阳娜娜娜", "欧阳娜娜娜娜", "Bartholomew Fitzgera", "Wolfgang", "Wolfgang Wilhelmsson", "🦊小狐狸", "José María Álvarez"].map(nameUnder),
     ["小王", "欧阳娜娜娜", "欧阳娜娜…", "Bartholo…", "Wolfgang", "Wolfgang…", "🦊小狐狸", "José Mar…"],

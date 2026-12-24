@@ -210,7 +210,7 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Accent Rule.** Cobalt is the only accent. Buttons are ink or quiet grey, not cobalt; the filled place in the tab bar (import) is ink.
 
-**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it).
+**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it). The build works the fixed ones out, so an older phone has them too (`scripts/mix.mjs`).
 
 ## Typography
 
@@ -236,7 +236,7 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Date Rule.** A day is said in words, never as it is stored (`dayText`: "12 月 1 日", "December 1", the year only when it is far). In Chinese every date has a space on each side of its numbers, whoever wrote it (`spaced` in `common.tsx` for the browser's own).
 
-**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`, and an amount that ends the sentence stays with the word before it (a no-break space in `i18n.ts`). Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
+**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`. Safari then ends a line at a space only, so the words go through `parted` or `amounts` (`ui/sentence.tsx`), which say after every mark that a line may end there. An amount that ends the sentence stays with the word before it (a no-break space in `i18n.ts`). Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
 
 **The One Name Rule.** A shop is written the same way wherever it stands: as its statement writes it, marks and all ("Mira's Pizza", never "Mira S Pizza"), the Chinese first and the English quieter after it on a Chinese page (`MerchantName`; `merchantText` where only a string will do). The word for it in Chinese is 商家. A line goes by whom the money went to, never by how it was paid ("Pearbell Grocer", not "Point of sale purchase"); the statement's own words stand quiet under it, on one line where many are listed, and only when they say more than the name.
 

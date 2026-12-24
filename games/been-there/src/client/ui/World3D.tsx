@@ -19,7 +19,7 @@ import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { BOARD, CITY_AT } from "../../engine";
-import { lightDevice } from "../art/satellite";
+import { lightDevice } from "../device";
 import { FLY_MS, type Flight } from "../art/RouteMap";
 import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";

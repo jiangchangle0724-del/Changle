@@ -12,6 +12,7 @@ import { MARK, Sign, SIGN, Swatch } from "./glyphs";
 import { heldName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { roomRemote } from "./room";
+import { amounts } from "./sentence";
 
 export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: Set<string>): string {
   const amount = (n: number): string => amountText(n, i.currency);
@@ -37,9 +38,6 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
     });
   }
 }
-
-/** The amounts in a sentence, set apart from its words. */
-const amounts = (text: string) => text.split(/(-?(?:US|CA)?[$€£¥][\d,]+(?:\.\d+)?)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part);
 
 const signFor = (i: Insight): string => i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
   : "by" in i ? SIGN.balance : SIGN.recurring;

@@ -10,6 +10,7 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
 import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
+import { findCities } from "./clock/find";
 import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames, toAdd } from "./clock/list";
 import { clockLink, MAX_CITIES, readLink, voteLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
@@ -562,6 +563,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
         onOrder={change}
         onRemove={(id) => change(ids.filter((x) => x !== id))}
         onAdd={(id) => change([...ids, id])}
+        onFind={(words) => findCities(words).map((c) => c.id)}
         onRename={(id, name) => {
           const next = { ...names };
           if (name && name !== CITY_BY_ID[id][lang]) next[id] = name;
@@ -572,8 +574,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
         words={{
           hint: zh ? "按住左边拖动换顺序。名字可以改，比如把「中国」改成「爸妈家」。" : "Hold the grip to reorder. Names can be changed: call China “Mum and Dad”.",
           add: zh ? "加城市" : "Add a city",
-          find: zh ? "找城市" : "Find a city",
+          find: zh ? "找城市、国家或省份" : "Find a city or a country",
           none: zh ? "没有这个城市，挑一个同一时区的，再改名字。" : "Not here yet. Pick one in the same time zone and rename it.",
+          here: (name) => (zh ? `「${name}」已经在上面了。` : `${name} is on your list already.`),
           full: zh ? `最多 ${MAX_CITIES} 个，去掉一个再加` : `${MAX_CITIES} at most: remove one to add another`,
         }}
         foot={
