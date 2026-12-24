@@ -500,5 +500,7 @@ be sure.
   restaurants' hours: `HOLIDAYS` in `src/engine/days.ts` (`LUNAR` needs a new year now and then; a test says when).
 
 Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
-(约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the
+(约时间's link) fills in the capsules; with `&ticket=<code>` too, the meal is for that ticket (`src/client/ticket.ts`): the table opened
+for it is put on the ticket from the host's own phone (signing in on the way comes back to the same meal), its people come in from there under the name they have there (`/eat/r/1234?ticket=<code>`), and the
+ticket asks `GET /eat/api/rooms/1234` what was chosen. And `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the
 address (`src/client/track.ts`; AGENTS.md, "Counting what people do").

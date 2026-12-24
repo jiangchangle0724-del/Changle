@@ -56,16 +56,16 @@ bash make.sh party sweet gown club qipao     # 衣服
 | `neck`、`head` | 头放到脖子上（多大、多高：`neck.py` 的 `HS`、`HO`，脖子长短就在这里和 `joints-her.json`），接缝两边一个颜色 |
 | `tube`、`wear` | 做衣服的工具：身上任何一段当成一根管子，衣服就是离皮肤几毫米的另一层；直接从身体上裁一块（夹克、靴子、旗袍）；带子；裙子的网；衣服下面的皮肤去掉；每个点跟着哪几根骨头走 |
 | `outfits`、`shoes` | 每套衣服一个函数；凉鞋和靴子 |
-| `person` | 头、眼睛、牙、睫毛、头发拼在一起；头发分成 16 缕（每缕要么全在胸前要么全在背后），每缕 6 节，页面上自己垂、自己甩（`springs.ts`）；她胸、背、肩膀的形状量成一格一格的给头发躺（`field`） |
+| `person` | 头、眼睛、牙、睫毛、头发拼在一起；头发就是 16 个大卷（`grow.py` 的 `curl` 分的，每个要么全在胸前要么全在背后），每个 6 节，页面上自己垂、自己甩（`springs.ts`）；她胸、背、肩膀的形状量成一格一格的给头发躺（`field`） |
 | `makeup` | 妆，画在皮肤图上：平一点的眉、细眼线、淡眼影、卧蚕、腮红、唇色 |
-| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来，偏分，大波浪，三成半放到肩膀前面、垂到胸前，其余到背后；切成一片一片，每片画六十来根 |
+| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来（`grow`），偏分；再收成 16 个大卷，每卷的头发一起弯（`curl`，以前每缕自己弯，到肩膀就揉成一团黑的），弯只往外弯，不会压进身体；三成半放到肩膀前面、垂到胸前，其余到背后；切成一片一片，每片画六十来根。里面两层（`under`）只画一遍，外面的（`hair`）多画一遍柔边 |
 | `pics` | 图缩小成 WebP |
 | `../settle.mts`、`../pack.mts` | 裙子先在她身上落好；三角形减少、压缩成页面读的文件 |
 
 想改样子：
 
 - 脸：眼睛大小、脸瘦、下巴、鼻翼在 `head/py/beauty.py` 第一行；眼睛睁多开在 `head/py/export.py` 的 `wide`；妆在 `body/makeup.py`。改完 `bash remake.sh`
-- 头发：长短、卷不卷、分缝、多少放到前面在 `hair/grow.py`（`WAVE`、`LONG`、`PART`、`ASPLIT`）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
+- 头发：长短、卷不卷、分缝、多少放到前面在 `hair/grow.py`（`WAVE` 弯多大、`LONG` 一个弯多长、`TURN` 每卷从哪儿开始弯、`PART`、`ASPLIT`）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
 - 身材：`mh.py` 的 `HER`（腰、臀、胸、大腿……）和 `shape`，`fit.py` 的 `girth`、`arm`、`leg`，骨架 `joints-her.json`。`python3 size.py` 量给你看。改完全部重做一遍；胸的位置变了，领口（`outfits.py` 里每套衣服的高度）要跟着挪，不然 `check()` 不让写文件
 - 加一套衣服：`outfits.py` 加一个函数（照着 `party` 抄），`bash make.sh <名字>`，`dances.ts` 的 `OUTFITS` 写上
 - 只加一个颜色：`dances.ts` 的 `COLOURS` 加一行，不用重做文件

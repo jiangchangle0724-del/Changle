@@ -13,6 +13,8 @@ import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter
 import { BASE, ours } from "../base";
 import { linkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
+import { isNamed, SPOT_MAX } from "../engine/spot";
+import { cleanText } from "../engine/text";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
 import type { EventState, Here } from "../engine/types";
@@ -253,7 +255,9 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const state = (await stub.snapshot(null))?.state;
     if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
     const { day, part, at, from, to } = state.settled;
-    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part] }), {
+    // what was chosen in 随便 isn't known here (engine/spot.ts): the phone says its name, for this one file
+    const where = state.spot && (isNamed(state.spot) ? state.spot.name : cleanText(url.searchParams.get("where"), SPOT_MAX));
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where: where ?? undefined }), {
       headers: {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="when-${state.code}.ics"`,

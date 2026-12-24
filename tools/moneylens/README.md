@@ -36,6 +36,8 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
+| `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
+| `packed.ts` | The dictionary as the app downloads it, taken apart (`scripts/pack.mjs` packs it at build time, a third of the size) |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
@@ -408,7 +410,10 @@ purchase" with the name under it or in the next column. `whoOf(line)` gives the 
 somebody, and everything that groups, names, searches, teaches or guesses by merchant goes through
 it; `lineTitle(line)` is what a screen calls the line. A move between people keeps its word
 ("e-Transfer to Mira"), pay goes by its employer, and a line that names nobody is called by how it
-moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. The
+moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. What a payment is *for* is often
+said too, by the transaction type every automatic one carries in Canada ("PAY/PAY", "INS/ASS", or
+"Insurance" with the name under it): `purposeOf` (`src/core/aft.ts`) files by it, before the dictionary,
+so that a grocer's staff are paid and not refunded. The
 bank's words are always kept, and shown under the name (The One Name Rule, DESIGN.md). What is
 worked out hangs on the line itself, never on its text, so it goes when the vault locks.
 

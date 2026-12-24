@@ -1,6 +1,7 @@
 // What this phone keeps between the home page and its table, for this visit only (half an hour, in
 // sessionStorage): the line and what it set, the table it opened, the dishes picked at home.
 import type { CantId, CuisineId, OccasionId } from "../engine";
+import type { Ticket } from "./ticket";
 import type { Ask } from "./ui/Finding";
 
 const KEPT = 30 * 60_000;
@@ -28,6 +29,14 @@ export const line = one<string>("line");
 
 /** The table this phone's last line opened: the next line asks again there, while it's nobody else's. */
 export const askedTable = one<string>("asked");
+
+/** The ticket in 约时间 the home page was opened from, when that meal is, and what it's for (ticket.ts). */
+export const meal = one<Meal>("meal");
+export interface Meal {
+  ticket: Ticket;
+  at: number;
+  occasion: OccasionId;
+}
 
 /** What the home page had when it went to the places. */
 export interface Draft {
