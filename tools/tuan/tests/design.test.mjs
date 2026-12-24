@@ -106,6 +106,18 @@ test("every class a page uses has its styles, and no styles are left over", () =
   assert.deepEqual([...styled].filter((name) => !used.has(name) && name !== "has-sheet").sort(), [], "in styles.css, used by no page");
 });
 
+test("a class is said once: two things that share a name take on each other's look", () => {
+  // (its own rule, on its own: what @media and @supports add, and what it is beside or inside another, are theirs to say)
+  const times = new Map();
+  let depth = 0;
+  for (const [piece, selector] of styles.matchAll(/([^{};]*)\{|\}/g)) {
+    if (piece === "}") depth--;
+    else if (depth++ === 0 && /^\.[a-z][a-z0-9-]*$/.test(selector.trim())) times.set(selector.trim(), (times.get(selector.trim()) ?? 0) + 1);
+  }
+  assert.ok(times.size > 1000);
+  assert.deepEqual([...times].filter(([, n]) => n > 1).map(([name]) => name), [], "put its rules together, or give one of the two its own name");
+});
+
 // The words: the ones a buyer's pages use in src/client/i18n.ts, the ones only the merchant's pages
 // use in src/client/i18n-my.ts (they come with the merchant's own script), the 开店 page's in
 // src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they

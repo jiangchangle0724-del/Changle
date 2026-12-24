@@ -91,7 +91,7 @@ export function ApplyIntro() {
       <h2 class="apply-intro-title" id="apply-intro-title">
         {t("applyIntroTitle")}
       </h2>
-      <ul class="perks">
+      <ul class="whys">
         <Perk icon={<IconPercent />} title="applyPerkFree" line="applyPerkFreeLine" />
         <Perk icon={<IconLink />} title="applyPerkLink" line="applyPerkLinkLine" />
         <Perk icon={<IconShield />} title="applyPerkReview" line="applyPerkReviewLine" />
@@ -106,11 +106,11 @@ export function ApplyIntro() {
 
 function Perk({ icon, title, line }: { icon: ComponentChildren; title: Key; line: Key }) {
   return (
-    <li class="perk">
-      <span class="perk-icon" aria-hidden="true">
+    <li class="why">
+      <span class="why-icon" aria-hidden="true">
         {icon}
       </span>
-      <span class="perk-words">
+      <span class="why-words">
         <strong>{t(title)}</strong>
         <span class="hint">{t(line)}</span>
       </span>
