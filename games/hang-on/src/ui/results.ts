@@ -8,12 +8,14 @@ import { goalShort } from '../goal-text';
 import { onLang, tr } from '../i18n';
 import type { Look } from '../look';
 import type { Results } from '../net/protocol';
+import type { PartyView } from '../party';
 import type { GameMode } from '../physics/world';
 import { resultsTitle, teamName, versus } from '../results';
 import { avatar, h, reducedMotion } from './dom';
 import { localBox } from './frame';
 import { envelope, ingot, star } from './glyphs';
 import { icon, type IconName } from './icons';
+import { partyBoard } from './party';
 
 export interface ResultPerson {
   name: string;
@@ -39,6 +41,10 @@ export interface ResultsModel {
   board?: boolean;
   /** 观众那一行（谁先掉、谁押得准）。 */
   crowd?: string;
+  /** 派对夜（12-23）：出的是记分板、领奖台（party.ts）；me：我是哪一行，code：电视上写着房间码。 */
+  party?: PartyView;
+  me?: string;
+  code?: string;
 }
 export interface ResultsActions {
   next(): void;
@@ -64,6 +70,9 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
   const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
   parent.append(el);
   let last: ResultsModel | null = null;
+  /** 记分板爬过的是哪一晚、哪一局：看完精彩回放回来，不再爬一遍。 */
+  let climbed = '';
+  const board = partyBoard(el, { next: act.next, again: act.again, lobby: act.lobby, replay: act.replay, ...(act.card ? { card: () => last && act.card?.(last) } : {}) });
   let shown = '';
   const key = (id: string, cls: string, kids: (Node | string)[], fn: () => void): HTMLButtonElement =>
     h('button', { class: cls, id, click: () => (sfx.tick(), fn()) }, ...kids);
@@ -80,6 +89,14 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
 
   const render = (m: ResultsModel, fresh: boolean): void => {
     const { r } = m;
+    if (m.party) {
+      el.classList.remove('live', 'fresh');
+      const night = `${m.party.rounds.map((x) => x.id).join()}|${m.party.at}`;
+      const first = fresh && night !== climbed;
+      climbed = night;
+      board.set({ v: m.party, title: resultsTitle(r, (i) => m.people[i]?.name ?? `P${i + 1}`), ...(m.me ? { me: m.me } : {}), ...(m.code ? { code: m.code } : {}), ...(m.replay ? { replay: m.replay } : {}) }, first);
+      return;
+    }
     const live = opts.live?.() ?? false;
     el.classList.toggle('live', live);
     const mode: GameMode = r.mode ?? 'climb';
@@ -202,6 +219,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       el.hidden = !m;
       if (!m) {
         shown = '';
+        board.clear();
         return;
       }
       const sig = JSON.stringify(m);

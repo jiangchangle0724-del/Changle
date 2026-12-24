@@ -23,6 +23,7 @@ export function resultsOf(sim: {
   finishOrder?: readonly number[];
   outOrder?: readonly number[];
   rain?: { caught: readonly number[] } | null;
+  late?: boolean;
 }): Results {
   const counts = new Map<string, [number, number, number]>();
   for (const b of sim.betrayals) {
@@ -38,6 +39,7 @@ export function resultsOf(sim: {
     betrayals: [...counts.values()].sort((a, b) => b[2] - a[2]),
   };
   const mode = sim.rules?.mode ?? 'climb';
+  if (sim.late) r.late = true;
   if (mode === 'climb') return r;
   r.mode = mode;
   r.winners = [...(sim.winners ?? [])];
@@ -80,7 +82,7 @@ export function resultsTitle(r: Results, name: (i: number) => string): string {
     if (w.length > 1) return tr('平局！一起掉下去了', 'A tie! They dropped together');
     return tr('掉下去了', 'You dropped');
   }
-  return tr('到顶了！', 'Made it!');
+  return r.late ? tr('时间到，差一点！', "Time's up, so close!") : tr('到顶了！', 'Made it!');
 }
 
 /**

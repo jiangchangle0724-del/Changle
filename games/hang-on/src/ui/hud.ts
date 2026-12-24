@@ -4,6 +4,7 @@
  * 房主手机、电视、加入的手机共用：每次给一个 HudState，变了的才动 DOM。
  */
 import './hud.css';
+import { sfx } from '../audio/sfx';
 import type { Level, Pt } from '../physics/level';
 import type { GameMode } from '../physics/world';
 import type { SimView } from '../render/view';
@@ -17,6 +18,8 @@ export interface HudState {
   show: boolean;
   /** 用时（秒）；抢元宝、红包雨不写。 */
   time?: number;
+  /** 派对夜一局有时限：time 是还剩几秒，往下走；最后十秒变红、一秒响一声。 */
+  left?: boolean;
   /** 红包拿到了哪几个；这一局没有红包就不写。 */
   env?: readonly boolean[];
   /** 摔了几次（0 不显示）；坐不住写还挂着几个。 */
@@ -81,6 +84,7 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
   onLang(words);
 
   let envWas = '';
+  let tickWas = -1;
   let trailWas = '';
   let codeWas = '';
   const text = (e: HTMLElement, v: string): void => {
@@ -105,7 +109,14 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
       vis(time, s.time !== undefined || !!s.env);
       vis(clock, s.time !== undefined);
       vis(time.firstElementChild as HTMLElement, s.time !== undefined);
-      if (s.time !== undefined) text(clock, s.time >= 600 ? `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, '0')}` : s.time.toFixed(1));
+      if (s.time !== undefined) {
+        const whole = Math.ceil(s.time);
+        text(clock, s.left ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}` : s.time >= 600 ? `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, '0')}` : s.time.toFixed(1));
+        const low = !!s.left && s.time <= 10;
+        if (time.classList.contains('low') !== low) time.classList.toggle('low', low);
+        if (low && whole !== tickWas && whole > 0) sfx.countdown(1);
+        tickWas = low ? whole : -1;
+      }
       const envNow = s.env ? s.env.map(Number).join('') : '';
       if (envNow !== envWas) {
         const fresh = envNow.length === envWas.length;
@@ -238,8 +249,11 @@ export function fallen(level: Level, at: Pt, checkpoint: number, stalled: number
 let knotsFor: Level | null = null;
 let knots: number[] = [];
 
-/** 从局面里拼出顶上那一条：主机从物理，看画面的手机从快照。me 是这台设备上玩的那个人（没有是 -1）。 */
-export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: number; gold?: { round: number; wins: readonly number[] } | undefined; name: (i: number) => string }): HudState {
+/**
+ * 从局面里拼出顶上那一条：主机从物理，看画面的手机从快照。me 是这台设备上玩的那个人（没有是 -1）。
+ * limit：派对夜这一局最多几秒（没有时限不写）；抢元宝那局比分写各抱了几秒，不写赢了几局。
+ */
+export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: number; gold?: { round: number; wins: readonly number[] } | undefined; limit?: number | undefined; name: (i: number) => string }): HudState {
   const { mode } = o;
   const scored = mode === 'gold' || mode === 'rain';
   const color = (i: number): string => sim.players[i]?.color ?? '#fff';
@@ -249,6 +263,10 @@ export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: n
   }
   const s: HudState = { show: true };
   if (!scored) s.time = sim.time;
+  if (o.limit) {
+    s.time = Math.max(0, o.limit - sim.time);
+    s.left = true;
+  }
   if (sim.envelopes?.length) s.env = sim.envelopes.map((e) => e.got);
   if (mode === 'last') s.alive = sim.players.filter((p) => !p.dead).length;
   else if (!scored) s.falls = sim.players.reduce((n, p) => n + p.deaths, 0);
@@ -259,7 +277,10 @@ export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: n
     };
   // 抢金元宝（A9d）：第几局、比分；红包雨（11-26）：还剩几秒、每个人接到几个
   const gold = o.gold;
-  if (o.playing && mode === 'gold' && gold) s.score = (el) => renderGoldScore(el, gold.round, gold.wins, o.name, color);
+  const hold = sim.gold;
+  if (o.playing && mode === 'gold' && o.limit && hold)
+    s.score = (el) => renderGoldScore(el, 0, sim.players.map((_, i) => Math.floor(hold.holdT[i] ?? 0)), o.name, color, tr(`抱满 ${hold.need} 秒`, `Hold ${hold.need} s`));
+  else if (o.playing && mode === 'gold' && gold) s.score = (el) => renderGoldScore(el, gold.round, gold.wins, o.name, color);
   const rain = sim.rain;
   if (o.playing && mode === 'rain' && rain)
     s.score = (el) => renderGoldScore(el, 0, rain.caught.slice(0, sim.players.length), o.name, color, tr(`还剩 ${Math.ceil(rain.left)} 秒`, `${Math.ceil(rain.left)} s left`));

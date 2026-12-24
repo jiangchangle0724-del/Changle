@@ -304,6 +304,8 @@ export interface Rules {
    * 不写就是抓多久都行（简单、别的玩法）。
    */
   stamina?: 'medium' | 'hard';
+  /** 抢元宝要抱满几秒（派对夜一局定胜负，抱得久一点）；不写是 CFG.goldHold。 */
+  hold?: number;
 }
 
 /** 外卖无人机（A9c）在干什么：飞来、等人抓、带人走、放人、飞走。 */
@@ -359,7 +361,8 @@ export type SimEvent =
   /** 自己按了「卡住了？回检查点」：在哪儿卡的（主机记一份，npm run reports 看得到）。 */
   | { type: 'stuck'; player: number; x: number; y: number }
   /** 这一局结束：闯关是大家都到了；比谁先、坐不住带赢的人（平局可能几个，坐不住一个人玩摔了是空的）。 */
-  | { type: 'win'; who?: number[] }
+  /** late：不是打完的，是派对夜一局的时间到了（callTime）。 */
+  | { type: 'win'; who?: number[]; late?: true }
   /** 拿到一个红包（A9b）：第几个、谁拿的、在哪。 */
   | { type: 'envelope'; index: number; player: number; x: number; y: number }
   /** 抢金元宝（A9d）：有人抓住了元宝（t 是他这一局攒了几秒，整秒报一次）；元宝掉下去回到中间（player 是 -1）。 */
@@ -470,6 +473,8 @@ export class Sim {
   private tidePause = 0;
   won = false;
   winT = 0;
+  /** 是时间到了停下的（派对夜，callTime），不是打完的。 */
+  late = false;
   /** 全队激活到第几个检查点（-1 = 还在起点）。 */
   checkpoint = -1;
   /** 关卡是按几个人摆的（开局的人数；中途进来的人不重摆）。 */
@@ -694,7 +699,7 @@ export class Sim {
       const prop = this.props.length;
       this.addCrate({ x: level.ingot.x - 23, y: level.ingot.y - 13, w: 46, h: 26, mass: 0.6 }, 0.9);
       (this.props[prop] as Prop).kind = 'ingot';
-      this.gold = { prop, holdT: this.players.map(() => 0), need: CFG.goldHold, lostT: 0, holder: -1 };
+      this.gold = { prop, holdT: this.players.map(() => 0), need: rules.hold ?? CFG.goldHold, lostT: 0, holder: -1 };
     }
     // 红包雨（11-26）
     if (rules.mode === 'rain') this.rain = { drops: [], caught: this.players.map(() => 0), left: CFG.rainTime, nextT: 0.6, seq: 0, seed: 20261126 };
@@ -4173,11 +4178,26 @@ export class Sim {
     }
   }
 
+  /**
+   * 时间到（派对夜一局有时限，src/party.ts）：这一局就停在这儿，who 是这时候最好的几个；一起闯关没到顶，没有人赢。
+   * 主机到点了叫它；回放、验收没有时限。
+   */
+  callTime(who: number[]): void {
+    if (this.won) return;
+    this.late = true;
+    this.end(who);
+  }
+
+  /** 比谁先：这个人（分队时这一队）自己过到第几个检查点，一个没过是 -1。 */
+  passedBy(i: number): number {
+    return this.cpOf[this.teamOf(i)] ?? -1;
+  }
+
   private end(who: number[]): void {
     this.won = true;
     this.winT = 0;
     this.winners = who;
-    this.events.push({ type: 'win', who });
+    this.events.push({ type: 'win', who, ...(this.late ? { late: true as const } : {}) });
     for (const i of who) {
       const p = this.players[i];
       if (p) p.face = 'win';

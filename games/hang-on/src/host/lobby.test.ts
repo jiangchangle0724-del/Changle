@@ -49,6 +49,8 @@ const harness = vi.hoisted(() => {
     front: null as unknown,
     keys: null as unknown,
     result: null as unknown,
+    /** 画面里每个人戴着什么帽子。 */
+    hats: [] as string[],
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -93,12 +95,15 @@ vi.mock('../net/host-link', async () => {
         }
       }
       close(): void {}
+      achv(): void {}
+      menu(): void {}
+      status(): void {}
     },
   };
 });
 vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {},
   tr: (zh: string) => zh, pickLang: (name: { zh: string } | undefined, fallback: string) => name?.zh ?? fallback }));
-vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, setVoice() {}, muted: true }, heardBy: () => true }));
+vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, setVoice() {}, handleEvents() {}, audio: () => null, muted: true }, heardBy: () => true }));
 vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
 // 界面的几块（3.0）：这里只测大厅的逻辑，画出来的样子归 phone-check / lobby-check
 vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () => true }));
@@ -109,9 +114,10 @@ vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: ()
 vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
 vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {}, sheetOpen: () => false }));
 vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
-vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m) }) }));
+vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m), scene: () => null }) }));
 vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
-vi.mock('../ui/coach', () => ({ taught: () => true, teachAgain() {}, openCoach: () => ({ open: false, frame() {}, close() {} }) }));
+vi.mock('../ui/party', () => ({ countChips: () => [] }));
+vi.mock('../ui/coach', () => ({ taught: () => true, teachAgain() {}, wayIn: () => 1, openCoach: () => ({ open: false, frame() {}, close() {} }) }));
 vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
 vi.mock('../ui/invite', () => ({ qrSvg: () => '' }));
 vi.mock('../ui/daily-board', () => ({ boardTitle: () => '', fetchBoard: async () => ({}) }));
@@ -119,7 +125,7 @@ vi.mock('../ui/pause', () => ({ openPause: (o: NonNullable<typeof harness.pause>
 vi.mock('../emote-picker', () => ({ emotePicker: () => ({ isOpen: false, open() {}, close() {}, toggle() {} }) }));
 vi.mock('../pad/controls', () => ({ bindControls: () => ({ aim: { x: 0, y: 0 }, grab: { l: false, r: false }, takeItem: () => false, takeSummon: () => false, reset() {} }) }));
 vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
-  setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {}, reduced: true,
+  setLevel() {}, syncPlayers() {}, setPlayerStyle: (i: number, st: { look: { hat: string } }) => void (harness.hats[i] = st.look.hat), reset() {}, intro() {}, handleEvents() {}, updateCamera() {}, draw() {}, timeScale: 1, reduced: true,
 }) } }));
 
 type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; openMenu(): void; setKeyboard(): void; home(): HomeModel | null; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
@@ -409,4 +415,160 @@ it('人数 3→2→3、旧建局尚未返回时不能抢先开始；等待后跑
     for (let i = 0; i < 20; i++) await Promise.resolve();
     MULTI_LEVELS.splice(0, MULTI_LEVELS.length, ...saved);
   }
+});
+
+// ---------------------------------------------------------------- 派对夜（12-23）
+
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+/** 让主循环走一小会儿（一帧 50 毫秒）。 */
+async function frames(n: number): Promise<void> {
+  const raf = requestAnimationFrame as unknown as { mock: { calls: [(t: number) => void][] } };
+  for (let i = 0; i < n; i++) {
+    vi.advanceTimersByTime(50);
+    raf.mock.calls.at(-1)![0](performance.now());
+    await Promise.resolve();
+  }
+}
+/** 开打这一局，照种类弄出个结果：第 1 个人（这台设备上用键盘的）总是最好。 */
+async function playRound(): Promise<string> {
+  await settle();
+  harness.send({ type: 'PLAY' });
+  const kind = host.sim.rules.mode;
+  await frames(3);
+  const s = host.sim as unknown as { time: number; rain: { caught: number[]; left: number }; gold: { holdT: number[] }; teleport(i: number, x: number, y: number): void; level: Level; won: boolean };
+  if (kind === 'rain') Object.assign(s.rain, { caught: [2, 5], left: 0.01 });
+  else if (kind === 'gold') Object.assign(s.gold, { holdT: [3, 6] });
+  else if (kind === 'last') s.teleport(0, 640, 1200);
+  else {
+    // 往前挪一截，另一个不动
+    const cp = s.level.checkpoints![0]!;
+    s.teleport(1, cp.x, cp.y);
+  }
+  if (kind !== 'rain' && kind !== 'last') s.time = 179.9;
+  await frames(8);
+  expect(s.won, kind).toBe(true);
+  // 庆祝 2.6 秒才出记分板，再等它爬一会儿
+  await frames(80);
+  expect(host.phase, kind).toBe('results');
+  return kind;
+}
+const night = () => result().party!;
+const total = (i: number): number => night().rows[i]!.got.reduce<number>((a, b) => a + (b ?? 0), 0);
+
+it('派对夜：一个人开不了；两个人打满五局，每局记分，领先的在画面里戴皇冠，最后有冠军；再来一晚从头记', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none');
+  cmd({ do: 'party', on: true });
+  await settle();
+  expect(host.home()!.menu.party).toMatchObject({ on: true, at: 0 });
+  expect(await key()).toMatchObject({ text: '还差 1 个人', act: 'invite' });
+  host.setKeyboard();
+  await settle();
+  expect(await key()).toMatchObject({ text: '开始派对', act: 'start' });
+  expect(host.home()!.menu.party!.rows.map((r) => r.key)).toEqual(['pad-00000001', 'local']);
+  front().start();
+  expect(harness.elements.get('countLevel')!.textContent).toBe('第 1 局 · 接红包');
+  const kinds = [await playRound()];
+  expect(night()).toMatchObject({ on: true, at: 1 });
+  expect(night().rows.map((r) => r.got)).toEqual([[1], [2]]);
+  expect(result().hasNext).toBe(true);
+  expect(harness.hats[1], '第一局还没人领先').not.toBe('crown');
+  for (let n = 2; n <= 5; n++) {
+    // 老页面上那个键写的是「再来一局」：在派对夜里也是接着打，不会把刚打完的再打一遍
+    cmd({ do: n % 2 ? 'again' : 'next' });
+    expect(host.phase).toBe('countdown');
+    expect(harness.elements.get('countLevel')!.textContent).toMatch(n === 5 ? /^压轴局 · 比谁先$/ : new RegExp(`^第 ${n} 局 · `));
+    kinds.push(await playRound());
+    expect(harness.hats[1], '领先的戴着皇冠').toBe('crown');
+    expect(night().at).toBe(n);
+  }
+  expect(kinds[0]).toBe('rain');
+  expect(kinds[2]).toBe('climb');
+  expect(kinds[4]).toBe('race');
+  expect([...kinds].sort()).toEqual(['climb', 'gold', 'last', 'race', 'rain']);
+  // 四局各 2 比 1，一起闯关时间到了没到顶各 1 分，压轴翻倍 4 比 2
+  expect([total(0), total(1)]).toEqual([1 + 1 + 1 + 1 + 2, 2 + 2 + 1 + 2 + 4]);
+  expect(result().hasNext).toBe(false);
+  expect(night().rows[1]!.award, '冠军有皇冠').toBeUndefined();
+  expect(night().rows[0]!.award).toBeDefined();
+  expect(night().gift, '打完一晚送一次扭蛋').toBe(6);
+  await frames(30);
+  keys().again();
+  expect(host.phase).toBe('countdown');
+  expect(harness.elements.get('countLevel')!.textContent).toBe('第 1 局 · 接红包');
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  expect(host.home()!.menu.party).toMatchObject({ on: true, at: 0 });
+  expect(host.home()!.menu.party!.rows.map((r) => r.got)).toEqual([[], []]);
+});
+
+it('派对夜打到一半回大厅：接着打；去玩了别的也留着；按「不打了」才不要', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none&level=table-03');
+  host.setKeyboard();
+  await settle();
+  const was = host.home()!.menu;
+  cmd({ do: 'party', on: true });
+  await settle();
+  front().start();
+  await playRound();
+  // 分还在往上爬：太早按的「下一局」不算
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  expect(host.home()!.menu.party).toMatchObject({ on: true, at: 1 });
+  expect(await key()).toMatchObject({ text: '接着打', act: 'start' });
+  // 地图里看到的还是平常那一串关
+  expect(host.home()!.menu).toMatchObject({ mode: was.mode, side: 'multi' });
+  expect(host.home()!.menu.list!.length).toBeGreaterThan(1);
+  const pick = host.home()!.menu.list![1]!.id;
+  cmd({ do: 'pick', id: pick });
+  await settle();
+  expect(host.level.id).toBe(pick);
+  expect(host.sim.rules.mode).toBe('climb');
+  expect(host.home()!.menu.party).toMatchObject({ on: false, at: 1 });
+  front().start();
+  expect(harness.elements.get('countLevel')!.textContent).toMatch(/^简单 · /);
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  cmd({ do: 'party', on: true });
+  await settle();
+  expect(host.home()!.menu.party).toMatchObject({ on: true, at: 1 });
+  expect(host.home()!.menu.party!.rows.map((r) => r.got)).toEqual([[1], [2]]);
+  front().start();
+  expect(harness.elements.get('countLevel')!.textContent).toMatch(/^第 2 局 · /);
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  cmd({ do: 'party', on: false });
+  await settle();
+  expect(host.home()!.menu.party).toEqual({ on: false, at: 0, rounds: [], rows: [] });
+  expect(host.level.id).toBe(pick);
+});
+
+it('派对夜记分板刚出来就按「下一局」不算；半路来的人从最低的分起步，走了的留着账', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none');
+  host.setKeyboard();
+  await settle();
+  cmd({ do: 'party', on: true });
+  await settle();
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(3);
+  Object.assign((host.sim as unknown as { rain: object }).rain, { caught: [1, 4], left: 0.01 });
+  for (let i = 0; i < 80 && host.phase !== 'results'; i++) await frames(1);
+  expect(host.phase).toBe('results');
+  cmd({ do: 'next' });
+  expect(host.phase, '还在往上爬').toBe('results');
+  harness.addPad('pad-00000002');
+  await frames(30);
+  const late = result().party!.rows.find((r) => r.key === 'pad-00000002')!;
+  expect(late).toMatchObject({ head: 1, got: [null] });
+  harness.send({ type: 'KICK', seat: 'pad-00000001' });
+  await frames(2);
+  expect(result().party!.rows.find((r) => r.key === 'pad-00000001')).toMatchObject({ off: true, got: [1] });
+  cmd({ do: 'next' });
+  expect(host.phase).toBe('countdown');
 });

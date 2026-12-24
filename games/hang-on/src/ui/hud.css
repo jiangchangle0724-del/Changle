@@ -21,6 +21,9 @@
 .hud3 .env .pop { animation: env-pop 0.5s var(--pop); }
 @keyframes env-pop { 0% { transform: scale(0.2) rotate(-30deg); } 60% { transform: scale(1.5) rotate(8deg); } }
 .hud3 .falls { color: #ffc2b8; }
+/* 派对夜：这一局剩最后十秒 */
+.hud3 .low { background: var(--coral); color: var(--line); animation: low 1s ease-in-out infinite; }
+@keyframes low { 0%, 40% { transform: scale(1.09); } 60%, 100% { transform: none; } }
 /* 掉到下面几层了：底下正中冒一个键，点一下回检查点 */
 .hud3 .fell { position: absolute; left: 50%; bottom: calc(12px + var(--sb, 0px)); translate: -50% 0; min-height: 50px; text-align: left; animation: fell-in 0.34s var(--pop); }
 .hud3 .fell span { display: grid; line-height: 1.25; }
@@ -60,7 +63,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .trail .done, .trail .head, .trail .ghost, .trail .cp { transition: none; }
-  .hud3 .env .pop, .hud3 .fell { animation: none; }
+  .hud3 .env .pop, .hud3 .fell, .hud3 .low { animation: none; }
 }
 .hud3 .who { background: color-mix(in srgb, var(--c) 88%, #fff); color: var(--line); }
 .hud3 .who .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2.5px var(--line); }

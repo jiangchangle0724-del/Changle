@@ -666,6 +666,8 @@ export class Stage {
           break;
         }
         case 'win': {
+          // 时间到了、没有人赢：不撒纸屑
+          if (ev.late && !ev.who?.length) break;
           // 场地没有旗子：纸屑撒在赢的人头上
           const w = ev.who?.[0];
           const winner = w !== undefined ? sim.players[w] : undefined;

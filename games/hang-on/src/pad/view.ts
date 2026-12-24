@@ -25,6 +25,7 @@ import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
 import { fallen, hitCount, hudOf, type HudState } from '../ui/hud';
+import { countChips } from '../ui/party';
 import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
 import { trophyToast, unlockLines } from '../achv-ui';
@@ -168,7 +169,7 @@ export class PhoneView {
     const mode = this.cast_?.mode ?? 'climb';
     const players = this.cast_?.players ?? [];
     return {
-      hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, name: (i) => players[i]?.name || `P${i + 1}` }),
+      hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, limit: this.cast_?.limit, name: (i) => players[i]?.name || `P${i + 1}` }),
       hands: handStates(p, this.sim.leads[this.me], mode === 'last'),
       fell: this.stage && !p.dead && fallen(this.sim.level, p.body, this.sim.checkpoint, this.stage.stalled) ? { start: this.sim.checkpoint < 0 } : null,
     };
@@ -245,9 +246,11 @@ export class PhoneView {
     $('countTeach').textContent = this.menu_ ? pickLang(this.menu_.level.teach) : '';
     const mode = this.cast_?.mode ?? 'climb';
     const l = this.sim.level;
-    const goals = mode === 'climb' || mode === 'team' ? goalTargets(l, Math.max(1, this.sim.players.length)).map((g) => goalText(g.key, g.target)) : [];
-    $('countGoals').hidden = !goals.length;
-    $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
+    // 派对夜写怎么记分，别的时候写三颗星怎么拿
+    const party = this.menu_?.party;
+    const chips = party?.on ? countChips(party) : (mode === 'climb' || mode === 'team' ? goalTargets(l, Math.max(1, this.sim.players.length)) : []).map((g) => h('span', {}, star(true), goalText(g.key, g.target)));
+    $('countGoals').hidden = !chips.length;
+    $('countGoals').replaceChildren(...chips);
   }
 
   private renderOverlays(): void {
@@ -256,6 +259,7 @@ export class PhoneView {
 
   /** 一帧出了错也接着画下一帧，不然画面就停住了（看着像闪退）；错误只记前几次。 */
   private frameErrors = 0;
+  private under = 0;
   private frame(): void {
     try {
       this.frameBody();
@@ -287,8 +291,13 @@ export class PhoneView {
       this.stage.home = this.phase === 'lobby' ? this.home() : null;
       this.stage.podium = this.phase === 'results' ? this.podium() : null;
       this.stage.guide = this.phase === 'playing' && !this.teaching;
-      this.stage.updateCamera(this.sim, dt, this.me);
-      this.stage.draw(this.sim, dt);
+      // 派对夜的记分板盖住了大半个画面：底下四帧画一帧（和主机一样）
+      const k = this.phase === 'results' && this.menu_?.party?.on ? 4 : 1;
+      this.under = (this.under + 1) % k;
+      if (!this.under) {
+        this.stage.updateCamera(this.sim, dt * k, this.me);
+        this.stage.draw(this.sim, dt * k);
+      }
     }
   }
 
@@ -303,7 +312,7 @@ export class PhoneView {
     for (const ev of evs) {
       if (ev.type === 'win') {
         const teams = this.cast_?.teams;
-        this.banner(resultsTitle({ time: 0, deaths: [], grabs: [], betrayals: [], mode, winners: ev.who ?? [], ...(teams ? { teams } : {}) }, name));
+        this.banner(resultsTitle({ time: 0, deaths: [], grabs: [], betrayals: [], mode, winners: ev.who ?? [], ...(teams ? { teams } : {}), ...(ev.late ? { late: true } : {}) }, name));
       }
       if (ev.type === 'finish') this.banner(tr(`${name(ev.player)} 到了！第 ${ev.place} 个`, `${name(ev.player)} made it! #${ev.place}`));
 
