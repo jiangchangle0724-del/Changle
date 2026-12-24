@@ -272,6 +272,80 @@ await evening('iPhone 15 Pro landscape', 'zh', 5);
 await evening('iPhone SE landscape', 'en', 1);
 await evening('iPhone 15 Pro', 'zh', 1);
 
+/** 来追我（12-24）：到顶、起名字、出图；朋友点开链接、看谁追过、追完、回敬的图；发的人回来看到有人追过。 */
+async function chase(device, lang) {
+  const who = `${device}${lang === 'zh' ? '' : ' 英文'}：来追我`;
+  const errors = [];
+  const phone = async (name) => {
+    const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+    await ctx.addInitScript((name) => {
+      localStorage.setItem('hang-on:taught', '1');
+      if (name) localStorage.setItem('hang-on:name', name);
+    }, name);
+    const open = async (url) => {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(`${BASE}${url}`);
+      await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot') && hangOn.home()?.menu.canStart, null, { timeout: 40000 });
+      await p.waitForTimeout(900);
+      return p;
+    };
+    return { ctx, open };
+  };
+  let n = 0;
+  const see = async (p, name) => {
+    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-chase-${++n}.png`) });
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  const tap = async (p, sel, wait = 600) => {
+    await p.locator(sel).first().tap();
+    await p.waitForTimeout(wait);
+  };
+  const top = async (p, key, seconds) => {
+    await p.locator(key).tap();
+    await p.waitForFunction((t) => hangOn.phase === 'playing' && hangOn.sim.time > t, seconds, { timeout: 60000 });
+    await p.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2 - 50, g.y + g.h - 34); });
+    await p.waitForFunction(() => hangOn.phase === 'results' && !document.getElementById('results').hidden, null, { timeout: 30000 });
+    // 解锁了什么的条子收掉以后再量
+    await p.waitForTimeout(4200);
+  };
+  const picture = (p) => p.waitForFunction(() => document.querySelector('.card-img')?.naturalWidth > 1000 && !document.querySelector('.card-lead').hidden, null, { timeout: 20000 });
+  const A = await phone('');
+  const a = await A.open(`/hang-on/?lang=${lang}&fest=none&level=van-07`);
+  await top(a, '#startBtn', 6);
+  await see(a, '到顶以后能发给朋友');
+  await tap(a, '#chaseBtn');
+  await see(a, '朋友看到的名字');
+  await tap(a, '#chaseNameOk', 0);
+  await picture(a);
+  await see(a, '发出去的那一张');
+  const id = await a.evaluate(() => JSON.parse(localStorage.getItem('hang-on:sent'))[0].id);
+  await a.close();
+  const B = await phone(lang === 'zh' ? '小糯米' : 'Dumpling');
+  const b = await B.open(`/hang-on/c/${id}?lang=${lang}`);
+  await see(b, '点开链接的大厅');
+  check(`${who}：他的影子站在旁边`, await b.evaluate(() => hangOn.stage.ghost?.stand === true));
+  await tap(b, '#levelCard');
+  await see(b, '谁追过');
+  await tap(b, '.sheet > header > .disc', 350);
+  await top(b, '#startBtn', 3.4);
+  await see(b, '追上了');
+  await tap(b, '#chaseBtn', 0);
+  await picture(b);
+  await see(b, '回敬的那一张');
+  const back = await A.open(`/hang-on/?lang=${lang}&fest=none`);
+  await back.locator('#chaseNews').waitFor({ state: 'visible', timeout: 15000 });
+  await back.waitForTimeout(500);
+  await see(back, '有人来追过的大厅');
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await A.ctx.close();
+  await B.ctx.close();
+}
+await chase('iPhone 15 Pro landscape', 'zh');
+await chase('iPhone SE landscape', 'en');
+await chase('iPhone 15 Pro', 'zh');
+
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
   const miss = { re: /^$/, left: 0 };

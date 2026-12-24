@@ -447,14 +447,21 @@ export function openCard(m: CardModel, where: Where, onClose: () => void): Sheet
   });
 }
 
-/** 一张画好的图：看、发出去、存下来（晒一下、邀请图共用）。sent：真发了、真存了，记一次。 */
-export function openPicture(o: { title: () => string; alt: string; draw: () => Promise<HTMLCanvasElement>; sent: () => void; hint?: () => string; onClose: () => void }): Sheet {
+/**
+ * 一张画好的图：看、发出去、存下来（晒一下、邀请图、来追我共用）。sent：真发了、真存了，记一次。
+ * lead：图画好了才亮出来、排在最上面的键（来追我的「把链接发给朋友」），有它「发出去」就让到第二个；
+ * sorry：没画成说什么（来追我是要先联网的，给一个「再试一次」）。
+ */
+export function openPicture(o: { title: () => string; alt: string; draw: () => Promise<HTMLCanvasElement>; sent: () => void; hint?: () => string; lead?: () => HTMLElement; sorry?: () => string; onClose: () => void }): Sheet {
   let file: File | null = null;
   let url = '';
+  const wechat = /MicroMessenger/i.test(navigator.userAgent);
+  const lead = h('div', { class: 'card-lead', hidden: true });
+  const retry = h('button', { class: 'key sun', id: 'cardRetry', hidden: true, click: () => (sfx.tick(), draw()) });
   const img = h('img', { class: 'card-img' });
   img.alt = o.alt;
   const note = h('p', { class: 'card-note', role: 'status', text: tr('正在画…', 'Drawing…') });
-  const send = h('button', { class: 'key sun', id: 'cardSend', hidden: true, click: () => void share() });
+  const send = h('button', { class: o.lead ? 'key' : 'key sun', id: 'cardSend', hidden: true, click: () => void share() });
   const save = h('a', { class: 'key', id: 'cardSave', hidden: true });
   save.addEventListener('click', () => {
     sfx.tick();
@@ -471,29 +478,39 @@ export function openPicture(o: { title: () => string; alt: string; draw: () => P
     }
   };
   const label = (): void => {
-    send.replaceChildren(icon('share'), tr('发出去', 'Share'));
+    if (o.lead) lead.replaceChildren(o.lead());
+    retry.replaceChildren(icon('redo'), tr('再试一次', 'Try again'));
+    send.replaceChildren(icon(o.lead ? 'camera' : 'share'), o.lead ? tr('发图', 'Send the picture') : tr('发出去', 'Share'));
     save.replaceChildren(icon('download'), tr('存下来', 'Save'));
     if (file) note.textContent = o.hint?.() ?? tr('长按图片也能存、能转发', 'Or press and hold the picture');
   };
-  void o
-    .draw()
-    .then(async (c) => {
-      const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92));
-      if (!blob) throw new Error('no blob');
-      file = new File([blob], 'hang-on.jpg', { type: 'image/jpeg' });
-      // 微信里长按存图只认写在地址里的图，所以给 data: 的，不给 blob: 的
-      img.src = c.toDataURL('image/jpeg', 0.9);
-      // 等图真解出来再亮出键：大图在手机上要解一会儿，框里不先空着
-      await img.decode().catch(() => undefined);
-      url = URL.createObjectURL(blob);
-      save.href = url;
-      save.download = 'hang-on.jpg';
-      const wechat = /MicroMessenger/i.test(navigator.userAgent);
-      send.hidden = wechat || !navigator.canShare?.({ files: [file] });
-      save.hidden = wechat;
-      label();
-    })
-    .catch(() => (note.textContent = tr('这张图没画出来，截个图也行', 'That did not work. A screenshot will do')));
+  const draw = (): void => {
+    retry.hidden = true;
+    note.textContent = tr('正在画…', 'Drawing…');
+    void o
+      .draw()
+      .then(async (c) => {
+        const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92));
+        if (!blob) throw new Error('no blob');
+        file = new File([blob], 'hang-on.jpg', { type: 'image/jpeg' });
+        // 微信里长按存图只认写在地址里的图，所以给 data: 的，不给 blob: 的
+        img.src = c.toDataURL('image/jpeg', 0.9);
+        // 等图真解出来再亮出键：大图在手机上要解一会儿，框里不先空着
+        await img.decode().catch(() => undefined);
+        url = URL.createObjectURL(blob);
+        save.href = url;
+        save.download = 'hang-on.jpg';
+        lead.hidden = !o.lead;
+        send.hidden = wechat || !navigator.canShare?.({ files: [file] });
+        save.hidden = wechat;
+        label();
+      })
+      .catch(() => {
+        note.textContent = o.sorry?.() ?? tr('这张图没画出来，截个图也行', 'That did not work. A screenshot will do');
+        retry.hidden = !o.sorry;
+      });
+  };
+  draw();
   return openSheet({
     title: o.title,
     class: 'share-card',
@@ -504,7 +521,7 @@ export function openPicture(o: { title: () => string; alt: string; draw: () => P
     },
     body: () => {
       label();
-      return h('div', { class: 'card-body' }, h('div', { class: 'card-pic' }, img), h('div', { class: 'card-side' }, send, save, note));
+      return h('div', { class: 'card-body' }, h('div', { class: 'card-pic' }, img), h('div', { class: 'card-side' }, retry, lead, send, save, note));
     },
   });
 }

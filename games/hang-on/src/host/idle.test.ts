@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { LEVELS, MULTI_LEVELS, TEAM_LEVELS } from '../levels';
-import { clearAbove, idleInput, standSpots } from './idle';
+import { CFG } from '../physics/config';
+import { besideSpots, clearAbove, idleInput, standSpots } from './idle';
 
 it('大厅里站的地方：每一关、一到六个人，都在起点那块台子上，不在要命的东西上，也不叠在一起', () => {
   let spread = 0;
@@ -37,4 +38,20 @@ it('头上有东西就不从上面掉下来', () => {
   const l = { ...LEVELS[0]!, rects: [{ x: 0, y: 400, w: 900, h: 60 }, { x: 100, y: 180, w: 200, h: 40 }] };
   expect(clearAbove(l, { x: 200, y: 370 })).toBe(false);
   expect(clearAbove(l, { x: 600, y: 370 })).toBe(true);
+});
+
+it('来追我：他的影子在大厅里站得下的单人关占八成以上：离自己够远，脚踩在台面上，不埋在墙里', () => {
+  const solo = LEVELS.filter((l) => l.id);
+  let stands = 0;
+  for (const l of solo) {
+    const two = besideSpots(l);
+    if (!two) continue;
+    stands++;
+    expect(two.ghost.x - two.me.x, l.id).toBeGreaterThanOrEqual(66);
+    const under = l.rects.some((r) => !r.hidden && Math.abs(r.y - (two.ghost.y + CFG.bodyR)) < 0.01 && r.x <= two.ghost.x && r.x + r.w >= two.ghost.x);
+    expect(under, l.id).toBe(true);
+    const inside = l.rects.some((r) => !r.hidden && r.x < two.ghost.x + CFG.bodyR && r.x + r.w > two.ghost.x - CFG.bodyR && r.y < two.ghost.y && r.y + r.h > two.ghost.y - CFG.bodyR);
+    expect(inside, l.id).toBe(false);
+  }
+  expect(stands / solo.length).toBeGreaterThan(0.8);
 });

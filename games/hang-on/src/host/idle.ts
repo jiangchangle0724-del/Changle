@@ -2,6 +2,7 @@
  * 大厅里的糯米团（3.0）：没人碰的时候自己动一动，挥挥手、左右看看、伸个懒腰，每个人错开；有人在屏幕上拖，就往手指那边伸手。
  * 只给方向，不抓东西：站在起点上不会掉下去。算出来的是普通的手柄输入，物理照常跑，手臂自己会甩。
  */
+import { CFG } from '../physics/config';
 import type { Level, Pt } from '../physics/level';
 import type { PadInput } from '../physics/world';
 
@@ -63,6 +64,16 @@ export function standSpots(level: Level, n: number): Pt[] {
   const wide = gap * (n - 1);
   const x0 = Math.max(left, Math.min(right - wide, spawn.x - wide / 2));
   return Array.from({ length: n }, (_, i) => ({ x: x0 + i * gap, y: spawn.y }));
+}
+/**
+ * 来追我（12-24）：大厅里他的影子站哪儿。照两个人站开，自己是第一个、他是第二个；站不开、脚下不是平地，就不站（回 null）。
+ * 回来的 y 是身子中心：脚踩在台面上。
+ */
+export function besideSpots(level: Level): { me: Pt; ghost: Pt } | null {
+  const [me, him] = standSpots(level, 2);
+  if (!me || !him || him.x - me.x < 66) return null;
+  const top = level.rects.filter((r) => !r.hidden && r.x <= him.x && r.x + r.w >= him.x && r.y >= level.spawn.y).sort((a, b) => a.y - b.y)[0];
+  return top && top.y - level.spawn.y <= 120 ? { me, ghost: { x: him.x, y: top.y - CFG.bodyR } } : null;
 }
 /** 头上空着没有：空着才从上面掉下来。 */
 export const clearAbove = (level: Level, p: Pt): boolean => !level.rects.some((r) => r.x < p.x + HALF && r.x + r.w > p.x - HALF && r.y < p.y - 24 && r.y + r.h > p.y - DROP - 40);

@@ -458,6 +458,7 @@ function resultsModel(m: Menu): ResultsModel | null {
     ...(m.rain ? { rain: true } : {}),
     ...(m.replay ? { replay: m.replay } : {}),
     ...(m.daily?.on ? { board: true } : {}),
+    ...(m.chase ? { chase: m.chase } : {}),
     ...(m.party?.on ? { party: m.party, me: mySeat } : {}),
   };
 }

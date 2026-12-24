@@ -51,6 +51,9 @@ const harness = vi.hoisted(() => {
     result: null as unknown,
     /** 画面里每个人戴着什么帽子。 */
     hats: [] as string[],
+    /** 来追我：链接带来的影子（页面里那一份），和交上去的成绩。 */
+    came: null as unknown,
+    runs: [] as { id: string; t: number; name: string }[],
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -101,7 +104,18 @@ vi.mock('../net/host-link', async () => {
     },
   };
 });
-vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {},
+vi.mock('./chase-net', () => ({
+  arrived: () => harness.came,
+  sentList: () => [],
+  noteSent() {},
+  sendRun: async (id: string, r: { t: number; name: string; look: unknown }) => {
+    harness.runs.push({ id, t: r.t, name: r.name });
+    return { rows: [{ name: r.name, look: r.look, t: r.t, at: 1, me: true }], of: 1, won: 0, rank: 1, best: r.t };
+  },
+}));
+vi.mock('../ui/chase', () => ({ chaseChip: () => new harness.Element(), chaseClock: (t: number) => `${t}` }));
+vi.mock('../ui/chase-sheets', () => ({ openChaseBoard() {}, openNamer() {} }));
+vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {}, getLang: () => 'zh',
   tr: (zh: string) => zh, pickLang: (name: { zh: string } | undefined, fallback: string) => name?.zh ?? fallback }));
 vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, setVoice() {}, handleEvents() {}, audio: () => null, muted: true }, heardBy: () => true }));
 vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
@@ -167,6 +181,7 @@ async function boot(search: string): Promise<void> {
   vi.stubGlobal('ResizeObserver', class { observe(): void {} });
   vi.stubGlobal('getComputedStyle', () => ({ gap: '8px' }));
   vi.stubGlobal('location', { origin: 'http://localhost', search });
+  vi.stubGlobal('history', { state: null, replaceState() {}, pushState() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('screen', { width: 1920, height: 1080 });
   vi.stubGlobal('requestAnimationFrame', vi.fn());
@@ -710,4 +725,68 @@ it('坐不住打到一半才来的人：这一局先看着，没有白捡一个�
   tp(0, 640, 1300);
   await frames(6);
   expect(host.sim).toMatchObject({ won: true, winners: [1] });
+});
+
+it('来追我：开到他发来的那一关，影子跟着一起出发；到顶交一份成绩；来了别人、去了下一关就不追', async () => {
+  const { LEVELS } = await import('../levels');
+  const { stamp } = await import('./shadow');
+  const at = LEVELS.findIndex((l) => l.id === 'van-07');
+  const l = LEVELS[at]!;
+  // 两秒的影子，站着没动
+  const frames2 = btoa('\0'.repeat(25 * 9));
+  harness.came = { id: 'ABCD2345', at: 1, level: l.id, v: stamp(l), t: 2, cp: [], d: frames2, name: '小明', look: {}, lang: 'zh', rows: [], of: 0, won: 0 };
+  harness.runs = [];
+  try {
+    host.sim.destroy();
+    await boot('?render=0&fest=none&phone=1&mode=race&side=multi&daily=1');
+    const ghost = (): { name: string; rival?: boolean } | null => (host as unknown as { stage: { ghost: { name: string; rival?: boolean } | null } }).stage.ghost;
+    const chase = () => host.home()?.menu.chase;
+    // 链接带来的关说了算，地址上别的（玩法、每日一关）不管；这时候房间里还有一部手机，两个人就不追
+    expect(host.level.id === l.id || host.home()!.menu.side === 'multi').toBe(true);
+    expect(chase()).toBeUndefined();
+    harness.send({ type: 'KICK', seat: 'pad-00000001' });
+    await settle();
+    expect(host.level.id).toBe(l.id);
+    expect(chase()).toMatchObject({ name: '小明', t: 2, of: 0 });
+    expect((await key()).text).toBe('开始追');
+    front().start();
+    await settle();
+    harness.send({ type: 'PLAY' });
+    await frames(4);
+    expect(ghost()).toMatchObject({ name: '小明', rival: true });
+    (host.sim as unknown as { time: number }).time = 3.5;
+    const g = host.sim.level.goal;
+    tp(0, g.x + g.w / 2, g.y + g.h / 2);
+    for (let i = 0; i < 40 && !(host.sim as unknown as { won: boolean }).won; i++) await frames(1);
+    await settle();
+    expect(harness.runs).toHaveLength(1);
+    expect(harness.runs[0]).toMatchObject({ id: 'ABCD2345' });
+    expect(harness.runs[0]!.t).toBeGreaterThan(3.4);
+    expect(harness.runs[0]!.name).not.toBe('房主');
+    harness.send({ type: 'FINISH' });
+    await settle();
+    expect(result().chase).toMatchObject({ name: '小明', of: 1, run: { state: 'done', rank: 1 } });
+    expect(result().canChase).toBe(true);
+    keys().next();
+    await settle();
+    expect(host.level.id).not.toBe(l.id);
+    expect(host.home()).toBeNull();
+    await frames(2);
+    expect(ghost()?.rival).toBeUndefined();
+  } finally {
+    harness.came = null;
+  }
+});
+
+it('来追我：链接过期、那一关已经没有了，就是平常的大厅', async () => {
+  for (const came of ['gone', { id: 'ABCD2345', level: 'table-999', t: 2, d: 'AAAA' }]) {
+    harness.came = came;
+    host.sim.destroy();
+    await boot('?render=0&fest=none&phone=1');
+    harness.send({ type: 'KICK', seat: 'pad-00000001' });
+    await settle();
+    expect(host.home()?.menu.chase).toBeUndefined();
+    expect(host.level.id).toBe('table-01');
+  }
+  harness.came = null;
 });
