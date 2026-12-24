@@ -18,6 +18,7 @@ import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
+import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing as ShotStanding, Turn as ShotTurn } from "./shot/rules";
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
@@ -55,13 +56,14 @@ export type GameId =
   | "crack"
   | "topoff"
   | "saynext"
+  | "shot"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -89,6 +91,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   crack: 2,
   topoff: 2,
   saynext: 2,
+  shot: 4,
   dance: 1,
   hangon: 1,
 };
@@ -307,6 +310,28 @@ export type CrackView = {
   wins: Record<string, number>;
   champions: string[];
   nextAt: number;
+};
+
+/** 追着镜头跑: squads, a line of poses, and what one phone's three pictures showed (engine/games/shot.ts). Never the pictures. */
+export type ShotView = {
+  id: "shot";
+  squads: string[][];
+  /** how many squads these people can make */
+  range: { min: number; max: number };
+  rounds: number;
+  still: boolean;
+  phase: "ready" | "arrange" | "learn" | "shoot" | "judge" | "board" | "end";
+  /** the squad that is up (on the board: the one that just was) */
+  up: number;
+  /** null while the squad that is up mustn't know */
+  line: ShotSpot[] | null;
+  cam: string | null;
+  until: number;
+  snaps: number;
+  marks: ShotPic[] | null;
+  turns: ShotTurn[];
+  table: ShotStanding[];
+  awards: ShotAwards | null;
 };
 
 /** 接得上: a fuse between two teams (engine/games/saynext.ts). Times are the table's clock. */
@@ -972,6 +997,8 @@ export type LimboView = {
   sensors: string[];
   /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
   looks?: Record<string, number>;
+  /** whose own bar is two notches higher than `angle` (engine/games/limbo.ts `angleFor`; not in blind lean). A rooms server from before 2026-12-24 sends none. */
+  ease?: string[];
   winner: string | null;
 };
 
@@ -1603,6 +1630,7 @@ export type GameView =
   | CrackView
   | TopoffView
   | SaynextView
+  | ShotView
   | DrawView
   | KingView
   | PromptsView
@@ -1662,7 +1690,8 @@ export type Action =
   | { a: "kick"; pid: string }
   /** just watch (or play again): yourself, or the host for anyone */
   | { a: "watch"; pid?: string; on: boolean }
-  | { a: "leave" }
+  /** `hold`: the seat is kept for half a minute, in case it was a slip */
+  | { a: "leave"; hold?: boolean }
   | { a: "makeHost"; pid: string }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }

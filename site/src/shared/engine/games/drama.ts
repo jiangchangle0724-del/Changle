@@ -274,7 +274,7 @@ function ownWords(text: unknown, most: number = DANMU.chars): string {
 /** the most on stage at once */
 export const MAX_CAST = 8;
 /** 现编一出: the writer never takes this long: past it, nobody is writing (the host's phone went away) */
-const WRITING_MS = 70_000;
+const WRITING_MS = 95_000;
 
 /**
  * How many act at once when nobody has volunteered: at least two, and keep two people watching

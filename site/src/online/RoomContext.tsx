@@ -291,12 +291,13 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     else sock.current.kick();
   }, [startSocket]);
   const leave = useCallback(() => {
-    sock.current?.send({ t: "act", a: { a: "leave" } });
-    saveLastRoom(null);
+    sock.current?.send({ t: "act", a: { a: "leave", hold: true } });
+    // (the home page has the way back, in case it was a slip)
+    saveLastRoom(code, true);
     // give the goodbye a moment to leave the phone
     const s = sock.current;
     window.setTimeout(() => s?.stop({ kind: "left" }), 120);
-  }, []);
+  }, [code]);
   const rename = useCallback(
     (n: string) => {
       const clean = n.trim().slice(0, 14);

@@ -27,59 +27,15 @@ export const BOOK: VoiceFile[] = [
 ];
 
 /**
- * Lines still in the old voice (Kokoro's): Steve's MiniMax balance ran out on 2026-12-22 before the English of these
- * famous scenes was recorded. As far as drama_voices.ts goes they have no recording: once the balance is topped up,
- * record them, and empty the English. The Chinese one stays: 「今晚头条，新鲜出炉！」 is a woman's voice of Kokoro's on purpose
- * (kokoro-onnx, voices-v1.1-zh, zf_042 at 1.2, made as scripts/freeze_voice.py makes its lines), since the MiniMax
- * newsboy's 「号外！」 was garbled and nobody could make out the one before it (Steve, Dec 24).
+ * Lines that aren't MiniMax's (Kokoro's: an open model, free). As far as drama_voices.ts goes they have no recording, so
+ * leave them out of what it's asked for. 「今晚头条，新鲜出炉！」 is a woman's voice of Kokoro's on purpose (kokoro-onnx,
+ * voices-v1.1-zh, zf_042 at 1.2, made as scripts/freeze_voice.py makes its lines), since the MiniMax newsboy's 「号外！」 was
+ * garbled and nobody could make out the one before it (Steve, Dec 24). (The English of 43 famous scenes was here too, from
+ * the day his balance ran out until he topped it up, 2026-12-22 to 24.)
  */
 export const OLD_VOICE: Record<Tongue, readonly string[]> = {
   zh: ["show--extra"],
-  en: [
-    "classic-en-back-to-the-future-gigawatts",
-    "classic-en-bridget-jones-fight",
-    "classic-en-crazy-stupid-love-photoshopped",
-    "classic-en-empire-your-father",
-    "classic-en-et-phone-home",
-    "classic-en-fatal-attraction-ignored",
-    "classic-en-few-good-men-truth",
-    "classic-en-forrest-gump-run",
-    "classic-en-friends-on-a-break",
-    "classic-en-friends-pivot",
-    "classic-en-graduate-mrs-robinson",
-    "classic-en-harry-potter-wizard",
-    "classic-en-home-alone-disappear",
-    "classic-en-jerry-maguire-money",
-    "classic-en-lion-king-pride-rock",
-    "classic-en-love-actually-cards",
-    "classic-en-mamma-mia-three-dads",
-    "classic-en-mean-girls-pink",
-    "classic-en-notebook-rain",
-    "classic-en-pretty-woman-big-mistake",
-    "classic-en-princess-bride-inigo",
-    "classic-en-schitts-creek-cheese",
-    "classic-en-sex-and-the-city-jilted",
-    "classic-en-the-proposal-ask-nicely",
-    "classic-en-titanic-flying",
-    "classic-zh-drawing-sword-cannon",
-    "classic-zh-empresses-plum-garden",
-    "classic-zh-first-half-divorce",
-    "classic-zh-flirting-scholar-couplets",
-    "classic-zh-gala-white-cloud-black-earth",
-    "classic-zh-goodbye-mr-loser-wedding",
-    "classic-zh-home-temptation-wardrobe",
-    "classic-zh-journey-west-queen",
-    "classic-zh-let-the-bullets-fly",
-    "classic-zh-love-not-blind-mall",
-    "classic-zh-lurk-fake-couple",
-    "classic-zh-mood-for-love-rehearsal",
-    "classic-zh-nothing-but-thirty-showdown",
-    "classic-zh-romance-in-the-rain-quarrel",
-    "classic-zh-romance-rain-open-the-door",
-    "classic-zh-wandering-earth-safety-first",
-    "classic-zh-white-snake-umbrella",
-    "classic-zh-zhenhuan-blood-test",
-  ],
+  en: [],
 };
 
 /** A recording's own name, before it's put in a file: its file, its line. */

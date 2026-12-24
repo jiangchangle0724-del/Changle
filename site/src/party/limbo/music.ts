@@ -164,6 +164,15 @@ export function barDrops(notches = 1) {
   }
 }
 
+/** The bar going up for whoever's own is higher (ease.ts): the ratchet the other way, and a small bright note as it settles. */
+export function barRises() {
+  const b = bus();
+  if (!b) return;
+  for (let i = 0; i < 6; i++) burst(b, { at: i * 0.08, dur: 0.004, decay: 0.03, type: "bandpass", f: 1500 + i * 280, q: 3, peak: 0.14, wet: 0.15 });
+  tone(b, { at: 0.52, f: 784, type: "triangle", peak: 0.08, attack: 0.004, decay: 0.12, wet: 0.3 });
+  tone(b, { at: 0.6, f: 1175, type: "triangle", peak: 0.07, attack: 0.004, decay: 0.2, wet: 0.35 });
+}
+
 /** Through a deep bar: the crowd, bigger the deeper it was (nothing for the first two). */
 export function crowdFor(level: number) {
   if (level < 2) return;

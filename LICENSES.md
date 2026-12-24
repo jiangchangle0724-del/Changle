@@ -120,10 +120,9 @@ rendered in Blender by `site/scripts/art/rogue.py`, `rogue_table.py` and `rogue_
 The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
 (`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
 Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
-`English_Comedian` for the newsboy), the site's own words. Three things are made the same way as 木头人蹦迪's
-above, with Kokoro models (Apache License 2.0) and their own stock voices: the woman who calls out the paper in
-Chinese (`zf_042`), the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English), and the English of
-43 famous scenes, still the first set (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`). The theme and the curtain's,
+`English_Comedian` for the newsboy), the site's own words. Two things are made the same way as 木头人蹦迪's above,
+with Kokoro models (Apache License 2.0) and their own stock voices: the woman who calls out the paper in Chinese
+(`zf_042`), and the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English). The theme and the curtain's,
 the twist's and the awards' own sounds are the site's own code.
 
 # 戏精大赏 · Drama Queens: the stories' music and sounds

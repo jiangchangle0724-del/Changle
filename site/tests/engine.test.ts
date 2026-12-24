@@ -21,7 +21,7 @@ import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes"
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
-import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
+import { LIMBO_MODES, PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, angleFor, atFloor, barAngleAt, barFor, barTo, easedAngle, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { drawSong, FREEZE_SONGS, inSeason, musicOk, olden, planRound, POSE_COUNT, sectionOf, songAfter, songBpm, SONG_KINDS, tricksOn } from "../src/shared/engine/games/freezeRound";
 import { POSES } from "../src/party/freeze/poses";
@@ -447,6 +447,39 @@ test("leave: seat freed, host handed on, game told", () => {
   ok(t.eng.view("p1").game?.id === "dice", "game carries on");
   ok(t.eng.hello("p0", "Back", false) === null, "a player who left may sit again");
   ok(t.eng.d.host === "p1", "returning player is not host again");
+});
+
+test("回大厅 by a slip: the seat, the part in the game and the table itself are kept for half a minute", () => {
+  const out = (t: ReturnType<typeof setup>, pid: string) => {
+    t.act(pid, { a: "leave", hold: true });
+    t.eng.setOnline(pid, false);
+    t.eng.flush();
+  };
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "undercover" });
+  out(t, "p0");
+  ok(t.eng.d.seats.length === 4 && t.eng.d.seats.find((s) => s.id === "p0")?.on === false, "away, not gone");
+  t.advance(20_000);
+  t.eng.flush();
+  ok(t.eng.hello("p0", "Steve", false) === null && t.eng.d.host === "p0", "back in time: the same seat, and still the host");
+  t.eng.flush();
+  t.advance(60_000);
+  t.eng.flush();
+  ok(t.eng.d.seats.length === 4 && t.eng.d.host === "p0" && !!t.eng.d.game, "and nothing comes of it later");
+  // somebody who meant it
+  out(t, "p1");
+  t.advance(31_000);
+  ok(!t.eng.d.seats.some((s) => s.id === "p1") && t.events.some((e) => e.k === "left" && e.pid === "p1"), "not back in half a minute: the seat goes, and the table hears it");
+  // the host who meant it: the table is somebody else's by then
+  out(t, "p0");
+  t.advance(31_000);
+  t.eng.flush();
+  ok(t.eng.d.seats.length === 2 && t.eng.d.host === "p2", "the table passes on");
+  // everybody goes home
+  for (const p of ["p2", "p3"]) out(t, p);
+  t.advance(31_000);
+  t.eng.flush();
+  ok(!t.eng.exists && !t.eng.d.game, "the last one out ends the game");
 });
 
 test("host away: the table passes to a player who is here, never to a watcher, and waits for someone to come back", () => {
@@ -5351,6 +5384,85 @@ test("limbo: how someone looks is their own to pick, everyone sees it, and it st
   clock = clockWas;
 });
 
+test("limbo: a bar two notches higher is everyone's bar of two levels ago, all the way down", () => {
+  const down = Array.from({ length: 19 }, (_, l) => easedAngle(l));
+  ok(down.join() === "14,17,20,30,38,45,51,56,60,64,67,70,73,76,79,82,85,85,85", `the bars of somebody who has it: ${down.join(", ")}`);
+  ok(Array.from({ length: 17 }, (_, l) => easedAngle(l, "steady")).join() === "14,17,20,30,38,45,51,56,60,64,67,70,73,76,76,76,76", "hold steady stops at 82 for the others, and at 76 for them");
+  for (const mode of LIMBO_MODES.filter((m) => m !== "blind"))
+    for (let l = 0; l < 24; l++) {
+      if (easedAngle(l, mode) >= limboAngle(l, mode)) ok(false, `${mode}, bar ${l + 1}: ${easedAngle(l, mode)}° is no easier than ${limboAngle(l, mode)}°`);
+      if (l && easedAngle(l, mode) < easedAngle(l - 1, mode)) ok(false, `${mode}, bar ${l + 1} comes back up for them`);
+    }
+  ok(angleFor(4, "classic", true) === 38 && angleFor(4, "classic", false) === 51, "bar 5: 38 for them, 51 for everybody else");
+  // a moving bar goes as deep as their own, on the same beat, and is never upright
+  for (let l = 0; l < 20; l++) {
+    const bar = barFor("moving", l, () => 0);
+    const own = barTo(bar, easedAngle(l));
+    const path = Array.from({ length: 200 }, (_, i) => barAngleAt(easedAngle(l), own, (i * bar.moveMs) / 199));
+    if (Math.abs(Math.max(...path) - easedAngle(l)) > 0.1 || Math.min(...path) < 8 - 1e-9 || own.period !== bar.period || own.moveMs !== bar.moveMs) ok(false, `bar ${l + 1}: theirs goes from ${Math.min(...path)} to ${Math.max(...path)}`);
+    if (barTo(bar, limboAngle(l)) !== bar) ok(false, `bar ${l + 1}: and everybody else's stays the very same`);
+  }
+  const still = barFor("tilt", 3, () => 1);
+  ok(barTo(still, 20) === still, "any other bar asks the same of everybody, but for its angle");
+});
+
+test("limbo: the bar two notches higher is their own to pick, before a game; and with nobody under, closest to their own bar wins", () => {
+  const was = { seed, clock };
+  try {
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "limbo" });
+    const view = () => t.view<V<"limbo">>("p2");
+    const ease = () => view().ease!.join();
+    ok(ease() === "", "nobody has it to begin with");
+    t.g("p1", "ease", { on: true });
+    ok(ease() === "p1", "p1 takes it, and p2's phone sees it");
+    for (const on of ["yes", 1, null, undefined]) t.g("p2", "ease", { on });
+    t.g("p1", "ease", { on: true });
+    ok(ease() === "p1", `anything but a plain yes is no, and twice is once (${ease()})`);
+    t.g("p1", "ease", { on: false });
+    ok(ease() === "", "and p1 can give it back");
+    t.g("p1", "ease", { on: true });
+    for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+    t.g("p0", "go");
+    t.g("p1", "ease", { on: false });
+    t.g("p2", "ease", { on: true });
+    ok(ease() === "p1", "nobody's bar changes in the middle of a game");
+    // two bars that everyone gets under: a pass that says no number is a pass at their own bar
+    for (let l = 0; l < 2; l++) {
+      countedIn(t);
+      for (const p of ["p0", "p1", "p2"]) t.g(p, "pass");
+      ok(view().best.p1 === easedAngle(l) && view().best.p0 === limboAngle(l), `bar ${l + 1}: under at ${view().best.p1}°, the others at ${view().best.p0}°`);
+      t.advance(7100);
+    }
+    // the third, 38 for everybody else and 20 for p1: nobody gets under it
+    ok(view().level === 2 && view().angle === 38, "the third bar, and the table's is where it always is");
+    countedIn(t);
+    t.g("p0", "best", { deg: 30 });
+    t.g("p2", "best", { deg: 31 });
+    t.g("p1", "best", { deg: 15 });
+    t.advance(16_000);
+    ok(view().phase === "end" && view().winner === "p1", `p1 was 5° short of their own bar and p2 7° of theirs: ${view().winner} wins`);
+    t.g("p0", "again");
+    ok(ease() === "p1", "p1 still has it for the next game");
+    // the first bar again, 20 and for p1 14: p1 further off than p2, and then not leaning at all
+    for (const [p1, p2, winner] of [[10, 17, "p2"], [0, 1, "p0"]] as const) {
+      t.g("p0", "go");
+      countedIn(t);
+      t.g("p0", "best", { deg: 11 });
+      t.g("p2", "best", { deg: p2 });
+      if (p1) t.g("p1", "best", { deg: p1 });
+      t.advance(16_000);
+      ok(view().winner === winner, `p1 at ${p1}°, p0 at 11° and p2 at ${p2}°: ${view().winner} wins`);
+      t.g("p0", "again");
+    }
+    t.act("p1", { a: "leave" });
+    ok(ease() === "", "whoever leaves takes it with them");
+  } finally {
+    seed = was.seed;
+    clock = was.clock;
+  }
+});
+
 test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
@@ -7595,7 +7707,7 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   t.g("p0", "writing", { on: false });
   ok(v().own!.writing === null && v().own!.ideas.length === 2, "called off: the ideas are still there");
   t.g("p0", "writing", { on: true });
-  t.advance(80_000);
+  t.advance(100_000);
   ok(v().own!.writing === null, "a phone that went away doesn't leave the table waiting");
 
   t.g("p1", "write", { ai: true, scene: scene() });

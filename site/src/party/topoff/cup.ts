@@ -49,6 +49,11 @@ export class Cup {
     this.still = settling();
     this.onStill = onStill;
   }
+  /** Somebody beside them says that it lies well (a forehead that slopes, a head on a pillow): it isn't asked any more. */
+  trust() {
+    this.still = null;
+    this.settled = true;
+  }
   /** 起！ However it lay is level. */
   carry(glass: Glass, onFate: (f: Exclude<Fate, null>) => void) {
     this.judge = glassJudge(glass, this.still?.level() ?? this.up);

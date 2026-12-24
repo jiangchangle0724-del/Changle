@@ -29,6 +29,12 @@ export function placeNames(places: readonly string[], lang: Lang): string {
 /** "7–8 点、16–23 点"; "7–8 am and 4–11 pm". */
 const listed = (parts: string[], lang: Lang): string => (lang === "zh" ? parts.join("、") : [parts.slice(0, -1).join(", "), parts[parts.length - 1]].filter(Boolean).join(" and "));
 
+/** When everybody in these places is awake, by the clock here: "你这边 21–23 点，大家都醒着"; or that there's no such hour. */
+export function awakeSaid(places: readonly string[], days: readonly Day[], lang: Lang): string {
+  const { spans, all } = awakeThere(places, days, readerZone([], days));
+  return all ? t("whereAwake", { hours: listed(spans.map((span) => hoursSaid(span, lang)), lang) }) : t("whereLate");
+}
+
 /** `places`: as they were; `days`: the ones to be asked about; `send`: it was asked on the way to being sent. `onDone` gets the cities, or none when everybody is here. */
 export function CitySheet({ places, days, send, onDone, onClose }: { places: readonly string[]; days: readonly Day[]; send: boolean; onDone: (places: string[]) => void; onClose: () => void }) {
   const lang = useLang();
@@ -44,7 +50,7 @@ export function CitySheet({ places, days, send, onDone, onClose }: { places: rea
   const full = all.length >= PLACES_MAX;
   const found = useMemo(() => (words.trim() ? findCities(words) : null), [words]);
   const own = useMemo(() => readerZone([], days), [days]);
-  const { spans, all: meet } = awakeThere(all, days, own);
+  const { spans } = awakeThere(all, days, own);
   // (as an attribute: written like the others below, Preact turns it on)
   useLayoutEffect(() => void field.current?.setAttribute("autocorrect", "off"), []);
   // what's found begins under the field, wherever the list had been scrolled to
@@ -99,7 +105,7 @@ export function CitySheet({ places, days, send, onDone, onClose }: { places: rea
               ))}
             </p>
             <p class="hint" aria-live="polite">
-              {all.length < 2 ? t("whereFew") : meet ? <Keep text={t("whereAwake", { hours: listed(spans.map((span) => hoursSaid(span, lang)), lang) })} /> : t("whereLate")}
+              {all.length < 2 ? t("whereFew") : <Keep text={awakeSaid(all, days, lang)} />}
             </p>
           </div>
           {all.length > 1 ? (

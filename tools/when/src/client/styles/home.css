@@ -205,16 +205,59 @@
 .wheel-dish::before {
   transition: transform var(--dur-emphasis) var(--ease-pop);
 }
-.wheel[data-lift] .wheel-dish[aria-pressed="true"] .plate {
+.wheel[data-lift] .wheel-dish:is([aria-pressed="true"], [data-front]) .plate {
   transform: translateY(-9px) scale(1.05);
 }
-.wheel[data-lift] .wheel-dish[aria-pressed="true"]::before {
+.wheel[data-lift] .wheel-dish:is([aria-pressed="true"], [data-front])::before {
   transform: translateY(5px) scale(0.94);
 }
 @media (max-width: 359px) {
   .wheel {
     --dish: 84px;
   }
+}
+
+/* a call whose cities came along (CallTable.tsx): the phone alone on a wider table, under the sun and the moon. What
+   it's called and the hours stand on the amber right under it, and the days have the room the dishes took */
+.home[data-far] {
+  --under: 0px;
+}
+.wheel-call {
+  --table-r: max(364px, 100vw);
+  height: max(138px, calc(60px + 13.6vw));
+  margin: 0;
+  cursor: default;
+}
+.wheel-call:active {
+  cursor: default;
+}
+.wheel-call .wheel-dish {
+  transform: translateY(calc(10px - var(--table-r))) scale(1.32);
+}
+.wheel-sun,
+.wheel-moon {
+  position: absolute;
+  top: 22px;
+  left: 13%;
+  width: 52px;
+  height: 52px;
+}
+.wheel-moon {
+  top: 8px;
+  right: 13%;
+  left: auto;
+}
+.home[data-far] .home-name {
+  margin-top: -1px;
+  background: var(--table);
+}
+.home-awake {
+  padding: 0 var(--gutter);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* what it's called: the dish's own words, or any others */
@@ -580,6 +623,10 @@
   .wheel-dish {
     top: calc(78px + var(--table-r) - var(--dish) / 2);
   }
+  .wheel-call {
+    --table-r: 100vw;
+    height: max(192px, calc(82px + 13.6vw));
+  }
   .home-go {
     justify-content: flex-start;
     padding-top: calc(var(--fade) + var(--space-6));
@@ -643,6 +690,28 @@
   }
   .home-name .what {
     font-size: var(--text-2xl);
+  }
+  /* (alone there, the phone lies over what it's called, in the middle of the table) */
+  .wheel-call {
+    height: calc(var(--table-r) * 2 + var(--dish) + 24px);
+  }
+  .wheel-call .wheel-dish {
+    transform: translateY(calc(var(--table-r) * -0.46)) scale(1.7);
+  }
+  .wheel-sun,
+  .wheel-moon {
+    top: 0;
+    left: 4%;
+    width: 76px;
+    height: 76px;
+  }
+  .wheel-moon {
+    right: 4%;
+    left: auto;
+  }
+  .home[data-far] .home-name {
+    margin-top: calc(24px + min(250px, 33vh, 21vw) * 0.22);
+    background: none;
   }
   .home-table,
   .home-go {

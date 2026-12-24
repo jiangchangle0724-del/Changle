@@ -77,6 +77,10 @@ export const dishArt = (activity: Activity, covered = true): string => DISHES[ac
 /** The plate under it. */
 export const PLATE = `<circle cx="48" cy="48" r="47" fill="${c.paper}"/><circle cx="48" cy="48" r="38.500" fill="none" stroke="${c.rim}" stroke-width="2"/>`;
 
+/** Over the table of a call between places: it's day for some of them and night for the others. Each in a box of 48. */
+export const SUN = `<path d="M41.500 24h4M36.400 36.400l2.800 2.800M24 41.500v4M11.600 36.400l-2.800 2.800M6.500 24h-4M11.600 11.600L8.800 8.800M24 6.500v-4M36.400 11.600l2.800-2.800" stroke="${c.tangerine}" stroke-width="3.600" stroke-linecap="round"/><circle cx="24" cy="24" r="12.500" fill="${c.tangerine}"/>`;
+export const MOON = `<path d="M20.100 10.100a15 15 0 1 0 16.300 19.300a12.600 12.600 0 0 1-16.300-19.300z" fill="${c.violet}"/><g fill="${c.lilac}"><path d="M35 8c.700 3 1.500 3.800 4.500 4.500-3 .700-3.800 1.500-4.500 4.500-.700-3-1.500-3.800-4.500-4.500 3-.700 3.800-1.500 4.500-4.500z"/><circle cx="29" cy="20.500" r="1.700"/></g>`;
+
 /** The small dishes, each round 0,0 and 10 across from the middle to the edge of its saucer. */
 export const SIDES: readonly string[] = [
   `<circle r="7" fill="${c.lime}"/><path d="M-4 1c3-5 6-3 8-1" stroke="${c.leaf}" stroke-width="1.600" fill="none" stroke-linecap="round"/>`,

@@ -33,7 +33,11 @@ test("the world clock hands its cities and a day over; the host sends it, and th
   const at = new Date(instant(days[0], 18)).toISOString().slice(0, 16).replace(/[-:]/g, "");
   await page.goto(`/when/?c=vancouver,china,toronto,atlantis&t=${at}Z`);
   await expect(page.locator('input[name="title"]')).toHaveValue("视频聊天");
-  await expect(page.locator('.wheel-dish[aria-pressed="true"]')).toHaveAccessibleName("视频聊天");
+  // people that far apart aren't off to eat or to play: there is nothing to choose but the days
+  await expect(page.locator("h1")).toHaveText("哪天视频？");
+  await expect(page.locator(".wheel-call .plate")).toBeVisible();
+  await expect(page.locator(".wheel").getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".home-awake")).toHaveText(/^你这边 7–8 点、16–2[01] 点，大家都醒着$/);
   await expect(page.locator(".home-places")).toContainText("温哥华、中国、多伦多");
   // six days from that one: seven dates for whoever is in China
   await expect(page.locator('.pick[aria-pressed="true"]')).toHaveText(/^(这几天|.+起)$/);

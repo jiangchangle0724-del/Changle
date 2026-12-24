@@ -4,8 +4,10 @@ import type { Reply } from "./hub";
 
 export type AiEnv = { ANTHROPIC_API_KEY?: string; AI_MONTHLY_CAP_USD?: string };
 
-// USD per million tokens = micro-USD per token. Count cache reads at the full input rate.
-const PRICE = { input: 0.10, write: 0.125, output: 0.50 };
+// USD per million tokens = micro-USD per token. Haiku's cache reads are counted at the full input rate.
+const PRICE = { input: 0.10, read: 0.10, write: 0.125, output: 0.50 };
+/** 现编一出's playwright costs twenty times that (worker/aiScene.ts, which keeps its brief in the cache for an hour: `write`). */
+const PRICES: Record<string, typeof PRICE> = { "claude-sonnet-5-6": { input: 2, read: 0.10, write: 4, output: 10 } };
 const SYSTEM = `You write cards for 真心话大冒险 (Truth or Dare), played by friends at a party in Vancouver, passing one
 phone around. Answer only by calling deal_cards with exactly 10 cards.
 
@@ -135,7 +137,8 @@ export async function flagCard(sql: SqlStorage, device: string, b: Record<string
 type Card = { kind: "truth" | "dare"; zh: string; en: string };
 export type Answer = {
   content?: { type?: string; name?: string; input?: Record<string, unknown> }[];
-  usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number };
+  /** `model`: whose they are, when it isn't Haiku */
+  usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number; model?: string };
 };
 
 // Whole words, not single characters: 剪刀石头布 and 刀叉 are fine.
@@ -185,12 +188,12 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
   return { zh, en };
 }
 
-/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts), which counts beside it. */
+/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts; "jian@2026-12", worker/aiFree.ts) or on that day ("jian@2026-12-24"), which counts beside it. */
 export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
-  const input = tokens(usage.input_tokens) + tokens(usage.cache_read_input_tokens);
-  const cost = Math.ceil(input * PRICE.input + tokens(usage.cache_creation_input_tokens) * PRICE.write + tokens(usage.output_tokens) * PRICE.output);
+  const price = PRICES[usage.model ?? ""] ?? PRICE;
+  const cost = Math.ceil(tokens(usage.input_tokens) * price.input + tokens(usage.cache_read_input_tokens) * price.read + tokens(usage.cache_creation_input_tokens) * price.write + tokens(usage.output_tokens) * price.output);
   if (cost) sql.exec(
     `INSERT INTO ai_spend (month, micro_usd) VALUES (?, ?)
      ON CONFLICT(month) DO UPDATE SET micro_usd = micro_usd + excluded.micro_usd`,
@@ -203,15 +206,22 @@ export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"
 const pending = new WeakMap<SqlStorage, Map<string, { hold: number; until: number }>>();
 const HOLD = 1_000;
 
+/** What the calls that are out hold back: all of them, or those whose name begins with `who`. */
+export function heldBack(sql: SqlStorage, now: number, who = ""): number {
+  let held = 0;
+  const busy = pending.get(sql);
+  for (const [k, b] of busy ?? []) {
+    if (b.until <= now) busy?.delete(k);
+    else if (k.startsWith(who)) held += b.hold;
+  }
+  return held;
+}
+
 /** Take a turn for `uid`, unless they have a call out already or the month is nearly spent. */
-function reserve(sql: SqlStorage, uid: string, microUsd: number, capUsd: number, now: number, hold: number, ms: number): boolean {
+export function reserve(sql: SqlStorage, uid: string, microUsd: number, capUsd: number, now: number, hold: number, ms: number): boolean {
   const busy = pending.get(sql) ?? new Map<string, { hold: number; until: number }>();
   pending.set(sql, busy);
-  let held = 0;
-  for (const [k, b] of busy) {
-    if (b.until <= now) busy.delete(k);
-    else held += b.hold;
-  }
+  const held = heldBack(sql, now);
   // Near the cap, leave room for earlier calls to settle before another table starts one.
   if (busy.has(uid) || microUsd + held >= capUsd * 1_000_000) return false;
   busy.set(uid, { hold, until: now + ms });
@@ -288,13 +298,19 @@ export function openCall(sql: SqlStorage, env: AiEnv, account: string | undefine
   return reserve(sql, g.uid, g.microUsd, g.capUsd, now, hold, ms) ? { uid: g.uid } : { off: "error" };
 }
 
-/** It is over: what it cost is recorded either way, and a use is taken only for a scene that arrived. */
-export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][], ok: boolean, master: boolean, now: number): { left: number | null } | { off: Off } {
-  const day = dayOf(now);
+/**
+ * It is over: what it cost is recorded either way, and a use is taken only for a scene that arrived. With `purse`
+ * ("jian", worker/aiFree.ts) it was free for whoever asked: nobody's use, and the cost counts there too.
+ */
+export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][], ok: boolean, master: boolean, now: number, purse = ""): { left: number | null } | { off: Off } {
+  const day = dayOf(now), month = day.slice(0, 7);
   release(sql, uid);
-  for (const u of usage) recordCost(sql, day.slice(0, 7), u);
+  for (const u of usage) {
+    recordCost(sql, month, u);
+    if (purse) for (const when of [month, day]) recordCost(sql, `${purse}@${when}`, u);
+  }
   if (!ok) return { off: "error" };
-  const used = useTool(sql, uid, "ai", now, master);
+  const used = purse ? { ok: true as const, left: null } : useTool(sql, uid, "ai", now, master);
   if (!used.ok) return { off: "limit" };
   sql.exec(`INSERT INTO ai_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1`, day);
   return { left: used.left };

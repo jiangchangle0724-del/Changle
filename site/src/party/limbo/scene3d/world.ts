@@ -31,7 +31,7 @@ import { makeWater } from "./water";
  */
 
 /** Someone on the stage. `at`: under the bar, watching, in the group photo, or round (or as) the champion. */
-export type FigureSpec = { id: string; name: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
+export type FigureSpec = { id: string; name: string; mark?: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
 
 /** A poster's picture: its size, where the horizon and their feet are (pixels from its top), and whether everybody stays under the horizon, hands and crown too. */
 export type Framing = { w: number; h: number; sky: number; foot: number; under: boolean };
@@ -211,7 +211,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   const parts: Parts = makeParts();
   const crew = makeCrew(parts, opts.festive);
   scene.add(crew.group);
-  const tags = makeTags(CREW);
+  const tags = makeTags(CREW, opts.gel);
   scene.add(tags.mesh);
   const float = makeFloat(() => undefined);
   scene.add(float.group);
@@ -391,7 +391,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const rig = buildFigure(parts);
     const look = lookFor(spec.color, spec.seat, spec.hair);
     crew.paint(row, look);
-    tags.write(row, spec.name, spec.color);
+    tags.write(row, spec.name, spec.color, spec.mark);
     const cur = standing();
     cur.z = Z_BEFORE;
     cur.scale = 0.001;
@@ -975,7 +975,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
           f.look = lookFor(s.color, s.seat, s.hair);
           crew.paint(f.row, f.look);
         }
-        if (f.spec.name !== s.name || f.spec.color !== s.color) tags.write(f.row, s.name, s.color);
+        if (f.spec.name !== s.name || f.spec.color !== s.color || f.spec.mark !== s.mark) tags.write(f.row, s.name, s.color, s.mark);
         f.spec = s;
       }
       homes();
