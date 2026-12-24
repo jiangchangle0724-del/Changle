@@ -26,10 +26,25 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
     return `/${file}`;
   };
   const both = (w: { zh: string; en: string }) => JSON.stringify([w.zh, w.en]);
+  // (an iPhone has every file it is told of come at once, and shows nothing until it has the styles: with the app's
+  // scripts beside them that was 2.8 seconds on a slow line, and 1 without. So the scripts are asked for after them)
+  const files = filesOf(html, built, "SoloStraightFace");
+  const styles = files.filter((tag) => tag.startsWith('<link rel="stylesheet"'));
+  const scripts = files.filter((tag) => !styles.includes(tag)).map((tag) => /href="([^"]+)"/.exec(tag)![1]);
   const script = `
         (function () {
           var shell = document.getElementById("shell"), root = document.getElementById("root"), lang;
-          if (!/^\\/g\\/${SERIOUS.slug}\\/play/.test(location.pathname) || !/[?&]c=solo/.test(location.search)) return shell.remove();
+          var fetch = function (files) {
+            files.forEach(function (file) {
+              var link = document.createElement("link");
+              link.rel = "modulepreload";
+              link.crossOrigin = "";
+              link.href = file;
+              document.head.appendChild(link);
+            });
+          };
+          var app = ${JSON.stringify(scripts)};
+          if (!/^\\/g\\/${SERIOUS.slug}\\/play/.test(location.pathname) || !/[?&]c=solo/.test(location.search)) return fetch(app), shell.remove();
           try { lang = JSON.parse(localStorage.getItem("lazysusan.settings.v1")).lang; } catch (e) {}
           var zh = /^zh/i.test(lang || (navigator.languages || [])[0] || navigator.language || "zh");
           var pick = function (w) { return w[zh ? 0 : 1]; };
@@ -49,12 +64,8 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
             main.forEach(function (i) { i.onload = look; });
             look();
           });
-          // the words, in this language, beside the app and not after it
-          var link = document.createElement("link");
-          link.rel = "modulepreload";
-          link.crossOrigin = "";
-          link.href = pick(${JSON.stringify([words("zh"), words("en")])});
-          document.head.appendChild(link);
+          // the app, once this has been seen; and the words, in this language, beside it and not after it
+          requestAnimationFrame(function () { setTimeout(function () { fetch(app.concat(pick(${JSON.stringify([words("zh"), words("en")])}))); }); });
           // (once the picture has gone, these change nothing that anyone sees)
           setTimeout(function () { note.textContent = pick(${both({ zh: "网有点慢，马上就好", en: "Slow connection, nearly there" })}); }, 6000);
           setTimeout(function () {
@@ -83,7 +94,7 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
     head: [
       // (dark from the first moment, not white until the styles are here)
       `<meta name="color-scheme" content="dark" />`,
-      ...filesOf(html, built, "SoloStraightFace"),
+      ...styles,
     ],
     script,
     root: `<div id="root"></div>
