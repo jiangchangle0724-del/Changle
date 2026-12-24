@@ -10,6 +10,7 @@ import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, u
 import type { TvViewProps } from "../../tv/views";
 import { prop } from "../../ui/props";
 import { useRoom } from "../RoomContext";
+import { TvWho } from "./TvWho";
 import "../../styles/tv-prompts.css";
 
 const ANSWER_MS = 30_000;
@@ -44,9 +45,13 @@ function useTurned(on: boolean, n: number, play: (i: number) => void) {
  * (nobody, everybody, or the only one, who tells the story), or who the table thinks is the most
  * likely, and who picked whom. With 数手指 everyone stands under the card all game with a hand up, as
  * many fingers as they have left, and the one who folds their last loses the game; at a family table
- * they're called on stage, with a little act to do.
+ * they're called on stage, with a little act to do. 谁干的 has a screen of its own (TvWho.tsx).
  */
 export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
+  return v.hunt ? <TvWho v={v} h={v.hunt} sound={sound} /> : <TvCards v={v} sound={sound} />;
+}
+
+function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
   const { zh, tx } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, seat, name } = useSeats();

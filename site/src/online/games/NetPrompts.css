@@ -130,9 +130,36 @@
   min-height: 38px;
   padding-inline: var(--space-3);
 }
+/* the three ways are over the cover (WayTabs.tsx): the card gives way to them */
+@media (max-height: 760px) {
+  .net-body > .pdn:has(> .pd-ways) > .pd-deck {
+    min-height: 106px;
+    margin-block: var(--space-3);
+  }
+}
+/* a short phone held upright has no room for them: 换 at the top has the three ways too */
+@media (max-height: 600px) and (orientation: portrait) {
+  .pdn > .pd-ways {
+    display: none;
+  }
+}
+/* (and with two rows of people a guest's line at the top, which only says what's being played, goes too: the buttons stay in reach) */
+@media (max-height: 600px) and (orientation: portrait) {
+  .pdn:has(.pd-one:nth-child(9)) > .pdn-top:not(:has(> .game-setup)) {
+    display: none;
+  }
+}
+/* (nor one a little taller, with two rows of people) */
+@media (max-height: 650px) and (orientation: portrait) {
+  .pdn:has(.pd-one:nth-child(9)) > .pd-ways {
+    display: none;
+  }
+}
 /* a short phone */
 @media (max-height: 600px) {
-  .net-body > .pdn > .pd-deck {
+  .net-body > .pdn > .pd-deck,
+  .net-body > .pdn.is-many > .pd-deck {
+    min-height: 112px;
     margin-top: var(--space-4);
     margin-bottom: var(--space-3);
   }

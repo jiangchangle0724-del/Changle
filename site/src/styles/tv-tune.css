@@ -513,6 +513,120 @@
   z-index: 1;
 }
 
+/* ---------- 一人一首: the record filling up, whose was it, and there they are ---------- */
+.tvt-deck.is-ours .ga-disc {
+  width: calc(100% - 40px);
+  margin: 0 auto;
+}
+.tvt-deck.is-ours .sd-label strong {
+  font-size: 110px;
+}
+.tvt-deck.is-ours .sd-label small {
+  font-size: 30px;
+}
+.tvt-gather,
+.tvt-whose {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+}
+.tvt-gather {
+  height: calc(470px + var(--more));
+}
+.tvt-whose {
+  height: calc(450px + var(--more));
+}
+.tvt-lead {
+  margin: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--gel) 58%, white);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvt-gather h1,
+.tvt-whose h1 {
+  margin: 0;
+  font: 800 92px / 1.12 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.tvt-whose h1 {
+  font-size: 128px;
+}
+.tvt-whose h1:lang(en) {
+  font-size: 84px;
+}
+.tvt-gather h1 span {
+  display: block;
+  white-space: nowrap;
+}
+.tvt-still {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 12px 0 0;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.tvt-still b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: var(--gel);
+  color: var(--tvt-ink);
+  font: 800 48px / 1 var(--font-display);
+}
+.tvt-still b.is-short {
+  animation: tvt-price 1s var(--ease-out) infinite;
+}
+.tvt-gather .tvt-sub {
+  text-align: left;
+}
+.tvt-owner {
+  margin: 0;
+  overflow: hidden;
+  color: var(--tc);
+  font: 800 128px / 1.2 var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: tvt-side 520ms var(--ease-pop) both;
+}
+/* (they come out to the right of a cover this big, and the words make room for them) */
+.tvt .bl-peek {
+  left: 78%;
+  top: 30%;
+}
+.tvt .bl-peek.is-out {
+  left: 74%;
+  top: 34%;
+}
+.tvt .bl-peek.is-left {
+  left: -12%;
+}
+.tvt-whose,
+.tvt-told.is-ours {
+  padding-left: 84px;
+}
+.tvt-says {
+  margin: 0;
+  font: 800 54px / 1.2 var(--font-display);
+  text-wrap: balance;
+}
+.tvt-whose .tvt-got {
+  font-size: 38px;
+}
+.tvt-songs .tvt-by strong {
+  max-width: 180px;
+  margin-left: 10px;
+  font-size: 28px;
+}
+
 /* ---------- the end ---------- */
 /* (the steps stand on the bottom edge, and who still owes a drink waits in that corner, over the blank
    part of them: tv/penalty.tsx) */
@@ -692,10 +806,31 @@
 .tvt-songs strong {
   font-size: 32px;
   font-weight: 800;
+  line-height: 1.24;
 }
 .tvt-songs small {
   color: var(--color-text-2);
   font-size: 24px;
+  line-height: 1.24;
+}
+.tvt-songs .is-wall {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 28px;
+}
+.tvt-songs .is-wall li {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 14px;
+}
+.tvt-songs .is-wall li > img {
+  width: 56px;
+  height: 56px;
+}
+.tvt-songs .is-wall strong {
+  font-size: 26px;
+}
+.tvt-songs .is-wall small {
+  font-size: 22px;
+  font-weight: 800;
 }
 .tvt-songs .is-many li {
   grid-template-columns: 66px minmax(0, 1fr) auto;
@@ -727,6 +862,8 @@
   .tvt-line b,
   .tvt-slap svg,
   .tvt-who > b.is-short,
+  .tvt-still b.is-short,
+  .tvt-owner,
   .tvt-board b,
   .tvt .tvx-say {
     animation: none;

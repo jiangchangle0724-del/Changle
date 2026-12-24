@@ -45,8 +45,10 @@ export interface PhoneView {
   /** the picture to save or send, once drawn */
   card: { src: string; canSend: boolean } | null;
   endArmed: boolean;
+  /** the teacher says nothing out loud (the host's choice) */
+  quiet: boolean;
   /** the dance under way */
-  run: { title: string; artist: string; id: string; lesson: boolean; teach: boolean; paused: boolean; held: boolean; running: boolean; song: boolean } | null;
+  run: { title: string; artist: string; id: string; lesson: boolean; teach: boolean; /** still warming up */ warm: boolean; paused: boolean; held: boolean; running: boolean; song: boolean } | null;
   results: Results | null;
   /** they've beaten their own best at this song */
   record: boolean;

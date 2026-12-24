@@ -4,7 +4,7 @@
  * languages, are in words.ts (KIND_SAYS), with everything else written in Chinese.
  */
 import { CATEGORIES, type Category } from "./categories";
-import { expensesOf, type Expense, type Ledger } from "./core";
+import { boughtOf, type Expense, type Ledger } from "./core";
 import { KIND_HINTS, KIND_SAYS, KIND_TURNS } from "./words";
 
 type Says = typeof KIND_SAYS;
@@ -51,7 +51,7 @@ export type KindSpent = { kind: Category; amount: number; count: number };
  */
 export function byKind(l: Ledger): KindSpent[] {
   const sums = new Map<Category, KindSpent>();
-  for (const e of expensesOf(l)) {
+  for (const e of boughtOf(l)) {
     const kind = categoryOf(e);
     const was = sums.get(kind) ?? { kind, amount: 0, count: 0 };
     sums.set(kind, { kind, amount: was.amount + (e.refund ? -e.amount : e.amount), count: was.count + 1 });

@@ -291,7 +291,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
         </div>
         <img src={cover(id)} alt="" width="480" height="600" />
       </div>
-      {go("learn", tr("先学再跳", "Learn it first"), tr("老师慢慢教一遍", "the coach takes it slowly"), "")}
+      {go("learn", tr("先学再跳", "Learn it first"), tr("一个动作一个动作教：脚、手、合起来", "move by move: feet, hands, together"), "")}
       {go("dance", tr("直接跳", "Just dance"), tr("放歌就跳", "straight to the song"), "is-second")}
       {v.solo && v.camera.can && (
         <button type="button" class="switch" role="switch" aria-checked={v.solo.scoring} onClick={d.noCamera}>
@@ -299,6 +299,10 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
           <i aria-hidden="true" />
         </button>
       )}
+      <button type="button" class="switch" role="switch" aria-checked={!v.quiet} onClick={() => d.act({ type: "VOICE", on: v.quiet })}>
+        <span>{tr("老师开口喊拍", "The teacher calls the steps")}</span>
+        <i aria-hidden="true" />
+      </button>
       {!v.solo && <div class="sheet-teams">
         <button type="button" class="switch" role="switch" aria-checked={!!v.teams} onClick={() => d.act({ type: "TEAMS", on: !v.teams })}>
           <span>{tr("分两队比赛", "Team battle")}</span>
@@ -385,6 +389,7 @@ function HostBar({ v, d }: P) {
     return (
       <footer class="run-host is-open">
         <button type="button" class="btn big" onClick={() => d.act({ type: "RESUME" })}>{tr("继续", "Carry on")}</button>
+        {r.teach && <button type="button" class="btn quiet" onClick={() => d.act({ type: "VOICE", on: v.quiet })}>{v.quiet ? tr("让老师出声", "Teacher's voice on") : tr("让老师别出声", "Teacher's voice off")}</button>}
         <button type="button" class="btn quiet" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}>{tr("停下，回去选歌", "Stop and pick a song")}</button>
       </footer>
     );
@@ -399,9 +404,15 @@ function HostBar({ v, d }: P) {
   return (
     <footer class="run-host">
       <p class="run-host-hint">{tr("按住才算，免得手掌碰到", "Hold to use, so a palm can't")}</p>
+      {r.teach && (
+        <div class="run-host-row is-lesson">
+          {!r.warm && <Hold label={tr("再来一遍", "Once more")} onFire={() => d.act({ type: "LESSON", to: "again" })} />}
+          <Hold label={r.warm ? tr("热身够了，开始学", "Warm enough: teach me") : tr("会了，下一个", "Got it, next")} kind="is-main" onFire={() => d.act({ type: "LESSON", to: "next" })} />
+        </div>
+      )}
       <div class="run-host-row">
         <Hold label={tr("暂停", "Pause")} onFire={() => d.act({ type: "PAUSE" })} />
-        {r.lesson && <Hold label={tr("开始跳", "Dance")} kind="is-main" onFire={() => d.act({ type: "START_DANCING" })} />}
+        {r.lesson && <Hold label={r.teach ? tr("直接开跳", "Just dance") : tr("开始跳", "Dance")} kind={r.teach ? "" : "is-main"} onFire={() => d.act({ type: "START_DANCING" })} />}
         {!r.lesson && !r.song && <Hold label={tr("这段再来", "Again")} kind="is-again" onFire={() => d.act({ type: "RESTART_SECTION" })} />}
         <span class="run-finish" ref={set("finish")} hidden><Hold label={tr("看结果", "Results")} kind="is-main" onFire={() => d.act({ type: "FINISH_NOW" })} /></span>
         <Hold label={tr("停下", "Stop")} onFire={() => d.act({ type: "BACK_TO_LOBBY" })} />
@@ -445,7 +456,7 @@ function Run({ v, d }: P) {
           </>
         )}
       </div>
-      {me?.isHost ? <HostBar v={v} d={d} /> : <p class="run-foot">{r.paused ? tr("暂停了，等主人继续", "Paused: the host will carry on") : r.held ? tr("等电视上的视频，它一动就接着跳", "Waiting for the video on the TV") : tr("看电视，跟着老师发光的手跳", "Watch the TV: follow the coach's glowing hand")}</p>}
+      {me?.isHost ? <HostBar v={v} d={d} /> : <p class="run-foot">{r.paused ? tr("暂停了，等主人继续", "Paused: the host will carry on") : r.held ? tr("等电视上的视频，它一动就接着跳", "Waiting for the video on the TV") : r.teach && !r.warm ? tr("看电视，跟着老师的口令", "Watch the TV and follow the teacher's call") : tr("看电视，跟着老师发光的手跳", "Watch the TV: follow the coach's glowing hand")}</p>}
     </main>
   );
 }

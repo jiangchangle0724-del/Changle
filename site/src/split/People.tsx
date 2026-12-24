@@ -121,6 +121,12 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
                 <dd>{sum(person.received)}</dd>
               </div>
             )}
+            {person.carried !== 0 && (
+              <div>
+                <dt>{say(lang, person.carried > 0 ? "personBroughtGets" : "personBroughtOwes")}</dt>
+                <dd>{sum(Math.abs(person.carried))}</dd>
+              </div>
+            )}
             <div className="is-total">
               <dt>{say(lang, personStands(person).word)}</dt>
               <dd>{sum(Math.abs(person.net))}</dd>

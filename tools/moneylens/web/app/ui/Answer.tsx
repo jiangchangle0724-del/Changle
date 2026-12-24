@@ -22,13 +22,12 @@ import { smoothPath, useSize } from "./line";
 import { heldName, MerchantName, merchantText } from "./MerchantName";
 import { BudgetMeter, budgetWords, dayText, Dial, goalShare, goalWords, useSpendBars } from "./meters";
 import { Light, Story } from "./MonthCard";
+import { amounts, parted } from "./sentence";
 
 type Lines = { ids: readonly string[]; parts?: Map<string, number> };
 type Ways = { see: (lines: Lines) => void; to: (place: WayTo, at?: CalendarAt) => void; spent: (pick: LedgerPick) => void };
 type Words = { today: Day; own: ReadonlySet<string>; categoryText: (id: string | null) => string };
 
-/** The amounts in a sentence, set apart from its words. */
-const amounts = (text: string): ComponentChildren => text.split(/(-?(?:US|CA)?[$€£¥][\d,]+(?:\.\d+)?)/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 const together = (...said: (string | false | null | undefined)[]): string => said.filter(Boolean).join(getLang() === "zh" ? "" : " ");
 const percentOf = (part: number, whole: number): string => {
   const pct = whole > 0 ? (part / whole) * 100 : 0;
@@ -52,7 +51,7 @@ function Card({ said, figure, value, word = false, tone, story, light = null, ch
     <Light shares={light === null ? [] : [{ category: light, amount: 1 }]} />
     <p class="month-name">{said}</p>
     {figure !== undefined && (word ? <p class="ask-word">{figure}</p> : <p class="wallet-amount"><Figure text={figure} value={value ?? 0} minor /></p>)}
-    {story && <div class="month-story">{story}</div>}
+    {story && <div class="month-story">{typeof story === "string" ? parted(story) : story}</div>}
     {children && <div class="ask-picture">{children}</div>}
     {go && <button type="button" class="btn btn-block btn-quiet ask-go" onClick={go}><span>{more ?? t("askLines")}</span><Chevron /></button>}
   </section>;

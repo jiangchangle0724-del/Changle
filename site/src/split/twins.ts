@@ -13,7 +13,7 @@
  * printed no more than two hours apart (a bill can be printed when asked for and paid a while after).
  * Saying so is all this does, with putting two together (joinBill); the screens decide what follows.
  */
-import { expensesOf, toMinor, type Expense, type Ledger } from "./core";
+import { boughtOf, toMinor, type Expense, type Ledger } from "./core";
 import type { Draft } from "./draft";
 import { decimalsOf } from "./format";
 import { spentOn } from "./lines";
@@ -70,7 +70,7 @@ const saidOfExpense = (l: Ledger, e: Expense): Said => ({
 /** The expense in the ledger this receipt looks like (the latest, when there are more), leaving out `but` (the one being changed). */
 export function twinIn(l: Ledger, s: Said, but?: string): Expense | null {
   return (
-    expensesOf(l)
+    boughtOf(l)
       .filter((e) => e.id !== but && !e.refund && sameBill(saidOfExpense(l, e), s))
       .at(-1) ?? null
   );

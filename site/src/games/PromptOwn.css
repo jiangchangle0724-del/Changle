@@ -37,6 +37,10 @@
   resize: none;
   caret-color: var(--stop);
 }
+/* (a long one is on more lines) */
+.po-pen[data-size="5"] {
+  height: calc(4 * 1.22em + 4px);
+}
 .po-pen::placeholder {
   color: color-mix(in oklab, var(--ink) 38%, var(--c));
   opacity: 1;
@@ -45,6 +49,9 @@
   color: var(--mark);
   font-size: var(--text-xs);
   font-weight: 700;
+}
+.po-room.is-over {
+  color: color-mix(in oklab, var(--stop) 78%, var(--night));
 }
 .pd-card:has(.po-pen:focus) {
   outline: 3px solid var(--color-text);

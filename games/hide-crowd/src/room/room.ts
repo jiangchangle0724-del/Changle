@@ -280,7 +280,7 @@ export interface RoomState {
   crew?: Level[];
   /** practice: the level it's playing (levels.ts, 1 the first), and how its goals ended up */
   level?: number;
-  levelEnd?: { goals: GoalNow[]; passed: boolean; stars: [boolean, boolean, boolean] } | null;
+  levelEnd?: { goals: GoalNow[]; passed: boolean; stars: [boolean, boolean, boolean]; /** how long it took, from 开始 (ms) */ ms: number } | null;
   /** the match under way (settings.match, 2 or 3 players), or null */
   match?: MatchProgress | null;
   /** the knockout under way or just won (settings.match, 4 or more players), or null */
@@ -743,8 +743,8 @@ export class Room {
     });
   }
 
-  /** Practice (client practice.ts): play this level (levels.ts, 1 the first), its card first or straight on; null: whatever's picked, as in any room. */
-  playLevel(id: number | null, now: number, card = true): void {
+  /** Practice (client practice.ts): play this level (levels.ts, 1 the first), its card first or straight on, with this crowd (`seed`, or whichever comes); null: whatever's picked, as in any room. */
+  playLevel(id: number | null, now: number, card = true, seed?: number): void {
     const spec = id === null ? null : levelAt(id);
     if (this.playing) return;
     if (!spec || id === null) {
@@ -757,7 +757,7 @@ export class Room {
     this.st.crew = [...spec.rivals];
     for (const member of this.st.members) if (person(member)) this.st.arenaVotes[member.id] = spec.arena;
     this.st.knockout = null;
-    this.startRound(now, card);
+    this.startRound(now, card, seed);
   }
 
   /** The level being played, and who's playing it. */
@@ -797,7 +797,7 @@ export class Room {
     return [first, ...rest];
   }
 
-  private startRound(now: number, card = true): void {
+  private startRound(now: number, card = true, seed?: number): void {
     const play = this.st.settings.play ?? "classic";
     // a knockout or a gauntlet under way: its next stage is for whoever's still in and still here (one who left is out)
     let knockout = (play === "gauntlet" || (play === "classic" && this.st.settings.match)) && this.st.knockout && !this.st.knockout.done ? this.st.knockout : null;
@@ -840,7 +840,7 @@ export class Room {
       players = online.filter((player) => alive.has(player.id));
     }
     if (players.length < MIN_PLAYERS) return;
-    this.st.seed = (this.st.seed * 48271 + now) % 0x7fffffff;
+    this.st.seed = seed ?? (this.st.seed * 48271 + now) % 0x7fffffff;
     this.st.inputs = {};
     this.st.inputUpdatedAt = {};
     const voted = this.votedPlace(players);
@@ -1014,7 +1014,7 @@ export class Room {
       if (level && level.spec.play === "gauntlet" && knockout?.done) {
         const place = this.finalTable(knockout).findIndex((item) => item.owner === level.me) + 1;
         const goals = judgeGauntlet(level.spec, knockout.alive.length, place || knockout.sizes[0], knockout.champion === level.me);
-        this.st.levelEnd = { goals, ...starsOf(goals) };
+        this.st.levelEnd = { goals, ...starsOf(goals), ms: Math.max(0, now - next.startedAt) };
       }
       if (this.st.settings.penalties) this.st.result.penalty = this.penaltyFor(next);
       this.dirty = true;
@@ -1034,7 +1034,7 @@ export class Room {
     }
     if (next.phase === "over") {
       const last = judge(spec, next, me, now);
-      this.st.levelEnd = { goals: last, ...starsOf(last) };
+      this.st.levelEnd = { goals: last, ...starsOf(last), ms: Math.max(0, now - next.startedAt) };
       // (got through, if not first of everyone: the last shot is theirs all the same)
       if (this.st.levelEnd.passed && next.winnerId !== me) next = { ...next, winnerId: me };
     }
@@ -1423,7 +1423,7 @@ export class Room {
       ...(hearts !== null ? { hearts } : {}),
       ...(fists !== undefined ? { fists } : {}),
       ...(spec.look !== undefined ? { look: spec.look } : {}),
-      ...(levelEnd ? { end: { passed: levelEnd.passed, stars: levelEnd.stars } } : {})
+      ...(levelEnd ? { end: { passed: levelEnd.passed, stars: levelEnd.stars, ms: levelEnd.ms } } : {})
     };
   }
 

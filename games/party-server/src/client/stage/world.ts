@@ -475,6 +475,12 @@ void main() {
     this.skyMat.uniforms.uK!.value = Math.abs(t - 0.5) * 2 * (w === "sparks" ? 0.55 : w === "snow" ? 0.8 : 0.9);
   }
 
+  /** Something that lies on the floor: the mirror doesn't show it. */
+  lay(o: Mesh) {
+    this.scene.add(o);
+    this.mirrorOff.push(o);
+  }
+
   /** The turntable goes round once, fast (a song coming on, a costume changed). */
   whirl() {
     if (!this.reduced) this.spinV = Math.max(this.spinV, 7.2);

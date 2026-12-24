@@ -100,7 +100,7 @@
   text-wrap: balance;
 }
 /* (two of them side by side on a narrow phone: 喝一口看题 stays on one line) */
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .game-screen:has(.aw) > .game-foot .btn,
   .aw-foot .btn {
     padding-inline: var(--space-3);
@@ -236,6 +236,61 @@
 }
 .aw[data-scene="win"] {
   --aw-dark: 0.3;
+}
+
+/* an 18+ night. 辣: red lamps from the wings. 特辣: neon, the sign's gold gone pink, and the room beats like a heart */
+.aw[data-heat="2"] {
+  --aw-hot: #ff3d2e;
+  --aw-hot-2: #ff8a1f;
+  --aw-lamp: #ffd0b0;
+}
+.aw[data-heat="3"] {
+  --aw-hot: #ff1464;
+  --aw-hot-2: #b01cff;
+  --aw-lamp: #ffc2dc;
+}
+.aw-heat {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 46% at 0% 46%, color-mix(in oklab, var(--aw-hot) 62%, transparent), transparent 72%),
+    radial-gradient(70% 46% at 100% 46%, color-mix(in oklab, var(--aw-hot-2) 58%, transparent), transparent 72%),
+    radial-gradient(90% 34% at 50% 100%, color-mix(in oklab, var(--aw-hot) 60%, transparent), transparent 76%);
+  mix-blend-mode: screen;
+  opacity: 0.62;
+}
+.aw[data-heat="3"] .aw-heat {
+  animation: aw-heart 1.2s var(--ease-out) infinite;
+}
+@keyframes aw-heart {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  9% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.62;
+  }
+  30% {
+    opacity: 0.9;
+  }
+}
+/* (everything that is lit up, but for the trophies: gold is gold) */
+.aw[data-heat="2"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-32deg) saturate(1.45);
+}
+.aw[data-heat="3"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-68deg) saturate(1.35);
+}
+.aw[data-heat="2"] .aw-ribbon {
+  --aw-gold: #ff9a62;
+  --aw-gold-lo: #c2331c;
+}
+.aw[data-heat="3"] .aw-ribbon {
+  --aw-gold: #ff7fb4;
+  --aw-gold-lo: #b3176a;
 }
 
 /* the house curtain: two halves of one picture, drawn apart */
@@ -454,6 +509,18 @@
   }
   /* (three in a row on the host's phone: the words are worth more than their pictures) */
   .game-actions > .aw-step-back ~ .btn > svg {
+    display: none;
+  }
+}
+/* (a phone held sideways: the stamp's buttons share the right third of it) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .aw-after {
+    gap: var(--space-2);
+  }
+  .aw-after > .aw-wrap {
+    padding-inline: var(--space-3);
+  }
+  .aw-after > .aw-wrap > svg {
     display: none;
   }
 }
@@ -1606,6 +1673,154 @@ button.aw-star:disabled {
   aspect-ratio: 1;
 }
 
+/* ------------------------------------------------------------------ 来真的: prove it, or drink (Prove.tsx) */
+/* asked: under the ribbon, what it would take */
+.aw-said > .aw-prove-offer {
+  max-width: min(100%, 34em);
+  margin: 2px auto 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 70%, transparent);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 74%, transparent);
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+  text-wrap: balance;
+}
+.aw-prove-offer > b {
+  color: var(--aw-lamp);
+}
+/* (the smallest phones: the longest of them in English is four lines) */
+@media (max-width: 340px) {
+  .aw-said > .aw-prove-offer {
+    margin-top: 0;
+    padding: 6px var(--space-3);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+  }
+}
+/* at it: whoever it is, small, and the dare as large as there is room for */
+.aw-prove {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-bottom: var(--space-3);
+  text-align: center;
+}
+.aw-prove-who {
+  display: flex;
+  justify-content: center;
+}
+.aw-prove-who > .aw-doll {
+  --d: calc(min(calc(var(--vh) * 21), 172px) * var(--fit, 1));
+  margin: calc(var(--space-2) + var(--d) * 1.9 * var(--hat, 0)) calc(var(--d) * -0.1) 0;
+  animation: aw-dared 2.2s ease-in-out infinite;
+}
+@keyframes aw-dared {
+  50% {
+    transform: translateY(-3%) rotate(2deg);
+  }
+}
+.aw-prove-name {
+  margin: 0;
+  color: var(--color-text);
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+}
+.aw-prove-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: min(100%, 460px);
+  margin-top: var(--space-6);
+  padding: var(--space-8) var(--space-4) var(--space-4);
+  border: 2px solid var(--aw-hot, var(--aw-gold));
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 86%, var(--aw-hot, var(--aw-gold)));
+  box-shadow:
+    0 0 26px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 62%, transparent),
+    inset 0 0 22px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 26%, transparent);
+}
+.aw-prove-tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -54%;
+  padding: 5px var(--space-4) 6px;
+  border-radius: var(--r-pill);
+  background: var(--aw-hot, var(--aw-gold));
+  box-shadow: 0 0 18px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 70%, transparent);
+  color: var(--aw-ink);
+  font: 800 var(--text-md) / 1.2 var(--font-display);
+  white-space: nowrap;
+}
+.aw-prove-do {
+  margin: 0;
+  color: var(--color-text);
+  font: 800 clamp(1.125rem, min(calc(var(--vw) * 5.9), calc(var(--vh) * 3.5)), 1.625rem) / 1.36 var(--font-text);
+  text-wrap: balance;
+}
+.aw-prove-no {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.45 var(--font-text);
+  text-wrap: balance;
+}
+/* the clock: a bar that runs out */
+.aw-prove-clock {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 280px);
+  min-height: 48px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 34%, var(--color-bg));
+  color: var(--color-text);
+  font: 800 var(--text-md) / 1.2 var(--font-text);
+}
+.aw-prove-clock > i {
+  position: absolute;
+  inset: 0;
+  background: var(--aw-hot, var(--aw-gold));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.aw-prove-clock[data-on] > i {
+  animation: aw-run-out var(--secs) linear both;
+}
+@keyframes aw-run-out {
+  from {
+    transform: none;
+  }
+}
+.aw-prove-clock > span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.aw-prove-clock[data-on] > span {
+  font-size: var(--text-xl);
+  text-shadow: 0 1px 8px var(--color-bg);
+}
+/* (a short phone: the name first, then whoever it is and the house; what they are to do stays) */
+.aw-prove[data-tight] .aw-prove-name,
+.aw-prove[data-tight="more"] .aw-prove-who,
+.aw-prove[data-tight="more"] ~ .aw-house {
+  display: none;
+}
+.aw-prove[data-tight="more"] {
+  justify-content: center;
+}
+.aw-prove[data-tight] .aw-prove-card {
+  gap: var(--space-2);
+  padding-top: var(--space-6);
+}
+
 /* 偷偷问: whose name was said */
 .aw-named {
   position: relative;
@@ -1798,6 +2013,8 @@ button.aw-star:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .aw[data-heat="3"] .aw-heat,
+  .aw-prove-who > .aw-doll,
   .aw-sign-lit,
   .aw-ring > img,
   .aw-doll > img,
@@ -2149,6 +2366,29 @@ button.aw-last:active .aw-last-doll {
   }
   :where(.aw:not(.is-tv)) .aw-named {
     align-self: center;
+  }
+  /* 来真的, sideways: whoever it is on the left, what they are to do on the right, over the house */
+  .aw:where(:not(.is-tv)) > .aw-prove {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 34% minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    column-gap: var(--space-4);
+  }
+  :where(.aw:not(.is-tv)) .aw-prove-card {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: var(--space-4);
+    padding-top: var(--space-6);
+    gap: var(--space-2);
+  }
+  .aw:where(:not(.is-tv)):has(> .aw-prove) > .aw-house {
+    display: none;
+  }
+  .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) .aw-said:has(.aw-prove-offer) {
+    display: flex;
   }
   :where(.aw:not(.is-tv)) .aw-named > .aw-doll {
     --d: calc(var(--vh) * 24 * var(--fit, 1));
