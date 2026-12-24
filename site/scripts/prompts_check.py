@@ -251,8 +251,9 @@ def table(browser):
             elif a == "own" and g.locator('.pdn-pen[aria-label="自己出题"]').count():
                 tap(g.locator(".pdn-pen"))
                 g.wait_for_timeout(500)
+                g.locator("dialog[open] .po-pen").tap(timeout=1500)
                 g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                tap(g.locator("dialog[open] button[type=submit]"))
+                tap(g.locator("dialog[open] .po .ui-button-primary"))
                 g.wait_for_timeout(400)
                 g.keyboard.press("Escape")
             elif a == "reload":
@@ -426,8 +427,9 @@ def who(browser):
                 pg.locator(".wd-write").tap(timeout=1200)
                 pg.wait_for_timeout(500)
                 if rnd.random() < 0.7:
+                    pg.locator(".po-pen").tap(timeout=1200)
                     pg.locator(".po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事", "told my mom I was at the library for three whole years and never set foot in it"]))
-                    pg.locator(".po button").last.tap(timeout=1200)
+                    pg.locator(".po .ui-button-primary").tap(timeout=1200)
                 pg.wait_for_timeout(500)
                 shut()
             elif a == "count" and s["phase"] == "guess":
@@ -564,8 +566,9 @@ def hunt(browser):
                 elif a == "own" and not undo:
                     tap(g.locator(".wd-write"))
                     g.wait_for_timeout(500)
+                    g.locator("dialog[open] .po-pen").tap(timeout=1500)
                     g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                    tap(g.locator("dialog[open] .po button").last)
+                    tap(g.locator("dialog[open] .po .ui-button-primary"))
                     g.wait_for_timeout(400)
                     g.keyboard.press("Escape")
             elif a == "settings":
