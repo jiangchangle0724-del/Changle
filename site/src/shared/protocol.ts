@@ -18,6 +18,7 @@ import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
+import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -51,13 +52,14 @@ export type GameId =
   | "passphrase"
   | "spill"
   | "crack"
+  | "topoff"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -83,6 +85,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   passphrase: 2,
   spill: 2,
   crack: 2,
+  topoff: 2,
   dance: 1,
   hangon: 1,
 };
@@ -298,6 +301,33 @@ export type CrackView = {
   points: Record<string, number>;
   wins: Record<string, number>;
   champions: string[];
+  nextAt: number;
+};
+
+/** 顶住了: a glass on a forehead, two teams and two tubs (engine/games/topoff.ts). */
+export type TopoffView = {
+  id: "topoff";
+  phase: "ready" | "place" | "run" | "result" | "end";
+  glass: Glass;
+  pose: TopoffPose;
+  /** seconds a trip may take */
+  limit: number;
+  both: boolean;
+  teams: Record<TopoffSide, string[]>;
+  heat: number;
+  heats: number;
+  /** trips each team makes */
+  trips: number;
+  /** who carries now. `left`: 1 as it was served, 0 empty */
+  up: { side: TopoffSide; pid: string; st: "place" | "set" | "run" | "done"; left: number }[];
+  next: { side: TopoffSide; pid: string }[];
+  /** 起！, by the table's clock (0: somebody isn't lying still yet) */
+  goAt: number;
+  away: Record<string, number>;
+  log: (TopoffTrip & { heat: number })[];
+  tubs: Record<TopoffSide, number>;
+  winner: TopoffSide | null;
+  awards: TopoffAwards | null;
   nextAt: number;
 };
 
@@ -1547,6 +1577,7 @@ export type GameView =
   | PassphraseView
   | SpillView
   | CrackView
+  | TopoffView
   | DrawView
   | KingView
   | PromptsView

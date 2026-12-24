@@ -15,7 +15,7 @@ import type { RateTable } from "../core/rates";
 import type { Json, Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, storedTxns } from "./ledger";
-import { onceFor } from "./once";
+import { onceFor, turnAll } from "./once";
 import type { Changed } from "./transactions";
 
 /** What the person chose: the currency sums are told in, and whether each is to be kept apart after all. */
@@ -60,7 +60,7 @@ export function yearsWanted(store: Store, today: Day): number[] {
 let table: RateTable | null = null, version = 0;
 /** The rates to go by from now on (web/app/ui/rates.ts); null for none. */
 export function goBy(next: RateTable | null): void {
-  if (next !== table) (table = next), version++;
+  if (next !== table) (table = next), version++, turnAll();
 }
 /** The last day there is a rate of. */
 export const ratesTo = (): Day | null => table?.to ?? null;

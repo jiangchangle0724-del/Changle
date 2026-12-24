@@ -12,7 +12,8 @@ for (const en of [false, true]) for (const width of [320, 390]) {
   const me = { name: "Snow", email: "snow@example.test", owner: false };
   const now = Date.now();
   const shop = { ...sampleBook(now).shop, slug: "snow-pear", name: "Snow Pear", kind: "kitchen", role: "full",
-    since: now, listed: true, firstAt: null, offers: [], rights: ["page", "goods"] };
+    since: now, listed: true, firstAt: null, offers: [], rights: ["page", "goods"],
+    pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 0, pay: 0, hand: 0 }, best: [], low: [], next: [] } };
   const application = { shop, email: me.email, note: "Cloud market", state: "waiting", reply: "", sentAt: now - 7200000, revision: "pear-one" };
 
   test.describe(`T63 ${options.locale} ${width}`, () => {

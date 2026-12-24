@@ -96,7 +96,9 @@ test("the import's code touches no storage of the browser, no network of its own
   // (since the fix of finding 3, the readers' worker and its loader too)
   for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts",
     // (and what reads pictures, 24 December 2026: only its worker fetches, and only the three files the build wrote down)
-    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts",
+    // (and what opens a zip, with its password)
+    "web/app/ui/Unzip.tsx", "src/core/zip.ts", "src/core/zippass.ts", "src/core/xlsx.ts", "src/core/walletfile.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   const ocr = code("web/app/ocr.ts");
   assert.deepEqual([ocr.match(/\bfetch\s*\([^)]*\)/g), ocr.match(/\[files\.[^\]]*\]/g)], [["fetch(url)"], ["[files.wasm, files.find, files.read]"]]);
   assert.doesNotMatch(ocr.replace("fetch(url)", ""), forbidden);
@@ -407,6 +409,8 @@ test("finding 5 (reads the source): a file is not read into memory before its si
   const whole = code("web/app/ui/reading.ts");
   assert.ok(whole.includes("arrayBuffer()"));
   assert.ok(/file\.size/.test(whole) && whole.indexOf("file.size") < whole.indexOf("arrayBuffer()"), "`readWhole` reads every byte of a chosen file before the reader's limit is asked");
+  const zip = code("web/app/ui/Unzip.tsx");
+  assert.ok(zip.indexOf("file.size <= MAX_FILE_BYTES") > 0 && zip.indexOf("file.size") < zip.indexOf("arrayBuffer()"), "a zip is not either");
 });
 
 test("finding 6: the preview writes an amount as the reader counted it, in every currency a file may name", async () => {

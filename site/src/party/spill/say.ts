@@ -42,13 +42,13 @@ const IPHONE = /iPhone|iPad|iPod/.test(ua);
 export const WECHAT = /MicroMessenger/i.test(ua);
 
 /** Why this phone can't be a bowl, and what to do about it, a step at a time (null when it can). */
-export function sensorTrouble(status: SensorStatus, zh: boolean): { title: string; steps: string[]; /** where to press, drawn (Parts.tsx) */ shows: "menu" | "allow" | "site" | null } | null {
+export function sensorTrouble(status: SensorStatus, zh: boolean, /** the button that asks */ press = zh ? "端起来" : "Pick it up"): { title: string; steps: string[]; /** where to press, drawn (Parts.tsx) */ shows: "menu" | "allow" | "site" | null } | null {
   if (status !== "denied" && status !== "none") return null;
   if (WECHAT)
     return {
       shows: "menu",
       title: zh ? "微信里感应不到手机在动" : "WeChat won't let the phone feel itself move",
-      steps: zh ? ["点右上角的 ···", IPHONE ? "选「在 Safari 中打开」" : "选「在浏览器打开」", "到了那边再点「端起来」"] : ["Tap ··· at the top right", IPHONE ? "Choose Open in Safari" : "Choose Open in Browser", "Tap Pick it up there"],
+      steps: zh ? ["点右上角的 ···", IPHONE ? "选「在 Safari 中打开」" : "选「在浏览器打开」", `到了那边再点「${press}」`] : ["Tap ··· at the top right", IPHONE ? "Choose Open in Safari" : "Choose Open in Browser", `Tap ${press} there`],
     };
   if (status === "denied")
     return {
@@ -56,11 +56,11 @@ export function sensorTrouble(status: SensorStatus, zh: boolean): { title: strin
       title: zh ? "没拿到动作感应的权限" : "Motion access is off",
       steps: IPHONE
         ? zh
-          ? ["把 Safari 整个关掉，再打开这个页面", "点「端起来」", "弹出来的框里选「允许」"]
-          : ["Close Safari completely and open this page again", "Tap Pick it up", "Choose Allow when it asks"]
+          ? ["把 Safari 整个关掉，再打开这个页面", `点「${press}」`, "弹出来的框里选「允许」"]
+          : ["Close Safari completely and open this page again", `Tap ${press}`, "Choose Allow when it asks"]
         : zh
-          ? ["点地址栏左边的图标，打开网站设置", "把「动作传感器」改成允许", "刷新页面，再点「端起来」"]
-          : ["Tap the icon left of the address, then site settings", "Set Motion sensors to Allow", "Reload, then tap Pick it up"],
+          ? ["点地址栏左边的图标，打开网站设置", "把「动作传感器」改成允许", `刷新页面，再点「${press}」`]
+          : ["Tap the icon left of the address, then site settings", "Set Motion sensors to Allow", `Reload, then tap ${press}`],
     };
   return {
     shows: null,

@@ -11,7 +11,7 @@ import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
-import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews } from "../api";
+import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews, seatsHere } from "../api";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
@@ -24,7 +24,7 @@ import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type
 import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
 import { MineTicket, stageOf, standing, toCome } from "./Ticket";
-import { MyBookings, MyNumbers } from "./BookCard";
+import { MyBookings, MyNumbers, MySeats } from "./BookCard";
 import { MyCustoms } from "./CustomCard";
 import { Visits } from "./Visits";
 import { InstallCard } from "./install";
@@ -169,7 +169,7 @@ function MePage() {
   }, []);
   const going = toCome(cards ?? []);
   // (nothing ordered, but a time booked or something made: no "nothing here yet")
-  const elsewhere = !mine.length && myBookings().length + myCustoms().length > 0;
+  const elsewhere = !mine.length && myBookings().length + seatsHere().length + myCustoms().length > 0;
   // (to review first, then the latest)
   const past = (cards ?? []).filter((card) => stageOf(card) !== "going").sort((a, b) => Number(b.mayReview) - Number(a.mayReview) || b.createdAt - a.createdAt);
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
@@ -253,6 +253,7 @@ function MePage() {
       {savedFirst && saved}
       <MyNumbers />
       <MyBookings />
+      <MySeats />
       <MyCustoms />
       <Visits />
 

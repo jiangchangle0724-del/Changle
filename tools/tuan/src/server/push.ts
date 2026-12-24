@@ -337,7 +337,8 @@ async function deliver(env: Env, made: readonly (Send & { id?: number })[], now:
       }
     }),
   );
-  if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+  // (a phone that's gone hears nothing any more, and stands in nobody's way: 到货告诉我, 有位告诉我)
+  if (gone.length) await env.DB.batch(["push_subs", "waits", "seat_waits"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone)));
   return retry;
 }
 
@@ -550,7 +551,7 @@ export async function tellGifts(env: Env, now: number): Promise<void> {
 // ---------- 收藏提醒: the goods phones kept ----------
 
 /** Phones told of their kept goods in one run of the timer (the run shares its requests with the mail). */
-const KEEPERS_PER_RUN = 10;
+export const KEEPERS_PER_RUN = 10;
 /** Phones' kept goods looked at in one run, the longest unlooked first (so the timer goes round them all). */
 const KEPT_LOOKED_MAX = 80;
 
@@ -560,7 +561,8 @@ const KEPT_LOOKED_MAX = 80;
  * that can be had again after it couldn't; then that's what it was told. A good that can't be had
  * just now is noted, silently; one that's gone (not public any more) lets its phones go.
  */
-export async function tellKeepers(env: Env, now: number): Promise<void> {
+export async function tellKeepers(env: Env, now: number, most = KEEPERS_PER_RUN): Promise<void> {
+  if (most <= 0) return;
   const db = env.DB;
   const { results } = await db
     .prepare("SELECT rowid AS at, ref, endpoint, p256dh, auth, lang, price, had FROM push_subs WHERE kind = 'good' ORDER BY looked_at, created_at LIMIT ?")
@@ -583,7 +585,7 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
     const was = row.price ?? good.price;
     const news = !good.left ? null : !row.had ? "back" : good.price < was ? "cheaper" : null;
     // (one word a phone a run: a second good's news for it waits for the next run)
-    if (news && sends.length < KEEPERS_PER_RUN && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
+    if (news && sends.length < most && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
       const lang: PushLang = row.lang === "en" ? "en" : "zh";
       sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: keptMessage(news, lang, good, was, now) });
       marks.push(db.prepare("UPDATE push_subs SET price = ?, had = 1 WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(Math.min(was, good.price), row.ref, row.endpoint));

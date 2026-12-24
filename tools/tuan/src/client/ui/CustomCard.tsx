@@ -6,11 +6,11 @@ import type { CustomCard as Card } from "../../api";
 import { BASE } from "../../base";
 import type { CustomPlan, CustomStatus } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
-import { vancouverDay } from "../../engine/time";
 import { keepCustoms, lookCustoms, myCustoms, photoUrl } from "../api";
 import { customGoing } from "../going";
-import { slotDayWords, t, type Key } from "../i18n";
+import { t, type Key } from "../i18n";
 import { brandStyle, IconNext, money, svg } from "./common";
+import { StubDay } from "./Ticket";
 
 /** A wand over something made: what's made to order. */
 export const IconMade = ({ size = 18 }: { size?: number }) => svg(size, <path d="M4 20l9.500-9.500M15 4.500v3M15 13v3M9.500 9h3M18 9h3M19 4.500l-1.500 1.500M11 4.500l1.500 1.500M19 13.500L17.500 12" />, 2);
@@ -84,14 +84,10 @@ export function CustomCard({ slug, plan, small }: { slug: string; plan: CustomPl
 export const STATUS_WORDS: Record<CustomStatus, Key> = { new: "cuNew", quoted: "cuQuoted", agreed: "cuAgreed", making: "cuMaking", ready: "cuReady", done: "cuDone", declined: "cuDeclined", cancelled: "cuCancelled" };
 /** One still going, as the smaller tickets of orders are: the day it's for on its stub, the way to its own page. */
 function MadeTicket({ card, now }: { card: Card; now: number }) {
-  const { top, date } = slotDayWords(card.day, vancouverDay(now));
   const yours = card.status === "quoted";
   return (
     <a class="ticket mine-ticket" style={brandStyle(card.shop.color)} href={`${BASE}/c/${card.code}`}>
-      <span class="ticket-day">
-        <strong>{top}</strong>
-        <span>{date}</span>
-      </span>
+      <StubDay day={card.day} now={now} />
       <span class="mine-ticket-words">
         <span class="mine-ticket-top">
           <strong class="mine-ticket-shop">{card.shop.name}</strong>
