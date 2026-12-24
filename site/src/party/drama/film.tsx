@@ -1,4 +1,4 @@
-import { Film, Minus, Pause, Play, Plus, RotateCcw, Tv, Volume2, VolumeX, X } from "lucide-react";
+import { Film, Minus, Pause, Play, Plus, RotateCcw, Scissors, Tv, Volume2, VolumeX, X } from "lucide-react";
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { pkSeeUrl } from "../../data/dramaKit";
 import { haptic } from "../../lib/sfx";
@@ -18,13 +18,16 @@ const Player = lazy(() => import("./FilmPlayer"));
 /**
  * What this phone can do about the famous scene on now (none: nothing, as on the big screen). `open`: show the
  * original, on the television (`tv`; `on`: it's up there now) or right here; not in the middle of the act. `steps`:
- * whether they're read out, for whoever may change it: the host and the actors.
+ * whether they're read out, for whoever may change it: the host and the actors. (`whole`: 不 NG 挑战, all of it again, to
+ * choose afresh where the scene ends.)
  */
-export type Famous = { tv: boolean; on: boolean; open: (() => void) | null; steps: { on: boolean; set: (on: boolean) => void; again: () => void } | null };
+export type Famous = { tv: boolean; on: boolean; open: ((whole?: boolean) => void) | null; steps: { on: boolean; set: (on: boolean) => void; again: () => void } | null };
 export const FamousHere = createContext<Famous | null>(null);
 
 type Classic = NonNullable<DramaView["classic"]>;
-const minutes = (secs: number | undefined, zh: boolean) => (!secs ? "" : secs < 75 ? (zh ? "1 分钟" : "1 min") : zh ? `${Math.round(secs / 60)} 分钟` : `${Math.round(secs / 60)} min`);
+/** 1:05 */
+export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+export const minutes = (secs: number | undefined, zh: boolean) => (!secs ? "" : secs < 75 ? (zh ? "1 分钟" : "1 min") : zh ? `${Math.round(secs / 60)} 分钟` : `${Math.round(secs / 60)} min`);
 
 /**
  * Before the act: 看原片 (how long it is, and where it'll play), and whether the steps are read out. `again`: after
@@ -42,7 +45,7 @@ export function FamousRow({ c, again }: { c: Pick<Classic, "clips">; again?: boo
   return (
     <div className="dm-film-row">
       {here.open && !!c.clips?.length && (
-        <button type="button" className="dm-film-open" disabled={here.on} onClick={here.open}>
+        <button type="button" className="dm-film-open" disabled={here.on} onClick={() => here.open?.()}>
           <i aria-hidden="true">{here.tv ? <Tv size={18} strokeWidth={2.4} /> : <Play size={16} fill="currentColor" />}</i>
           <span>{what}</span>
           {long && <small>{long}</small>}
@@ -67,6 +70,8 @@ export function useFamous(v: DramaView, tv: boolean, send: (rest: Record<string,
   const [mine, setMine] = useState(false);
   const c = v.classic;
   const between = v.phase === "brief" || v.phase === "reveal";
+  // 不 NG 挑战: how far into it the scene goes, once the table has said
+  const cut = v.ng?.act?.to ?? null;
   const key = `${v.round}|${v.phase}|${c?.id ?? ""}`;
   // the act has begun, or the next one is dealt
   useEffect(() => setMine(false), [key, tv]);
@@ -75,24 +80,59 @@ export function useFamous(v: DramaView, tv: boolean, send: (rest: Record<string,
         tv,
         on: tv && !!v.film,
         open: between
-          ? () => {
+          ? (whole) => {
               haptic(10);
+              if (whole) send({ do: "whole" });
               if (tv) return send({ do: "open" });
-              send({ do: "mine", secs: Math.min(900, c.clips?.[0]?.[1] ?? 300) });
+              send({ do: "mine", secs: Math.min(900, (whole ? null : cut) ?? c.clips?.[0]?.[1] ?? 300) });
               setMine(true);
             }
           : null,
         steps: may && { on: v.steps !== false, set: may.steps, again: may.say },
       }
     : null;
-  const sheet = c && !tv ? <FilmSheet c={c} open={mine && between} onClose={() => setMine(false)} /> : null;
+  const sheet =
+    c && !tv ? (
+      <FilmSheet
+        c={c}
+        open={mine && between}
+        to={cut}
+        onHere={
+          v.ng?.act && v.phase === "brief"
+            ? (secs) => {
+                send({ do: "here", secs });
+                setMine(false);
+              }
+            : undefined
+        }
+        onClose={() => setMine(false)}
+      />
+    ) : null;
   return { here, watching: mine && between && !tv, sheet };
 }
 
-/** On the phone itself: YouTube's own player, buttons and all, and a way out if it won't play. */
-function FilmSheet({ c, open, onClose }: { c: Classic; open: boolean; onClose: () => void }) {
+/** 就演到这里 (不 NG 挑战): how much of it they'll do over again is whatever they have seen when somebody presses this. */
+function HereButton({ onHere }: { onHere: () => void }) {
+  const zh = useStore().lang === "zh";
+  return (
+    <button type="button" className="dm-film-here" onClick={() => (haptic([12, 30, 12]), onHere())}>
+      <Scissors size={22} strokeWidth={2.4} aria-hidden="true" />
+      <span>
+        <strong>{zh ? "就演到这里" : "Stop: we'll do this much"}</strong>
+        <small>{zh ? "看到哪儿，就演到哪儿" : "You act what you've seen so far"}</small>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * On the phone itself: YouTube's own player, buttons and all, and a way out if it won't play. 不 NG 挑战: `to`, where the
+ * scene ends; `onHere`, to say so.
+ */
+function FilmSheet({ c, open, to = null, onHere, onClose }: { c: Classic; open: boolean; to?: number | null; onHere?: (secs: number) => void; onClose: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
+  const clock = useRef<(() => number) | null>(null);
   const [n, setN] = useState(0);
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -113,6 +153,8 @@ function FilmSheet({ c, open, onClose }: { c: Classic; open: boolean; onClose: (
                 id={clip[0]}
                 secs={clip[1]}
                 at={() => 0}
+                to={to}
+                clock={clock}
                 say={(x) => {
                   if (x === "over") onClose();
                   else if (x === "bad") {
@@ -126,8 +168,9 @@ function FilmSheet({ c, open, onClose }: { c: Classic; open: boolean; onClose: (
             open && <p className="dm-film-no">{zh ? "这段现在放不了，去原网站找找看。" : "It won't play here. Look for it on the site itself."}</p>
           )}
         </div>
+        {onHere && !bad && <HereButton onHere={() => onHere(Math.round(clock.current?.() ?? 0))} />}
         <p className="dm-film-note">
-          {zh ? "看完点右上角关掉，接着演。放不出来？" : "Close it when you've seen enough. Won't play?"}
+          {onHere ? (zh ? "放不出来？" : "Won't play?") : zh ? "看完点右上角关掉，接着演。放不出来？" : "Close it when you've seen enough. Won't play?"}
           <a href={pkSeeUrl(c.set, c.see)} target="_blank" rel="noopener noreferrer">
             {zh ? "去网站上搜" : "Search for it"}
           </a>
@@ -166,8 +209,7 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
     asked.current = window.setTimeout(() => send({ do: "vol", vol: to }), 90);
   };
   const at = f.from + (f.paused ? 0 : Math.max(0, (now() - f.at) / 1000));
-  const all = clip?.[1];
-  const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const all = f.to ?? clip?.[1];
   return (
     <section className="dm-film-remote" aria-label={zh ? "电视上的原片" : "The original on the TV"}>
       <header>
@@ -176,13 +218,14 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
         </i>
         <p>
           <strong>{f.say === "bad" ? (zh ? "这段现在放不了" : "It won't play") : f.paused ? (zh ? "电视上的原片停着" : "Paused on the TV") : zh ? "电视上正在放原片" : "The original is on the TV"}</strong>
-          <span className="tabular">{f.say === "tap" ? (zh ? "没声音？拿遥控器或鼠标点一下电视画面" : "No sound? Click once on the TV") : all ? `${mm(Math.min(at, all))} / ${mm(all)}` : zh ? c.show.zh : c.show.en}</span>
+          <span className="tabular">{f.say === "tap" ? (zh ? "没声音？拿遥控器或鼠标点一下电视画面" : "No sound? Click once on the TV") : all ? `${mmss(Math.min(at, all))} / ${mmss(all)}` : zh ? c.show.zh : c.show.en}</span>
         </p>
         <button type="button" className="dm-film-x" onClick={() => send({ do: "close" })} aria-label={zh ? "关掉原片" : "Close the original"}>
           <X size={20} strokeWidth={2.6} aria-hidden="true" />
           {zh ? "关掉" : "Close"}
         </button>
       </header>
+      {f.say !== "bad" && v.ng?.act && v.phase === "brief" && <HereButton onHere={() => send({ do: "here" })} />}
       {f.say !== "bad" && (
         <div className="dm-film-keys">
           <button type="button" className="dm-film-play" onClick={() => (haptic(12), send({ do: f.paused ? "play" : "pause" }))}>
@@ -234,7 +277,7 @@ export function TvFilm({ v, zh, now, say }: { v: DramaView; zh: boolean; now: ()
       <div className="tvd-film-screen">
         {clip && f.say !== "bad" && (
           <Suspense fallback={null}>
-            <Player key={clip[0]} id={clip[0]} secs={clip[1]} at={at} paused={f.paused} vol={f.vol} bare say={(is) => live.current.say({ n: f.n, is })} />
+            <Player key={clip[0]} id={clip[0]} secs={clip[1]} at={at} to={f.to} paused={f.paused} vol={f.vol} bare onAt={(secs) => live.current.say({ n: f.n, is: "at", secs })} say={(is) => live.current.say({ n: f.n, is })} />
           </Suspense>
         )}
         {f.say === "bad" && <p className="tvd-film-no">{zh ? "这段原片现在放不了，直接开演吧！" : "The original won't play right now. On with the show!"}</p>}
@@ -248,7 +291,7 @@ export function TvFilm({ v, zh, now, say }: { v: DramaView; zh: boolean; now: ()
         <Film size={34} strokeWidth={2.2} aria-hidden="true" />
         <strong>{zh ? c.show.zh : c.show.en}</strong>
         <span>{zh ? c.title.zh : c.title.en}</span>
-        <em>{f.say === "tap" ? (zh ? "点一下电视画面，就有声音" : "Click here once for the sound") : zh ? "手机上能暂停、调音量、关掉" : "Pause, volume and close are on your phones"}</em>
+        <em>{f.say === "tap" ? (zh ? "点一下电视画面，就有声音" : "Click here once for the sound") : v.ng?.act && v.phase === "brief" ? (f.to ? (zh ? "台词、表情，记住了吗？" : "The words, the faces: got them?") : zh ? "看够了，在手机上点「就演到这里」" : "Seen enough? Tap “Stop” on a phone: that's your scene") : zh ? "手机上能暂停、调音量、关掉" : "Pause, volume and close are on your phones"}</em>
       </footer>
     </div>
   );

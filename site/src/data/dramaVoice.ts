@@ -6,7 +6,7 @@
 type Lines = Record<string, [number, number]>;
 /** Where a scene's opening starts in its file. */
 export const LEAD = 0.12;
-export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; scenes: Record<string, (string | number)[]> }> = /* data */ {
+export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; ng: Lines; scenes: Record<string, (string | number)[]> }> = /* data */ {
  "zh": {
   "show": {
    "act1": [0.12, 1.01],
@@ -68,6 +68,9 @@ export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; scenes: Reco
    "award-fans": [23.28, 1.89],
    "award-best": [25.62, 3.15],
    "credits": [29.22, 2.29]
+  },
+  "ng": {
+
   },
   "scenes": {
    "family-new-year-dumplings": ["t4nasb", 12.44, "11f7eu1", 13.01, 3.97],
@@ -336,6 +339,9 @@ export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; scenes: Reco
    "award-fans": [20.72, 1.76],
    "award-best": [22.93, 3.78],
    "credits": [27.15, 2.99]
+  },
+  "ng": {
+
   },
   "scenes": {
    "family-new-year-dumplings": ["1nr6b73", 13.55, "14c5xme", 14.12, 5.31],

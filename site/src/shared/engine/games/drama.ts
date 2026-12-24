@@ -1318,6 +1318,17 @@ export const drama: GameDef<S> = {
         takeStage(s);
         return;
       }
+      case "spin": {
+        // 换角色, on one phone: a team's parts go round by one (and whoever was helping from the side is in)
+        const k = intIn(g.team, 0, 3);
+        const cast = k === null || g.team === undefined ? undefined : s.ng?.casts[k];
+        if (!cast || s.phase !== "brief" || (!host && !(s.teams?.[k!] ?? []).includes(pid))) return;
+        const line = [...cast, ...s.teams![k!].filter((p) => !cast.includes(p))];
+        line.unshift(line.pop()!);
+        s.ng!.casts[k!] = line.slice(0, cast.length);
+        takeStage(s);
+        return;
+      }
       case "roll": {
         // 开拍！: the team that's on, or the host
         if (s.phase !== "act" || !s.ng || (!host && !onNow(s, pid))) return;
@@ -1381,9 +1392,11 @@ export const drama: GameDef<S> = {
         if (!api.ids().includes(pid) || s.mode !== "classic" || s.classic === null || (s.phase !== "brief" && s.phase !== "reveal")) return;
         const f = s.film;
         if (g.do === "open") {
-          // (重新定: all of it again, to say afresh where the scene ends)
-          if (g.whole === true && s.ng && s.phase === "brief") s.ng.to = null;
           if (!f) openFilm(s, api);
+        } else if (g.do === "whole") {
+          // 重新定: all of it again, to say afresh where the scene ends
+          if (!s.ng || s.phase !== "brief") return api.quiet();
+          s.ng.to = null;
         } else if (g.do === "here") {
           // 就演到这里: what they have just seen is the scene (`secs`: a phone that has it in its own hands says how far)
           if (!s.ng || s.phase !== "brief") return api.quiet();

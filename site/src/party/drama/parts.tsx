@@ -20,6 +20,8 @@ import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
+import { ngTime } from "../../data/dramaNg";
+import { NgBoard, ngHeadline } from "./Ng";
 import { Living } from "./living";
 import { useWhole } from "./oneLook";
 import { ReadSetup } from "./Reader";
@@ -1017,6 +1019,7 @@ export function headlineOf(v: DramaView, actors: Actor[], step: number, zh: bool
   const r = v.result!;
   const best = step >= 3 && r.best.length === 1 ? actors.find((a) => a.pid === r.best[0])?.name : undefined;
   if (v.mode === "pk") return best ? (zh ? `${best} 演得更像！` : `${best} sold it!`) : zh ? "谁演得更像？" : "Who sold it?";
+  if (r.ng) return ngHeadline(r.ng, zh);
   if (v.mode === "classic") return best ? (zh ? `${best} 最像原版！` : `${best} nailed it!`) : zh ? "谁最像原版？" : "Who nailed it?";
   if (v.mode === "read") {
     if (r.quiet) return r.left ? (zh ? "读到一半，人走了" : "The reader left mid-piece") : quietRead(zh);
@@ -1026,6 +1029,14 @@ export function headlineOf(v: DramaView, actors: Actor[], step: number, zh: bool
   if (r.quiet && v.options) return zh ? "猜对了吗？" : "Did you get it right?";
   if (r.caught || r.quiet) return v.options ? (zh ? "秘密被猜中了！" : "Busted! The secret's out.") : zh ? `「${v.scene?.culprit.zh}」就是 ${name ?? "TA"}！` : `${name ?? "They"} did it!`;
   return r.right.length ? (zh ? `${name ?? "TA"} 骗过了大多数人！` : `${name ?? "They"} fooled most of you!`) : zh ? `${name ?? "TA"} 骗过了所有人！` : `${name ?? "They"} fooled everyone!`;
+}
+
+/** 不 NG 挑战: what the time was worth. */
+export function ngPoints(r: NonNullable<DramaView["result"]>, zh: boolean): string {
+  const win = r.ng?.rows.find((x) => x.team === r.ng!.win);
+  if (!win) return zh ? "谁都没演到最后，一起受罚，没有分" : "Nobody got to the end: everybody pays, and no points";
+  const others = r.ng!.rows.some((x) => !x.out && x.team !== win.team);
+  return zh ? `${ngTime(win.ms, true)}，每人 +3${others ? "；拍完的，每人 +1" : ""}` : `${ngTime(win.ms, false)}: +3 each${others ? "; +1 each for finishing" : ""}`;
 }
 
 /** The spotlight running along the cast while the drum rolls, slower and slower: whoever it's on. */
@@ -1116,7 +1127,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
       </div>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (
-          <p className="dm-drum">{v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
+          <p className="dm-drum">{r.ng ? (zh ? "最快的一队是……" : "And the fastest team is…") : v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
         ) : (
           <h2 className={`dm-headline ${r.caught || (v.mode === "read" && readStars >= READ_PASS) ? "is-caught" : ""}`}>{headline}</h2>
         )}
@@ -1143,7 +1154,8 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
           </p>
         )}
       </div>
-      {step >= 2 && (
+      {step >= 2 && r.ng && <NgBoard end={r.ng} losers={step >= 3 ? r.losers : []} nameOf={nameOf ?? ((pid) => actors.find((a) => a.pid === pid)?.name ?? "")} me={me} />}
+      {step >= 2 && !r.ng && (
         <ul className="dm-truths">
           {actors.map((a, i) => {
             const c = r.cards[a.pid];
@@ -1182,7 +1194,8 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
       )}
       {step >= 3 && (
         <div className="dm-outcome">
-          {r.best.length > 0 && (
+          {r.ng && <p className="hint">{ngPoints(r, zh)}</p>}
+          {r.best.length > 0 && !r.ng && (
             <p className="dm-best">
               <Sparkles size={16} strokeWidth={2.4} />
               {zh ? `本幕${r.best.length > 1 ? "影帝影后" : "最佳演员"}：` : "Best actor: "}
@@ -1219,7 +1232,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "scape" | "own">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "scape" | "own" | "way">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1310,6 +1323,7 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: false, label: zh ? "不要" : "Off" },
       ])}
       {cfg.mode === "classic" &&
+        cfg.way !== "ng" &&
         seg("steps", zh ? "每一步的提示念出来" : "Read each step out loud", [
           { value: true, label: zh ? "要" : "On" },
           { value: false, label: zh ? "不要" : "Off" },

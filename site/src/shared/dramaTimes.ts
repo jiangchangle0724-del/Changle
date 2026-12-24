@@ -32,7 +32,7 @@ export const NG_COUNT = 3_000;
 /** one judge's NG waits this long for the others' */
 export const NG_WINDOW = 5_000;
 /** stopped: back to your places (the clock is still going) */
-export const NG_STOP = 2_600;
+export const NG_STOP = 3_200;
 /** they say that's it: this long to object */
 export const NG_CHECK = 6_000;
 /** a team's time, up on the board, before the next one's go */

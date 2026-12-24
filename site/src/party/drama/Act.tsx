@@ -22,7 +22,8 @@ import "./cards.css";
  * actors play by the clock, as before.)
  */
 export function useActCue(v: DramaView): LiveCue | null {
-  if (v.phase !== "act") return null;
+  // (不 NG 挑战 has no steps: the original is what they go by)
+  if (v.phase !== "act" || v.ng?.act) return null;
   if (v.cue) return liveCue(v);
   const plan = cuePlan({ mode: v.mode, cast: v.cast.length, script: false, lines: v.read?.lines.length });
   return liveCue({ ...v, cue: { ...plan, i: plan.n, at: 0 } });

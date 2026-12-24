@@ -75,6 +75,30 @@ export const AWARD_WORDS: Record<AwardKey, T> = {
   best: t("最后，最佳演员，颁给……", "And finally, Best Actor goes to..."),
 };
 
+/**
+ * 不 NG 挑战 (Dec 24): the director, who isn't the narrator: another voice (scripts/drama_voice_words.ts), quick, and loud
+ * enough for a room that's laughing. New lines go at the end.
+ */
+export const NG = {
+  learn: t("看清楚了吗？赶紧对词！", "Got it? Quick, run your lines!"),
+  side0: t("红队，上场！", "Red team, you're on!"),
+  side1: t("蓝队，上场！", "Blue team, you're on!"),
+  side2: t("绿队，上场！", "Green team, you're on!"),
+  side3: t("黄队，上场！", "Yellow team, you're on!"),
+  three: t("三！", "Three!"),
+  two: t("二！", "Two!"),
+  one: t("一！", "One!"),
+  action: t("开拍！", "Action!"),
+  cut0: t("停！从头再来！", "Cut! From the top!"),
+  cut1: t("停，停！再来一条！", "Cut, cut! Do it again!"),
+  cut2: t("又停？下一条，怎么演都算！", "Cut! That was the last one. The next take counts!"),
+  check: t("演完了？有毛病，现在说！", "Is that it? Anything wrong, say it now!"),
+  wrap: t("过！漂亮！", "Got it! Beautiful!"),
+  over: t("时间到，收工！", "That's all for today. Pack it up!"),
+  fastest: t("最快的一队是……", "And the fastest team is..."),
+  crew: t("黄金剧组，颁给……", "Dream Team goes to..."),
+} satisfies Record<string, T>;
+
 /** The curtain call. */
 export const GALA = {
   pre: t("今晚的演出，到此结束。", "And that's the show."),
@@ -85,6 +109,7 @@ export const GALA = {
 
 export type ShowLine = keyof typeof SHOW | `act${number}`;
 export type GalaLine = keyof typeof GALA;
+export type NgLine = keyof typeof NG;
 
 /** A scene, opened: its name, then what it's about. */
 export const openingOf = (s: { title: T; setup: T }): T => t(`《${s.title.zh}》。${s.setup.zh}`, `${s.title.en}. ${s.setup.en}`);

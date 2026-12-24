@@ -6616,7 +6616,8 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.g("p2", "film", { do: "open" });
   ok(t.view<V>("p0").film!.to === 32, "once more, as far as that");
   t.g("p2", "film", { do: "close" });
-  t.g("p2", "film", { do: "open", whole: true });
+  t.g("p2", "film", { do: "whole" });
+  t.g("p2", "film", { do: "open" });
   ok(t.view<V>("p0").film!.to === null, "or all of it, to choose again");
   t.advance(20_000);
   t.g("p2", "film", { do: "here" });
@@ -6629,6 +6630,10 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.g(a0, "part", { to: 1 });
   ok(act().casts[one][1] === a0 && act().casts[one][0] === a1, "two of them swap parts");
   ok(t.view<V>("p0").cast.map((c) => c.pid).join() === act().casts[one].join(), "and so they do on the stage");
+  const row = [...act().casts[two]] as string[];
+  t.g("p0", "spin", { team: two });
+  const turned = act().casts[two];
+  ok(turned.length === row.length && turned.join() !== row.join() && new Set(turned).size === row.length && turned.every((p) => teams[two].includes(p!)), "or the host has a team's parts go round");
   t.g(teams[two][0], "ready");
   t.g(teams[two][1], "ready");
   ok(act().ready.join() === String(two) && t.view<V>("p0").phase === "brief", "one of a team speaks for it");
@@ -6667,7 +6672,7 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.g(judges[0], "ng");
   t.g(judges[1], "ng");
   ok(act().stage === "ng" && act().ngs === 1, "nobody is stopped twice at once");
-  t.advance(2_600);
+  t.advance(3_200);
   ok(act().stage === "run" && act().take === 2 && act().why === 0 && act().at === clock, "from the top: the second take");
 
   // ---- they say that's it
@@ -6680,7 +6685,7 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.g(judges[1], "ng");
   t.g(judges[0], "ng");
   ok(act().stage === "ng" && act().ngs === 2 && !act().oks.length, "there was: back to the top");
-  t.advance(2_600);
+  t.advance(3_200);
   t.advance(9_000);
   const end = clock;
   t.g(actor, "done");
@@ -6699,7 +6704,7 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
     t.advance(20_000);
     for (const p of teams[one]) t.g(p, "ng");
     ok(act().stage === "ng" && act().ngs === i + 1, `NG ${i + 1}`);
-    t.advance(2_600);
+    t.advance(3_200);
   }
   t.advance(2_000);
   for (const p of teams[one]) t.g(p, "ng");
@@ -7787,11 +7792,11 @@ test("drama: from the house: roses, tomatoes and lines fly at the stage, from so
   ok(v.says?.length === 1 && v.says[0].p === 1 && v.says[0].by === watchers[2] && v.says[0].n > 0, "a ready line reaches every phone, numbered");
   t.g(watchers[2], "say", { p: 2 });
   ok(t.view<V>("p0").says?.length === 1, "one line every few seconds");
-  t.advance(2_600);
+  t.advance(3_200);
   t.g(watchers[2], "say", { t: "  演得好  fuck \n" });
   v = t.view<V>("p0");
   ok(v.says?.length === 2 && v.says[1].t === "演得好 ****" && v.says[1].p === undefined, "a line of one's own, on one line, the worst words starred out");
-  t.advance(2_600);
+  t.advance(3_200);
   t.g(watchers[2], "say", { t: " \u200b " });
   t.g(watchers[2], "say", { p: 99 });
   t.g(actors[0], "say", { p: 0 });
