@@ -15,6 +15,7 @@ import { HEADS_DECKS } from "../src/data/postit";
 import { LIKELY, NEVER } from "../src/data/prompts";
 import { PUNCH_NAMED, PUNCH_PROMPTS } from "../src/data/punchline";
 import { RULES } from "../src/data/rogue13";
+import { ORDER_WORDS } from "../src/data/orderup";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -344,7 +345,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Who judges?", "Whoever holds the phone. If nobody wants to, tap Phone judges and stand it up facing everyone: it sees who moves. The picture stays on the phone and is never uploaded."],
       ],
     },
-    like: ["limbo", "dance", "tune"],
+    like: ["spill", "limbo", "dance"],
   },
 
   wheel: {
@@ -401,6 +402,59 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  spill: {
+    zh: {
+      title: "端稳了：手机当碗的体感游戏，谁先洒谁输",
+      about: "手机平放在掌心就是一碗快满出来的汤。音乐慢的时候动一点就洒，音乐快的时候去碰别人的手，最后一碗没洒的赢。{min} 到 {max} 人，不用下载，免费。",
+      steps: ["每人用自己的手机进同一桌，点「端起来」，把手机平放在掌心。", "小火：音乐慢，动一点就洒，别动。", "大火：音乐快，可以快走，可以伸手去碰别人的手和小臂。不推人，不跑。", "洒了就出局，最后一碗没洒的赢。三局两胜。"],
+      asks: [
+        ["只有一部手机能玩吗？", "能，玩「传碗」：围着桌子传这碗汤，音乐停在谁手里，或者在谁手里洒了，就罚谁。两个人就能开。"],
+        ["手机没反应怎么办？", "点「端起来」时手机会问能不能用动作感应，选允许。微信里拿不到，点右上角换到 Safari 或 Chrome 打开。"],
+        ["会不会一走路就洒？", "不会。每部手机先量三秒自己的底噪，端平了慢慢走是够稳的；被人碰一下、手一抖才会洒。"],
+      ],
+    },
+    en: {
+      title: "Don't Spill: a motion party game for phones",
+      about: "Your phone is a full bowl of soup. Hold still while the music is slow, bump the others when it is fast. Last full bowl wins. {min} to {max} players, free.",
+      steps: ["Everyone joins the same table on their own phone, taps Pick it up and lays it flat on a palm.", "Simmer: the music is slow and one jolt spills it. Hold still.", "Boil: the music is fast. Walk, reach, and nudge other people's hands and forearms. No pushing, no running.", "Spill and you're out. The last full bowl wins the round, best of three."],
+      asks: [
+        ["Can we play with one phone?", "Yes, that's Pass the Bowl: send it round the table. If the music stops on you, or it spills on you, you pay. Two people are enough."],
+        ["My phone doesn't react.", "It asks to use motion when you tap Pick it up: choose Allow. Inside WeChat it can't, so open the page in Safari or Chrome."],
+        ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
+      ],
+    },
+    like: ["freeze", "limbo", "dance"],
+  },
+
+  orderup: {
+    zh: {
+      title: "暗号上菜：一个词加一个数字的猜词对战",
+      about: `一桌 25 道盖着的菜，只有传菜员知道哪道是自己队的，他一次只能说一个词加一个数字。两队抢着上菜，别掀到魔鬼椒。${ORDER_WORDS.zh.all.length} 个词，{min} 到 {max} 人，免费。`,
+      steps: ["分两队，每队一个传菜员。25 道菜盖着盖子，每个盖子上一个词。", "只有传菜员看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 道菜跟海边有关。", "队友商量着掀盖子。掀到自己的接着掀，掀到别人的换对面。", "先把自己的菜上齐的队赢。谁掀到魔鬼椒，那队当场输。"],
+      asks: [
+        ["几个人最好玩？", "6 到 8 个人，分两队。两三个人也能玩：大家一队，一个人传菜，九个回合里上齐九道。"],
+        ["要几部手机？", "一部就够：手机放桌子中间，传菜员按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个传菜员的手机上。"],
+        ["暗号有什么规矩？", "只能是一个词，不能是桌上还盖着的词，也不能跟它有相同的字。打字报的，手机会当场提醒；口头报的，对面可以按犯规。"],
+      ],
+    },
+    en: {
+      title: "Order Up: a one-word clue party game for two teams",
+      about: `Twenty-five covered dishes and one word to go on. Your caller knows which are yours; you lift the lids. Mind the devil pepper. {min} to {max} players, free, no app.`,
+      steps: ["Two teams, a caller each. Twenty-five dishes with a word on every lid.", 'Only the callers see the key. One word and one number: "Beach, 3" means three of your dishes have to do with the beach.', "The team talks it over and lifts lids. Your own: keep going. Anybody else's: the turn goes over.", "First to have all its dishes served wins. Lift the devil pepper and you lose on the spot."],
+      asks: [
+        ["How many people is best?", "Six to eight, in two teams. Two or three can play as one team: one calls, the rest lift, nine dishes in nine rounds."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the caller holds a button to see the key. With a phone each, the key is only ever on the two callers' phones."],
+        ["What counts as a clue?", "One word that isn't on the table, or part of a word that is. Type it and the phone checks; say it out loud and the other team can call a foul."],
+      ],
+    },
+    like: ["undercover", "draw", "postit"],
+    some: {
+      title: t("盖子上的词", "Words on the lids"),
+      items: few(ORDER_WORDS.zh.all, 8).map((w, i) => t(w, few(ORDER_WORDS.en.all, 8)[i])),
+      tail: t(`一共 ${ORDER_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${ORDER_WORDS.en.all.length} of them, and a Vancouver set.`),
+    },
+  },
+
   straightface: {
     zh: {
       title: "一本正经：冷门词是什么意思，谁在瞎编",
@@ -420,7 +474,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
-    like: ["undercover", "punchline", "drama"],
+    like: ["orderup", "undercover", "punchline"],
   },
 
   tune: {
@@ -562,7 +616,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["What if I've never danced?", "Every part is taught before you dance it. Start with a practice dance, then try a hit song."],
       ],
     },
-    like: ["freeze", "dj", "limbo"],
+    like: ["freeze", "spill", "limbo"],
   },
 
   hangon: {

@@ -126,7 +126,8 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
           <strong class="good-amount">
             <Price cents={lowest.price} />
           </strong>
-          <span class="good-unit">{after}</span>
+          {/* (the slash stays with its word) */}
+          <span class="good-unit">{after.replace("/ ", "/\u00a0")}</span>
           {/* (its price before, where its options cost the same) */}
           {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>

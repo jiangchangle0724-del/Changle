@@ -82,7 +82,7 @@ function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: n
 /** What one currency comes to, how far it has moved, and its last months. */
 function Total({ net, data }: { net: Net; data: WorthData }) {
   const [at, setAt] = useState<number | null>(null);
-  const rows = data.holdings.filter(({ account }) => account.currency === net.currency && !account.excluded), known = rows.filter((h) => h.today);
+  const rows = data.holdings.filter(({ account, counted }) => counted === net.currency && !account.excluded), known = rows.filter((h) => h.worth !== null);
   const then = at === null || at >= net.months.length ? null : net.months[at]!;
   const amount = then ? then.amount : net.today;
   const points = [...net.months.map((m) => m.amount), net.today].filter((v) => v !== null).length;
@@ -91,7 +91,7 @@ function Total({ net, data }: { net: Net; data: WorthData }) {
     <p class="month-name">{then ? t("worthMonthEnd", { month: monthText(then.on.slice(0, 7)) }) : t("worthNow")}{data.totals.length > 1 && ` · ${net.currency}`}</p>
     {net.today === null
       // (never a part of it as the whole: what is known is said to be a part, and what is missing is next)
-      ? <p class="worth-partial">{known.length ? t("worthPartial", { n: known.length, amount: amountText(known.reduce((sum, h) => add(sum, h.today!.amount), 0), net.currency), missing: rows.length - known.length }) : t("worthInvite")}</p>
+      ? <p class="worth-partial">{known.length ? t("worthPartial", { n: known.length, amount: amountText(known.reduce((sum, h) => add(sum, h.worth!), 0), net.currency), missing: rows.length - known.length }) : t("worthInvite")}</p>
       : <p class="wallet-amount"><Figure text={amount === null ? "" : amountText(amount, net.currency)} value={amount ?? 0} read="worth-amount" minor /></p>}
     {net.today !== null && <p class="month-story">{then ? moneyText(add(net.today, -(then.amount ?? 0)), net.currency) + t("worthSince")
       : net.asOf ? t("worthAsOfAll", { day: dayText(net.asOf, todayHere()) }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</p>}
@@ -130,6 +130,7 @@ function AccountBalance({ holding, index, store, changed, ledger }: Actions & { 
         {today && <span class="worth-holds">{amountText(today.amount, currency)}</span>}
         <span class="hint worth-from">
           {today ? today.asOf && today.asOf !== today.anchor.on ? t("worthAsOf", { day: dayText(today.asOf, todayHere()) }) : source : anchor && source ? t("worthPrevious", { amount: amountText(anchor.amount, currency), source }) : t("worthUnknown")}
+          {holding.worth !== null && holding.counted !== currency && ` · ${t("fxAbout", { amount: amountText(holding.worth, holding.counted) })}`}
           {account.excluded && ` · ${t("worthOut")}`}
         </span>
         <span class="sr-only">{t("worthLines")}</span>
@@ -190,8 +191,8 @@ export function Worth({ importing, data, ...actions }: Actions & { importing: ()
       const key = credit ? "worthCredit" : "worthCash";
       // (what the group comes to, where every one of it is known, one currency at a time)
       const sums = data.totals.flatMap(({ currency }) => {
-        const mine = rows.filter(({ holding: { account } }) => account.currency === currency && !account.excluded);
-        return mine.length > 1 && mine.every(({ holding }) => holding.today) ? [amountText(mine.reduce((sum, { holding }) => add(sum, holding.today!.amount), 0), currency)] : [];
+        const mine = rows.filter(({ holding: { account, counted } }) => counted === currency && !account.excluded);
+        return mine.length > 1 && mine.every(({ holding }) => holding.worth !== null) ? [amountText(mine.reduce((sum, { holding }) => add(sum, holding.worth!), 0), currency)] : [];
       });
       return rows.length > 0 && <section class="panel" key={key} aria-labelledby={key}>
         <h2 class="sub worth-group" id={key}><span>{t(key)}</span>{sums.length > 0 && <span class="worth-holds">{sums.join(" · ")}</span>}</h2>

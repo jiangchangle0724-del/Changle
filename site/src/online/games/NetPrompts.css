@@ -192,21 +192,18 @@
     content: none;
   }
 }
-/* (on a low one the three ways are in 换 only: with two rows of people, or with the browser's bars there) */
+/* (there the three ways are in 换 only, and a guest's line at the top, which only says what's being played, goes) */
 @media (orientation: landscape) and (max-height: 400px) and (pointer: coarse) {
-  .pdn:has(.pd-one:nth-child(9)) > .pd-ways {
-    display: none;
-  }
-}
-@media (orientation: landscape) and (max-height: 345px) and (pointer: coarse) {
-  /* (a guest's line at the top only says what's being played) */
   .pdn > :is(.pd-ways, .pdn-top:not(:has(> .game-setup))) {
     display: none;
   }
   .pdn {
     gap: var(--space-1);
   }
-  /* (the host's row there is flat, and a thumb has as much of it as before) */
+  .pdn.is-many {
+    gap: 0;
+  }
+  /* (the host's row is flat, and a thumb has as much of it as before) */
   .pdn > .pdn-top {
     margin-bottom: calc(-1 * var(--space-2));
   }
@@ -220,11 +217,15 @@
     position: absolute;
     inset: -7px 0;
   }
-  .pdn.is-many {
-    gap: 0;
-  }
+}
+/* (lower, with the browser's bars there: two rows of people stand closer) */
+@media (orientation: landscape) and (max-height: 345px) and (pointer: coarse) {
   .pdn.is-many .pd-one-face {
-    zoom: 0.72;
+    zoom: 0.66;
+  }
+  .pdn.is-many .pd-one-from {
+    height: 16px;
+    margin-top: -7px;
   }
 }
 /* (lower still, an Android phone with the address bar there) */

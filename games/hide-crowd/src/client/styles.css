@@ -2508,6 +2508,14 @@ button.arena-option:active {
     --cool: 360deg;
   }
 }
+/* a sore fist (a wrong punch): the seconds till it's any use again, where the fist was, over the slice */
+.move-sore {
+  position: relative;
+  height: 34px;
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  line-height: 34px;
+}
 /* Distract sits over Blend in, smaller: twice a round, its count in a dot on its shoulder */
 .moves-side {
   display: flex;

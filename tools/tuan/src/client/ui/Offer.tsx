@@ -8,6 +8,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
+import { useLookAgain } from "../back";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiKey } from "../../engine/multi";
@@ -223,6 +224,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     return () => { active = false; clearInterval(timer); };
   }, []);
 
+  // (looked at again after a while: what's left, and for how much)
+  useLookAgain(() => void load());
   // a sale starting or over while the page is open: its prices are read again just after (src/engine/sale.ts)
   useEffect(() => {
     if (!page) return;

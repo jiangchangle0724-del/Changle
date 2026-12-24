@@ -28,7 +28,9 @@ function set(key: Key, values: Record<string, string>, part: string, as: Compone
 export function Story({ standing, month, currency, categoryText }: { standing: Standing; month: string; currency: string; categoryText: (id: string | null) => string }) {
   const { by, near, span, why } = standing;
   const before = monthName(monthBefore(month));
-  const then = span === "today" ? t("storyThen") : span === "reach" ? t("storyThenSame", { month: before }) : t("storyThenWhole", { month: before });
+  const said = span === "today" ? t("storyThen") : span === "reach" ? t("storyThenSame", { month: before }) : t("storyThenWhole", { month: before });
+  // ("11 月" is one word: no line ends in the middle of it)
+  const then = getLang() === "zh" ? said.replace(/ /g, "\u00a0") : said;
   const way = by > 0 ? "is-up" : "is-down";
   return <p class="month-story">
     {span === "reach" && parted(t("storyReach"))}
@@ -122,11 +124,13 @@ export function Light({ shares }: { shares: MonthSum["shares"] }) {
   return <span class={top ? `wallet-light ${categoryClass(top.category)}` : "wallet-light"} aria-hidden="true" />;
 }
 
-export function MonthCard({ months, month, choose, currency, standing, categoryText, overview, pick }: {
+export function MonthCard({ months, month, choose, currency, standing, categoryText, overview, pick, note }: {
   months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; standing: Standing | null;
   categoryText: (id: string | null) => string; overview: (month: string) => void;
   /** More than one currency: which one is shown, beside the heading. */
   pick?: ComponentChildren;
+  /** What of it was in other currencies, under how it stands. */
+  note?: ComponentChildren;
 }) {
   const heading = useId();
   const [run, setRun] = useState(false);
@@ -145,6 +149,7 @@ export function MonthCard({ months, month, choose, currency, standing, categoryT
     </p>
     {standing ? <Story standing={standing} month={shown.month} currency={currency} categoryText={categoryText} />
       : shown.lines === 0 && <p class="month-story">{t("monthNothing")}</p>}
+    {note}
     {months.length > 1 ? <Months months={months} month={shown.month} choose={choose} currency={currency} running={setRun} />
       // (the first month in the records: there is nothing to choose between, so its categories are one strip)
       : whole > 0 && <svg class="wallet-strip" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"

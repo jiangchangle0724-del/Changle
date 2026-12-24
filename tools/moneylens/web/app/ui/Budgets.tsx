@@ -3,6 +3,7 @@ import { countUsage } from "./usage";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
 import { budgetStep, rounded } from "../../../src/app/steps";
+import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
@@ -103,26 +104,28 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
 
   const today = todayHere();
   const store = room && typeof room === "object" ? room.store : null;
+  // (what is added up is told in one currency; what is changed is the book itself: onemoney.ts)
+  const book = store && inOne(store);
   const usual = useMemo(() => store ? usualOf(store, today) : [], [store, version, today]);
   const { totals, recent } = useMemo(() => {
-    if (!store) return { totals: {}, recent: {} };
+    if (!book) return { totals: {}, recent: {} };
     const first = `${monthOf(today)}-01` as Day;
-    const { entries, kindOf } = overviewData(store, { from: addMonths(today, -3), to: today, asOf: today });
+    const { entries, kindOf } = overviewData(book, { from: addMonths(today, -3), to: today, asOf: today });
     return {
       totals: summarize(entries, kindOf, { from: first, to: today }),
       // A purchase counts even if refunded or too small for a rounded average. The average still uses complete months.
       recent: summarize(entries.filter((e) => e.amount < 0), kindOf),
     };
-  }, [store, version, today]);
-  if (!store) return <Shell back={back} heading="budgetsTitle">
+  }, [book, version, today]);
+  if (!store || !book) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
-  const currencies = [...new Set(accounts(store).filter((a) => !a.closed).map((a) => a.currency))].sort();
+  const currencies = [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort();
   const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
-  const budgets = budgetsOf(store).filter((b) => b.currency === currency);
+  const budgets = budgetsOf(book).filter((b) => b.currency === currency);
   const averages = new Map(usual.filter((u) => u.currency === currency).map((u) => [u.category, u.amount]));
   const amounts = new Map(budgets.map((b) => [b.category, b.amount]));
-  const standing = progressOf(budgetsOf(store), totals, today).filter((p) => p.currency === currency);
+  const standing = progressOf(budgetsOf(book), totals, today).filter((p) => p.currency === currency);
   const where = new Map(standing.map((p) => [p.category, p]));
   const [budgeted, spentAll] = standing.reduce(([a, s], p) => [a + p.amount, s + p.spent], [0, 0]);
   const overCount = standing.filter((p) => p.state === "over").length;
@@ -138,7 +141,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     else rest.push(c);
   }
   const expanded = other ?? rest.some((c) => c.id === open);
-  const offered = budgets.length ? [] : firstBudgets(store, usual, currency, today);
+  const offered = budgets.length ? [] : firstBudgets(book, usual, currency, today);
   const changed = (id: string, result: Changed): void => {
     setTogether(null);
     setFailed(!result.ok);

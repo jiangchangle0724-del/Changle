@@ -12,6 +12,12 @@ import type { DateStyle, Day } from "./dates";
 
 /** The account types of the first release (IN-3). */
 export type AccountKind = "chequing" | "savings" | "credit";
+/**
+ * Money that is not at a bank (Steve, 24 December 2026): cash, or a payment app's own account. Kept as a chequing account
+ * with this beside its kind, so that a version of the app that knows of none still reads it and its lines.
+ */
+export type Wallet = "cash" | "alipay" | "wechat";
+export const WALLETS: readonly Wallet[] = ["cash", "alipay", "wechat"];
 
 /** One posted line of a statement, as a parser reads it. */
 export type ParsedLine = {
@@ -61,6 +67,8 @@ export type ParsedStatement = {
     currency: string;
     /** The last four digits of the account or card number. The rest never leaves the parser (IMP-6). */
     last4?: string;
+    /** The payment app it is from. */
+    wallet?: Wallet;
   };
   /** The period the file says it covers. */
   from?: Day;
@@ -154,6 +162,8 @@ export type Account = {
   currency: string;
   /** The user's own name for it. */
   name: string;
+  /** Cash, or a payment app: no bank sends a statement of it, and what it holds is only known when the person says. */
+  wallet?: Wallet;
   institution?: string;
   last4?: string;
   /** Other last four digits it goes by: those of accounts the person put into it (a card with a new number, `joinAccounts`). */

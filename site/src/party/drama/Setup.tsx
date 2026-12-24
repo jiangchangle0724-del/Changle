@@ -9,7 +9,7 @@ import { haptic } from "../../lib/sfx";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
-import { art, diffName, MaskArt, SetupPanel, type Config } from "./parts";
+import { art, billed, diffName, MaskArt, SetupPanel, type Config } from "./parts";
 import { Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
@@ -114,7 +114,7 @@ function PosterCast({ b, on }: { b: Bill; on: boolean }) {
  * `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). A phone gets
  * the middle of the set at its own size (`bill-…`, 40 KB); `big`, the whole of it, for the big screen.
  */
-function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; onLit?: () => void; onPick?: () => void }) {
+function Poster({ b, on, lit = true, big, line, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; line?: T; onLit?: () => void; onPick?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const inside = (
@@ -124,7 +124,7 @@ function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolea
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
         <strong>{zh ? b.title.zh : b.title.en}</strong>
-        <span>{zh ? b.line.zh : b.line.en}</span>
+        <span>{zh ? (line ?? b.line).zh : (line ?? b.line).en}</span>
       </span>
     </>
   );
@@ -139,7 +139,7 @@ function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolea
  * The posters. The host swipes (or taps a name under them) and the one in the middle is on
  * tonight; everyone else sees the one that is.
  */
-export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) => void; big?: boolean }) {
+export function Posters({ mode, onMode, big, line }: { mode: Show; onMode?: (m: Show) => void; big?: boolean; /** what the one that's on says tonight, when it isn't what it always says */ line?: T }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const row = useRef<HTMLDivElement>(null);
@@ -196,7 +196,7 @@ export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) 
   useEffect(() => {
     if (going.current !== mode) show(mode, true);
   }, [mode]);
-  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} />;
+  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} line={line} />;
   const to = (m: Show) => {
     going.current = m;
     if (m !== mode) {
@@ -229,6 +229,7 @@ export function summary(cfg: Config, pen: { isCustom: boolean; text: string }, z
   const out: string[] = [];
   if (cfg.own) out.push(zh ? "台词现写" : "Lines written for you");
   else if (cfg.mode === "show") out.push(cfg.diff === "starter" ? (zh ? "有台词，照着念" : "With lines to read") : cfg.diff === "easy" ? (zh ? "进阶：自己编台词" : "Regular: your own words") : `${diffName(cfg.diff, zh)}${zh ? "：全靠即兴" : ": all improv"}`);
+  if (cfg.mode === "classic" && cfg.way === "ng") out.push(zh ? "不 NG 挑战" : "One take");
   if (cfg.mode === "classic") out.push(zh ? CSET_NAME[cfg.cset ?? "zh"].zh : CSET_NAME[cfg.cset ?? "zh"].en);
   if (cfg.mode === "read") {
     const kinds = (cfg.rkinds ?? []).map((k) => readKind(k)).filter((k): k is NonNullable<typeof k> => !!k);
@@ -248,7 +249,7 @@ export function Tonight({ cfg, onChange, first, more }: { cfg: Config; onChange?
   const pen = usePenaltyText();
   const [open, setOpen] = useState(false);
   // (a scene somebody here wrote is on next)
-  const words = [...(first && !cfg.own ? [zh ? `先演《${first.zh}》` : `“${first.en}” first`] : []), ...summary(cfg, pen, zh)].join(" · ");
+  const words = [...(first && !cfg.own ? [zh ? `先演${billed(first, zh)}` : `${billed(first, zh)} first`] : []), ...summary(cfg, pen, zh)].join(" · ");
   // one sheet at a time: another opens once this one has gone down
   const leave = (then: () => void) => {
     setOpen(false);

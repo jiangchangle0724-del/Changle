@@ -19,6 +19,7 @@ import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { useLookAgain } from "../back";
 import { areas } from "../../engine/areas";
 import { homeRow } from "../../engine/foryou";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
@@ -51,6 +52,12 @@ const GAP = "\u2002";
 function lastWord(name: string): [before: string, word: string] {
   const word = /(?:\p{Script=Han}{1,2}|[^\s\p{Script=Han}]{1,12})$/u.exec(name)?.[0] ?? "";
   return [name.slice(0, name.length - word.length), word];
+}
+
+/** The areas (src/engine/areas.ts) as people call them, each once; one that isn't said is left out. */
+function areaNames(ids: readonly string[]): string[] {
+  const lang = getLang();
+  return areas.filter((area) => area.id !== "other" && ids.includes(area.id)).map((area) => ("short" in area ? area.short : area)[lang]);
 }
 
 /** How long typing rests before the server is asked for goods. */
@@ -182,6 +189,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop)) el.scrollIntoView();
   };
 
+  // (looked at again after a while: what's on now)
+  const [round, setRound] = useState(0);
+  useLookAgain(() => setRound((n) => n + 1), 5 * 60_000);
   useEffect(() => {
     let current = true;
     setFailed(false);
@@ -194,7 +204,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (kept) show(kept);
     getHome(...args).then(show, () => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [args]);
+  }, [args, round]);
 
   const publicQuery = looksPersonal(query) ? "" : query.trim();
   // the goods: asked of the server once typing rests (only the latest answer counts)
@@ -284,12 +294,8 @@ export function Home({ search }: { search: URLSearchParams }) {
     return byShop;
   }, [page]);
   const free = useMemo(() => freeDays(raw?.windows), [raw]);
-  // where each shop's own goods are picked up, by area: its card says so beside the time
-  const placeOf = (slug: string) => {
-    const lang = getLang();
-    const ids = new Set(Object.values(raw?.windows ?? {}).filter((entry) => entry.shop === slug).flatMap((entry) => entry.areas));
-    return areas.filter((area) => ids.has(area.id) && area.id !== "other").map((area) => area[lang]);
-  };
+  // where each shop's own goods are picked up, by area: its card says so beside the time (and a group buy's ticket, its own)
+  const placeOf = (slug: string) => areaNames(Object.values(raw?.windows ?? {}).filter((entry) => entry.shop === slug).flatMap((entry) => entry.areas));
   const matches = shops.length + offers.length + finds.length;
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
@@ -325,7 +331,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       </h2>
       <ul class={openNow.length > 1 ? "deck deck-row" : "deck"} data-scroll-row="deck">
         {openNow.map((offer, at) => (
-          <Deal key={offer.id} offer={offer} color={page?.shops.find((shop) => shop.slug === offer.shop.slug)?.color ?? "amber"} now={page?.now ?? 0} at={at} />
+          <Deal key={offer.id} offer={offer} places={areaNames(raw?.windows?.[offer.id]?.areas ?? [])} color={page?.shops.find((shop) => shop.slug === offer.shop.slug)?.color ?? "amber"} now={page?.now ?? 0} at={at} />
         ))}
       </ul>
     </section>
@@ -691,10 +697,10 @@ const Fact = ({ name, children }: { name: string; children: string }) => (
 
 /**
  * A group buy open now, as a ticket: its first picture with its title and its shop on it; along a
- * torn line under it the stub, when it closes, when it can be picked up (or how many places there
- * are) and how many are in. `at`: its place in the row (the first few come up one after another).
+ * torn line under it the stub, when it closes, when it can be picked up (or where: `places`; or how many places
+ * there are) and how many are in. `at`: its place in the row (the first few come up one after another).
  */
-function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["color"]; now: number; at: number }) {
+function Deal({ offer, places, color, now, at }: { offer: HomeOffer; places: string[]; color: HomeShop["color"]; now: number; at: number }) {
   const left = offer.closesAt - now;
   const slot = offer.pickup?.slot;
   return (
@@ -722,7 +728,7 @@ function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["co
           {slot ? (
             <Fact name={t("stubPickup")}>{shortWhen(slot.at, now)}</Fact>
           ) : offer.pickups > 0 ? (
-            <Fact name={t("stubPickup")}>{t("stubPlaces", { n: offer.pickups })}</Fact>
+            <Fact name={t("stubPickup")}>{places.length ? `${places[0]}${offer.pickups > 1 ? ` +${offer.pickups - 1}` : ""}` : t("stubPlaces", { n: offer.pickups })}</Fact>
           ) : (
             offer.areas.length > 0 && <Fact name={t("stubDelivery")}>{t("stubAreas", { n: offer.areas.length })}</Fact>
           )}
