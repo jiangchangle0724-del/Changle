@@ -18,7 +18,7 @@ const RAD = Math.PI / 180;
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
 /** the finest the glass is drawn, in device pixels per CSS pixel, and what a phone that can't keep up drops to */
 const FINE = [2.5, 1.5, 1];
-/** a phone that has just opened the game has its hands full: for so long (ms) the glass only gets coarser, it isn't given up */
+/** a phone that has just opened the game has its hands full: for so long (ms) the glass only gets coarser; then it is tried once more before it's given up */
 const BUSY = 2500;
 /** how many times this tab found the glass too much for it: twice, and it's the bottle's picture from the start */
 const PLAIN_KEY = "changle.truth.plain";
@@ -99,8 +99,9 @@ export function GlassTable({
     let took = 0;
     let frames = 0;
     let late = 0;
-    /** when it was first there (0: not yet) */
+    /** when it was first there (0: not yet), and when it is tried again */
     let since = 0;
+    let again = 0;
     /** its picture, should it have to go (held on to: Safari forgets one that nothing holds) */
     let spare: HTMLImageElement | null = null;
     /** at rest it is always drawn as fine as it goes */
@@ -132,7 +133,13 @@ export function GlassTable({
       const last = FINE.length - 1;
       if (hopeless || each > 0.055) {
         if (fine === last) {
-          if (at - since > BUSY) giveUp();
+          if (at - since > BUSY) return giveUp();
+          // (the wine rocks once more, and it shows before anyone throws)
+          again ||= window.setTimeout(() => {
+            if (gone) return;
+            sloshV += 1.8;
+            wake();
+          }, since + BUSY - at + 50);
           return;
         }
         fine = last;
@@ -304,6 +311,7 @@ export function GlassTable({
       cancelAnimationFrame(raf);
       window.clearTimeout(still);
       window.clearTimeout(slow);
+      window.clearTimeout(again);
       sizes.disconnect();
       for (const off of turns) off?.();
       canvas.removeEventListener("webglcontextlost", lost);

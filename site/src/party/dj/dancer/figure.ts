@@ -305,6 +305,8 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       mesh.castShadow = mesh.receiveShadow = true;
       // (what you see through is drawn after what's under it: told, or three.js goes by where each sheet happened to be made)
       mesh.renderOrder = (mesh.material as THREE.Material).transparent ? 1 + nth + (skirt ? 0 : 3) : 0;
+      // (a sleeve fallen flat: its two sides lie in one place, and each hid the other in little teeth)
+      if (!skirt) (mesh.material as THREE.Material).depthWrite = false;
       root.add(mesh);
       return { drape, mesh, off: l.off };
     });
@@ -413,7 +415,13 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     arm: bones.get(`${s}Arm`)!,
     joints: Object.entries(file.curls ?? {}).filter(([k]) => k.startsWith(s) && bones.has(k)).map(([k, a]) => ({ bone: bones.get(k)!, axis: new THREE.Vector3(...a), f: ["Thumb", "Index", "Middle", "Ring", "Pinky"].findIndex((x) => k.includes(x)), j: Number(k.at(-1)) - 1 })),
     open: [0.3, 0.3, 0.3, 0.3, 0.3],
+    // (which way they go when they bend: across the way they point)
+    was: null as THREE.Vector3 | null,
+    trail: 0,
   }));
+  const _go = new THREE.Vector3();
+  const _bend = new THREE.Vector3();
+  const _long = new THREE.Vector3();
   let life = 0;
   const fingers = (dt: number) => {
     life += dt;
@@ -422,13 +430,26 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       const reach = _v.distanceTo(_w) / 0.43;
       const want = Math.max(0, Math.min(1, 0.32 + y * 1.5 + (reach - 0.8) * 1.1));
       for (let f = 0; f < 5; f++) h.open[f] += (want - h.open[f]) * (1 - Math.exp(-dt * (9 - f * 1.1)));
+      // they trail behind the hand: it rises, they hang; it stops, they catch up (from how fast the hand goes the way they'd bend)
+      const mid = h.joints.find((k) => k.f === 2 && k.j === 0);
+      if (mid && dt > 0) {
+        h.hand.getWorldPosition(_v).sub(root.position);
+        if (h.was) {
+          _go.subVectors(_v, h.was).divideScalar(dt);
+          _bend.copy(mid.axis).transformDirection(mid.bone.matrixWorld);
+          _long.setFromMatrixPosition(mid.bone.matrixWorld).sub(_w.setFromMatrixPosition(h.hand.matrixWorld)).normalize();
+          const fast = _go.dot(_bend.cross(_long));
+          h.trail += (Math.max(-0.17, Math.min(0.2, -0.13 * fast)) - h.trail) * (1 - Math.exp(-dt * 11));
+        }
+        (h.was ??= new THREE.Vector3()).copy(_v);
+      }
       for (const k of h.joints) {
         const o = h.open[k.f];
         const drift = 0.05 * Math.sin(life * 1.9 + k.f * 0.75 + side * 2.1);
         // (closed: more at the little finger; open: long, never bent back, the middle and ring fingers a little under the others, as a dancer holds them)
         const shut = k.f === 0 ? [0.04, 0.06, 0.1][k.j] : [0.14, 0.2, 0.12][k.j] * (0.7 + 0.14 * k.f);
         const wide = k.f === 0 ? [0.05, 0.06, 0.04][k.j] : [[-0.1, -0.02, 0], [0.12, 0.05, 0.02], [0.1, 0.06, 0.03], [-0.04, 0.02, 0.02]][k.f - 1][k.j];
-        k.bone.quaternion.setFromAxisAngle(k.axis, shut + (wide - shut) * o + drift * (k.j === 0 ? 1 : 0.6));
+        k.bone.quaternion.setFromAxisAngle(k.axis, shut + (wide - shut) * o + drift * (k.j === 0 ? 1 : 0.6) + h.trail * (k.f === 0 ? 0.25 : [1, 0.8, 0.45][k.j] * (0.85 + 0.08 * k.f)));
       }
     });
   };
@@ -476,12 +497,16 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       lids = k;
       setLids();
     },
-    look: (world) => {
+    air: (wind) => {
+      springs?.air(wind);
+      for (const h of hung) h.cloth.wind = wind;
+    },
+    look: (world, off = [0, 0]) => {
       // her eyes turn in her head to whoever she looks at, as far as eyes go; her lids go with them
       head.updateWorldMatrix(true, false);
       for (const e of eyes) {
         const p = head.worldToLocal(_v.copy(world)).sub(e.position).normalize();
-        _e.set(Math.max(-0.2, Math.min(0.14, -Math.asin(p.y))), Math.max(-0.46, Math.min(0.46, Math.atan2(p.x, p.z))), 0);
+        _e.set(Math.max(-0.2, Math.min(0.14, -Math.asin(p.y) - off[1])), Math.max(-0.46, Math.min(0.46, Math.atan2(p.x, p.z) + off[0])), 0);
         e.quaternion.setFromEuler(_e);
       }
       glance = Math.max(0, _e.x - 0.03) * 0.5;
