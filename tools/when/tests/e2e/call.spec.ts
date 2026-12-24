@@ -132,7 +132,7 @@ test("set, everyone has a ticket in their own time, with the others' under it; t
   await expect(mum.locator(".places")).toContainText("温哥华周六");
   // nobody goes out to eat; the world clock shows that moment everywhere
   await expect(mum.getByText("去哪吃")).toHaveCount(0);
-  await expect(mum.getByRole("link", { name: "各地几点" })).toHaveAttribute("href", /^\/tools\/clock\?t=\d{8}T\d{4}Z&c=vancouver,china,toronto$/);
+  await expect(mum.getByRole("link", { name: "各地几点" })).toHaveAttribute("href", /^\/tools\/clock\?t=\d{8}T\d{4}Z&c=vancouver,china,toronto&s=1$/);
   await act(request, p, { do: "starts", times: [1080, 1140] });
   await expect(mum.locator(".starts-times button")).toHaveText(["9:00", "10:00"]);
   await act(request, p, { do: "start", at: 1140 });

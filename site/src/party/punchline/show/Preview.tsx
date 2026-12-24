@@ -152,6 +152,26 @@ function cast(v: PunchView, votes: number[]): PunchView {
 }
 /** `blank=1`: the second of the two left it blank. */
 const blank = (v: PunchView): PunchView => (v.match && v.phase === "result" ? { ...v, match: { ...v.match, forfeit: true, sweep: null, answers: v.match.answers.map((a, i) => ({ ...a, text: i ? "" : a.text, votes: 0, voters: [], points: i ? 0 : 500 })) } } : v);
+/** `gloss=1`: what the answers say in the other language. */
+const GLOSS: Record<string, string> = {
+  "这里的人类会自己给自己拍照，还加滤镜": "The humans here take photos of themselves. Then add filters",
+  "Wi-Fi 密码到底是多少": "Seriously, what's the Wi-Fi password",
+  "今晚没人喝醉，除了那盆绿萝": "Nobody got drunk tonight, except the houseplant",
+  "我们又一次成功地没聊工作": "Once again, nobody talked about work",
+  "披萨比人先到": "The pizza got here before the people",
+  "Steve 的歌声，邻居的投诉": "Steve's singing, the neighbors' complaint",
+  "一半的人在找手机": "Half of us were looking for our phones",
+  "最后一个走的人负责关灯": "Last one out gets the lights",
+  "床上，但是坐起来了": "In bed, but sitting up",
+};
+const glossed = (v: PunchView): PunchView => ({ ...v, match: v.match && { ...v.match, answers: v.match.answers.map((a) => ({ ...a, gloss: GLOSS[a.text] ?? (/[\u4e00-\u9fff]/.test(a.text) ? "What it says in English, and it goes on for as long as the answer itself does" : "它的中文意思，写得跟原来那句一样长") })) }, best: v.best?.map((b) => ({ ...b, gloss: GLOSS[b.text] })) });
+/** `say=[["加钱","That'll cost extra"],["h h"]]`: these answers in place of the made-up ones, each with what it says in the other language. */
+type Said = [text: string, gloss?: string][];
+const saying = (v: PunchView, said: Said): PunchView => ({
+  ...v,
+  match: v.match && { ...v.match, answers: said.slice(0, v.match.final ? 8 : 2).map(([text, gloss], i) => ({ ...(v.match!.answers[i] ?? { ...v.match!.answers[0], ...(v.match!.answers[0].by ? { by: IDS[i] } : {}) }), text, gloss })) },
+  best: v.best && said[0] ? [{ ...v.best[0], text: said[0][0], gloss: said[0][1] }] : v.best,
+});
 const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
 
 export function ShowPreview() {
@@ -167,11 +187,14 @@ export function ShowPreview() {
   const bad = params.has("worst");
   const hands = params.get("votes");
   const none = params.has("blank");
+  const both = params.has("gloss");
+  const said = params.get("say");
   const v = useMemo(() => {
-    const it = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
+    const plain = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
+    const it = said ? saying(plain, JSON.parse(said) as Said) : both ? glossed(plain) : plain;
     if (none) return blank(it);
     return hands ? cast(it, hands.split(",").map(Number)) : it;
-  }, [scene, phaseAt, bad, hands, none]);
+  }, [scene, phaseAt, bad, hands, none, both, said]);
   const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {

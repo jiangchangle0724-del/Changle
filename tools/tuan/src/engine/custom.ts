@@ -11,7 +11,7 @@ import { PHOTO_RE } from "./ids";
 import { phoneDigits, phoneKey } from "./phone";
 import { weekdayOf } from "./slots";
 import { cleanLine, cleanLines } from "./text";
-import { vancouverDay } from "./time";
+import { dayAfter, vancouverDay } from "./time";
 
 /** What a shop asks about it: one of a few, any of a few, or words. */
 export const ASK_KINDS = ["one", "many", "text"] as const;
@@ -61,6 +61,8 @@ export interface CustomPlan {
   delivery: boolean;
   /** where to come for it, or "" */
   address: string;
+  /** 门牌 (T111): where exactly is told on its ticket, once it's agreed */
+  exact?: true;
   /** what people should know before they ask */
   note: string;
 }
@@ -113,7 +115,7 @@ export function readCustomPlan(input: unknown): CustomPlan | CustomPlanError {
   if (!whole(raw.most, 0, CUSTOM_MOST_MAX) || !whole(raw.deposit, 0, 100)) return "bad";
   return {
     on: raw.on, kinds, lead: raw.lead, ahead: raw.ahead, week: raw.week as boolean[], shut: [...new Set(shut)].sort(), most: raw.most, deposit: raw.deposit,
-    pickup: raw.pickup, delivery: raw.delivery, address: cleanLine(raw.address, CUSTOM_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, CUSTOM_NOTE_MAX),
+    pickup: raw.pickup, delivery: raw.delivery, address: cleanLine(raw.address, CUSTOM_ADDRESS_MAX) ?? "", ...(raw.exact === true ? { exact: true as const } : {}), note: cleanLines(raw.note, CUSTOM_NOTE_MAX),
   };
 }
 function readAsks(input: unknown): CustomAsk[] | CustomPlanError {
@@ -167,7 +169,6 @@ export const PRESET_NUMBERS: Record<CustomPreset, { lead: number; deposit: numbe
 
 // ---------- days ----------
 
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A day, and whether one can be had on it: open; "full", it makes no more for it; "shut", it makes none then; "soon", too close. */
 export interface CustomDay {

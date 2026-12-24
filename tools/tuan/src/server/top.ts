@@ -1,0 +1,204 @@
+// 热门 15 (src/engine/top.ts), kept: the best sellers counted every hour, the places merchants take a day at a time, and
+// what came of them. Home asks for what stands at the front of 为你推荐 (`homeTop`), a merchant's page for its own side of
+// it (`topPage`).
+import type { HomeTop, ShopGood, TopGood, TopPage } from "../api";
+import { isAway } from "../engine/away";
+import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_SHOP, KEPT_SPOTS, MEMBER_DAYS, SPOTS, spotOn, topDays, type Spot, type Taken } from "../engine/top";
+import { dayAfter, vancouverDay } from "../engine/time";
+import type { Shop, ShopKind } from "../engine/types";
+import { goodsOf, HAD } from "./store";
+import type { Who } from "./who";
+
+type Row = Record<string, unknown>;
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+const DAY = 86_400_000;
+/** More than are shown, for those that can't be had just now. */
+const COUNTED = 12;
+/** How far back a merchant's page looks at what came of it. */
+const BACK_DAYS = 30;
+/** What was there and what came of it is kept this long, and then gone. */
+const KEPT_DAYS = 60;
+/** Taking orders at `?1`, at a real shop that's shown on home: nothing else stands at its top. */
+const STANDS = "f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND s.status = 'live' AND s.listed = 1 AND s.demo = 0";
+
+/**
+ * Orders in the last thirty days, from which on the best sellers are counted once a day and not each hour: counting reads
+ * each of them some twenty times over, and D1's free plan reads five million rows a day for all of changle.ca (T104).
+ */
+const BUSY = 500;
+
+/**
+ * What the most different people bought lately (by phone number), counted afresh. An order called off, a sample, or one of
+ * the shop's own people doesn't count. `hourly`: only if there's been an order since the last count, and not in a busy month.
+ */
+export async function countBest(db: D1Database, now: number, hourly = false): Promise<void> {
+  if (hourly) {
+    const last = await db.prepare("SELECT (SELECT at FROM top_best WHERE id = 1) AS counted, (SELECT MAX(created_at) FROM orders) AS ordered").first<Row>();
+    if (typeof last?.counted === "number" && num(last.ordered) < last.counted) return;
+    const lately = await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM orders WHERE created_at >= ?1 LIMIT ${BUSY + 1})`).bind(now - BEST_DAYS * DAY).first<Row>();
+    if (num(lately?.n) > BUSY) return;
+  }
+  const { results } = await db
+    .prepare(
+      `SELECT f.shop_id AS shop, i.name AS name, COUNT(DISTINCT o.phone_key) AS buyers, MAX(o.created_at) AS last
+       FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id JOIN order_items l ON l.order_code = o.code JOIN items i ON i.id = l.item_id
+       WHERE o.created_at >= ?1 AND o.status != 'cancelled' AND o.sample = 0 AND o.own = 0 AND s.demo = 0 AND s.status = 'live' AND s.listed = 1
+       GROUP BY f.shop_id, i.name HAVING buyers >= ?2 ORDER BY buyers DESC, last DESC LIMIT ?3`,
+    )
+    .bind(now - BEST_DAYS * DAY, BEST_LEAST, COUNTED)
+    .all<Row>();
+  const goods = results.map((row) => ({ shop: text(row.shop), name: text(row.name), buyers: num(row.buyers) }));
+  await db.prepare("INSERT INTO top_best (id, at, goods) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET at = excluded.at, goods = excluded.goods").bind(now, JSON.stringify(goods)).run();
+}
+
+/** The front as it stands: the best sellers that can be had, and today's promoted ones in the order they were put there (each phone puts them in an order of its own). What a shop on its days off (休息几天) sells any day waits until it's back. */
+export async function homeTop(db: D1Database, now: number): Promise<HomeTop> {
+  const [counted, put] = await db.batch<Row>([db.prepare("SELECT goods FROM top_best WHERE id = 1"), db.prepare("SELECT offer_id AS offer, name FROM promos WHERE day = ?1 ORDER BY at").bind(vancouverDay(now))]);
+  const sold = JSON.parse(text(counted.results[0]?.goods) || "[]") as { shop: string; name: string; buyers: number }[];
+  if (!sold.length && !put.results.length) return { best: [], picks: [] };
+  const where = "SELECT i.id, i.offer_id, i.name, f.shop_id, f.kind, s.slug, s.name AS shop, s.kind AS trade FROM json_each(?2) w";
+  const [bests, picked] = await db.batch<Row>([
+    // (a good sold in last week's group buy is this week's good of that name; the shop's own goods first, they stay)
+    db.prepare(`${where} JOIN offers f ON f.shop_id = w.value->>'shop' JOIN shops s ON s.id = f.shop_id JOIN items i ON i.offer_id = f.id AND i.name = w.value->>'name' WHERE ${STANDS} AND ${HAD(now)} ORDER BY w.key, f.kind = 'store' DESC, f.closes_at DESC, i.pos`).bind(now, JSON.stringify(sold)),
+    db.prepare(`${where} JOIN offers f ON f.id = w.value->>'offer' JOIN shops s ON s.id = f.shop_id JOIN items i ON i.offer_id = f.id AND i.name = w.value->>'name' WHERE ${STANDS} AND ${HAD(now)} ORDER BY w.key, i.pos`).bind(now, JSON.stringify(put.results)),
+  ]);
+  const rows = [...bests.results, ...picked.results];
+  if (!rows.length) return { best: [], picks: [] };
+  const goods = new Map((await goodsOf(db, [...new Set(rows.map((row) => text(row.offer_id)))], 1000, now, "", [...new Set(rows.map((row) => text(row.id)))])).map((good) => [good.id, good]));
+  // each good whole, its options together; one with no picture, or sold out, stands aside until it can be had again
+  const whole = (list: Row[]): TopGood[][] => {
+    const byGood = new Map<string, TopGood[]>();
+    for (const row of list) {
+      const good = goods.get(text(row.id));
+      if (!good) continue;
+      const key = `${text(row.offer_id)}\n${text(row.name)}`;
+      const { detail: _, ...tile } = good as ShopGood & { offerId: string };
+      byGood.set(key, [...(byGood.get(key) ?? []), { ...tile, store: text(row.kind) === "store", shop: { slug: text(row.slug), name: text(row.shop), kind: text(row.trade) as ShopKind } }]);
+    }
+    return [...byGood.values()].filter((options) => options.some((one) => one.left) && options.some((one) => one.photo));
+  };
+  const shopOf = new Map(bests.results.map((row) => [`${text(row.offer_id)}\n${text(row.name)}`, text(row.shop_id)]));
+  const seen = new Set<string>();
+  const best: TopGood[] = [];
+  for (const options of whole(bests.results)) {
+    const shop = shopOf.get(`${options[0].offerId}\n${options[0].name}`);
+    const one = sold.find((each) => each.shop === shop && each.name === options[0].name);
+    if (!one || seen.has(`${shop}\n${one.name}`)) continue;
+    seen.add(`${shop}\n${one.name}`);
+    best.push(...options.map((good) => ({ ...good, buyers: one.buyers })));
+    if (seen.size === BEST) break;
+  }
+  const stands = new Set(best.map((good) => `${good.offerId}\n${good.name}`));
+  return { best, picks: whole(picked.results).flat().filter((good) => !stands.has(`${good.offerId}\n${good.name}`)) };
+}
+
+/** The kept places an account may still take in a day's month; none without a membership. */
+const memberLeft = (who: Who, used: ReadonlyMap<string, number>, day: string): number => (who.member ? MEMBER_DAYS - (used.get(day.slice(0, 7)) ?? 0) : 0);
+
+/** A merchant's side of it: what it may put there and when, and what came of what it did. */
+export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, who: Who, now: number): Promise<TopPage> {
+  const today = vancouverDay(now);
+  const days = topDays(today);
+  const since = dayAfter(today, -BACK_DAYS);
+  const from = now - BACK_DAYS * DAY;
+  const why: TopPage["why"] = shop.demo ? "demo" : shop.status !== "live" ? "closed" : !shop.listed ? "unlisted" : null;
+  const [offers, taken, mine, used, looked, sold] = await db.batch<Row>([
+    db.prepare(`SELECT f.id, f.title, f.kind, f.slots, f.closes_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?2 AND ${STANDS} ORDER BY f.kind = 'store' DESC, f.closes_at LIMIT 10`).bind(now, shop.id),
+    db.prepare("SELECT day, kind, COUNT(*) AS n FROM promos WHERE day >= ?1 GROUP BY day, kind").bind(today),
+    db.prepare("SELECT p.day, p.kind, p.offer_id, p.name, (SELECT i.id FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1) AS item FROM promos p WHERE p.shop_id = ?1 AND p.day >= ?2 ORDER BY p.day").bind(shop.id, since),
+    db.prepare("SELECT substr(day, 1, 7) AS month, COUNT(*) AS n FROM promos WHERE account = ?1 AND kind = 'member' AND day >= ?2 GROUP BY month").bind(who.id, `${today.slice(0, 7)}-01`),
+    // (by the phones that saw it and opened it, each once a visit)
+    db.prepare("SELECT i.offer_id, i.name, e.kind, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item WHERE e.shop = ?1 AND e.at >= ?2 AND e.kind IN ('topsee', 'topopen') GROUP BY i.offer_id, i.name, e.kind").bind(shop.slug, from),
+    db.prepare("SELECT p.offer_id, p.name, COUNT(*) AS n FROM promo_sales p JOIN orders o ON o.code = p.order_code JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ?1 AND p.at >= ?2 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name").bind(shop.id, from),
+  ]);
+  const ids = offers.results.map((row) => text(row.id));
+  const goods = why ? [] : await goodsOf(db, ids, 1000, now);
+  const titles = new Map(offers.results.map((row) => [text(row.id), text(row.kind) === "store" ? "" : text(row.title)]));
+  // (休息几天: what it sells any day isn't to be had then, so it wouldn't stand there; where buyers book a time, it would)
+  const rests = new Set(offers.results.filter((row) => text(row.kind) === "store" && !text(row.slots)).map((row) => text(row.id)));
+  const takenOf = (day: string, kind: Spot): number => num(taken.results.find((row) => row.day === day && row.kind === kind)?.n);
+  const takenOn = (day: string): Taken => ({ free: takenOf(day, "free"), member: takenOf(day, "member") });
+  const usedIn = new Map(used.results.map((row) => [text(row.month), num(row.n)]));
+  const count = (rows: Row[], offerId: string, name: string, kind?: string) => num(rows.find((row) => row.offer_id === offerId && row.name === name && (!kind || row.kind === kind))?.n);
+  const up = new Map<string, TopPage["up"][number]>();
+  const photos = new Map(goods.filter((good) => good.photo).map((good) => [`${good.offerId}\n${good.name}`, good.photo]));
+  for (const row of mine.results) {
+    const offerId = text(row.offer_id);
+    const name = text(row.name);
+    const key = `${offerId}\n${name}`;
+    const one = up.get(key) ?? { offerId, itemId: text(row.item), name, photo: photos.get(key) ?? null, days: [], seen: count(looked.results, offerId, name, "topsee"), opened: count(looked.results, offerId, name, "topopen"), sold: count(sold.results, offerId, name) };
+    one.days.push({ day: text(row.day), kind: text(row.kind) as Spot });
+    up.set(key, one);
+  }
+  return {
+    name: shop.name,
+    why,
+    today,
+    days: days.map((day) => {
+      const its = mine.results.filter((row) => row.day === day).length;
+      return { day, spot: its >= EACH_SHOP ? null : spotOn(takenOn(day), day === today, memberLeft(who, usedIn, day)), left: SPOTS - takenOn(day).free - takenOn(day).member, mine: its, ...(isAway(shop.away, now, day) ? { away: true as const } : {}) };
+    }),
+    // (one a good, with a picture: what's put at the top of home has to be worth looking at)
+    goods: [...new Map(goods.filter((good) => good.photo && good.left).map((good) => [`${good.offerId}\n${good.name}`, good])).values()].map(({ detail: _, ...good }) => ({ ...good, title: titles.get(good.offerId) ?? "", ...(rests.has(good.offerId) ? { rests: true as const } : {}) })),
+    up: [...up.values()],
+    member: who.member === true,
+    memberLeft: Math.max(0, memberLeft(who, usedIn, today)),
+    now,
+  };
+}
+
+/** A good put at the top of home on these days, each while there's a place for it. The days it got, and those it didn't. */
+export async function putUp(db: D1Database, shop: Shop, who: Who, offerId: string, name: string, days: readonly string[], now: number): Promise<{ got: string[]; full: string[] }> {
+  const today = vancouverDay(now);
+  const got: string[] = [];
+  const full: string[] = [];
+  for (const day of days) {
+    // (the places are counted in the same statement that takes one: two merchants at once can't both have the last)
+    const take = (kind: Spot) =>
+      db
+        .prepare(
+          `INSERT INTO promos (day, shop_id, offer_id, name, kind, account, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+           WHERE (SELECT COUNT(*) FROM promos WHERE day = ?1) < ${SPOTS} AND (SELECT COUNT(*) FROM promos WHERE day = ?1 AND shop_id = ?2) < ${EACH_SHOP}
+             AND CASE ?5
+               WHEN 'free' THEN ?8 = 1 OR (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'free') < ${SPOTS - KEPT_SPOTS}
+               ELSE (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'member') < ${KEPT_SPOTS}
+                 AND (SELECT COUNT(*) FROM promos WHERE account = ?6 AND kind = 'member' AND substr(day, 1, 7) = substr(?1, 1, 7)) < ${MEMBER_DAYS}
+             END
+           ON CONFLICT(day, offer_id, name) DO NOTHING`,
+        )
+        .bind(day, shop.id, offerId, name, kind, who.id, now, day === today ? 1 : 0)
+        .run();
+    let done = (await take("free")).meta.changes > 0;
+    if (!done && who.member && day !== today) done = (await take("member")).meta.changes > 0;
+    // (there already: that's what was asked for)
+    if (!done) done = !!(await db.prepare("SELECT 1 FROM promos WHERE day = ?1 AND offer_id = ?2 AND name = ?3").bind(day, offerId, name).first());
+    (done ? got : full).push(day);
+  }
+  return { got, full };
+}
+
+/** Once a day: what's too old for any page goes. */
+export async function expireTop(db: D1Database, now: number): Promise<void> {
+  await db.batch([db.prepare("DELETE FROM promos WHERE day < ?1").bind(dayAfter(vancouverDay(now), -KEPT_DAYS)), db.prepare("DELETE FROM promo_sales WHERE at < ?1").bind(now - KEPT_DAYS * DAY)]);
+}
+
+/** Taken down, from today on (what has been stays, for the numbers). */
+export async function takeDown(db: D1Database, shop: Shop, offerId: string, name: string, days: readonly string[], now: number): Promise<void> {
+  await db.prepare("DELETE FROM promos WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))").bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
+}
+
+/** An order with goods its buyer opened from the top of home lately: noted for the merchant's numbers, for the goods that are promoted these days. */
+export async function noteTopSale(db: D1Database, code: string, itemIds: readonly string[], now: number): Promise<void> {
+  if (!itemIds.length) return;
+  await db
+    .prepare(
+      `INSERT INTO promo_sales (order_code, offer_id, name, at) SELECT DISTINCT o.code, i.offer_id, i.name, ?3
+       FROM orders o JOIN order_items l ON l.order_code = o.code JOIN items i ON i.id = l.item_id
+       WHERE o.code = ?1 AND o.own = 0 AND o.sample = 0 AND i.id IN (SELECT value FROM json_each(?2))
+         AND EXISTS (SELECT 1 FROM promos p WHERE p.offer_id = i.offer_id AND p.name = i.name AND p.day IN (?4, ?5))
+       ON CONFLICT DO NOTHING`,
+    )
+    .bind(code, JSON.stringify(itemIds.slice(0, 60)), now, vancouverDay(now), vancouverDay(now - DAY))
+    .run();
+}

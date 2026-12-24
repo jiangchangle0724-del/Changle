@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sliceLabel, type Slice } from "../../data/wheel";
 import { colorsFor } from "../../games/wheel/looks";
 import { GoButton, WheelAsk, WheelCard, WheelName, WheelToast } from "../../games/wheel/parts";
+import { SendSheet, type Tonight } from "../../games/wheel/Send";
 import { WheelShop } from "../../games/wheel/Shop";
 import { PutIn, PutInAsk, PutInHead, WhoseSlice } from "../../games/wheel/Write";
 import { wheelSfx } from "../../games/wheel/sound";
@@ -40,6 +41,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const canAct = mine || isHost;
   const mySpin = v.phase === "spin" && mine;
   const [editing, setEditing] = useState(false);
+  /** a guest takes the wheel home, as a picture (the host's shelf has the same) */
+  const [keeping, setKeeping] = useState(false);
   const loud = (room?.screens ?? 0) > 0 ? 0.3 : 0.55;
   const w = useNetWheel({ v, label, dry: custom, hand: mySpin, sound, vol: mine ? 1 : loud });
   useYourTurn(mySpin);
@@ -74,6 +77,10 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
     const id = window.setTimeout(() => setOnItsWay(false), 2400);
     return () => window.clearTimeout(id);
   }, [onItsWay]);
+  const top = v.night?.top;
+  const whose = players.findIndex((p) => p.id === top?.by);
+  const tonight: Tonight = { net: true, people: players, wrote: !!v.wrote, night: v.night && { spins: v.night.spins, top: top && { ...top, by: whose < 0 ? undefined : whose } } };
+
   const asks = !!v.due && !noThanks && v.phase === "spin" && !w.close;
 
   const rules = (
@@ -141,7 +148,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             {v.due === "late" ? (zh ? "这里还没有你塞的" : "None are yours yet") : zh ? "你塞的被转到了" : "Yours came up"}
           </PutInAsk>
         ) : (
-          <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} wrote={!!v.wrote} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} />
+          <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} wrote={!!v.wrote} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} onKeep={() => setKeeping(true)} />
         ))}
 
       {!write && (
@@ -239,8 +246,10 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
           onHeat={(heat) => g("heat", { heat: family ? 1 : heat })}
           doer={v.who}
           onDoer={(who) => g("who", { who })}
+          tonight={tonight}
         />
       )}
+      <SendSheet open={keeping} onClose={() => setKeeping(false)} gel={GAME_BY_ID.wheel.gel} slices={v.slices as Slice[]} tonight={tonight} />
     </NetFrame>
   );
 }

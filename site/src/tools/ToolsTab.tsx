@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { Clock3, Coins, Scale, type LucideIcon } from "lucide-react";
+import { leavePlace } from "../home/places";
 import type { T } from "../i18n";
 import { launchTile, useToolTaps, warmTools } from "../lib/launch";
 import "../lib/launch.css";
+import { pathOf } from "../router";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 import { TOOLS, type ToolId } from "./ids";
@@ -50,10 +52,12 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T; /** a day it stops bei
  * `WHEN_ON_TAB`), what's on around town (玩什么, at /go), where to eat (随便, at /eat), group buys
  * (跟一单, at /tuan), a trip's bills (两清, at /split), one's own money (心里有数, at /tools/finance), a mountain
  * of one's own and a birth chart (见山, at jian.changle.ca), and money, time across cities and price per unit,
- * which open on a page of their own (/tools/currency, /tools/clock, /tools/price; ToolPage.tsx).
+ * which open on a page of their own (/tools/currency, /tools/clock, /tools/price; ToolPage.tsx). Last, a paper for the
+ * wish jar: whoever didn't find theirs can say what is missing (the games' list ends the same way, home/PartyTab.tsx).
  */
 export function ToolsTab() {
   const { lang } = useStore();
+  const zh = lang === "zh";
   useEffect(() => warmTools(loadPages), []);
   const taps = useToolTaps();
   const glance = useGlance(lang);
@@ -69,6 +73,13 @@ export function ToolsTab() {
       {ON_A_PAGE.map((t) => (
         <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" isNew={!!t.newUntil && new Date().toISOString().slice(0, 10) < t.newUntil} line={glance[t.id] ?? t.line[lang]} href={`/tools/${t.id}`} />
       ))}
+      <a className="mode-btn library-wish" href={pathOf({ kind: "home", tab: "wish", wish: "new" })} onClick={() => leavePlace("tools", "wish")}>
+        <span>
+          <strong>{zh ? "还缺什么工具？" : "Missing a tool?"}</strong>
+          <small>{zh ? "许个愿，票多的先做" : "Make a wish. Top votes get built."}</small>
+        </span>
+        <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
+      </a>
     </div>
   );
 }

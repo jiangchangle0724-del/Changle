@@ -429,6 +429,21 @@
 .pi-replay-foot > .is-sure {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* while the words are written in, the button fills up: the same number twice, dark on what is done, light on the rest */
+.pi-replay-foot .ui-button:has(.pi-replay-made) {
+  overflow: hidden;
+}
+.pi-replay-far {
+  color: var(--color-text);
+}
+.pi-replay-made {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--gel);
+  color: var(--on-gel);
+}
 .pi-replay-foot > div > :only-child {
   grid-column: 1 / -1;
   justify-self: center;
@@ -481,6 +496,9 @@
   .pi-replay-words > li:last-child {
     margin-inline-end: auto;
   }
+}
+/* (where the two stand close together the bin says enough, and what is kept stays on one line) */
+@media (orientation: landscape), (max-width: 374px) {
   .pi-replay-foot .ui-button {
     padding-inline: var(--space-4);
   }

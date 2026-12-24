@@ -13,9 +13,10 @@
  */
 import { asSwitch, canTick } from "./switch";
 
-/** (the button has to be positioned: one that isn't is made so, on an iPhone only) */
+/** (the button has to be positioned: one that isn't is made so, on an iPhone only. The button, not what the tick was
+    put in: ui/Button keeps its words in a span of its own, and only a tap right on the words ticked) */
 const lieOver = (el: HTMLElement | null) => {
-  const button = el?.parentElement;
+  const button = el?.closest<HTMLElement>("button, a") ?? el?.parentElement;
   if (button && getComputedStyle(button).position === "static") button.style.position = "relative";
 };
 

@@ -1,0 +1,877 @@
+<?xml version="1.0" encoding="UTF-8" ?> 
+<rss xmlns:bc="http://bibliocommons.com/rss/1.0/modules/event/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <atom:link href="https://vpl.bibliocommons.com/events/rss/all" rel="self" type="application/rss+xml" />
+    <title>Events | Vancouver Public Library</title>
+    <description>Events RSS feed</description>
+    <link>https://vpl.bibliocommons.com/events</link>
+    <language>en-ca</language>
+    <lastBuildDate>Sat, 31 Oct 2026 12:50:00 UT</lastBuildDate>
+    <generator>BiblioCommons</generator>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+library@example.org. <br>
+</p>
+<ul><li>Takes place in the meeting room</li><li>Movement-based activities can be adapted to different abilities</li><li>The lighting is bright and natural</li><li>The expected noise level is medium to&nbsp;loud</li><li>Maximum capacity is 25 adults and their child</li></ul>
+<ul></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/firehall-branch" target="_blank">Firehall Branch</a> page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613e384523092f0031e8f0</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613e384523092f0031e8f0</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T10:15</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T10:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Firehall Branch</bc:name> <bc:id>FHL</bc:id><bc:latitude>49.26277040000001</bc:latitude><bc:longitude>-123.137498</bc:longitude><bc:number>1455</bc:number><bc:street>West 10th Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6H 1J8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Man in the Moon</title>
+      <description>
+        <![CDATA[<p>VPL’s   Man in the Moon program provides opportunities for fathers and caregivers who   are men and non-binary to learn ways to support early literacy and language   development in their children through playing, singing, talking and reading   together. For ages newborn to eighteen months. This 8-week program runs every Sunday from September 27&nbsp;to November 15.</p>
+
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.<br></p>
+<p>• Takes place in a programming room<br>• Movement-based activities can be adapted to different abilities<br>
+</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/terry-salman-branch">Terry Salman Branch</a>&nbsp;page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a80b624a821f90037ee1040</link>
+      <guid>https://vpl.bibliocommons.com/events/6a80b624a821f90037ee1040</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/69bddff5205e708873aeb9ee6229b387/BiblioEvents_Banners_ManintheMoon_760x380(002).jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Terry Salman Branch</bc:name> <bc:id>TSN</bc:id><bc:latitude>49.2438697</bc:latitude><bc:longitude>-123.10771870000002</bc:longitude><bc:number>4575</bc:number><bc:street>Clancy Loranger Way</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5Y 2M4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Stay and Play </title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+library@example.org. <br>
+</p>
+<ul><li>Takes place in the meeting room</li><li>The lighting is bright and natural</li><li>Maximum capacity is 25 adults and their child</li></ul>
+<ul></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/firehall-branch" target="_blank">Firehall Branch</a> page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613e4fe9de6536001d9946</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613e4fe9de6536001d9946</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T10:45</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:15</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Firehall Branch</bc:name> <bc:id>FHL</bc:id><bc:latitude>49.26277040000001</bc:latitude><bc:longitude>-123.137498</bc:longitude><bc:number>1455</bc:number><bc:street>West 10th Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6H 1J8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>LEGO® Block Party </title>
+      <description>
+        <![CDATA[<p>Come to the library for some LEGO<sup>®</sup> building fun at this block party! Connect with other kids and break out the bricks for a building bonanza at the library.<strong> </strong>Adults accompanying children under 9 must stay in the library for the duration of the program.&nbsp;For Grades K-7. Drop-in.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+<a href="https://vpl.bibliocommons.com/events/series/library@example.org%20">library@example.org</a>. </p>
+<ul><li>Takes      place in a programming room</li><li>Participants are welcome to move, stim, or take breaks as needed</li><li>Sensory Kits with fidget toys, ear defenders, and sunglasses are available</li></ul>
+<ul></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/champlain-heights-branch">Champlain Heights Branch</a>&nbsp;page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6ab15781001a4a0e055aecd9</link>
+      <guid>https://vpl.bibliocommons.com/events/6ab15781001a4a0e055aecd9</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">School Age Children</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Champlain Heights Branch</bc:name> <bc:id>CHA</bc:id><bc:latitude>49.21899102082658</bc:latitude><bc:longitude>-123.03946833956871</bc:longitude><bc:number>7110</bc:number><bc:street>Kerr St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5S 4W2</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p><strong>Accessibility Information</strong></p>
+<ul><li>Movement-based activities can be adapted to different abilities</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The lighting is bright<br><br>VPL is committed to
+ making our programs accessible for all. If you have an access need that
+ we have not addressed here, please email us at library@example.org. <br><br>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/kitsilano-branch">Kitsilano Branch</a> page.</li></ul>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613df20e562e28009bc7bd</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613df20e562e28009bc7bd</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Kitsilano Branch</bc:name> <bc:id>KIT</bc:id><bc:latitude>49.2647144</bc:latitude><bc:longitude>-123.16878129999998</bc:longitude><bc:number>2425</bc:number><bc:street>MacDonald St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6K 3Y9</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>Participants can sit on the floor, in chairs, or stand at any time.</li><li>The expected noise level is loud.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb2f</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb2f</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>PAWS 4 Stories </title>
+      <description>
+        <![CDATA[<p>Children can practice read-aloud skills in 15-minute, one-on-one sessions with a therapy dog and their human companion. Parents and caregivers should be present during the program. <br></p>
+<p>Drop in, first come first served.&nbsp;For Grades K-7.<br><br><strong>Accessibility Information</strong></p>
+
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. <br>
+</p>
+<ul><li>Takes place in a programming room</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>Maximum program capacity will be 1 child or family/friend group at a time. Siblings are welcome.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the<a href="https://www.vpl.ca/location/west-point-grey-branch"> West Point Grey Branch</a>&nbsp;page. </p>
+<p></p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a7ce7e3452bb101b574c3b0</link>
+      <guid>https://vpl.bibliocommons.com/events/6a7ce7e3452bb101b574c3b0</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">School Age Children</category><category domain="Language">English</category> <bc:location>
+        <bc:name>West Point Grey Branch</bc:name> <bc:id>WPG</bc:id><bc:latitude>49.26371907297911</bc:latitude><bc:longitude>-123.2110434</bc:longitude><bc:number>4566</bc:number><bc:street>West 10th Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6R 2J1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>ESL Conversation Practice</title>
+      <description>
+        <![CDATA[<p>Meet 
+new friends and practice your English conversation skills with other 
+English language learners. This is a supportive and casual meet-up. </p>
+<p>For intermediate speakers.</p>
+<p>Drop in.<strong><br><br>Due to renovations Fraserview Branch may be closed. Please call or check our website to ensure that we are open before attending this program.</strong><br><br></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.  </p>
+<ul><li>Entrance at street level, button-engaged automatic doors </li></ul>
+<ul><li>Mobility-device accessible washroom – grab handles </li></ul>
+<ul><li>Meeting room lift at main entry <strong>Note</strong>: the lift does not align with current non-automated door </li></ul>
+<ul><li>Designated parking at northeast corner and street parking in front </li></ul>
+<p>For more information on physical access, view the Accessibility information at <a href="https://www.vpl.ca/location/fraserview-branch" target="_blank" rel="noreferrer noopener">Fraserview Branch</a> </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a7366fff213992f00c9c3ed</link>
+      <guid>https://vpl.bibliocommons.com/events/6a7366fff213992f00c9c3ed</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/cfba234d64ee165e2e705fd590bfefe0/BiblioEvents_Banners_ESL_ConversationCircle_3_760x380.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T11:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T12:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Type">Meetups</category><category domain="Audience">Adults</category><category domain="Audience">ESL Learners</category><category domain="Audience">Newcomers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Fraserview Branch</bc:name> <bc:id>FRV</bc:id><bc:latitude>49.21966279999999</bc:latitude><bc:longitude>-123.0668809</bc:longitude><bc:number>1950 </bc:number><bc:street>Argyle Drive</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5P 2A8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together. Drop-in.</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Takes place in a programming room.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>The expected noise level is loud. Ear defenders are available with notice.</li></ul>
+<p>VPL is committed to making our programs accessible 
+for all. If you have an access need that we have not addressed here, 
+please email us at library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library </a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a74f249c80d09476c92efc5</link>
+      <guid>https://vpl.bibliocommons.com/events/6a74f249c80d09476c92efc5</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>The Learnary Stitchery</title>
+      <description>
+        <![CDATA[<p>Bring your hand stitching project (embroidery, knitting, crochet, etc.), share skills and socialize.</p>
+<p>In partnership with <a href="https://thelearnary.ca/" target="_blank">The Learnary</a>. <br></p>
+<p>Free, Drop-in.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/69e10111bd9a3c316a534b44</link>
+      <guid>https://vpl.bibliocommons.com/events/69e10111bd9a3c316a534b44</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/8bfb1546fc264fe3d7b2a1e4d45771c0/meetups.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T13:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T15:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Meetups</category><category domain="Audience">Adults</category><category domain="Audience">Newcomers</category><category domain="Audience">Seniors</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Hastings Branch</bc:name> <bc:id>HAS</bc:id><bc:latitude>49.2810132</bc:latitude><bc:longitude>-123.05020009999998</bc:longitude><bc:number>2674</bc:number><bc:street>East Hastings St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5K 1Z6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>ESL Conversation Practice</title>
+      <description>
+        <![CDATA[<p>Meet 
+new friends and practice your English conversation skills with other 
+English language learners. This is a supportive and casual meet-up. </p>
+<p>For intermediate speakers.</p><p>Drop-in.</p><p><strong>Accessibility Information:</strong><br>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.  <br><br>• Takes place indoors in a small group space<br>• Electronic screens, bright colours, and or reflective surfaces may be present<br>• The expected noise level is moderate to loud<br><br>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/n%C9%99%CC%81c%CC%93a%CA%94mat-ct-strathcona" target="_blank">nə́c̓aʔmat ct Strathcona Branch</a> page.</p>
+
+]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a8dfdbf2dac6e003721ac06</link>
+      <guid>https://vpl.bibliocommons.com/events/6a8dfdbf2dac6e003721ac06</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/cfba234d64ee165e2e705fd590bfefe0/BiblioEvents_Banners_ESL_ConversationCircle_3_760x380.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T14:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T15:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Type">Meetups</category><category domain="Audience">Adults</category><category domain="Audience">ESL Learners</category><category domain="Audience">Newcomers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>nə́c̓aʔmat ct Strathcona Branch</bc:name> <bc:id>NCS</bc:id><bc:latitude>49.2809626</bc:latitude><bc:longitude>-123.08878370000002</bc:longitude><bc:number>730</bc:number><bc:street>East Hastings St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6A 1R5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>Participants can sit on the floor, in chairs, or stand at any time.</li><li>The expected noise level is loud.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb30</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb30</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.<strong></strong></p><p><strong>Accessibility Information</strong></p>
+
+VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.<br><ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The expected noise level is loud</li><li>Movement-based activities can be adapted to different abilities</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/renfrew-branch">Renfrew Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a655b3ee9de6536001e4ef5</link>
+      <guid>https://vpl.bibliocommons.com/events/6a655b3ee9de6536001e4ef5</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Audience">Family</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Renfrew Branch</bc:name> <bc:id>REN</bc:id><bc:latitude>49.250982039080064</bc:latitude><bc:longitude>-123.04225870290225</bc:longitude><bc:number>2969 </bc:number><bc:street>East 22nd Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5M 2Y3</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.&nbsp;Drop-in.</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Takes place in a programming room.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>The expected noise level is loud.</li></ul>
+<p><strong></strong>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library&nbsp;</a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a74f026f4e5db3d00c6f4f3</link>
+      <guid>https://vpl.bibliocommons.com/events/6a74f026f4e5db3d00c6f4f3</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Baby Stay and Play</title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 – 18 months.</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Takes place in a programming room.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>The expected noise level is loud.</li></ul>
+<p>VPL is committed to making our programs accessible 
+for all. If you have an access need that we have not addressed here, 
+please email us at library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library </a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a74f12af4e5db3d00c6f555</link>
+      <guid>https://vpl.bibliocommons.com/events/6a74f12af4e5db3d00c6f555</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p><strong>Accessibility Information</strong></p>
+<ul><li>Movement-based activities can be adapted to different abilities</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The lighting is bright<br><br>VPL is committed to
+ making our programs accessible for all. If you have an access need that
+ we have not addressed here, please email us at library@example.org. <br><br>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/kitsilano-branch">Kitsilano Branch</a> page.</li></ul>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613df20e562e28009bc7be</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613df20e562e28009bc7be</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Kitsilano Branch</bc:name> <bc:id>KIT</bc:id><bc:latitude>49.2647144</bc:latitude><bc:longitude>-123.16878129999998</bc:longitude><bc:number>2425</bc:number><bc:street>MacDonald St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6K 3Y9</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p>
+<p></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>Participants can sit on the floor, in chairs, or stand at any time.</li><li>The expected noise level is loud.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb31</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6239270e562e28009beb31</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.<strong></strong></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.<br></p>
+<ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The expected noise level is loud</li><li>Movement-based activities can be adapted to different abilities.</li></ul><p>For more information on physical access, view the Accessibility information on the&nbsp;</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a655bb8e9de6536001e4f2b</link>
+      <guid>https://vpl.bibliocommons.com/events/6a655bb8e9de6536001e4f2b</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Renfrew Branch</bc:name> <bc:id>REN</bc:id><bc:latitude>49.250982039080064</bc:latitude><bc:longitude>-123.04225870290225</bc:longitude><bc:number>2969 </bc:number><bc:street>East 22nd Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5M 2Y3</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.&nbsp;Drop-in.</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Takes place in a programming room.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>The expected noise level is loud.</li></ul>
+<p><strong></strong>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library&nbsp;</a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a74f026f4e5db3d00c6f4f4</link>
+      <guid>https://vpl.bibliocommons.com/events/6a74f026f4e5db3d00c6f4f4</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T13:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T13:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.<strong></strong></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.<br></p>
+<ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The expected noise level is loud</li><li>Movement-based activities can be adapted to different abilities.</li></ul><p>For more information on physical access, view the Accessibility information on the&nbsp;</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a655bb8e9de6536001e4f2c</link>
+      <guid>https://vpl.bibliocommons.com/events/6a655bb8e9de6536001e4f2c</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T13:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T14:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Renfrew Branch</bc:name> <bc:id>REN</bc:id><bc:latitude>49.250982039080064</bc:latitude><bc:longitude>-123.04225870290225</bc:longitude><bc:number>2969 </bc:number><bc:street>East 22nd Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5M 2Y3</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Baby Stay and Play</title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 – 18 months.</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Takes place in a programming room.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>The expected noise level is loud.</li></ul>
+<p>VPL is committed to making our programs accessible 
+for all. If you have an access need that we have not addressed here, 
+please email us at library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library </a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a74f12af4e5db3d00c6f556</link>
+      <guid>https://vpl.bibliocommons.com/events/6a74f12af4e5db3d00c6f556</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T13:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T14:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Teen Drop-In</title>
+      <description>
+        <![CDATA[<p>Looking for a new place to hang out or study beyond school and home? Stop by the Teen Space to chill, study, and connect with your peers at this weekly meet-up.</p>
+<p><strong>Here’s what to expect:</strong></p>
+<ul>
+ <li>A quiet, laid-back space to read, study,      and hangout with other teens</li>
+ <li>Have homework questions? Ask a staff      member or librarian</li><li>Snacks, games, and chill activities for when      you need a brain break</li></ul>
+<p>*No session on Monday, October 12th</p>
+<p>For ages 13 – 18</p>
+<p><strong><br></strong></p>
+<p><strong>Accessibility Information</strong></p>
+<ul><li>This program takes place in an open area of the library (L3 Teen Space)</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Background music may be played at a low volume</li><li>Sensory Kits with fidget toys, ear defenders, sunglasses are available</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library</a> page</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a7f958961e11c0051776119</link>
+      <guid>https://vpl.bibliocommons.com/events/6a7f958961e11c0051776119</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/8bfb1546fc264fe3d7b2a1e4d45771c0/meetups.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T15:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T17:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Meetups</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Renfrew Branch</bc:name> <bc:id>REN</bc:id><bc:latitude>49.250982039080064</bc:latitude><bc:longitude>-123.04225870290225</bc:longitude><bc:number>2969 </bc:number><bc:street>East 22nd Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5M 2Y3</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Studio Mondays</title>
+      <description>
+        <![CDATA[<p>Come and be inspired by our library materials and have some hands-on 
+fun with simple art activities. Please dress to get messy.<strong>&nbsp;</strong>Adults accompanying children under 9 must stay in the library for the duration of the program. For Grades 
+K-7. Drop-in.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+<a href="https://vpl.bibliocommons.com/events/series/library@example.org%20">library@example.org</a>. </p>
+<ul><li>Takes      place in a programming room</li><li>Participants are welcome to move, stim, or take breaks as needed</li><li>Sensory Kits with fidget toys, ear defenders, and&nbsp;sunglasses&nbsp;are available</li></ul>
+<ul></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/champlain-heights-branch">Champlain Heights Branch</a>&nbsp;page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a623976f4e5db3d00c3b809</link>
+      <guid>https://vpl.bibliocommons.com/events/6a623976f4e5db3d00c3b809</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T15:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">School Age Children</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Champlain Heights Branch</bc:name> <bc:id>CHA</bc:id><bc:latitude>49.21899102082658</bc:latitude><bc:longitude>-123.03946833956871</bc:longitude><bc:number>7110</bc:number><bc:street>Kerr St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5S 4W2</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>PAWS 4 Stories </title>
+      <description>
+        <![CDATA[<p>Children can practice read-aloud skills in 15-minute, one-on-one sessions with a therapy dog and their human companion. Parents and caregivers should be present during the program. <br></p>
+<p>Registration is required. Space is limited. Please phone the branch at 604.665.3962 to register.&nbsp;&nbsp;<br>Grades K-7.<br><br><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. <br>
+</p>
+<ul><li>Takes place in a programming room</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>Maximum program capacity will be 1 child or family/friend group at a time. Siblings are welcome.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a>&nbsp;page. </p>
+]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a62a5fd898f0d20511479c9</link>
+      <guid>https://vpl.bibliocommons.com/events/6a62a5fd898f0d20511479c9</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T15:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">School Age Children</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>BuilderFest</title>
+      <description>
+        <![CDATA[<p>Caution, construction ahead! Use mystery materials to engineer a structural masterpiece.  The materials change with every program!  Adults accompanying children under 9 must stay in the library for the duration of the program. Grades K-7. Drop-in.<br><br><strong>Accessibility Information:</strong><br></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+library@example.org. </p>
+<ul><li>Takes      place indoors in a programming room.</li><li>The      expected noise level is low.</li><li>The lighting is natural.</li><li>Sensory Kit with fidget toys, ear defenders, and sunglasses available.</li><li>Mobility-device      accessible washroom available.</li>
+</ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/n%C9%99%CC%81c%CC%93a%CA%94mat-ct-strathcona-branch">nə́c̓aʔmat ct Strathcona Branch</a><a href="https://www.vpl.ca/location/n%C9%99%CC%81c%CC%93a%CA%94mat-ct-strathcona-branch"> </a>page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6b9d99f4e5db3d00c56800</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6b9d99f4e5db3d00c56800</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T15:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">School Age Children</category><category domain="Language">English</category> <bc:location>
+        <bc:name>nə́c̓aʔmat ct Strathcona Branch</bc:name> <bc:id>NCS</bc:id><bc:latitude>49.2809626</bc:latitude><bc:longitude>-123.08878370000002</bc:longitude><bc:number>730</bc:number><bc:street>East Hastings St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6A 1R5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>SFU Writer’s Studio Writing Consults at Mount Pleasant Branch</title>
+      <description>
+        <![CDATA[<p>Are you working on a writing project and need a nudge in the right 
+direction? Sign up for a 45-minute, one-to-one manuscript consultation 
+with a graduate of Simon Fraser University's <a href="https://www.sfu.ca/continuing-studies/programs/the-writers-studio-creative-writing-certificate.html" target="_blank">The Writer's Studio: Creative Writing Certificate program</a>.
+ Submit up to seven (7) pages of your poetry, fiction prose, or 
+non-fiction prose, and receive supportive feedback that will help guide 
+you on your writing journey.</p>
+<p>Your manuscript must be provided in the following form:</p>
+<p>Title of your work(s) at the top centre</p>
+<p>Your name beneath</p>
+<p>Page numbers on the bottom</p>
+<p>Double-spaced,12-point font</p>
+<p>Word or PDF files only</p>
+<p>Please register at least 10 days prior to the consultation time you 
+are requesting. A representative will reach out to you via email to 
+collect your manuscript one week before your scheduled appointment. One 
+consult per person; previous participants are ineligible.</p>
+<p>Presented in partnership with <a href="https://www.sfu.ca/continuing-studies/programs/the-writers-studio-creative-writing-certificate.html" target="_blank">The Writer's Studio</a> at Simon Fraser University.<br><br><strong>Accessibility Information</strong><br>VPL is committed to making our programs accessible for all. If you have an access need that we&nbsp;have not addressed here, please email us at <a href="mailto:library@example.org" target="_blank">library@example.org</a>.&nbsp;</p>
+<ul><li>Takes place indoors in a small group space</li><li>The expected noise level is moderate</li><li>Sudden or loud noises may occur</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/mount-pleasant" target="_blank">Mount Pleasant Branch</a> page</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6a598dc7e02e3d006c81ca</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6a598dc7e02e3d006c81ca</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/523a73fbb6bfcd74c1facefdb100f265/classes-and-workshops.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T16:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T19:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Type">Writing Workshop</category><category domain="Audience">Adults</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Climate Solutions For Eco-Anxiety In Elementary School Children</title>
+      <description>
+        <![CDATA[<p></p>
+<p>Help your child turn climate worries into hope and action. This facilitated workshop for caregivers with elementary school-aged children explores the symptoms of eco-anxiety and offers practical ways to respond. Discover nature-based activities and climate solutions your family can do together while helping children build resilience and develop positive, action-focused responses to climate change and biodiversity loss.</p>
+<p></p>
+<p></p>
+<p>Presenters:</p>
+<p>Joan Sutherland MA BA retired Nurse Clinician in Child Mental Health</p>
+<p>Aileen Stalker MA BSR OT retired Occupational Therapist BCCH Child and Family mental Health Unit and private practice in the community</p>
+<p></p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at <a href="mailto:library@example.org">library@example.org</a>.  </p>
+<ul><li>This program takes place in a small meeting room with limited turnaround space</li><li>Participants are welcome to move, stim, or take breaks as needed</li><li>Participants may leave the room at any time</li><li>Lighting in the room is bright and nonadjustable</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/mount-pleasant" target="_blank">Mount Pleasant</a>&nbsp;page.<br></p>
+<ul>
+ 
+</ul>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6ae0f3b1901b02002cc57dac</link>
+      <guid>https://vpl.bibliocommons.com/events/6ae0f3b1901b02002cc57dac</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/523a73fbb6bfcd74c1facefdb100f265/classes-and-workshops.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T18:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T19:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Audience">Adults</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Stay and Play</title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together. This program takes place inside the Peretz Centre for Secular Jewish Culture where the Oakridge Library used to be located. <br><br><strong>Accessibility Information</strong><br>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.&nbsp;</p>
+
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/oakridge" target="_blank" tabindex="-1">Oakridge Branch</a>&nbsp;page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a8df76058433600542b5340</link>
+      <guid>https://vpl.bibliocommons.com/events/6a8df76058433600542b5340</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T09:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T10:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Babies</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Toddler Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for toddlers and their caregivers. For ages 18 months - 3 years.</p><p><strong>Accessibility Information </strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The expected noise level might be loud</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Sensory Kits with fidget toys, ear defenders, and sunglasses are available</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/britannia-branch">Britannia Branch </a>page. </p><p><br></p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a84eeafd4b10d00300773a6</link>
+      <guid>https://vpl.bibliocommons.com/events/6a84eeafd4b10d00300773a6</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Britannia Branch</bc:name> <bc:id>BRI</bc:id><bc:latitude>49.274944524836854</bc:latitude><bc:longitude>-123.07069552188608</bc:longitude><bc:number>1661</bc:number><bc:street>Napier St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5L 4X4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, and stories for young children and their caregivers. For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together. Drop-in. This program takes place inside the Peretz Centre for Secular Jewish Culture where the Oakridge Library used to be located. <br><br><strong>Accessibility Information</strong><br>VPL is committed to 
+making our programs accessible for all. If you have an access need that 
+we have not addressed here, please email us at library@example.org.&nbsp;</p>
+
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/oakridge" target="_blank" tabindex="-1">Oakridge Branch</a>&nbsp;page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a8df777392e9c02993c87c1</link>
+      <guid>https://vpl.bibliocommons.com/events/6a8df777392e9c02993c87c1</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>ESL Conversation Practice</title>
+      <description>
+        <![CDATA[<p>Meet new friends and practice your English conversation skills with other English language learners. This is a supportive and casual meet-up.</p>
+<p>This is a drop-in program. <br></p><p>For intermediate speakers.</p><p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a7ba44aaafa6100295bffdc</link>
+      <guid>https://vpl.bibliocommons.com/events/6a7ba44aaafa6100295bffdc</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/cfba234d64ee165e2e705fd590bfefe0/BiblioEvents_Banners_ESL_ConversationCircle_3_760x380.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-03T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Meetups</category><category domain="Audience">Adults</category><category domain="Audience">ESL Learners</category><category domain="Audience">Newcomers</category><category domain="Audience">Seniors</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Hastings Branch</bc:name> <bc:id>HAS</bc:id><bc:latitude>49.2810132</bc:latitude><bc:longitude>-123.05020009999998</bc:longitude><bc:number>2674</bc:number><bc:street>East Hastings St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5K 1Z6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>Movement-based activities can be adapted to different abilities</li></ul><p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/joe-fortes">Joe Fortes Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613a4e4523092f0031e800</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613a4e4523092f0031e800</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:15</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T10:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Joe Fortes Branch</bc:name> <bc:id>JFS</bc:id><bc:latitude>49.29054780492345</bc:latitude><bc:longitude>-123.13651050919265</bc:longitude><bc:number>870</bc:number><bc:street>Denman St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6G 2L8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</p>
+<p><strong><br></strong></p><p><strong>Accessibility Information</strong></p><p><strong><br></strong>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>Participants can sit on the floor, in chairs, or stand at any time.</li><li>The expected noise level is loud.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6239a4f4e5db3d00c3b833</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6239a4f4e5db3d00c3b833</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:15</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T10:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>AI for Everyday Life</title>
+      <description>
+        <![CDATA[<p>AI is changing how we interact with technology, and it already powers many tools and services we use every day. If you are curious about the latest AI headlines but unsure what they mean for your day-to-day life, you’re in the right place. Join us for a practical, beginner-friendly workshop designed to help you navigate this technology with confidence.</p>
+<p>Brad Frenette, CBC's AI Advisor for Sports and Entertainment, will host the workshop, which will feature activities, group discussions, and explainer videos hosted by CBC's Andrew Chang. We’ll dive into practical uses and useful tips for writing effective prompts, and discover how to safely manage these tools' real risks and limitations, including spotting deepfakes and recognizing why and how AI makes mistakes.</p>
+<p>This program is in partnership with the CBC.<br><br><strong><em>Filming Notice: This event may be recorded. By participating, you acknowledge that&nbsp;your image, likeness, and/or voice may be recorded by the Canadian Broadcasting Corporation (“CBC”). </em></strong></p>
+<p><strong>Accessibility Information</strong><br>VPL is committed to 
+making our programs accessible for all. If you have an access need that 
+we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Participants may leave the room at any time</li><li>Noise level is expected to be low to moderate</li><li>Takes place in a programming room with limited turnaround space</li></ul>
+<p>For more information on physical access, view the Accessibility information on the<a href="https://www.vpl.ca/location/central-library" target="_blank"> Central Library</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6ac6a37e96ec3a003ad9010a</link>
+      <guid>https://vpl.bibliocommons.com/events/6ac6a37e96ec3a003ad9010a</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/22e7683cd5de35cb317da203474be70d/VPLImage.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Audience">Adults</category><category domain="Audience">Seniors</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Queer Rhyme Time</title>
+      <description>
+        <![CDATA[<p>Join us to connect with other 2SLGBTQIA+ parents and&nbsp;&nbsp;caregivers while enjoying songs, rhymes and stories.&nbsp;</p>
+<p>This program is for caregivers and their children aged 0-5 years.</p><p>Free, registration recommended but drop-ins welcome if there is space.&nbsp;&nbsp;</p><p>To register&nbsp;follow <a href="https://anc.ca.apm.activecommunities.com/vancouver/activity/search?onlineSiteId=0&activity_select_param=2&activity_keyword=queer%20rhyme%20time">this link.</a> If you have questions about this program call       604-331-3657.</p><ul><ul>
+ </ul>
+</ul>
+<p><strong>Accessibility Information</strong></p>
+<ul>
+ <li>Participants are welcome to move, stim, or take      breaks as needed.</li>
+ <li>Caregivers may breast or bottle-feed babies      anywhere, anytime.</li>
+ <li>Participants can sit on the floor, in chairs, or      stand at any time.</li>
+ <li>The expected noise level is loud. </li>
+ <li>Washroom signage includes “gender diverse people      welcome” and a single-user washroom is available in the rink lobby.</li>
+</ul>
+<p>If you have an access need that we have not addressed here or in the full description at the links, please email us at <a href="mailto:library@example.org">library@example.org</a>.</p>
+<p>For more information about the site including changes to parking, visit the <a href="https://vancouver.ca/parks-recreation-culture/trout-lake-community-centre.aspx">Trout Lake Community Centre</a> page.</p>
+<p>Please see <a href="https://vancouver.ca/queer-inclusion">vancouver.ca/Queer-Inclusion</a>
+for more information about this and other programs for the 2SLGBTQIA+ community.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6aa330b6ab7a8e0037c0ebe8</link>
+      <guid>https://vpl.bibliocommons.com/events/6aa330b6ab7a8e0037c0ebe8</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Baby Stay &amp; Play </title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 – 18 months.<br><br><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>Movement-based activities can be adapted to different abilities</li></ul><p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/joe-fortes">Joe Fortes Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613a7de9de6536001d97ec</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613a7de9de6536001d97ec</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/dfe3fe2b6a9e0bae6cf7eb5e41d6e48d/activities-and-games.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T10:45</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:15</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Joe Fortes Branch</bc:name> <bc:id>JFS</bc:id><bc:latitude>49.29054780492345</bc:latitude><bc:longitude>-123.13651050919265</bc:longitude><bc:number>870</bc:number><bc:street>Denman St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6G 2L8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p><strong>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</strong><strong><br></strong></p><p><strong>Accessibility Information </strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>The expected noise level might be loud</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Sensory Kits with fidget toys, ear defenders, and sunglasses are available</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/britannia-branch">Britannia Branch </a>page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a84eead2dac6e003720077c</link>
+      <guid>https://vpl.bibliocommons.com/events/6a84eead2dac6e003720077c</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Britannia Branch</bc:name> <bc:id>BRI</bc:id><bc:latitude>49.274944524836854</bc:latitude><bc:longitude>-123.07069552188608</bc:longitude><bc:number>1661</bc:number><bc:street>Napier St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5L 4X4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months. Drop-in. This program takes place inside the Peretz Centre for Secular Jewish Culture where the Oakridge Library used to be located.&nbsp;</p>
+<p><strong>Accessibility Information:</strong></p>
+<ul><li>Participants are welcome to move or take breaks as      needed.</li><li>Caregivers may breast or bottle-feed babies anywhere,      anytime.</li></ul>
+<p>VPL is committed to making our programs accessible for all. If you 
+have an access need that we have not addressed here, please email us at 
+library@example.org.</p>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/oakridge" target="_blank" class="events-focus-disabled" tabindex="-1">Oakridge Branch</a>&nbsp;page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a8df7d31b9d9208e075fc4a</link>
+      <guid>https://vpl.bibliocommons.com/events/6a8df7d31b9d9208e075fc4a</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</p>
+<p><strong>Accessibility Information</strong></p>
+<p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org. </p>
+<ul><li>Takes place in a programming room</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs or stand at any time</li><li>Movement-based activities can be adapted to different abilities</li></ul><p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/branches/joe-fortes">Joe Fortes Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a613a4e4523092f0031e801</link>
+      <guid>https://vpl.bibliocommons.com/events/6a613a4e4523092f0031e801</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T11:15</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Joe Fortes Branch</bc:name> <bc:id>JFS</bc:id><bc:latitude>49.29054780492345</bc:latitude><bc:longitude>-123.13651050919265</bc:longitude><bc:number>870</bc:number><bc:street>Denman St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6G 2L8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</p>
+<p><strong><br></strong></p><p><strong>Accessibility Information</strong></p><p><strong><br></strong>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p>
+
+<ul><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime.</li><li>Participants can sit on the floor, in chairs, or stand at any time.</li><li>The expected noise level is loud.</li></ul>
+<p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/mount-pleasant-branch">Mount Pleasant Branch</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6239a4f4e5db3d00c3b834</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6239a4f4e5db3d00c3b834</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-03T11:15</bc:start_date_local>
+      <bc:end_date_local>2026-11-03T11:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Mount Pleasant Branch</bc:name> <bc:id>MPL</bc:id><bc:latitude>49.26432743195909</bc:latitude><bc:longitude>-123.1004038834671</bc:longitude><bc:number>1</bc:number><bc:street>Kingsway</bc:street><bc:city>Vancouver</bc:city><bc:zip>V5T 3H7</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>    </channel>
+</rss>

@@ -185,7 +185,8 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
   return { zh, en };
 }
 
-function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
+/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts), which counts beside it. */
+export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
   const input = tokens(usage.input_tokens) + tokens(usage.cache_read_input_tokens);
