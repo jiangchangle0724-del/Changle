@@ -22,7 +22,7 @@ const API = "https://api.minimax.io/v1";
 type Tongue = "zh" | "en";
 type Part = { lang: Tongue; id: string; model?: string; speed?: number; pitch?: number; emotion?: string; modify?: { pitch?: number; intensity?: number; timbre?: number } };
 
-/** who tried out for it */
+/** who tried out for it (12-24): zhA and en1 are on her tapes */
 const CAST: Record<string, Part> = {
   zhA: { lang: "zh", id: "wumei_yujie", speed: 0.88 },
   zhB: { lang: "zh", id: "wumei_yujie", model: "speech-2.6-hd", emotion: "whisper", speed: 0.92 },
@@ -50,12 +50,12 @@ const DIRECTED: Record<string, Record<Tongue, string>> = {
   pretty: { zh: "你喝酒的样子……真好看。", en: "You look good... with a drink in your hand." },
   sips: { zh: "小口小口喝……我心疼。", en: "Little sips... I worry about you." },
   drunk: { zh: "酒不醉人……人自醉嘛。", en: "It isn't the wine, darling... It's the company." },
-  dance: { zh: "喝完这口……我给你跳支舞。", en: "Finish that... and I'll dance for you." },
+  dance: { zh: "喝完这口……我给你跳支舞。", en: "Finish that, and I'll dance for you." },
   look: { zh: "看着我喝……酒就不苦了。", en: "Look at me... not the glass." },
   kiss: { zh: "来……亲一个。(lip-smacking)哎呀，是喝一个。(chuckle)", en: "Come here, give me a kiss. (lip-smacking) Oh... I meant, take a sip. (chuckle)" },
   heart: { zh: "输了牌不要紧……你赢了我的心。", en: "You lost the card... You won my heart." },
   here: { zh: "别怕……有我陪着你呢。", en: "Don't worry... I've got you." },
-  boss: { zh: "老板大气！老板威武！(laughs)", en: "So generous, boss... So brave. (chuckle)" },
+  boss: { zh: "老板大气……老板，威武。(chuckle)", en: "So generous, boss... So brave. (chuckle)" },
   charm: { zh: "你认罚的样子……真迷人。", en: "You make losing look good." },
   stare: { zh: "再看我……我可要脸红了。(chuckle)", en: "Keep staring... and I'll be the one blushing. (chuckle)" },
   only: { zh: "今晚全场……我只看你一个。", en: "A whole room full of people... and I only see you." },
