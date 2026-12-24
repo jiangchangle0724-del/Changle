@@ -7,9 +7,9 @@ import { todayHere } from "./common";
 /** `hour`: the browser's own. */
 export const homeHeading = (hour = new Date().getHours()): string => t(greetingOf(hour, getLang()));
 
-/** "12 月 21 日 周一" or "Monday, December 21". */
+/** "12 月 21 日 周一" or "Mon, December 21". */
 export function homeDay(day = todayHere()): string {
   const at = new Date(`${day}T00:00:00Z`);
-  if (getLang() !== "zh") return new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(at);
+  if (getLang() !== "zh") return new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "long", day: "numeric", timeZone: "UTC" }).format(at);
   return `${Number(day.slice(5, 7))} 月 ${Number(day.slice(8))} 日 ${new Intl.DateTimeFormat("zh-CN", { weekday: "short", timeZone: "UTC" }).format(at)}`;
 }

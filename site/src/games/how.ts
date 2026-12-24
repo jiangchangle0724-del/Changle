@@ -89,6 +89,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   undercover: {
     how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
   },
+  orderup: {
+    how: t(
+      "桌上 25 道盖着的菜，红汤队 9 道、清汤队 8 道，还有路人菜和一道魔鬼椒，只有两队的传菜员知道哪道是谁的。传菜员一次只说一个词加一个数字，比如「海边，3」，队友来掀盖子。掀到别人的菜就换对面，掀到魔鬼椒当场输，先把自己的菜上齐的队赢。2 到 3 个人就一起在九个回合里上齐。",
+      "Twenty-five covered dishes: nine for the red broth, eight for the clear, some that belong to nobody, and one devil pepper. Only the two callers know which is which. A caller says one word and one number (\"beach, 3\") and their team lifts lids. Someone else's dish ends the turn, the devil pepper ends the game, and the first team with everything served wins. With two or three of you, serve all nine together in nine rounds.",
+    ),
+  },
   straightface: {
     how: t(
       "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",

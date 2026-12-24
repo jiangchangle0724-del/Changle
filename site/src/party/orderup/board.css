@@ -1,0 +1,924 @@
+/*
+ * 暗号上菜 (docs/DESIGN.md): the twenty-five dishes, the two teams' score, the clue, the end. The same table on one
+ * phone, on everyone's own and, larger, on the big screen (`.ou-tv`). A team is a colour and a character, never
+ * a colour alone.
+ */
+:is(.ou-board, .ou-score, .ou-talk, .ou-teams, .ou-clues, .ou-tv, .ou-devil, .ou-lobby) {
+  --ou-red: var(--gel-coral);
+  --ou-clear: var(--gel-cyan);
+  --ou-plain: var(--color-text-3);
+  --ou-chili: var(--color-danger);
+}
+:is(.ou-dish, .ou-flood, .ou-clues em)[data-owner="red"],
+:is(.ou-side, .ou-clue, .ou-talk, .ou-best, .ou-you, .ou-teams section, .ou-clues li)[data-team="red"] {
+  --ou: var(--ou-red);
+}
+:is(.ou-dish, .ou-flood, .ou-clues em)[data-owner="clear"],
+:is(.ou-side, .ou-clue, .ou-talk, .ou-best, .ou-you, .ou-teams section, .ou-clues li)[data-team="clear"] {
+  --ou: var(--ou-clear);
+}
+:is(.ou-dish, .ou-flood, .ou-clues em)[data-owner="plain"] {
+  --ou: var(--ou-plain);
+}
+:is(.ou-dish, .ou-flood, .ou-clues em):is([data-owner="chili"], [data-owner="foul"]),
+.ou-talk[data-team="chili"] {
+  --ou: var(--ou-chili);
+}
+.ou-side[data-team="rounds"] {
+  --ou: var(--gel-amber);
+}
+
+/* ------------------------------------------------------------------ the dishes */
+.ou-board {
+  width: 100%;
+  isolation: isolate;
+}
+.ou-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.ou-dish {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  /* a short phone gets lower dishes, a tall one taller */
+  height: clamp(60px, 10.4vh, 86px);
+  height: clamp(60px, 10.4dvh, 86px);
+  padding: 0 3px 4px;
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  container-type: inline-size;
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    background-color var(--dur-emphasis) var(--ease-out);
+}
+button.ou-dish:active {
+  transform: scale(0.95);
+}
+.ou-dish:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+.ou-dish[data-owner] {
+  background: color-mix(in oklab, var(--ou) 34%, var(--color-bg));
+}
+.ou-dish[data-owner="plain"] {
+  background: color-mix(in oklab, var(--ou) 24%, var(--color-bg));
+}
+.ou-dish[data-owner="chili"] {
+  box-shadow:
+    inset 0 0 0 2px var(--ou),
+    var(--shadow-flat);
+}
+/* lifted, and dealt with: it steps back so that the covered ones are what you read */
+.ou-board:not([data-over]) .ou-dish[data-up] {
+  opacity: 0.74;
+}
+.ou-board .ou-dish[data-fresh] {
+  z-index: 3;
+  opacity: 1;
+}
+/* at the end: never lifted in the game */
+.ou-dish[data-back] {
+  opacity: 0.56;
+}
+.ou-dish[data-picked] {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 3px var(--gel-amber),
+    var(--shadow-float);
+}
+.ou-dish[data-lifting] {
+  box-shadow: 0 0 0 3px var(--gel-amber);
+  animation: ou-rattle 1.1s linear both;
+}
+.ou-plate {
+  position: absolute;
+  inset: 0 0 14px;
+  pointer-events: none;
+}
+.ou-plate img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ou-food {
+  transform: scale(1.08);
+}
+.ou-dish[data-fresh] .ou-lid {
+  animation: ou-off 700ms var(--ease-out) both;
+}
+.ou-dish[data-fresh] .ou-food {
+  animation: ou-served 480ms var(--ease-pop) both;
+}
+.ou-word {
+  position: relative;
+  width: 100%;
+  padding: 1px 1px 2px;
+  border-radius: var(--r-small);
+  background: var(--color-text);
+  color: var(--color-bg);
+  /* as large as the longest word leaves room for: Chinese is as wide as it is tall, Latin a little over half */
+  font-size: clamp(var(--text-xs), calc(92cqi / (var(--n) * 0.62)), var(--text-md));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-align: center;
+  overflow-wrap: normal;
+}
+.ou-word:lang(zh) {
+  font-size: clamp(var(--text-xs), calc(90cqi / var(--n)), var(--text-md));
+  letter-spacing: 0;
+}
+.ou-dish[data-owner] .ou-word {
+  background: var(--ou);
+}
+.ou-dish[data-owner="plain"] .ou-word {
+  background: var(--color-text-2);
+}
+.ou-mark {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: var(--ou);
+  color: var(--color-bg);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+.ou-dish[data-owner="plain"] .ou-mark {
+  background: var(--color-text-2);
+}
+.ou-who {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  z-index: 2;
+  display: flex;
+}
+.ou-who > * + * {
+  margin-left: -8px;
+}
+/* the broth runs out from under the lid, over the table */
+.ou-flood {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--ou) 72%, transparent), color-mix(in oklab, var(--ou) 30%, transparent) 62%, transparent);
+  animation: ou-flood 1.4s var(--ease-out) both;
+  pointer-events: none;
+}
+.ou-steam {
+  position: absolute;
+  inset: 0;
+}
+.ou-steam i {
+  position: absolute;
+  left: 50%;
+  bottom: 42%;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-text) 60%, transparent), transparent);
+  opacity: 0;
+  animation: ou-steam 1.3s var(--ease-out) both;
+}
+.ou-steam i:nth-child(1) {
+  margin-left: -44%;
+}
+.ou-steam i:nth-child(2) {
+  margin-left: -17%;
+  animation-delay: 90ms;
+}
+.ou-steam i:nth-child(3) {
+  margin-left: 10%;
+  animation-delay: 180ms;
+}
+@keyframes ou-off {
+  30% {
+    transform: translateY(-34%) rotate(-7deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(60%, -120%) rotate(38deg);
+    opacity: 0;
+  }
+}
+@keyframes ou-served {
+  from {
+    transform: scale(0.6);
+  }
+}
+@keyframes ou-flood {
+  from {
+    transform: scale(0.4);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(5.4);
+    opacity: 0;
+  }
+}
+@keyframes ou-steam {
+  25% {
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(-190%) scale(2.1);
+    opacity: 0;
+  }
+}
+@keyframes ou-rattle {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: rotate(-1.6deg) translateY(-1px);
+  }
+  40%,
+  80% {
+    transform: rotate(1.6deg) translateY(-2px);
+  }
+}
+
+/* a small phone: lower dishes, and an eight-letter word still whole */
+@media (max-width: 350px) {
+  .ou-grid {
+    gap: 4px;
+  }
+  .ou-word:not(:lang(zh)) {
+    font-size: clamp(calc(var(--text-xs) * 0.84), calc(96cqi / (var(--n) * 0.6)), var(--text-md));
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .ou-dish {
+    height: 53px;
+  }
+  .ou-talk h2 {
+    font-size: var(--text-lg);
+  }
+}
+
+/* ------------------------------------------------------------------ the score */
+.ou-score {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+.ou-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-2);
+  padding: 6px var(--space-3) var(--space-2);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--ou) 14%, var(--color-bg));
+  box-shadow: var(--shadow-flat);
+}
+.ou-side[data-turn] {
+  background: color-mix(in oklab, var(--ou) 32%, var(--color-bg));
+  box-shadow: inset 0 0 0 2px var(--ou);
+}
+.ou-side-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ou-side-name small {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.ou-side b {
+  color: var(--ou);
+  font: 800 var(--text-xl) / 1 var(--font-display);
+}
+.ou-pips {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 3px;
+}
+.ou-pips i {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--ou) 28%, transparent);
+}
+.ou-pips i[data-done] {
+  background: var(--ou);
+}
+
+/* ------------------------------------------------------------------ what is going on */
+.ou-talk,
+.ou-lobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: center;
+}
+.ou-talk h2,
+.ou-lobby h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / 1.25 var(--font-display);
+  text-wrap: balance;
+}
+.ou-talk p {
+  margin: 0;
+}
+.ou-talk > p:not([class]) {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.ou-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.ou-form input {
+  flex: 1 1 150px;
+  min-width: 0;
+  height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1 var(--font-text);
+}
+.ou-form input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+.ou-form .btn {
+  flex: 1 1 100%;
+}
+.ou-count {
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.ou-count button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+}
+.ou-count button:disabled {
+  color: var(--color-text-3);
+}
+.ou-count output {
+  min-width: 1.4em;
+  font: 800 var(--text-xl) / 1 var(--font-display);
+}
+.ou-warn {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ou-clue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--ou) 24%, var(--color-bg));
+  animation: ou-served 320ms var(--ease-pop) both;
+}
+.ou-clue strong {
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.ou-clue b {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ou);
+  color: var(--color-bg);
+  font: 800 var(--text-lg) / 1 var(--font-display);
+}
+.ou-clue span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ou-you {
+  color: var(--ou);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.ou-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ou-quiet[data-sure] {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+.ou-quiet:disabled {
+  color: var(--color-text-3);
+}
+.ou-buttons {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+.ou-buttons .btn {
+  flex: 1;
+}
+.ou-buttons .btn-primary {
+  flex: 1.5;
+}
+.ou-peek {
+  flex: 1.35 !important;
+  gap: 6px;
+  padding-inline: var(--space-3) !important;
+  white-space: nowrap;
+  -webkit-touch-callout: none;
+}
+.ou-peek[data-open] {
+  transform: scale(0.98);
+}
+.ou-lift {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ou-glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 280px);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.ou-glass i {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--ou);
+  transform-origin: left;
+}
+.ou-glass[data-late] {
+  color: var(--color-danger);
+}
+.ou-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* (it takes no room in the column) */
+:is(.game-body, .net-body) > .ou-confetti {
+  max-width: none !important;
+}
+
+/* ------------------------------------------------------------------ the teams */
+.ou-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+.ou-teams[data-one] {
+  grid-template-columns: 1fr;
+}
+.ou-teams section {
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--ou) 16%, var(--color-bg));
+  box-shadow: var(--shadow-flat);
+  text-align: center;
+}
+.ou-teams h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--ou);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.ou-teams ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ou-teams li > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-field);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.ou-teams li > button > span:not([class]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ou-teams li > button > svg {
+  flex: none;
+}
+.ou-teams li > button[aria-pressed="true"] {
+  background: var(--ou);
+  color: var(--color-bg);
+}
+.ou-teams > .ou-quiet {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+/* ------------------------------------------------------------------ every clue of the game */
+.ou-clues {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  text-align: start;
+}
+.ou-best {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--ou) 30%, var(--color-bg));
+}
+.ou-best > span,
+.ou-best > small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ou-best > strong {
+  font: 800 var(--text-xl) / 1.25 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.ou-clues ol {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ou-clues li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  padding: 6px var(--space-3);
+  border-inline-start: 4px solid var(--ou);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+}
+.ou-clues li > strong {
+  overflow-wrap: anywhere;
+}
+.ou-clues li > strong b {
+  color: var(--ou);
+}
+.ou-clues li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ou-clues em {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--ou);
+  color: var(--color-bg);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+}
+.ou-clues em[data-owner="plain"] {
+  background: var(--color-text-2);
+}
+
+/* ------------------------------------------------------------------ the devil pepper */
+.ou-devil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  background: radial-gradient(circle at 50% 46%, color-mix(in oklab, var(--ou-chili) 78%, var(--color-bg)), color-mix(in oklab, var(--ou-chili) 34%, var(--color-bg)) 78%);
+  animation: ou-red 2.6s linear both;
+}
+.ou-devil-pot {
+  display: grid;
+}
+.ou-devil-pot img {
+  grid-area: 1 / 1;
+  width: min(78vw, 56vh, 420px);
+  height: auto;
+}
+.ou-devil-pot img:first-child {
+  animation: ou-tip 620ms cubic-bezier(0.5, 0, 0.9, 0.5) 260ms both;
+}
+.ou-devil-pot img:last-child {
+  animation: ou-spilt 420ms var(--ease-pop) 840ms both;
+}
+.ou-devil strong {
+  color: var(--color-text);
+  font: 800 var(--text-3xl) / 1.1 var(--font-display);
+  text-align: center;
+  animation: ou-spilt 420ms var(--ease-pop) 900ms both;
+}
+@keyframes ou-red {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ou-tip {
+  30% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(6deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(8%) rotate(70deg);
+    opacity: 0;
+  }
+}
+@keyframes ou-spilt {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ a phone on its side: the dishes on the left, the rest beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  :is(.game-body, .net-body):has(.ou-board) {
+    padding-left: calc(58% + var(--space-3)) !important;
+  }
+  :is(.game-body, .net-body) .ou-board.side-picture {
+    width: 58%;
+    max-width: 58%;
+  }
+  .game-screen:has(.ou-board) .game-foot {
+    margin-left: calc(58% + var(--space-3)) !important;
+  }
+  .game-actions > .ou-peek {
+    padding-inline: var(--space-2) !important;
+    font-size: var(--text-sm);
+  }
+  .ou-board .ou-dish {
+    height: calc((100dvh - 46px - 5 * 6px - 12px) / 5);
+    min-height: 48px;
+  }
+  .net-body .ou-board .ou-dish {
+    height: calc((100dvh - 118px - 5 * 6px) / 5);
+    min-height: 44px;
+  }
+  .ou-plate {
+    inset: -2px 0 12px;
+  }
+  .ou-talk h2 {
+    font-size: var(--text-lg);
+  }
+  .ou-side-name small {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ the big screen (1600 x 900) */
+.ou-tv-table {
+  position: absolute;
+  inset: 116px 60px 40px;
+  display: grid;
+  grid-template-columns: 960px minmax(0, 1fr);
+  gap: 48px;
+}
+.ou-tv .ou-grid {
+  gap: 12px;
+}
+.ou-tv .ou-dish {
+  height: 138px;
+  padding: 0 8px 8px;
+  border-radius: 24px;
+}
+.ou-tv .ou-plate {
+  inset: 0 0 34px;
+}
+.ou-tv .ou-word {
+  padding: 2px 4px 4px;
+  border-radius: 14px;
+  font-size: clamp(22px, calc(92cqi / (var(--n) * 0.64)), 34px);
+}
+.ou-tv .ou-word:lang(zh) {
+  font-size: 34px;
+}
+.ou-tv .ou-mark {
+  top: 8px;
+  left: 8px;
+  min-width: 36px;
+  height: 36px;
+  font-size: 22px;
+}
+.ou-tv .ou-who {
+  top: -8px;
+  right: -6px;
+}
+.ou-tv .ou-talk {
+  justify-content: flex-start;
+  gap: 26px;
+}
+.ou-tv .ou-score {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.ou-tv .ou-side {
+  padding: 14px 24px 18px;
+  border-radius: 24px;
+}
+.ou-tv .ou-side-name {
+  font-size: 32px;
+  text-align: start;
+}
+.ou-tv .ou-side-name small {
+  font-size: 24px;
+}
+.ou-tv .ou-side b {
+  font-size: 72px;
+}
+.ou-tv .ou-pips {
+  gap: 6px;
+}
+.ou-tv .ou-pips i {
+  height: 8px;
+}
+.ou-tv h2 {
+  font-size: 48px;
+}
+.ou-tv .ou-talk p {
+  font-size: 28px;
+}
+.ou-tv .ou-clue {
+  gap: 8px 22px;
+  padding: 22px 30px;
+  border-radius: 32px;
+}
+.ou-tv .ou-clue strong {
+  font-size: 68px;
+}
+.ou-tv .ou-clue b {
+  min-width: 84px;
+  height: 84px;
+  font-size: 48px;
+}
+.ou-tv .ou-clue span {
+  font-size: 28px;
+}
+.ou-tv .ou-best {
+  padding: 14px 24px;
+  border-radius: 24px;
+}
+.ou-tv .ou-best > :is(span, small) {
+  font-size: 22px;
+}
+.ou-tv .ou-best > strong {
+  font-size: 40px;
+}
+.ou-tv .ou-clues ol {
+  max-height: 230px;
+  overflow: hidden;
+}
+.ou-tv .ou-clues li {
+  font-size: 22px;
+}
+.ou-tv .ou-clues em {
+  font-size: 22px;
+}
+.ou-tv .ou-devil {
+  position: absolute;
+  inset: -116px -60px -40px;
+}
+.ou-tv .ou-devil-pot img {
+  width: 520px;
+}
+.ou-tv .ou-devil strong {
+  font-size: 110px;
+}
+.ou-tv-lobby {
+  position: absolute;
+  inset: 130px 160px 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  text-align: center;
+}
+.ou-tv-lobby h2 {
+  margin: 0;
+  font: 800 60px / 1.2 var(--font-display);
+}
+.ou-tv-lobby > p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 30px;
+  font-weight: 600;
+}
+.ou-tv .ou-teams {
+  gap: 32px;
+}
+.ou-tv .ou-teams section {
+  padding: 24px 30px;
+  border-radius: 32px;
+}
+.ou-tv .ou-teams h3 {
+  margin-bottom: 14px;
+  font-size: 40px;
+}
+.ou-tv .ou-teams li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 32px;
+  font-weight: 700;
+}
+.ou-tv .ou-teams li[data-caller] {
+  background: var(--ou);
+  color: var(--color-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ou-dish,
+  .ou-dish *,
+  .ou-clue,
+  .ou-devil,
+  .ou-devil * {
+    animation: none !important;
+  }
+  .ou-dish[data-picked] {
+    transform: none;
+  }
+  .ou-dish[data-fresh] .ou-lid,
+  .ou-flood,
+  .ou-steam,
+  .ou-devil-pot img:first-child {
+    display: none;
+  }
+}

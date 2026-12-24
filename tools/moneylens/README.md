@@ -257,6 +257,8 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
 | `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts` |
 | `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
+| `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
+| `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/art.tsx` | The home as a picture, for the signed-out page and an empty vault |
@@ -273,7 +275,8 @@ Rules for whoever adds a screen, each held by `tests/design.test.ts`:
   element, no markup made from a string, no script or style from anywhere but this origin.
 - Every word goes in `i18n.ts`, in both languages. No screen says anything of its own.
 - Colors, type sizes, corners, shadows and timings come from `tokens.css`.
-- The page keeps two things in the browser: the language (`localStorage`), and the cache of
+- The page keeps four things in the browser: the language, how the offer to install the app stands, public
+  exchange rates for accounts in more than one currency (all `localStorage`), and the cache of
   sealed chunks. Anything more has to be written into the assessment first.
 - What may be said about the encryption is VAULT-6's wording and nothing stronger.
 
@@ -397,6 +400,28 @@ await store.sync(remote);
 - **What comes out of the store is checked.** A record that is not what its kind says (written
   by another version, or merged from two devices) is left out, not trusted.
 - A CSV layout the person confirmed is kept with the account (`layout`), for the next file.
+
+## Several currencies, told in one
+
+A line, a balance and a budget are kept in their own currency, always. For a sum each is told in the currency the person
+lives in, at the Bank of Canada's rate of its own day (Steve, 24 December 2026):
+
+- `src/app/onemoney.ts`: `inOne(store)` is the same book with every amount told so. **Whatever adds up lines reads the
+  store through it**, at its own entry (`homeOf`, `overviewOf`, `reportOf`, `ask`…), and needs to know of nothing else.
+  With one currency, no rates at hand, or when the person wants them apart, it is the store itself. Whatever writes, or
+  shows one line, uses the store as it is (`rawOf`).
+- A result kept for later (`onceFor`) that depends on it has `tellingOf(store)` in its key: rates can come while a
+  screen is up (`useRates` in `web/app/ui/room.ts` draws it again).
+- `src/core/rates.ts` is the table (a weekend goes by the last rate before it), `src/server/rates.ts` asks the Bank and
+  `GET /rates/2026` hands a year out. `moneyOf` and `setMoney` say which currency, and whether at all.
+
+**Cash** is an account like any other with `wallet: "cash"` on it (older versions read a chequing account), made when
+the first line is paid with it (`src/app/entry.ts`). It has no statement, so it is known to today, never late, and never
+holds back what is left to spend; until the person says how much is in the wallet it is left out of what they have. Once
+there is one, a withdrawal from a machine is a move to it (`takesCash` in `src/core/classify.ts`), not spent twice.
+
+**Chinese names and words** (`src/core/han.ts`) are filed by the longest word found anywhere in them, after the kind a
+statement gives; what people file apart (理发, 宠物, 转账) is left out on purpose.
 
 ## How far each account is known
 

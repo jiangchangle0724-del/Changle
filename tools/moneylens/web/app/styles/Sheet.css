@@ -1,0 +1,64 @@
+/* ---------- a sheet over the screen it was opened from (sheet.ts): asking (Ask.tsx), writing a line down (Enter.tsx) ---------- */
+/* A single scroll surface keeps what is asked and what comes of it together above the keyboard. */
+.ask-sheet {
+  width: min(100%, var(--page-max));
+  max-width: 100%;
+  max-height: calc(100% - var(--safe-top) - var(--space-8));
+  max-height: calc(100dvh - var(--safe-top) - var(--space-8));
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sheet);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-standing);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.ask-sheet::backdrop { background: color-mix(in oklab, var(--color-text) 38%, transparent); }
+.ask-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 0 var(--gutter) calc(var(--space-6) + var(--safe-bottom));
+}
+.ask-sheet .sheet-handle {
+  /* More may already be warm. Its absolute handle belongs to the full-height sheet. */
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--space-6);
+  margin-bottom: calc(-1 * var(--space-4));
+  touch-action: pinch-zoom;
+  cursor: grab;
+}
+.ask-sheet .sheet-handle::before {
+  content: "";
+  width: var(--space-8);
+  height: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-text-3);
+}
+.ask-sheet .hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ask-sheet .hero-head { touch-action: pinch-zoom; }
+.ask-sheet .hero-head h2 { font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: -0.03em; }
+.ask-sheet .hint { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
+.ask-sheet .glyph { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
+.ask-sheet .hint .glyph { width: var(--space-4); height: var(--space-4); }
+.ask-sheet :is(.hero-head, .ask-form) button {
+  flex: none;
+  width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  padding: 0;
+  align-self: center;
+}
+@media (min-width: 900px) {
+  .ask-sheet { margin: auto; border-radius: var(--r-sheet); }
+  .ask-sheet .sheet-handle { visibility: hidden; }
+}

@@ -65,7 +65,8 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
   return (
     <Sheet
       title={say.short(x.day, x.part)}
-      sub={say.under(x.day, x.part)}
+      // (every week has no date of its own)
+      sub={settled && view.state.weekly ? `${say.every(x.day, x.part)} · ${say.whose}` : say.under(x.day, x.part)}
       onClose={onClose}
       footer={
         host && !settled && !view.over(x.day, x.part) && x.yes.length + x.maybe.length > 0 ? (
@@ -160,7 +161,7 @@ export function SetTimeSheet({ tl, view, range, onSet, onClose }: { tl: Tally; v
       onSpan={setSpan}
       top={
         <>
-          <p class="set-time-day">{say.full(settled.day, settled.part)}</p>
+          <p class="set-time-day">{state.weekly ? say.everyFull(settled.day, settled.part) : say.full(settled.day, settled.part)}</p>
           {tl.meet && (
             <p class="hint">
               <Keep text={t("timeMeet", { span: say.span(settled.day, [tl.meet.from, tl.meet.to]) })} />

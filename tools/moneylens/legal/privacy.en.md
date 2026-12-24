@@ -21,7 +21,7 @@ The app is code we serve to your browser each time you open it. If someone who t
 - A security record: sign-ins, sign-outs and sessions ended; your account's email address changed, as the changle.ca account service tells us; the vault made, opened or erased (and, from versions before December 2026, asked to be erased or kept from being erased); receiving statements turned on, given a new address, or turned off; exports; and consents given; each with the time and the device's short name. Never the contents of your records. You can see it under Devices and activity.
 - Your consents: which document, which version, when, in which language and from which version of the app.
 
-On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us.
+On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us. If your accounts are in more than one currency, it also keeps public exchange rates: it asks our server for them, and nothing from your records goes with that request.
 
 We do not show advertising or use your financial information to train AI models. Optional group statistics may be sold as described below. No AI provider receives it: MoneyLens does not use AI.
 

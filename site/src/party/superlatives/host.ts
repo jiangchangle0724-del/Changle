@@ -166,7 +166,7 @@ export function useHost(on: boolean, lang: Tongue): Host {
       ready(lines) {
         const { on, lang } = now.current;
         // (no sound is made ready here: a page nobody has tapped yet may not open its audio)
-        if (on) lines.flatMap((l) => (typeof l === "string" ? HOST[l] : saidHow(l) === "read" ? [l] : [])).forEach((w: T) => void fetch(urlOf(w[lang], lang)).catch(() => {}));
+        if (on) lines.flatMap((l) => (typeof l === "string" ? HOST[l] : saidHow(l, lang) === "read" ? [l] : [])).forEach((w: T) => void fetch(urlOf(w[lang], lang)).catch(() => {}));
       },
       say(lines, after) {
         if (!now.current.on) return;
@@ -175,7 +175,7 @@ export function useHost(on: boolean, lang: Tongue): Host {
           if (!l) return [];
           // (a title Steve has reworded on the live site, lib/copy.ts: its sign says something else now)
           if (typeof l !== "string") {
-            const how = saidHow(l);
+            const how = saidHow(l, lang);
             return how && (how === "bleep" || saidNow(l[lang], lang) === l[lang]) ? [{ line: l[lang], bleep: how === "bleep" }] : [];
           }
           const ways: T[] = HOST[l];

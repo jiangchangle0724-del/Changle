@@ -60,8 +60,8 @@ test("a round on a phone locked upright lies on its side: the same picture as si
     const thumb = await glass.down(130, 200);
     await glass.move(thumb, 130, 200 + way * 40);
     await expect(kev.locator(".stick")).toHaveClass(/is-held/);
-    await expect.poll(async () => (await mine(kev)).vx * way).toBeGreaterThan(1);
-    expect(Math.abs((await mine(kev)).vy)).toBeLessThan(1.5);
+    // (across the picture, whatever the crowd's jostling adds on the way: a push from the side is 3 or so, a run is 13)
+    await expect.poll(async () => { const { vx, vy } = await mine(kev); return vx * way > 4 && Math.abs(vy) < Math.abs(vx) / 2; }).toBe(true);
     // (and the ring is under it)
     const ring = (await kev.locator(".stick__ring").boundingBox())!;
     expect(Math.hypot(ring.x + ring.width / 2 - 130, ring.y + ring.height / 2 - 200)).toBeLessThan(2);

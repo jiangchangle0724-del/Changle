@@ -1,0 +1,97 @@
+/* ---------- a line written down by hand (Enter.tsx): over the sheet's own frame and head (Ask.css) ---------- */
+.enter-sheet fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* what can be chosen at a tap runs off the side of a phone, as the accounts do over the transactions */
+.enter-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.enter-row::-webkit-scrollbar { display: none; }
+.enter-row > .chip { flex: none; gap: var(--space-2); max-width: 16rem; min-height: var(--tap-crowded); padding-inline: var(--space-4); white-space: nowrap; }
+.enter-row strong { font-variant-numeric: tabular-nums; }
+.enter-row span:not(.enter-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.enter-row .glyph { color: var(--color-accent); }
+
+/* how much: the sheet's first and largest thing, in the colour money of its way has everywhere */
+.enter-amount {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.enter-amount:focus-within { box-shadow: inset 0 0 0 2px var(--cobalt); }
+.enter-way {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.enter-way > button { min-height: var(--tap); border-radius: var(--r-pill); color: var(--color-text-2); font-size: var(--text-sm); font-weight: 700; }
+.enter-way > [aria-pressed="true"] { background: var(--color-sheet); box-shadow: var(--shadow-sheet); color: var(--color-text); }
+.is-in .enter-way > [aria-pressed="true"] { color: var(--success-ink); }
+.enter-figure { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-text); font-size: var(--text-figure); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+.is-in .enter-figure { color: var(--success-ink); }
+.enter-figure > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--space-12);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.enter-figure > input:focus { outline: none; }
+.enter-figure > input::placeholder { color: var(--color-text-3); opacity: 0.6; }
+/* the currency beside it: its code, and under the finger the list of them all */
+.enter-currency {
+  position: relative;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.enter-currency:has(select) { gap: var(--space-2); padding-inline: var(--space-4) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text); }
+.enter-currency:has(select)::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.enter-currency:focus-within { box-shadow: inset 0 0 0 2px var(--cobalt); }
+.enter-currency > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: var(--text-md); cursor: pointer; }
+.enter-wrong { color: var(--danger-ink); font-size: var(--text-sm); font-weight: 600; }
+
+/* how it was paid, each account by its card's colour; cash says which currency */
+.enter-by { display: grid; gap: var(--space-2); }
+.enter-by > .field-label { margin-bottom: var(--space-2); padding: 0; }
+.enter-dot { flex: none; width: var(--space-3); height: var(--space-3); border-radius: var(--r-pill); background: var(--card, var(--color-line)); }
+[aria-pressed="true"] > .enter-dot { outline: 2px solid var(--on-press); }
+.enter-guess { margin-top: calc(var(--space-2) * -1); }
+.enter-day { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
+.enter-day > .field { flex: 1 1 11rem; }
+.enter-day > .enter-row { margin: 0; padding: 0; }
+
+/* saving stays in reach however long the sheet is */
+.enter-save {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(var(--gutter) * -1) calc((var(--space-6) + var(--safe-bottom)) * -1);
+  padding: var(--space-3) var(--gutter) calc(var(--space-4) + var(--safe-bottom));
+  background: linear-gradient(to top, var(--color-bg) 78%, transparent);
+}
+@media (min-width: 900px) {
+  .enter-sheet { width: min(100%, 34rem); }
+  .enter-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; }
+}

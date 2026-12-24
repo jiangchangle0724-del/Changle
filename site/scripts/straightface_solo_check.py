@@ -6,11 +6,14 @@
 
 At every step: nothing scrolls sideways, and on a phone of 360 by 600 or more nothing scrolls at all until the last
 page; the meaning isn't in the page before the books are open; the verdict is the one the words' own file gives; the
-picture to send on doesn't give today's meanings away; today's five are remembered, and the next five are others.
+picture to send on doesn't give today's meanings away; today's five are remembered, and the next five are others. The
+link to send on brings a friend the same five, tomorrow too, and says at the end who did better.
 Screenshots go to local-shots/straightface-solo/.
 """
+import datetime
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,8 +40,8 @@ def which(g, lang):
     return card, says
 
 
-def five(g, lang, tag, fits, pictures=False):
-    """from the first page to the last; the words, and how many were right"""
+def five(g, lang, tag, fits, pictures=False, believe=(0, 2, 4)):
+    """from the first page to the last; the words, and how many were right (`believe`: which of them to get right)"""
     had, right = [], 0
     for n in range(5):
         g.wait_for_selector(".solo-stand.is-heard", timeout=20000)
@@ -50,7 +53,7 @@ def five(g, lang, tag, fits, pictures=False):
         down, side = over(g)
         ok(side <= 0 and (down <= 0 or not fits), f"[{tag}] {card['id']}: the three and the button on one screen ({down}, {side})")
         # (now the honest one, now somebody else)
-        pick = says.index(card["honest"]) if n % 2 == 0 else next(i for i, s in enumerate(says) if s != card["honest"])
+        pick = says.index(card["honest"]) if n in believe else next(i for i, s in enumerate(says) if s != card["honest"])
         g.locator(".solo-stand button").nth(pick).click()
         g.wait_for_timeout(250)
         if pictures and n == 0:
@@ -63,7 +66,7 @@ def five(g, lang, tag, fits, pictures=False):
         g.wait_for_selector(".solo-word.is-out", timeout=15000)
         g.wait_for_timeout(1500)
         got = g.locator(".sf-title-art.is-right").count() == 1
-        ok(got == (n % 2 == 0), f"[{tag}] {card['id']}: the verdict is right ({got})")
+        ok(got == (n in believe), f"[{tag}] {card['id']}: the verdict is right ({got})")
         ok(card["means"][:12] in g.locator(".entry-def").inner_text(), f"[{tag}] {card['id']}: what it means")
         down, side = over(g)
         ok(side <= 0 and (down <= 0 or not fits), f"[{tag}] {card['id']}: the meaning on one screen ({down}, {side})")
@@ -74,6 +77,50 @@ def five(g, lang, tag, fits, pictures=False):
     g.wait_for_selector(".solo-end")
     g.wait_for_timeout(1200)
     return had, right
+
+
+SENT = "() => { window.__sent = []; navigator.share = async (x) => void window.__sent.push(x); navigator.canShare = () => true; }"
+
+
+def leads(link):
+    """where Cloudflare sends the short address (public/_redirects), on this site"""
+    for line in open(os.path.join(SITE, "public/_redirects"), encoding="utf-8"):
+        if line.startswith("/cidian/"):
+            m = re.match("https://changle\\.ca" + line.split()[0].replace(":five", "([^/]+)") + "$", link)
+            if m:
+                return BASE + line.split()[1].replace(":five", m[1])[1:]
+    raise SystemExit(f"{link} leads nowhere")
+
+
+def dared(b, lang, link, had, tag):
+    """a friend comes by the link: the same five, a day later as well, and who did better"""
+    at = leads(link)
+    tomorrow = datetime.datetime.now() + datetime.timedelta(days=1)
+    for name, when, believe, head, k in (("wins", None, (0, 1, 2, 4), {"zh": "你赢了", "en": "You win"}, 4), ("loses", tomorrow, (1,), {"zh": "你输了", "en": "They win"}, 1)):
+        g = page(b, f"{tag}-{name}", lang, {"width": 390, "height": 664})
+        if when:
+            g.clock.install(time=when)
+        g.goto(at)
+        g.wait_for_selector(".solo-hello", timeout=30000)
+        g.wait_for_timeout(1200)
+        note = g.locator(".solo-hello .sf-note").inner_text()
+        ok("3" in note and {"zh": "看你的", "en": "Your turn"}[lang] in note, f"[{tag}] {name}: how many there are to beat ({note})")
+        g.screenshot(path=os.path.join(OUT, f"{tag}-{name}-hello.png"))
+        g.locator(MAIN).click()
+        words, right = five(g, lang, f"{tag}-{name}", True, believe=believe)
+        ok(words == had, f"[{tag}] {name}: the same five words")
+        said = g.locator(".solo-end .entry-pack").inner_text()
+        ok(right == k and head[lang] in said and "3" in said, f"[{tag}] {name}: {right} to 3 ({said})")
+        g.screenshot(path=os.path.join(OUT, f"{tag}-{name}-end.png"))
+        g.context.close()
+    # in the other language they'd be other words: today's then, and nobody to beat
+    g = page(b, f"{tag}-other", "en" if lang == "zh" else "zh", {"width": 390, "height": 664})
+    g.goto(at)
+    g.wait_for_selector(".solo-hello", timeout=30000)
+    g.wait_for_timeout(1200)
+    note = g.locator(".solo-hello .sf-note").inner_text()
+    ok("3" not in note and ("Today" in note or "今天" in note), f"[{tag}] in the other language, the day's own ({note})")
+    g.context.close()
 
 
 def walk(b):
@@ -105,6 +152,15 @@ def walk(b):
         drawn = "".join(g.evaluate("window.__drawn"))
         ok(not any(WORDS[lang][i]["means"][:8] in drawn for i in had), f"[{tag}] the picture gives nothing away")
         g.screenshot(path=os.path.join(OUT, f"{tag}-picture.png"))
+        # or a link to them: through the phone's own share sheet, or copied where there is none
+        g.evaluate(SENT)
+        send = g.locator(".sf-share-actions button", has_text="链接" if lang == "zh" else "link")
+        send.click()
+        g.wait_for_function("window.__sent.length")
+        sent = g.evaluate("window.__sent[0]")
+        ok("3" in sent["title"] and "changle.ca/cidian/d" in sent["url"], f"[{tag}] a link of its own ({sent})")
+        if w == 390:
+            dared(b, lang, sent["url"], had, tag)
         g.keyboard.press("Escape")
         g.wait_for_timeout(600)
         g.locator(MAIN).click()
@@ -115,6 +171,10 @@ def walk(b):
         g.wait_for_selector(".solo-hello")
         g.wait_for_timeout(900)
         ok("3" in g.locator(".solo-hello .sf-note").inner_text(), f"[{tag}] today's five are remembered")
+        g.goto(leads(sent["url"]))
+        g.wait_for_selector(".solo-hello")
+        g.wait_for_timeout(900)
+        ok(g.locator(".solo-hello .sf-note").inner_text().count("3") == 2, f"[{tag}] and with a friend's beside them ({g.locator('.solo-hello .sf-note').inner_text()})")
         ok(not g._errs, f"[{tag}] no errors ({g._errs[:3]})")
         ok(not [x for x in g._sf if x[0] == "/sf/round"], f"[{tag}] somebody alone doesn't count for the cards")
         g.context.close()

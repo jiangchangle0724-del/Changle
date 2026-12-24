@@ -116,3 +116,11 @@ test("sums refuse to go where they stop being exact", () => {
   assert.ok(isMinor(MAX_MINOR) && isMinor(-MAX_MINOR) && isMinor(0));
   for (const bad of [MAX_MINOR + 1, 0.5, NaN, Infinity, "5", null]) assert.ok(!isMinor(bad), String(bad));
 });
+
+test("yuan as it is written: the sign before the figure or its name after it, and never on another currency's account", () => {
+  for (const text of ["¥1,234.50", "￥1234.5", "-¥1,234.50", "¥-1,234.50", "1234.50元", "1,234.50 元"]) assert.equal(Math.abs(parseAmount(text, "CNY")!), 123450, text);
+  assert.equal(parseAmount("-¥0.01", "CNY"), -1);
+  assert.equal(parseAmount("¥500", "JPY"), 500);
+  assert.equal(parseAmount("500元", "JPY"), null);
+  for (const text of ["¥12", "12元"]) assert.equal(parseAmount(text, "CAD"), null);
+});
