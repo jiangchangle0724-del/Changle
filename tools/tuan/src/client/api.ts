@@ -59,9 +59,14 @@ export const setDingOn = (on: boolean): void => write("tuan.ding", on ? "1" : "0
 /** 我的 stops offering to put the app on the home screen (ui/install.tsx) once it's turned down here. */
 export const installDeclined = (): boolean => read("tuan.install") === "no";
 export const declineInstall = (): void => write("tuan.install", "no");
+/** A new order ringing this phone (ui/BellCard.tsx), turned down here. */
+export const bellDeclined = (): boolean => read("tuan.bell") === "no";
+export const declineBell = (): void => write("tuan.bell", "no");
 /** What this phone asked to be told of (ui/push.tsx): its merchant's new orders; which of its orders; all of them (我的), new ones too; the ones turned off one by one since; the goods it keeps (收藏提醒); and the shops it keeps (上新提醒). */
 export interface Pushed {
   merchant: boolean;
+  /** 早上一条 (T119): …and each morning what's due at its shops, unless that was turned off here */
+  morning: boolean;
   orders: string[];
   all: boolean;
   off: string[];
@@ -73,7 +78,7 @@ export interface Pushed {
 export function pushedHere(): Pushed {
   const kept = readJson<Partial<Pushed>>("tuan.push", {});
   const codes = (list: unknown) => (Array.isArray(list) ? list.filter((code): code is string => typeof code === "string").slice(0, 30) : []);
-  return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
+  return { merchant: kept.merchant === true, morning: kept.morning !== false, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
 /** The shop a merchant's home showed last, of the several an account runs (Desk.tsx): its address. */

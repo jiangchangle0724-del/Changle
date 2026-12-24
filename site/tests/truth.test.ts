@@ -5,6 +5,7 @@
  *  3. What one phone keeps between games: the table's own cards, and which cards it has dealt.
  *  4. Each player's limits: which cards they skip.
  *  5. The table's soundtrack on one phone: a slow, quiet groove for each heat.
+ *  8. Christmas, New Year's and Lunar New Year: when, how their cards are dealt, and what's on them.
  */
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -16,6 +17,8 @@ const store = new Map<string, string>();
 const { fairSeats, headStart } = await import("../src/shared/truthFair");
 const { freshFirst, fitLines, layLines, marked, unmarked, markSeen, meant, meantSays, OWN_MAX, phrasesOf, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
+const { FESTIVE, cardAt, dealsNow, placesOf, woven } = await import("../src/data/truthFestive");
+const { seasonOf } = await import("../src/shared/season");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
 const { BEDS } = await import("../src/games/truthMusic");
@@ -91,7 +94,8 @@ ok(asked.length === 2 && asked[0].join("") === "认识在座的人之前，", `a
 ok(asked[0][0] === "认识" && asked[0].includes("在座的人"), "words stay whole: 的 stays with its word, and 人 with whatever says which");
 const timed = phrasesOf("和对面的人对视 20 秒，坚持十秒。")!;
 ok(timed.flat().some((w) => /20 ?秒/.test(w)) && timed.flat().some((w) => w.includes("十秒")), `a number keeps its unit (${JSON.stringify(timed)})`);
-const every = [...TRUTHS, ...DARES, ...SECRETS].map((c) => c.zh);
+const deck = { truth: [...TRUTHS, ...FESTIVE.truth], dare: [...DARES, ...FESTIVE.dare], secret: [...SECRETS, ...FESTIVE.secret] };
+const every = [...deck.truth, ...deck.dare, ...deck.secret].map((c) => c.zh);
 ok(
   every.every((t) => phrasesOf(t)!.flat().join("") === t),
   `no card loses a character (${every.length})`,
@@ -102,6 +106,17 @@ ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLine
 ok(layLines("你最近一次心软，答应了吗？", 7).lines === 3 && layLines("你最近一次心软，答应了吗？", 7).bad < 0.5, "a phrase too long for a line goes on between two words");
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).split("\u200b").every((x) => !/^西|东$/.test(x)), `a word is never cut (${marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).replace(/\u200b/g, "|")})`);
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 9).endsWith("\u200b比如室友的外卖。"), "a phrase that fits a line stays in one piece");
+ok(
+  [
+    ["你过过最惨的一个圣诞节是什么样的？", "圣诞节"],
+    ["给圣诞老人口述一封投诉信，三句话。", "圣诞老人"],
+    ["坐在左边的人腿上，直到下一轮。", "下一轮"],
+    ["你跟家里人撒过最大的谎是什么？", "家里人"],
+    ["在座谁发红包最大方？", "最大方"],
+    ["和对面的人一起把《铃儿响叮当》唱完一遍。", "把《铃儿响叮当》"],
+  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => x.includes(word))),
+  "nor a feast's (圣诞｜节 on two lines, seen on 2026-12-24), nor what a card says often",
+);
 ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
 {
   // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide
@@ -171,14 +186,14 @@ ok(
   tags("和对面的人猜拳，三局两胜。", "dare") === "" && tags("闭上眼，让别人递给你一样东西，只能用手摸，猜是什么。", "dare") === "" && tags("用自己的手，演一段偶像剧里的吻戏。", "dare") === "love",
   "naming a seat, touching a thing or kissing your own hand touches nobody",
 );
-ok(!DARES.some((p) => /愿意的人/.test(p.zh)), "dares name a seat (across, left, next to you), not “someone willing”");
+ok(!deck.dare.some((p) => /愿意的人/.test(p.zh)), "dares name a seat (across, left, next to you), not “someone willing”");
 ok(
   saysNo("让左边的人轻轻咬一下你的耳垂（戴耳环先摘），然后老实说心动了没有。") && !saysNo("和对面的人用情侣的语气聊一分钟。") && !saysNo("在座每个人你都要亲一下，亲哪儿由 TA 指：脸颊、额头或者手背。TA 摇头就跳过。"),
   "a dare that touches someone by seat says they can say no, unless the card says it itself",
 );
-ok(DARES.filter((p) => limitsOf(p.zh, "dare").includes("touch") && /左边|对面|旁边/.test(p.zh)).every((p) => saysNo(p.zh) || /不愿意|摇头|不想就/.test(p.zh)), "every such dare in the deck");
+ok(deck.dare.filter((p) => limitsOf(p.zh, "dare").includes("touch") && /左边|对面|旁边/.test(p.zh)).every((p) => saysNo(p.zh) || /不愿意|摇头|不想就/.test(p.zh)), "every such dare in the deck");
 ok(tags("邀请一个人跳 30 秒慢舞。", "dare") === "touch" && tags("让右边的人用笔在你手臂上画个纹身，今晚不许洗。", "dare") === "touch", "so do a slow dance and drawing on an arm");
-ok(!TRUTHS.some((p) => limitsOf(p.zh, "truth").includes("touch")), "no truth touches anyone");
+ok(!deck.truth.some((p) => limitsOf(p.zh, "truth").includes("touch")), "no truth touches anyone");
 ok(
   tags("给通讯录第三个人打电话，只说一句“我想你了”就挂。", "dare") === "phone" && tags("学家里长辈打电话的样子。", "dare") === "",
   "calling someone uses the phone; acting out a call doesn't",
@@ -190,7 +205,7 @@ ok(
 ok(tags("你劈过腿吗？或者被劈过？", "truth") === "love" && tags("你有没有吊着过一个人？为什么？", "truth") === "love", "love lives, however they're put");
 ok(tags("你最长多少天没洗澡？", "truth") === "", "and not everything is about love");
 ok(
-  SECRETS.filter((p) => p.heat === 2).every((p) => limitsOf(p.zh, "secret").includes("love")),
+  deck.secret.filter((p) => p.heat === 2).every((p) => limitsOf(p.zh, "secret").includes("love")),
   "every spicy whisper is about love lives",
 );
 ok(tags("Kiss the person on your left", "dare") === "touch,love" && tags("Text your ex", "dare") === "phone,love", "the table's own cards in English too");
@@ -231,7 +246,7 @@ writeSeating(["a", "b"]);
 ok(seatedTonight() && !seatedTonight(Date.now() + 13 * 60 * 60 * 1000), "seats are tonight's: another evening the same people sit somewhere else");
 localStorage.removeItem("changle.truth.seats.v1");
 ok(!seatedTonight(), "nobody has been put anywhere: no card can say who that is");
-const named = [...TRUTHS, ...DARES, ...SECRETS].filter((p) => /左边|右边|对面|旁边/.test(p.zh));
+const named = [...deck.truth, ...deck.dare, ...deck.secret].filter((p) => /左边|右边|对面|旁边/.test(p.zh));
 const lost = named.filter((p) => !meant(p.zh, four, "a"));
 ok(named.length > 60 && lost.length === 1 && lost[0].zh.includes("最好看的人旁边"), `${named.length} cards name a seat, and all but “next to the best-looking one” say whose (${lost.map((p) => p.zh).join(" ")})`);
 const apart = named.filter((p) => meant(p.zh, four, "a") && meant(p.en, four, "a")?.side !== meant(p.zh, four, "a")?.side);
@@ -247,6 +262,42 @@ ok(says("左边的人", "a", true) === "左边是 Kevin" && says("左边的人",
 ok(says("旁边的人", "a", true) === "旁边是 Kevin 和阿杰" && says("旁边的人", "b", false) === "阿杰 or 小美" && says("旁边的人", "c", false, "a") === "You or Kevin", `both neighbours (${says("旁边的人", "a", true)} · ${says("旁边的人", "b", false)})`);
 ok(says("左边的人", "a", true, "b") === "左边就是你" && says("the person on your left", "a", false, "b") === "On the left: you", "on the phone of the one it means, it's you");
 ok(says("从你左边开始数，找到第一个单身的人", "a", true) === "左边从 Kevin 开始" && says("从你左边开始数", "a", false) === "Start with Kevin", "a card that only starts there says so");
+
+ok(who("左边两个人", four, "a") === "bc" && who("the two people on your left", four, "a") === "bc" && who("左边两个人", four.slice(0, 2), "a") === "b", "左边两个人 are the next two round the table");
+ok(says("左边两个人", "a", true) === "左边是 Kevin 和阿杰" && says("the two people on your left", "a", false) === "On the left: Kevin and 阿杰", "and the card names both");
+
+// 8. on a feast its own cards are dealt too, by the date in B.C. and on those nights only
+const bc = (day: string, time = "20:00") => Date.parse(`${day}T${time}:00-07:00`);
+const season = (day: string, time?: string) => seasonOf(bc(day, time)) ?? "none";
+ok(season("2026-12-16", "23:59") === "none" && season("2026-12-17", "00:00") === "xmas" && season("2026-12-26", "23:59") === "xmas", "Christmas: December 17 to the end of Boxing Day");
+ok(season("2026-12-27", "00:00") === "nye" && season("2026-12-31", "23:59") === "nye" && season("2027-01-01", "00:01") === "nye" && season("2027-01-03", "23:59") === "nye" && season("2027-01-04") === "none", "New Year's: over midnight, to January 3");
+ok(season("2027-01-26") === "none" && season("2027-01-27") === "cny" && season("2027-02-06") === "cny" && season("2027-02-20") === "cny" && season("2027-02-21") === "none", "Lunar New Year 2027: ten days before it to the lanterns");
+ok(season("2027-07-01") === "none" && season("2027-12-24") === "xmas" && season("2028-01-26") === "cny" && seasonOf(1_000_000) === undefined, "the rest of the year, the years after, and a clock nobody has set");
+for (const kind of ["truth", "dare", "secret"] as const)
+  for (const heat of [1, 2, 3] as const) {
+    const plain = placesOf(kind, heat, undefined);
+    ok(plain.every((i) => !cardAt(kind, i)!.season && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: no feast, none of their cards (${plain.length})`);
+    for (const s of ["xmas", "nye", "cny"] as const) {
+      const places = placesOf(kind, heat, s);
+      const own = places.filter((i) => cardAt(kind, i)!.season);
+      const least = kind === "secret" ? [5, 3, 1][heat - 1] : [10, 6, 3][heat - 1];
+      ok(places.length === plain.length + own.length && own.length >= least && own.every((i) => cardAt(kind, i)!.season === s && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: ${own.length} for ${s}`);
+      // dealt from the end: the first is the feast's, then one in three while they last, and every card once
+      const pile = woven(places, (i) => !!cardAt(kind, i)!.season).reverse();
+      const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season ? [n] : []));
+      ok(new Set(pile).size === places.length && pile.length === places.length && at.every((n, k) => n === k * 3), `${kind} ${heat} ${s}: one card in three, the first one too`);
+    }
+  }
+ok(woven([1, 2, 3], () => false).join() === "1,2,3", "a pile without any stays as it was shuffled");
+const first = cardAt("truth", placesOf("truth", 1, "xmas").at(-1)!)!;
+ok(dealsNow(first, 1, "xmas") && !dealsNow(first, 1, "nye") && !dealsNow(first, 1, undefined) && !dealsNow(first, 2, "xmas") && !dealsNow(cardAt("truth", 5000), 1, "xmas") && dealsNow(TRUTHS[0], TRUTHS[0].heat, undefined), "a pile kept past the feast, or from another version, deals none of what isn't tonight's");
+const festive = [...FESTIVE.truth, ...FESTIVE.dare, ...FESTIVE.secret];
+ok(new Set(every).size === every.length, "none of them is a card the deck has already");
+ok(new Set(festive.map((p) => p.en)).size === festive.length, "nor twice in English");
+const both = (p: { zh: string; en: string }) => p.zh + p.en;
+ok(!festive.some((p) => p.season === "nye" && /今年|明年|去年|\b(this|next|last) year\b/i.test(both(p))), "New Year's cards are right on both sides of midnight");
+ok(!festive.some((p) => p.heat === 1 && /喝|酒|干杯|前任|亲|\b(ex|kiss|drink)\b/i.test(both(p).replace(/亲戚|亲手/g, ""))), "the mild ones are for the whole family");
+ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't real|not real|doesn't exist)/i.test(both(p))), "and none gives Santa away");
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

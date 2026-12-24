@@ -1,9 +1,11 @@
 /** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, writtenMerchant, type CategoryKind, type Classified } from "../core/classify";
+import { classify, whoOf, writtenMerchant, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
+import { howName, isMove, moveName, said } from "../core/how";
 import { add, total } from "../core/money";
 import { fold } from "../core/text";
+import { tidyName } from "../core/tidyname";
 import type { Charge } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
@@ -98,7 +100,25 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
 }
 
 /** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction, as its statement writes it. */
-export const lineMerchant = (txn: Pick<Txn, "description">, classified: Classified): string => classified.merchant ?? writtenMerchant(txn.description);
+export const lineMerchant = (txn: Pick<Txn, "description" | "memo">, classified: Classified): string => classified.merchant ?? writtenMerchant(whoOf(txn));
+
+/**
+ * What a line is called where nothing knows its merchant: whom the money went to or came from, as its statement says,
+ * tidied for showing. Money moved to or from somebody keeps the word that says so ("e-Transfer to Mira"); a line whose
+ * wording names nobody is called by how its money moved, without the bank's number.
+ */
+export function lineTitle(txn: Pick<Txn, "description" | "memo">): string {
+  const who = whoOf(txn), { how, who: named } = said(txn.description);
+  if (who === txn.description) return tidyName(named === "" && how !== "" ? howName(how) : who);
+  // (each tidied by itself: one of the two can be all in capitals and the other not)
+  return isMove(how) ? `${tidyName(moveName(how))} ${tidyName(who)}` : tidyName(who);
+}
+
+/** The statement's own words for whom a line is about: all of them where they name nobody. */
+export function titleWords(txn: Pick<Txn, "description" | "memo">): string {
+  const who = whoOf(txn), { how } = said(txn.description);
+  return who !== txn.description && isMove(how) ? `${moveName(how)} ${who}` : who;
+}
 
 /** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */
 export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day }, source?: readonly { txn: Txn; currency: string }[]) {

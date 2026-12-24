@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { ARENA, ARENAS, BLEND_COOLDOWN_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
+import { dayIn } from "../../room/daily";
 import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t, type Key } from "../i18n";
@@ -18,6 +19,7 @@ import { BarsHint } from "./HomeScreen";
 import { Coach, intoRound, useCoach } from "./Coach";
 import { Heads, useFaces } from "./Heads";
 import { LevelGoals } from "./Levels";
+import { Stopwatch } from "./Today";
 import { cardUp, ModeCard } from "./ModeCard";
 import { BeatCall, ModeCallBanner, ModeLineCard, modeLine, modeNotice, modeShow, staring, useModeCalls, useModeLine, useModeSounds } from "./modes";
 import { Order } from "./Order";
@@ -46,6 +48,7 @@ import { readyAgain, type Press } from "../moves";
 import { wallNow } from "../now";
 import { coast, COAST_MS, drawn } from "../predict";
 import { sfx } from "../sound";
+import { wide } from "../turned";
 
 /** (a tag has no word of its own: the call says it on every screen, with both faces, and the point flies up into your chip) */
 const NOTICE: Partial<Record<EventView["t"], Key>> = { foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
@@ -322,6 +325,8 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
+  // (今日一关: how long it's taking stands where the time left would)
+  const timed = !!view.level && dayIn(view.level.id) !== null;
   useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   useModeSounds(view, game, props.receivedAt, { screen: false, alone: (view.speakers ?? view.screens) === 0 });
   const me = game.me && { ...game.me, punchReadyAt, blendReadyAt };
@@ -396,7 +401,7 @@ export function Play(props: {
     intro,
     ready: game.readyMs > 0,
     // (beside the card, or held upright, above it)
-    aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
+    aside: props.results ? (wide() ? { x: -0.56, y: -0.32 } : { x: 0, y: 0.3 }) : null,
     you: me ? { seat, mood: game.hot?.you ? "shock" : moodOf(mine && punching && mine.p !== "stunned" ? { ...mine, p: "punch" } : mine, faces.get(seat)) } : null,
     show: modeShow(game),
     hold: card,
@@ -420,7 +425,8 @@ export function Play(props: {
         )}
         <div class="hud-time">
           {/* (烫手团子: the clock that counts is its fuse's, round whoever has it) */}
-          {game.mode !== "hot" && <div
+          {timed && <Stopwatch game={game} receivedAt={props.receivedAt} over={view.level?.end?.ms ?? null} last={seconds <= 10 && game.phase === "playing"} />}
+          {game.mode !== "hot" && !timed && <div
             class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
             role="timer"
             aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
@@ -432,7 +438,7 @@ export function Play(props: {
             <p class="hud-line" role="status">
               <Icon name="signal" size={14} />
               {/* (to the nearest ten: it's read, not watched) */}
-              <span>{t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
+              <span>{props.net.uneven ? t("lineUneven") : t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
             </p>
           )}
           {view.level && !view.knockout && <LevelGoals key={view.round} level={view.level} playing={game.phase === "playing"} ready={game.readyMs <= 0} />}
@@ -454,7 +460,8 @@ export function Play(props: {
       <FooledBanner shown={fooled} />
       {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} />}
       {classic && me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
-      {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
+      {/* (once it's off: until then its place has the count) */}
+      {props.fullGuide && game.phase === "playing" && game.readyMs <= 0 && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}
       <Coach tip={notice ? null : tip} seat={seat} />
       {notice && (

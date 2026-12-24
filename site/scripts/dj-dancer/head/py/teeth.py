@@ -24,6 +24,8 @@ def crown(w,h,dp,cut,nu=16,nv=9,e2=.52,e1=.62,up=1,taper=.09):
     for i in range(nv-1):
         for j in range(nu): a,b=i*nu+j,i*nu+(j+1)%nu; I+=[[a,b,a+nu],[b,b+nu,a+nu]]
     I=np.array(I); return P,I,t_
+# (Dec 24: as tall as teeth are, up under her lip: at a full smile half of what showed was gum)
+TALL=1.36
 def build():
     V=[];I=[];COL=[];J=[]; off=0
     def put(P,i,col,jaw):
@@ -31,6 +33,7 @@ def build():
         V.append(P); I.append(i+off); COL.append(col); J.append(np.full(len(P),jaw)); off+=len(P)
     col0=np.array([[.97,.90,.82],[.97,.90,.82],[.95,.88,.80],[.95,.88,.80],[.90,.79,.66],[.90,.79,.66],[.80,.71,.60],[.80,.71,.60],[.60,.54,.47],[.60,.54,.47]])
     for k,(x0,x1,xm,yb,cut,h) in enumerate(UP):
+        h*=TALL
         x_=ray(((x0+x1)/2,yb),Z0)[0]; z=arch(x_); a,b=ray((x0,yb),z),ray((x1,yb),z); w=np.linalg.norm(b-a)*(1.05 if k<4 else .98); m=(a+b)/2; low=ray((xm,yb),z)
         slope=np.arctan(-(arch(m[0]+.05)-arch(m[0]-.05))/.1)     # it faces along the arch's own outward side
         turn=slope*.82; w3=min(w/max(np.cos(turn),.45),.92); P,i,t_=crown(w3*1.035,h,.36 if k<6 else .42,cut)
@@ -50,7 +53,7 @@ def build():
     for up in (1,-1):
         s=np.linspace(-2.55,2.55,41); rows=[]; 
         for j,(dy,dz) in enumerate(((-.16,-.10),(.10,.05),(.45,.05),(.85,-.15),(1.1,-.7))):
-            sc=.10*np.abs(np.cos(s/.86*np.pi))*(j==0); y=(ytop+.88+sc+dy) if up>0 else (ytop-.66-sc-dy); rows.append(np.column_stack([s*(1 if up>0 else .92),np.full_like(s,0)+y+(.10*(s/2.2)**2 if up>0 else -.02*(s/2.2)**2),arch(s*(1. if up>0 else 1.08))-(.10 if up>0 else .42)+dz]))
+            sc=.10*np.abs(np.cos(s/.86*np.pi))*(j==0); y=(ytop+.88+.34+sc+dy) if up>0 else (ytop-.66-sc-dy); rows.append(np.column_stack([s*(1 if up>0 else .92),np.full_like(s,0)+y+(.10*(s/2.2)**2 if up>0 else -.02*(s/2.2)**2),arch(s*(1. if up>0 else 1.08))-(.10 if up>0 else .42)+dz]))
         P=np.concatenate(rows); n=len(s); i=np.array([q for r in range(4) for a in range(n-1) for q in ([r*n+a,r*n+a+1,(r+1)*n+a],[r*n+a+1,(r+1)*n+a+1,(r+1)*n+a])]); i=i if up>0 else i[:,::-1]; f=np.exp(-(np.abs(P[:,0])/2.3)**4)[:,None]; put(P,i,np.array([.62,.30,.28])*(.35+.65*f),0 if up>0 else 1)
     # her tongue, low in the mouth
     th=np.linspace(0,2*np.pi,20,endpoint=False); ph=np.linspace(-np.pi/2,np.pi/2,9); P=np.array([[1.75*np.cos(f)*np.cos(a),.50*np.sin(f),2.9*np.cos(f)*np.sin(a)] for f in ph for a in th]); P[:,1]-=.16*np.exp(-(P[:,0]/.35)**2)*(P[:,1]>0); P+=[0,ytop-.78,6.0]

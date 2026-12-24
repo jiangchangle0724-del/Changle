@@ -1,5 +1,7 @@
 import type { Prompt } from "../data/truthDare";
+import { woven } from "../data/truthFestive";
 import { shuffle } from "../lib/random";
+import type { Season } from "../shared/season";
 
 /* ---------- where a card's words may break ---------- */
 
@@ -10,7 +12,8 @@ const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
 /** a word of one character (谁, 最, 和, half of a word the dictionary doesn't know): it goes with what follows */
 const ALONE = /^[\u4e00-\u9fff]$/;
 /** words of these cards that a browser's dictionary cuts in two, and a few words somebody says (“我没生气”): those stay on one line */
-const KNOWN = /(“[^“”，。！？]{1,8}”|一句话|见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲)/;
+const KNOWN =
+  /(“[^“”，。！？]{1,8}”|《[^《》]{1,8}》|一句话|见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲|圣诞(?:老人|节|[树帽灯歌]|大餐|派对|贺卡|故事|电影|愿望)|平安夜|跨年夜|年夜饭|压岁钱|姜饼人|蝴蝶结|充电线|兑换券|情侣照|健身卡|吉祥话|祝酒词|顺口溜|口头禅|噼里啪啦|上联|下联|备注名|一夜情|上过床|家里人|全家人|在座|大方|认罚|只许|亲不亲|下一[轮次个任])/;
 let segmenter: Intl.Segmenter | null = null;
 const wordsOf = (phrase: string): { segment: string; isWordLike?: boolean }[] =>
   phrase
@@ -35,7 +38,7 @@ export function phrasesOf(text: string): string[][] | null {
       const last = pieces[pieces.length - 1];
       const stays =
         last !== undefined &&
-        (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && hanIn(last) + hanIn(segment) <= 5));
+        (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && (hanIn(last) + hanIn(segment) <= 5 || segment.startsWith("《"))));
       if (stays) pieces[pieces.length - 1] = last + segment;
       else pieces.push(segment);
       // (something that clings to the word before is the end of it, not a start)
@@ -219,8 +222,10 @@ export function markSeen(kind: SeenKind, card: Prompt) {
  * The order to deal `cards` in, for `Deck.restore` (places in the list; it deals from the end): the
  * ones this phone hasn't dealt in earlier games come first, so a table that plays every week doesn't
  * keep meeting the same cards. Once every card has come up, the phone forgets them and starts over.
+ * On a feast its own cards are spread through the ones on top (`woven`).
  */
-export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
+export function freshFirst(kind: SeenKind, cards: readonly (Prompt & { season?: Season })[]): number[] {
+  const tonight = (pile: number[]) => woven(pile, (i) => !!cards[i].season);
   const seen = new Set(readSeen()[kind]);
   const places = cards.map((_, i) => i);
   const fresh = places.filter((i) => !seen.has(cards[i].zh));
@@ -233,9 +238,9 @@ export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
     } catch {
       /* as above */
     }
-    return shuffle(places);
+    return tonight(shuffle(places));
   }
-  return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...shuffle(fresh)];
+  return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...tonight(shuffle(fresh))];
 }
 
 /* ---------- who sits where (one phone) ---------- */
@@ -281,10 +286,11 @@ export function writeSeating(order: Seating, now = Date.now()) {
 
 /** the seats a card names somebody by, and the steps to them round the table: the next one is on the left */
 const SIDES = [
-  { side: "left", says: /左边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your left\b/i },
-  { side: "right", says: /右边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your right\b/i },
-  { side: "across", says: /对面(?:的人|那个人|那位)|\b(?:across from|opposite) you\b/i },
-  { side: "beside", says: /(?:旁边|身边|左右|两边)(?:的人|那个人|那位|的?两个人)|\bnext to you\b/i },
+  { side: "left", says: /左边(?:的)?两个人|\btwo people on your left\b/i, two: true },
+  { side: "left", says: /左边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your left\b/i, two: false },
+  { side: "right", says: /右边(?:的人|那个人|那位|第一个|开始)|\b(?:on|to|from) your right\b/i, two: false },
+  { side: "across", says: /对面(?:的人|那个人|那位)|\b(?:across from|opposite) you\b/i, two: false },
+  { side: "beside", says: /(?:旁边|身边|左右|两边)(?:的人|那个人|那位|的?两个人)|\bnext to you\b/i, two: true },
 ] as const;
 export type Side = (typeof SIDES)[number]["side"];
 
@@ -296,9 +302,9 @@ export type Side = (typeof SIDES)[number]["side"];
 export function meant<P extends { id: string }>(text: string, order: readonly P[], up: string | null | undefined): { side: Side; who: P[]; from: boolean } | null {
   const n = order.length;
   const at = order.findIndex((p) => p.id === up);
-  const side = SIDES.find((s) => s.says.test(text))?.side;
+  const { side, two } = SIDES.find((s) => s.says.test(text)) ?? {};
   if (!side || at < 0 || n < 2) return null;
-  const steps = side === "left" ? [1] : side === "right" ? [n - 1] : side === "across" ? [Math.floor(n / 2)] : [1, n - 1];
+  const steps = side === "left" ? (two && n > 2 ? [1, 2] : [1]) : side === "right" ? [n - 1] : side === "across" ? [Math.floor(n / 2)] : [1, n - 1];
   return { side, who: [...new Set(steps.map((k) => (at + k) % n))].map((i) => order[i]), from: /[左右]边(?:第一个|开始)/.test(text) };
 }
 
@@ -317,5 +323,5 @@ export function meantSays(m: { side: Side; who: readonly { id: string; name: str
   if (m.from) return `Start with ${a}`;
   // (either of two: their names say enough)
   if (m.side === "beside") return `${a === "you" ? "You" : a}${b ? ` or ${b}` : ""}`;
-  return `${{ left: "On the left", right: "On the right", across: "Across" }[m.side]}: ${a}`;
+  return `${{ left: "On the left", right: "On the right", across: "Across" }[m.side]}: ${a}${b ? ` and ${b}` : ""}`;
 }

@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
+import { dayOnce } from "../tests/pdflayouts";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
@@ -722,7 +723,7 @@ try {
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
-  assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
+  assert.match(shownLines, /Cafe Maple\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await railLanguage(page, "English");
@@ -856,6 +857,24 @@ try {
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
+  // a bank's PDF that prints each day once, and first how a line's money moved, then whom it went to: every line is
+  // there, the sums agree, and a line goes by whom, the statement's own words under it (looked at, and not saved)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.setInputFiles("#statement-file", { name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf(dayOnce())) });
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 10 笔，没有重复。").waitFor();
+  await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
+  await page.getByText("存进：新账户「支票账户 ·1234」", { exact: true }).waitFor();
+  const bankLines = page.locator("ul.lines > li");
+  assert.match(await bankLines.nth(1).innerText(), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
+  // (three on one day, printed once; what says no more than the name is not said again; cash is called what it is)
+  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
+  assert.match(await bankLines.nth(3).innerText(), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
+  assert.match(await bankLines.nth(7).innerText(), /^ATM withdrawal\n/);
+  await screen(page, "import-bank-pdf");
+  await page.getByRole("button", { name: "不存了" }).click();
+  await homeTitle(page).waitFor();
+  console.log("PDF: a bank's statement laid out another way read whole, its lines called by whom, not how");
   // The inbox (IMP-10, assessment 1.33): turned on on the Import screen; a PDF posted the way the iPhone Shortcut does
   // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
@@ -1079,6 +1098,13 @@ try {
   await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
+  // pay goes by who pays it, and opened it says by which of the statement's own words it was filed
+  await searchBox.fill("acme foods");
+  await lines.first().filter({ hasText: "Acme Foods Ltd" }).filter({ hasText: "工资" }).click();
+  await page.getByText("账单上写着「PAYROLL」，按这个分的。", { exact: true }).waitFor();
+  await lines.first().filter({ hasText: "按账单上写的" }).filter({ hasText: "PAYROLL DEPOSIT · ACME FOODS LTD" }).waitFor();
+  await screen(page, "ledger-by-statement");
+  await lines.first().click();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all
@@ -3115,10 +3141,18 @@ try {
     await homeTitle(warm).waitFor();
     // C76: an idle Transactions preload must not bring the sheet (or its stylesheet) with it.
     assert.ok(!asked.some((line) => line.includes("/assets/Ask-")), "Ask loaded before its first tap");
-    await Promise.all([
-      warm.waitForResponse("**/assets/Ask-*.js"), warm.waitForResponse("**/assets/Ask-*.css"),
-      warm.getByRole("button", { name: "Ask", exact: true }).tap(),
-    ]);
+    // Until the sheet is there the home stays as it is, its button saying that it is on its way: no page's outline is
+    // drawn into the middle of it meanwhile.
+    let send = (): void => {};
+    const sent = new Promise<void>((done) => { send = done; });
+    await warm.route("**/assets/Ask-*.js", async (route) => { await sent; await route.continue(); });
+    const came = Promise.all([warm.waitForResponse("**/assets/Ask-*.js"), warm.waitForResponse("**/assets/Ask-*.css")]);
+    await warm.getByRole("button", { name: "Ask", exact: true }).tap();
+    await warm.locator('.ask-entry[aria-busy="true"]').waitFor();
+    assert.equal(await warm.locator(".screen-loading").count(), 0, "the home gave way to an outline while the sheet's code came");
+    assert.ok(await warm.locator(".dashboard-month").isVisible());
+    send();
+    await came;
     const warmSheet = warm.getByRole("dialog");
     const warmQuestion = warmSheet.locator('form input[type="text"]');
     await warmQuestion.fill("How much did I spend in October 2026?");
@@ -4163,6 +4197,75 @@ try {
       await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
     console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
 
+    // A bank that says what kind of merchant each is: lines saved from an export without it are filed when the same days
+    // come in again with it, and nothing is saved twice. A line filed so says by which of the bank's words.
+    const willow = (kinds: boolean) => `Date,Description${kinds ? ",Merchant Category Description" : ""},Amount\n${([["01", "WILLOW CORNER", '"Grocery Stores, Supermarkets"', "12.34"], ["03", "WILLOW NOOK", "Fast Food Restaurants", "6.25"], ["05", "WILLOW YARD", "Payment Service Provider", "31.00"]] as const).map(([day, who, kind, amount]) => `2026-10-${day},${who}${kinds ? `,${kind}` : ""},-${amount}`).join("\n")}\n`;
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow.csv", willow(false)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Willow 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow-kinds.csv", willow(true)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByRole("radio", { name: /^Willow 卡/ }).check();
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
+    await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
+    // (which lines, and what each becomes, before anything is changed)
+    assert.match(await demo.locator("ul.lines").innerText(), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
+    await screen(demo, "demo-import-fills-zh");
+    await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
+    await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();
+    await screen(demo, "demo-import-filled-zh");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.locator(".wallet-card").filter({ hasText: "Willow 卡" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("willow");
+    const willows = demo.locator(".line-head");
+    await willows.filter({ hasText: "Willow Corner" }).filter({ hasText: "买菜" }).waitFor();
+    await willows.filter({ hasText: "Willow Yard" }).filter({ hasText: "未分类" }).waitFor();
+    await willows.filter({ hasText: "Willow Nook" }).filter({ hasText: "外食" }).click();
+    await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
+    console.log("a bank's own kind of merchant files what an earlier export did not say, once");
+
+    // A statement printed from a web page, as many are: long names over several lines, the amounts beside the middle of
+    // them, a row cut by the end of the page. It is read as any other. And a file with a line nobody can read says so,
+    // and what that line says (here a name with a comma in it, not in quotes).
+    const printer = await browser.newPage(), lines = [["Nov 2, 2026", "Interac e-Transfer sent to Mira Fernsby", -12000], ["Nov 3, 2026", "WILLOW MUTUAL INSURANCE MONTHLY PREMIUM", -4550], ["Nov 15, 2026", "Payroll Deposit CLOUDPEBBLE LTD", 150000], ...Array.from({ length: 16 }, (_, n) => [`Nov ${16 + (n >> 1)}, 2026`, "PEARBELL GROCER #12 VANCOUVER BC", -1000 - 37 * n])] as [string, string, number][];
+    const cents = (n: number): string => (Math.abs(n) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    let left = 100000;
+    const rows = lines.map(([day, what, amount]) => `<tr><td>${day}<td>${what}<td>${amount < 0 ? cents(amount) : ""}<td>${amount > 0 ? cents(amount) : ""}<td>${cents((left += amount))}`).join("");
+    await printer.setContent(`<!doctype html><style>body{font:10pt/1.4 sans-serif}table{border-collapse:collapse}td,th{padding:4px 6px;text-align:left}td:nth-child(2){width:110px}td:nth-child(n+3),th:nth-child(n+3){text-align:right}</style>
+      <h1>Willow Savings</h1><p>Chequing account</p><p>Statement period: November 1, 2026 to November 30, 2026</p><p>Opening balance $1,000.00</p><p>Closing balance $${cents(left)}</p>
+      <table><thead><tr><th>Date<th>Description<th>Withdrawals ($)<th>Deposits ($)<th>Balance ($)</thead>${rows}</table>`);
+    const printed = await printer.pdf({ format: "Letter" });
+    await printer.close();
+    await demo.getByRole("button", { name: "首页", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", { name: "printed.pdf", mimeType: "application/pdf", buffer: printed });
+    await demo.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true }).waitFor();
+    await demo.getByText("新的 19 笔，没有重复。", { exact: true }).waitFor();
+    const told = await demo.locator("ul.lines").innerText();
+    for (const whole of ["Interac e-Transfer sent to Mira Fernsby", "Willow Mutual Insurance Monthly Premium", "Payroll Deposit CLOUDPEBBLE LTD"]) assert.ok(told.includes(whole), `${whole}: ${told}`);
+    assert.equal(told.split("Pearbell Grocer").length - 1, 16);
+    await screen(demo, "demo-import-printed-zh");
+    await demo.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("odd.csv", "Date,Description,Amount\n2026-12-01,PEARBELL GROCER,-12.34\n2026-12-02,DUSKFOG COFFEE, SOUTH GATE,-8.40\n2026-12-03,MOSSWAY TRANSIT,-6.25\n2026-12-04,KITEFIELD BOOKS,-31.00\n"));
+    await demo.getByText("有 1 行没读出来，没算在里面。存之前对着原来的账单看一眼。", { exact: true }).waitFor();
+    assert.deepEqual(await demo.locator(".unread-words li").allInnerTexts(), ["2026-12-02 DUSKFOG COFFEE SOUTH GATE -8.40"]);
+    await screen(demo, "demo-import-unread-zh");
+    await demo.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    console.log("a statement printed from a web page is read whole; a line that is not read is said, and what it says");
+
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
     assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });
@@ -4174,6 +4277,64 @@ try {
     assert.deepEqual(demoErrors, []);
   } finally {
     await demoContext.close();
+  }
+
+  // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
+  // the methods that came later. It opens all the same, in its own colours, and reads a file and a PDF. One older still, which
+  // cannot start the app at all, is not left with an empty page.
+  const older = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1" });
+  try {
+    const lacking = `{
+      const Now = RegExp, Then = function (pattern, flags) {
+        if (/\\(\\?<[=!]/.test(pattern instanceof Now ? pattern.source : pattern)) throw new SyntaxError("Invalid regular expression: invalid group specifier name");
+        return new Now(pattern, flags);
+      };
+      Then.prototype = Now.prototype;
+      Object.setPrototypeOf(Then, Now);
+      globalThis.RegExp = Then;
+      const each = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+      for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Array, ["fromAsync"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference", "isSubsetOf"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [URL, ["parse", "canParse"]], [Math, ["sumPrecise"]], [Map.prototype, ["getOrInsert", "getOrInsertComputed"]], [Uint8Array, ["fromBase64", "fromHex"]], [Uint8Array.prototype, ["toBase64", "toHex"]], [ArrayBuffer.prototype, ["transfer"]], [each, ["map", "filter", "take", "drop", "flatMap", "toArray", "forEach", "some", "every", "find"]], [globalThis.Document?.prototype ?? {}, ["startViewTransition"]], [globalThis, ["Iterator", "OffscreenCanvas", "requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
+    }`;
+    await older.addInitScript(lacking);
+    // (a worker starts anew, without what was taken from the page: it lacks the same)
+    const script = (path: string): string => {
+      const text = readFileSync(`dist/app/assets/${path}`, "utf8");
+      assert.ok(!/\bstatic ?\{/.test(text), `${path} has a static block, which stops the whole script before iOS 16.4`);
+      return text;
+    };
+    await older.route("**/assets/{pdf-worker,reader}-*.js", (route) => route.fulfill({ contentType: "text/javascript", body: `${lacking};${script(route.request().url().split("/").at(-1)!)}` }));
+    await older.route("**/*.css", (route) => route.fulfill({ contentType: "text/css", body: readFileSync(`dist/app${new URL(route.request().url()).pathname}`, "utf8").replaceAll("color-mix(", "no-such-mix(") }));
+    const aged = await older.newPage(), agedErrors: string[] = [];
+    aged.on("pageerror", (error) => agedErrors.push(String(error)));
+    await aged.goto(`${ORIGIN}/demo`);
+    await homeTitle(aged).waitFor();
+    const cards = await aged.evaluate(`[...document.querySelectorAll(".wallet-card-face")].map((card) => getComputedStyle(card).backgroundImage)`) as string[];
+    assert.ok(cards.length > 1 && cards.every((card) => /^linear-gradient\(135deg, rgb\(/.test(card)) && new Set(cards).size > 1, `each account's card has its colour: ${cards}`);
+    const months = await aged.evaluate(`[...document.querySelectorAll(".months-bar [class*=category-]")].map((part) => getComputedStyle(part).color)`) as string[];
+    assert.ok(new Set(months).size > 3, `the months are in their categories' colours: ${months}`);
+    await screen(aged, "older-phone-home-zh");
+    await aged.getByRole("button", { name: "导入账单", exact: true }).click();
+    await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
+    await aged.getByText("WILLOW CORNER ****9012 VANCOUVER BC", { exact: true }).waitFor();
+    // and a PDF (before iOS 17.4 the reader of those lacks a method, and called every one of them damaged)
+    await aged.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(aged).waitFor();
+    await aged.getByRole("button", { name: "导入账单", exact: true }).click();
+    await aged.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
+    await aged.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true }).waitFor();
+    for (const name of readdirSync("dist/app/assets")) if (/^pdf-/.test(name)) script(name);
+    assert.deepEqual(agedErrors, []);
+    const oldest = await older.newPage();
+    await oldest.route("**/*.js", (route) => route.abort());
+    await oldest.goto(`${ORIGIN}/demo`);
+    const told = oldest.locator(".unopened");
+    assert.equal(await told.isVisible(), false, "nothing is said while the app may still be on its way");
+    await oldest.evaluate(`document.querySelector(".unopened").getAnimations().forEach((wait) => wait.finish())`);
+    assert.match(await told.innerText(), /一直停在这里，多半是浏览器太旧了[\s\S]*the browser is probably too old/);
+    await screen(oldest, "older-phone-told");
+    console.log("a phone some years old opens the app in its colours and reads a file and a PDF; one that cannot is told so");
+  } finally {
+    await older.close();
   }
 
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);

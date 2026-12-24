@@ -8,6 +8,7 @@
 //   GET  /api/rooms/:code/ws   → WebSocket       play (cid, key, name, lang, role in the query)
 //   /r/:code, /tv/:code        → the game's page (a phone, the big screen)
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
+//   /today                     → practice, open on 今日一关, with words of its own for a chat (today.ts)
 //   anything else              → the game's files (dist/client/hide)
 //
 // Each room is one Durable Object, the nearest of a dozen (nearest.ts). While a round is on it moves the crowd 20 times
@@ -16,11 +17,13 @@
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
 // a write per frame. An alarm every few seconds keeps the round going if the object was restarted.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, SeatKeys, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { SIMULATION_STEP_MS } from "../engine";
 import type { ClientMsg, Lang, Role } from "../room/protocol";
 import { Room, type Opening, type RoomState, type TestSettings } from "../room/room";
 import { nearest, type Found } from "./nearest";
+import { withCard } from "./today";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<HideRoom>;
@@ -59,14 +62,6 @@ async function freeRooms(env: Env): Promise<Found<ReturnType<typeof roomOf>>[]> 
   }
   return [];
 }
-/** The room someone comes to: that one, or one opened before the names changed, where it is (they're all gone three hours after 2026-12-23: then this can go). */
-async function roomWith(env: Env, code: string) {
-  const near = roomOf(env, code);
-  if (await near.here()) return near;
-  const before = env.ROOMS.get(env.ROOMS.idFromName(code));
-  return (await before.here()) ? before : near;
-}
-
 const BASE = "/hide";
 /** the game's card on changle.ca */
 const CARD = "/g/hide-in-the-crowd";
@@ -98,14 +93,19 @@ export default {
     }
     // The page itself, for every address that is the game (served directly: older iPhones don't send
     // Sec-Fetch-Mode, and a scanned link must always open).
-    if (path === "/" || /^\/(r\/\d{4}|tv\/\d{4}|practice|credits)\/?$/.test(path)) {
-      const page = await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+    if (path === "/" || /^\/(r\/\d{4}|tv\/\d{4}|practice|today|credits)\/?$/.test(path)) {
+      const today = /^\/today/.test(path);
+      // (今日一关's page isn't quite the file: always the whole of it, never "the same as you have")
+      const page = await env.ASSETS.fetch(today ? new URL(`${BASE}/app`, url) : new Request(new URL(`${BASE}/app`, url), req));
       const headers = new Headers(page.headers);
       headers.set("cache-control", "no-cache");
-      return pageFor(req, new Response(page.body, { status: page.status, headers }));
+      if (today) headers.delete("etag");
+      const sent = pageFor(req, new Response(page.body, { status: page.status, headers }));
+      return today ? withCard(sent, url.searchParams.get("c"), Date.now()) : sent;
     }
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
+    // (one of the game's files; one that isn't there is never remembered as missing: site/worker/files.ts)
+    if (parts[0] !== "api") return fileOf(env.ASSETS, req);
     // The guard at the door: before a room is woken, or a code tried.
     const net = doorOf(req);
     if (!(await mayPass(env.ASKS, net))) return tooFast();
@@ -146,7 +146,7 @@ async function answer(req: Request, env: Env, parts: string[]): Promise<Response
   }
 
   if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
-    const stub = await roomWith(env, parts[2]);
+    const stub = roomOf(env, parts[2]);
     if (parts.length === 3 && req.method === "GET") return json(await stub.info());
     if (parts[3] === "ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });

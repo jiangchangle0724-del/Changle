@@ -41,7 +41,7 @@ export function PictureSheet({ open, onClose, ledger, plan, lang }: { open: bool
         const p = pictureOf(ledger, plan, lang, at);
         return { canvas: await paint(p, lookOf(p.world)), text: p.text };
       }}
-      onMade={(at) => keepPicture(ledger.id, { at, print: stepsPrint(plan) })}
+      onMade={(at) => keepPicture(ledger.id, { at, print: stepsPrint(plan, ledger.late) })}
     >
       <Button
         tone="quiet"

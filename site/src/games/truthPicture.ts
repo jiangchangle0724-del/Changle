@@ -11,7 +11,10 @@ import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { fitName, recapDate, recapLink } from "./recapPoster";
 import { CROWN, drawMood, type Moods } from "../online/table/moods";
+import type { Season } from "../shared/season";
 import { bodyOf, capOf, FACE, hatArt, ROUND, toyRise, wornBy, type Wear } from "./TruthDumpling";
+import { paintGarland } from "./TruthFest";
+import { pictureOf } from "./truthGlass";
 import { breakLines, fitLines, marked, phrasesOf } from "./truthRules";
 
 export type Photo = CanvasImageSource & { width: number; height: number };
@@ -31,6 +34,8 @@ export type Shot = {
   how?: "done" | "paid";
   /** nobody drinks at this table (family mode, or a penalty of their own) */
   dry: boolean;
+  /** a card that only comes up on this feast (TruthFest.tsx): its lights along the top */
+  feast?: Season;
   /** with the code to come and play; without it nothing on the picture leads anywhere (小红书 takes such notes down) */
   code: boolean;
   photo?: Photo;
@@ -89,14 +94,7 @@ function sheer(color: string, a: number) {
   return `rgba(${[0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0).join(", ")}, ${a})`;
 }
 
-const load = (src: string | undefined) =>
-  new Promise<HTMLImageElement | null>((done) => {
-    if (!src) return done(null);
-    const im = new Image();
-    im.onload = () => done(im);
-    im.onerror = () => done(null);
-    im.src = src;
-  });
+const load = async (src: string | undefined) => (src ? pictureOf(src).catch(() => null) : null);
 
 const round = (c: Pen, { x, y, w, h, r }: Box) => {
   c.beginPath();
@@ -150,6 +148,16 @@ function stock(c: Pen, b: Box, k: string, p: Palette) {
   c.lineWidth = 5;
   round(c, inset(b, 22));
   c.stroke();
+}
+
+/** A feast's lights along the card's top edge, over its head. */
+function lights(c: Pen, s: Shot, b: Box, p: Palette) {
+  if (!s.feast) return;
+  c.save();
+  round(c, b);
+  c.clip();
+  paintGarland(c, s.feast, b.x, b.y, b.w, 1.75, p.night);
+  c.restore();
 }
 
 function icon(c: Pen, which: keyof typeof ICONS, x: number, y: number, size: number, ink: string, fill?: string) {
@@ -403,6 +411,7 @@ async function onTheTable(c: Pen, s: Shot, p: Palette) {
   else oval(c, W / 2, H * 0.42, W * 0.9, H * 0.6, k, 0.4, 1, { x: 0, y: 0, w: W, h: H, r: 0 });
   await person(c, s, 122, CARD.y, 288, p, true);
   stock(c, CARD, k, p);
+  lights(c, s, CARD, p);
   head(c, s, CARD.x + 56, CARD.x + CARD.w - 50, CARD.y + 84, 1, p);
   const low = s.how ? 96 : 56;
   words(c, s, { x: CARD.x + 60, y: CARD.y + 140, w: CARD.w - 120, h: CARD.h - 140 - low }, 112, 44, p);
@@ -474,6 +483,7 @@ async function onThePhoto(c: Pen, s: Shot, photo: Photo, p: Palette) {
 
   await person(c, s, b.x + 62, b.y, 196, p);
   stock(c, b, k, p);
+  lights(c, s, b, p);
   const x = b.x + 52;
   head(c, s, x, b.x + b.w - 44, b.y + 58 + 30, 0.86, p);
   words(c, s, { x, y: b.y + 58 + 74 + 22, w: room, h: says }, large, 40, p, "left");

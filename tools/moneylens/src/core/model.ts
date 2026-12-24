@@ -27,6 +27,8 @@ export type ParsedLine = {
   memo?: string;
   /** The statement's own word for the kind of line (OFX: DEBIT, CREDIT, POS, XFER, PAYMENT, FEE…), capitals. */
   type?: string;
+  /** What kind of merchant the bank says it is: a card's spending category, or the merchant's trade ("Grocery Stores, Supermarkets"; trade.ts). */
+  trade?: string;
   /** The statement's own identifier for the line (OFX FITID). The same line in another file of the same account carries the same one, at banks that keep them stable. */
   ref?: string;
   /** A cheque number. */
@@ -72,6 +74,8 @@ export type ParsedStatement = {
   lines: ParsedLine[];
   /** How many lines couldn't be read and were skipped. */
   unread: number;
+  /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
+  unreadWords?: string[];
   warnings: Warning[];
 };
 
@@ -122,6 +126,8 @@ export type CsvLayout = {
   kind?: number;
   /** The bank's own word for the kind of line. */
   type?: number;
+  /** The bank's own word for the kind of merchant. */
+  trade?: number;
   /** Says whether a line is posted or still pending (ACC-5). */
   status?: number;
   /** The currency of each line, in a file that states it line by line. */
@@ -169,9 +175,10 @@ export type Account = {
  * Where a transaction's category came from (CLS-2), in CLS-1's order of precedence. "pair" is not
  * in CLS-1's list: it is a move between the user's own accounts (ACC-4), which comes right after
  * the user's own choice. Nor is "card": a payment to a credit card, told by its own words (ACC-4),
- * after the user's rules and names.
+ * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
+ * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "rule" | "alias" | "card" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {
@@ -183,6 +190,7 @@ export type Txn = {
   description: string;
   memo?: string;
   type?: string;
+  trade?: string;
   ref?: string;
   cheque?: string;
   foreign?: { currency: string; amount?: number; rate?: string };

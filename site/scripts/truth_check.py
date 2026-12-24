@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [toys] [screens] [small] [cards] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -13,7 +13,7 @@ shows a 公仔 of their own there as it, on every screen and in the picture thei
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
-import base64, json, math, os, re, sys, time
+import base64, io, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -22,7 +22,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "toys", "screens", "small", "cards", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -63,8 +63,12 @@ def shot(pg, tag):
     pg.screenshot(path=os.path.join(OUT, f"{tag}.png"))
 
 
-def open_single(pg):
-    pg.goto(BASE + "/", wait_until="networkidle")
+# an ordinary night, and one of each feast (src/shared/season.ts): on those the game deals their cards too
+NIGHTS = {"": "2026-11-15T20:00:00-07:00", "xmas": "2026-12-24T20:00:00-07:00", "nye": "2026-12-31T22:00:00-07:00", "cny": "2027-02-06T20:00:00-07:00"}
+
+
+def open_single(pg, night=""):
+    pg.goto(f"{BASE}/?now={NIGHTS[night]}", wait_until="networkidle")
     pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
     ready(pg)
 
@@ -77,6 +81,11 @@ FITS = """() => {
   for (const e of document.querySelectorAll('.td button, .td-who-name, .td .prompt-text, .td-note, .td-says, .td .net-wait')) {
     const r = e.getBoundingClientRect();
     if (r.width && seen(e) && (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1)) out.push('off the screen: ' + e.textContent.slice(0, 20));
+  }
+  const face = document.querySelector('.td-face')?.getBoundingClientRect();
+  if (face) for (const e of document.querySelectorAll('.td-face-top *')) {
+    const r = e.getBoundingClientRect();
+    if (r.width && seen(e) && (r.right > face.right - 8 || r.left < face.left + 8)) out.push('over the edge of the card: ' + e.textContent.slice(0, 20));
   }
   const words = document.querySelector('.td-face .prompt-text')?.getBoundingClientRect();
   if (words) for (const e of document.querySelectorAll('.td-face-top, .td-note, .td-fuse, .td-hold')) {
@@ -361,6 +370,74 @@ def hold_anywhere(browser):
             ctx.close()
 
 
+# a flick as a finger makes it, by the finger's own clock; the page is busy, and hears of the lift 160 ms late
+FLICK = """async (rested) => {
+  const r = document.querySelector('.td-table').getBoundingClientRect(), t0 = performance.now();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height * 0.2];
+  const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+  const send = (type, k, at) => {
+    const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x + 18 * k, clientY: y + 6 * k, buttons: type === 'pointerup' ? 0 : 1 });
+    Object.defineProperty(e, 'timeStamp', { value: at });
+    document.querySelector('.td-table').dispatchEvent(e);
+  };
+  send('pointerdown', 0, t0);
+  for (let k = 1; k <= 7; k++) { await wait(Math.max(0, t0 + k * 14 - performance.now())); send('pointermove', k, t0 + k * 14); }
+  await wait(160);
+  send('pointerup', 7, rested ? performance.now() : t0 + 106);
+}"""
+
+
+def heard_late(browser):
+    """A throw is a throw on a phone that's busy just then (it used to be none, and asked for more); a finger that rested before it let go didn't throw."""
+    for rested in (True, False):
+        ctx, pg = phone(browser, h=664)
+        open_single(pg)
+        pg.evaluate(FLICK, rested)
+        who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), 3000 if rested else 12000)
+        ok(not who if rested else bool(who), f"a finger that rested, then let go: no throw {who or ''}" if rested else f"a flick the page hears of late is a throw all the same ({who})")
+        ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
+# an iPhone with its hands full: the table's picture "has come", and painting it paints nothing (4 times here)
+NOT_YET = """(() => {
+  const paint = CanvasRenderingContext2D.prototype.drawImage;
+  window.unpainted = 0;
+  CanvasRenderingContext2D.prototype.drawImage = function (im, ...rest) {
+    if (window.unpainted < 4 && im instanceof HTMLImageElement && im.src.includes('/prop/table')) return void window.unpainted++;
+    return paint.call(this, im, ...rest);
+  };
+})()"""
+
+
+def late_table(browser):
+    """The table's picture late, or not to be painted yet: never a table flooded with neon (an iPhone had one), and a bottle all the same."""
+    from PIL import Image
+    seen = {}
+    for how in ("always", "unpainted", "late"):
+        ctx, pg = phone(browser, h=664)
+        if how == "unpainted":
+            ctx.add_init_script(NOT_YET)
+        if how == "late":
+            ctx.route("**/prop/table.webp", lambda r: None)
+            pg.goto(f"{BASE}/?now={NIGHTS['']}", wait_until="domcontentloaded")
+            pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
+            by = T.until(lambda: pg.locator(".td-glass").count() and pg.locator(".td-glass").get_attribute("data-by") != "wait", 15000)
+            ok(by, f"the table's picture still on its way: the bottle is there ({pg.locator('.td-glass').get_attribute('data-by')})")
+        else:
+            open_single(pg)
+        pg.wait_for_timeout(1500)
+        im = Image.open(io.BytesIO(pg.locator(".td-table").screenshot())).convert("RGB")
+        # (lacquer, between the inlay's ring and its clouds)
+        seen[how] = [im.getpixel((round(im.width * x), round(im.height * y))) for x, y in ((0.36, 0.40), (0.64, 0.41), (0.36, 0.60))]
+        if how != "always":
+            ok(all(max(dot) < 175 for dot in seen[how]), f"{how}: lacquer, not neon {seen[how]} (as always: {seen['always']})")
+        if how == "unpainted":
+            ok(pg.evaluate("window.unpainted") == 4, "it was painted again until it was there")
+        ctx.unroute_all(behavior="ignoreErrors")
+        ctx.close()
+
+
 def mid_spin(browser):
     """Somebody comes or goes while the bottle is turning: it is spun again, and picks nobody by mistake."""
     for how in ("leaves", "comes"):
@@ -506,7 +583,7 @@ def screens(browser):
     """The fullest card there is (a long timed dare that touches someone) at every size of phone."""
     for lang, w, h, count in (("zh", 320, 480, 5), ("en", 320, 568, 5), ("zh", 375, 553, 4), ("en", 390, 664, 5), ("zh", 844, 390, 5), ("en", 667, 331, 4), ("zh", 768, 1024, 5)):
         ctx, pg = phone(browser, lang, w, h, PLAYERS[:count])
-        pg.goto(BASE + "/", wait_until="networkidle")
+        pg.goto(f"{BASE}/?now={NIGHTS['']}", wait_until="networkidle")
         pg.evaluate("""async (en) => {
           const m = await import('/src/data/truthDare.ts');
           const timed = m.DARES.filter((c) => /秒|分钟/.test(c.zh) && m.saysNo(c.zh)).sort((a, b) => (en ? b.en.length - a.en.length : b.zh.length - a.zh.length)).slice(0, 4);
@@ -1055,10 +1132,13 @@ def whisper_small(browser):
 
 EVERY = """async (lang) => {
   const { TRUTHS, DARES, SECRETS } = await import('/src/data/truthDare.ts');
-  const p = document.querySelector('.td-face .prompt-text'), box = p.parentElement, out = [];
-  for (const c of [...TRUTHS, ...DARES, ...SECRETS]) {
+  const { FESTIVE } = await import('/src/data/truthFestive.ts');
+  const p = document.querySelector('.td-face .prompt-text'), box = p.parentElement, card = p.closest('.td-face'), out = [];
+  for (const c of [...TRUTHS, ...DARES, ...SECRETS, ...FESTIVE.truth, ...FESTIVE.dare, ...FESTIVE.secret]) {
+    // (a feast's card has its lights over the words, and a little less room for them)
+    if (c.season) card.dataset.fest = c.season; else delete card.dataset.fest;
     p.firstChild.data = c[lang];
-    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(() => (c.season ? requestAnimationFrame(r) : r())));
     const node = p.firstChild, t = node.data, size = parseFloat(getComputedStyle(p).fontSize), at = document.createRange();
     let last = null, lines = 1, bad = '';
     for (let i = 0; i < t.length; i++) {
@@ -1095,6 +1175,65 @@ def cards(browser):
             ok(not over, f"{lang} {w}x{h}: every one inside its card {over[:3]}")
             ok(sizes[0] >= 14, f"{lang} {w}x{h}: set from {sizes[0]:.0f} to {sizes[-1]:.0f}px, half at {sizes[len(sizes) // 2]:.0f} or more")
             ctx.close()
+
+
+# ---------- Christmas, New Year's, Lunar New Year ----------
+FEASTS = {"xmas": ("圣诞", "Christmas"), "nye": ("跨年", "New Year"), "cny": ("过年", "Lunar New Year")}
+
+
+def feasts(browser):
+    """On a feast its own cards come up too, one in three and the first one, and say so; the table and the room are dressed for it; the day after, nothing is."""
+    lit = "() => ({ air: document.querySelector('.truth-room-air')?.dataset.feast ?? null, bits: document.querySelectorAll('.truth-room-air i').length })"
+    for night, (zh, en) in FEASTS.items():
+        for lang, w, h in (("zh", 390, 844), ("en", 320, 568)):
+            says_it, at = (zh, en)[lang == "en"], f"{night} {lang} {w}x{h}"
+            ctx, pg = phone(browser, lang, w, h)
+            asked = []
+            pg.on("request", lambda r: asked.append(r.url) if "/table/bulbs" in r.url else None)
+            open_single(pg, night)
+            ok(any(f"/bulbs-{night}.svg" in u for u in asked), f"{at}: the bulbs round the table are its own")
+            air = pg.evaluate(lit)
+            ok(air["air"] == night and air["bits"] > 10, f"{at}: something in the air ({air})")
+            ok(says_it in pg.locator(".td-setup").inner_text(), f"{at}: the line over the button says its cards are in ({pg.locator('.td-setup').inner_text()!r})")
+            fits(pg, f"{at}, the table")
+            shot(pg, f"feast-{night}-{lang}-table")
+            got = []
+            for i in range(5):
+                spin(pg)
+                pick(pg, "truth")
+                pill = pg.locator(".td-tags .ui-pill", has_text=says_it).count()
+                ok(pill == pg.locator(".td-face .td-garland").count(), f"{at}: a card that says so has the lights, and no other")
+                got.append(bool(pill))
+                fits(pg, f"{at}, card {i + 1}")
+                if i == 0:
+                    shot(pg, f"feast-{night}-{lang}-truth")
+                dock(pg).last.click()
+                pg.wait_for_timeout(700)
+            ok(got == [True, False, False, True, False], f"{at}: the first one, then one in three ({got})")
+            TD.heat(pg, 3)
+            ok(pg.evaluate(lit)["air"] is None and pg.locator(".truth-room-embers i").count() > 0, f"{at}: at the hottest the embers have the air to themselves")
+            spin(pg)
+            pick(pg, "dare")
+            ok(pg.locator(".td-face .td-garland").count() == 1, f"{at}: the first dare is one of tonight's too ({card_text(pg)[:30]})")
+            fits(pg, f"{at}, a dare")
+            shot(pg, f"feast-{night}-{lang}-dare")
+            # picked up again: the same card, still dressed
+            before = card_text(pg)
+            pg.reload(wait_until="networkidle")
+            pg.wait_for_timeout(600)
+            cont = pg.get_by_role("button", name=re.compile("继续|Pick it up"))
+            if cont.count():
+                cont.first.click()
+            pg.wait_for_selector(".td-cardbox", timeout=20000)
+            pg.wait_for_timeout(500)
+            ok(card_text(pg) == before and pg.locator(".td-face .td-garland").count() == 1, f"{at}: picked up again, the same card with its lights")
+            ok(not pg._errs, f"{at}: no page errors {pg._errs[:3]}")
+            ctx.close()
+    ctx, pg = phone(browser)
+    open_single(pg)
+    air = pg.evaluate(lit)
+    ok(air["air"] is None and "·" in pg.locator(".td-setup").inner_text() and not any(z in pg.locator(".td-setup").inner_text() for z, _ in FEASTS.values()), "an ordinary night: none of it")
+    ctx.close()
 
 
 # ---------- a card kept as a picture ----------
@@ -1374,6 +1513,8 @@ if __name__ == "__main__":
         browser = p.chromium.launch()
         if "single" in ONLY:
             single(browser)
+            heard_late(browser)
+            late_table(browser)
         if "seats" in ONLY:
             seats(browser)
         if "screens" in ONLY:
@@ -1383,6 +1524,8 @@ if __name__ == "__main__":
             english(browser)
         if "cards" in ONLY:
             cards(browser)
+        if "feasts" in ONLY:
+            feasts(browser)
         if "pictures" in ONLY:
             pictures(browser)
         if "online" in ONLY:

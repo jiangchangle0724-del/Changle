@@ -9,7 +9,7 @@
  * point of it is that nobody does any more.
  */
 import type { Lang } from "../i18n";
-import { alongside, expensesOf, spent, type Ledger, type Settlement } from "./core";
+import { alongside, boughtOf, spent, type Ledger, type Settlement } from "./core";
 import { dayName, money } from "./format";
 import { spentOn } from "./lines";
 import { facesOf, grainOf, SITE, type PictureFace } from "./picture";
@@ -42,7 +42,7 @@ export type Moment = {
 
 /** The picture of a squared ledger. `thisYear` says which year goes without saying. */
 export function momentOf(l: Ledger, plan: Settlement, lang: Lang, thisYear: number): Moment {
-  const expenses = expensesOf(l);
+  const expenses = boughtOf(l);
   const days = expenses.map(spentOn).sort();
   const first = days[0];
   const last = days.at(-1);

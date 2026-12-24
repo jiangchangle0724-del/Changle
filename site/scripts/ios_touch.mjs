@@ -3,18 +3,24 @@
  * (.github/workflows/ios-touch.yml: put the label `ios-touch` on a pull request, and a line "ios-touch: tune"
  * in its text for just that one).
  *
- * ios_look.sh photographs what a script inside the page can open. This one drives Safari from outside, through
- * the driver Apple ships with it: a tap here is a finger's, so the page may start its sound, a button under
- * something else can't be pressed, and everything a person does to get through a whole game can be done and
- * checked. It says what it found line by line, takes pictures and films, and fails when a check does.
+ * ios_look.sh photographs what a script inside the page can open. This one has a real finger on the glass
+ * (ios_hand.mjs): the page may start its sound, a button under something else can't be pressed, and everything a
+ * person does to get through a whole game can be done and checked. It says what it found line by line, takes
+ * pictures and films, and fails when a check does. (`HAND=driver`: through the driver Apple ships with Safari
+ * instead, as it was till 2026-12-24. On GitHub's Macs it needed minutes for a session, and mostly got none.)
  *
  *   node scripts/ios_touch.mjs [game ...]     (macOS with Xcode, after `npm run build`; pictures in ios-touch/)
  *
  * A game's own script is scripts/ios_touch/<game>.mjs: export default async (hand) => { ... }, with
  *   hand.open(path, { players, lang, store })   a phone just set up like this, at this address
  *   hand.tap(css, which)    hand.hold(css, ms)    hand.drag(css, [[x, y], ...], ms)
+ *   hand.tap(css, which, [0.4, 0])   not on its middle: so much of its width to the right, of its height down
+ *   hand.drag(css, way, ms, [0, -0.3])   the same for where it takes hold; a way that begins [0, 0], [0, 0] rests first
+ *                      (the finger pulls in a straight line to the way's last place; a quick pull lets go on the move)
+ *   hand.type(css, "words")   (tap the field first, as a finger would: then the keyboard is up)
  *   hand.seen(css, ms)    hand.until(code, ms)    hand.js(code)    hand.wait(ms)
  *   hand.shot(name)    hand.film(name) -> stop()    hand.check(isIt, "what it means")
+ *                      (a film only when asked for, FILM=1: it slows a GitHub Mac down to nothing)
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
  *   hand.errors()      every error the page has had since it opened
@@ -23,10 +29,11 @@
  * waiting for a Mac: the same engine, without the iPhone round it and without Apple's sound formats.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir, loadavg } from "node:os";
+import { appendFileSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, loadavg, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { handOn } from "./ios_hand.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, "..");
@@ -34,8 +41,11 @@ const OUT = join(site, "ios-touch");
 const PORT = 4173;
 const BASE = `http://127.0.0.1:${PORT}`;
 const MAC = process.platform === "darwin";
+const HAND = process.env.HAND ?? (MAC ? "finger" : "playwright");
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// how much longer everything may take (a Mac with the newest iPhone needs minutes for what another does in seconds)
+const PATIENCE = Number(process.env.PATIENCE) || 1;
 const began = Date.now();
 const say = (...a) => {
   const line = [`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...a].join(" ");
@@ -91,9 +101,9 @@ for (const at of pages(join(site, "dist"))) {
   if (!html.includes("touchErrors")) writeFileSync(at, html.replace(/<head[^>]*>/, (m) => `${m}<script>(${ear})()</script>`));
 }
 // (a server worker would answer from its own cache: this copy has none)
-writeFileSync(join(site, "dist", "touch-setup.html"), "<!doctype html><title>.</title>");
-const server = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: site, stdio: "ignore", detached: true });
-for (let k = 0; k < 60 && !(await fetch(`${BASE}/touch-setup.html`).then((r) => r.ok, () => false)); k++) await wait(500);
+writeFileSync(join(site, "dist", "touch-setup.html"), '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>.</title>');
+const server = HAND === "finger" ? null : spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: site, stdio: "ignore", detached: true });
+for (let k = 0; server && k < 60 && !(await fetch(`${BASE}/touch-setup.html`).then((r) => r.ok, () => false)); k++) await wait(500);
 
 /* ---------------------------------------------------------------- an iPhone, and Safari's own driver */
 
@@ -117,24 +127,93 @@ function newestIPhone() {
   return found.sort((a, b) => a.v - b.v || a.name.localeCompare(b.name, "en", { numeric: true })).at(-1);
 }
 
-async function iphone() {
+/** the newest iPhone there is, up, in Chinese first (as most of the site's visitors have it) */
+function boot() {
   const d = newestIPhone();
   say(d.name, "iOS", d.v / 100, d.udid);
-  // the site opens in the phone's language: Chinese first, as most of its visitors have it (written down before the
-  // phone starts: a running one that is told has to start again, and that is minutes)
+  // (written down before the phone starts: a running one that is told has to start again, and that is minutes)
   const prefs = join(homedir(), "Library/Developer/CoreSimulator/Devices", d.udid, "data/Library/Preferences");
   mkdirSync(prefs, { recursive: true });
   for (const x of [["AppleLanguages", "-array", "zh-Hans-CA", "en-CA"], ["AppleLocale", "-string", "zh_CA"]]) execFileSync("defaults", ["write", join(prefs, ".GlobalPreferences"), ...x]);
   simctl("boot", d.udid);
   simctl("bootstatus", d.udid, "-b");
   say("it's up");
-  try {
-    simctl("status_bar", d.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
-  } catch (e) {
-    say(String(e).split("\n")[0]);
+  return d;
+}
+
+/** Pictures and films of the glass. */
+const camera = (d) => ({
+  shot: async (name) => void simctl("io", d.udid, "screenshot", join(OUT, `${name}.png`)),
+  film: (name) => {
+    if (!process.env.FILM) return async () => {};
+    const f = spawn("xcrun", ["simctl", "io", d.udid, "recordVideo", "--codec", "h264", "--force", join(OUT, `${name}.mp4`)], { stdio: "ignore" });
+    return () => new Promise((r) => (f.on("exit", r), f.kill("SIGINT")));
+  },
+});
+
+/** A real finger, by Apple's own test runner (ios_touch/finger), on a page that says where to press. */
+async function iphone() {
+  // (a Mac has several Xcodes: the newest, that isn't a beta)
+  const xcode = readdirSync("/Applications").filter((x) => /^Xcode_[\d.]+\.app$/.test(x)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1);
+  if (xcode) process.env.DEVELOPER_DIR = `/Applications/${xcode}/Contents/Developer`;
+  say(execFileSync("xcodebuild", ["-version"], { encoding: "utf8" }).trim().replace("\n", " "));
+  const project = ["-project", join(here, "ios_touch/finger/Finger.xcodeproj"), "-scheme", "Finger", "-derivedDataPath", join(tmpdir(), "finger")];
+  const log = (name) => ["ignore", openSync(join(OUT, name), "w"), openSync(join(OUT, name), "a")];
+  const built = new Promise((ok) => spawn("xcodebuild", ["build-for-testing", ...project, "-destination", "generic/platform=iOS Simulator", `ARCHS=${process.arch === "arm64" ? "arm64" : "x86_64"}`], { stdio: log("build.log") }).on("exit", ok));
+  const d = boot();
+  const phone = await handOn({
+    dist: join(site, "dist"),
+    port: PORT,
+    say,
+    patience: PATIENCE,
+    openUrl: async (url) => {
+      for (let k = 0; ; k++) {
+        try {
+          return void simctl("openurl", d.udid, url);
+        } catch (e) {
+          // (a phone that has just come up may refuse the first time or two)
+          say(String(e).split("\n")[0]);
+          if (k > 6) throw e;
+          await wait(12_000);
+        }
+      }
+    },
+  });
+  if ((await built) !== 0) throw new Error(`the finger wasn't built:\n${readFileSync(join(OUT, "build.log"), "utf8").split("\n").filter((l) => /error:/.test(l)).slice(0, 12).join("\n")}`);
+  say("the finger is built");
+  const finger = spawn("xcodebuild", ["test-without-building", ...project, "-destination", `platform=iOS Simulator,id=${d.udid}`, "-parallel-testing-enabled", "NO"], { stdio: log("finger.log") });
+  finger.on("exit", (code) => say("the finger has gone", code ?? ""));
+  if (!(await phone.ready(480_000))) throw new Error("the finger never came");
+  say("the finger is there");
+  await phone.go(phone.blank);
+  say("Safari is up");
+  await phone.settle();
+  return {
+    ...phone,
+    ...camera(d),
+    shot: (name) => phone.look(join(OUT, `${name}.jpg`)),
+    quit: async () => {
+      await phone.end();
+      finger.kill();
+      simctl("shutdown", d.udid);
+    },
+  };
+}
+
+/** Through Safari's own driver (HAND=driver). */
+async function driven() {
+  const d = boot();
+  // Safari's first start shows its own welcome: over with on an empty page (a phone that has just come up may refuse the
+  // first time or two; if it never takes it, the driver opens Safari itself)
+  for (let k = 0; k < 6; k++) {
+    try {
+      simctl("openurl", d.udid, `${BASE}/touch-setup.html`);
+      break;
+    } catch (e) {
+      say(String(e).split("\n")[0]);
+      await wait(15_000);
+    }
   }
-  // Safari's first start shows its own welcome: over with on an empty page
-  simctl("openurl", d.udid, `${BASE}/touch-setup.html`);
   await wait(20000);
   // (an iPhone just started looks through itself for minutes, and Safari's driver gives up on it meanwhile: wait for quiet)
   for (const end = Date.now() + 600_000; Date.now() < end; await wait(12_000)) {
@@ -172,28 +251,29 @@ async function iphone() {
   const s = `/session/${session.sessionId}`;
   const all = async (css) => (await wd("POST", `${s}/elements`, { using: "css selector", value: css })).map((x) => Object.values(x)[0]);
   const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
-  const finger = (el, moves) =>
+  const finger = (el, moves, [x, y] = [0, 0]) =>
     wd("POST", `${s}/actions`, {
-      actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, origin: { [ELEMENT]: el }, x: 0, y: 0 }, { type: "pointerDown", button: 0 }, ...moves, { type: "pointerUp", button: 0 }] }],
+      actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, origin: { [ELEMENT]: el }, x, y }, { type: "pointerDown", button: 0 }, ...moves, { type: "pointerUp", button: 0 }] }],
     });
   return {
     go: (url) => wd("POST", `${s}/url`, { url }),
     js: (code) => wd("POST", `${s}/execute/sync`, { script: `return (${code})`, args: [] }),
-    tap: async (css, i) => {
+    tap: async (css, i, off) => {
       const el = (await all(css)).at(i);
       if (!el) throw new Error(`nothing at ${css} [${i}]`);
-      await wd("POST", `${s}/element/${el}/click`, {});
+      if (!off) return void (await wd("POST", `${s}/element/${el}/click`, {}));
+      const r = await wd("GET", `${s}/element/${el}/rect`);
+      await finger(el, [{ type: "pause", duration: 70 }], [Math.round(off[0] * r.width), Math.round(off[1] * r.height)]);
     },
+    type: async (css, text) => void (await wd("POST", `${s}/element/${(await all(css))[0]}/value`, { text })),
     hold: async (css, ms) => finger((await all(css))[0], [{ type: "pause", duration: ms }]),
-    drag: async (css, way, ms) => {
+    drag: async (css, way, ms, off = [0, 0]) => {
       const el = (await all(css))[0];
-      await finger(el, way.map(([x, y]) => ({ type: "pointerMove", duration: Math.round(ms / way.length), origin: { [ELEMENT]: el }, x, y })));
+      const r = await wd("GET", `${s}/element/${el}/rect`);
+      const [ox, oy] = [Math.round(off[0] * r.width), Math.round(off[1] * r.height)];
+      await finger(el, way.map(([x, y]) => ({ type: "pointerMove", duration: Math.round(ms / way.length), origin: { [ELEMENT]: el }, x: x + ox, y: y + oy })), [ox, oy]);
     },
-    shot: async (name) => void simctl("io", d.udid, "screenshot", join(OUT, `${name}.png`)),
-    film: (name) => {
-      const f = spawn("xcrun", ["simctl", "io", d.udid, "recordVideo", "--codec", "h264", "--force", join(OUT, `${name}.mp4`)], { stdio: "ignore" });
-      return () => new Promise((r) => (f.on("exit", r), f.kill("SIGINT")));
-    },
+    ...camera(d),
     quit: async () => {
       await Promise.race([wd("DELETE", s).catch(() => {}), wait(8000)]);
       driver.kill();
@@ -203,27 +283,65 @@ async function iphone() {
 }
 
 /** Anything but a Mac: Playwright's WebKit, the size of an iPhone. */
-async function standIn() {
+async function webkitPage() {
   const { webkit, devices } = await import(process.env.PLAYWRIGHT ?? "playwright").then((m) => m.default ?? m);
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1" } : undefined;
   const b = await webkit.launch({ proxy });
   const pg = await (await b.newContext({ ...devices["iPhone 13"], locale: "zh-CN" })).newPage();
-  const touch = async (css, way, ms) => {
+  return { b, pg };
+}
+
+/** The whole of the finger's way of working, tried out without a Mac (HAND=finger on Linux): only the finger is Playwright's. */
+async function rehearsal() {
+  const { b, pg } = await webkitPage();
+  const phone = await handOn({ dist: join(site, "dist"), port: PORT, say, openUrl: (url) => pg.goto(url, { waitUntil: "commit" }) });
+  let on = true;
+  void (async () => {
+    for (; on; await wait(60)) {
+      const w = phone.wanted.shift();
+      if (!w) continue;
+      if (w.do === "tap") await pg.touchscreen.tap(w.x, w.y);
+      if (w.do === "hold" || w.do === "pull") {
+        await pg.mouse.move(w.x, w.y);
+        await pg.mouse.down();
+        await wait(w.s * 1000);
+        const steps = w.do === "pull" ? 10 : 0;
+        for (let k = 1; k <= steps; k++) {
+          await wait(((Math.hypot(w.tx - w.x, w.ty - w.y) / w.speed) * 1000) / steps);
+          await pg.mouse.move(w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps);
+        }
+        if (w.end) await wait(w.end * 1000);
+        await pg.mouse.up();
+      }
+      phone.did(w.id);
+    }
+  })();
+  await phone.go(phone.blank);
+  await phone.settle();
+  return { ...phone, shot: (name) => pg.screenshot({ path: join(OUT, `${name}.png`) }), film: () => async () => {}, quit: async () => (await phone.end(), (on = false), b.close()) };
+}
+
+async function standIn() {
+  const { b, pg } = await webkitPage();
+  const touch = async (css, way, ms, off = [0, 0]) => {
     const r = await pg.locator(css).first().boundingBox();
-    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+    const [x, y] = [r.x + r.width * (0.5 + off[0]), r.y + r.height * (0.5 + off[1])];
     await pg.mouse.move(x, y);
     await pg.mouse.down();
-    for (const [dx, dy] of way) await pg.mouse.move(x + dx, y + dy), await wait(ms / Math.max(1, way.length));
+    for (const [dx, dy] of way) await wait(ms / way.length), await pg.mouse.move(x + dx, y + dy);
     if (!way.length) await wait(ms);
     await pg.mouse.up();
   };
   return {
     go: (url) => pg.goto(url),
     js: (code) => pg.evaluate(code),
-    tap: async (css, i) => {
+    tap: async (css, i, off) => {
       const all = pg.locator(css);
-      await all.nth(i < 0 ? (await all.count()) + i : i).click({ timeout: 5000 });
+      const one = all.nth(i < 0 ? (await all.count()) + i : i);
+      const r = off && (await one.boundingBox());
+      await one.click({ timeout: 5000, ...(r ? { position: { x: r.width * (0.5 + off[0]), y: r.height * (0.5 + off[1]) } } : {}) });
     },
+    type: (css, text) => pg.locator(css).first().pressSequentially(text),
     hold: (css, ms) => touch(css, [], ms),
     drag: touch,
     shot: (name) => pg.screenshot({ path: join(OUT, `${name}.png`) }),
@@ -238,17 +356,23 @@ async function standIn() {
 // workflow is cut off soon after, and what is in ios-touch/ still goes up)
 setTimeout(() => (say("out of time"), process.exit(1)), 30 * 60_000).unref();
 let bad = 0;
+let phone;
 const check = (isIt, what) => {
   say(isIt ? "ok  " : "FAIL", what);
-  if (!isIt) bad++;
-  return !!isIt;
+  if (isIt) return true;
+  bad++;
+  // (what the page had felt of the last presses: a miss, a long press, a click that never came)
+  phone?.js("window.touchStory?.() ?? []").then(
+    (s) => s.length && say("     the last presses:", s.join(" | ")),
+    () => {},
+  );
+  return false;
 };
 const names = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
 const games = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(join(here, "ios_touch")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
 
-let phone;
 try {
-  phone = MAC ? await iphone() : await standIn();
+  phone = HAND === "driver" ? await driven() : HAND === "finger" ? await (MAC ? iphone() : rehearsal()) : await standIn();
   for (const game of games) {
     const { default: play } = await import(pathToFileURL(join(here, "ios_touch", `${game}.mjs`)).href);
     say(`---- ${game}`);
@@ -259,18 +383,19 @@ try {
       js: phone.js,
       hold: phone.hold,
       drag: phone.drag,
-      tap: (css, which = 0) => phone.tap(css, which),
+      type: phone.type,
+      tap: (css, which = 0, off) => phone.tap(css, which, off),
       shot: (name) => phone.shot(`${game}-${name}`),
       film: (name) => phone.film(`${game}-${name}`),
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
         await phone.go(`${BASE}/touch-setup.html`);
         const settings = { lang, players: names.slice(0, players).map((name, i) => ({ id: `p${i}`, name })), sound: true, music: false, customPenalty: "" };
-        await phone.js(`(() => { localStorage.clear(); sessionStorage.setItem("lazysusan.entered", "1"); const all = ${JSON.stringify({ "lazysusan.settings.v1": settings, ...store })}; for (const k in all) localStorage.setItem(k, typeof all[k] === "string" ? all[k] : JSON.stringify(all[k])); return 1; })()`);
+        await phone.js(`(() => { localStorage.clear(); sessionStorage.setItem("lazysusan.entered", "1"); const all = ${JSON.stringify({ "lazysusan.settings.v1": settings, "changle.hint.rotate.off": "1", "changle.hint.toolbar.off": "1", ...store })}; for (const k in all) localStorage.setItem(k, typeof all[k] === "string" ? all[k] : JSON.stringify(all[k])); return 1; })()`);
         await phone.go(BASE + path);
       },
       seen: (css, ms) => hand.until(`!!document.querySelector(${JSON.stringify(css)})`, ms),
       async until(code, ms = 10000) {
-        for (const end = Date.now() + ms; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
+        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
       },
       async fps(ms = 1500) {
@@ -298,7 +423,7 @@ try {
 } finally {
   await phone?.quit().catch(() => {});
   try {
-    process.kill(-server.pid);
+    if (server) process.kill(-server.pid);
   } catch {
     /* gone already */
   }

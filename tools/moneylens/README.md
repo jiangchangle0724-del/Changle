@@ -26,7 +26,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | --- | --- |
 | `money.ts` | Amounts as whole smallest units (ACC-1); reading and writing them as text, digit by digit |
 | `dates.ts` | Calendar days as the statement wrote them (ACC-5); day arithmetic |
-| `text.ts` | Bytes to text; tidying; account and card numbers cut to their last four digits (IMP-6) |
+| `text.ts` | Bytes to text; tidying; account and card numbers cut to their last four digits (IMP-6); `swap`, for a pattern that minds what stands before it |
 | `csv.ts` | A CSV reader with limits |
 | `sniff.ts` | What a file is, from its bytes (IMP-4) |
 | `ofx.ts` | The OFX/QFX parser, one for every bank (IMP-3) |
@@ -35,10 +35,16 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
+| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
+| `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
+| `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
+| `packed.ts` | The dictionary as the app downloads it, taken apart (`scripts/pack.mjs` packs it at build time, a third of the size) |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
 | `pdftext.ts` | The text of a PDF as runs with where they sit on the page, and those runs gathered into lines (IMP-4) |
+| `pdfcells.ts` | What such a statement is read from: the cells of a line, an amount and a day as printed, a row of column names |
+| `pdfrows.ts` | A table set as a web page sets one (names over several lines, the amounts beside the middle of them) put back in rows of one line |
 | `pdfstatement.ts` | A statement in PDF read into its lines and its balances, from those runs: the table found by its row of column names (IMP-3) |
 | `model.ts`, `ids.ts` | The shapes kept in the vault; random 128-bit identifiers (ISO-3) |
 
@@ -210,6 +216,36 @@ script, which carries their names. The page's policy allows a worker from the pa
 import screen imports nothing from the readers but types: import a reader into the app and it
 is back in the app's script (the browser check looks).
 
+**Phones that are not the newest** open it too, from about Safari 15.4 and Chrome 93 on (by what the code uses; no
+such phone was at hand). A test and the browser check hold it to that (`tests/older-phones.test.ts`; the check opens the
+demo with what such a phone lacks taken away, in its workers too, and reads a CSV and a PDF). Two things would
+leave one with an empty page or white words on white, and are easily written without noticing:
+
+- A pattern that looks behind itself (`(?<!…)`, `(?<=…)`; Safari has it since 16.4). Use `swap` (`src/core/text.ts`),
+  which asks what stands before a match in a function of its own.
+- `color-mix` (Safari since 16.2). Go on writing the styles with it: the build works out every mix of colours that
+  never change (`scripts/mix.mjs`), and puts the nearest plain colour behind one that is known only on the page
+  (`currentColor`, an account's `--card`).
+
+PDF.js is built for such a phone as well (`scripts/build-app.mjs`): it takes `Promise.withResolvers` for granted, which
+an iPhone has since iOS 17.4 (`web/app/older.ts` fills it in, for the page and for the worker), and is written with static
+blocks, which stop a whole script before 16.4. Until both were seen to, every PDF was called damaged there.
+
+Where the app cannot start at all, `index.html` says so by itself after twelve seconds: no script is needed for it.
+
+**Safari does some things its own way** (where a line ends, most of all), and the browser check runs in Chrome. Two ways
+to see the demo as an iPhone shows it, both by the same tour of every screen (`scripts/ios/tour.js`), which notes an
+amount cut in two, a mark at the start of a line, words past their box, a field the phone would zoom into:
+
+- `node scripts/ios/webkit.mjs OUT` (its head says what it needs once): Safari's engine on this machine, a minute for
+  each language and width, without the iPhone's fonts and bars.
+- The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen.
+  Half an hour or so. Do it after a change to how screens look.
+
+`npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
+(signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
+change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
+
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |
@@ -228,7 +264,7 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
-| `web/app/i18n.ts` | Every word a person reads, in Chinese and English |
+| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
 
 Rules for whoever adds a screen, each held by `tests/design.test.ts`:
@@ -394,13 +430,37 @@ is and which way it went, and which column is the balance after each line. A bal
 from the amounts is the strongest evidence a file gives. Nothing is saved before the person has
 seen the preview (IMP-6) and the import has been reconciled (ACC-2).
 
+**Which kind of account a CSV is of** (`kindOfCsv`, `src/app/whose.ts`) goes by the best evidence
+there is. A balance after each line comes first: a bank account's goes down with most of its lines,
+what is owed on a card goes up. Then the words the two have to themselves ("payroll", "e-transfer",
+"ATM"; "payment - thank you", "cash advance"). Then a column of card numbers, or a bare "payment".
+Counting how many lines go each way comes last: a chequing account has mostly money out too, and by
+that alone its pay became spending and its shopping income.
+
+**How a line's money moved is told apart from whom it went to** (`said`, `src/core/how.ts`). Many
+banks begin with the first: "Contactless Interac purchase - 4821 PEARBELL GROCER", or "Point of sale
+purchase" with the name under it or in the next column. `whoOf(line)` gives the part that names
+somebody, and everything that groups, names, searches, teaches or guesses by merchant goes through
+it; `lineTitle(line)` is what a screen calls the line. A move between people keeps its word
+("e-Transfer to Mira"), pay goes by its employer, and a line that names nobody is called by how it
+moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. What a payment is *for* is often
+said too, by the transaction type every automatic one carries in Canada ("PAY/PAY", "INS/ASS", or
+"Insurance" with the name under it): `purposeOf` (`src/core/aft.ts`) files by it, before the dictionary,
+so that a grocer's staff are paid and not refunded. Some cards also print what kind of merchant each is,
+in a column of its own: that is kept with the line (`trade`), and files it where the dictionary knows
+nothing (`tradeOf`, `src/core/trade.ts`). A file brought in again fills it in for lines saved before it was
+read (`fills` in `preview`). The
+bank's words are always kept, and shown under the name (The One Name Rule, DESIGN.md). What is
+worked out hangs on the line itself, never on its text, so it goes when the vault locks.
+
 What a screen that imports a file has to do:
 
 - Pass the account's `kind` whenever it is known. A card's file reads the other way round. Without
   the kind a file is read as a bank account's, and the statement comes back with no kind: when the
   person then says it is a card, read the file again from the start.
 - Treat `date-order-guessed` and `sign-guessed` on a statement as questions for the person. The
-  answer changes one field of the layout, and the file is read again with it (`readCsvAs`).
+  answer changes one field of the layout, and the file is read again with it (`readCsvAs`). (A card's
+  lines that nearly all go one way are its purchases: nothing is asked then.)
 - On `layout-unclear`, show the table (`csvPreview`) and let the person say which column is which.
   The reader refuses rather than pick between two readings.
 - Keep the confirmed layout with the account and pass it with that account's next file. A layout
@@ -423,8 +483,11 @@ Limits, known and left for now:
 - A card's file with no balances and no line that names a payment has its signs guessed
   (`sign-guessed`), and the person is asked.
 
-Each of these shows in the preview or refuses the file. Checking against real exports is Phase 2,
-with the operator's own statements, through the fixture tool (IMP-9). The first one came on
+Each of these shows in the preview or refuses the file. `tests/statement-layouts.test.ts` sets one
+invented month out in 14 ways chequing exports and 11 ways card exports are publicly known to be laid
+out, and reads each, also as another program would save it (other line ends, letters, quotes, signs, a
+sum under the lines): a new way of laying a file out belongs there. Checking against real exports is
+Phase 2, with the operator's own statements, through the fixture tool (IMP-9). The first one came on
 25 November 2026, a card's, and was read the wrong way round: with no balances in the file, the
 reader takes a card's signs from its payments (a payment is money in), and it looked for the word
 in every column of text. That export gives each merchant's trade in a column of its own, and a
@@ -505,27 +568,61 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
 `pdftext.ts`):
 
 - The table of transactions is found by its row of column names ("DATE", "DESCRIPTION", "AMOUNT
-  ($)", "Withdrawals", "Deposits", "Balance", and the French and Chinese for them). A second row
-  above it may finish the names ("POSTING" over "DATE"). A statement whose table has no such row
-  is refused (`layout-unclear`); it is not guessed at.
+  ($)", "Withdrawals", "Deposits", "Funds out", "Balance", and the French and Chinese for them). A
+  second row above it may finish the names ("POSTING" over "DATE"). A statement whose table has no
+  such row is refused (`layout-unclear`); it is not guessed at.
 - A line of the table starts with a date where the date column is, and ends with an amount where a
   column of money is (an amount has its cents). What stands between is its description. Up to
   three lines right under it, starting where descriptions start and ending with no amount, are
   more of its wording (`memo`): a town that did not fit, a purchase's foreign currency.
+- A column that numbers the lines may stand before the dates, and the dates may stand after the
+  amounts. A column beside the wording (what kind of shop it is) and any after the amounts are left
+  out, also where a long name runs up to one.
+- A bank account's table may print a day once, for all that is on it: a line there with an amount
+  and no date has the day of the line above it. Its wording may take two lines, with the amounts on
+  the first (the name comes under them) or on the last (the name comes with them): the statement's
+  own lines show which. The line of the closing balance ends the table.
 - Money: a column of withdrawals or debits is money out, one of deposits or credits money in.
   With one column for both, "CR" is money in and "DR" money out; a plain number is money out on a
   card's statement and money in on a bank account's; a minus or brackets turn it round. Whether
   the statement is a card's is what the person said, or else what its first page says
-  ("Mastercard", "credit limit").
+  ("Mastercard", "credit limit"); a table with money out and money in apart is never a card's. A
+  card's payments under a heading of their own are money in though they are plain numbers. Where a
+  balance stands after each line, a single column of amounts takes its signs from the balances.
 - The balances are read where the statement names them, a label and the amount beside it
   ("Previous balance", "New balance", "Total balance", "Opening balance"; a label, not a sentence
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
-  unless it says "CR". With no such labels, a balance after every line says both.
+  unless it says "CR". With no such labels, a balance after every line says both; where only the
+  opening one has a label, the last balance printed is the closing one.
 - A date without a year takes the statement's: the latest year that does not put the line more
   than a week past the statement's date or the end of its period. A statement that gives neither
   has those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
-  `lines-left-out`), never dropped silently.
+  `lines-left-out`), never dropped silently, and the first few are kept as words (`unreadWords`,
+  numbers masked): the preview shows them, for the person to look up on the statement itself. Of
+  several files, one with such lines waits to be looked at, unless its sums agree without them
+  (`lookOf`). The same holds for a CSV or OFX file.
+- What only stands beside the table is none of it: a mark or a code in the margin, a panel to its
+  right, the foot of the page. Text that does not read the way most of its page does (a code up the
+  margin, a stamp across) is left out as the text is taken from the file (`src/web/pdf.ts`), and a page
+  set on its side is turned upright. Before that, a code in the margin beside a line, or a stamp over
+  two, lost them.
+- How the file sets the words makes no difference: letter by letter, in pieces, in any order, or
+  twice a hair apart for what is bold; nor which dash, space or joined letter it prints.
+- Many statements are web pages printed to a file. A long name goes on under itself in its own
+  column there, and so may a day, with the amounts beside the first of its lines, the last or the
+  middle; the names of the columns take several lines too, and may stand at the other edge of their
+  column than its amounts; the end of a page can cut a row in two. Read line by line such a table
+  falls apart, so `pdfrows.ts` puts it back in rows first: it measures where the days, the wording
+  and the amounts stand, and how much closer the lines of one cell are than two rows, and gives each
+  row back as one line. A statement is read both ways, as its lines lie and in rows, and the reading
+  its own sums bear out is kept (`worth`, in `pdfstatement.ts`); in doubt, the plain one.
+- A browser prints the minus and the figures of some fonts as glyphs no letter stands for, and says
+  beside each what it reads as (`ActualText`). PDF.js passes over that, and "−$12.34" lost its minus:
+  its worker is built with one property more (`scripts/spelled.mjs`; the build stops if PDF.js is
+  written another way), and `src/web/pdf.ts` puts the letter in the glyph's place.
+- A page that names a font, a picture or a look the file does not have is read on
+  (`stopAtErrors: false`): stopping there lost what else it says, or the whole file.
 
 What comes back is a `ReadResult` like any other reader's, and goes through the same check:
 opening balance plus lines against closing balance (ACC-2). That check matters more here than for
@@ -536,17 +633,27 @@ Built from the operator's own statements, passed on as invented copies (IMP-9). 
 credit card's (25 November 2026): a summary page with the balances and the period, and a table
 with two dates, a description, and one column of amounts. `tests/pdfsamples.ts` is a made-up
 statement in that layout, through PDF.js in the tests and through the built page in
-`scripts/check-page.ts`. Known limits, left for when a real statement shows them:
+`scripts/check-page.ts`. `tests/pdflayouts.ts` (23 December 2026) sets one invented month out in six
+more ways bank statements and three more ways card statements are publicly known to be laid out;
+`tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
+random months broken over pages anywhere. A new layout belongs there. `tests/webtable.ts` sets a table
+as a web page does, without a browser, and `tests/pdfrows.test.ts` reads 160 of them, every option at
+random; `npm run test:app` has the browser itself print a statement, and imports it. (When it was
+written, 2,000 statements printed by Chrome with type, size, alignment, spacing and width at random
+were read back: 1,993 right, four saying that lines were not read, three with a word of a name
+missing or out of place, all seven with columns so narrow that one prints over the next. The reader
+before it got one in five right.) Known limits, left for when a real statement shows them:
 
-- A bank account's statement (money out, money in, balance) is read by the same rules and has not
-  met a real one yet. Nor has a statement in French, or one with dates in numbers only.
-- One statement comes back for the file. A card with a second cardholder is one account and reads
-  as one; a PDF with two accounts in it will not reconcile.
+- A statement in French, or one with dates in numbers only, is read by the same rules and has not
+  met a real one yet.
+- Accounts in one file are told apart by a heading with the number of each; without one they come
+  back as one statement, which will not reconcile. A card with a second cardholder is one account
+  and reads as one.
 - Interest and fees that a statement states only in its summary, and not as lines of the table,
   are not made into lines: the sums will differ by them, and the page says by how much.
 - A scan has no text at all and is refused (IN-1). Text set in a font the PDF does not map to
-  Unicode comes out as other characters: such a statement is not recognised, or does not
-  reconcile.
+  Unicode, and does not spell out either, comes out as other characters: such a statement is not
+  recognised, or does not reconcile.
 - `readStatementFile` still answers `pdf-not-yet` for a PDF's bytes: it has no PDF.js. A screen
   calls `pdfPages` (in a worker) and then `readPdfStatement`.
 

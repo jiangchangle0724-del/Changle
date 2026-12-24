@@ -23,6 +23,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { settlement, type Ledger } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
+import { dueNow, lateAsk } from "../../../../site/src/split/interest";
 import { isEmail, mailOf } from "../../../../site/src/split/remind";
 import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
@@ -30,7 +31,7 @@ import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, 
 import { nextNight } from "../room/nightly";
 import { doorOf, type Sent as Mailed } from "./mail";
 import { mayUseAi } from "./member";
-import { newPhone, PHONE_DAYS, phoneOf, withPhone } from "./phone";
+import { newPhone, PHONE_DAYS, phoneOf, saysWaiting, withPhone } from "./phone";
 import { fakeItems, fakeRead, monthOf, READ_BUDGET, READS_PER_DAY, readItems, readReceipt, type ItemsReply, type ReadReply } from "./read";
 import {
   ACCOUNT_RE,
@@ -448,7 +449,8 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   }
   const view = await viewKeyOf(key);
   const shown = await stub.view(keyHash, await sha256(view));
-  const { subject, text } = mailOf({ who: owing.name, from: from.name, ledger: l.name, amount: money(step.amount, l.currency, lang), pay: from.pay }, lang);
+  const now = Date.now();
+  const { subject, text } = mailOf({ who: owing.name, from: from.name, ledger: l.name, amount: money(dueNow(l, step, now), l.currency, lang), late: lateAsk(l, step, now, lang), pay: from.pay }, lang);
   let sent: Mailed;
   try {
     sent = env.MAIL
@@ -533,7 +535,14 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
   if (!who) return refuse("signin", 401);
   const res = await listed(req, env, accountOf(env, who.id), id);
   if (res.ok && id !== undefined && req.method === "PUT") await offPhone(req, env, id);
-  return res;
+  return res.ok ? saysWaiting(res, await someLeft(req, res, accountOf(env, who.id)), req) : res;
+}
+
+/** After what was asked of a list, is there anything in it? */
+async function someLeft(req: Request, res: Response, list: DurableObjectStub<AccountDO>): Promise<boolean> {
+  if (req.method === "PUT") return true;
+  if (req.method === "GET") return ((await res.clone().json()) as MyLedgers).ledgers.length > 0;
+  return (await list.list()).length > 0;
 }
 
 /**
@@ -553,7 +562,7 @@ async function phoneList(req: Request, env: Env, id: string | undefined): Promis
   const res = await listed(req, env, list, id);
   if (!res.ok) return res;
   await list.touched();
-  return withPhone(res, phone, req);
+  return saysWaiting(withPhone(res, phone, req), await someLeft(req, res, list), req);
 }
 
 /** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */

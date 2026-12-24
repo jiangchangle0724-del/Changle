@@ -4,7 +4,7 @@ import sys
 from shoes import *
 SK=['Hips','Spine','Spine1','Spine2','LeftUpLeg','RightUpLeg','LeftShoulder','RightShoulder']
 def start(name): h=Her(); w=Wear(h,name); T=trunk(h); yc=T.C[:,1]; return h,w,T,yc,(lambda y: np.interp(-np.asarray(y,float),-yc,T.u))
-def bodice(w,T,U,top,low,mat,na=120,nr=46,bridge=.55,uv=1.,name='dress',ruche=None,edge=.013,rim=(True,False),snug=0.):
+def bodice(w,T,U,top,low,mat,na=120,nr=46,bridge=.55,uv=1.,name='dress',ruche=None,edge=.013,rim=(True,False),snug=0.,plan=False):
     yc=T.C[:,1]; R0=T.R.copy(); T.hull(ss(yc,1.10,1.20)*(1-ss(yc,1.30,1.36))*bridge+.25*(1-ss(np.abs(yc-1.0),.05,.12))); f=round_curve(top); a=np.linspace(0,2*np.pi,na+1); y1=f(a); t=np.linspace(0,1,nr)[:,None]; Y=y1[None]*(1-t)+low*t; A_=np.broadcast_to(a,Y.shape)
     e=.0020+.0018*ss(y1[None]-Y,0,.03)+(.004-snug)*ss(1.20-Y,0,.06)*ss(Y-1.0,0,.06); P=T.at(U(Y),A_,e)
     # a deep neckline's edges lie on her, not across the hollow between her breasts
@@ -13,7 +13,7 @@ def bodice(w,T,U,top,low,mat,na=120,nr=46,bridge=.55,uv=1.,name='dress',ruche=No
     # (over her bust the cloth rounds off what's under it)
     tips=[w.h.v[m][np.argmax(w.h.v[m][:,2])] for m in (w.h.on&(w.h.w('Spine2','Spine1')>.5)&(np.sign(w.h.v[:,0])==g)&(np.abs(w.h.v[:,0])>.03)&(np.abs(w.h.v[:,0])<.15)&(w.h.v[:,1]>1.2)&(w.h.v[:,1]<1.34) for g in (-1,1))]; near=sum(np.exp(-(np.linalg.norm(P-t_,axis=-1)/.040)**2) for t_ in tips)*ss(y1[None]-Y,.024,.050); wide_=np.clip(sum(np.exp(-(np.linalg.norm(P-t_,axis=-1)/.062)**2) for t_ in tips),0,1)*ss(y1[None]-Y,.004,.030)
     for _ in range(3): P=P*(1-wide_[...,None]*.6)+np.stack([gaussian_filter(P[...,i],(2.2,2.9),mode=('nearest','wrap')) for i in range(3)],-1)*wide_[...,None]*.6
-    P=w.clear(P,.0019+.0019*ss(y1[None]-Y,.0,.03)-.0050*near,passes=4); u=cloth_uv(P)*uv; w.sheet(name,P,mat,u,rim=rim,only=SK,blur=(2.5,3.)); hid=w.hide.copy(); w.under(P,edge,(True,rim[1]),.014)
+    P=w.clear(P,.0019+.0019*ss(y1[None]-Y,.0,.03)-.0050*near,passes=4); u=P[...,:2] if plan else cloth_uv(P)*uv; w.sheet(name,P,mat,u,rim=rim,only=SK,blur=(2.5,3.)); hid=w.hide.copy(); w.under(P,edge,(True,rim[1]),.014)
     # (between her breasts the nearest cloth is the other side's: what's above the neckline's edge there stays)
     h=w.h; i=np.clip(np.searchsorted(-yc,-h.v[:,1]),0,len(yc)-1); d=h.v-T.C[i]; an=np.arctan2((d*T.S[i]).sum(1),(d*T.F[i]).sum(1)); w.hide&=hid|~((h.v[:,1]>f(an)-edge*.9)&(np.abs(an)<1.2)); return P,f
 def cloth_uv(P):
@@ -22,7 +22,7 @@ def cloth_uv(P):
 def T_out(T,U,Y,A_): d=T.at(U(Y),A_,.01)-T.at(U(Y),A_,0.); return d/np.linalg.norm(d,axis=-1,keepdims=True)
 def straps(w,P,mat,a0=46,a1=128,width=.0065,na=120,thick=.002):
     for s_ in (1,-1):
-        i0,i1=int(round(a0/360*na)),int(round(a1/360*na)); p0=P[0,i0 if s_>0 else na-i0]; p1=P[0,i1 if s_>0 else na-i1]; L,F=w.over_shoulder(abs(p0[0]),abs(p1[0]),p0[1]-.004,p1[1]-.004,side=s_); w.ribbon(f'strap{s_}',L,F,width,mat,thick,soft_w=3.5)
+        i0,i1=int(round(a0/360*na)),int(round(a1/360*na)); p0=P[0,i0 if s_>0 else na-i0]; p1=P[0,i1 if s_>0 else na-i1]; L,F=w.over_shoulder(abs(p0[0]),abs(p1[0]),p0[1]-.021,p1[1]-.021,side=s_); l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; L=L-F*(.0085*((1-ss(l,.006,.020))+(1-ss(l[-1]-l,.006,.020))))[:,None]; w.ribbon(f'strap{s_}',L,F,width,mat,thick,soft_w=3.5,on='dress')      # (its ends go in behind the dress's edge)
 def pants(w,mat,top=.985,leg=.835):
     # (of the dress's own stuff: where a dance has the skirt ride up, it's the dress still)
     h=w.h; f=(h.v[:,1]<top)&(h.v[:,1]>leg-.03)&(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2)&h.on; cut_=leg+.30*np.maximum(np.abs(h.v[:,0])-.06,0); phi=np.minimum(top-h.v[:,1],h.v[:,1]-cut_); phi=np.where(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2,phi,-1.); w.shell('shorts',phi,.0034,mat,smooth=14,edge=.006,only=['Hips','Spine','LeftUpLeg','RightUpLeg'])
@@ -46,10 +46,10 @@ def party():
     h,w,T,yc,U=start('party'); P,_=bodice(w,T,U,{0:1.210,7:1.226,12:1.264,16:1.312,20:1.348,25:1.362,38:1.370,46:1.370,54:1.360,72:1.324,90:1.300,115:1.268,140:1.215,165:1.145,180:1.128},.965,'sequin')
     w.skirt(T,.985,.948,.232,1.16,nu=80,nv=13,weight=.34,bend=.30,air=.7); w.shapes(); w.meta['layers']=[dict(mat='sequin',off=0,to=1)]; straps(w,P,'gold'); pants(w,'sequin'); sandals(w,'gold'); w.skin(); w.save()
 def sweet():
-    """甜美：心形领的缎面上身，粉色腰带，两层雪纺大摆裙；银色高跟凉鞋"""
-    h,w,T,yc,U=start('sweet'); P,_=bodice(w,T,U,{0:1.270,7:1.286,13:1.318,19:1.346,25:1.359,34:1.365,44:1.364,58:1.344,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'satin:fbf1ea',bridge=.35)
-    belt(w,T,U,1.112,1.066,'satin:f4b9c9',(.0100,.0215)); w.skirt(T,1.082,1.058,.422,3.3,nu=96,nv=17,weight=.105,bend=.14,air=1.5,keep=80,out=.72); w.shapes(); w.meta['layers']=[dict(mat='satin:fdf6f1',off=0,to=.84),dict(mat='chiffon:fff4f1',off=.008,to=1)]
-    straps(w,P,'satin:fbf1ea',44,132,.0075); pants(w,'cotton:f7efe9',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
+    """甜美：心形领的真丝上身，绣粉色小花，细细的粉缎腰带，两层薄纱大摆短裙；银色高跟凉鞋"""
+    h,w,T,yc,U=start('sweet'); w.nail='nail:dd9096'; P,_=bodice(w,T,U,{0:1.286,7:1.300,13:1.328,19:1.350,25:1.361,34:1.366,44:1.365,58:1.346,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'silkbloom:f8efe9-f3bcc8',bridge=.35)
+    belt(w,T,U,1.112,1.086,'satin:f3b4c4',(.0088,.0100)); w.skirt(T,1.092,1.064,.450,4.0,nu=96,nv=17,weight=.070,bend=.10,air=1.8,keep=95,out=1.05,clear=.012); w.shapes(); w.meta['layers']=[dict(mat='silk:f8eee8-f4c3cd-44',off=0,to=1,k=[1,2]),dict(mat='tulle:fbf1ed-f3b3c1-46',off=.008,to=1)]
+    straps(w,P,'silk:f8efe9-f8efe9-900',44,132,.0075); pants(w,'cotton:f3dcdc',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
 def gown():
     """晚礼服：酒红缎面，深 V 到胸下，露背，拖到脚踝，左腿高开叉；金色高跟凉鞋"""
     h,w,T,yc,U=start('gown'); ru=lambda A_,Y: .0022*np.sin((Y*150+np.abs(np.where(A_>np.pi,A_-2*np.pi,A_))*3.2))*np.exp(-((Y-1.09)/.055)**2)*(np.abs(np.where(A_>np.pi,A_-2*np.pi,A_))<2.4)
@@ -113,4 +113,22 @@ def qipao():
         c0=N2.at(np.interp(-yy,-N2.C[:,1],N2.u),0.,.0075) if yy>1.43 else np.array([0,yy,h.v[(np.abs(h.v[:,0])<.012)&(np.abs(y-yy)<.01)&h.on][:,2].max()+.006]); 
         for sg in (1,-1): th=np.linspace(0,2*np.pi,17); L=c0+np.column_stack([sg*(.0095+.0065*np.cos(th)),.0048*np.sin(th),-.0012*np.cos(th)*0+0*th]); w.ribbon(f'frog{i}{"L" if sg>0 else "R"}',L,np.tile([0,0,1.],(17,1)),.0024,'gold',.0016,only=['Neck','Spine2'])
     w.skirt(T,.962,.926,.40,1.10,nu=86,nv=16,weight=.30,bend=.42,air=.7,keep=16,slits=[(92,.80),(268,.80)]); w.shapes(); w.meta['layers']=[dict(mat='brocade:b01020',off=0,to=1)]; pants(w,'brocade:b01020'); sandals(w,'gold'); w.skin(); w.save()
+def cloud():
+    """云裳：雪白到冰蓝的薄纱长裙。真丝上身，肩和胸口一层绣银花的透明网纱，细细一圈水钻腰带，两层纱的大摆，肩头起两只飘逸的宽袖；银色凉鞋"""
+    h,w,T,yc,U=start('cloud'); w.nail='nail:e2a0a4'; v=h.v; plan=lambda P: P[...,:2]
+    P,f=bodice(w,T,U,{0:1.318,8:1.326,16:1.346,26:1.363,38:1.367,50:1.360,64:1.338,80:1.310,100:1.290,130:1.276,160:1.268,180:1.266},1.094,'silkbloom:e3eaf7-bfd4f4',bridge=.45)
+    # a veil of net over her collarbones, shoulders and back, silver blossoms sewn on it, thick at the bodice, few at its edge
+    y=v[:,1]; x=np.abs(v[:,0]); z=v[:,2]; arm=h.fam('LeftArm')+h.fam('RightArm'); fore=h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand'); low=y-1.255
+    # (its neckline: a shallow boat over her collarbones, lower at the back)
+    nk=np.where(z>-.02,1.424-.034*np.exp(-(x/.060)**2)+.10*np.maximum(x-.085,0)-y,1.396-y)+ss(x,.10,.13)*.3; along=np.full(len(v),0.)
+    for sd in ('Left','Right'): a,b=h.T[sd+'Arm'],h.T[sd+'ForeArm']; t=((v-a)@(b-a))/((b-a)@(b-a)); along=np.where((np.sign(v[:,0])==np.sign(a[0]))&(h.fam(sd+'Arm')>.25),t,along)
+    phi=np.minimum.reduce([low+ss(arm,.3,.6)*.3,nk,(.10-along)*.25]); phi=np.where((h.w('Head')>.2)|(fore>.05)|(y>1.46),-1.,phi)
+    w.shell('veil',phi,.0026,'veil:e9f0ff',smooth=3,uv=plan,rim=.0006,hide=False,only=SK+['Neck','LeftArm','RightArm'])
+    a=np.linspace(0,2*np.pi,61); YY=np.full(61,1.0985); L=T.at(U(YY),a,.0105); F=L-T.at(U(YY),a,0.); w.ribbon('belt',L,F,.017,'beads:eef3fc',.0022,only=SK)
+    w.skirt(T,1.092,1.064,.99,3.9,nu=88,nv=20,weight=.075,bend=.10,air=1.7,keep=95,out=1.02,hang=lambda k:k**1.15,clear=.015); w.shapes(('Hips','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','Spine','Spine1','Spine2'),also=dict(LeftFoot=['LeftToeBase'],RightFoot=['RightToeBase'])); w.meta['layers']=[dict(mat='silk:dbe5f6-a4c3f1-68',off=0,to=.68,k=[1,2]),dict(mat='tulle:e6eefc-86b2ef',off=.007,to=1)]
+    # her sleeves, from a jewelled band high on each arm
+    for sd in ('Left','Right'):
+        r0=w.sleeve(sd,.10,.74,4.2,[dict(mat='tulle:e4edfb-93bcf2-76',off=0,to=1)],nu=28,nv=13,hang=lambda k:k**.7); c=np.concatenate([r0,r0[:1]]); m=c[:-1].mean(0); k=np.linspace(0,len(c)-1,49); L=np.column_stack([np.interp(k,np.arange(len(c)),c[:,j]) for j in range(3)]); F=L-m; w.ribbon('band'+sd,L,F,.013,'beads:eef3fc',.0022,only=[sd+'Arm',sd+'Shoulder'])
+    import jewels; J=jewels.Jewels(w); jewels.blossoms(J); jewels.brow(J); J.done()
+    pants(w,'cotton:c9d8f0',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
 if __name__=='__main__': globals()[sys.argv[1]]()

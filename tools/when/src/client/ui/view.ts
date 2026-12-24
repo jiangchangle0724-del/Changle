@@ -1,14 +1,31 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, counted, everyoneIn, leftOf, offClock, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
-import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
+import { atTime, best, counted, dishOf, everyoneIn, isNamed, leftOf, offClock, onMap, onMapById, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
+import type { Day, EventState, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
+import type { TableSays } from "../eat";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
 import type { Guest } from "./Table";
 import { inReach } from "./Weather";
 
-/** `zone`: whose clock a call between places is read by; every other gathering is in Vancouver's time. */
-export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number, zone: string) {
+/** Where it is, as the page can say it. */
+export type Where =
+  /** `map` and `way`: on a map, and the way there; not for somebody's home. `google`: a name Google's map gave, which has to say so */
+  | { kind: "known"; name: string; map?: string; way?: string; google?: boolean }
+  /** being chosen in 随便, at this table; `asked`: the table hasn't answered yet */
+  | { kind: "choosing"; table: string; asked?: boolean };
+
+function whereOf({ spot, people, invited }: EventState, table: TableSays | null): Where | null {
+  if (!spot) return null;
+  if (isNamed(spot)) return { kind: "known", name: spot.name, ...onMap(spot, [...people.map((p) => p.name), ...invited]) };
+  if (!table) return { kind: "choosing", table: spot.table, asked: true };
+  if (table.at === "gone") return null;
+  if (table.at === "choosing") return { kind: "choosing", table: spot.table };
+  return { kind: "known", name: table.name, ...(table.place ? { ...onMapById(table.name, table.place), google: true } : onMap({ name: table.name })) };
+}
+
+/** `zone`: whose clock a call between places is read by; every other gathering is in Vancouver's time. `table`: what 随便 says of the table on the ticket. */
+export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number, zone: string, table: TableSays | null = null) {
   const state = g.state!;
   const { days, grain, settled, hours } = state;
   const say = readerOf(state, zone, lang, offClock(days));
@@ -49,6 +66,8 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     people,
     /** how its times are said to whoever holds the phone */
     say,
+    /** where it is (去哪儿), or that it's being chosen; null while there's nothing to say of it */
+    where: whereOf(state, table),
     parts: partsOf(grain, hours),
     today: say.today(now),
     over,
@@ -73,7 +92,7 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     named,
     mine: mine !== null,
     guestsAt,
-    activity: activityOf(state.title),
+    activity: dishOf(state),
     settledSlot,
     settledTally,
     /** who the ticket counts: free then, or trying to be */

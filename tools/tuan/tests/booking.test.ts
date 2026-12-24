@@ -409,7 +409,9 @@ describe("what a shop does with one", () => {
 
 describe("words and made-up days", () => {
   it("tells a phone when and what, never whose", () => {
-    expect(shopBookingMessage("ask", "zh", "hall", booking(), SAT)).toEqual({ t: "新预约，等你确认", b: "12月26日 周六 19:00–21:00 · 斯诺克", u: "/tuan/my/s/hall/bookings?day=2026-12-26", g: "booking-ABC234" });
+    expect(shopBookingMessage("ask", "zh", "hall", booking(), SAT)).toEqual({ t: "新预约，等你确认", b: "12月26日 周六 19:00–21:00 · 斯诺克", u: "/tuan/my/s/hall/bookings?day=2026-12-26", g: "booking-ABC234", w: 1 });
+    // (one that needs no word isn't one more on the shop's icon)
+    expect(shopBookingMessage("new", "zh", "hall", booking(), SAT).w).toBeUndefined();
     expect(bookingMessage("soon", "en", "Corner Hall", booking())).toEqual({ t: "Your booking is coming up", b: "Corner Hall · 19:00–21:00 · 斯诺克", u: "/tuan/b/ABC234", g: "booking-ABC234" });
     const mail = bookingNotice("八号台球", booking(), false);
     expect(mail.text).toContain("12月26日 周六 19:00–21:00，斯诺克，2 人");

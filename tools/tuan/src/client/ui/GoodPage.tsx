@@ -107,6 +107,8 @@ export function GoodPage(props: GoodPageProps) {
     talk.count ? t("reviewsCount", { n: talk.count }) : t("goodNoReviews"),
     talk.sold >= SOLD_FROM && t("soldTile", { n: soldWords(talk.sold) }),
   ].filter(Boolean).join(" · ");
+  // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
+  const quiet = talk !== null && !talk.count && !talk.questionCount;
   const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
@@ -286,7 +288,7 @@ export function GoodPage(props: GoodPageProps) {
       {/* 大家晒的图: the pictures in its reviews, before the reviews */}
       {talk && (talk.shots?.length ?? 0) > 0 && <BuyerShots reviews={talk.shots} count={talk.shotCount} />}
 
-      <section class="panel" id="good-reviews">
+      {!quiet && <section class="panel" id="good-reviews">
         <div class="row-between">
           <h2 class="panel-title">{t("goodReviews")}</h2>
           {talk && <Rating stars={talk.stars} count={talk.count} />}
@@ -305,10 +307,10 @@ export function GoodPage(props: GoodPageProps) {
             {t("goodShopReviews", { n: talk.count })}
           </a>
         )}
-      </section>
+      </section>}
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
-      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />
+      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} />
 
       </div>
 
@@ -355,7 +357,7 @@ const ASKED_SHOWN = 3;
  * 商品问答 (问大家): the questions about this good that have an answer, and this phone's own waiting,
  * the latest first: a few here, all of them in a sheet; and the way to ask one.
  */
-function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null }) {
+function AskPanel({ offerId, itemId, name, talk, quiet }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null; /** no reviews of it either */ quiet: boolean }) {
   const [mine, setMine] = useState<PublicQuestion[]>([]);
   const [asking, setAsking] = useState(false);
   const [all, setAll] = useState(false);
@@ -384,7 +386,7 @@ function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: st
           ))}
         </ul>
       ) : (
-        talk && !sent && <p class="hint">{t("askNone")}</p>
+        talk && !sent && <p class="hint">{t(quiet ? "askNoneEither" : "askNone")}</p>
       )}
       {list.length > ASKED_SHOWN && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setAll(true)}>

@@ -1,0 +1,62 @@
+/*
+ * 林波舞: the names over everybody's heads (src/party/limbo/scene3d/tags.ts). Run with `npx tsx tests/limbo-tags.test.ts`
+ * Fifteen people under one bar have more name than there is room for in a line: the names stand in rows, and each
+ * can be read. (On the big screen before the Christmas party of 2026 thirteen of them lay over one another.)
+ */
+import { arrange, type Sign } from "../src/party/limbo/scene3d/tags";
+
+let failed = 0;
+function ok(cond: unknown, msg: string) {
+  if (cond) console.log("ok  ", msg);
+  else {
+    failed++;
+    console.log("FAIL", msg);
+  }
+}
+const ROW = 1.04;
+/** The names of a party, by how long their signs are (in signs' heights): 老K, Amy, 欧阳娜娜子, Charlotte… */
+const LONG = [1.6, 2.1, 3.3, 3.8, 2, 1.7, 3.6, 1.6, 2.4, 3.2, 1.8, 2.2, 2.9, 1.7, 2.6];
+/** So many of them side by side, `wide` from the first to the last, a little out of line. */
+const people = (n: number, wide: number, tall = 0): Sign[] => Array.from({ length: n }, (_, i) => ({ row: i, x: n > 1 ? (i / (n - 1) - 0.5) * wide : 0, y: 1 + ((i * 7) % 5) * 0.1 - (i % 2) * tall, long: LONG[i], go: 0, down: 0 }));
+/** The most one name lies over another, sideways (0: every one can be read). */
+function covered(signs: Sign[]) {
+  let most = 0;
+  for (const a of signs) for (const b of signs) if (a !== b && Math.abs(a.y - a.down * ROW - (b.y - b.down * ROW)) < 0.8) most = Math.max(most, (a.long + b.long) / 2 - Math.abs(b.x + b.go - a.x - a.go));
+  return most;
+}
+const EDGE = 18; // (1280 px wide, a sign 34 tall)
+
+for (const n of [7, 9, 11, 13, 15]) {
+  const signs = people(n, 14);
+  arrange(signs, EDGE, 0, new Uint8Array(15));
+  ok(covered(signs) <= 0.05, `${n} people under the bar: no name over another (${covered(signs).toFixed(2)}), in ${1 + Math.max(...signs.map((s) => s.down))} rows`);
+  ok(signs.every((s) => s.y <= 0 && Math.abs(s.x + s.go) + s.long / 2 <= EDGE + 0.05 && Math.abs(s.go) <= 2.6), "  all of them under the big word, on the screen, near their heads");
+}
+
+const few = people(4, 9);
+arrange(few, EDGE, 0, new Uint8Array(15));
+ok(few.every((s) => s.down === 0) && covered(few) <= 0.05, "four people: one line, side by side");
+const two = people(2, 1.2, 1.5);
+arrange(two, EDGE, 0, new Uint8Array(15));
+ok(covered(two) <= 0.6, "two whose heads are above the line stand on it side by side");
+
+// they jog on the spot: the rows stay as they are
+const kept = new Uint8Array(15);
+let hops = 0;
+let before: number[] | null = null;
+for (let frame = 0; frame < 600; frame++) {
+  const signs = people(13, 14);
+  for (const s of signs) s.x += Math.sin(frame / 9 + s.row * 2.1) * 0.2;
+  arrange(signs, EDGE, 0, kept);
+  const now = signs.map((s) => s.down);
+  if (before) hops += now.filter((d, i) => d !== before![i]).length;
+  before = now;
+  if (covered(signs) > 0.3) ok(false, `frame ${frame}: ${covered(signs).toFixed(2)} covered`);
+}
+ok(hops <= 6, `ten seconds of jogging: ${hops} names changed their row`);
+
+if (failed) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log("\nall good");

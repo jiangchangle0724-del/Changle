@@ -13,6 +13,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
@@ -219,6 +220,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
+  // 猜歌名's 一人一首 on one phone: the few songs its players found
+  if (path === "/songs" && req.method === "GET") return cors(songRows(url), req, "public, max-age=3600");
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
   if (path.startsWith("/yt/") && req.method === "GET") {
     const res = await youtube(path, url, env, ctx);
@@ -742,7 +745,9 @@ export class Room extends DurableObject<Env> {
     if (!att?.pid) return;
     const engine = await this.load();
     if (att.screen) {
-      engine.setScreens(this.screenCount(ws));
+      // (back on another line already: it never went)
+      const back = this.sockets().some((s) => s.screen && s.pid === att.pid && s.ws !== ws);
+      engine.setScreens(this.screenCount(ws), back ? undefined : att.pid);
       await this.commit(engine.flush());
       return;
     }

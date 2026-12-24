@@ -40,7 +40,7 @@ const MORE: { title: T; lines: T[] }[] = [
       { zh: "揪出坏人：演一出狗血剧，猜谁在撒谎。一个人上台就是独角戏，大家猜 TA 藏着哪个秘密。", en: "Find the culprit: act out a soap opera and guess who's lying. With one on stage it's a monologue: guess which secret they're hiding." },
       { zh: "演技 PK：两个人用不同的状态说同一句台词，比谁更会演。", en: "Acting duel: two people say the same line in two different states." },
       { zh: "名场面：重演有名的电影和电视剧片段。可以先看原片：连着电视就在电视上放，手机能暂停、调音量、关掉。每一步的提示会自动念出来，不想听随时关。", en: "Famous scenes: replay a moment from a film or a show. You can watch the original first: with a TV it plays there, and your phones pause it, turn it up or close it. Each step is read out loud; switch that off whenever you like." },
-      { zh: "朗读：哭着读、憋着笑读、用大臣腔读。手机听着你读，读到哪亮到哪。平均不到 3 星要受罚。", en: "Read aloud: in tears, with a straight face, as a courtier. The phone listens and lights up the words as you say them. Under three stars on average pays." },
+      { zh: "朗读：哭着读、憋着笑读、用大臣腔读。自己滑着读，或者让手机听着你走，读到哪，音效就响到哪。平均不到 3 星要受罚。", en: "Read aloud: in tears, with a straight face, as a courtier. Scroll as you read, or let the phone follow your voice; the effects come with the words. Under three stars on average pays." },
     ],
   },
   {
@@ -56,6 +56,13 @@ const MORE: { title: T; lines: T[] }[] = [
     lines: [
       { zh: "猜对 +1，提前锁定的再 +1。没被认出来的坏人 +3。演员按平均星数加分。", en: "A right guess +1, and +1 more if you locked it in early. A culprit who gets away with it +3. Actors get their average stars." },
       { zh: "演完最后一幕有颁奖典礼，每个人都能存一张今晚的战报。", en: "After the last act come the awards, and a poster of the night for everyone to save." },
+    ],
+  },
+  {
+    title: { zh: "现场声和布景", en: "Live sound and the set" },
+    lines: [
+      { zh: "每个故事都有自己的环境音、音效和配乐，灯光、天气和道具也跟着剧情变。连着电视时声音从电视出来。不想要，开演前在设置里关，演到一半点台上左上角也能关。", en: "Every story has its own background sound, effects and music, and the lights, the weather and the props follow the story. With a TV the sound comes from there. Switch it off in the setup, or tap the top left of the stage in the middle of an act." },
+      { zh: "配乐：Kevin MacLeod（incompetech.com），CC BY 4.0，我们剪短过。音效：Freesound 上不要求署名的录音（CC0），还有一些是我们自己做的。", en: "Music: Kevin MacLeod (incompetech.com), CC BY 4.0, cut shorter by us. Effects: recordings from Freesound given away for any use (CC0), and some of our own." },
     ],
   },
   {

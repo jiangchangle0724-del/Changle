@@ -895,8 +895,11 @@ const { net } = await import("../src/split/net");
     if (a.key !== l.key) return { status: 403, json: { error: "key" } };
     // (one kept already is brought up to date where it is: the order is that of coming by them)
     const was = spare.find((m) => m.id === id);
-    const me = (a.body as { me: string | null }).me;
-    const mine: Mine = { id, key: a.key, ...(a.owner ? { owner: a.owner } : {}), ...(me ? { me } : {}), at: was?.at ?? ++at };
+    // (what isn't said stays as it was: the owner's key, who they are)
+    const said = (a.body as { me?: string | null }).me;
+    const me = said === undefined ? was?.me : said;
+    const owner = a.owner ?? was?.owner;
+    const mine: Mine = { id, key: a.key, ...(owner ? { owner } : {}), ...(me ? { me } : {}), at: was?.at ?? ++at };
     spare = was ? spare.map((m) => (m === was ? mine : m)) : [mine, ...spare];
     return { status: 200, json: { mine } };
   };
@@ -1000,6 +1003,46 @@ const { net } = await import("../src/split/net");
   eq(store.everyHeld().map((h) => h.server.id).sort(), ["alone-01", "alone-02", "alone-03", "alone-04", "alone-06"], "the next time it can: the old ones are back beside it");
   await comeBack();
   eq(said(), [], "and that is that for today");
+
+  // Back by the link in the group chat, on a phone that was cleared, as most come back. Its ledger is read with the
+  // link's key, which says nothing about who they are; the spare knows.
+  onServer("alone-07", K("g"), K("G"));
+  spare = [{ id: "alone-07", key: K("g"), owner: K("G"), me: "w", at: ++at }, ...spare];
+  const known = () => [store.meOf("alone-07"), store.heldOf("alone-07")?.owner === K("G"), inSpare("alone-07")?.me, inSpare("alone-07")?.owner === K("G")];
+  const clear = () => {
+    storage.map.clear();
+    store.write("none", (h) => h);
+    syncing.setAccount(null);
+  };
+  clear();
+  await syncing.joinLedger("alone-07", K("g"));
+  const alone = [store.meOf("alone-07"), store.heldOf("alone-07")?.owner];
+  syncing.setAccount(null, true);
+  await settle();
+  await settle();
+  eq([alone, known()], [[undefined, undefined], ["w", true, "w", true]], "the ledger read first, the spare after it: they are who they were, its owner still is, and the spare goes on saying so");
+  spare = spare.map((m) => (m.id === "alone-07" ? { ...m, me: "s" } : m));
+  clear();
+  const before6 = answer;
+  answer = (a) => (a.method === "GET" && a.path.startsWith("/split/api/ledgers/") && !a.path.endsWith("/alone-07") ? "hangs" : before6(a));
+  syncing.setAccount(null, true);
+  await settle();
+  eq(store.everyHeld().length, 0, "(the spare has answered, and the first of its ledgers is slow in coming)");
+  await syncing.joinLedger("alone-07", K("g"));
+  eq([store.meOf("alone-07"), store.heldOf("alone-07")?.owner === K("G")], ["s", true], "the spare first, the ledger after it: known the moment the phone holds it");
+  await settle();
+  eq(known(), ["s", true, "s", true], "and the spare is told nothing less than it knew");
+  answer = before6;
+  // (each of those that were slow is given up on in its turn, and comes the next time)
+  for (let i = 0; i < 8; i++) {
+    pass(15_000);
+    await settle();
+  }
+  await comeBack();
+  await comeBack();
+  eq([store.everyHeld().length, said()], [6, []], "all of it here again");
+  await syncing.removeLedger("alone-07");
+  await settle();
 
   // once a day, what the phone has and the spare hasn't goes there; nothing goes the other way
   onServer("alone-05", K("x"));

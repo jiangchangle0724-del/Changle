@@ -24,6 +24,9 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
+import { spelling } from "./spelled.mjs";
+import { mixer } from "./mix.mjs";
+import { packed } from "./pack.mjs";
 import * as esbuild from "esbuild";
 import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
@@ -53,14 +56,18 @@ await icon(512 - 2 * pad).flatten({ background })
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
-licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0\n\n${text}`));
+licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0. Changed: its worker also passes on what a PDF spells out for a glyph.\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
-const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
 // CSS entries give the screen sheets the same content hashes and watch behaviour as scripts.
 const sheets = Object.fromEntries((await readdir("web/app/styles")).filter((file) => file.endsWith(".css"))
   .map((file) => [file.slice(0, -4), `web/app/styles/${file}`]));
+// (the colours that never change are mixed here, not on the phone: mix.mjs)
+const mix = async () => mixer([await first(), ...(await Promise.all(Object.values(sheets).map((file) => readFile(file, "utf8"))))].join("\n"));
+const css = async () => (await mix())(await first());
+const mixed = { name: "mixed", setup: (build) => build.onLoad({ filter: /[\\/]web[\\/]app[\\/]styles[\\/][^\\/]+\.css$/ }, async ({ path }) => ({ contents: (await mix())(await readFile(path, "utf8")), loader: "css" })) };
 const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => path.endsWith(".css")).map((path) => path.split("/").pop()).sort();
 
 async function page(metafile, cssName, styles, demo = false) {
@@ -93,11 +100,12 @@ async function page(metafile, cssName, styles, demo = false) {
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
 // The worker says that it is up once it has started (src/web/pdfload.ts). They are the build for browsers that are not
-// the newest, as on the statement check (scripts/build-check.mjs).
+// the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
+// (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
 const hashed = (name, code) => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.js`;
-const plain = (entry) => esbuild.build({ entryPoints: [entry], bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const plain = (entry) => esbuild.build({ entryPoints: [entry], plugins: [spelling], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
-const workerCode = `${(await plain("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
+const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
 const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
 const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
 await writeFile(`${out}/assets/${pdfName}`, pdfCode);
@@ -135,6 +143,7 @@ const options = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "warning",
+  plugins: [packed, mixed],
 };
 
 // Building the demo separately keeps its in-memory server out of the app,
@@ -147,8 +156,8 @@ if (watch) {
     await writeFile(`${out}/assets/app.css`, await css());
     await page(metafile, "app.css", sheetNames(metafile));
   };
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "pages", setup: (build) => build.onEnd(pages) }] });
-  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [{ name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [packed, mixed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [packed, mixed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
   await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {

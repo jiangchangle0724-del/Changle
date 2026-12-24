@@ -60,6 +60,8 @@
   overflow-wrap: anywhere;
 }
 .import-destination > p {
+  /* (an account's name is not broken in the middle of a word) */
+  word-break: keep-all;
   flex: 1 1 12rem;
   margin: 0;
   font-weight: 600;
@@ -108,6 +110,10 @@ label.btn {
   column-gap: var(--space-3);
   row-gap: 0;
 }
+
+/* lines nobody could read: how many, and right under that what they say */
+.unread { display: grid; gap: var(--space-2); }
+.unread-words { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-4); list-style: none; color: var(--color-text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* (the bank's own download, step by step, under the picker) */
 .drop-help { margin-top: var(--space-3); text-align: start; }
@@ -232,3 +238,10 @@ label.btn {
 .inbox-shortcut { margin: 0; }
 .inbox-steps { display: grid; gap: var(--space-3); margin: 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
 .inbox-steps .inbox-copy { margin-block-start: var(--space-2); }
+
+/* the statement's own words under a line's name: one line of them, to find it on the paper by */
+.preview-line > .line-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

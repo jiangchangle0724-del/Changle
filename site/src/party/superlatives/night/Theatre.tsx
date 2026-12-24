@@ -24,7 +24,7 @@ export const paperFor = (color: string) => ["#ffcf5a", "#ffe9b8", "#ffb82e", col
  * two lamps, and the house curtain, which shuts between one person's secret and the next. The game's own
  * things stand on it as children.
  */
-export function Theatre({ scene, shut = false, quiet, wide = false, className = "", children, inner }: { /** the big screen: always the wide picture, however its window stands */ wide?: boolean; scene: Scene; /** the house curtain is closed */ shut?: boolean; /** no sounds from here */ quiet?: boolean; className?: string; children: ReactNode; /** in front of the closed curtain */ inner?: RefObject<HTMLDivElement | null> }) {
+export function Theatre({ scene, heat = 0, shut = false, quiet, wide = false, className = "", children, inner }: { /** an 18+ night (data/superlatives.ts, heatOf): the lamps go red (2), then the room beats like a heart (3) */ heat?: 0 | 2 | 3; /** the big screen: always the wide picture, however its window stands */ wide?: boolean; scene: Scene; /** the house curtain is closed */ shut?: boolean; /** no sounds from here */ quiet?: boolean; className?: string; children: ReactNode; /** in front of the closed curtain */ inner?: RefObject<HTMLDivElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const was = useRef(shut);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function Theatre({ scene, shut = false, quiet, wide = false, className = 
   }, []);
   return (
     <Air.Provider value={canvas}>
-      <div className={`aw ${className}`} data-scene={scene} data-shut={shut || undefined} ref={inner}>
+      <div className={`aw ${className}`} data-scene={scene} data-heat={heat || undefined} data-shut={shut || undefined} ref={inner}>
         <div className="aw-set" aria-hidden="true">
           <picture>
             {!wide && <source media="(min-aspect-ratio: 7/10)" srcSet={piece("stage-wide")} />}
@@ -46,6 +46,7 @@ export function Theatre({ scene, shut = false, quiet, wide = false, className = 
           </picture>
           <i className="aw-beam is-l" />
           <i className="aw-beam is-r" />
+          {heat > 0 && <i className="aw-heat" />}
           <i className="aw-hush" />
         </div>
         <div className="aw-drapes" aria-hidden="true">

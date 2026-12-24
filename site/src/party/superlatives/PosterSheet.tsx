@@ -4,9 +4,11 @@
  * picture does: the phone's own share sheet where it takes a picture (iPhone's Safari, Android's Chrome), a
  * download on a computer, and in WeChat's own browser, which does neither, a long press on the picture.
  */
-import { Download, Share } from "lucide-react";
+import { Download, PenLine, Share } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isHotTitle } from "../../data/superlatives";
 import { GAME_BY_ID } from "../../games/registry";
+import { Toggle } from "../../games/Setup";
 import { track } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
@@ -25,14 +27,17 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
-export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: boolean; /** whose card; null is everyone's photo */ who: string | null; onWho: (id: string | null) => void; onClose: () => void; night: NightPoster; mode: "one" | "net" }) {
+export function PosterSheet({ open, who, onWho, onClose, night, mode, nameless }: { open: boolean; /** whose card; null is everyone's photo */ who: string | null; onWho: (id: string | null) => void; onClose: () => void; night: NightPoster; mode: "one" | "net"; /** how many on it are still a number (3号), and the way to write their names down first */ nameless?: { n: number; ask: () => void } }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   /** each picture once made, by whose it is ("" everyone's); null: this phone couldn't */
   const [made, setMade] = useState<Record<string, Made | null>>({});
   /** the phone said it could share the picture, then didn't */
   const [unshared, setUnshared] = useState(false);
-  const key = `${lang}:${who ?? ""}`;
+  /** 打码: somebody's name beside an 18+ title goes out pixelated, until the table says it needn't */
+  const [cover, setCover] = useState(true);
+  const hot = Object.values(night.titles).some((t) => isHotTitle(t.title)) || Object.values(night.awards).flat().some(isHotTitle);
+  const key = `${lang}:${who ?? ""}:${hot && cover ? "covered" : ""}`;
   const now = made[key];
 
   // (the night is over: what it was doesn't change while the sheet is open, so each picture is made once)
@@ -46,7 +51,7 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: 
     void (async () => {
       try {
         const { paintNight, pngOf, posterName } = await import("./poster");
-        const png = await pngOf(await paintNight(night, who));
+        const png = await pngOf(await paintNight({ ...night, cover: hot && cover }, who));
         const url = await dataUrlOf(png);
         if (!gone) setMade((m) => ({ ...m, [key]: { file: new File([png], posterName(Date.now()), { type: "image/png" }), url } }));
       } catch {
@@ -107,6 +112,14 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode }: { open: 
             </button>
           ))}
         </div>
+        {nameless && (
+          <button type="button" className="sup-poster-names" onClick={nameless.ask}>
+            <PenLine size={18} aria-hidden="true" />
+            <span>{zh ? `${nameless.n} 个人还没写名字` : `${nameless.n} ${nameless.n > 1 ? "people have" : "person has"} no name yet`}</span>
+            <b>{zh ? "写上" : "Add"}</b>
+          </button>
+        )}
+        {hot && <Toggle label={zh ? "18+ 的称号打码" : "Pixelate the 18+ titles"} note={zh ? "名字还在，称号糊掉，发群里不尴尬" : "The names stay, the titles don't: safe for the group chat"} on={cover} onChange={setCover} />}
         {now === null ? (
           <p className="hint">{zh ? "这台手机画不出图。截个屏也行。" : "This phone couldn't draw the picture. A screenshot works too."}</p>
         ) : (

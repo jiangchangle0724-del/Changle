@@ -1,7 +1,7 @@
 import { Crown, Eye, EyeOff, ImageDown, Layers, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { seatColor } from "../../account/Avatar";
-import { packsFor, type Pack } from "../../data/superlatives";
+import { heatOf, packsFor, proveOf, type Pack } from "../../data/superlatives";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
@@ -21,6 +21,7 @@ import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
 import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
+import { meet, metLately } from "./met";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
@@ -30,8 +31,9 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
-import { Packs } from "./Packs";
+import { Packs, packsSay } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
+import { Offer, ProveScene, proveWords } from "./Prove";
 import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules } from "./Rules";
 import { useSeatMemory } from "./seats";
@@ -95,7 +97,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const moment = `${v.phase}:${v.ballot}`;
   useTopOfMoment(moment, body);
   // (what comes next stands where the finger just was: a quick second tap must not cast a vote or skip an award)
-  const { fresh, guard } = useFreshTapGuard(`${moment}:${v.stampAt ? 1 : 0}${sure ? "?" : ""}`);
+  const { fresh, guard } = useFreshTapGuard(`${moment}:${v.stampAt ? 1 : 0}${sure ? "?" : ""}${v.real === "on" ? "!" : ""}`);
   useEffect(() => {
     setWriting(false);
     setSaying(null);
@@ -192,10 +194,17 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const canChange = (v.phase === "vote" && isHost) || (v.phase === "ask" && (reads || isHost) && reads);
   const second = v.custom || v.title.zh === HIDDEN.zh ? undefined : zh ? v.title.en : v.title.zh;
 
+  // (this phone has met these titles: the next night it hosts starts with others. 偷偷问 gives its own away at the end)
+  const met = v.phase === "setup" ? "" : v.title.zh;
+  useEffect(() => {
+    if (met) meet(v.title);
+    if (v.phase === "ceremony") Object.values(v.awards).flat().forEach(meet);
+  }, [met, v.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the photograph: everyone at the table, and whoever left with a trophy
   const ids = [...players.map((p) => p.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
   const awards: Record<string, Won[]> = useMemo(() => Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))])), [v.awards]); // eslint-disable-line react-hooks/exhaustive-deps
-  const last = v.phase === "ceremony" ? lastTitles({ ids, awards, hits: v.hits, nods: v.nods ?? {}, threw: v.threw ?? {}, rounds: v.round }) : {};
+  const last = v.phase === "ceremony" ? lastTitles({ ids, awards, hits: v.hits, nods: v.nods ?? {}, threw: v.threw ?? {}, proved: v.proved, rounds: v.round }) : {};
   const best = bestOf({ ids, awards });
 
   /* ---------------------------------------------------------------- the foot: this phone's one or two buttons, or who everyone waits for */
@@ -215,6 +224,9 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const on: Taste = { packs: v.packs.length ? (v.packs as Pack[]) : packsFor(!!v.family), mode: v.mode === "whisper" ? "whisper" : "secret" };
   const spoken = (to: Taste) => ({ packs: to.packs, mode: to.mode === "whisper" ? "whisper" : "vote" });
   const missing = players.filter((p) => !voted.includes(p.id));
+  /** 来真的: what whoever won this title can do about it, and whether that is still open */
+  const dare = v.phase === "reveal" && !v.custom ? proveOf(v.title) : null;
+  const real = dare && (v.real === "asked" || v.real === "on") ? v.real : null;
   const lastOne = v.round >= v.total;
   // 收场: the photograph before the last award, from the host's phone, once there is an award to show for it
   const given = v.phase === "vote" || v.phase === "ask" ? v.round - 1 : v.round;
@@ -228,7 +240,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const foot: { line?: ReactNode; actions?: ReactNode } = (() => {
     switch (v.phase) {
       case "setup":
-        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start")) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
+        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start", { met: metLately() })) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
       case "vote":
         return {
           line:
@@ -247,6 +259,18 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
         if (help) return { actions: btn(crowned(zh ? `帮 ${name(v.opener ?? "")} 拆开` : `Open it for ${name(v.opener ?? "")}`), () => g("open"), { ghost: true }) };
         return { line: step ? <p className="aw-foot-note is-loud">{zh ? "得奖的是……" : "And the award goes to…"}</p> : <Waiting>{zh ? `${name(v.opener ?? "")} 正在开奖` : `${name(v.opener ?? "")} has the envelope`}</Waiting> };
       case "reveal":
+        if (real && (isHost || v.winners.includes(me))) {
+          const say = proveWords(zh, pen.isCustom, v.winners.includes(me));
+          return {
+            actions: (
+              <>
+                {btn(real === "on" ? say.failed : say.no, () => g("real", { yes: false }), { ghost: true })}
+                {btn(real === "on" ? say.done : say.yes, () => g("real", { yes: true }))}
+              </>
+            ),
+          };
+        }
+        if (real) return { line: <Waiting>{real === "on" ? (zh ? `看 ${and(v.winners)} 的！` : `Over to ${and(v.winners)}!`) : zh ? `${and(v.winners)} 敢不敢来真的？` : `Will ${and(v.winners)} prove it?`}</Waiting> };
         if (isHost)
           return {
             actions: due ? (
@@ -309,7 +333,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
     }
   })();
 
-  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, zh ? `${v.packs.length || packsFor(!!v.family).length} 个题库` : `${v.packs.length || packsFor(!!v.family).length} packs`].join(" · ");
+  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, packsSay(v.packs, !!v.family, zh)].join(" · ");
   const status =
     v.phase === "setup" ? null : zh ? (
       `第 ${v.round} / ${v.total} 个奖`
@@ -341,13 +365,13 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           </small>
         </span>
       }
-      rules={<Rules zh={zh} custom={pen.isCustom} net />}
+      rules={<Rules zh={zh} custom={pen.isCustom} net real={v.packs.includes("extreme")} />}
       onLeave={onLeave}
       dock={false}
       follow={false}
       parting={wrapping ? (close) => <Parting {...wrapping} go={() => (close(), wrap())} /> : undefined}
     >
-      <Theatre scene={scene} shut={shut} inner={body} quiet={tv}>
+      <Theatre scene={scene} heat={heatOf(v.packs)} shut={shut} inner={body} quiet={tv}>
         {v.phase === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">{v.mode === "whisper" ? modeNote("whisper", zh, pen.isCustom) : zh ? "在自己手机上偷偷投票，再轮流上台拆信封颁奖" : "Vote in secret on your own phone, then take turns opening the envelopes"}</GameToy>
@@ -447,8 +471,34 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           />
         )}
 
-        {v.phase === "reveal" && v.counts && (
-          <WinScene winners={v.winners.map(star)} names={v.winners.length === 1 && v.winners[0] === me ? (zh ? "就是你！" : "It's you!") : and(v.winners)} title={tr(v.title)} handle={winner} quiet={tv} said={<Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />}>
+        {real === "on" && dare && (
+          <ProveScene stars={v.winners.map(star)} names={and(v.winners)} dare={dare} zh={zh} handle={winner}>
+            <House
+              key={v.round}
+              ref={house}
+              people={cast.filter((s) => !v.winners.includes(s.id))}
+              target={winner}
+              only={watching || v.winners.includes(me) ? "" : me}
+              label={zh ? "往台上扔东西" : "Throw something at the stage"}
+              quiet={tv}
+              onToss={(_, kind) => g("throw", { kind: KINDS.indexOf(kind) })}
+            />
+          </ProveScene>
+        )}
+        {v.phase === "reveal" && v.counts && real !== "on" && (
+          <WinScene
+            winners={v.winners.map(star)}
+            names={v.winners.length === 1 && v.winners[0] === me ? (zh ? "就是你！" : "It's you!") : and(v.winners)}
+            title={tr(v.title)}
+            handle={winner}
+            quiet={tv}
+            said={
+              <>
+                <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />
+                {real === "asked" && dare && <Offer dare={dare} zh={zh} />}
+              </>
+            }
+          >
             <House
               key={v.round}
               ref={house}

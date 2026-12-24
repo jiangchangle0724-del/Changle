@@ -14,11 +14,13 @@ export interface NextStep {
   icon?: ComponentChildren;
   href?: string;
   onClick?: () => void;
+  /** what it opens is on its way (soon.ts) */
+  busy?: boolean;
   copy?: string;
 }
 
 /** `next`: the one to do first, with a line around it. */
-export function Step({ step: { icon, name, line, href, onClick, copy }, next = false }: { step: NextStep; next?: boolean }) {
+export function Step({ step: { icon, name, line, href, onClick, busy, copy }, next = false }: { step: NextStep; next?: boolean }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -43,7 +45,7 @@ export function Step({ step: { icon, name, line, href, onClick, copy }, next = f
       {inside}
     </a>
   ) : (
-    <button type="button" class="setup-step" data-next={first} onClick={copy ? () => void copyText(copy).then(setCopied) : onClick}>
+    <button type="button" class="setup-step" data-next={first} aria-busy={busy ? "true" : undefined} onClick={copy ? () => void copyText(copy).then(setCopied) : onClick}>
       {inside}
     </button>
   );

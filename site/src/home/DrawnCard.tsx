@@ -38,6 +38,8 @@ export function DrawnCard({ game: g }: { game: GameMeta }) {
           <div className="game-card" style={gel}>
             {frames ? <RuleStrip id={g.id} frames={frames} gel={g.gel} /> : <p className="game-card-how">{tr(HOW[g.id].how)}</p>}
             <Modes game={g} need={g.solo?.min ?? g.minPlayers} primeAudio={nothing} tvHelp={false} toggleHelp={nothing} onPlay={nothing} onQuickStart={nothing} onOnline={nothing} onAddPeople={nothing} onWishlist={nothing} />
+            {/* (on a page in one language, its guide: scripts/guide.ts) */}
+            <div data-guide="" />
             {/* (instead of these, for somebody whose ways to play are others: the page's own script knows) */}
             <div className="tab-loading game-card-loading" />
           </div>

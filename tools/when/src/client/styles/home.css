@@ -4,7 +4,8 @@
   --wheel-whole: 0;
   /* the title and the top of the days lie on the wheel, which goes on under them: the dishes at the
      sides stand lower than the one in front, and are whole */
-  --name: 56px;
+  /* (in very large letters the title grows as far as the window lets it, and its place with it) */
+  --name: max(56px, calc(min(var(--text-3xl), 13vw) * 1.2));
   --under: 0px;
   /* the days fade out under the button's part, not off at an edge */
   --fade: 22px;
@@ -16,7 +17,7 @@
   }
 }
 .home-turn[data-offer] {
-  --name: 104px;
+  --name: calc(max(56px, calc(min(var(--text-3xl), 13vw) * 1.2)) + 48px);
 }
 /* the amber runs to the window's edges, and its parts overlap by a hair: a seam between two of them would show */
 .home-table,
@@ -225,7 +226,7 @@
   max-width: calc(100% - var(--gutter) * 2);
   min-height: 56px;
   font-family: var(--font-display);
-  font-size: var(--text-3xl);
+  font-size: min(var(--text-3xl), 13vw);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: var(--leading-tight);
@@ -296,6 +297,7 @@
   padding: 0 var(--space-4);
   border-radius: var(--r-pill);
   background: var(--table-light);
+  font-size: min(var(--text-md), 5vw);
   font-weight: 800;
   line-height: 1.2;
   transition: transform var(--dur-exit) var(--ease-out);
@@ -397,32 +399,103 @@
   padding: calc(var(--fade) + 4px) var(--gutter) calc(var(--safe-bottom) + var(--space-3));
   background: linear-gradient(transparent, var(--table) var(--fade));
 }
-/* a call between places: which, and what they'll see */
+/* a call: where everybody is, and what they'll see. It opens the cities (Cities.tsx) */
+.home-send {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .home-places {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 6px var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
   font-size: var(--text-sm);
   line-height: 1.35;
+  text-align: start;
+  animation: places var(--dur-enter) var(--ease-out);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.home-places:active {
+  transform: scale(0.98);
 }
 .home-places svg {
   flex: none;
 }
 .home-places span {
   display: grid;
+  flex: 1;
+  min-width: 0;
 }
 .home-places b {
+  font-size: var(--text-md);
   font-weight: 800;
 }
 .home-places small {
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 600;
 }
-/* where there's little height the days need the line (the gathering's page says it too) */
-@media (max-height: 620px) {
-  .home-places small {
+.home-own {
+  display: none;
+}
+/* where there's little height it stands beside the button, and what they'll see goes under the two: the days keep
+   their room (in rem: with larger letters a taller phone is short of it too). On a wide screen as well: nothing moves
+   when the phone comes to the front */
+@media (max-height: 43.75rem), (min-width: 600px) {
+  .home-send[data-two] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .home-places {
+    gap: var(--space-2);
+    padding: 6px var(--space-3) 6px var(--space-4);
+    border-radius: var(--r-pill);
+    line-height: 1.25;
+  }
+  .home-places b {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: min(var(--text-sm), 4vw);
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  /* a city's name stays in one piece */
+  :lang(zh) .home-places b {
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  .home-places small,
+  .home-places span ~ svg {
     display: none;
+  }
+  .home-places ~ .btn {
+    padding: 0 var(--space-3);
+    font-size: var(--text-lg);
+  }
+  .home-own {
+    display: block;
+  }
+  .home-own + .fine {
+    display: none;
+  }
+}
+@media (max-height: 43.75rem) and (max-width: 359px) {
+  .home-places {
+    gap: 6px;
+    padding: 6px var(--space-2) 6px var(--space-3);
+  }
+}
+@keyframes places {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
   }
 }
 .steps {
@@ -433,6 +506,12 @@
   counter-reset: step;
   font-size: var(--text-sm);
   font-weight: 700;
+}
+/* a call has its own line there */
+@media (max-width: 599px) {
+  .steps[data-asks] {
+    display: none;
+  }
 }
 .steps li {
   display: inline-flex;
@@ -478,8 +557,8 @@
 .home-go .fine {
   color: inherit;
 }
-/* someone who has been here knows: on a low screen the days need the room more */
-@media (max-height: 660px) {
+/* someone who has been here knows: on a low screen the days need the room more (in rem: with larger letters a taller phone is a low one too) */
+@media (max-height: 41.25rem) {
   .home[data-been] .home-go .fine {
     display: none;
   }
@@ -505,8 +584,9 @@
     justify-content: flex-start;
     padding-top: calc(var(--fade) + var(--space-6));
   }
-  .home-go .btn-block {
+  .home-send {
     align-self: center;
+    width: 100%;
     max-width: 480px;
   }
 }
@@ -534,8 +614,10 @@
     margin: 0;
   }
   .wheel {
-    --dish: 104px;
-    --table-r: min(250px, 36vh);
+    /* thirteen of them round it, and the one in front a fifth larger: they never touch. The whole table is in sight on a
+       small laptop and on a tablet on its side too */
+    --dish: min(102px, 13.5vh, 8.5vw);
+    --table-r: min(250px, 33vh, 21vw);
     flex: none;
     align-self: center;
     width: calc(var(--table-r) * 2 + var(--dish) + 24px);
@@ -555,8 +637,9 @@
     left: 50%;
     align-items: center;
     width: 300px;
-    margin: 24px 0 0 -150px;
-    transform: translateY(-50%);
+    max-width: 30vw;
+    margin-top: 24px;
+    transform: translate(-50%, -50%);
   }
   .home-name .what {
     font-size: var(--text-2xl);
@@ -597,4 +680,164 @@
   .pick {
     transition: none;
   }
+  .home-places,
+  .city-strip i {
+    animation: none;
+  }
+}
+
+/* ---------- 大家都在哪？: the cities of a call (Cities.tsx) ---------- */
+.city-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+}
+/* the list goes by under it */
+.city-find::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-2) * -1) 0;
+  z-index: -1;
+  background: var(--color-sheet);
+}
+.city-find > svg {
+  position: absolute;
+  left: var(--space-4);
+  color: var(--color-text-2);
+  pointer-events: none;
+}
+.city-find input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+.city-find input::placeholder {
+  color: var(--color-text-2);
+}
+.city-find input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+  outline: none;
+}
+.city-find .icon-btn {
+  position: absolute;
+  right: 4px;
+}
+/* what's found lies over the others, which go on taking their room */
+.city-lists {
+  display: grid;
+}
+.city-list {
+  display: grid;
+  grid-area: 1 / 1;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.city-list[data-away] {
+  visibility: hidden;
+}
+.city-list section {
+  display: grid;
+  gap: var(--space-2);
+}
+.city-list .list-title {
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+/* (twelve places are all it takes) */
+.city-list .chip:disabled {
+  background: none;
+  color: var(--color-text-3);
+}
+.city-me {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--color-line);
+}
+.city-me small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.cities .sheet-foot {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+/* a day here, from midnight to midnight, and the part of it when everybody is up */
+.city-day {
+  display: grid;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+.city-strip {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.city-strip i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  animation: awake var(--dur-emphasis) var(--ease-out);
+}
+/* (the sheet that slides away is a copy: it doesn't light up once more) */
+.scrim-leaving .city-strip i {
+  animation: none;
+}
+@keyframes awake {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+}
+.city-marks {
+  display: grid;
+  grid-template-columns: repeat(3, 25%);
+  justify-content: center;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+.city-day .hint {
+  color: var(--color-text);
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+/* (a city come to by the Tab key stops under the field, not behind it) */
+.cities .sheet-body {
+  scroll-padding-top: 72px;
+}
+/* a phone on its side: the words say when, and the cities have the room */
+:root[data-low] .cities {
+  .city-find {
+    position: relative;
+  }
+  .city-strip,
+  .city-marks {
+    display: none;
+  }
+  .city-day {
+    margin-bottom: var(--space-2);
+  }
+  .btn-lg {
+    min-height: var(--tap-crowded);
+  }
+}
+/* typing a city: what's found has the room over the keys, and the rest comes back with the city tapped */
+:root:is([data-keys], [data-low]) .cities-typing .sheet-foot {
+  display: none;
 }

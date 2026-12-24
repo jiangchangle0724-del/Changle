@@ -163,7 +163,7 @@
 - 跟一单（`tools/tuan`）整页推进推出用它自己的 `--ease-page`（苹果那种起步柔和的曲线，Steve 2026-12-13），定义在它的 `styles.css`；别的地方还是只用 `--ease-out`。
 - 每个动效要回答「它告诉用户什么」，答不上来就删。
 - 惩罚盖章是全站最响的一刻，别的都安静。
-- 减弱动效：系统打开「减弱动态效果」时，tokens.css 把 `--motion-shift` 变成 0，强调变成 200 毫秒。
+- 减弱动效：系统打开「减弱动态效果」时，tokens.css 把 `--motion-shift` 变成 0，强调变成 200 毫秒。要整个关掉过渡就写 `transition-duration: 0s`，别写 1ms：再短也是一次过渡，每个元素都有，Safari 会在过渡的那一下给本来没有内容的 `::before`、`::after` 画出空格子，页面就错位（2026-12-23）。
   组件的滑入写成 `translateY(var(--motion-shift))`，减弱时自动只剩淡入淡出，不用每个组件单独判断。
 - 实现以 CSS 动画为主。GSAP 只留给字标和结算页（A6 处理其余的）。
 - 长过 600 毫秒的是游戏编排（倒计时、转盘、循环），留在游戏里，不用 token。
@@ -275,6 +275,11 @@
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。
 - 共用的小按钮、芯片和语言开关至少 44，挨得近的分段按钮用 48。
+- 圣诞皮肤（Steve 2026-12-24）：按卑诗的日期，12 月 17 到 26 日自己穿上、自己脱下，不用谁去开关。`index.html` 在画出第一笔之前给 `<html>` 写上
+  `data-skin="xmas"`，再要 `site/src/styles/xmas.css`（平时的首次下载里没有它，`scripts/skins.ts`），所以不会先紫后绿。穿它的是游戏外面的地方：首页和
+  几个页签、联机桌、我的、登录、会员、大屏的包厢；游戏里面还是游戏自己的灯。夜色的紫换成一样深的冷杉绿，字和按钮的对比度不变；主按钮「开局」是红的，
+  上沿有雪。圣诞歌跟着同一段日子（`lib/carols.ts`）。任何一天看它：网址后面加 `?skin=xmas`，不看加 `?skin=none`。再做一套（春节）：照 `xmas.css` 写一份，
+  `index.html` 和 `scripts/skins.ts` 各加一项，图放 `art/` 下自己的文件夹。
 - 危险按钮已用夜色字，对比度从 3.2:1 到 6.0:1。
 - 面板、弹层和静按钮里的 `.muted` 已从 fog 换成 haze。
 

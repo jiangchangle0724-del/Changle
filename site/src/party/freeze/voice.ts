@@ -5,7 +5,7 @@
  * LICENSES.md) into one file a language, and played through the page's own sound: the browser's
  * speech voice would stop the music on an iPhone (WebKit bugs 218815, 273511).
  */
-import { bus, type Bus } from "../../lib/audio/engine";
+import { bus } from "../../lib/audio/engine";
 import type { Plan } from "../../shared/engine/games/freezeRound";
 import type { Lang } from "../../i18n";
 import { VOICE } from "./voiceLines";
@@ -14,12 +14,12 @@ export type Line = keyof (typeof VOICE)["zh"]["lines"];
 
 const loaded = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
 
-async function fetchVoice(b: Bus, lang: Lang): Promise<AudioBuffer | null> {
+async function fetchVoice(c: BaseAudioContext, lang: Lang): Promise<AudioBuffer | null> {
   try {
     // (280 KB, first heard ten seconds in: after what the first screen needs)
     const res = await fetch(VOICE[lang].file, { priority: "low" });
     if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
-    return await b.c.decodeAudioData(await res.arrayBuffer());
+    return await c.decodeAudioData(await res.arrayBuffer());
   } catch {
     return null;
   }
@@ -31,12 +31,18 @@ export function loadVoice(lang: Lang) {
   if (!b) return;
   const key = `${lang}@${b.c.sampleRate}`;
   if (loaded.has(key)) return;
-  const p = fetchVoice(b, lang).then((buf) => {
+  const p = fetchVoice(b.c, lang).then((buf) => {
     if (buf) loaded.set(key, buf);
     else loaded.delete(key);
     return buf;
   });
   loaded.set(key, p);
+}
+
+/** This language's voice for a film (film/sound.ts): it speaks even on a phone whose own sound is off, so it's made ready on the film's context `c`. */
+export async function voiceFor(c: BaseAudioContext, lang: Lang): Promise<AudioBuffer | null> {
+  for (const [key, v] of loaded) if (key.startsWith(`${lang}@`)) return (await v) ?? fetchVoice(c, lang);
+  return fetchVoice(c, lang);
 }
 
 let talking: { src: AudioBufferSourceNode; until: number } | null = null;

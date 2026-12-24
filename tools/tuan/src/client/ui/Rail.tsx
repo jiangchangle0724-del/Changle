@@ -12,6 +12,7 @@ export const PART_OF: Partial<Record<MerchantRoute, Place>> = {
   orders: "orders",
   customs: "orders",
   custom: "orders",
+  run: "orders",
   edit: "goods",
   create: "goods",
   top: "goods",

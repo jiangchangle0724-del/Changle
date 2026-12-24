@@ -21,14 +21,15 @@ import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
 import { drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
 export { mineFirst, pictured } from "./graph";
-import { nameFor } from "./lines";
+import { dueNow } from "./interest";
+import { movedOf, nameFor } from "./lines";
 import { leave, settle, type Moving } from "./move";
 import { markOf, tonesOf } from "./people";
 import { change, timings } from "./reveal";
 import { say } from "./words";
 
 /** One transfer on the screen: a step of the plan, or one already made that the plan no longer holds. */
-export type Line = { from: string; to: string; amount: number; paid?: string };
+export type Line = { from: string; to: string; amount: number; paid?: string; /** interest paid with it (core/late.ts) */ late?: number };
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
@@ -434,6 +435,7 @@ export function SettleGraph({
   plan,
   me,
   lang,
+  now,
   live,
   part,
   onPush,
@@ -445,6 +447,8 @@ export function SettleGraph({
   plan: Settlement;
   me: string | undefined;
   lang: Lang;
+  /** the time, for what is late: its amount has its interest in it */
+  now: number;
   /** may a transfer be marked from here (not on a locked ledger, nor through a 查看链接) */
   live: boolean;
   /** only your own part of a plan too long to draw: said under it */
@@ -454,7 +458,7 @@ export function SettleGraph({
   /** an amount tapped; a paid one, by the transfer that paid it (the last of them, where one line stands for several) */
   onTap: (s: Line) => void;
 }) {
-  const amounts = plan.steps.map((s) => money(s.amount, ledger.currency, lang));
+  const amounts = plan.steps.map((s) => money(dueNow(ledger, s, now), ledger.currency, lang));
   // (an amount's pill as wide as its figures, in the picture's small bold type)
   const g = graphOf(
     plan,
@@ -518,7 +522,8 @@ export function SettleGraph({
           return (
             <g key={keyOf(e.step)} className={`split-graph-label is-tone-${tones[s.from]}${e.paid ? " is-paid" : ""}${e.step === teach ? " is-leaning" : ""}`} data-i={e.step} data-push={live && !e.paid ? stepKey(s) : undefined} data-paid={live ? s.paid : undefined}>
               <rect x={start} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
-              {e.paid && <path className="split-graph-check" d={`M ${start + 10} ${e.label.y} l 3.5 3.5 l 6 -7`} />}
+              {/* (paid: a check; gone to another ledger to be settled there: an arrow that turns off) */}
+              {e.paid && (movedOf(ledger, s.paid) ? <path className="split-graph-check is-moved" d={`M ${start + 10} ${e.label.y + 4.5} v -2.5 a 3 3 0 0 1 3 -3 h 6.5 m -3 -3 l 3 3 l -3 3`} /> : <path className="split-graph-check" d={`M ${start + 10} ${e.label.y} l 3.5 3.5 l 6 -7`} />)}
               <text x={e.label.x + (e.paid ? CHECK / 2 : 0)} y={e.label.y}>
                 {amounts[e.step]}
               </text>

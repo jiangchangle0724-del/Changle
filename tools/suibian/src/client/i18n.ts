@@ -60,7 +60,7 @@ const S = {
   when_dinner1: ["明天晚饭", "Dinner tomorrow"],
   whenOther: ["选个时间", "Pick a time"],
   /** The meal's day is a holiday, or further ahead than Google has dated hours for. */
-  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
+  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "{day} hours vary: call first"],
   usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
   nextDay: ["次日 {time}", "{time}"],
@@ -478,6 +478,13 @@ const S = {
   linkCopied: ["链接复制好了，去群里粘贴", "Copied. Paste it in the group chat"],
   callFriends: ["叫朋友来坐", "Bring your friends"],
   callHint: ["让他们扫桌上的码，或者把链接发到群里", "Let them scan this, or send the link"],
+  // the ticket in 约时间 this meal is for (ticket.ts)
+  forTicket: ["给「{title}」选餐厅。", "Where to eat for “{title}”?"],
+  forTicket2: ["开了桌，大家在票上点一下就能来选。", "Once there's a table, everyone joins it from the ticket."],
+  ticketHint: ["「{title}」的票上能点进来了，也可以扫桌上的码", "They can come in from the “{title}” ticket, or scan this"],
+  onTicket: ["「{title}」的票上已经写好了", "It's on the “{title}” ticket"],
+  onATicket: ["约时间的票上已经写好了", "It's on your When Works ticket"],
+  seeTicket: ["看票", "See it"],
   seated: ["{n} 个人坐下了", "{n} at the table"],
   seatedHint: ["人齐了就开始", "Start when everyone's here"],
   soloReady: ["一个人也要吃好", "Table for one"],

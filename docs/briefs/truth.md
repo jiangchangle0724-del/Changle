@@ -27,7 +27,8 @@
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（画一个人用 `Sits`：自己的公仔、照片，都没有就是团子；颜色、戴什么 `wearOf`；公仔有多高 `useRises`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
-- 内容：`site/src/data/truthDare.ts`
+- 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
+- 过节的样子：`site/src/games/TruthFest.tsx` 和 `truthFest.css`（题卡的标签和灯串、房间里飘的东西），灯泡颜色和瓶子商标上的帽子在 `truthGlass.ts`（`BULB_COLORS`、`HATS`；画不动玻璃的手机用 `art/v1/table/bulbs-{xmas,nye,cny}.svg`，`scripts/art/inlay.py` 画的，颜色要一样），哪天算过节在 `site/src/shared/season.ts`（手机和房间服务器都用）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
 - 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 用它（命运转盘 12-22 起有自己的 `useNetWheel.ts`，这两个只剩这个游戏在用）；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
@@ -36,7 +37,10 @@
 
 - `site/tests/engine.test.ts` 里名字以 `truth` 开头的测试（计数、听天由命、换一张、自己出题）
 - `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
-- `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、416 张题在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/truthDare.ts` 要先重开 Vite 再跑
+- `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、589 张题（连应景的）在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/` 里的题要先重开 Vite 再跑
+- `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
+- 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
+- 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
 - `truth_check.py toys`：联机时自己的公仔（三个编的公仔，`tests/fixtures/seats`，在脚本里给座位换上；还有一个图下不来的，变回团子）：每块屏都在、头朝着瓶子、被指到和欢呼、题卡边上、存图（给朋友的是公仔，给陌生人的是团子）、点名、手机走了就睡着
 - `truth_check.py pictures`：存图那一段（二维码读回来、两种版本、照片、微信里长按、七种屏幕、联机三部手机；装了 OpenCV 才读二维码）
@@ -104,7 +108,12 @@
   - 大厅、「谁来了」戴的帽子带进游戏，三种屏幕和存图都有；戴墨镜的只看嘴。
   - 拿公仔当头像的人（「我的」里打扮的那个），坐在瓶子旁边的就是自己的公仔，不再是一张圆头像：手机、大屏、题卡边上、点名、这局小结都是。瓶口过来吓一跳，指到别人就欢呼，瓶塞砸到头会疼，手机走了就睡着。拿照片当头像的还是照片。
   - 存图：给朋友的那张（有名字）画公仔，发小红书的那张（没名字）画同一个颜色的团子，不让陌生人看到是谁的公仔。
-- 换行：引号里不超过八个字的一句话（“我没生气”）不拆开，「一句话」也不拆。
+- 应景题（2026-12-24，Steve 说「继续」定的三件里的第一件）：圣诞（12-17 到 12-26）60 张、跨年（12-27 到 1-3）60 张、过年（除夕前九天到正月十五）53 张，真心话、大冒险、悄悄话三档都有。
+  - 到日子自己混进牌堆，没有开关：每种题的第一张就是应景的，往后三张里一张，抽完为止；尺度、每人底线、不喝酒的说法、「TA 不想就问左边下一个」都和平常的题一样。卡上标「圣诞限定」「跨年限定」「过年限定」，上面挂一串灯、星星或者灯笼（存图上也有）；按钮上面那一行写「混了圣诞题」。
+  - 桌子跟着过节：桌边一圈灯泡换成红绿、金银、红金，瓶子商标上的星星戴圣诞帽、派对帽、金元宝，房间里下雪、冒香槟泡泡、飘红纸金纸（特辣还是火星；转瓶子时停住，减弱动态效果时没有）。揭开应景的题多响一声：雪橇铃、钟声、锣鼓。
+  - 写应景题的规矩：温和的给有老人小孩的桌子，不能说破圣诞老人；跨年的零点前后都要说得通，写「过去这一年」「新的一年」，不写今年、明年、去年；别和国王游戏那几天的圣旨撞（舞狮、春晚报幕、猜生肖、亲戚三问、媒人都是它的）。
+  - 题的位置：应景的从 1000 号起（`cardAt`），平常的题以后接着往后加，不会让玩到一半的局串题。
+- 换行：引号里不超过八个字的一句话（“我没生气”）不拆开，书名号里的也不拆，「一句话」也不拆。浏览器的词典不认得的词（圣诞节、圣诞老人、家里人、下一轮、情侣照……）写在 `truthRules.ts` 的 `KNOWN` 里；加新题时看一眼它在哪儿断。
 - 半路回来的手机和大屏不剧透：瓶子转着的时候重新打开，看到瓶子停在正在转的人面前，等大家的瓶子都停了才指过去。
 - 中文题卡的换行：`marked` 在能断的地方放看不见的记号（`U+200B`），词不会被切成两半，字号按能放下的最大算。读页面上的题目要先去掉这个记号（`truth_play.py` 的 `words`）。
 - 悄悄话点名用自己的一排名字（人少是“脸加名字”，人多才是一排排脸），不用全站的 `PlayerPicker`：点名的人是念出一个名字再点，名字要大过脸。
@@ -126,6 +135,10 @@
 
 ## 交给别的对话
 
+- 你画我猜（2026-12-24）：`tests/visual/guess-opening.spec.ts` 在检查的机器忙的时候等不够（main 上和 PR #2339、#2361 都挂过），这边只把等的时间放长了，别的没动。
+- 首页（2026-12-24）：真心话大冒险到日子会混跨年题、过年题（温和档全家能玩，全家模式也有），`/nye`、`/cny` 那两页的「今晚玩什么」可以写上。
+- 命运转盘（2026-12-24）：应景题在 `site/src/data/truthFestive.ts`，想在那几天也发，用 `placesOf(种类, 尺度, seasonOf(现在))` 和 `cardAt` 拿。
+- 每个对话（2026-12-24）：过节发小红书的视频，`site/scripts/film.py` 现在能带页面自己的声音、能拍手指划、能在画面上写字（`sound=True`、`finger`、`say`）；照着 `film_truth.py` 写就行。拍的时候别动 `site/src`、别换分支，开发服务器一刷新就白拍了。
 - 国王游戏、命运转盘、题卡（PromptDecks / NetPrompts）和笑点（punchline 的舞台）的卡片还同时显示两种语言。Steve 2026-11-23 说卡片只要一种语言，页面上能换。
 - 命运转盘：单机碰一下转盘就出结果（2026-11-04 查到，和这里第 2 条一样）。它也发这里的温和题。
 - 设计：游戏顶栏的游戏名是中英文两行（全站游戏壳）。Steve 没提，要不要改由设计对话问他。
@@ -148,6 +161,10 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Truth or Dare on an iPhone: no card over the buttons that says to turn the phone, and the table is never flooded with neon
+- 2026-12-24 Truth or Dare: a feast's words stay whole at the end of a line (圣诞｜节)
+- 2026-12-24 Truth or Dare: a throw is timed by the finger's own clock, so a phone that's busy no longer misses it
+- 2026-12-24 Truth or Dare on Christmas, New Year's and Lunar New Year: 173 cards that only come up then, and the table dressed for it
 - 2026-12-22 Truth or Dare, rebuilt: a glass bottle on the site's own table that points at the real person, everyone a 3D dumpling, two big cards, one thumb
 - 2026-12-12 Truth or Dare: dares name a seat (across, left, next to you) instead of “someone willing”, and say they can say no
 - 2026-12-12 Truth or Dare: more extreme cards (13 truths, 11 dares, 7 whispers), reviewed by a second Claude
@@ -184,3 +201,12 @@
 - 2026-12-22 下午 存图线上核过（一部手机中英文、三部手机一桌，二维码读得出来）。接着做了联机的真实座位、帽子、题卡写出左边是谁（见「定过的事」）。查过：引擎测试（谁能排、什么时候能排、来人走人只看）、truth 测试（64 张点了座位的题每一张都认得，中英文说的是同一边）；`truth_check.py` 八段 449 项全过；15 个人都戴高帽子、320×568、横屏、大屏都看过；换座位的动画一帧一帧看过（顺手修了换座位时小人会重新冒出来一次）。真 iPhone 没试过。
 - 2026-12-22 晚上 联机真实座位和帽子上线（PR #2059），线上用四部手机加大屏核过。大厅里公仔坐上桌以后（#2020），这个游戏也接上：瓶子旁边、题卡边上、存图、大屏都是自己的公仔。查过：`truth_check.py` 的 toys、chairs、online、pictures；Safari 的引擎；320×568、横屏。真 iPhone 没试过，真的公仔（不是编的那三个）也没试过。
 - 2026-12-22 首页对话改了 `TruthTable.tsx` 一处：酒瓶停下来的那一下多画一次。开着「减弱动态效果」时画布从头到尾只画一次，Safari 的引擎有时晚一拍才显示，桌上就是空的（用 `@playwright/test` 的 webkit 看出来的）。
+- 2026-12-24 应景题（见「定过的事」）。查过：engine（圣诞夜每三张一张、节过了牌堆里剩的不再发、悄悄话是应景的别人也不知道）、truth（日子到分钟、每种每档几张、两种语言说同一个座位、跨年的题没有今年明年）、倒计时、tokens；`truth_check.py` 十段全过（单机 424 项、联机 178 项，联机那天正好是圣诞）；Safari 的引擎；大屏。英文 320 宽特辣时「存图」超出题卡（以前就有），这次修了：有火苗时那两个按钮只留字。
+- 2026-12-24 甩瓶子（`site/src/lib/useTurntable.ts`，单机和联机都用它）：快慢改按手指自己的时间（`e.timeStamp`）算。以前按网页听到的时间算，手机正忙的时候（晚听到 0.1 秒）明明甩了，瓶子不转，还叫人「再用力一点」；整下都晚听到，就按最大的力气转。手指被系统收走，或者长按拎起小人，都不算甩。查过：`truth_check.py` 的 single（多了「晚听到也算甩」「停住再松手不算」两条）、seats、chairs、online、toys。
+- 2026-12-24 换行：应景题里「圣诞节」「圣诞老人」「跨年夜」「顺口溜」这些词会从中间断成两行（词典把它们切成两截），平常的题里「家里人」「下一轮」「一夜情」「备注名」也是。都收进 `KNOWN`，589 张题的断行前后对过一遍。查过：truth 测试（加了六句）、`truth_check.py` 的 cards、feasts。iPhone 的照片清单（`ios_scenes.mjs`）加了圣诞、跨年、过年三张。
+- 2026-12-24 iPhone 模拟器（`ios-look: truth`，iPhone 17 Pro，iOS 26.5，12 张照片一段片子）：整场能玩，字都放得下，应景的灯和帽子都对，转的时候一秒 31 格（Mac 虚拟机，真手机更快）。拍出三件脚本看不见的事：
+  - 「横过来玩，画面更大」那张卡每次都盖住最下面的主按钮（脚本开的浏览器不弹它）。这个游戏竖着最好玩，登记成 `upright`，不弹了；横着拿照样能玩。
+  - 第一圈整张桌子是亮粉色：手机忙的时候说图「到了」，画上去却是空的，没有漆面，霓虹灯就铺满了桌子。现在先解开再画（`pictureOf`），画完看一眼中间那一点，没画上就再画；存图也用同一个。
+  - 桌子的图没到之前，金线飘在空中。现在底下先有一张素的漆面和金边；网慢超过一秒半，瓶子先放在素桌子上（`plainTop`），图到了换上。
+  - 还没改：手机画不动时换上的那只瓶子（首页那只胖瓶子）和玻璃瓶差太多。
+  查过：`truth_check.py` 的 single（多了「图晚到、画不上」三条）、screens、small、pictures。

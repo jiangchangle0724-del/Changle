@@ -870,7 +870,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // pages; the build gives /split its own head and puts it in the sitemap; robots.txt keeps the API out.
   // The wish jar sends whoever wishes for such a thing to it (src/home/wish/have.ts).
   // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, opens it by its address).
-  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/split_check.ts"]);
+  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts"]);
   const elsewhere = [...walk("src"), ...walk("scripts"), "index.html"].filter((p) => /\.(tsx?|mjs|js|json|html|css)$/.test(p) && !p.startsWith("src/split/") && !mayNameIt.has(p));
   const naming = elsewhere.filter((p) => /["'`(]\/split(\/|["'`)])|kind:\s*["']split["']|split\/SplitApp/.test(read(p)));
   ok(!naming.length, `only its card, the router, the app shell, the wish jar and the build name /split (${elsewhere.length} other files looked at)${naming.length ? `: ${naming.join(", ")}` : ""}`);
@@ -878,7 +878,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(/export const SPLIT = "\/split";/.test(card) && /href=\{SPLIT\}/.test(card) && /category="tool"/.test(card) && /<Split \/>/.test(read("src/tools/ToolsTab.tsx")), "its card is on the Tools tab, a tool's, and leads to /split");
   ok(/^Disallow: \/split\/api\/$/m.test(read("public/robots.txt")), "robots.txt keeps its API out");
   const build = read("scripts/postbuild.ts");
-  ok(/const SPLIT = \{[^\n]*path: "\/split" \}/.test(build) && /write\("split\.html", page\(\{ \.\.\.SPLIT, /.test(build) && /const paths = \[[^\n]*"\/split"\]/.test(build), "the build gives /split a page of its own, and puts it in the sitemap");
+  ok(/^inEach\("\/split", \{ \.\.\.SPLIT, /m.test(build) && /^ {2}"\/split": \{/m.test(read("scripts/found.ts")) && /listed\.push\(path, /.test(build) && /const paths = \[\.\.\.listed, /.test(build), "the build gives /split a page of its own, and one in each language, and puts them in the sitemap");
   ok(/^\/split\/\*\n {2}X-Robots-Tag: noindex$/m.test(read("public/_headers")), "a ledger's own address still isn't indexed");
   // a ledger's own address (an invite link) is the 两清 page, so a chat app's preview says 两清; to
   // /split, not /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost
@@ -1493,9 +1493,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const back = { kind: "transfer" as const, id: "t1", at: 5, from: "w", to: "s", amount: 2000 };
   const l: Ledger = { ...start, entries: [dinner, taxi, gone, back] };
   const [steve, wang, mei, jason] = peopleOf(l);
-  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
-  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
-  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
+  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
+  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
+  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
   eq(peopleOf(l).map((p) => p.net), l.members.map((m) => balances(l)[m.id]), "where each stands is the ledger's own balance");
   eq(personLine(steve, "CAD", "zh"), "付了 $120.00 · 摊 $55.00 · 已收 $20.00", "Steve's line: paid, share, received");
   eq(personLine(wang, "CAD", "en"), "Paid $30.00 · Share $55.00 · Sent $20.00", "小王's, in English: what he sent instead");
@@ -2163,7 +2163,10 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
       l = addTransfer(l, { id: `x${i}`, at: at++, from: d.from, to: d.to, amount: r() < 0.7 ? d.amount : Math.max(1, Math.floor(d.amount * r())) });
     }
     const me = r() < 0.8 ? any(ids) : undefined;
-    const plan0 = settlement(l);
+    // (a third of them with what was ticked here before the way was changed still in its place in the list: SettleView, withTicks)
+    const whole = settlement(l);
+    const pinned = r() < 0.33 ? whole.others.filter(() => r() < 0.7) : [];
+    const plan0 = pinned.length ? { ...whole, steps: pinned.reduce((all, t) => all.toSpliced(Math.floor(r() * (all.length + 1)), 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id }), whole.steps), others: whole.others.filter((t) => !pinned.includes(t)) } : whole;
     const p = pictured(plan0, me, l);
     // (names of every length a face can have under it)
     const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
@@ -2175,14 +2178,14 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     pictures++;
     if (p.steps.some((x) => x.paid)) checked++;
     if (gr.edges.length !== p.steps.length) off = `seed ${seed}: a transfer not drawn`;
-    else if (plan0.steps.length <= GRAPH.most && !plan0.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
+    else if (plan0.steps.length <= GRAPH.most && !whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
     else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 13.9 > gr.height)) off = `seed ${seed}: a face outside the picture`;
     else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width || e.label.y - GRAPH.labelH / 2 < 0 || e.label.y + GRAPH.labelH / 2 > gr.height)) off = `seed ${seed}: an amount outside the picture`;
     else if (clashes(gr)) off = `seed ${seed}: two amounts on each other (${p.steps.length})`;
     else if (over(gr)) off = `seed ${seed}: an amount on a face`;
     else if (gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < (e.label.w + called(n.id)) / 2 && e.label.y + GRAPH.labelH / 2 > n.y + GRAPH.r + 4 && e.label.y - GRAPH.labelH / 2 < n.y + GRAPH.r + 18))) off = `seed ${seed}: an amount on a name`;
   }
-  eq(off, "", `2,000 random ledgers with payments of every kind (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
+  eq(off, "", `2,000 random ledgers with payments of every kind, a third with ticks kept from another way (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
   eq(
     ["小王", "欧阳娜娜娜", "欧阳娜娜娜娜", "Bartholomew Fitzgera", "Wolfgang", "Wolfgang Wilhelmsson", "🦊小狐狸", "José María Álvarez"].map(nameUnder),
     ["小王", "欧阳娜娜娜", "欧阳娜娜…", "Bartholo…", "Wolfgang", "Wolfgang…", "🦊小狐狸", "José Mar…"],

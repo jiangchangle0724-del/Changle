@@ -363,12 +363,13 @@
   height: 100%;
   pointer-events: none;
 }
-/* the game's light round its lip, as the glass one has it */
+/* the game's light round its lip, as the glass one has it; and its lacquer and gold till their picture has come (without them the inlay lay on nothing) */
 .td-laid::before {
   content: "";
   position: absolute;
   inset: 11.6%;
   border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in oklab, var(--gel-violet) 26%, var(--night)) 95%, color-mix(in oklab, var(--gel-honey) 60%, var(--night)) 97% 100%);
   box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel) 60%, transparent);
 }
 .td-table[data-heat="2"] .td-laid::before {
@@ -381,6 +382,13 @@
   display: grid;
   place-items: center;
   will-change: transform;
+}
+.td-drawn-bottle {
+  position: relative;
+}
+.td-drawn-bottle > img:first-child {
+  display: block;
+  width: 100%;
 }
 
 /* everyone round it, on the neon itself */
@@ -1293,6 +1301,10 @@
 /* a narrow card (a small phone on its side): its kind in words, without the picture of it */
 @container td-card (max-width: 290px) {
   .td-face .kind-tag > svg {
+    display: none;
+  }
+  /* (with flames after it, the two buttons beside it are words too) */
+  .td-face-top:has(.td-flames) .td-swap svg {
     display: none;
   }
 }

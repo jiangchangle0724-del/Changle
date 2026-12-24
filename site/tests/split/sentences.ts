@@ -238,12 +238,12 @@ export const english: Example[] = [
   ["Train tickets for me and Jason, $13.75 each", { amount: "27.5", among: ["s", "j"], note: "Train tickets" }],
   ["Lunch yesterday, 9.99 each", { amount: "39.96", daysAgo: 1, among: all, note: "Lunch" }],
   ["Everyone but Jason, pizza $6 each", { amount: "18", among: ["s", "w", "m"], note: "pizza" }],
-  ["I paid for the tour, €25 per person", { amount: "100", currency: "EUR", payer: "s", among: all, note: "the tour" }],
+  ["I paid for the tour, €25 per person", { amount: "100", currency: "EUR", payer: "s", among: all, note: "tour" }],
   ["Ramen 1200 yen each", { amount: "4800", currency: "JPY", among: all, note: "Ramen" }],
 
   // Dates and currencies
   ["Last night, US$20 for drinks", { amount: "20", currency: "USD", daysAgo: 1, note: "drinks" }],
-  ["On Friday €15 for the gallery", { amount: "15", currency: "EUR", daysAgo: 5, note: "the gallery" }],
+  ["On Friday €15 for the gallery", { amount: "15", currency: "EUR", daysAgo: 5, note: "gallery" }],
   ["Taxi HK$88 yesterday", { amount: "88", currency: "HKD", daysAgo: 1, note: "Taxi" }],
   ["Saturday night karaoke 3000 yen", { amount: "3000", currency: "JPY", daysAgo: 4, note: "karaoke" }],
   ["Last Wednesday, parking C$14.25", { amount: "14.25", currency: "CAD", daysAgo: 7, note: "parking" }],
@@ -269,7 +269,7 @@ export const english: Example[] = [
   ["Jason's treat, dim sum $82", { amount: "82", payer: "j", note: "dim sum" }],
   ["Jason paid for gas 71.20", { amount: "71.20", payer: "j", note: "gas" }],
   ["Bike rentals 55 paid by Steve", { amount: "55", payer: "s", note: "Bike rentals" }],
-  ["I covered the Airbnb $640", { amount: "640", payer: "s", note: "the Airbnb" }],
+  ["I covered the Airbnb $640", { amount: "640", payer: "s", note: "Airbnb" }],
   ["Parking meter 3.25 on me", { amount: "3.25", payer: "s", note: "Parking meter" }],
   ["Ice cream $17, Jason got it", { amount: "17", payer: "j", note: "Ice cream" }],
   ["Steve already paid 46 for groceries", { amount: "46", payer: "s", note: "groceries" }],
@@ -287,7 +287,7 @@ export const english: Example[] = [
   ["Lunch 42 um paid by Jason", { amount: "42", payer: "j", note: "Lunch" }],
   ["Last Friday Steve paid US$32 for snacks split evenly", { amount: "32", currency: "USD", payer: "s", daysAgo: 5, among: all, note: "snacks" }],
   ["I paid for dinner yesterday 86 everyone but Jason", { amount: "86", payer: "s", daysAgo: 1, among: ["s", "w", "m"], note: "dinner" }],
-  ["Jason paid for the taxi 24 split between me and Jason", { amount: "24", payer: "j", among: ["s", "j"], note: "the taxi" }],
+  ["Jason paid for the taxi 24 split between me and Jason", { amount: "24", payer: "j", among: ["s", "j"], note: "taxi" }],
 
   // Note and number boundaries
   ["Dinner at 8:30 $45", { amount: "45", note: "Dinner at 8:30" }],

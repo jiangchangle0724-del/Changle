@@ -17,6 +17,7 @@ import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../..
 import { METRONOME_ID, routineById } from "../shared/catalog";
 import { lookAt } from "../shared/looks";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
+import { partStart, partsRound } from "../shared/lesson";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById, songDrift, songMoves, type Song } from "../shared/songs";
 import { starsOf } from "../shared/stars";
@@ -25,19 +26,22 @@ import { themeOf } from "../shared/themes";
 import { TAKE_FRAMES, bestClip, type Clip, type Take } from "./coach/clip";
 import { Crowd, type Dancer as FlatDancer } from "./coach/crowd";
 import { doingAt } from "./coach/index";
-import type { Doing } from "./coach/moves";
+import { footOn, sheetOf, type Doing } from "./coach/moves";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
+import { stayFresh } from "./fresh";
 import type { Moment, Scene, Show as Show3D } from "./stage/show";
 import { loadStage } from "./stage/load";
 import type { PlayerNow } from "./stage/troupe";
 import { Synth, playBeat } from "./synth";
 import { track } from "./track";
 import { Tube, tapFirst } from "./tube";
-import { playTuneBeat, tuneFor } from "./tunes";
+import { bandFor, playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
-import { Hud, type HudView, type Mood } from "./tv/hud";
+import { Hud, type HudView, type LessonView, type Mood } from "./tv/hud";
+import { manTeaches } from "./speech";
+import { TeacherVoice } from "./voice";
 import { SOLO, bootOff, columnShare, coverWith, heightTaken, meetPhone, over, phoneInto, phoneUp, roomCode, underShare, type SoloStage } from "./tv/solo";
-import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { allPerfectText, awardName, calls, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -379,6 +383,9 @@ function sideways() {
   else turn();
 }
 
+/** An old page loads itself anew between dances (one device by itself: its phone half does, join.ts). */
+const opened = stayFresh(() => (state?.phase === "lobby" ? 0 : state?.phase === "results" ? 20 : null));
+
 async function openRoom(tries = 0): Promise<void> {
   rejoining = false;
   try {
@@ -401,6 +408,7 @@ function connect(c: string) {
   fatal = null;
   sock = new RoomSocket(() => wsUrl(c, { role: "speaker" }), onMsg, (open) => {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
+    if (open && !SOLO) opened();
     render();
   });
 }
@@ -421,6 +429,9 @@ function onMsg(m: ServerMsg) {
       people = m.people ?? {};
       teams = m.teams ?? null;
       teamWins = m.teamWins ?? [0, 0];
+      // (turned off in the middle of a sentence: it stops there, and the music plays on)
+      if (m.quiet === true && !quiet) synth.hushVoice();
+      quiet = m.quiet === true;
       calibrated = m.calibrated === true;
       learned = m.learned === true;
       rejoining = false;
@@ -603,6 +614,7 @@ function plan() {
   const key = show && a ? runKey(show, a) : "";
   if (key === playing.key) return;
   synth.hush();
+  if (!show) voice.over();
   const run = show && a ? planRun(show, a) : [];
   const start = show && a ? danceStart(show, a) : null;
   // (beats gone by: a page reloaded mid-dance picks up at the next one)
@@ -613,20 +625,43 @@ function plan() {
   if (run.length) plans++;
 }
 
+/** The teacher's voice for the dance that's on, fetched as it's picked: the moves its lesson teaches, in their order. */
+const voice = new TeacherVoice(synth);
+let quiet = false;
+let voiceFor = "";
+function getVoice() {
+  const show = routine && (state?.phase === "learning" || state?.phase === "dancing") ? buildShow(routine.routineId, routine.mode) : null;
+  if (!show || show.kind === "metronome" || quiet || !synth.running) return;
+  const own = !!tuneFor(show.routine?.id);
+  const named = [...show.lead.filter((b) => b.part === "look" || b.part === "link"), ...(own ? show.dance : [])].flatMap((b) => (b.move ? [b.move.id] : []));
+  voice.ready(manTeaches(show.id), [...new Set(named)]);
+}
+
 /** Every 25 ms: the sounds of the next 150 ms go to the audio clock. */
 function schedule() {
+  // (as soon as a dance is picked; again when the page's sound comes on, the host turns the voice on, or the language changes)
+  const wants = `${routine?.routineId}|${routine?.mode}|${state?.phase === "learning" || state?.phase === "dancing"}|${getLang()}|${quiet}|${synth.running}`;
+  if (wants !== voiceFor) {
+    voiceFor = wants;
+    getVoice();
+  }
   const p = playing;
   if (!p.show) return;
   const now = pageClock();
   const until = now + 150;
   while (p.next < p.run.length && p.run[p.next]!.t <= until) {
-    const b = p.run[p.next]!;
-    const prev = p.next > 0 ? p.run[p.next - 1]! : null;
+    // (counted first: whatever goes wrong with one beat's sounds, the next one still comes)
+    const i = p.next++;
+    const b = p.run[i]!;
+    const prev = i > 0 ? p.run[i - 1]! : null;
     if (b.count === 1 && b.stage !== "countdown" && prev) p.phrase++;
     // (a song's own music plays from its intro on: the synth only teaches its moves)
     const song = p.show.kind === "song" && (b.stage === "intro" || b.stage === "countdown" || b.stage === "dance");
-    if (b.t >= now - 5 && !song) playBeat(synth, b, prev, p.phrase, p.show.kind === "metronome", tuneFor(p.show.routine?.id));
-    p.next++;
+    const tune = tuneFor(p.show.routine?.id);
+    if (b.t >= now - 5 && !song) playBeat(synth, b, prev, p.phrase, p.show.kind === "metronome", tune ?? (p.show.kind === "song" ? bandFor(p.show.id) : null), !tune);
+    // (a move learned: a firework, as the teacher says so)
+    if (prev?.part === "full" && b.part !== "full") setTimeout(() => stage?.world.fireworks(1), Math.max(0, b.t - now));
+    if (b.t >= now - 5 && !quiet && p.show.kind !== "metronome") voice.beat(p.run, i, manTeaches(p.show.id), !!tune);
   }
 }
 /**
@@ -755,9 +790,9 @@ function hudView(now: number): HudView {
   const demo = demoNow(now);
   const shows = demo?.song ? songById(demo.song) : null;
   const move = b?.move ?? null;
-  const of = move ? `${move.id}|${getLang()}` : "";
-  if (mood === "learn" && steps.of !== of) steps = { of, el: move ? stepsList(move) : null };
-  litCount(steps.el, b?.count ?? 0);
+  const of = move ? `${move.id}|${b?.part ?? ""}|${getLang()}` : "";
+  if (mood === "learn" && steps.of !== of) steps = { of, el: move ? stepsList(move, false, b?.part) : null };
+  litCount(steps.el, b && !b.ready ? b.count : 0);
   const kind = b?.stage === "watch" ? "watch" : b?.stage === "follow" ? "follow" : b?.stage === "warmup" ? "warmup" : "other";
   // (in a lesson, the same move once more isn't news)
   const next = nx && nx.beat.move && !(mood === "learn" && nx.beat.move.id === move?.id) ? nx.beat : null;
@@ -781,6 +816,7 @@ function hudView(now: number): HudView {
     card: move ? { key: `${move.id}@${spot!.i - (b!.count - 1)}`, name: moveName(move), other: moveOther(move), move: move.id, count: b!.count, gold: !!b!.gold } : null,
     next: next?.move ? { key: `${next.move.id}@${next.t}`, name: moveName(next.move), move: next.move.id, beats: nx!.beats } : lead?.move && spot ? { key: `${lead.move.id}@first`, name: moveName(lead.move), move: lead.move.id, beats: (lead.t - now) / (p.show?.beatMs ?? 500) } : null,
     steps: mood === "learn" ? steps.el : null,
+    lesson: mood === "learn" && spot && b?.part ? lessonView(p.run, spot.i) : null,
     countdown: b?.stage === "countdown" ? b.count : b?.danceBeat === 0 ? 0 : null,
     goldIn: g,
     cheer,
@@ -796,6 +832,36 @@ function hudView(now: number): HudView {
     flat: stage === null,
     solo: SOLO,
   };
+}
+
+/** A lesson's part that's on, for its words (tv/hud.tsx): made once a beat. */
+let taught: { key: string; v: LessonView } | null = null;
+function lessonView(run: readonly RunBeat[], i: number): LessonView {
+  const b = run[i]!;
+  const key = `${playing.key}|${i}|${getLang()}`;
+  if (taught?.key === key) return taught.v;
+  const from = partStart(run, i);
+  const part = b.part!;
+  const parts = partsRound(run, i);
+  const id = b.move!.id;
+  const feet = footOn(id);
+  // (on to another move: a word for the last one first, and which one this is)
+  const fresh = !!b.ready && b.count < 7 && part === "look" && b.n! > 1;
+  const v: LessonView = {
+    key: `${b.n}${part}`,
+    part,
+    praise: fresh ? praise(b.n!) : null,
+    title: fresh ? tr(`第 ${b.n} 个：${moveName(b.move!)}`, `Move ${b.n}: ${moveName(b.move!)}`) : partTitle(part, parts.includes("feet") || parts.includes("hands")),
+    hint: part === "link" && run[from + 12]?.move ? `${moveName(run[from]!.move!)} → ${moveName(run[from + 12]!.move!)}` : partHint(part, !!sheetOf(id)),
+    n: b.n!,
+    of: b.of!,
+    parts,
+    calls: calls(b.move!, part).map((word, k) => ({ word, foot: part === "hands" ? 0 : feet[k]! })),
+    count: b.count,
+    ready: !!b.ready,
+  };
+  taught = { key, v };
+  return v;
 }
 
 /** What the coach is showing in the lobby: songs in their costumes, those asked for first (tv/demo.ts). Null outside it. */
@@ -873,7 +939,7 @@ let freshUntil = 0;
 
 /** What a frame looks at to know the page must be drawn again. */
 function keyOf(v: HudView): string {
-  return [v.mood, v.code, v.setup, v.card?.key, v.card?.count, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.stage?.name, v.countdown, v.goldIn, v.clock, v.cheer, v.streak, v.note, v.players.length, getLang(), v.calibrate?.got, v.demo?.id].join("|");
+  return [v.mood, v.code, v.setup, v.card?.key, v.card?.count, v.lesson?.key, v.lesson?.title, v.lesson?.ready, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.stage?.name, v.countdown, v.goldIn, v.clock, v.cheer, v.streak, v.note, v.players.length, getLang(), v.calibrate?.got, v.demo?.id].join("|");
 }
 
 /** The stars' sounds as they light up, a star at a time (hud.tsx's Stars, the same timing). */
@@ -992,8 +1058,12 @@ function sidesNow(mood: Mood): [number, number] {
   // (many dancers: a list of them down the left)
   if (mood === "results") return [(results?.players.length ?? 0) > 9 ? (568 * u) / w : 0, 0];
   const video = document.body.classList.contains("has-tube");
-  return [video || (mood === "learn" && playing.steps) ? (48 * u + Math.max(470 * u, video ? 356 : 0)) / w : 0, mood === "title" ? 0 : (568 * u) / w];
+  // (one device on its side: the phone's page is in the corner under the steps, as wide as the video at least)
+  return [video || (mood === "learn" && playing.steps) ? (48 * u + Math.max(470 * u, video || SOLO ? 356 : 0)) / w : 0, mood === "title" ? 0 : (568 * u) / w];
 }
+
+/** How much of the height a lesson's words take along the bottom (upright, heightTaken says it). */
+const lowNow = () => (!SOLO ? 0.15 : innerHeight > innerWidth ? 0 : (innerHeight <= 480 ? 112 : 74) / innerHeight);
 
 const SCENES: Record<Mood, Scene> = { lobby: "lobby", connecting: "lobby", fatal: "lobby", ended: "lobby", calibrating: "still", title: "title", learn: "learn", dance: "dance", paused: "still", held: "still", results: "results" };
 
@@ -1004,7 +1074,7 @@ function momentNow(now: number, local: number): Moment {
   const f = floor;
   const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : onNow();
   const lesson = playing.steps && (mood === "learn" || mood === "title");
-  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
+  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, mouth: quiet ? 0 : synth.speaking(), sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
   if (mood === "results") {
     const beatMs = (results && buildShow(results.routineId, "dance")?.beatMs) || 500;
     // (a song counted in long beats: its results at a livelier pace)
@@ -1025,7 +1095,9 @@ function momentNow(now: number, local: number): Moment {
   const b = p.run[spot.i]!;
   const { doing, p: pos } = doingAt(b, spot.frac);
   const nx = nextChange(p.run, spot.i, spot.frac);
-  return { ...base, doing, p: pos, then: nx ? { ...doingAt(nx.beat, 0), in: nx.beats } : null, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
+  // (a lesson: closer to what's practised, its steps on the floor, the words along the bottom clear of them)
+  const taking = b.part && b.move ? { focus: b.part === "feet" || b.part === "hands" ? b.part : null, low: lowNow(), ...(SOLO && innerHeight <= 480 ? { high: 0.19 } : {}), prints: b.part === "feet" || b.part === "slow" ? { id: b.move.id, p: b.count - (b.ready ? 9 : 1) + spot.frac } : null } : {};
+  return { ...base, ...taking, doing, p: pos, then: nx ? { ...doingAt(nx.beat, 0), in: nx.beats } : null, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
 }
 
 /** Without the stage: a neon coach in the middle, everybody along the bottom, in 2D. */
@@ -1200,14 +1272,18 @@ Object.assign(window, {
     crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0, streak: pulses.get(p.id)?.streak ?? 0 })),
     cal: () => cal,
     grid: danceGrid,
-    run: () => playing.run.map((b) => ({ t: b.t, ms: b.ms, stage: b.stage, move: b.move?.id ?? null, count: b.count, score: b.score, danceBeat: b.danceBeat, ...(b.gold ? { gold: true } : {}) })),
+    run: () => playing.run.map((b) => ({ t: b.t, ms: b.ms, stage: b.stage, move: b.move?.id ?? null, count: b.count, score: b.score, danceBeat: b.danceBeat, ...(b.part ? { part: b.part, n: b.n, ...(b.ready ? { ready: true } : {}) } : {}), ...(b.gold ? { gold: true } : {}) })),
     floor: () => floor,
+    /** what the teacher has said lately */
+    said: () => voice.said,
     results: () => results,
     plans: () => plans,
     /** speaker time now, and its origin (the checks turn it into another page's clock) */
     now: pageClock,
     origin: () => PAGE_ORIGIN,
     sync: () => sync.estimate(),
+    /** the connection drops for `ms`, as when a new version goes live (fresh-check) */
+    drop: (ms: number) => sock?.pause(ms),
     state: () => state,
     pulses: () => Object.fromEntries(pulses),
     tube: () => ({ status: tube.status, zero: tube.zero() }),

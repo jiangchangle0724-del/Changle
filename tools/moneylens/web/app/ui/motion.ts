@@ -34,6 +34,8 @@ function preview() {
   const shadow = layer.attachShadow({ mode: "closed" });
   const copy = main().parentElement!.cloneNode(true) as HTMLElement;
   copy.querySelector(".nav")?.remove();
+  // (a rule that starts at <html> does not reach in here: the way back that the page itself does not show is taken out)
+  if (!main().querySelector<HTMLElement>(".back-btn")?.offsetParent) copy.querySelector(".back-btn")?.remove();
   copy.querySelectorAll("input, textarea").forEach(el => (el as HTMLInputElement).value = "");
   copy.querySelectorAll<HTMLElement>(".count-frame").forEach(el => {
     el.parentElement!.style.webkitTextFillColor = "";

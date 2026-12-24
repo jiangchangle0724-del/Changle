@@ -77,7 +77,8 @@ export function backToTable(table: string, opts: { screen?: boolean; over?: stri
 export type Route =
   | { kind: "home" }
   | { kind: "room"; code: string; role: "player" | "screen" }
-  | { kind: "practice" }
+  /** by yourself; `today`: it opens on 今日一关 (ui/Today.tsx), maybe with a friend's time to beat (?c=) */
+  | { kind: "practice"; today?: true }
   | { kind: "credits" };
 
 /** Which page this is, from the address. */
@@ -88,6 +89,7 @@ export function routeOf(pathname: string): Route {
   match = /^\/r\/(\d{4})\/?$/.exec(path);
   if (match) return { kind: "room", code: match[1], role: "player" };
   if (/^\/practice\/?$/.test(path)) return { kind: "practice" };
+  if (/^\/today\/?$/.test(path)) return { kind: "practice", today: true };
   if (/^\/credits\/?$/.test(path)) return { kind: "credits" };
   return { kind: "home" };
 }

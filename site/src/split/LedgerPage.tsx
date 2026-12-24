@@ -11,7 +11,7 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { ArrowRightLeft, Camera, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
+import { ArrowRightLeft, Camera, CircleAlert, CloudOff, CornerUpRight, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
@@ -28,7 +28,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
-import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
+import { balances, daysLate, expensesOf, graceDay, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
 import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
@@ -38,8 +38,12 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, spentOn, syncLine, transferLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, paysLine, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
+import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from "./Carry";
+import { endsOf } from "./carrying";
+import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
+import { useDay } from "./Late";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -60,8 +64,8 @@ import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { useSpoken } from "./spoken";
 import { heldOf, useSaved } from "./store";
-import type { Held } from "./sync";
-import { dismissLost, iAm, joinLedger, record, useSync, watch, type Joined } from "./syncing";
+import { shown, type Held } from "./sync";
+import { dismissLost, iAm, joinLedger, record, useBack, useHeard, useMine, useSync, watch, type Joined } from "./syncing";
 import { seatHere, seatTaken } from "./table";
 import { takeBeside } from "./tables";
 import { matches, SEARCH_FROM } from "./search";
@@ -73,6 +77,16 @@ import { say } from "./words";
 
 type View = "list" | "settle";
 const NONE: readonly string[] = [];
+
+/** Longest a ledger's page waits to hear who its reader was here before. */
+const PATIENCE_MS = 4000;
+/** The shape of the page it is about to be: where you stand, then a few rows. */
+const Arriving = ({ lang }: { lang: Lang }) => (
+  <div className="split-arriving">
+    <Skeleton lang={lang} shape="block" />
+    <Skeleton lang={lang} lines={3} slowText={say(lang, "slow")} />
+  </div>
+);
 
 export function LedgerPage({ id }: { id: string }) {
   const { lang } = useStore();
@@ -126,6 +140,20 @@ export function LedgerPage({ id }: { id: string }) {
   }, [id, lang, toast]);
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
+  // Someone who was here before is known somewhere: to their account, or, on a phone that lost what it
+  // kept, to the spare of its ledgers. Neither "not on this phone" nor "which one are you?" is said
+  // before it has been heard from (or there is nothing to hear from; or it is taking too long).
+  const lost = useBack();
+  const heard = useHeard(account);
+  const theirs = useMine();
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPatient(false), PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const failed = theirs.account === account && theirs.state === "failed";
+  const unheard = patient && (status === "loading" || (account ? !heard && !failed : lost === "looking"));
+  const onTheWay = patient && (status === "loading" || (account ? theirs.account !== account || theirs.state === "looking" : lost === "looking"));
   const [view, setView] = useState<View>(seat?.view === "settle" ? "settle" : "list");
   /** 再记一笔, tapped on the ticket: 记一笔 and nothing else, then the ticket again (FromTable.tsx) */
   const [more, setMore] = useState(seat?.view === "add");
@@ -157,6 +185,9 @@ export function LedgerPage({ id }: { id: string }) {
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  /** 把没转的带过来: open on this ledger ("": the last one used); null, shut. And the entry that was, opened */
+  const [carrying, setCarrying] = useState<string | null>(null);
+  const [carried, setCarried] = useState<string | null>(null);
   /** 换小世界's sheet is open */
   const [worlds, setWorlds] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
@@ -165,7 +196,10 @@ export function LedgerPage({ id }: { id: string }) {
   const [people, setPeople] = useState(false);
   /** a payment open (已转), from its row in the list */
   const [paid, setPaid] = useState<string | null>(null);
-  const takeBack = useTakeBack(id, lang);
+  const takeBack = useTakeBack(ledger, lang);
+  const sendBack = useSendBack(ledger, lang);
+  const carries = useCarries(ledger, me, true);
+  const anyCarry = useCarries(ledger, me);
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);
@@ -253,12 +287,8 @@ export function LedgerPage({ id }: { id: string }) {
     return (
       <div className="split-page">
         <Bar lang={lang} onBack={toList} title={say(lang, "name")} />
-        {arrival === "joining" ? (
-          // the shape of the page it is about to be: where you stand, then a few rows
-          <div className="split-arriving">
-            <Skeleton lang={lang} shape="block" />
-            <Skeleton lang={lang} lines={3} slowText={say(lang, "slow")} />
-          </div>
+        {arrival === "joining" || (arrival === null && onTheWay) ? (
+          <Arriving lang={lang} />
         ) : arrival === "away" ? (
           <EmptyState tone="error" icon={WifiOff} title={say(lang, "joinAway")} body={say(lang, "joinAwayBody")} action={{ label: say(lang, "retry"), onClick: arrive }} />
         ) : arrival === "key" ? (
@@ -277,7 +307,7 @@ export function LedgerPage({ id }: { id: string }) {
     return (
       <div className={pageClass} ref={page}>
         <Bar lang={lang} onBack={toList} title={ledger.name} />
-        <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />
+        {unheard ? <Arriving lang={lang} /> : <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />}
       </div>
     );
 
@@ -349,6 +379,12 @@ export function LedgerPage({ id }: { id: string }) {
     toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
   }
   const deleteRow = (goneId: string) => {
+    // (brought from another ledger: it goes back there; where this phone can't, what can be done is said, opened)
+    const e = ledger.entries.find((x) => x.id === goneId);
+    if (e?.kind === "expense" && e.carried) return typeof endsOf(e, ledger) === "string" ? setCarried(goneId) : sendBack(e);
+    takeOut(goneId);
+  };
+  const takeOut = (goneId: string) => {
     if (record(id, { do: "out", entry: goneId, at: Date.now() })) {
       kept.current.delete(keptKey(id, goneId));
       deleted(goneId);
@@ -413,7 +449,8 @@ export function LedgerPage({ id }: { id: string }) {
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
     const e = ledger.entries.find((x) => x.id === id);
-    if (e?.kind === "expense" && e.items) setClaiming(id);
+    if (e?.kind === "expense" && e.carried) setCarried(id);
+    else if (e?.kind === "expense" && e.items) setClaiming(id);
     else openEntry(id);
   };
 
@@ -434,13 +471,14 @@ export function LedgerPage({ id }: { id: string }) {
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
+          {!locked && <CarryNudge ledger={ledger} carries={carries} lang={lang} onSee={setCarrying} />}
           {/* (one of the two at a time: a bill to record is no time to settle) */}
           {!locked &&
             hasExpenses &&
             (monthly.bill ? (
               <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(draft) => openEntry(null, undefined, undefined, draft)} onLeave={monthly.leave} />
             ) : (
-              <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
+              <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
           <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
@@ -568,6 +606,22 @@ export function LedgerPage({ id }: { id: string }) {
       />
       <WorldSheet open={worlds} onClose={() => setWorlds(false)} ledger={ledger} lang={lang} />
       <PaidSheet ledger={ledger} id={paid} me={me} lang={lang} mayChange={!locked} onClose={() => setPaid(null)} />
+      <CarrySheet
+        open={carrying !== null}
+        from={carrying || null}
+        onClose={() => setCarrying(null)}
+        ledger={ledger}
+        me={me}
+        lang={lang}
+        onCarried={(entry) => {
+          setView("list");
+          setQuery("");
+          setLanded([entry]);
+          const e = heldOf(id) && shown(heldOf(id)!).entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
+          toast(say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => sendBack(e) } } : undefined);
+        }}
+      />
+      <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -592,6 +646,7 @@ export function LedgerPage({ id }: { id: string }) {
         onPeople={setPeople}
         onWorlds={() => setWorlds(true)}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
+        onCarry={!locked && anyCarry.length ? () => setCarrying("") : undefined}
         onInviteSent={steps.onSent}
       />
     </div>
@@ -723,8 +778,12 @@ function MonthlyNudge({ bill, ledger, lang, onAdd, onLeave }: { bill: Bill; ledg
   );
 }
 
-/** Only the editable list shows this, never the view link that shares Standing. */
-function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: boolean; lang: Lang; onSee: () => void }) {
+/**
+ * Two days with nothing new: time to settle? With 过几天没转加利息 on (Late.tsx), it says from the first day by when there is no
+ * interest, and again once there is, to whoever still pays or is still paid. Only the editable list shows this, never the
+ * view link that shares Standing.
+ */
+function SettleNudge({ ledger, me, clear, lang, onSee }: { ledger: Ledger; me: string | undefined; clear: boolean; lang: Lang; onSee: () => void }) {
   const key = `changle.split.settle.${ledger.id}`;
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -733,17 +792,20 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
       return null;
     }
   });
+  const now = useDay();
+  const last = graceDay(ledger);
+  const days = !clear && ledger.late && last !== null && (!me || balances(ledger)[me]) ? daysLate(ledger, now) : null;
   const nudge = settleTime(ledger, Date.now(), clear);
-  const wait = nudge?.wait;
+  const wait = days === null ? nudge?.wait : 0;
+  const mark = nudge && `${nudge.expenses}${days === null ? "" : days ? " late" : " soon"}`;
   const [, refresh] = useState(0);
   useEffect(() => {
     if (!wait) return;
     const timer = window.setTimeout(() => refresh((n) => n + 1), Math.min(wait, 2_147_483_647));
     return () => window.clearTimeout(timer);
   }, [wait]);
-  if (!nudge || wait || dismissed === String(nudge.expenses)) return null;
+  if (!mark || wait || dismissed === mark) return null;
   const dismiss = () => {
-    const mark = String(nudge.expenses);
     setDismissed(mark);
     try {
       localStorage.setItem(key, mark);
@@ -753,7 +815,14 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
   };
   return (
     <div className="split-settle-nudge">
-      <p>{say(lang, "settleTime")}</p>
+      {days === null || last === null || !ledger.late ? (
+        <p>{say(lang, "settleTime")}</p>
+      ) : (
+        <p>
+          <strong>{days ? say(lang, "lateNow", { days: lateDays(days, lang) }) : say(lang, "lateUntil", { day: dayCounted(last, now, lang) })}</strong>
+          <small>{say(lang, days ? "lateEach" : "lateAfter", { rate: rateDay(ledger.late.rate), year: rateYear(ledger.late.rate) })}</small>
+        </p>
+      )}
       <Button size="sm" tone="quiet" onClick={onSee}>{say(lang, "settleSee")}</Button>
       <Button tone="icon" icon={X} label={say(lang, "close")} onClick={dismiss} />
     </div>
@@ -1078,7 +1147,7 @@ export function ExpenseList({
                     </div>
                   )
                 ) : onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} undo={!!e.carried} onAgain={e.carried ? undefined : () => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       <ExpenseRow e={e} ledger={ledger} me={me} lang={lang} />
                     </button>
@@ -1105,10 +1174,10 @@ export function ExpenseList({
 function PaymentRow({ e, ledger, me, lang }: { e: Transfer; ledger: Ledger; me: string | undefined; lang: Lang }) {
   return (
     <>
-      <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
+      <span className="split-kind-mark is-neutral" aria-hidden="true">{e.moved ? <CornerUpRight /> : <ArrowRightLeft />}</span>
       <span className="split-row-text">
-        <strong>{transferLine(ledger, e, me, lang)}</strong>
-        <span>{say(lang, "paid")}</span>
+        <strong>{e.moved ? paysLine(ledger, e.from, e.to, me, lang) : transferLine(ledger, e, me, lang)}</strong>
+        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : say(lang, "paid")}</span>
       </span>
       <RowValue e={e} ledger={ledger} me={me} lang={lang} />
     </>

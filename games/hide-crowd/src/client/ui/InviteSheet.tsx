@@ -2,6 +2,8 @@
 // scans across the table, or the link, sent or copied.
 import { useState } from "preact/hooks";
 import { joinUrl } from "../base";
+import { copyText } from "../copy";
+import { inWeChat } from "../device";
 import { t } from "../i18n";
 import { track } from "../track";
 import { Icon, Sheet } from "./chrome";
@@ -12,7 +14,9 @@ export function InviteSheet(props: { open: boolean; onClose: () => void; code: s
   const sent = `${link}?from=friend`;
   const code = props.table ?? props.code;
   const [copied, setCopied] = useState(false);
-  const canSend = typeof navigator.share === "function";
+  // (WeChat's pages have no share sheet, whatever they say: its own ··· menu sends this page)
+  const weChat = inWeChat();
+  const canSend = !weChat && typeof navigator.share === "function";
   const share = async () => {
     try {
       await navigator.share({ title: t("title"), text: t("inviteText", { code }), url: sent });
@@ -22,20 +26,7 @@ export function InviteSheet(props: { open: boolean; onClose: () => void; code: s
     }
   };
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(sent);
-    } catch {
-      // (an older browser: a hidden field, selected and copied)
-      const field = document.createElement("textarea");
-      field.value = sent;
-      field.readOnly = true;
-      field.style.position = "fixed";
-      field.style.opacity = "0";
-      document.body.appendChild(field);
-      field.select();
-      document.execCommand("copy");
-      field.remove();
-    }
+    await copyText(sent);
     track("share", "net");
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1_800);
@@ -49,7 +40,7 @@ export function InviteSheet(props: { open: boolean; onClose: () => void; code: s
             <span>{t(props.table ? "table" : "room")}</span>
             <b class="code">{code}</b>
           </p>
-          <p class="sheet-text">{t("inviteHint")}</p>
+          <p class="sheet-text">{t(weChat ? "inviteWeChat" : "inviteHint")}</p>
           <div class="invite-actions">
             {canSend && (
               <button type="button" class="btn btn-primary" onClick={share}>

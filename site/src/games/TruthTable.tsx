@@ -6,10 +6,12 @@ import { art } from "../lib/art";
 import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
+import type { Season } from "../shared/season";
 import { LaidBottle, LaidTable } from "./TruthBottle";
 import { bringDumplings, capOf, Dumpling, type Face, type Wear } from "./TruthDumpling";
+import { useFeast } from "./TruthFest";
 import { Sparks } from "./TruthReveal";
-import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
+import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, plainTop, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
 
 const RAD = Math.PI / 180;
@@ -56,6 +58,7 @@ export function GlassTable({
   behind?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const feast = useFeast();
   const [by, setBy] = useState<"wait" | "gl" | "svg">("wait");
   /** each time the browser takes the drawing away (a phone back from its pocket), a fresh one */
   const [tries, setTries] = useState(0);
@@ -229,8 +232,8 @@ export function GlassTable({
     const look = () => {
       const { heat: h, dry: d } = now.current;
       const room = GLASS_ROOMS[h];
-      gl.room(token(room.gel), token(room.gel2), token(room.hot));
-      gl.paper(drawLabel({ heat: h, dry: d, color: token }));
+      gl.room(token(room.gel), token(room.gel2), token(room.hot), feast);
+      gl.paper(drawLabel({ heat: h, dry: d, color: token, feast }));
       wake();
     };
     glass.current = {
@@ -247,7 +250,14 @@ export function GlassTable({
     measure();
     look();
     settled();
+    // (the bottle doesn't wait for a slow line: it lies on plain lacquer until the table's pictures have come)
+    const slow = window.setTimeout(() => {
+      if (gone) return;
+      gl.table(plainTop());
+      wake();
+    }, 1500);
     void tableTop().then((picture) => {
+      window.clearTimeout(slow);
       if (gone) return;
       gl.table(picture);
       wake();
@@ -279,6 +289,7 @@ export function GlassTable({
       gone = true;
       cancelAnimationFrame(raf);
       window.clearTimeout(still);
+      window.clearTimeout(slow);
       sizes.disconnect();
       for (const off of turns) off?.();
       canvas.removeEventListener("webglcontextlost", lost);
@@ -288,7 +299,7 @@ export function GlassTable({
       gl.dispose();
       canvas.remove();
     };
-  }, [rotation, sway, points, tries]);
+  }, [rotation, sway, points, tries, feast]);
 
   // the picture of the table stays under the glass one until that has come up
   const [laid, setLaid] = useState(true);
@@ -309,14 +320,14 @@ export function GlassTable({
 
   return (
     <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
-      {laid && <LaidTable />}
-      {by === "svg" && <DrawnBottle rotation={rotation} sway={sway} points={points} turn={turn} host={host} />}
+      {laid && <LaidTable feast={feast} />}
+      {by === "svg" && <DrawnBottle rotation={rotation} sway={sway} points={points} turn={turn} host={host} feast={feast} />}
     </div>
   );
 }
 
 /** Where there's no WebGL: the bottle's picture on the same table, only turned. */
-function DrawnBottle({ rotation, sway, points, turn, host }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null } }) {
+function DrawnBottle({ rotation, sway, points, turn, host, feast }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null }; feast?: Season }) {
   const bottle = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
@@ -335,7 +346,7 @@ function DrawnBottle({ rotation, sway, points, turn, host }: { rotation: MotionV
       window.clearTimeout(idle);
     };
   }, [rotation, sway, points, turn, host]);
-  return <LaidBottle ref={bottle} />;
+  return <LaidBottle ref={bottle} feast={feast} />;
 }
 
 export type TableSeat = {

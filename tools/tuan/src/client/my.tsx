@@ -17,6 +17,7 @@
 //   /tuan/my/s/<shop>/custom     定制的设置: what it makes to order, and what it asks about it
 //   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
 //   /tuan/my/s/<shop>/top        推上热门: its goods at the top of home (热门 15), for some days, and what came of it
+//   /tuan/my/s/<shop>/run        送货路线: a round of deliveries, planned and then driven, a door at a time
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -97,6 +98,7 @@ const VIEWS: Record<MerchantRoute, ReturnType<typeof view>> = {
   custom: view("CustomDesk", () => import("./ui/CustomDesk"), ({ CustomOne }, { id, query, last }) => <CustomOne key={last} slug={id} code={last} query={query} />),
   makes: view("CustomSetup", () => import("./ui/CustomSetup"), ({ CustomSetup }, { id }) => <CustomSetup slug={id} />),
   words: view("Words", () => import("./ui/Words"), ({ Words }, { id }) => <Words slug={id} />),
+  run: view("Run", () => import("./ui/Run"), ({ Run }, { id }) => <Run slug={id} />),
   top: view("MyTop", () => import("./ui/MyTop"), ({ MyTop }, { id }) => <MyTop slug={id} />),
 };
 /** (two pages in one script are both here once one is) */
@@ -243,7 +245,7 @@ function MyApp() {
   const at = (wide && route && rail?.PART_OF[route]) || null;
   // (店里的大屏 is for the wall: nothing of the back office is over it)
   return <>
-    {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(route ?? "")} />}
+    {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom", "run"].includes(route ?? "")} />}
     <Frame rail={at && rail && <rail.Rail key="rail" at={at} id={parts[2]} />}>
       <MyPage key={path} path={path} />
     </Frame>
@@ -271,7 +273,7 @@ addEventListener("storage", event => {
   if (event.key === "changle.session" || event.key === null) root.hidden = true;
 });
 
-startApp();
+startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
 document.addEventListener("click", event => {

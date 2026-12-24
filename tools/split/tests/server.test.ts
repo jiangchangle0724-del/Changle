@@ -541,13 +541,15 @@ test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of 
   }
 
   const kept = await phoneAsks<MineBody>("PUT", `${at}/${id}`, null, key, { me: "s" }, { [OWNER_HEADER]: owner });
-  assert.deepEqual([kept.status, { ...kept.data.mine, at: 0 }, kept.set.length], [200, { id, key, owner, me: "s", at: 0 }, 1], "kept, with the owner's key and who they are; and the phone gets its cookie");
+  assert.deepEqual([kept.status, { ...kept.data.mine, at: 0 }, kept.set.length], [200, { id, key, owner, me: "s", at: 0 }, 2], "kept, with the owner's key and who they are; and the phone gets its cookie, and one more for the page to read");
   const cookie = kept.set[0].split(";")[0];
   assert.match(cookie, /^split_phone=[A-Za-z0-9_-]{43}$/, "a random name");
   assert.deepEqual(kept.set[0].split("; ").slice(1), ["Max-Age=34560000", "Path=/split/api", "HttpOnly", "SameSite=Lax"], "for four hundred days, for this server's addresses, and out of reach of any script (and `Secure`, over https)");
 
+  assert.deepEqual(kept.set[1].split("; "), ["split_waiting=1", "Max-Age=34560000", "Path=/split", "SameSite=Lax"], "the other says one word, that ledgers are waiting for this phone, for as long; and nothing about whose");
+
   const back = await phoneAsks<MyLedgers>("GET", at, cookie);
-  assert.deepEqual([back.status, back.data.ledgers.map((m) => ({ ...m, at: 0 })), back.set[0]], [200, [{ id, key, owner, me: "s", at: 0 }], kept.set[0]], "the phone, back with nothing but its cookie, has its ledger, and the cookie starts its days again");
+  assert.deepEqual([back.status, back.data.ledgers.map((m) => ({ ...m, at: 0 })), back.set], [200, [{ id, key, owner, me: "s", at: 0 }], kept.set], "the phone, back with nothing but its cookie, has its ledger, and both cookies start their days again");
   assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, `split_phone=${newKey().slice(0, 43)}`)).data, { ledgers: [] }, "another phone's cookie doesn't");
   assert.deepEqual(await phoneAsks("GET", at, "split_phone=nonsense"), { status: 200, data: { ledgers: [] }, set: [] }, "nor something that isn't one of ours");
   assert.deepEqual(await phoneAsks("GET", "/me/ledgers", cookie), { status: 401, data: { error: "signin" }, set: [] }, "and it is no account: \"my ledgers\" still needs a sign-in");
@@ -555,7 +557,9 @@ test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of 
   assert.deepEqual([{ ...again.data.mine, at: 0 }, again.set[0]], [{ id, key, owner, me: "w", at: 0 }, kept.set[0]], "kept again: the same phone, brought up to date, and what wasn't said stays");
 
   // taken off the phone; the ledger stays
-  assert.deepEqual((await phoneAsks("DELETE", `${at}/${id}`, cookie)).data, { ok: true });
+  const off = await phoneAsks("DELETE", `${at}/${id}`, `${cookie}; split_waiting=1`);
+  assert.deepEqual([off.data, off.set], [{ ok: true }, [kept.set[0], "split_waiting=1; Max-Age=0; Path=/split; SameSite=Lax"]], "the last one let go of: nothing is waiting any more, and the page is told so");
+  assert.deepEqual((await phoneAsks("GET", at, cookie)).set, [kept.set[0]], "(once: a phone that has no such word isn't told to drop it)");
   assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "taken off the phone, it is off the spare");
   assert.equal((await call("GET", `/ledgers/${id}`, key)).status, 200, "(the ledger itself is still there)");
 
@@ -564,6 +568,8 @@ test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of 
   const steve = someone();
   assert.equal((await phoneAsks("PUT", `/me/ledgers/${id}`, cookie, key, { me: "s" }, { [OWNER_HEADER]: owner, ...steve })).status, 200);
   assert.deepEqual((await call<MyLedgers>("GET", "/me/ledgers", null, undefined, steve)).data.ledgers.map((m) => [m.id, m.owner === owner, m.me]), [[id, true, "s"]], "signed in, the ledger is the account's, owner's key and all");
+  assert.deepEqual((await phoneAsks("GET", "/me/ledgers", null, null, undefined, steve)).set, [kept.set[1]], "and ledgers are waiting for this phone still: its account's");
+  assert.deepEqual((await phoneAsks("GET", "/me/ledgers", null, null, undefined, someone())).set, [], "an account with none, on a phone that never had any: no word of it");
   assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "and no longer the phone's own");
 
   // its owner deletes one: off the phone's spare too
@@ -782,6 +788,23 @@ test("an expense's tip and tax: kept, and what an edit does with them", async ()
   assert.equal((await push({ do: "edit", entry: "e4", to: { ...said, merchant: 5 } })).status, 400, "a number for a name: not even read as a change");
 });
 
+test("what is unpaid in one ledger carried to another: both ends are kept, and one that says what it can't is not", async () => {
+  const old = await make();
+  const into = await make();
+  const push = (at: { id: string; key: string }, change: unknown) => call<Pushed>("POST", `/ledgers/${at.id}/changes`, at.key, { changes: [{ id: `c${++n}-${randomUUID()}`, at: Date.now(), change }] });
+  const entries = async (at: { id: string; key: string }) => (await call<Snapshot>("GET", `/ledgers/${at.id}`, at.key)).data.ledger.entries as Record<string, unknown>[];
+  assert.deepEqual((await push(old, { do: "expense", expense: { kind: "expense", id: "e1", at: Date.now(), payer: "s", amount: 6000, note: "晚饭", split: { how: "equal", among: ["s", "w"] }, rot: 0 } })).data.took, ["new"]);
+  const carried = { kind: "expense", id: "carry-1", at: Date.now(), payer: "s", amount: 3000, note: "《周末》没转的", split: { how: "equal", among: ["w"] }, rot: 0, category: "other", carried: { from: old.id, name: "周末" } };
+  assert.deepEqual((await push(into, { do: "expense", expense: carried })).data.took, ["new"]);
+  assert.deepEqual((await push(into, { do: "expense", expense: carried })).data.took, ["nothing"], "the same from a second phone: once");
+  assert.deepEqual((await entries(into))[0].carried, { from: old.id, name: "周末" }, "the new ledger says where it came from");
+  const tick = { id: "paid-1", at: Date.now(), from: "w", to: "s", amount: 3000, moved: { to: into.id, name: "圣诞", as: "carry-1" } };
+  assert.deepEqual((await push(old, { do: "transfer", transfer: tick })).data.took, ["new"]);
+  assert.deepEqual((await entries(old)).find((e) => e.id === "paid-1")?.moved, tick.moved, "and the old one where it went");
+  assert.equal((await push(old, { do: "transfer", transfer: { ...tick, id: "paid-2", moved: { to: 5, name: "圣诞", as: "carry-1" } } })).status, 400, "a number for a ledger: not even read as a change");
+  assert.equal((await push(into, { do: "expense", expense: { ...carried, id: "carry-2", carried: { from: old.id } } })).status, 400, "nor one that doesn't say the other's name");
+});
+
 test("the owner deletes a ledger: gone for everyone, and off the owner's list", async () => {
   const id = newId();
   const key = newKey();
@@ -848,6 +871,38 @@ test("催一下 by mail: from the server's own words and numbers, to someone who
   // once a day for each person in a ledger
   assert.deepEqual(await reminding(id, key, { member: "w", to: "wang@example.com", lang: "zh" }, steve.headers), { status: 429, data: { error: "again" } }, "小王 again today: no");
   assert.deepEqual(await mailsSent(), [], "(nothing went)");
+});
+
+test("过几天没转加利息: kept for everyone, and a reminder by mail says the same sum the phones do", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve } = await owing();
+  const push = (change: unknown) => call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [{ id: `c${++n}-${randomUUID()}`, at: Date.now(), change }] });
+  const ledger = async () => (await call<Snapshot>("GET", `/ledgers/${id}`, key)).data.ledger;
+  const since = Date.now();
+  assert.equal((await push({ do: "late", late: { days: 3, rate: 10, since } })).status, 400, "more than 0.09% a day: not even read as a change");
+  assert.deepEqual((await push({ do: "late", late: { days: 3, rate: 5, since } })).data.took, ["new"]);
+  assert.deepEqual((await ledger()).late, { days: 3, rate: 5, since });
+  assert.deepEqual((await push({ do: "late", late: { days: 3, rate: 5, since: since + 5 } })).data.took, ["nothing"], "the same from a second phone: once");
+  // today's dinner: nothing on it yet, and the mail says by when
+  assert.equal((await reminding(id, key, { member: "w", to: "wang@example.com", lang: "zh" }, steve.headers)).status, 200);
+  assert.match(String((await mailsSent())[0].text), /^Hi 小王，周末的账还有 \$10\.00 没转给我，方便的时候转一下就好，谢谢！\n最晚 (\d+年)?\d+月\d+日 转，不加利息。\n/);
+  // a payment keeps what was paid on top of it, never more than the sum itself
+  assert.equal((await push({ do: "transfer", transfer: { id: "p1", at: since, from: "w", to: "s", amount: 1000, late: 1001 } })).status, 400);
+  assert.deepEqual((await push({ do: "transfer", transfer: { id: "p1", at: since, from: "w", to: "s", amount: 1000, late: 3 } })).data.took, ["new"]);
+  assert.equal(((await ledger()).entries.find((e) => e.id === "p1") as { late?: number }).late, 3);
+  // and one from ten days ago: a week late
+  const old = await make();
+  const tenDaysAgo = Date.now() - 10 * 86_400_000;
+  await call("POST", `/ledgers/${old.id}/changes`, old.key, {
+    changes: [
+      { id: `d-${randomUUID()}`, at: tenDaysAgo, change: { do: "expense", expense: { kind: "expense", id: "e1", at: tenDaysAgo, payer: "s", amount: 30_000, note: "火锅", split: { how: "equal", among: ["s", "w", "m"] }, rot: 0 } } },
+      { id: `l-${randomUUID()}`, at: tenDaysAgo, change: { do: "late", late: { days: 3, rate: 5, since: tenDaysAgo } } },
+    ],
+  });
+  assert.equal((await call("PUT", `/me/ledgers/${old.id}`, old.key, { me: "s" }, steve.headers)).status, 200);
+  assert.equal((await reminding(old.id, old.key, { member: "m", to: "mei@example.com", lang: "zh" }, steve.headers)).status, 200);
+  assert.ok(String((await mailsSent())[0].text).startsWith("Hi 阿美，周末的账还有 $100.35 没转给我，方便的时候转一下就好，谢谢！\n里面有利息 $0.35（晚了 7 天），每过一天会再多一点。\n"), "$100.00 a week late: 35 cents on it");
 });
 
 test("催一下 by mail: who may, and about whom", async () => {

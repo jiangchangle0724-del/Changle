@@ -210,7 +210,7 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Accent Rule.** Cobalt is the only accent. Buttons are ink or quiet grey, not cobalt; the filled place in the tab bar (import) is ink.
 
-**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it).
+**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it). The build works the fixed ones out, so an older phone has them too (`scripts/mix.mjs`).
 
 ## Typography
 
@@ -236,9 +236,9 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Date Rule.** A day is said in words, never as it is stored (`dayText`: "12 月 1 日", "December 1", the year only when it is far). In Chinese every date has a space on each side of its numbers, whoever wrote it (`spaced` in `common.tsx` for the browser's own).
 
-**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`, and an amount that ends the sentence stays with the word before it (a no-break space in `i18n.ts`). Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
+**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`. Safari then ends a line at a space only, so the words go through `parted` or `amounts` (`ui/sentence.tsx`), which say after every mark that a line may end there. An amount that ends the sentence stays with the word before it (a no-break space in `i18n.ts`). Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
 
-**The One Name Rule.** A shop is written the same way wherever it stands: as its statement writes it, marks and all ("Mira's Pizza", never "Mira S Pizza"), the Chinese first and the English quieter after it on a Chinese page (`MerchantName`; `merchantText` where only a string will do). The word for it in Chinese is 商家.
+**The One Name Rule.** A shop is written the same way wherever it stands: as its statement writes it, marks and all ("Mira's Pizza", never "Mira S Pizza"), the Chinese first and the English quieter after it on a Chinese page (`MerchantName`; `merchantText` where only a string will do). The word for it in Chinese is 商家. A line goes by whom the money went to, never by how it was paid ("Pearbell Grocer", not "Point of sale purchase"); the statement's own words stand quiet under it, on one line where many are listed, and only when they say more than the name.
 
 **The Own Letters Rule.** Every size is in rem, so it follows the letters a person has set; an iPhone's Text Size is asked for and followed (`letters.ts`, up to 1.65 times). Whatever holds words grows with them (the bar, chips, rings). The tabs' names and the largest figures stop where a phone's width does (`--text-tab`, `--text-figure`), and in a narrow list the amount goes under the name (`@container (max-width: 14rem)`). Look at a new screen at 130% and 165%.
 
@@ -425,6 +425,7 @@ One column of cards, each answering one question in the order a person asks it. 
 ### Motion
 - Durations are tokens: enter 200ms, exit 150ms, emphasis 400ms, and a card's move `--dur-card` (0.85 of emphasis, 340ms), all on `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`). A screen arrives with a 200ms fade and a 12px rise (`--motion-shift`).
 - The wallet moves through the View Transitions API (`move.ts`): the front card moves as `wallet-front`, the first eight account cards as `wc-0` to `wc-7`, the navigation as `nav`; the page itself cross-fades over 200ms. Where the browser cannot, or the person asks for less motion, the change is made at once.
+- **What belongs to the app stands still while screens change** (`motion.ts`): the tabs (`nav`) and the pill at the top right that says all is in step (`synced`) go from one state to the next at once, never faded; Safari shows a faded bar as an empty strip. A page that comes in covers all of the one it comes over, however short it is. A sheet comes up over the screen as it is: its button says it is on its way (`aria-busy`, dimmed), and nothing is drawn in its place meanwhile.
 - **The one authored moment:** the first time the home is drawn after the page opens, the wallet comes together (`.dash-arrive`, taken away after 1.6s): the front card rises, the account cards come down behind it one after another, the figure's characters rise in turn, the month's line draws itself and its fill, last month and today's dot follow, the light comes up and the bars of where the money went grow. After that the home is simply there.
 - **Figures** (`figure.tsx`): a character that comes in place of another rises into it (drops, when the figure went down), with a little blur, over 400ms; the rest stay still. Read aloud, the figure is its plain text once.
 - The stylesheet ends with a `prefers-reduced-motion: reduce` block that stops every rule that animates or transitions (the arrival, the figures, the nav pill, the home's stepping back, the view transitions, the button press).

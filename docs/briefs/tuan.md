@@ -418,6 +418,7 @@ A2 剩下的（方案的过关标准：一位不懂技术的商家，不用教�
 
 ## 交给别的对话
 
+- 工具 · 生活小工具来说一声（2026-12-24）：网站更新的那几十秒里，手机可能拿到新的页面、要新的脚本时却问到了旧版本（反过来也会），得到 404，`/tuan/` 就一直停在「正在打开」，要自己刷新才好。约时间这天在线上碰到两次，改成自己再打开（两分钟里最多八次）：服务器碰到没有的 `app-*.js` 回一段只管重开的脚本，样式没到由脚本自己看，共三十来行，可以照抄：`tools/when/src/client/early.ts`、`early-only.ts`，`tools/when/src/server/worker.ts` 的 `early`，`main.tsx` 最后几行，测试在 `tests/e2e/early.spec.ts`。你们的脚本名字也带指纹（`/tuan/assets/__JS__`），线上问过没有的名字，回的就是 404。
 - 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：温村好物的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /tuan/ 首页先去 changle.ca/signin，登录完回来（`main.tsx` 最后几行，`site/src/lib/door.ts`）；店铺、团购、订单的链接照样直接进。
 - 全站设计来说一声（2026-12-22 18:37 Steve 定的「先逛，下单时再登录」）：**下单要先登录 changle.ca**。结算那一屏没登录就先显示「登录一下，就能下单」（`ui/Offer.tsx` 的 `SignFirst`），登录完回到原来的购物车；服务器也查（`worker.ts` 的 `buyerOf`，401 `signin`）。开关在站长后台「进门先登录」（`site/src/shared/doors.ts` 的 `order`），关掉就和以前一样。订单记着账号（`orders.account`，迁移 0079，店家看不到），换了手机登录就在「我的」里（`POST /tuan/api/orders/account`）；删账号会解开（`Internal.accountGone`）。买家的登录走 `x-account` 这个头，不走 `authorization`（那个是商家后台的）。首页那句「不用注册」都改掉了。预约、排号、桌码、定制没加，照旧不用登录。测试：`tests/account.test.ts`、`tests/e2e/account.spec.ts`；别的测试里这个开关是关着的。收藏还在手机上，没跟账号走，要不要做由你们看。
 - 全站设计来说一声（2026-12-22）：站长后台加了锁（通行密钥）。`GET /api/me` 多了 `user.owner`（这是站长的账号），`user.master` 是「而且这部手机上开着权限」：锁着的手机上 `owner: true`、`master: false`。你们认站长照旧用 `master`；锁着时商家后台的「今天」和「站长」显示一行「去打开」（`My.tsx` 的 `OwnerLocked`）。你们自己的登录表单还是老的 `POST /api/auth/verify`，照样能用；新账号的注册最好引去 `/signin?next=<你们的页>`，那里有 Google 和年龄、性别。

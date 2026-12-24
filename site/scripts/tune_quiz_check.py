@@ -25,6 +25,9 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
              then the same from an online table.
 `daily`      today's record: the same five songs for everyone, once a day.
 `own`        the host's own music: the table buzzes, the host judges.
+`ours`       一人一首: on one phone, passed round, everyone sneaks a song in (by its first letters, or from
+             Apple's search, answered here), then who knows it, then whose it was; a reload in the middle.
+             And a table of three with a TV: no phone is told more than it should be.
 `offline`    the connection dies mid-game and comes back.
 
 Apple's previews are AAC, which the open-source Chromium can't decode, so each one is fetched
@@ -33,7 +36,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race`, `iphone` and `daily` work against a production build too (`vite preview`, or changle.ca).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -766,7 +769,7 @@ def online(browser):
     for mode in ("songs", "melody"):
         if mode == "melody":
             pick_record(host, "八音盒")
-            ok(until(lambda: view(guests[0])["mode"] == "melody", 5000) is not None and "八音盒" in guests[0].locator(".sl.is-now").inner_text(), "[online] the host turns to the music box: a guest's crate turns to it too")
+            ok(until(lambda: view(guests[0])["mode"] == "melody" and "八音盒" in guests[0].locator(".sl.is-now").inner_text(), 5000) is not None, "[online] the host turns to the music box: a guest's crate turns to it too")
         set_how(host, f"^{total}$")
         ok(until(lambda: view(guests[0])["total"] == total), f"[online {mode}] {total} songs, on every phone")
         put_on(host)
@@ -1392,6 +1395,227 @@ def own(browser):
         g.context.close()
 
 
+# a song that isn't one of ours, as Apple's search would have it (the sound is one of ours)
+MADE_UP = "没有这首歌"
+
+
+def apple_has_it(ctx):
+    asked = []
+    row = next(r for r in ROWS if r[4] == 0 and r[9])
+    hit = {"trackId": 987654321, "trackName": MADE_UP, "artistName": "谁也不认识", "collectionName": "没有这张", "previewUrl": PRE + row[6] + SUF, "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/aa/bb/cc/none.jpg/100x100bb.jpg", "releaseDate": "2024-01-01T12:00:00Z"}
+
+    def answer(route):
+        asked.append(route.request.url)
+        route.fulfill(status=200, body=json.dumps({"results": [hit]}), headers={"content-type": "application/json", "access-control-allow-origin": "*"})
+
+    ctx.route("https://itunes.apple.com/search?**", answer)
+    ctx.route("https://is1-ssl.mzstatic.com/image/thumb/Music/v4/aa/**", lambda r: r.fulfill(status=404, body=""))
+    return asked
+
+
+def find_and_put(pg, words, foot, first=None):
+    """Type it, take the first one there, put it in. What it was."""
+    until(lambda: pg.locator(".pk-field input").count() == 1, 6000)
+    pg.locator(".pk-field input").fill(words)
+    until(lambda: pg.locator(".pk-found .pk-row").count() > 0 and (not first or first in pg.locator(".pk-found .pk-row").first.inner_text()), 9000)
+    pg.locator(".pk-found .pk-row:not([disabled])").first.click()
+    until(lambda: pg.locator(".pk.is-chosen").count() == 1, 3000)
+    title = pg.locator(".pk-one > strong").inner_text()
+    pg.wait_for_timeout(300)
+    pg.locator(foot + " .btn-primary").click()
+    return title
+
+
+def ours_one(browser):
+    pg = open_shelf(browser, "ours", players=CREW[:2])
+    ok(pg.locator(".sl", has_text="一人一首").count() == 0, "[ours] two people: nobody to guess about, so it isn't in the crate")
+    pg.context.close()
+    # (English asks at length: all of it on the narrowest phone, and the word that changes it)
+    en = phone(browser, "ours", players=CREW, lang="en")
+    en.set_viewport_size({"width": 320, "height": 568})
+    en.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: en.locator(".crate-pick").count() > 0, 15000)
+    en.locator(".crate-pick").first.dispatch_event("click")
+    until(lambda: en.locator(".shf-theme").count() == 1, 4000)
+    wide = en.evaluate("""async () => {
+      const out = [], q = () => document.querySelector(".shf-theme");
+      for (let i = 0; i < 24; i++) {
+        const r = q().getBoundingClientRect();
+        if (r.left < 8 || r.right > innerWidth - 8 || r.height > 56) out.push(q().innerText);
+        q().click();
+        await new Promise((f) => setTimeout(f, 40));
+      }
+      return out;
+    }""")
+    ok(not wide, f"[ours] every question fits a narrow phone in English {wide[:3]}")
+    en.context.close()
+    # (whose song it was is no question about 1号 and 2号)
+    pg = open_shelf(browser, "ours", players=[{"id": f"s{i}", "name": f"{i + 1}号"} for i in range(3)])
+    pg.locator(".crate-pick").first.dispatch_event("click")
+    until(lambda: pg.locator(".shf-theme").count() == 1, 4000)
+    main_button(pg).click()
+    until(lambda: pg.locator("button.ga-name").count() == 1, 4000)
+    pg.locator("button.ga-name").click()
+    pg.keyboard.type("小雨")
+    pg.keyboard.press("Enter")
+    ok(until(lambda: "小雨" in main_button(pg).inner_text(), 2000) is not None, "[ours] a number writes its name as the phone reaches it")
+    pg.context.close()
+    pg = open_shelf(browser, "ours", players=CREW)
+    asked = apple_has_it(pg.context)
+    pg.locator(".crate-pick").first.click()
+    until(lambda: pg.locator(".shf-theme").count() == 1, 4000)
+    ok("一人一首" in pg.locator(".sl.is-now").inner_text(), "[ours] four: it stands on the left of the first record")
+    question = pg.locator(".shf-theme > span").inner_text()
+    pg.locator(".shf-theme").click()
+    ok(until(lambda: pg.locator(".shf-theme > span").inner_text() != question, 2000) is not None, f"[ours] another question than {question}")
+    main_button(pg).click()
+    ok(until(lambda: "手机交给" in pg.locator(".ga").inner_text(), 4000) is not None, "[ours] the phone goes round")
+    songs = []
+    for i, words in enumerate(["qt", "泡沫", MADE_UP]):
+        main_button(pg).click()
+        songs.append(find_and_put(pg, words, ".tb-acts", first=[None, "泡沫", MADE_UP][i]))
+        ok(until(lambda: pg.locator(".ga").count() == 1, 4000) is not None and songs[-1] not in pg.locator(".game-body").inner_text(), f"[ours] {songs[-1]} is in, and the next one isn't told")
+        if i == 1:
+            pg.reload(wait_until="networkidle")
+            until(lambda: pg.locator(".resume, .tb-acts, .game-actions").count() > 0, 8000)
+            go_on_with = pg.get_by_role("button", name=re.compile("继续|接着"))
+            if go_on_with.count():
+                go_on_with.first.click()
+            ok(until(lambda: CREW[2]["name"] in pg.locator(".ga").inner_text(), 6000) is not None, "[ours] a reload: it's still the third one's turn")
+    ok(songs[0] == "晴天" and songs[2] == MADE_UP and len(asked) == 1, f"[ours] qt is 晴天, and Apple was asked once, for the one that isn't ours ({songs}, {len(asked)})")
+    main_button(pg).click()
+    until(lambda: pg.locator(".pk-field").count() == 1, 4000)
+    pg.locator(".tb-acts .btn-ghost").click()
+    ok(until(lambda: "收齐了" in pg.locator(".ga-ask").inner_text(), 4000) is not None and pg.locator(".tb-acts .btn").count() == 2, "[ours] the fourth sits it out: three songs, or round again")
+    shot(pg, "ours-ready")
+    main_button(pg).click()
+    seen = []
+    for n in range(3):
+        step(pg, "play", 25000)
+        pg.wait_for_timeout(500)
+        t = kept(pg)["tracks"][kept(pg)["table"]["round"]]
+        seen.append(t["t"])
+        by = [CREW.index(next(c for c in CREW if c["id"] == p)) for p in t["from"]]
+        others = [i for i in range(4) if i not in by]
+        score = lambda i: int(pg.locator(".bz-score").nth(i).inner_text().split("\n")[0].rstrip("分"))
+        if n == 0:
+            pg.locator(".bz-pad").nth(by[0]).dispatch_event("pointerdown")
+            ok(until(lambda: "就是你放的" in pg.locator(".tb-line").inner_text(), 2000) is not None and pg.locator(".fo-one").count() == 0, "[ours] a slap on one's own song: caught, and nobody sees the titles")
+            until(lambda: pg.locator(".stamp-layer").count() == 1, 4000)
+            clear_stamps([pg])
+            step(pg, "play", 6000)
+            pg.wait_for_timeout(400)
+        if n == 1:
+            pg.locator(".tb-hold").dispatch_event("pointerdown")
+            step(pg, "reveal", 4000)
+            ok(until(lambda: CREW[by[0]]["name"] in pg.locator(".tb-line").inner_text(), 4000) is not None, "[ours] nobody knows it: whose it was is told at once")
+            ok(until(lambda: pg.locator(".stamp-layer").count() == 1 and CREW[by[0]]["name"] in pg.locator(".stamp-layer").inner_text(), 5000) is not None, "[ours] and it's on whoever brought it")
+            clear_stamps([pg])
+        else:
+            pg.locator(".bz-pad").nth(others[0]).dispatch_event("pointerdown")
+            step(pg, "answer", 3000)
+            pg.wait_for_timeout(600)
+            pg.locator(".fo-one").nth(right_at(pg)).click()
+            step(pg, "reveal", 4000)
+            if n == 0:
+                ok(until(lambda: "早就露馅了" in pg.locator(".tb-line").inner_text(), 4000) is not None, "[ours] they gave it away already: nothing left to guess")
+            else:
+                ok(until(lambda: "谁放的" in pg.locator(".tb-line").inner_text(), 4000) is not None and pg.locator(".bl-peek.is-who").count() == 1, "[ours] right: whose is it? Someone looks out from behind the cover")
+                ok(pg.locator(".bz-pad").nth(others[0]).is_disabled(), "[ours] and it isn't theirs")
+                was = score(others[0])
+                pg.locator(".bz-pad").nth(by[0]).dispatch_event("pointerdown")
+                ok(until(lambda: score(others[0]) == was + 1, 3000) is not None and pg.locator(".bl-peek.is-out").count() == 1, "[ours] seen: a point for that, and out they come")
+                shot(pg, "ours-told")
+        until(lambda: pg.locator(".tb-next:not([disabled])").count() == 1, 6000)
+        pg.locator(".tb-next").click()
+    ok(sorted(seen) == sorted(songs), f"[ours] everyone's song played, once ({seen})")
+    until(lambda: pg.locator(".fin").count() == 1, 8000)
+    pg.wait_for_timeout(3600)
+    clear_stamps([pg])
+    rows = pg.locator(".fin-songs li").all_inner_texts()
+    ok(len(rows) == 3 and all(any(c["name"] in r for c in CREW[:3]) for r in rows), f"[ours] the last screen says whose each was ({rows})")
+    shot(pg, "ours-end")
+    errs = [e for e in errors_of([pg]) if "404" not in e[1]]
+    ok(not errs, f"[ours] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+def ours_net(browser):
+    host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    for g in everyone:
+        apple_has_it(g.context)
+    code = room(host)["code"]
+    tv = phone(browser, "TV")
+    tv.set_viewport_size({"width": 1280, "height": 720})
+    tv.goto(BASE + f"tv/{code}", wait_until="networkidle")
+    start_tune(host, everyone)
+    host.locator(".crate-pick").first.click()
+    ok(until(lambda: view(guests[0])["ours"] is not None and "一人一首" in guests[0].locator(".sl.is-now").inner_text(), 5000) is not None, "[ours net] the table sees it come up")
+    ok(view(host)["ours"]["each"] == 2, "[ours net] two each, there being three")
+    set_how(host, "^1$")
+    ok(until(lambda: view(guests[1])["ours"]["each"] == 1, 3000) is not None, "[ours net] one each, the host says")
+    host.locator(".nt-acts .btn-primary").click()
+    ok(until(lambda: all(g.locator(".pk-field").count() == 1 for g in everyone), 8000) is not None and "单曲循环" in tv.locator(".tvt-gather").inner_text(), "[ours net] everyone finds a song on their own phone, and the TV has the question")
+    ids, titles = {}, {}
+    for g, words in zip(everyone, ["qt", "泡沫", MADE_UP]):
+        titles[g._name] = find_and_put(g, words, ".nt-acts", first=[None, "泡沫", MADE_UP][len(titles)])
+        until(lambda: len(view(g)["ours"]["mine"]) == 1, 4000)
+        ids[g._name] = view(g)["ours"]["mine"][0]["id"]
+        ok(all(str(ids[g._name]) not in json.dumps(view(x)) for x in everyone if x is not g) and g.locator(".ga").count() == 1, f"[ours net] {titles[g._name]}: only {g._name}'s phone knows")
+        ok(titles[g._name] not in g.locator(".net-body").inner_text(), "[ours net] and it doesn't lie there for anyone to read")
+    # a change of mind
+    guests[0].locator(".ga-mine .hw-pill").first.click()
+    titles["Mia"] = find_and_put(guests[0], "孤勇者", ".nt-acts", first="孤勇者")
+    ok(until(lambda: view(guests[0])["ours"]["mine"][0]["id"] != ids["Mia"] and sum(view(host)["ours"]["count"].values()) == 3, 4000) is not None, "[ours net] another in its place")
+    ok(until(lambda: tv.locator(".tvx-say.is-in").count() == 3, 5000) is not None, "[ours net] the TV ticks them off")
+    shot(host, "ours-net-in")
+    host.locator(".nt-acts .btn-primary").click()
+    # (the host's name is one the site made up)
+    called = {g._name: next(x["name"] for x in room(host)["seats"] if x["id"] == me(g)) for g in everyone}
+    for n in range(3):
+        titles_up(everyone)
+        v = view(host)
+        own = next(g for g in everyone if view(g)["ours"]["isMine"])
+        rest = [g for g in everyone if g is not own]
+        right = next(i for i in ids_of(v) if [c["t"] for c in v["choices"]][ids_of(v).index(i)] == titles[own._name])
+        ok("你放的" in own.locator(".tb-line").inner_text() and all("你放的" not in g.locator(".tb-line").inner_text() for g in rest) and '"by"' not in json.dumps(view(rest[0])["ours"]), f"[ours net] song {n + 1}: only {own._name} is told whose it is")
+        was_at = dict(v["scores"])
+        if n < 2:
+            own.locator(".fo-one").nth(ids_of(v).index(right)).click()
+            until(lambda: view(own)["mine"] is not None, 3000)
+        for g in rest:
+            g.locator(".fo-one").nth(ids_of(v).index(right if n != 1 else next(i for i in ids_of(v) if i != right))).click()
+        until(lambda: all(view(g)["phase"] == "reveal" for g in everyone), 5000)
+        ok(me(own) not in view(host)["right"] and view(host)["scores"].get(me(own), 0) == was_at.get(me(own), 0), f"[ours net] song {n + 1}: whoever brought it can't win it")
+        ok(until(lambda: all(g.locator(".bz.is-plain.is-live .bz-pad").count() == 2 for g in rest) and own.locator(".nt-mum").count() == 1, 6000) is not None, f"[ours net] song {n + 1}: whose was it? On every phone but theirs")
+        shown = [g.locator(".nt-one b").all_inner_texts() for g in rest]
+        ok(shown[0] == shown[1] and tv.locator(".tvx-say").count() == 0, f"[ours net] and nobody's points give it away ({shown[0]})")
+        before = dict(view(host)["scores"])
+        names = lambda g: [x["name"] for x in room(g)["seats"] if x["id"] != me(g)]
+        owner = called[own._name]
+        for k, g in enumerate(rest):
+            aim = owner if (n == 0 and k == 0) else next(x for x in names(g) if x != owner)
+            g.locator(".bz.is-plain .bz-pad").nth(names(g).index(aim)).dispatch_event("pointerdown")
+        ok(until(lambda: all(owner in g.locator(".tb-line").inner_text() for g in rest), 4000) is not None and until(lambda: owner in tv.locator(".tvt-side").inner_text(), 4000) is not None, f"[ours net] song {n + 1}: told, on the phones and the TV")
+        gain = me(rest[0]) if n == 0 else me(own)
+        ok(view(host)["scores"].get(gain, 0) == before.get(gain, 0) + 1, f"[ours net] song {n + 1}: a point for {'seeing it' if n == 0 else 'hiding it'}")
+        ok(until(lambda: host.locator(".tb[data-told]").count() == 1, 5000) is not None and own.locator(".nt-one.is-me .nt-tag").count() == (0 if n == 0 else 1), f"[ours net] song {n + 1}: everyone comes forward with what it brought them")
+        shot(own, f"ours-net-told-{n}")
+        go_on(host)
+    ok(until(lambda: all(g.locator(".fin-songs li").count() == 3 for g in everyone), 9000) is not None, "[ours net] the last screen, on every phone")
+    ok(until(lambda: all(n in tv.locator(".tvt-songs").inner_text() for n in ("Mia", "Jay")), 5000) is not None, "[ours net] and on the TV, whose each was")
+    host.wait_for_timeout(3000)
+    clear_stamps(everyone)
+    first = view(host)["ours"]["theme"]
+    host.locator(".nt-acts .btn-primary").click()
+    ok(until(lambda: view(host)["phase"] == "ready" and view(host)["ours"]["theme"] != first, 5000) is not None, "[ours net] again: another question by itself")
+    errs = [e for e in errors_of(everyone + [tv]) if "404" not in e[1]]
+    ok(not errs, f"[ours net] no console or page errors {errs[:4]}")
+    for g in everyone + [tv]:
+        g.context.close()
+
+
 ALL = {
     "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
     "people": [people],
@@ -1406,6 +1630,7 @@ ALL = {
     "challenge": [challenge, challenge_online],
     "daily": [daily],
     "own": [own_one, own],
+    "ours": [ours_one, ours_net],
     "offline": [offline],
 }
 

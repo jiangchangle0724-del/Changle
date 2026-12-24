@@ -223,7 +223,7 @@ async function friend() {
   await wait(1800);
   say("11 the transfer pulled down", "gone", !(await sheet.count()), !(await sheet.count()));
   await drag(page.locator("[data-push]"), 190, 0, 600);
-  await wait(1500);
+  await page.getByText("已转", { exact: true }).first().waitFor({ timeout: 10_000 }).catch(() => {});
   const paid = await page.getByText("已转", { exact: true }).count();
   say("12 pushed across", "it counts as paid", paid, paid > 0);
   await wait(1500);
@@ -243,6 +243,14 @@ async function friend() {
   const undone = (await page.getByText("撤销了，这笔又算没转").count()) > 0 && !(await payment.count());
   say("14 taken back", "still to pay", undone, undone);
   await picture("14 taken back");
+
+  // a week away: everything the page kept is gone, and they come back by the link in the chat
+  await page.goto(invitation.replace("#", "?wiped#"));
+  await page.locator(".split-standing, .split-who").first().waitFor({ timeout: 60_000 });
+  await wait(2500);
+  const asked = await page.locator(".split-who").count();
+  say("15 a week later, by the link", "who they are", asked ? "asked again" : "still known", !asked);
+  await picture("15 a week later, by the link");
 }
 
 // ---------- the one who starts it ----------
@@ -294,7 +302,11 @@ async function start() {
     await wait(4000);
     await picture("27 handed to the phone's share sheet");
     say("27 handed to the phone's share sheet", "in front", front(), !front().includes("chrome"));
-    for (let i = 0; i < 5 && !front().includes("chrome"); i++) await key("BACK"), await wait(3000);
+    // (and it goes slowly too, and can hang in sight with Chrome already said to be in front: back, as a person would, and then it is closed)
+    await key("BACK");
+    await wait(2500);
+    shell("am force-stop com.android.intentresolver");
+    for (let i = 0, still = 0; i < 12 && still < 2; i++) (still = front().includes("chrome") ? still + 1 : 0), await wait(1500);
     say("27 handed to the phone's share sheet", "back to the page", front(), front().includes("chrome"));
   }
   await drag(sheet.locator("h2"), 0, 380);
