@@ -1,0 +1,33 @@
+/* 追今天的第一名（12-24）：跟来追我是一家（chase.css），第一名是金的 */
+
+/* 大厅里那一条 */
+.today-news { background: #ffe9ad; }
+.today-news.taken { background: #ffcabb; }
+.today-news .mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-left: 2px; border-radius: 50%; background: var(--sun); box-shadow: inset 0 0 0 3px var(--line); }
+.today-news .mark .ico { width: 19px; height: 19px; margin: 0; color: var(--line); }
+
+.today-news .tx { flex: 1 1 auto; text-align: left; }
+/* 两行：上面小字说什么事，下面整行给名字 */
+.home .today-news .tx.two { display: grid; gap: 1px; max-height: none; white-space: nowrap; }
+.today-news .tx.two small { overflow: hidden; text-overflow: ellipsis; font: 700 11.5px/1.25 var(--fb); color: #55436a; }
+.today-news .tx.two b { overflow: hidden; text-overflow: ellipsis; font: inherit; line-height: 1.2; }
+.chase-chip span > b { display: inline-block; max-width: 6.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font: inherit; }
+.today-news .t { flex: none; font-variant-numeric: tabular-nums; }
+
+/* 每日一关的卡片：金的底；有第一名的时候跟来追我的卡片一样排 */
+.level-card.today { background: linear-gradient(100deg, #fff6e6 46%, #ffe39a); }
+.level-card.today .king { background: #ffe39a; }
+.level-card.today .num.today { display: grid; place-items: center; min-width: 0; padding: 5px 9px 5px 8px; }
+.level-card.today .num.today .ico { width: 17px; height: 17px; color: var(--sun); }
+
+/* 结算：标题前面一顶皇冠 */
+.res-head h2 .crown { width: 1.15em; height: 0.95em; margin: 0 0.24em -0.02em 0; vertical-align: -0.04em; }
+/* 最矮的手机（320 高）：榜上三行正好放得下，自己那一行还是 44，点得准 */
+@container frame (orientation: landscape) and (max-height: 340px) {
+  .res-side ol li { min-height: 35px; }
+  .res-side ol canvas { width: 36px !important; height: 36px !important; }
+  .res-side .chase-me { min-height: 44px; }
+}
+.results.fresh .res-head h2 .crown { animation: king-drop 0.5s 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+@keyframes king-drop { from { transform: translateY(-1.6em) rotate(-24deg); opacity: 0; } 45% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .results.fresh .res-head h2 .crown { animation: none; } }
