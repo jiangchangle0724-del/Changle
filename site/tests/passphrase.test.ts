@@ -235,6 +235,14 @@ test("teams: even, a captain each; two or three people play together", () => {
   assert.equal(t.view("p0").phase, "setup", "only the host serves");
 });
 
+test("a table left in a game the site no longer has is back in its lobby", () => {
+  const d = freshRoom("ABCD", 1);
+  d.game = { id: "orderup", s: { teams: {} } } as never;
+  const eng = new RoomEngine(d, { now: () => 1, rand: dice(1) });
+  assert.equal(eng.hello("p0", "A", true), null);
+  assert.equal(d.game, null);
+});
+
 test("the key leaves the server for the two captains alone", () => {
   const t = table(6);
   t.g("p0", "deal");

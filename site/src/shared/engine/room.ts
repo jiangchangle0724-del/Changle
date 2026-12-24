@@ -186,6 +186,8 @@ export class RoomEngine {
   ) {
     // a table stored before seats had colours
     for (const s of d.seats) s.c ??= freeColor(this.colorsBut(s.id), s.uid ? (s.ac ?? 0) : seedColor(s.id));
+    // ... or left in the middle of a game the site no longer has: back to the lobby
+    if (d.game && !GAMES[d.game.id as GameId]) d.game = null;
   }
 
   /** The colours of everyone at the table but this one. */
