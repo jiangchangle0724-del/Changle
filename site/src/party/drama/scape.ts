@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReadCue, ReadStaging } from "../../data/dramaReadStaging";
 import type { Sky, Staging } from "../../data/dramaStaging";
+import type { T } from "../../i18n";
 import { bus, onAudioReset, type Bus } from "../../lib/audio/engine";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { scriptAt, type LiveCue } from "./cues";
+import { bitsMs, bitsOf, scriptAt, type LiveCue } from "./cues";
 import { heardIn } from "./directions";
 import { voiceLeft } from "./voice";
 
@@ -17,19 +19,26 @@ import { voiceLeft } from "./voice";
  * and data/dramaFoley.ts says how each goes round (both made by scripts/drama_foley.py). Only the screen that plays
  * the show loads the sounds; every screen that shows the set hears of each one (`onHit`), so lightning comes with the
  * thunder and the wall shakes with the door (living.tsx). The music is score.ts.
+ *
+ * 朗读 (Dec 24): a reading's line is in data/dramaReadStaging.ts, and its sounds come with its words: 「我跑了八圈」
+ * and somebody runs, as the reader has said it.
  */
 
 type Table = ReadonlyMap<string, Staging>;
 let table: Table | null = null;
 let asked: Promise<unknown> | null = null;
 const fetchTable = () => (asked ??= import("../../data/dramaStaging").then((m) => (table = m.STAGING), () => (asked = null)));
+/** (the readings' own, for a table that reads) */
+let reads: ReadonlyMap<string, ReadStaging> | null = null;
+let readsAsked: Promise<unknown> | null = null;
+const fetchReads = () => (readsAsked ??= import("../../data/dramaReadStaging").then((m) => (reads = m.readStaging()), () => (readsAsked = null)));
 
 type Told = Pick<DramaView, "mode" | "scene" | "classic" | "read" | "pk">;
 
 /** The line a story goes by. */
-export function stagingOf(v: Told, t: Table): Staging | null {
+export function stagingOf(v: Told, t: Table, r: Table | null = reads): Staging | null {
   if (v.mode === "pk") return t.get("pk") ?? null;
-  if (v.mode === "read") return t.get(`read-${v.read?.kind}`) ?? null;
+  if (v.mode === "read") return r?.get(v.read?.id ?? "") ?? t.get(`read-${v.read?.kind}`) ?? null;
   if (v.mode === "classic") return t.get(`classic-${v.classic?.id}`) ?? null;
   if (!v.scene) return null;
   const own = t.get(v.scene.id);
@@ -44,16 +53,19 @@ export function stagingOf(v: Told, t: Table): Staging | null {
 /** How the story on now is staged (nothing until its line has come). */
 export function useStaging(v: DramaView): Staging | null {
   const want = v.phase === "brief" || v.phase === "act" || v.phase === "reveal";
-  const [here, setHere] = useState(!!table);
+  const reading = v.mode === "read";
+  const [here, setHere] = useState(!!table && (!reading || !!reads));
   useEffect(() => {
-    if (!want || table) return;
+    if (!want) return;
+    if (table && (!reading || reads)) return setHere(true);
     let on = true;
-    void fetchTable().then(() => on && setHere(!!table));
+    setHere(false);
+    void Promise.all([fetchTable(), reading ? fetchReads() : null]).then(() => on && setHere(!!table));
     return () => {
       on = false;
     };
-  }, [want]);
-  const id = `${v.mode}|${v.scene?.id ?? v.classic?.id ?? v.read?.kind ?? ""}|${v.scene?.art ?? ""}`;
+  }, [want, reading]);
+  const id = `${v.mode}|${v.scene?.id ?? v.classic?.id ?? v.read?.id ?? ""}|${v.scene?.art ?? ""}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (want && here && table ? stagingOf(v, table) : null), [want, here, id]);
 }
@@ -134,13 +146,39 @@ export function fetchSound(b: Bus, dir: "place" | "fx" | "tune", name: string, m
   return p;
 }
 
+const cuesOf = (st: Staging | null): ReadCue[] => (st as Partial<ReadStaging> | null)?.cues ?? [];
+
+/** Where a word of a line ends, in characters (-1: it isn't there). In English, a whole word: the "me" of "some" isn't one. */
+export function wordEnd(text: string, word: string, zh: boolean): number {
+  if (zh) return text.includes(word) ? text.indexOf(word) + word.length : -1;
+  const m = new RegExp(`(?:^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").exec(text);
+  return m ? m.index + m[0].length : -1;
+}
+/** When a word has been said, ms from the line's first (null: it isn't there). */
+function saidBy(text: string, word: string | undefined, zh: boolean): number | null {
+  const k = word ? wordEnd(text, word, zh) : -1;
+  return k < 0 ? null : bitsMs(bitsOf(text.slice(0, k), zh));
+}
+
+/** 朗读: how long after a line's first word one of its sounds comes, at an easy pace, ms. */
+export function heardAt(x: ReadCue, say: T, zh: boolean): number {
+  const all = (z: boolean) => bitsMs(bitsOf(z ? say.zh : say.en, z));
+  if (x.at === "start") return 0;
+  if (x.at === "end") return all(zh);
+  const here = saidBy(zh ? say.zh : say.en, zh ? x.at.zh : x.at.en, zh);
+  if (here !== null) return here;
+  // (a piece from the other internet, read in this language: as far into the line as the word is in its own)
+  const there = saidBy(zh ? say.en : say.zh, zh ? x.at.en : x.at.zh, !zh);
+  return there === null ? all(zh) : (there / Math.max(1, all(!zh))) * all(zh);
+}
+
 /** Fetch the story's sounds, ahead of the curtain (`said`: and the ones in its lines). */
 async function warm(st: Staging, said: string[]) {
   const b = bus();
   const f = await fetchFoley();
   if (!b || !f) return;
   for (const [name] of st.beds) if (f.PLACES[name]) void fetchSound(b, "place", name, f.PLACES[name][2]);
-  for (const name of new Set([...st.steps.flat(), ...st.twist, ...st.now, ...said])) if (f.FX[name]) void fetchSound(b, "fx", name, f.FX[name][1]);
+  for (const name of new Set([...st.steps.flat(), ...st.twist, ...st.now, ...cuesOf(st).map((x) => x.name), ...said])) if (f.FX[name]) void fetchSound(b, "fx", name, f.FX[name][1]);
 }
 
 /* ------------------------------------------------------------------ the place */
@@ -247,11 +285,16 @@ const floor = (name: string) => Math.min(1.7, foley?.FX[name]?.[0] ?? 0.8) + 0.1
 /** After the twist's sting, when the narrator doesn't say it: how long before its own sounds. */
 const STING_MS = 1900;
 
+/** 朗读: somebody acting it is slower than somebody reading it (better a sound just after its word than before it). */
+export const READ_PACE = 0.86;
+/** A reader who has gone on to the next line this far through one has said the rest of it. */
+const MOST = 0.5;
+
 /**
  * The story's sounds through the act, on the screen that plays the show (`plays`), unless the table has 现场声 off; any
- * other screen that shows the set only hears of them (`onHit`).
+ * other screen that shows the set only hears of them (`onHit`). `pace`: how fast a reading goes on this very phone.
  */
-export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, plays: boolean, now: () => number) {
+export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, plays: boolean, now: () => number, pace = READ_PACE) {
   const on = plays && v.scape !== false;
   const [life, setLife] = useState(0);
   useEffect(() => onAudioReset(() => setLife((n) => n + 1)), []);
@@ -259,6 +302,14 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, pl
   const near = !!st && (v.phase === "brief" || v.phase === "act") && !v.film;
   const heard = useRef(false);
   heard.current = on;
+  // what has been heard already, and when the last of it was
+  const said = useRef(new Set<string>());
+  const last = useRef(0);
+  const fire = (name: string, soft = false) => {
+    last.current = performance.now();
+    if (heard.current) hit(name, soft ? 0.42 : 0.9);
+    tell(name, soft);
+  };
 
   // ahead of the curtain
   useEffect(() => {
@@ -280,6 +331,35 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, pl
     return () => timers.forEach((id) => window.clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [line, zh]);
+
+  // 朗读: what a line talks about, as they get to the word; each once, however they scroll back and forth
+  const cues = cuesOf(st);
+  const reading = v.phase === "act" && c?.kind === "read" && !c.free && c.say && cues.length ? `${story}|${c.i}` : "";
+  const onLine = useRef<{ story: string; i: number; starts: number; long: number; rest: ReadCue[] } | null>(null);
+  const over = v.phase === "vote";
+  useEffect(() => {
+    const play = (x: ReadCue) => {
+      const key = `${story}|word ${cues.indexOf(x)}`;
+      if (said.current.has(key)) return;
+      said.current.add(key);
+      fire(x.name);
+    };
+    const was = onLine.current;
+    onLine.current = null;
+    // (they read faster than that: what the line before still had to come comes now, if they had said most of it)
+    if (was?.story === story && was.rest.length && (over || c?.i === was.i + 1) && now() - was.starts > was.long * MOST) play(was.rest[0]);
+    if (!reading || !c?.say) return;
+    const say = c.say;
+    const here = { story, i: c.i, starts: c.starts, long: bitsMs(bitsOf(zh ? say.zh : say.en, zh)) / pace, rest: cues.filter((x) => x.line === c.i) };
+    onLine.current = here;
+    const timers = here.rest.flatMap((x) => {
+      const wait = c.starts + heardAt(x, say, zh) / pace - now();
+      // (a screen that comes in the middle of a line missed it)
+      return wait > -1200 ? [window.setTimeout(() => ((here.rest = here.rest.filter((y) => y !== x)), play(x)), Math.max(0, wait))] : [];
+    });
+    return () => timers.forEach((id) => window.clearTimeout(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading, zh, over]);
 
   // the place: behind the curtain, then all around
   const place = useRef<Place | null>(null);
@@ -309,13 +389,6 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, pl
   // each step's sounds, as the act gets to it, one after another
   const step = stepOf(v, c);
   const turned = v.phase === "act" && !!v.twist;
-  const said = useRef(new Set<string>());
-  const last = useRef(0);
-  const fire = (name: string, soft = false) => {
-    last.current = performance.now();
-    if (heard.current) hit(name, soft ? 0.42 : 0.9);
-    tell(name, soft);
-  };
   useEffect(() => {
     if (!st || v.phase !== "act") return;
     const once = (key: string) => !said.current.has(`${story}|${key}`) && !!said.current.add(`${story}|${key}`);

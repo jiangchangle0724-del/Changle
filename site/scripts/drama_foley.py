@@ -479,6 +479,44 @@ def mahjong_table():
 MADE |= {f.__name__: f for f in (shovel, kiss, guncock, electric, chips, stomach, stamp, air, mahjong_table)}
 
 
+def beep():
+    """The till, as something goes over it."""
+    t = T(0.13)
+    return edges(np.sin(2 * np.pi * 1960 * t) + 0.18 * np.sin(2 * np.pi * 3920 * t), 0.004, 0.012)
+
+
+def monitor():
+    """A heart, on the hospital's screen."""
+    t = T(0.12)
+    one = edges(np.sin(2 * np.pi * 988 * t) + 0.12 * np.sin(2 * np.pi * 2964 * t), 0.008, 0.03)
+    return hall(layer(*[(i * 0.86, one, 1) for i in range(4)]), 0.7, 0.14)
+
+
+def bingbong():
+    """An airport, about to say something."""
+    m = lambda f: ring(f, 1.7, ((1, 1, 1), (2, 0.22, 0.7), (3, 0.1, 0.45)), 0.012)  # noqa: E731
+    return hall(layer((0, m(783.99), 0.8), (0.52, m(659.26), 0.8), (1.04, m(523.25), 0.95)), 2.2, 0.55, dark=5200)
+
+
+def arcade():
+    """A game on somebody's phone: two shots, what they hit, and three notes for it."""
+    sq = lambda f, secs, duty=0.5: np.where((np.cumsum(np.broadcast_to(f, T(secs).shape)) / SR) % 1 < duty, 1.0, -1.0)  # noqa: E731
+    shot = lambda: edges(sq(240 + 1500 * np.exp(-T(0.17) * 17), 0.17, 0.25), 0.002, 0.04)  # noqa: E731
+    bang = np.repeat(RNG.uniform(-1, 1, 420), 34)[: int(0.3 * SR)] * np.exp(-T(0.3) * 11)[: min(420 * 34, int(0.3 * SR))]
+    notes = [(0.78 + 0.1 * i, edges(sq(f, 0.09 if i < 2 else 0.24, 0.25), 0.002, 0.03 if i < 2 else 0.14), 0.7) for i, f in enumerate((440, 554.4, 740))]
+    return low(layer((0, shot(), 0.8), (0.21, shot(), 0.8), (0.44, bang, 1), *notes), 7000)
+
+
+def ward():
+    """A bed in a hospital at night: its machine, and the one behind the curtain."""
+    t = T(0.12)
+    one, two = (edges(np.sin(2 * np.pi * f * t), 0.01, 0.04) for f in (988, 740))
+    return hall(layer(*[(i * 0.95, one, 1) for i in range(24)], *[(0.31 + i * 1.2, two, 0.3) for i in range(19)]), 0.9, 0.2)[: int(22.8 * SR)]
+
+
+MADE |= {f.__name__: f for f in (beep, monitor, bingbong, arcade, ward)}
+
+
 # ------------------------------------------------------------------ every sound
 
 
@@ -493,7 +531,52 @@ def made(name, db=0.0, **k):
     return C(f"made:{name}", db=db, **k)
 
 
+def chord(at, secs, tail, *notes):
+    """An orchestra's chord: each of its notes (a clip, how many semitones from it, how loud)."""
+    return [(at, C(src, on, secs, rate=2 ** (up / 12), room=(1.3, 0.3), tail=tail), g) for src, on, up, g in notes]
+
+
+# (D minor, short; and again; and B diminished, held)
+DUN = (("373916", 0, 1, 1), ("374212", 0.014, -1, 0.9), ("373955", 0.007, -1, 0.8), ("373972", 0.005, 0, 0.7), ("374088", 0.002, -1, 0.75), ("374069", 0.001, 0, 0.55), ("374073", 0.005, 0, 0.45), ("372793", 0.014, 0, 0.7))
+DUNN = (("373915", 0, 0, 1), ("374266", 0.033, 1, 0.8), ("374003", 0.006, 1, 0.7), ("374002", 0.005, 0, 0.7), ("374179", 0.007, -1, 0.7), ("374182", 0.009, 0, 0.6), ("374171", 0.009, 3, 0.4), ("372842", 0.034, 0, 0.7), ("374606", 0.063, 1, 0.5), ("374600", 0.104, -1, 0.5))
+
 FX = {
+    # ---- what the readings needed (Dec 24)
+    "dundun": chord(0, 0.42, 0.2, *DUN) + chord(0.44, 0.42, 0.2, *DUN) + chord(0.88, 2.6, 1.7, *DUNN),
+    "badum": C("431813", 0, 3.3, db=-1, tail=0.4),
+    "sadtrombone": C("175409", 0.05, 5.1, db=-1, rate=1.12, tail=0.5),
+    "choir": C("394226", 0.42, 3.5, db=-1, tail=1.2),
+    "boom": C("430977", 0, 4.0, db=3, tail=1.8),
+    "sneeze": C("185619", 0.55, 1.6, db=1),
+    "fly": C("321868", 4.45, 3.6, db=-3, tail=0.5),
+    "goose": C("259190", 0.62, 1.5, tail=0.1),
+    "puppy": C("396307", 0.5, 1.9),
+    "gallop": C("175356", 1.0, 2.8, db=1, tail=0.7),
+    "alarmclock": C("418898", 0, 2.24, db=-2, tail=0.05),
+    "toothbrush": C("154405", 1.6, 2.6, db=-2, tail=0.4),
+    "flush": C("331897", 0.1, 4.2, db=-2, tail=1.4),
+    "kettle": C("218843", 4.4, 3.3, db=-4, lp=9000, tail=0.5),
+    "microwave": C("171252", 5.4, 3.0, db=-1, tail=0.4),
+    "steam": C("153290", 0.1, 2.6, db=-3, tail=0.7),
+    "crisps": C("391128", 0.4, 2.2, db=-1, tail=0.3),
+    "bubble": C("113218", 0.14, 0.4, db=1),
+    "pop": C("82109", 0, 0.5, db=2),
+    "deflate": C("406089", 0.42, 3.2, db=-3, tail=1.2),
+    "snap": C("109400", 0, 0.45, db=1),
+    "snaps": [(0.46 * i, C("109400", 0, 0.45), g) for i, g in enumerate((1, 0.85, 1))],
+    "coin": C("17502", 0.2, 1.9, tail=0.4),
+    "drill": C("26344", 0, 1.75, db=-2, tail=0.2),
+    "scooter": C("432804", 0, 4.4, db=-2, rate=1.1, tail=1.2),
+    "tyres": C("104026", 0, 1.25, db=-2, tail=0.2),
+    "airbrakes": C("393663", 0.95, 2.7, db=-3, tail=1.0),
+    "siren": C("315758", 1.4, 4.2, db=-3, tail=1.6),
+    "helicopter": C("187681", 0.05, 4.6, db=-1, tail=1.6),
+    "jet": C("235957", 4.5, 6.4, db=-2, tail=2.2),
+    "trainhorn": C("125841", 0.1, 3.5, db=-2, tail=0.8),
+    "bingbong": made("bingbong", -2),
+    "beep": made("beep", -5),
+    "monitor": made("monitor", -5),
+    "arcade": made("arcade", -4),
     # ---- people
     "gasp": C("180005", 0.28, 1.0),
     "gasps": [(0, C("333412", 0, 1.5), 1), (0.05, C("232263", 0.35, 0.9), 0.6), (0.1, C("401333", 0.24, 0.8), 0.45), (0.02, C("180005", 0.3, 0.9), 0.4)],
@@ -740,6 +823,11 @@ FX = {
 
 # the places: what goes round, one recording or some on top of each other
 PLACES = {
+    "aircon": [(0, C("235609", lp=3000, db=-3), 1), (0, C("made:air"), 0.5)],
+    "cabin": C("418385", lp=3500, db=-2),
+    "cicadas": [(0, C("321591", lp=8000, db=-4), 1), (0, C("20062", lp=7000), 0.45), (0, C("334520"), 0.3)],
+    "ward": [(0, C("made:ward", db=-5), 1), (0, C("235609", lp=1500), 0.7), (0, C("121877", lp=1400), 0.35)],
+    "washer": [(0, C("204001", db=-2), 1), (0, C("made:air"), 0.25)],
     "audience": [(0, C("424866"), 1), (0, C("399070"), 0.6)],
     "backstage": [(0, C("64385", lp=2600), 1), (0, C("267251", lp=1500), 0.4)],
     "banquet": [(0, C("266191"), 1), (0, C("32918"), 0.25)],

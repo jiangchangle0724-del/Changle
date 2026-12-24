@@ -7,6 +7,7 @@ import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dram
 import { hasScript } from "../../../data/dramaScriptIds";
 import type { RoleScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
+import { readStage } from "../../../data/dramaReadStaging";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
 import { cueAt, cuePlan, FREE_MS, STEPS, TURN_MS, type CuePlan } from "../../dramaCue";
@@ -646,6 +647,12 @@ function twist(s: S, api: Api) {
   api.fx("reveal");
 }
 
+/** 朗读: the music turns as the reader gets to the line the piece turns on (data/dramaReadStaging.ts). */
+function readTurns(s: S, api: Api) {
+  const turn = s.read === null ? 0 : (readStage(READINGS[s.read].id)?.turn ?? 0);
+  if (turn && s.cue >= turn - 1) s.turnedAt ||= api.now;
+}
+
 /**
  * 跟读: on to the next cue (`by` 1) or back to the one before (-1), over anyone who has left the table.
  * The twist lands on its cue. After the last one a reading or a duel is over, and a scene has a
@@ -663,8 +670,9 @@ function moveCue(s: S, api: Api, by: 1 | -1) {
   s.cue = to;
   s.cueSince = api.now;
   if (p.twist !== null && to >= p.twist) twist(s, api);
-  // (a famous scene has no twist: its music turns with its third step)
+  // (a famous scene has no twist: its music turns with its third step; a reading's where the piece itself turns)
   if (p.kind === "beat" && to >= STEPS / 2) s.turnedAt ||= api.now;
+  if (p.kind === "read") readTurns(s, api);
   if (to < p.n) return;
   if (p.kind === "read" || p.kind === "turn") startVote(s, api);
   else if (s.endsAt > api.now + FREE_MS) {
@@ -793,8 +801,8 @@ function parts(s: S): { pid: string; role: T; dress?: string }[] {
   return s.cast.map((pid, j) => ({
     pid,
     role: sc ? sc.roles[s.roles[j]].name : cl ? cl.roles[s.roles[j]].name : rd ? (readKind(rd.kind)?.name ?? t("朗读", "Reading")) : s.pk ? PK_STYLES[s.pk.styles[pid]].s : t("", ""),
-    // (现编一出: the AI picks a costume for each)
-    ...(sc?.roles[s.roles[j]].dress ? { dress: sc.roles[s.roles[j]].dress } : {}),
+    // (现编一出: the AI picks a costume for each; a reading has its reader's)
+    ...(sc?.roles[s.roles[j]].dress ? { dress: sc.roles[s.roles[j]].dress } : rd ? { dress: readStage(rd.id)?.dress } : {}),
   }));
 }
 
@@ -812,7 +820,7 @@ function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" |
     // (for its front page)
     ...(sc ? { label: sc.culprit, setup: sc.setup, set: { scene: sc.art ?? sc.id, kind: sc.kind, ...(sc.group ? { group: sc.group } : {}) }, ...(s.twisted ? { twist: twistOf(s, sc) } : {}) } : {}),
     ...(cl ? { setup: cl.setup, show: cl.show } : {}),
-    ...(rd ? { set: { kind: rd.kind } } : {}),
+    ...(rd ? { set: { kind: rd.kind, scene: readStage(rd.id)?.set } } : {}),
     cheer: s.cheer,
     by: s.cur?.by ?? null,
     credit: s.cur && !s.cur.by ? s.cur.credit : null,
@@ -1195,6 +1203,7 @@ export const drama: GameDef<S> = {
           if (g.to === n) return startVote(s, api);
           s.cue = g.to;
           s.cueSince = api.now;
+          readTurns(s, api);
           // (nothing to keep if the room went down a moment later: their phone says it again)
           return api.light();
         }
@@ -1554,7 +1563,7 @@ export const drama: GameDef<S> = {
             // a famous scene: the part, how to play it, and the line to open with
             if (cl) return { pid: c, role: cl.roles[s.roles[j]].name, brief: cl.roles[s.roles[j]].play, first: cl.roles[s.roles[j]].first };
             // a reading: the way it's read, and this piece's own direction
-            if (rd) return { pid: c, role: readKind(rd.kind)?.name ?? t("朗读", "Reading"), brief: rd.how };
+            if (rd) return { pid: c, role: readKind(rd.kind)?.name ?? t("朗读", "Reading"), brief: rd.how, dress: readStage(rd.id)?.dress };
             return { pid: c, role: s.pk ? PK_STYLES[s.pk.styles[c]].s : t("", ""), brief: t("", "") };
           })
         : [],
@@ -1563,7 +1572,7 @@ export const drama: GameDef<S> = {
       classic: cl ? { id: cl.id, set: cl.set, show: cl.show, year: cl.year, title: cl.title, setup: cl.setup, beats: cl.beats, see: cl.see, clips: CLIPS[cl.id] } : null,
       rset: s.rset ?? "zh",
       rkinds: s.rkinds ?? [],
-      read: rd ? { id: rd.id, set: rd.set, kind: rd.kind, title: rd.title, how: rd.how, lines: words ? rd.lines : [] } : null,
+      read: rd ? { id: rd.id, set: rd.set, kind: rd.kind, art: readStage(rd.id)?.set, title: rd.title, how: rd.how, lines: words ? rd.lines : [] } : null,
       pk: live && s.pk ? { line: PK_LINES[s.pk.line], styles: Object.fromEntries(Object.entries(s.pk.styles).map(([c, i]) => [c, PK_STYLES[i].s])) } : null,
       me: (s.phase === "brief" || s.phase === "act" || s.phase === "vote") ? card(s, pid) : null,
       ready: s.ready,
