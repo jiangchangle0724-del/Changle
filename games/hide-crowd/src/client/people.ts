@@ -4,7 +4,7 @@
 // trousers, shoes, a bag, something in the hand), coloured part by part, with a print on the chest; and
 // it moves with sixteen clips blended by what each body is doing: standing three ways, walking two ways
 // and jogging at any speed without the feet sliding, a punch that lands when the rules land it, knocked
-// down and up again when tagged, a recoil after a foul, dancing when the busker plays (and the winner, at
+// down and up again when tagged, dizzy after a wrong punch, dancing when the busker plays (and the winner, at
 // the end), and a glance around (the head, by hand).
 // The face has seven small bones of its own (each eye, each brow, the mouth and its corners): it follows
 // what the body is doing and what's happening around it (a shout as it punches, a gasp when it's knocked
@@ -435,7 +435,16 @@ function dressUp(kit: PeopleKit): void {
   idle(one);
 }
 
-type Kind = "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
+/**
+ * What a body is drawn doing: the rules' poses, and standing there dizzy after a wrong punch of its own (the
+ * room's views say which: AvatarView.z). Stunned any other way, it's down on the floor.
+ */
+export type Stance = Pose | "dizzy";
+export const stanceOf = (pose: Pose, dizzy: boolean | 1 | undefined): Stance => (pose === "stunned" && dizzy ? "dizzy" : pose);
+/** the sway of someone dizzy: how far they lean out as they go round (radians), once in this long, and how far the head lolls behind */
+const SWAY = 0.15;
+const SWAY_MS = 980;
+const LOLL = 0.4;
 /**
  * What's happening around a body, for its face and head (the arena works it out, the same for every
  * body): fireworks overhead (it looks up, "ooh"), a bang close by (a start), something to watch (the
@@ -519,8 +528,9 @@ export class Person {
   private shots: Shot[] = [];
   /** the get-up, once the fall is over */
   private next: { action: THREE.AnimationAction; rate: number; at: number } | null = null;
-  private pose: Pose = "idle";
+  private pose: Stance = "idle";
   private glance = 0;
+  private dizziness = 0;
   /** for the arena: a burst where this body was knocked off its feet, and when it hits the floor (ms) */
   hitFx = false;
   landAt: number | null = null;
@@ -634,13 +644,13 @@ export class Person {
 
   /**
    * One frame: `speed` is the body's speed on the floor (the rules' units a second), `pose` what the
-   * rules say it's doing, `kind` the latest thing that happened in the round (a foul or a tag).
+   * rules say it's doing.
    */
-  update(dt: number, now: number, speed: number, pose: Pose, kind: Kind, mood: Mood = "calm", reduced = false, atStall = false): void {
+  update(dt: number, now: number, speed: number, pose: Stance, mood: Mood = "calm", reduced = false, atStall = false): void {
     const step = Math.min(0.05, Math.max(0, dt));
-    if (pose === "stunned" && this.pose !== "stunned") this.stunnedAt = now;
+    if ((pose === "stunned" || pose === "dizzy") && this.pose !== pose) this.stunnedAt = now;
     if (pose !== this.pose) {
-      if (this.pose === "stunned") {
+      if (this.pose === "stunned" || this.pose === "dizzy") {
         // back on their feet: the fall (or the recoil) lets go, back to walking
         for (const shot of this.shots) shot.until = Math.min(shot.until, now);
         this.next = null;
@@ -654,10 +664,9 @@ export class Person {
       // (a phone's punch gets its line's trip back out of its wind-up, engine WINDUP_LEAST_MS: it can land
       // well before the arm would have been out)
       this.hurry = pose === "punch" ? Math.max(0, PUNCH_WINDUP_MS - (now - this.punchAt)) : 0;
-      // a foul (the puncher, stopped mid-punch): the punch bounces back, then the body stands its ground
-      // until the rules let it go; anyone else stunned was tagged
-      const fouled = kind === "foul" && (this.pose === "windup" || this.pose === "punch");
-      if (pose === "stunned" && fouled) this.play(this.flinch, 1, now, now + this.flinch.getClip().duration * 1000 - 60);
+      // a wrong punch: it bounces back, then the body stands there swaying, arms hanging as the recoil left
+      // them, until the rules let it go
+      if (pose === "dizzy") this.play(this.flinch, 1, now, Infinity);
       else if (pose === "stunned") {
         // knocked down, then up again by the time the rules let go (the fall at its own speed)
         const fall = this.hit.getClip().duration;
@@ -731,6 +740,7 @@ export class Person {
     this.mixer.update(step);
     if (this.head && pose !== "stunned") this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, CHIN_UP));
     this.punchOut(now, step);
+    this.sway(now, step, pose === "dizzy" && !reduced);
     // a glance: the head looks one way, then the other (by hand, after the clips have had their say)
     this.glance = damp(this.glance, pose === "glance" ? 1 : 0, 5, step);
     if (this.glance > 0.01 && this.head && this.neck) {
@@ -739,13 +749,13 @@ export class Person {
       this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(UP, look * 0.65));
     }
     // fireworks overhead: the head tips back to watch (standing or walking, not while down or dancing)
-    const watching = mood === "sky" && pose !== "stunned" && pose !== "dance" ? 1 : 0;
+    const watching = mood === "sky" && pose !== "stunned" && pose !== "dizzy" && pose !== "dance" ? 1 : 0;
     this.sky = damp(this.sky, watching, watching ? 4 : 6, step);
     if (this.sky > 0.01 && this.head && this.neck) {
       this.neck.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, -0.32 * this.sky));
       this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, -0.42 * this.sky));
     }
-    this.express(now, step, pose, kind, mood);
+    this.express(now, step, pose, mood);
     // the floor coming up to meet a fallen body
     if (now >= this.fallLandsAt) {
       this.fallLandsAt = Infinity;
@@ -759,7 +769,7 @@ export class Person {
    * still, on its own beat (nine to eighteen seconds apart), never while busy, watching or eating. The
    * same for every body (a player standing still nods like anyone).
    */
-  private gesture(now: number, pose: Pose, mood: Mood, eats: boolean): void {
+  private gesture(now: number, pose: Stance, mood: Mood, eats: boolean): void {
     if (!this.nod || !this.shake) return;
     const standing = pose === "idle" && this.moving < 0.05 && mood === "calm" && !eats && !this.held && this.shots.length === 0;
     if (!standing) {
@@ -791,7 +801,7 @@ export class Person {
 
   /**
    * The fist: out as the rules land the punch, back as it lets go; it grows on the way, and the body
-   * leans into it. A foul (stopped mid-punch) draws it in at once.
+   * leans into it. A wrong punch (stopped mid-punch) draws it in at once.
    */
   private punchOut(now: number, step: number): void {
     const into = now - this.punchAt;
@@ -800,6 +810,21 @@ export class Person {
     this.hand?.scale.setScalar(1 + FIST * this.punched);
     this.reached = LUNGE * this.punched;
     this.model.position.z = this.reached;
+  }
+
+  /** Dizzy from a wrong punch: round it leans from the feet up, like a top running down, and the head lolls a little behind. */
+  private sway(now: number, step: number, dizzy: boolean): void {
+    this.dizziness = damp(this.dizziness, dizzy ? 1 : 0, dizzy ? 7 : 9, step);
+    if (this.dizziness < 0.005) {
+      if (this.dizziness) this.model.rotation.set(0, 0, 0);
+      this.dizziness = 0;
+      return;
+    }
+    const at = (now / SWAY_MS) * Math.PI * 2 + this.seed;
+    this.model.rotation.set(Math.sin(at) * SWAY * this.dizziness, 0, Math.cos(at) * SWAY * this.dizziness);
+    if (!this.head) return;
+    this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, Math.sin(at - 0.9) * LOLL * this.dizziness));
+    this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(AHEAD, -Math.cos(at - 0.9) * LOLL * this.dizziness));
   }
 
   /** The blow's flash and the squash and stretch (none with reduced motion), the same for every body. */
@@ -813,7 +838,7 @@ export class Person {
   }
 
   /** The face: where its five shapes are headed by what the body is doing and what's around it, and a blink now and then. */
-  private express(now: number, step: number, pose: Pose, kind: Kind, mood: Mood): void {
+  private express(now: number, step: number, pose: Stance, mood: Mood): void {
     const face = this.face;
     const aim = this.faceAim;
     aim.fill(0);
@@ -823,14 +848,21 @@ export class Person {
       aim[FACE.angry] = 1;
       aim[FACE.open] = 0.55;
       aim[FACE.smile] = 0;
+    } else if (pose === "dizzy") {
+      // a wrong punch: a wince as it bounces back, then a daze, mouth open and eyes half shut
+      const dazed = now - this.stunnedAt > 450;
+      aim[FACE.open] = dazed ? 0.7 : 0.55;
+      aim[FACE.up] = dazed ? 0.75 : 0.3;
+      aim[FACE.angry] = dazed ? 0 : 0.6;
+      aim[FACE.blink] = 0.5;
+      aim[FACE.smile] = 0;
     } else if (pose === "stunned") {
-      const fouled = kind === "foul";
-      // knocked down: a gasp, then eyes shut while on the floor; a foul's recoil: a wince
-      const down = !fouled && now - this.stunnedAt > 450;
-      aim[FACE.open] = fouled ? 0.55 : down ? 0.25 : 1;
-      aim[FACE.up] = fouled ? 0.3 : 1;
-      aim[FACE.angry] = fouled ? 0.6 : 0;
-      aim[FACE.blink] = down ? 0.9 : fouled ? 0.5 : 0;
+      // knocked down: a gasp, then eyes shut while on the floor
+      const down = now - this.stunnedAt > 450;
+      aim[FACE.open] = down ? 0.25 : 1;
+      aim[FACE.up] = 1;
+      aim[FACE.angry] = 0;
+      aim[FACE.blink] = down ? 0.9 : 0;
       aim[FACE.smile] = 0;
     } else if (pose === "dance") {
       aim[FACE.smile] = 1;
