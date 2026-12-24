@@ -181,7 +181,7 @@ import {
   cancelOrder,
   decideApplication,
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
-  homeBook, goodsInTurn, shopTurns, GOODS_PAGE, pickupAvailability,
+  homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
   insertApplication,
   insertOffer, readDailies, readMeals, readPacks, readTaxed,
   offerByKey,
@@ -778,17 +778,18 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
     const { stores, turns, ...book } = await homeBook(db, now, when, narrow, weekly);
     // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
     const shown = stores.slice(0, HOME_STORES_MAX);
-    const [goods, pasts, first] = await Promise.all([
+    const [goods, pasts, first, kinds] = await Promise.all([
       goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now),
       shopPasts(db, turns.map((turn) => turn.id)),
       // 全部商品, its first page (T129): the rest is asked for as it's scrolled to (seeGoods)
       weekly ? null : goodsInTurn(db, turns, now, 0, narrow),
+      weekly ? [] : kindsSelling(db, turns, now, narrow),
     ]);
     const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
     const few = fewEach(goods.filter((good) => good.photo && good.left), HOME_GOODS_EACH);
     // (已售: how many orders have had each)
     const sold = await withSold(db, few, new Map(shown.map((store) => [store.id, store.shopId])), pasts);
-    const all = first && { goods: await withSold(db, first.goods, first.whose, pasts), ...pageOf(first.total, 0) };
+    const all = first && { goods: await withSold(db, first.goods, first.whose, pasts), ...pageOf(first.total, 0), kinds };
     return { book, all, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
   };
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)

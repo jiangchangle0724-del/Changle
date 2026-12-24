@@ -1722,6 +1722,7 @@ type FoundGood = { offerId: string; store: boolean; shop: { slug: string; name: 
 export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: number, from = 0, available?: Availability): Promise<{ goods: FoundGood[]; total: number; /** the shop of each group buy they're in */ whose: Map<string, string> }> {
   if (!turns.length) return { goods: [], total: 0, whose: new Map() };
   const allow = matching(available);
+  const had = goodsHad(now, allow.sql.replace("?", "?4"));
   const { results } = await db
     .prepare(
       `WITH tiles AS (
@@ -1729,8 +1730,7 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
            FIRST_VALUE(f.id) OVER (PARTITION BY s.id, i.name ORDER BY f.kind = 'store' DESC, f.closes_at, f.id) AS said_in,
            MAX(i.photo IS NOT NULL) AS pictured, SUM(i.sold) AS sold, MIN(i.pos) AS pos
          FROM json_each(?2) t JOIN shops s ON s.id = t.value JOIN offers f ON f.shop_id = s.id JOIN items i ON i.offer_id = f.id
-         WHERE f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
-           ${allow.sql.replace("?", "?4")}
+         WHERE ${had}
          GROUP BY f.id, one, i.name
        ), page AS (
          SELECT *, ROW_NUMBER() OVER (PARTITION BY shop_id ORDER BY pictured DESC, sold DESC, offer_kind = 'store' DESC, pos, one) AS round, COUNT(*) OVER () AS total
@@ -1743,6 +1743,19 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
     .bind(now, JSON.stringify(turns.map((turn) => turn.id)), from, ...allow.args)
     .all<Row>();
   return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
+}
+/** What can be had this moment: `f` a list taking orders, `s` its shop, `i` a good some of which is left (`?1`: now). */
+const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
+/** …the kinds of shop that have some, for home's row of them. */
+export async function kindsSelling(db: D1Database, turns: readonly Turn[], now: number, available?: Availability): Promise<ShopKind[]> {
+  if (!turns.length) return [];
+  const allow = matching(available);
+  const { results } = await db
+    .prepare(`SELECT s.id FROM json_each(?2) t JOIN shops s ON s.id = t.value WHERE EXISTS (SELECT 1 FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = s.id AND ${goodsHad(now, allow.sql.replace("?", "?3"))})`)
+    .bind(now, JSON.stringify(turns.map((turn) => turn.id)), ...allow.args)
+    .all<Row>();
+  const selling = new Set(results.map((row) => text(row.id)));
+  return [...new Set(turns.filter((turn) => selling.has(turn.id)).map((turn) => turn.kind))];
 }
 const foundGood = (row: Row, now: number): FoundGood => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) });
 

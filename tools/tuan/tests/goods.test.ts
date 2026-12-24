@@ -84,7 +84,12 @@ describe("全部商品", () => {
   it("home brings the first page of it, the same; the week's summary doesn't", async () => {
     const page = await goods();
     const home = (await call<HomePage>("GET", "/home")).data;
-    expect(home.all).toEqual({ goods: page.goods, total: page.total });
+    // (with the kinds there are to pick from: a hall with nothing to sell isn't one of them)
+    const hall = await shop("play", []);
+    expect(home.all).toEqual({ goods: page.goods, total: page.total, kinds: ["farm", "bakery", "kitchen"] });
+    const now = (await call<HomePage>("GET", "/home")).data;
+    expect(now.shops.map((one) => one.slug)).toContain(hall.slug);
+    expect(now.all!.kinds).toEqual(["farm", "bakery", "kitchen"]);
     expect((await call<HomePage>("GET", "/home?weekly=1")).data.all).toBeUndefined();
   });
 
@@ -94,7 +99,8 @@ describe("全部商品", () => {
     const brought = await goods("method=delivery");
     expect(brought.goods.length).toBeGreaterThan(3);
     for (const good of brought.goods) expect(good.pickup).toBeTruthy();
-    expect((await call<HomePage>("GET", "/home?method=delivery")).data.all).toEqual({ goods: brought.goods, total: brought.total });
+    expect((await call<HomePage>("GET", "/home?method=delivery")).data.all).toEqual({ goods: brought.goods, total: brought.total, kinds: ["farm", "bakery", "kitchen"] });
+    expect((await call<HomePage>("GET", "/home?area=richmond")).data.all).toEqual({ goods: [], total: 0, kinds: [] });
     // (nobody's pickup point says where it is)
     expect(await goods("area=richmond")).toEqual({ goods: [], total: 0 });
     for (const wrong of ["kind=nope", "from=-1", "from=1.5", "from=99999", "from=x", "day=soon", "area=moon"]) expect(said(await call("GET", `/goods?${wrong}`)), wrong).toBe("400 bad");

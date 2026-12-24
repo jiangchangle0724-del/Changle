@@ -101,7 +101,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       })),
       goods: previewGoods(raw.goods),
       sales: previewGoods(raw.sales),
-      all: raw.all && { goods: previewGoods(raw.all.goods), total: 0 },
+      all: raw.all && { goods: previewGoods(raw.all.goods), total: 0, kinds: raw.all.kinds },
     };
   }, [raw, available, key, filtered]);
   const [failed, setFailed] = useState(false);
@@ -229,9 +229,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (found.key === key) return found.page.goods;
     return key ? previewGoods(found.page.goods) : null;
   }, [found, q, key, available]);
-  // (the kinds of the shops with something to sell here; searching, of every shop)
-  const sells = (shop: HomeShop) => shop.ways !== null || shop.open > 0 || !!page?.offers.some((offer) => offer.shop.slug === shop.slug);
-  const kinds = SHOP_KINDS.filter(each => page?.shops.some(shop => shop.kind === each && (q !== "" || sells(shop))) || searchResults?.some(good => good.shop.kind === each));
+  // (the kinds of the shops with something to sell here, now or in a group buy still to open; searching, of every shop)
+  const kinds = SHOP_KINDS.filter((each) =>
+    page?.all?.kinds.includes(each) || page?.offers.some((offer) => offer.shop.kind === each) || (q !== "" && (page?.shops.some((shop) => shop.kind === each) || searchResults?.some((good) => good.shop.kind === each))));
   // searching: the goods the server finds (until it answers, those here already, found the same way)
   const goods = useMemo(() => {
     if (!q) return [];
