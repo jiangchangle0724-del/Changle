@@ -28,7 +28,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -42,6 +42,7 @@ import { isPicture, notesOf, readPictures, type Went } from "./pictures";
 import { readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements } from "./Statements";
+import { isZip, Locked, unzipped } from "./Unzip";
 import { deleteDrops } from "../../../src/app/inbox";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
@@ -53,6 +54,8 @@ type Step =
   | { at: "reading"; pdf: boolean }
   /** Pictures of a payment app's bill being read: how far along that is, once there is something to show. */
   | { at: "shots"; now: Went | null }
+  /** A zip that asks for its password (Unzip.tsx). */
+  | { at: "locked"; name: string; wrong: boolean; tries: number; give: (password: string | null) => void }
   | { at: "unclear"; text: string; table: Table }
   | { at: "which"; target?: Target; read: Reading & { is: "read" } }
   /** Several at once. `reading`: which of them is being read, while they are. `done`: what of them is in so far. */
@@ -100,6 +103,7 @@ const REFUSED: Record<Refusal, Key> = {
   empty: "refusedEmpty",
   "too-big": "refusedTooBig",
   "not-a-statement": "refusedNotStatement",
+  archive: "refusedArchive",
   "pdf-not-yet": "refusedMalformed",
   "no-parser": "refusedNoParser",
   "layout-unclear": "refusedUnclear",
@@ -312,10 +316,21 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     return (await job.done) ?? { is: "refused", why: "no-picture-reader" };
   };
 
-  /** What was chosen, or dropped: one file, several, pictures, or some of each. */
-  const start = (files: File[]): void => {
+  /** The zips among them opened first, each with the password the person gives for it. */
+  const startZips = async (files: File[]): Promise<void> => {
+    const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
+    let tries = 0;
+    setStep({ at: "reading", pdf: false });
+    const all = await unzipped(files, here, (name, wrong) => new Promise((give) => setStep({ at: "locked", name, wrong, tries: ++tries, give })));
+    if (all?.length) start(all, true);
+    else if (all) setStep({ at: "file" });
+  };
+
+  /** What was chosen, or dropped: one file, several, pictures, zips, or some of each. */
+  const start = (files: File[], opened = false): void => {
     many.current = null;
     fromDrop.current = null;
+    if (!opened && files.some(isZip)) return void startZips(files);
     const pictures = files.filter(isPicture), rest = files.filter((file) => !isPicture(file));
     if (pictures.length && !rest.length) {
       const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
@@ -580,6 +595,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
           }}>{t("demoSample")}</button>}
         </Shell>
       );
+    case "locked":
+      return (
+        <Shell back={back} at={0}>
+          <Locked name={step.name} wrong={step.wrong} tries={step.tries} give={step.give} />
+        </Shell>
+      );
     case "shots":
       return (
         <Shell back={back} at={0}>
@@ -820,7 +841,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
 }
 
 /** The kinds of file read, as the picker names them. */
-const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
+const KINDS_READ = ["CSV", "XLSX", "OFX", "QFX", "PDF"] as const;
 
 /**
  * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
@@ -829,15 +850,26 @@ const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
 function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const take = useRef(chosen);
+  take.current = chosen;
   useEffect(() => {
     const keep = (event: DragEvent): void => {
       if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     };
+    // (a screenshot just taken on a computer, or copied out of a chat, is on its clipboard)
+    const paste = (event: ClipboardEvent): void => {
+      const files = [...(event.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      event.preventDefault();
+      take.current(files);
+    };
     window.addEventListener("dragover", keep);
     window.addEventListener("drop", keep);
+    window.addEventListener("paste", paste);
     return () => {
       window.removeEventListener("dragover", keep);
       window.removeEventListener("drop", keep);
+      window.removeEventListener("paste", paste);
     };
   }, []);
   return (
@@ -883,7 +915,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         class="file"
         type="file"
         multiple
-        accept=".csv,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf"
+        accept=".csv,.xlsx,.ofx,.qfx,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])];
           // (the same file can be chosen again after a refusal)
@@ -905,6 +937,12 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         <summary>{t("importHelpTitle")}</summary>
         <ol class="drop-help-steps">
           {(["importHelp1", "importHelp2", "importHelp3", "importHelp4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+        </ol>
+      </details>
+      <details class="chart-details drop-help">
+        <summary>{t("importAppsTitle")}</summary>
+        <ol class="drop-help-steps">
+          {(["importApps1", "importApps2", "importApps3", "importApps4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
         </ol>
       </details>
     </div>
@@ -1107,17 +1145,19 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   return (
     <div class="panel">
       <div class="import-destination">
-        <p>{t("fresh" in step.target ? "importIntoNew" : shots ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
+        <p>{t("fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>
-        {shots && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
+        {statement.account.wallet && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
       )}
       {shots ? (
         <ShotsFacts statement={statement} notes={shots} lines={[...held, ...taken.map((row) => row.line)]} />
+      ) : statement.off !== undefined ? (
+        <Note tone={statement.off ? "warn" : "done"}>{t(statement.off ? "previewSumsOff" : "previewSums", { amount: amountText(statement.off, currency) })}</Note>
       ) : r.status === "reconciled" ? (
         <Note tone="done">{t("previewReconciled")}</Note>
       ) : r.status === "mismatch" ? (
@@ -1133,9 +1173,9 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}
       <ul class="list lines">
-        {/* (under the name it will have among the transactions; the statement's own words after it, where they say more) */}
+        {/* (under the name it will have among the transactions; the statement's own words after it, where they say more: what stands beside the name alone, where the name is theirs) */}
         {shown.rows.map((row, i) => {
-          const said = row.classified.merchant ?? lineTitle(row.line), words = wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held), left = step.without.includes(i);
+          const said = row.classified.merchant ?? lineTitle(row.line), words = said === row.line.description && row.line.memo ? row.line.memo : wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held), left = step.without.includes(i);
           return <li class={`list-item line preview-line line-${row.status}${left ? " is-left" : ""}`} key={i}>
             {row.status === "fresh" || fill ? <Swatch category={fill ?? row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
             <span class="list-main">

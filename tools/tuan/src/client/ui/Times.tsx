@@ -2,13 +2,14 @@
 // much of the kind is left. For whoever books (Book.tsx), and for the shop when someone calls and it
 // puts them on its own board (Board.tsx).
 import "../i18n-book";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { hoursOn, lengthsOf, momentOf, piecesOf, startTimes, type BookingKind, type BookingPlan, type Held, type StartTime } from "../../engine/booking";
 import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine } from "./BookCard";
-import { Stepper } from "./common";
+import { IconBell, Stepper } from "./common";
 
 const DAY_MINUTES = 24 * 60;
 
@@ -87,20 +88,23 @@ export function DayStrip({ days, day, today, stateOf, onPick }: { days: readonly
   );
 }
 
-/** One time to start at: how much of the kind is free, as a line under it; struck through once none is. `cost`: what it comes to from then, where that depends on when (分时段价格), the least of the day lit. */
-function TimeChoice({ time, count, cost, low, on, onPick }: { time: StartTime; count: number; cost: string; low: boolean; on: boolean; onPick: () => void }) {
+/**
+ * One time to start at: how much of the kind is free, as a line under it; struck through once none is. `cost`: what it comes to from then, where that depends on when (分时段价格), the least of the day lit.
+ * `onFull`: a full one can be tapped too, to hear if it frees up (有位告诉我, T128); `waits`: this phone waits for it.
+ */
+function TimeChoice({ time, count, cost, low, on, waits, onPick, onFull }: { time: StartTime; count: number; cost: string; low: boolean; on: boolean; waits: boolean; onPick: () => void; onFull?: () => void }) {
   const full = time.free === 0;
   const few = !full && count > 2 && time.free <= 2;
   return (
-    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full} aria-label={[clockOf(time.at), full ? t("bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={onPick}>
+    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full && !onFull} data-full={full && onFull ? "" : undefined} aria-label={[clockOf(time.at), full ? t(waits ? "seatOn" : "bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={full ? onFull : onPick}>
       <span class="slot-time">{clockOf(time.at)}</span>
-      {full ? <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : cost ? <span class="book-cost" data-low={low ? "" : undefined}>{cost}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
+      {full ? waits ? <IconBell /> : <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : cost ? <span class="book-cost" data-low={low ? "" : undefined}>{cost}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
     </button>
   );
 }
 
-/** A day's times to start at, by the part of the day. `count`: how many of the kind there are; `priceOf`: what it comes to from a time. */
-export function Times({ times, day, count, at, priceOf, onPick }: { times: readonly StartTime[]; day: string; count: number; at: number | null; priceOf?: (at: number) => number | null; onPick: (at: number) => void }) {
+/** A day's times to start at, by the part of the day. `count`: how many of the kind there are; `priceOf`: what it comes to from a time; `full`: a full one can be tapped too: the one that is, what's said of it right under its row, and the ones this phone waits for. */
+export function Times({ times, day, count, at, priceOf, onPick, full }: { times: readonly StartTime[]; day: string; count: number; at: number | null; priceOf?: (at: number) => number | null; onPick: (at: number) => void; full?: { at: number | null; waits: readonly number[]; onPick: (at: number) => void; card: ComponentChildren } }) {
   const costs = new Map(priceOf ? times.map((one) => [one.at, priceOf(one.at)]) : []);
   const [least, most] = [Math.min(...[...costs.values()].map((cost) => cost ?? 0)), Math.max(...[...costs.values()].map((cost) => cost ?? 0))];
   const cost = (one: StartTime) => (least < most ? (costs.get(one.at) ?? 0) : null);
@@ -111,7 +115,10 @@ export function Times({ times, day, count, at, priceOf, onPick }: { times: reado
           <h3 class="field-label">{t(part.key)}</h3>
           <div class="book-times">
             {part.times.map((one) => (
-              <TimeChoice key={one.at} time={one} count={count} cost={cost(one) === null ? "" : plainDollars(cost(one)!)} low={cost(one) === least} on={one.at === at && one.free > 0} onPick={() => onPick(one.at)} />
+              <Fragment key={one.at}>
+                <TimeChoice time={one} count={count} cost={cost(one) === null ? "" : plainDollars(cost(one)!)} low={cost(one) === least} on={one.free > 0 ? one.at === at : one.at === full?.at} waits={!!full?.waits.includes(one.at)} onPick={() => onPick(one.at)} onFull={full && (() => full.onPick(one.at))} />
+                {full && one.at === full.at && full.card}
+              </Fragment>
             ))}
           </div>
         </div>

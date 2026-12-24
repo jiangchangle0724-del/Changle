@@ -46,6 +46,7 @@
 | #2421 不 NG 挑战 | 12-24 Steve 发来一张聚会游戏的介绍「演技不 NG」：「这个可以套进去」。原来的规则：分 2 到 4 队，看一段视频，每人演里面一个角色，台词和表情一模一样，出错从头再来，用时最短的队赢。现在是「名场面」海报下面的第二种玩法，4 个人起。大家先看原片，看够了点「就演到这里」，前面那几秒就是要演的；两分钟排练；一队一队上，导演喊「三，二，一，开拍」。台下每部手机是一颗大大的「NG！」，过半的人 5 秒内都按了，导演喊停，从头再来，钟一直走。一队最多停三次，第四条怎么演都算。演完了，裁判还有 6 秒挑毛病。最快的队每人 3 分加一座奖杯，拍完的每人 1 分，最慢的队受罚。报纸有它自己的标题，谢幕多一个奖「黄金剧组」，片尾字幕按队写。一部手机也能玩：手机交给别的队拿着，拿的人就是裁判。顺手改的：大屏的战报画好以前先留一个框，字不再贴着屏幕边；名字本来就是一句台词的（「道路千万条，安全第一条」）不再套两层引号 |
 | #2436 原片能倒回 | 自己加的，给不 NG 挑战学台词用：电视上放原片时，每部手机的遥控器多两颗，「退 10 秒」和「进 10 秒」（一句再听一遍，或者跳过片头）。暂停着也能按，不会退过头、也不会一下跳到结束。B 站的播放器不听指挥，就从新的地方重新开始放 |
 | #2441 名场面的戏服 | 自己看出来的：名场面里叫得出名字的人，以前一半是随便配的衣服，李云龙、罗斯、洪世贤都穿着连衣裙，老二穿 T 恤拿手机。现在 48 段里每个人都配好了（`puppetArt.ts` 的 `FAMOUS`，按中文名字找）。新画了九种衣服（军装、旗袍、长衫马褂、汉服、夹克、僧袍、太空服、纸箱机器人、动物睡衣）、十三种帽子发型（军帽、大盖帽、书生巾、瓜皮帽、斗笠、礼帽、鸭舌帽、盘发、王冠、兽耳……）和五样手里拿的（剑、伞、拐、购物袋、卡片）。都是那个年代的一般打扮，不画谁的样子。两个角色改了名：「老二（弟兄）」「站长（上司）」，免得和剧本库里的老二撞衣服 |
+| #2451 NG 花絮 | 自己加的：电视开着摄像头的话（开场那一屏的「录名场面」），不 NG 挑战里每次 NG 都记下来，谢幕时放「今晚名场面」，字幕写着哪队、为什么 NG（「红队 NG：笑场了」），一条过的也放。顺手补上的：这个玩法里摄像头录着，屏幕上却没有「录像中」的红灯，现在有了 |
 
 ### 一晚上怎么走
 
@@ -105,7 +106,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--1` 到 `--9` 只跑一段；7 是自己滑，8 是麦克风永远不回话的手机，9 是音效跟不跟得上字）；名场面 `drama_famous_check.py`（可加 en）；不 NG 挑战 `drama_ng_check.py`（可加 en，`--1` 一部手机，`--2` 有电视，`--3` 没电视，`--4` 各种屏幕放不放得下）；现场声和灯光 `drama_scape_check.py`（可加 en，`--1` 到 `--3` 只跑一段）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--1` 到 `--9` 只跑一段；7 是自己滑，8 是麦克风永远不回话的手机，9 是音效跟不跟得上字）；名场面 `drama_famous_check.py`（可加 en）；不 NG 挑战 `drama_ng_check.py`（可加 en，`--1` 一部手机，`--2` 有电视，`--3` 没电视，`--4` 各种屏幕放不放得下；`--5` 要点名才跑，开着假摄像头玩一整晚，五分钟）；现场声和灯光 `drama_scape_check.py`（可加 en，`--1` 到 `--3` 只跑一段）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报（`drama-film`，175 秒），

@@ -105,6 +105,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
     ),
   },
+  topoff: {
+    how: t(
+      "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队一人一口。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",
+      "Your phone is a very full glass of water. Lie on a mat, lay it flat on your forehead, hands off, and when it says Up! get to your feet and walk to the finish looking at the ceiling. Lean and it runs, faster the further you go. Hold it or drop it and that trip is worth nothing. At the finish you tip what's left into your team's tub. The fuller tub wins, and the other team takes a sip each. One phone does for a relay; with a phone each, both teams go at once. Or play alone against your own record.",
+    ),
+    custom: t(
+      "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队全队受罚。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",
+      "Your phone is a very full glass of water. Lie on a mat, lay it flat on your forehead, hands off, and when it says Up! get to your feet and walk to the finish looking at the ceiling. Lean and it runs, faster the further you go. Hold it or drop it and that trip is worth nothing. At the finish you tip what's left into your team's tub. The fuller tub wins, and the other team takes the penalty. One phone does for a relay; with a phone each, both teams go at once. Or play alone against your own record.",
+    ),
+  },
   crack: {
     how: t(
       "两个人并排对着手机坐好，其他人照着屏幕上的提示逗他们，谁先笑谁喝一口，手机的前置摄像头当裁判。一轮 45 秒，都没笑就对视 15 秒。赢的人守擂，连守三次封石头脸。也能一个人坐镜头前，全场轮流来逗。每人有手机就开一桌，各看各的，最后一个没笑的赢。画面只在手机里看，不上传。",

@@ -31,7 +31,7 @@ SEE = """() => {
     const top = document.elementFromPoint(x, y);
     return !!top && (e === top || e.contains(top));
   };
-  const screens = { board: '.pi-board', stage: '.heads-stage', replay: '.pi-replay', reveal: '.pi-reveal', pad: '.pi-own', peek: '.pi-peek', sides: '.pi-camps', out: '.pi-outcome', wall: '.pi-haul', end: '.pi.is-final, .pi-over-title', shelf: '.pi-shelf', ready: '.pi-hand', judge: '.pi-judge', ask: '.pi-know', answer: '.pi-answer', write: '.pi-write', lobby: '.lobby', resume: '.game-resume' };
+  const screens = { board: '.pi-board', cover: '.pi-cover', worn: '.pi-worn', code: '.pi-code', stage: '.heads-stage', replay: '.pi-replay', reveal: '.pi-reveal', pad: '.pi-own', peek: '.pi-peek', sides: '.pi-camps', out: '.pi-outcome', wall: '.pi-haul', end: '.pi.is-final, .pi-over-title', shelf: '.pi-shelf', ready: '.pi-hand', judge: '.pi-judge', ask: '.pi-know', answer: '.pi-answer', write: '.pi-write', lobby: '.lobby', resume: '.game-resume' };
   return {
     path: location.pathname,
     wider: document.documentElement.scrollWidth - innerWidth,
@@ -163,13 +163,22 @@ def one(browser, seed, seconds):
     pg = phone(browser, lang, people, w, h, tilt=r.random() < 0.75)
 
     def enter():
-        pg.goto(BASE + "g/post-it/play", wait_until="domcontentloaded")
+        # (some are the second phone of two, opened by the code on the first)
+        guest = r.random() < 0.15
+        pg.goto("about:blank")
+        pg.goto(BASE + "g/post-it/play" + ("#vs=people." + "".join(r.sample("0123456789ABCDEFGHIJ", 6)) if guest else ""), wait_until="domcontentloaded")
         pg.wait_for_selector(".pi, .heads-stage, .game-resume", timeout=20000)
         time.sleep(0.6)
         # (most evenings go straight into one of the ways to play: the shelf has more to press than all the rest)
         if r.random() < 0.8 and pg.locator(".pi-ways [role=radio]").count():
-            pg.locator(".pi-ways [role=radio]").nth(r.choice([0, 1, 1, 2, 2, 2])).click()
+            way = r.choice([0, 1, 1, 2, 2, 2])
+            pg.locator(".pi-ways [role=radio]").nth(way).click()
             time.sleep(0.5)
+            if way == 2 and r.random() < 0.5:
+                pg.locator(".pi-ways-more").click()
+                pg.locator(".game-setup-body .seg button").last.click()
+                pg.locator(".game-setup-done button").click()
+                time.sleep(0.6)
             pg.locator(".pi-start > .btn-primary").click()
             time.sleep(0.5)
 

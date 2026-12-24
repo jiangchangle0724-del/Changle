@@ -48,7 +48,7 @@ const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
@@ -952,6 +952,8 @@ function why(classified: Classified, store: Store): string {
     }
     case "card":
       return t("whyCard");
+    case "funds":
+      return t("whyFunds", { app: t(classified.by === "wechat" ? "wechat" : "alipay") });
     case "kind":
       return t("whyKind", { words: classified.by ?? "" });
     case "alias":

@@ -36,6 +36,10 @@ describe("a morning's word", () => {
     expect(morningMessage("zh", day({ closing: 2, closes: { title: "周日烘焙", at: at(20) } }))).toMatchObject({ t: "今天有 2 个团截单", b: "周日烘焙 20:00 截单" });
     expect(morningMessage("en", day({ closing: 1, closes: { title: "Sunday bake", at: at(20) }, waiting: 3 }))).toMatchObject({ t: "1 group buy closes today", b: "Sunday bake closes at 20:00 · 3 to confirm" });
     expect([morningMessage("zh", day({ waiting: 2 })), morningMessage("en", day({ waiting: 1 }))].map(({ t, b }) => [t, b])).toEqual([["有 2 单等你确认", "点开看看"], ["1 waiting for your word", "Tap to have a look"]]);
+    // (到货告诉我, T126: said along with the rest; by itself it's no reason to ring)
+    expect(morningMessage("zh", day({ pick: 2, wanted: 5 })).b).toBe("2 单来取 · 5 人等到货");
+    expect(morningMessage("en", day({ pick: 1, wanted: 1 })).b).toBe("1 pickup · 1 waiting for a restock");
+    expect(quietDay(day({ wanted: 9 }))).toBe(true);
   });
 
   it("two shops of one person's are one word", () => {

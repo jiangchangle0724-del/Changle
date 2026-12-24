@@ -406,6 +406,33 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own glass and tubs: scripts/art/topoff_how.py)
+  topoff: [
+    pages(
+      "topoff-lie",
+      f("躺下，手机平放额头，手拿开", "Lie down. Phone on your forehead, hands off.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-walk",
+      f("听到「起！」就站起来走，歪了会洒", "At Up! you walk. Lean and it spills.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "phone", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-pour",
+      f("剩下的倒进桶里，桶更满的队赢", "Pour what's left. The fuller tub wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   // (its own faces: scripts/art/crack_how.py)
   crack: [
     pages(

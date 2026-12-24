@@ -2,6 +2,7 @@ import { openLedger } from "../../../src/app/relationships";
 // This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
 // of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
 import { useEffect, useState } from "preact/hooks";
+import { accounts, goByFunds } from "../../../src/app/ledger";
 import { yearsWanted } from "../../../src/app/onemoney";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
@@ -11,10 +12,12 @@ import { HttpRemote } from "../../../src/web/remote";
 import type { Remote } from "../../../src/vault/sync";
 
 /**
- * Has the exchange rates ready that a book in more than one currency is told in one by (rates.ts); nothing for any
+ * Has the exchange rates ready that a book in more than one currency is told in one by (rates.ts), and, for one with a
+ * payment app's bill in it, what tells the cards' lines that only put money into the app (funds.ts); nothing for any
  * other. Whatever comes of it, the book can be shown: without them, each currency is added up by itself.
  */
 export async function priced(store: Store): Promise<void> {
+  if (accounts(store).some((a) => a.wallet && a.wallet !== "cash")) await import("../../../src/app/funds").then(({ fundsOf }) => { if (goByFunds(fundsOf)) dispatchEvent(new Event("rates")); }).catch(() => undefined);
   // (which years: the day in London does)
   if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./rates").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
 }

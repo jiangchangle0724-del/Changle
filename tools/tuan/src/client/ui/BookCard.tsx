@@ -13,11 +13,12 @@ import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type B
 import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
+import { getBook, keepBookings, leaveSeats, LINE_MOVED, lookBookings, lookSeats, myBookings, numbersNow, seatsHere } from "../api";
 import { bookingAhead } from "../going";
-import { getLang, said, slotDayWords, t } from "../i18n";
+import { getLang, said, t } from "../i18n";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
+import { StubDay } from "./Ticket";
 
 export { aboutText, dayIn, longText, spanText, useClock, whenIn, whenShort } from "./clock";
 
@@ -205,15 +206,68 @@ export function MyNumbers() {
   );
 }
 
+/** 在等空位 (有位告诉我, T128): the times this phone waits for, each with how it stands, a tap from booking it; what's past or not offered any more isn't there. */
+export function MySeats() {
+  const [mine, setMine] = useState(() => seatsHere());
+  const [free, setFree] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const tokens = mine.map((one) => one.token);
+    if (!tokens.length) return;
+    lookSeats(tokens).then(
+      ({ seats }) => {
+        leaveSeats((one) => seats[tokens.indexOf(one.token)] === null);
+        setMine(seatsHere());
+        setFree(new Set(tokens.filter((_, at) => seats[at] === "free")));
+      },
+      () => undefined,
+    );
+  }, []);
+  if (!mine.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="my-seats">
+      <h2 class="home-title" id="my-seats">
+        {t("meSeats")}
+      </h2>
+      <ul class="mine-tickets">
+        {mine.map((one) => (
+          <li key={one.token}>
+            <a class="ticket mine-ticket" style={brandStyle(one.color)} href={`${BASE}/s/${one.slug}/book?kind=${one.kind}&day=${one.day}&long=${one.minutes}${one.at === null ? "" : `&at=${one.at}`}`}>
+              <StubDay day={one.day} now={Date.now()} />
+              <span class="mine-ticket-words">
+                <span class="mine-ticket-top">
+                  <strong class="mine-ticket-shop">{one.shop}</strong>
+                </span>
+                <span class="mine-ticket-what">
+                  {one.at === null ? t("seatAnyTime") : bookingClock(one.at, one.at + one.minutes * 60_000)} · {one.what}
+                </span>
+                <span class="mine-ticket-end">
+                  <span class={free.has(one.token) ? "chip chip-good" : "chip chip-new"}>{t(free.has(one.token) ? "seatFreeNow" : "seatStillFull")}</span>
+                </span>
+              </span>
+              <IconNext size={16} />
+            </a>
+            <button
+              type="button"
+              class="link-btn"
+              onClick={() => {
+                leaveSeats((had) => had.token === one.token);
+                setMine(seatsHere());
+              }}
+            >
+              {t("seatStop")}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** A booking still to come (or on now), as the smaller tickets of orders are: the day on its stub, the way to its own page. */
 function BookingTicket({ card, now }: { card: BookingCard; now: number }) {
-  const { top, date } = slotDayWords(vancouverDay(card.at), vancouverDay(now));
   return (
     <a class="ticket mine-ticket" style={brandStyle(card.shop.color)} href={`${BASE}/b/${card.code}`}>
-      <span class="ticket-day">
-        <strong>{top}</strong>
-        <span>{date}</span>
-      </span>
+      <StubDay day={vancouverDay(card.at)} now={now} />
       <span class="mine-ticket-words">
         <span class="mine-ticket-top">
           <strong class="mine-ticket-shop">{card.shop.name}</strong>

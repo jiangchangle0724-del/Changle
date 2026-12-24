@@ -1,8 +1,9 @@
 /**
  * 额头便利贴's two newer ways to play, in Safari with real fingers (../ios_touch.mjs): 面对面, a phone flat between two
- * people (a word looked at under a sheet that is held, answers tapped on a half that is upside down), and 只比划, for
- * sides (three passes, and the button for whoever talks). What to look for: does a held finger select or zoom
- * anything, is a tap on the turned half heard where it lands, does it tick, does the page stay where it is.
+ * people (a word looked at under a sheet that is held, answers tapped on a half that is upside down) or one on each
+ * forehead (here the one that scanned the code, lifted and taken down by a made-up hand), and 只比划, for sides (three
+ * passes, and the button for whoever talks). What to look for: does a held finger select or zoom anything, is a tap on
+ * the turned half heard where it lands, does it tick, does the page stay where it is, is a word covered in time.
  */
 const REAL = process.platform === "darwin";
 const EAR = `(() => {
@@ -13,6 +14,32 @@ const EAR = `(() => {
 })()`;
 const STILL = `(() => { const v = visualViewport; return Math.abs(scrollY) < 1 && Math.abs(v.offsetTop) < 1 && Math.abs(v.scale - 1) < 0.01 && !String(getSelection()); })()`;
 const WORD = `(document.querySelector(".pi-peek-pad [role=status]")?.textContent.trim() ?? "")`;
+/** A simulator is never held: this says of itself what a phone in a hand would (which way its screen looks, how far up), and when a word was covered. */
+const HAND = `(() => {
+  const at = (window.piAt = { yaw: 180, up: 45, covered: null });
+  window.piHand = (yaw, up, ms) => {
+    const was = { ...at }, t0 = performance.now();
+    at.covered = null;
+    const go = () => {
+      const t = Math.min(1, (performance.now() - t0) / ms), e = t * t * (3 - 2 * t);
+      at.yaw = was.yaw + (yaw - was.yaw) * e;
+      at.up = was.up + (up - was.up) * e;
+      if (t < 1) setTimeout(go, 10);
+    };
+    go();
+    const look = () => {
+      if (getComputedStyle(document.querySelector(".heads-pad")).visibility === "hidden") at.covered ??= { ms: Math.round(performance.now() - t0), yaw: Math.round(at.yaw), up: Math.round(at.up) };
+      else if (performance.now() - t0 < 3000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    return 1;
+  };
+  setInterval(() => {
+    const k = 0.5 * Math.sin(performance.now() / 40);
+    dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: ((at.yaw + k + 540) % 360) - 180, beta: 90 - at.up - k, gamma: 0 }));
+  }, 16);
+  return 1;
+})()`;
 const DOWN = REAL ? [[0, 40], [0, 95]] : [[0, 80], [0, 170]];
 
 export default async (h) => {
@@ -95,6 +122,44 @@ export default async (h) => {
   await h.shot("8-both");
   h.check(await h.js(STILL), "and the page stands where it stood");
 
+  // ---- a phone each: this is the one that scanned the code
+  await h.open("/g/post-it/play#vs=people.0123456789", { players: 0 });
+  h.check(await h.seen(".pi-hand-says", 20000), "opened by the code on the other phone: it says what is coming");
+  await h.js(EAR);
+  await h.js(HAND);
+  await h.wait(900);
+  await h.shot("9-scanned");
+  await press("/^准备好了$/");
+  h.check(await h.seen(".pi-worn.is-raise", 9000), "the pad, for a forehead");
+  await h.wait(1600);
+  h.check(await h.js(`!!document.querySelector(".pi-worn.is-raise")`), "still in their hand: it waits");
+  await h.js("piHand(0, 2, 500)");
+  h.check(await h.seen(".pi-worn.is-on", 12000), "on the forehead: 3, 2, 1, and the word");
+  await h.wait(900);
+  await h.shot("10-worn");
+  await h.js("piHand(180, 45, 550)");
+  h.check(await h.until("piAt.covered", 3000), "taken down, it is covered");
+  const c = await h.js("piAt.covered");
+  h.check(c && c.yaw < 125, `before they can read it (${JSON.stringify(c)})`);
+  await h.wait(700);
+  await h.shot("11-covered");
+  await h.js("piHand(0, 2, 500)");
+  h.check(await h.seen(".pi-worn.is-on", 5000), "back up, it goes on");
+  await h.wait(600);
+  await h.js("piHand(180, 45, 550)");
+  await h.seen(".pi-cover", 3000);
+  await h.wait(500);
+  t = await ticks();
+  await h.tap(".pi-cover .pi-say", 0);
+  h.check((await h.seen(".pi-reveal", 6000)) && (await ticks()) === t + 1, "me! With one tick");
+  await h.wait(900);
+  await h.drag(".pi-reveal-pull", [[0, -60], [0, -170]], 500);
+  h.check(await h.seen(".pi-reveal.is-open", 8000), "the note comes off");
+  await h.wait(900);
+  await press("/^好$/");
+  h.check(await h.seen(".pi-outcome", 6000), "a point for this side");
+  h.check((await h.errors()).length === 0, `no errors so far (${JSON.stringify(await h.errors())})`);
+
   // ---- sides, acting only
   await h.open("/g/post-it/play", { players: 4 });
   h.check(await h.seen(".pi-shelf-says", 20000), "the shelf again, with four people");
@@ -108,18 +173,18 @@ export default async (h) => {
   await h.tap(".pi-camp-one", 0);
   await h.wait(500);
   h.check(await h.js(`document.querySelectorAll(".pi-camp")[1].querySelectorAll(".pi-camp-one").length === 3`), "a name tapped goes over to the other side");
-  await h.shot("9-sides");
+  await h.shot("12-sides");
   await press("/^就这么分$/");
   await h.seen(".pi-hand", 6000);
   await h.wait(800);
-  await h.shot("10-up");
+  await h.shot("13-up");
   await press("/^准备好了$/");
   h.check(await h.seen(".heads-start", 9000), "the pad goes up");
   await h.wait(700);
   await h.tap(".heads-start");
   h.check(await h.seen(".heads-stage.is-play", 9000), "3, 2, 1");
   await h.wait(900);
-  await h.shot("11-acting");
+  await h.shot("14-acting");
   const left = () => h.js(`document.querySelectorAll(".heads-passes svg:not(.is-used)").length`);
   const word = () => h.js(`document.querySelector(".heads-pad").getAttribute("aria-label")`);
   for (let k = 0; k < 3; k++) {
@@ -144,6 +209,6 @@ export default async (h) => {
   await press("/^这轮到这儿$/");
   h.check(await h.seen(".pi-haul", 6000), "the wall");
   await h.wait(2600);
-  await h.shot("12-the-wall");
+  await h.shot("15-the-wall");
   h.check((await h.errors()).length === 0, `no errors (${JSON.stringify(await h.errors())})`);
 };

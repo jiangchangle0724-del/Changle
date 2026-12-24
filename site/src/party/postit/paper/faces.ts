@@ -43,7 +43,6 @@ function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: n
   ctx.roundRect(-0.94, -0.42, 1.88, 0.62, 0.13);
   ctx.stroke();
   ctx.restore();
-  line(ctx, "? ? ?", 0, -0.1, 0.36);
   // the face under it
   for (const x of [-0.24, 0.25]) {
     ctx.beginPath();
@@ -66,6 +65,8 @@ function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: n
     ctx.stroke();
   }
   ctx.restore();
+  // (at its real size: of letters a third of a pixel high, made big, Safari has the middle in the wrong place)
+  line(ctx, "? ? ?", cx, cy - 0.1 * s, 0.36 * s);
 }
 
 /** Somebody looking over an edge: two eyes, a tuft, and their fingers. */

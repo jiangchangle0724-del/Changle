@@ -32,6 +32,9 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `ofx.ts` | The OFX/QFX parser, one for every bank (IMP-3) |
 | `anycsv.ts` | A CSV file from any bank: the layout is worked out from the file, what the file leaves open is said, and the layout is kept with the account (IN-2 as amended) |
 | `read.ts` | The front door for a file: sniff, hand it to the reader for its format, or refuse with a reason |
+| `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
+| `xlsx.ts` | An Excel workbook's first sheet as CSV text |
+| `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
@@ -421,6 +424,10 @@ the first line is paid with it (`src/app/entry.ts`). It has no statement, so it 
 holds back what is left to spend; until the person says how much is in the wallet it is left out of what they have. Once
 there is one, a withdrawal from a machine is a move to it (`takesCash` in `src/core/classify.ts`), not spent twice.
 
+**A payment app** out of a bank card is on two bills: the app's says the shop, the card's says "ALIPAY *…". `src/app/funds.ts`
+finds the pairs (the app named in the card's own words, about the same amount, days apart), and the card's line is a move.
+It goes by the rates, so it is worked out again when they come (`turnAll` in `src/app/once.ts`).
+
 **Chinese names and words** (`src/core/han.ts`) are filed by the longest word found anywhere in them, after the kind a
 statement gives; what people file apart (理发, 宠物, 转账) is left out on purpose.
 
@@ -733,6 +740,26 @@ Kinds the apps file under become categories through `src/core/han.ts`; money tha
 
 To try it on more than the two pictures in `tests/pictures/` (drawn by `scripts/ocr/pictures.mjs`): draw your own. **Never
 a real one**, yours or anyone's, in the repository, an issue or a chat (SEC-12): try those in the app itself.
+
+## The payment apps' own files, Excel and zips
+
+For months at once the two apps email a file for "用于个人对账": Alipay a CSV in GB 18030, WeChat Pay an .xlsx (a CSV
+before 2025), each in a zip with a password that the app sends the person in a message. The zip is chosen as it is.
+
+1. **The zip** (`src/core/zip.ts`; `web/app/ui/Unzip.tsx` asks for the password): the statements in it take its place
+   among the files chosen, so everything after goes as if they had been chosen themselves. `.csv`, `.xlsx`, `.ofx`,
+   `.qfx`, `.pdf` and `.txt` are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
+2. **A workbook** (`src/core/xlsx.ts`) becomes the CSV text of its first sheet, days and times written out, and is then
+   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls` is not read.
+3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
+   money went is a word in a column, some rows only move money, and what was paid back whole is left out with its
+   refund. The totals at the top of the file are what the lines are checked against (`off`: 0 when they agree).
+4. **The same payment in a picture and in the file is one**, by its minute and amount (`ref`). The two can differ by a few
+   minutes, or by whole hours where the phone is not on Beijing's clock: such a pair is shown as a likely repeat and the
+   person says (`mayBeOne` in `dedupe.ts`).
+
+`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows.
+Their columns are as public descriptions of the files have them; no real one was seen here (SEC-12).
 
 ## Run it
 

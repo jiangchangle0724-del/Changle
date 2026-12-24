@@ -1,17 +1,16 @@
 import { ArrowDown, ArrowUp, Check, Pause, Volume2, X } from "lucide-react";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { reduced } from "../../lib/anim";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
 import { useBackCloses } from "../../router";
 import { Button } from "../../ui/Button";
-import { paperRgb, type PaperColor } from "./art";
+import type { PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { Head, type Turn } from "./head";
 import type { Face } from "./paper/faces";
-import { markerReady } from "./paper/marker";
-import { GIVES, Pad } from "./paper/pad";
+import { GIVES } from "./paper/pad";
 import type { Way } from "./paper/peel";
-import { PASSES } from "./ways";
+import { usePadStage } from "./paper/stage";
+import { PASSES } from "./way";
 import "./heads.css";
 
 export type StageHandle = {
@@ -24,9 +23,6 @@ export type StageHandle = {
 };
 
 export type StageStep = "raise" | "count" | "play" | "time";
-
-/** Paper drawn by the graphics chip where there is one (and `?paper=flat` for the tests, and to compare). */
-const plainPaper = () => typeof location !== "undefined" && /[?&]paper=flat\b/.test(location.href);
 
 /** How far a sheet is pulled before it comes off when let go, and from one bit of its glue to the next, of the screen's height. */
 const OFF = 0.2;
@@ -108,58 +104,13 @@ export function HeadsStage({
   /** (before the turn has started) */
   onLeave: () => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const band = useRef<HTMLDivElement>(null);
+  const { root, holder, band, pad, turn, setHeld, w, h } = usePadStage({ paper, zh, faces, step });
   const tape = useRef<HTMLSpanElement>(null);
-  const pad = useRef<Pad | null>(null);
   const head = useRef<Head | null>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const [turned, setTurned] = useState<Turn>(0);
-  // the page is wide: the browser has turned it with the phone already
-  const turn: Turn = box.w > box.h ? 0 : turned;
-  const side = turn === 90 || turn === -90;
-  const [w, h] = side ? [box.h, box.w] : [box.w, box.h];
   const now = useRef({ step, paused, onRaised, onAnswer, turn, h });
   now.current = { step, paused, onRaised, onAnswer, turn, h };
 
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // the pad lives as long as the stage, on a canvas of its own (a canvas can't be used again once let go)
-  useLayoutEffect(() => {
-    const at = holder.current;
-    if (!at) return;
-    const canvas = document.createElement("canvas");
-    at.append(canvas);
-    const p = new Pad(canvas, paperRgb(paper), reduced(), plainPaper());
-    pad.current = p;
-    let live = true;
-    void markerReady().then(() => live && p.rewrite());
-    return () => {
-      live = false;
-      pad.current = null;
-      p.end();
-      canvas.remove();
-    };
-  }, [paper]);
-
   useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text), turn: () => now.current.turn }), []);
-
-  useLayoutEffect(() => {
-    if (w && band.current) pad.current?.size(w, h, band.current.offsetHeight, zh);
-  }, [w, h, zh, paper, step]);
-  const says = JSON.stringify(faces);
-  useLayoutEffect(() => {
-    pad.current?.deal(JSON.parse(says) as Face[]);
-  }, [says, paper]);
 
   const answer = (ok: boolean) => {
     if (now.current.step !== "play" || now.current.paused) return;
@@ -177,7 +128,7 @@ export function HeadsStage({
     const listen = (e: DeviceOrientationEvent) => {
       if (e.beta === null) return;
       const go = hd.read(e.beta, e.gamma ?? 0, performance.now());
-      setTurned(hd.turn);
+      setHeld(hd.turn);
       const { step: s, paused: p } = now.current;
       if (s === "raise" && hd.raised && !raised) {
         raised = true;
