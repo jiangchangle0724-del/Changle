@@ -710,14 +710,15 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return st.go && pass ? flopping(st, since, phase, pass) : falling(st, since, phase);
     case "demo": {
       // how it goes, over and over: standing straight, back as far as the first bar asks, held, and up again
-      const u = (since % DEMO_S) / DEMO_S;
-      const back = easeInOut(clamp01((u - 0.22) / 0.2)) * (1 - easeInOut(clamp01((u - 0.66) / 0.14)));
+      const back = demoBack(since, st.go !== undefined);
       const j = leaning(DEMO_DEG * back, 0);
       const still = idling(t, phase, st.look);
       j.z = Z_BEFORE;
       j.x = still.x * (1 - back);
       j.chestZ = still.chestZ * (1 - back);
       j.headY = still.headY * (1 - back);
+      // (a bar to walk under: the steps too, on the spot)
+      if (st.go !== undefined) treading(j, ((since % DEMO_WALK_S) - DEMO_STEPS_AT) / DEMO_STEP_S);
       return j;
     }
     case "sit": {
@@ -804,6 +805,17 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
 /** The demonstration: how long once through takes, and how far back it goes. */
 const DEMO_S = 4.4;
 const DEMO_DEG = 26;
+/** ...and with steps in it: when they begin, how long each is, and all of it. */
+const DEMO_STEPS_AT = 2;
+const DEMO_STEP_S = 0.52;
+const DEMO_WALK_S = DEMO_STEPS_AT + WALK_STEPS * DEMO_STEP_S + 1.7;
+/** How far back a demonstration is, `since` seconds into it (0 straight, 1 as far as it goes): down, held (or walked) there, and up. */
+export function demoBack(since: number, walk: boolean) {
+  const long = walk ? DEMO_WALK_S : DEMO_S;
+  const s = since % long;
+  const up = walk ? DEMO_STEPS_AT + WALK_STEPS * DEMO_STEP_S + 0.15 : DEMO_S * 0.66;
+  return easeInOut(clamp01((s - DEMO_S * 0.22) / (DEMO_S * 0.2))) * (1 - easeInOut(clamp01((s - up) / (DEMO_S * 0.14))));
+}
 
 /** Standing about: weight from foot to foot, a breath, a look round. */
 function idling(t: number, phase: number, look = 0): Joints {
@@ -942,6 +954,18 @@ function striding(j: Joints, z: number, go: number, pass: Pass) {
   }
   // (and the weight is over the one that stands)
   j.x += (foot ? -1 : 1) * 0.014 * Math.sin(Math.PI * k);
+}
+
+/** The `k`th step (from 0, and how far into it) of so many on the spot: a foot up and down again, and then the other. */
+function treading(j: Joints, k: number) {
+  if (k <= 0 || k >= WALK_STEPS) return;
+  const i = Math.floor(k) % 2 ? 1 : 0;
+  const up = Math.sin(Math.PI * (k % 1));
+  const leg = legTo(j.hipY, 0.07 * up - j.hipZ, ANKLE + 0.08 * up);
+  j.thigh[i] = leg.thigh - j.pelvisX;
+  j.knee[i] = leg.shin - leg.thigh;
+  j.ankle[i] = -leg.shin;
+  j.x += (i ? -1 : 1) * 0.02 * up;
 }
 
 /** The jog back round the stand: how wide it goes round, how fast (metres a second), and how long a pair of steps is. */

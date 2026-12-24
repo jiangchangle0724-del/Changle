@@ -8,7 +8,7 @@ import type { Face } from "./faces";
 import { makeFireworks } from "./fireworks";
 import { makeFloat } from "./float";
 import { DUCK, hatOn, press } from "./hats";
-import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, walkedOut, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
+import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, demoBack, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, walkedOut, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
 import { makePainter } from "./painter";
 import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
@@ -482,7 +482,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (now - f.hop < 0.9) return "joy";
     switch (pose) {
       case "demo":
-        return since % 4.4 > 1.2 && since % 4.4 < 3.2 ? "focus" : calm;
+        return demoBack(since, f.state.go !== undefined) > 0.2 ? "focus" : calm;
       case "lean":
         return f.state.lean > barAngle + 14 && barAngle < 70 ? "oops" : lean > 34 ? "strain" : lean > 5 ? "focus" : "smile";
       case "pass":

@@ -12,7 +12,7 @@
  * and more from each of nine. Walking, it counts what the sensor on their ankle has (98 to 100 steps in
  * a hundred, whoever it is), and still does (99 to 105) when the same walk is played at half the speed,
  * its pushes a quarter as strong. Standing still it counts one in five minutes, and bending over and
- * back up twenty times none. tests/limbo-steps.test.ts has a few seconds of them. Nobody has recorded
+ * back up one in a hundred times. tests/limbo-steps.test.ts has a few seconds of them. Nobody has recorded
  * people walking bent over backwards: that these numbers fit them too is for a real phone to say.
  */
 
@@ -29,8 +29,13 @@ const STEP_GAP_MS = 280;
 /** What is slower than steps (a sway) and what is quicker (a shake) comes out: over so many seconds. */
 const SLOW_S = 0.4;
 const QUICK_S = 0.07;
-/** Turning more than this (degrees) within this long (ms) is the body bending, down to the bar or up from it, and no step. */
+/**
+ * Leaning this much further back (degrees), or less far, within this long (ms) is the body bending, down to the
+ * bar or up from it, and no step; and so is turning any way at all, but twice as much of it: swaying from side to
+ * side is how anybody walks bent over backwards.
+ */
 const BEND_DEG = 12;
+const TURN_DEG = 24;
 const BEND_MS = 400;
 /** Which way is down, from a phone that can't say: the pull averaged over so many seconds, for the push and (quicker) for the bending. */
 const DOWN_S = 0.8;
@@ -41,7 +46,9 @@ const unit = (v: V3): M3 => {
   const n = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / n, v[1] / n, v[2] / n];
 };
-const COS_BEND = Math.cos((BEND_DEG * Math.PI) / 180);
+const COS_TURN = Math.cos((TURN_DEG * Math.PI) / 180);
+/** How far the phone lies back, from which way the pull goes (degrees; which sign it has is the phone's own affair). */
+const lying = (way: M3) => (Math.asin(Math.max(-1, Math.min(1, way[2]))) * 180) / Math.PI;
 
 /**
  * Counts steps. `add` takes every reading, and gives back true for the one that completes a step; `rise`
@@ -93,7 +100,7 @@ export function stepCounter() {
       lately.push({ t, way });
       while (t - lately[0].t > BEND_MS) lately.shift();
       const was = lately[0].way;
-      const bending = way[0] * was[0] + way[1] * was[1] + way[2] * was[2] < COS_BEND;
+      const bending = Math.abs(lying(way) - lying(was)) > BEND_DEG || way[0] * was[0] + way[1] * was[1] + way[2] * was[2] < COS_TURN;
       // (up and down is along the pull, whichever way the phone hangs, and whichever sign it gives the two)
       const d = unit(down);
       let push = 0;

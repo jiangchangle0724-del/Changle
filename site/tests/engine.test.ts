@@ -21,7 +21,7 @@ import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes"
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
-import { LIMBO_MODES, PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, angleFor, atFloor, barAngleAt, barFor, barTo, easedAngle, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
+import { LIMBO_MODES, PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, WALK_STEPS, angleFor, atFloor, barAngleAt, barFor, barTo, barWindowMs, easedAngle, kindFor, limboAngle, shortOf, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { drawSong, FREEZE_SONGS, inSeason, musicOk, olden, planRound, POSE_COUNT, sectionOf, songAfter, songBpm, SONG_KINDS, tricksOn } from "../src/shared/engine/games/freezeRound";
 import { POSES } from "../src/party/freeze/poses";
@@ -5589,6 +5589,61 @@ test("limbo steady and tilt: the bar stops at 82, where a tilt can still be told
   ok(v.phase === "end" && v.winner === "p2", "p0 held it second: p2 wins");
 });
 
+test("limbo walk under: down to the bar and four steps, told to the table as they are taken; and with nobody under, whoever got furthest", () => {
+  ok(LIMBO_MODES.includes("walk") && !PARTY_KINDS.includes("walk"), "a way to play of its own, and party never springs it on anybody");
+  const bar = barFor("walk", 3, () => 0);
+  ok(bar.kind === "walk" && bar.steps === WALK_STEPS && kindFor("walk", null, () => 0, 3) === "walk", `every bar asks for ${WALK_STEPS} steps`);
+  ok(barWindowMs(bar) > barWindowMs(barFor("classic", 3, () => 0)) + 5000, "and is open longer for them");
+  ok(limboAngle(16, "walk") === POSE_DEEPEST && atFloor(13, "walk") && !atFloor(12, "walk"), "nobody walks lying flat: it stops at 82 too");
+  ok(shortOf(bar, 45, 47, 3) < shortOf(bar, 45, 60, 2) && shortOf(bar, 45, 50, 2) < shortOf(bar, 45, 47, 2) && shortOf(barFor("classic", 3, () => 0), 45, 40, 3) === 5, "closest: the steps first, then how deep; at any other bar only how deep");
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "limbo" });
+  t.g("p0", "mode", { mode: "walk" });
+  for (const p of ["p0", "p1", "p2", "p3"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  const view = () => t.view<V<"limbo">>("p3");
+  ok(view().bar.kind === "walk" && view().angle === 20 && Object.keys(view().steps!).length === 0, "the first bar, nobody under it yet");
+  t.g("p1", "step", { n: 1 });
+  countedIn(t);
+  t.g("p1", "step", { n: 2 });
+  ok(view().steps!.p1 === 2, "two steps under, and everybody's phone has it");
+  for (const n of [1, "x", null, -3, undefined]) t.g("p1", "step", { n });
+  ok(view().steps!.p1 === 2, "nobody is seen going back");
+  t.g("p2", "step", { n: 99 });
+  ok(view().steps!.p2 === WALK_STEPS, "nor further than there is to go");
+  t.g("p2", "pass", { deg: 24 });
+  t.g("p0", "pass", { deg: 22 });
+  // p1 comes up half way, p3 never sets off
+  t.g("p1", "fail", { deg: 26 });
+  t.g("p1", "step", { n: 4 });
+  ok(view().failed.join() === "p1" && view().steps!.p1 === 2, "p1 came up into it at two, and that is where they stay");
+  t.advance(23_000);
+  ok(view().phase === "result" && view().out.join() === "p1,p3", `p1 and p3 are out (${view().out})`);
+  t.advance(7100);
+  ok(view().phase === "go" && view().angle === 30 && Object.keys(view().steps!).length === 0, "the next bar, and everybody's steps are their own again");
+  countedIn(t);
+  // nobody gets under this one: p0 leaned much further, p2 took one step more
+  t.g("p0", "best", { deg: 47 });
+  t.g("p2", "best", { deg: 31 });
+  t.g("p0", "step", { n: 1 });
+  t.g("p2", "step", { n: 2 });
+  t.g("p0", "fail", { deg: 47 });
+  t.g("p2", "fail", { deg: 31 });
+  ok(view().phase === "end" && view().winner === "p2", "neither gets out on the other side: p2 got further, and wins");
+  // (it waits until they have hit the water)
+  t.advance(1600);
+  const last = t.pens().at(-1)!;
+  ok(last.who.join() === "p0" && last.note?.zh === "林波舞：走到一半，碰杆了" && t.pens()[0].note?.zh === "林波舞：没过去", `and the cards say how it went (${t.pens().map((p) => p.note?.zh).join(" / ")})`);
+  // and steps are nothing at another bar
+  const c = setup(2);
+  c.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1"]) c.g(p, "sensor", { on: true });
+  c.g("p0", "go");
+  countedIn(c);
+  c.g("p1", "step", { n: 2 });
+  ok(Object.keys(c.view<V<"limbo">>("p0").steps!).length === 0, "a classic bar counts none");
+});
+
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
@@ -5927,6 +5982,12 @@ test("limbo coach: what the phone says to someone who can't see it", () => {
   ok(coaching("tilt", { lean: 25, target: 20, side: -10, want: -15 }).say === "side", "not tilted left enough: tilt further");
   ok(coaching("tilt", { lean: 25, target: 20, side: -16, want: -15, hold: 0.2 }).say === "on", "tilted enough: there");
   ok(coaching("tilt", { lean: 10, target: 20, side: 20, want: 15 }).say === "down", "not back enough comes first");
+  // walking under: lean back, walk, stay low, one more step
+  const under = (m: object) => coaching("walk", { lean: 24, target: 20, over: true, left: 4, low: 0, ...m });
+  ok(under({ lean: 12, over: false }).say === "down" && !under({ lean: 12, over: false }).line, "walking under: down to the bar first, as at any other");
+  ok(under({}).line === "walk" && under({}).say === "on" && under({ left: 2 }).line === "walk" && under({ left: 1 }).line === "last", "then walk, up to the last step, which it says");
+  ok(under({ lean: 14, low: 0.6 }).say === "down" && under({ lean: 14, low: 0.6 }).line === "low" && under({ lean: 14, low: 0.6 }).urgency === 0.6, "coming up into the bar: stay low, the nearer the harder");
+  ok(under({ lean: 38, danger: 0.7 }).say === "up" && !under({ lean: 38, danger: 0.7 }).line, "and much too far back is as at any other bar");
 });
 
 test("limbo band: a gear up every bar, the calypso itself untouched", () => {

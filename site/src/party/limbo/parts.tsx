@@ -289,7 +289,8 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
 const DEAF_MS = 1500;
 /** ...so on that one they go under by themselves, a step this often, for as long as they stay down. */
 const DEAF_STEP_MS = 900;
-const v3 = (a: DeviceMotionEventAcceleration | null): V3 | null => (a && a.x !== null && a.y !== null && a.z !== null ? [a.x, a.y, a.z] : null);
+/** (nothing at all, to the last digit, is a phone without a gyroscope saying that it can't tell) */
+const v3 = (a: DeviceMotionEventAcceleration | null): V3 | null => (a && a.x !== null && a.y !== null && a.z !== null && (a.x || a.y || a.z) ? [a.x, a.y, a.z] : null);
 
 /**
  * Walk under (走过去) while `on`: lean back to `target`, then take `need` steps (steps.ts) without coming

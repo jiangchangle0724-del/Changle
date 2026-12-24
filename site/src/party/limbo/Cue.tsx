@@ -53,7 +53,7 @@ export function readWalk(target: number, m: ReturnType<typeof useWalk>, zh: bool
   if (!m.over) return { ...DARK, near: Math.max(0, Math.min(1, m.lean / Math.max(1, target))) * 0.94, way: "down", say: zh ? "再往后仰" : "Lean back" };
   if (m.low > 0) return { near: 1, flood: 1, tone: "stop", round: m.hold, roundTone: "stop", way: "down", say: zh ? "别起来！" : "Stay low!" };
   const left = m.need - m.n;
-  return { near: 1, flood: 1, tone: "gel", round: m.hold, roundTone: "hold", way: "walk", say: !m.n ? (zh ? "往前走！" : "Walk!") : left === 1 ? (zh ? "最后一步！" : "One more!") : zh ? `再走 ${left} 步` : `${left} more steps` };
+  return { near: 1, flood: 1, tone: "gel", round: m.hold, roundTone: "hold", way: "walk", say: !m.n ? (zh ? "往前走！" : "Walk!") : left === 1 ? (zh ? "最后一步！" : "One more!") : zh ? `再走 ${left} 步` : `${left} to go` };
 }
 
 /** A moving bar: with it (the picture lit), or off it (how long that may go on runs round the edge). */

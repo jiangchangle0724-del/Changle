@@ -284,8 +284,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     need: bar.steps,
     onStep: (n) => {
       if (phase.k !== "try") return;
+      // (heard, not felt: a buzz would be the phone feeling itself)
       footstep(n);
-      haptic(24);
       setSteps((s) => ({ ...s, [alive[phase.i]]: n }));
     },
     // up into the bar half way under it: out
@@ -612,8 +612,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，大家全过了就一次降两格；没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
-          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round, two notches at once when everyone makes it. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady and tilt through): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
+          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，大家全过了就一次降两格；没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住、歪着过和走过去到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
+          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round, two notches at once when everyone makes it. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady, tilt through and walk under): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
       </p>
       <p>
         {zh
@@ -702,7 +702,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       pose: phase.k === "ready" ? (intro ? "idle" : "demo") : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell ? "fall" : blind ? "idle" : "fail") : "idle",
       lean: trying ? liveLean : undefined,
       side: trying && kind === "tilt" ? pose.side : undefined,
-      go: trying && walking ? walk.hold : undefined,
+      // (and before it's their turn, showing how it goes, they take the steps on the spot)
+      go: !walking ? undefined : trying ? walk.hold : phase.k === "ready" ? 0 : undefined,
     };
   });
   const shot: ShotName = again ? (again.stage === "lean" ? "lean" : again.clip.how) : hanging ? "photo" : phase.k === "end" ? "top" : phase.k === "bar" ? "table" : phase.k === "ready" ? (intro ? "bar" : "ready") : phase.k === "count" ? "count" : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell || phase.hit ? "fall" : blind ? "ready" : "fail") : "ready";
@@ -732,7 +733,6 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             className: "lb-steps tabular",
             over: (
               <>
-                {solo ? "" : `${brief(cur?.name ?? "")} · `}
                 {zh ? `横杆 ${angle}°，现在 ${Math.round(liveLean)}°` : `Bar ${angle}°, now ${Math.round(liveLean)}°`}
                 <b className="lb-time tabular">{zh ? `${left} 秒` : `${left}s`}</b>
               </>

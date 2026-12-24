@@ -181,8 +181,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     ...body,
     need: bar.steps,
     onStep: (n) => {
+      // (heard, not felt: a buzz would be the phone feeling itself)
       footstep(n);
-      haptic(24);
       walked.current = n;
       g("step", { n });
     },
@@ -258,8 +258,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     <>
       <p>
         {zh
-          ? `每个人把自己的手机竖着贴在胸前，屏幕朝外，音乐响起后一起往后仰，仰到横杆的角度，撑住一秒多就算过。每一杆都更低，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
-          : `Everyone holds their own phone upright on their chest, screen out. When the music plays, lean back together to the bar's angle and hold it for a second or so. Every bar is lower. Miss and you're out (${drink}); the last one standing wins. The bar stops at 90° (the phone flat; 82° in hold steady and tilt through): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
+          ? `每个人把自己的手机竖着贴在胸前，屏幕朝外，音乐响起后一起往后仰，仰到横杆的角度，撑住一秒多就算过。每一杆都更低，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住、歪着过和走过去到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
+          : `Everyone holds their own phone upright on their chest, screen out. When the music plays, lean back together to the bar's angle and hold it for a second or so. Every bar is lower. Miss and you're out (${drink}); the last one standing wins. The bar stops at 90° (the phone flat; 82° in hold steady, tilt through and walk under): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
       </p>
       <p>{zh ? "手机就是裁判：开始前每部手机都要允许动作感应，测不了角度的手机这局当观众。" : "The phones are the judges: each has to allow motion sensing before the game starts, and one that can't measure watches."}</p>
       <p>{earRules(zh)}</p>
