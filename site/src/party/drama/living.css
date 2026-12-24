@@ -588,7 +588,7 @@
 .dm-hung-art .f-w { fill: #ffffff; }
 .dm-hung-art .f-ice { fill: #d4ecff; }
 .dm-hung-art .f-s { fill: rgb(40 10 40 / 0.18); }
-.dm-hung-art path.f-s[d*="M34 15l27"] { fill: none; stroke: rgb(40 10 40 / 0.28); stroke-width: 1.8; }
+.dm-hung-art .f-ls { fill: none; stroke: rgb(40 10 40 / 0.28); stroke-width: 1.8; }
 .dm-hung-art .f-h { fill: rgb(255 255 255 / 0.72); }
 .dm-hung-art .f-hh { fill: none; stroke: rgb(255 255 255 / 0.6); stroke-width: 3.6; }
 .dm-hung-art .f-l { fill: none; stroke: #b6a7c8; stroke-width: 3; }

@@ -19,7 +19,7 @@ const STORIES = `
 family-new-year-dumplings | dining fireworks.3 | festive>mischief | crackersfar dishes laughter | potlid gasp | sniff | coins | giggle | coinspill cheer | warm warm tense gold
 love-anniversary-gift | nightstreet.4 | romance>melodrama | carpass | cardoor spray | throat | buzz | heartbeat | cards | night warm tense rose
 office-missing-bonus | office | corporate>whodunit | typing phonefar | boxopen gasp | paper | chair | pocket | deskphone | day cool tense day
-crime-mansion-wine | banquet.3 clock.4 | noir>suspense | thunderfar clink | powerdown gasps | pour | cloth | clockchime | jewel | dim candle tense cool
+crime-mansion-wine | banquet.3 clock.4 | noir>suspense | thunderfar clink | powerdown pour gasps | clink | cloth | clockchime | jewel | dim candle tense cool
 palace-poisoned-soup | court | palace>suspense | chimes | stomach kneel | bowl | sniff | kneel | gong gasps | gold warm tense candle
 show-livestream-sales | studio | showtime>mischief | dings | sizzle splat | tap | dings | airhorn | dings boos | tv tv red tv
 family-cake-floor | dining | kids>mischief | laughter elevator | phone elevator | beeps | knock | partyhorn | phone cheer | warm warm tense gold+confetti
@@ -28,14 +28,14 @@ family-group-vote | dining.3 | mischief | dishes | ding ding | unlock | ding | b
 family-downpayment-envelope | restaurant | whodunit>melodrama | dishes | envelope gasp | pocket | phone | register | phone register | warm dim tense warm
 family-ex-seating | dining | mischief | dishes laughter | paper match | whoosh | chair | clink | ding ding | candle candle tense warm
 family-will-parking | clock | melodrama>mischief | tick cough | envelope gasps | paper | keys carhorn | steps | ding laughter | dim dim warm day
-love-proposal-subtitles | sea | romance>mischief | gulls | kneel boing | beeps | murmur | drumroll | murmur | dusk dusk cool rose+hearts
+love-proposal-subtitles | sea | romance>mischief | gulls | kneel boing | chips beeps | murmur | drumroll | murmur | dusk dusk cool rose+hearts
 love-rainy-umbrella | rain street.3 | bossa | thunderfar carpass | umbrella | doorbell | beeps | wetsteps | beeps gasp | rain: night night cool warm
 love-noodle-review | kitchen.4 | mischief | dishes | ding | bikebell | knock | slurp | ding sob | warm warm cool warm
 love-wedding-plus-one | hall.4 | wedding>mischief | feedback clink | feedback gasp | typing | phone | churchbell | ding | petals: warm rose tense rose
 love-key-under-pot | birds | mischief>melodrama | gust | ceramic keys | sigh | paper | heartbeat | keys | day day tense dusk
-love-honeymoon-refund | restaurant | bossa>mischief | clink dishes | plate | register | register | clink | deskbell | candle candle tense candle
+love-honeymoon-refund | restaurant | bossa>mischief | clink dishes | plate | musicbox | register | clink | deskbell | candle candle tense candle
 office-party-speech | audience | showtime>mischief | feedback cough | mictap laughs | tap | tick | applause | phone gasps | stage stage tense stage
-office-remote-beach | rainwindow.3 sea.6 | island>corporate | gulls typing | wave | callin | callin | typing | callin gasp | day day tense day
+office-remote-beach | rainwindow.3 sea.6 | island>corporate | gulls typing | wave | callin | callin | beeps | callin gasp | day day tense day
 office-fridge-label | machine.4 | mischief | drip typing | fridge | chopsticks | pencil | fridge | pencil | cool cool tense cool
 office-promotion-toast | hall.4 | showtime>mischief | clink | whoosh gasps | paper | chair | applause | ding | stage warm tense gold+confetti
 office-secret-reference | office | whodunit>mischief | printer phonefar | ding printer | slam | typing | sigh | ding laughter | day tense day day
@@ -50,7 +50,7 @@ palace-dragon-robe | court | palace>mischief | chimes birdcall | cloth gasp | sc
 palace-exam-blank-scroll | court | palace>mischief | chimes | scroll gasps | paper | brush | kneel | gong laughs | gold dim tense gold
 palace-lantern-wish | crickets court.3 | palacenight>mischief | crackersfar | cloth | brush | yawn | match | gong | lanterns: night night dim gold
 palace-jade-betrothal | banquet.3 court.3 | palace>mischief | chimes clink | jewel gasps | scroll | murmur | jewel | gong | gold gold tense rose
-palace-cold-palace-menu | wind.4 court.3 | palacenight>mischief | creak crow | dooropen | page | bowl | kneel | gong gasps | leaves: grey cool tense warm
+palace-cold-palace-menu | wind.4 court.3 | palacenight>mischief | creak crow | dooropen | crunch page | bowl | kneel | gong gasps | leaves: grey cool tense warm
 palace-vault-echo | cave | heist>mischief | drip | chest applause | keys | tick | kneel | knock applause | dim dim tense gold+confetti
 show-talent-mute | audience | showtime>mischief | feedback fart | fart mictap | fart | fart gong | fart laughs | applause fart | stage stage red stage
 show-cooking-score | kitchen audience.4 | showtime>game | dishes | drumroll gasps | paper | boil | clink | phone | stage warm tense gold
@@ -74,14 +74,14 @@ family-mom-phone-locked | kitchen.4 | kids>mischief | sizzle dishes | error | ti
 family-new-car-scratch | birds street.3 | mischief>suspense | dog carpass | metal | carstart | rummage | carstart | beeps | day day tense dusk
 show-rehearsal-leak | backstage | showtime>mischief | mictap | dings | unlock | fanfare | offkey | dings cheer | tv cool gold stage
 love-library-letter | library | tender>romance | page steps | page gasp | pencil | heels | pencil | steps | dust: dusk warm rose dusk
-crime-porch-package | birds street.3 | whodunit>suspense | dog carpass | steps doorbell | doorslam | ding | ding | doorbell | day cool tense dusk
+crime-porch-package | birds street.3 | whodunit>suspense | rooster carpass | doorbell rooster | doorslam | ding | ding | doorbell | day cool tense dusk
 palace-decree-extra-stroke | building court.2 | palace>mischief | hammer | scroll crowdcheer | cloth | horse | kneel | gong | day warm tense gold
 love-valentine-lunch | restaurant.3 clock.3 | romance>melodrama | clink | slam | tick | cloth | heartbeat | phone | rose dim tense rose
-palace-hairpin-guardroom | court | palace>suspense | chimes | jewel | cloth | sniff | kneel | armor | gold dim tense gold
+palace-hairpin-guardroom | court | palace>suspense | chimes | jewel | creak | sniff | kneel | armor | gold dim tense gold
 family-designer-bag | clock.3 dining.2 | jazz>mischief | heels | thud | zip | register | paper | phone | warm cool tense warm
 show-charity-stream | studio | showtime>suspense | dings | error gasp | typing | tick | dings | ding | tv cool tense tv
 office-recalled-message | office | mischief | typing phonefar | ding laughter | typing | scissors | spray | ding scissors | day cool tense day
-crime-halloween-ballot-box | party.4 wind.3 | spooky | owl cathiss thunderfar | paper | witch | creak | wolf | witch | fog: night orange green night
+crime-halloween-ballot-box | party.4 wind.3 | spooky | owl dog thunderfar | paper | witch | creak | wolf | witch | fog: night orange green night
 family-mahjong-red-dragon | mahjong | mischief>whodunit | laughter tiles | tiles | tiles | tile | tile | tile gasp | warm warm tense warm
 show-ktv-perfect-score | bar | club>showtime | cheer | fanfare gasp | offkey | boos | offkey | applause | disco disco tense disco
 love-secret-santa-letter | fire party.3 | christmas>romance | jingle | paperrip | paper | gasp | jingle | awkward | fire warm rose warm
@@ -98,15 +98,15 @@ family-envelope-old-flame | banquet | wedding>melodrama | clink murmur | envelop
 office-secret-santa-mugs | office.3 | christmas>mischief | jingle | paperrip clink | paper | clink | clink | heels | warm warm tense warm
 show-couple-account-single | studio | melodrama>suspense | dings | ding run | typing | gasp | typing | dings | tv cool tense tv
 palace-portrait-mole | court | palace>mischief | chimes | scroll gasp | steps | brush | brush | gong laughs | candle candle tense gold
-crime-poker-night-ring | bar.3 | jazz>noir | chips cards | chips gasp | cards | sigh | heartbeat | dooropen | smoke: dim dim tense dim
+crime-poker-night-ring | bar.3 | jazz>noir | chips cards | chips gasp | cards | sigh | buzz heartbeat | dooropen | smoke: dim dim tense dim
 love-time-capsule-letter | party.3 crickets.3 | tender>romance | clink | chest paper | schoolbell | dooropen | heartbeat | steps | dusk warm tense rose
 office-salary-sheet-leak | office | noir | typing ding | ding | typing | ding ding | doorslam | ding ding | cool cool tense cool
-palace-lantern-masked-dancer | crickets court.3 | palacenight | chimes | cloth | steps | handdrum | kneel | guzheng | lanterns: night night rose gold
+palace-lantern-masked-dancer | crickets court.3 | palacenight | chimes crackersfar | cloth | steps | handdrum | kneel | guzheng | lanterns: night night rose gold
 solo-best-man-speech | banquet | wedding>mischief | clink cough | feedback | laughs | drumroll | clink crowdcheer | feedback | warm warm tense gold
 solo-weather-report | studio | news>action | tap | newsjingle | gust | thunder alarm | newsjingle | alarm thunder | tv tv tense+storm tv
 solo-job-interview | office.3 clock.4 | corporate>mischief | tick typing | knock chair | paper | gulp | heartbeat | dooropen | day cool tense day
 solo-live-workout | gym | gym | whistle | whistle | cheer | crack | crowdcheer whistle | dings | day day tense gold
-solo-birthday-call | rainwindow.3 clock.2 | tender | carpass | dial | sigh | dooropen | hangup | dooropen | night warm dim warm
+solo-birthday-call | rainwindow.3 clock.2 | tender | carpass | dial | dog | dooropen | hangup | dooropen | night warm dim warm
 solo-museum-guide | museum | quirky>suspense | steps cough | steps | camera | glasstap | register | steps | dim spot tense day
 solo-ex-wedding-toast | banquet | wedding>melodrama | clink cough | feedback | gasps | chair | clink | chair gasps | petals: rose warm tense rose
 solo-ceo-press | audience.3 | suspense>mischief | camera | cameras | gulp | cameras | slam | cameras gasps | flash cool tense flash
@@ -119,16 +119,16 @@ solo-restaurant-proposal | restaurant | romance>mischief | clink | clink | heart
 solo-dating-show | audience | showtime>romance | crowdcheer | fanfare | heartbeat | buzzer | drumroll | phone gasps | stage rose tense rose+hearts
 solo-eulogy | church rainwindow.3 | elegy>mischief | sob cough | churchbell | sob | gasps | paper | chair paper | grey grey tense dim
 love-wedding-rings | hall.4 clock.3 | wedding>action | heels churchbell | boxopen scream | heels | rummage | churchbell | doorslam | petals: rose cool tense rose
-family-camp-snacks | lake crickets.3 | camping>whodunit | owl loon | zip crunch | snore | crunch | raccoon | raccoon | dawn dusk tense fire
+family-camp-snacks | lake crickets.3 | camping>whodunit | owl loon | zip crunch | snore beeps | crunch | raccoon | raccoon | dawn dusk tense fire
 office-potluck-chili | hall.4 | mischief | dishes | cough gulp | potlid | gulp | applause | ding | steam: warm warm red warm
 show-karaoke-skip | bar | club | cheer | scratch | tap | musicbox | offkey | partyhorn | disco disco tense disco
 crime-escape-room-key | machine clock.6 | heist>suspense | creak drip | alarm gasp | metal | keys | tick | radio alarm | green green red red
-family-parents-chat | school.3 clock.3 | whodunit>suspense | childlaugh schoolbell | slam | ding | error | applause | ding | day cool tense day
+family-parents-chat | school.3 clock.3 | whodunit>suspense | childlaugh schoolbell | slam | buzz ding | error | applause | ding | day cool tense day
 love-reunion-letter | party.3 | tender>romance | clink | chest paper | schoolbell | paper | heartbeat | paper gasp | dusk warm tense rose
 office-raffle-rigged | audience | showtime>mischief | partyhorn | drumroll gasps | paper | paper | boos | rummage gasps | stage stage tense stage
-family-building-blackout | rainwindow.3 murmuring.3 | spooky>whodunit | creak dog | powerdown gasps | steps | drip | powerup cheer | drip | dark dark tense warm
+family-building-blackout | rainwindow.3 murmuring.3 | spooky>whodunit | creak cat | powerdown gasps | steps | drip | powerup cheer | drip | dark dark tense warm
 show-final-envelope | audience | game>action | feedback | drumroll scream | envelope | tick alarm | fanfare | radio alarm | stage tense red gold+confetti
-crime-cruise-necklace | sea.3 banquet.3 | jazz>noir | shiphorn clink | powerdown scream | steps | jewel | heartbeat | radio | dark warm tense night
+crime-cruise-necklace | sea.3 banquet.3 | jazz>noir | shiphorn clink | powerdown scream | chair | jewel | heartbeat | radio | dark warm tense night
 palace-banquet-seal | banquet.3 court.3 | palace>suspense | chimes clink | gong gasps | steps | snowsteps | kneel | armor run | snow: gold night tense gold
 show-wrap-party-leak | party | club>suspense | clink cheer | scratch doorslam | unlock | cloth | sigh | ding | disco cool tense stage
 cn-family-chat-photo | clock.4 | whodunit>tender | tick | ding slam | gulp | paper | kneel | sigh gasp | warm warm tense warm
@@ -139,18 +139,18 @@ ca-hockey-pool | office.3 stadium.2 | sport>mischief | puck | buzzer | puck | dr
 ca-snow-day-driveway | wind.4 | camping>mischief | shovel dog | shovel | engine | shovel | doorbell | windowopen | snow: cool grey day warm
 sa-diwali-sweets-box | fireworks.4 party.3 | india | crackersfar | paper gasp | doorbell | dooropen | bells | dooropen laughter | fireflies: gold night tense gold
 sa-sangeet-song | party | india | handdrum cheer | scratch | steps | mictap | handdrum crowdcheer | mictap | petals: gold rose warm gold
-sa-cricket-final-password | stadium.4 | sport>india | bat crowdcheer | error | unlock | crowdcheer | typing | crowdcheer | tv tv tense tv
+sa-cricket-final-password | stadium.4 | sport>india | bat crowdcheer | error | buzz unlock | crowdcheer | typing | crowdcheer | tv tv tense tv
 ph-noche-buena-flan | kitchen.3 fireworks.3 | christmas>mischief | jingle churchbell | plate gasp | steps | gulp cough | clockchime cheer | fridge plate | warm warm red gold
-ph-balikbayan-box | dining.3 street.2 | island>mischief | tape | thud beeps | rummage | register | tape | register | day day tense warm
+ph-balikbayan-box | dining.3 street.2 | island>mischief | tape | thud beeps | rummage | metal register | tape | register | day day tense warm
 ph-debut-eighteen-roses | banquet | waltz>romance | clink camera | feedback gasps | paper | heartbeat | applause | steps | petals: rose stage rose gold
 kr-chuseok-jeon | frying | korea>mischief | sizzle dishes | crunch | sizzle | sniff | bells | clap | steam: dawn warm tense gold
 kr-hoesik-card | frying bar.4 | club>mischief | sizzle clink | pocket gasp | clink | rummage | clink cheer | dooropen chair | steam: warm warm tense warm
 kr-drama-finale-spoiler | rainwindow.3 | melodrama | ding | ding sob | tick | buzzer | drumroll | newsjingle | cool cool tense tv
 jp-hanami-bento | birds | japan | birdcall laughter | boxopen gasp | snore | gust | phone | phone | petals: day day tense dusk
-jp-omiyage-box | office | japan>mischief | typing | boxopen awkward | paper | boxopen | clap | zip boxopen | day day tense day
+jp-omiyage-box | office | japan>mischief | typing | boxopen awkward | drawer paper | boxopen | clap | zip boxopen | day day tense day
 jp-otoshidama-envelopes | dining.3 | japan>mischief | bells | envelope | coins | camera | coins | camera ding | warm warm tense gold
 ir-nowruz-haft-sin | dining.3 birds.3 | persia>mischief | birdcall | tick | steps | run | bells | doorbell | dawn warm tense gold
-ir-yalda-watermelon | fire clock.3 | persia | gust | knock gasp | slurp | page | clockchime | page | dust: night candle rose candle
+ir-yalda-watermelon | fire clock.3 | persia | gust | knock gasp | creak slurp | page | clockchime | page | dust: night candle rose candle
 ir-khastegari-tea | clock.3 dining.3 | persia>mischief | spoon | cup | spoon | gulp | cup | teapour | warm candle tense warm
 eu-christmas-market-cashbox | market.4 wind.3 | christmas | jingle churchbell | register slam | coins | snowsteps | churchbell | childlaugh coinspill | snow: night warm tense gold
 eu-eurovision-scores | party stadium.3 | europop | crowdcheer | paper gasp | buzzer | crowdcheer | offkey | fanfare crowdcheer | disco disco tense gold+confetti
@@ -194,7 +194,7 @@ classic-en-jerry-maguire-money | office.4 | funk | typing | dial phone | handdru
 classic-en-forrest-gump-run | birds wind.3 | tender>epic | birdcall | bikebell | screamfar | metal metal | run gust | dust: day day gold gold
 classic-en-home-alone-disappear | clock.4 wind.2 | christmas | jingle | creak | steps | cheer boing | slap screamkid | cool dim gold tense
 classic-en-lion-king-pride-rock | savanna | safari | elephant birdcall | flock | purr | lion crowdcheer | handdrum | dawn dawn gold gold
-classic-en-mean-girls-pink | school | funk | dishes giggle | thud | page | awkward | schoolbell | rose rose cool rose+hearts
+classic-en-mean-girls-pink | school | funk | dishes giggle | thud | page | thunderfar awkward | schoolbell | rose rose cool rose+hearts
 classic-en-harry-potter-wizard | storm sea.3 | magic | thunder creak | doorslam thunder | boxopen | thunder | magic pig | storm: night dim tense green
 classic-en-love-actually-cards | wind.3 | christmas>tender | jingle | doorbell | cards | heartbeat | snowsteps | snow: night warm rose night
 classic-en-back-to-the-future-gigawatts | machine | retro | electric | chalk | electric | boing | thunder | dim tense dim flash+storm

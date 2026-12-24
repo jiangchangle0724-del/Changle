@@ -3,8 +3,8 @@
  * drawn on two canvases: one behind the actors, and a few bigger, softer ones that pass in front of them.
  *
  * Thirty pictures a second, small sprites drawn once and stamped, and nothing at all while the page is
- * hidden: a television's browser has to keep up with it for five minutes. With reduced motion it's one
- * still picture.
+ * hidden: a television's browser has to keep up with it for five minutes. One that can't gets coarser
+ * pictures, then none: the act comes first. With reduced motion it's one still picture.
  */
 import type { Sky as Weather } from "../../data/dramaStaging";
 
@@ -303,6 +303,12 @@ const DRIFTS: Partial<Record<Weather, Drift>> = {
 
 /* ------------------------------------------------------------------ the two canvases */
 
+/** The widest a canvas gets, in its own pixels: weather is soft, a big television stretches it. */
+const WIDEST = 1440;
+/** A picture this long after the one before is late, ms; after this many late ones, less to draw. */
+const LATE = 75;
+const TOO_MANY = 36;
+
 export class SetWeather {
   private kind: Weather = "";
   private back: P[] = [];
@@ -321,6 +327,9 @@ export class SetWeather {
   private next: Weather | null = null;
   private dead = false;
   private seen: ResizeObserver | null = null;
+  /** late pictures, less the ones on time since; and how much coarser it draws for them (8: not at all) */
+  private late = 0;
+  private coarse = 1;
 
   constructor(
     private far: HTMLCanvasElement,
@@ -339,7 +348,7 @@ export class SetWeather {
 
   private fit() {
     const box = this.far;
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1, WIDEST / (box.clientWidth || 1)) / this.coarse;
     const w = Math.round(box.clientWidth * dpr);
     const h = Math.round(box.clientHeight * dpr);
     if (!w || !h || (w === this.W && h === this.H)) return;
@@ -353,7 +362,7 @@ export class SetWeather {
 
   /** The sky over this step (nothing: it clears). */
   set(kind: Weather) {
-    if (kind === (this.next ?? this.kind)) return;
+    if (this.coarse > 4 || kind === (this.next ?? this.kind)) return;
     if (this.still || !this.kind) {
       this.next = null;
       this.begin(kind);
@@ -389,7 +398,7 @@ export class SetWeather {
 
   /** Lightning, as the thunder cracks. */
   lightning() {
-    if (this.still) return;
+    if (this.still || this.coarse > 4) return;
     const path: [number, number][][] = [];
     const grow = (x: number, y: number, to: number, wide: number) => {
       const pts: [number, number][] = [[x, y]];
@@ -408,7 +417,7 @@ export class SetWeather {
 
   /** Something bursts: paper from both wings, or coins out of the floor. */
   burst(what: "confetti" | "coins") {
-    if (this.still) return;
+    if (this.still || this.coarse > 4) return;
     const n = what === "coins" ? 16 : 64;
     const sp = what === "coins" ? [coin()] : PARTY.map(paper);
     for (let i = 0; i < n; i++) {
@@ -437,7 +446,9 @@ export class SetWeather {
       return;
     }
     const dt = this.last ? Math.min(0.08, (ms - this.last) / 1000) : 1 / 30;
+    if (this.last) this.late = ms - this.last > LATE ? this.late + 1 : Math.max(0, this.late - 0.5);
     this.last = ms;
+    if (this.late > TOO_MANY) this.ease();
     this.t += dt;
     if (this.next !== null) {
       this.up -= dt / 0.7;
@@ -450,6 +461,20 @@ export class SetWeather {
     this.paint(dt);
     if (this.kind || this.bits.length || this.bolt || this.next) this.raf = requestAnimationFrame(this.tick);
   };
+
+  /** This screen can't keep up. */
+  private ease() {
+    this.late = 0;
+    this.coarse *= 2;
+    if (this.coarse > 4) {
+      // (the light, the props and the shaking wall are still there)
+      this.kind = "";
+      this.next = null;
+      this.back = this.near = [];
+      this.drops = [];
+      this.bits = [];
+    } else this.fit();
+  }
 
   private paint(dt: number) {
     const a = this.far.getContext("2d");
