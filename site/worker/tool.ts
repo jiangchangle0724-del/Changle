@@ -63,19 +63,26 @@ type Usage = Answer["usage"];
 
 /** Whose turn it is, by what the tool brought, or which of its free ones. It hands it back as it came. */
 export type Turn = { phone: string; session: string; free?: string };
-/** The tool's own instructions, what was chosen on the phone, and the shape the answer must have (a JSON schema). */
-export type ToolAsk = { system: string; content: string; schema: Record<string, unknown>; maxTokens: number };
+/**
+ * The tool's own instructions, what was chosen on the phone, and the shape the answer must have (a JSON schema).
+ * `think`: there is something to find before it can be written, so Claude thinks first; that takes ten seconds
+ * or so and costs about three times as much. `ms`: how long the tool can wait, if that's less than the door would.
+ */
+export type ToolAsk = { system: string; content: string; schema: Record<string, unknown>; maxTokens: number; think?: boolean; ms?: number };
 export type ToolAnswer = { value: unknown; usage?: Usage } | { off: Off; usage?: Usage };
 
-const MOST_TOKENS = 1500;
 /** A paragraph takes a few seconds; aiOpen holds the money back for a minute, which is room for two tries. */
-const PATIENCE_MS = 15_000;
+const QUICK = { tokens: 1500, ms: 15_000 };
+/** What is thought counts as written. A tool whose visitor has left has 30 seconds more to finish in, and no longer. */
+const THINKING = { tokens: 6000, ms: 27_000 };
 
 /** One answer from Haiku, in the shape asked for. The tool decides whether it may be shown. */
 export async function askHaiku(env: AiEnv, ask: ToolAsk): Promise<ToolAnswer> {
   const key = env.ANTHROPIC_API_KEY?.trim();
   if (!key) return { off: "key" };
-  const stop = AbortSignal.timeout(PATIENCE_MS);
+  const most = ask.think ? THINKING : QUICK;
+  const tokens = Math.min(most.tokens, ask.maxTokens);
+  const stop = AbortSignal.timeout(ask.ms && ask.ms > 0 ? Math.min(most.ms, ask.ms) : most.ms);
   let usage: Usage;
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -84,9 +91,9 @@ export async function askHaiku(env: AiEnv, ask: ToolAsk): Promise<ToolAnswer> {
       signal: stop,
       body: JSON.stringify({
         model: "claude-haiku-5-5",
-        max_tokens: Math.min(MOST_TOKENS, ask.maxTokens),
-        // something short to write, not a problem to work out: quick and cheap
-        thinking: { type: "disabled" },
+        max_tokens: tokens,
+        // most tools want something short written, not a problem worked out: quick and cheap
+        thinking: { type: ask.think ? "adaptive" : "disabled" },
         output_config: { effort: "medium", format: { type: "json_schema", schema: ask.schema } },
         system: ask.system,
         messages: [{ role: "user", content: ask.content }],
@@ -99,8 +106,9 @@ export async function askHaiku(env: AiEnv, ask: ToolAsk): Promise<ToolAnswer> {
     const text = a.stop_reason === "end_turn" ? a.content?.find((b) => b.type === "text")?.text : undefined;
     return text ? { value: JSON.parse(text), usage } : { off: "error", usage };
   } catch {
-    // Neither the upstream error nor the request belongs in a log or a reply.
-    return { off: stop.aborted ? "timeout" : "error", usage };
+    // Neither the upstream error nor the request belongs in a log or a reply. One that was still being written
+    // when time ran out is paid for too, and nobody says how much: it counts as the most it can have been.
+    return stop.aborted ? { off: "timeout", usage: usage ?? { output_tokens: tokens } } : { off: "error", usage };
   }
 }
 

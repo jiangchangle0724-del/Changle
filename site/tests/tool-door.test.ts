@@ -47,6 +47,10 @@ globalThis.fetch = async (input, init) => {
   sent.push({ url: req.url, headers: req.headers, body: (await req.json()) as Record<string, unknown> });
   return answer();
 };
+/** How long the door waited for each, in milliseconds. */
+const waited: number[] = [];
+const timeout = AbortSignal.timeout.bind(AbortSignal);
+AbortSignal.timeout = (ms) => (waited.push(ms), timeout(ms));
 const usage = { input_tokens: 1000, output_tokens: 400 };
 const says = (text: string, stop_reason = "end_turn") => () => Response.json({ stop_reason, content: [{ type: "thinking", thinking: "" }, { type: "text", text }], usage });
 const schema = { type: "object", properties: { line: { type: "string" } }, required: ["line"], additionalProperties: false };
@@ -229,6 +233,7 @@ try {
   assert.equal(sent[0].headers.get("x-api-key"), "test-key");
   assert.equal(sent[0].body.model, "claude-haiku-5-5");
   assert.equal(sent[0].body.max_tokens, 1500);
+  assert.deepEqual(sent[0].body.thinking, { type: "disabled" });
   assert.deepEqual(sent[0].body.output_config, { effort: "medium", format: { type: "json_schema", schema } });
   assert.deepEqual(await door.aiClose(open.turn, [got.usage], true), { left: 2 });
   assert.equal(spent(), 1000 * 0.1 + 400 * 0.5);
@@ -253,6 +258,31 @@ try {
   answer = () => Promise.reject(new Error("no network"));
   assert.deepEqual(await door.aiAsk(ask), { off: "error", usage: undefined });
   console.log("ok   What can't be shown still counts toward the month, and never toward the phone's three.");
+
+  {
+    answer = says('{"line":"Tea."}');
+    const sends = async (more: Partial<Parameters<typeof door.aiAsk>[0]>) => {
+      assert.deepEqual(await door.aiAsk({ ...ask, ...more }), { value: { line: "Tea." }, usage });
+      const { thinking, max_tokens } = sent.at(-1)!.body;
+      return [(thinking as { type: string }).type, max_tokens, waited.at(-1)];
+    };
+    assert.deepEqual(await sends({}), ["disabled", 1500, 15_000]);
+    assert.deepEqual(await sends({ think: true }), ["adaptive", 6000, 27_000]);
+    assert.deepEqual(await sends({ think: true, maxTokens: 4000, ms: 9_000 }), ["adaptive", 4000, 9_000]);
+    // it never waits longer than it would by itself
+    for (const ms of [90_000, 0, -1, Number.NaN]) assert.deepEqual(await sends({ think: true, ms }), ["adaptive", 6000, 27_000], String(ms));
+    assert.deepEqual(await sends({ ms: 90_000 }), ["disabled", 1500, 15_000]);
+
+    // still being written when time ran out: nobody says what it cost, so it counts as the most it can have
+    answer = () => new Promise((_, no) => setTimeout(() => no(new Error("aborted")), 60));
+    const turn = await door.aiOpen("phone-1"), before = spent();
+    assert.ok("turn" in turn);
+    const late = await door.aiAsk({ ...ask, think: true, ms: 20 });
+    assert.deepEqual(late, { off: "timeout", usage: { output_tokens: 6000 } });
+    await door.aiClose(turn.turn, [late.usage], false);
+    assert.equal(spent(), before + 6000 * 0.5);
+  }
+  console.log("ok   A tool may have Claude think first, for longer and for more, up to the door's own limits; one that runs out of time is counted too.");
 
   answer = says('{"line":"Tea."}');
   for (const left of [1, 0]) {

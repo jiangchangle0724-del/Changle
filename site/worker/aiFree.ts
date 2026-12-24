@@ -11,7 +11,7 @@ import { gate, heldBack, reserve, type AiEnv, type Off } from "./ai";
 
 /** The tools that may (each is Steve's to allow): how many a day from one network, and how much of a month's money, in dollars. */
 export const FREE_TOOLS: Record<string, { net: number; usd: number }> = {
-  // 见山: a paragraph at the end of the walk (2026-12-24). About a tenth of a cent each
+  // 见山: a paragraph at the end of the walk (2026-12-24). Under a fifth of a cent each
   jian: { net: 60, usd: 5 },
 };
 
