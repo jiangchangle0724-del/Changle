@@ -1,4 +1,4 @@
-"""圣诞歌: the carols the site's radio plays from December 17 to Boxing Day (src/lib/carols.ts), arranged here.
+"""圣诞歌: the carols the site's radio plays from December 17 to the 29th (src/lib/carols.ts), arranged here.
 
 Every tune is old enough to be anybody's: the youngest is from 1857. They are written, played and mixed in the studio
 木头人蹦迪's songs were made in (../freeze_songs), with its orchestra (FluidR3, MIT) and drums; none needs Surge.

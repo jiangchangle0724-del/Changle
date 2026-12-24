@@ -21,6 +21,8 @@ export type HairJoint = { name: string; at: V3; tail: V3; near: number };
 export type Springs = {
   /** after the dance has posed her: her hair moves on `dt` seconds (her world matrices are worked out here) */
   update(root: THREE.Object3D, dt: number): void;
+  /** the air round her from now on (m/s; alive.ts `breeze`) */
+  air(wind: readonly [number, number, number]): void;
   /** hanging still again (a new model, or she was away) */
   reset(): void;
   /** everything it remembers moved by this much (she was put somewhere else, her hair with her) */
@@ -39,6 +41,8 @@ type Joint = {
   near: number;
   /** how near each round shape its tip may come: its skin, or where it lay at rest if that was nearer */
   off: number[];
+  /** it lies down her back */
+  back: boolean;
 };
 
 const STEP = 1 / 60;
@@ -56,6 +60,13 @@ const BEND = Math.cos(0.5);
 const SWING = Math.cos(1.1);
 const FASTEST = 0.05;
 const RUB = 0.4;
+/** what lies down her back stays behind her shoulders, this far behind her chest's bone (metres), from the height of her collarbones
+ *  down (over her chest's bone: all of it, none of it). (Dec 24: when she turned her head a lock came round in front of her shoulder,
+ *  couldn't get back over it, and lay across her throat like a scarf: in one picture of five.) */
+const BEHIND = -0.03;
+const LEVEL = [0.1, 0.15] as const;
+/** how far the air takes a joint in a step (metres, for a metre a second of it): its ends most, its top not at all */
+const BLOWN = [0, 0.0003, 0.001, 0.0018, 0.0025, 0.003];
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3();
@@ -73,6 +84,8 @@ const _chestUp = new THREE.Quaternion();
 const _hang = new THREE.Quaternion();
 const _turn = new THREE.Quaternion();
 const _up = new THREE.Quaternion();
+const _c = new THREE.Vector3();
+const _inv = new THREE.Matrix4();
 
 /** where on the line a-b (or at a) a place is nearest */
 function nearest(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3 | null, out: THREE.Vector3) {
@@ -123,11 +136,14 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
           const d = nearest(tip, _a.copy(s.a).add(at), s.b ? _b.copy(s.b).add(at) : null, _p).distanceTo(tip);
           return Math.min(s.r, d - 0.001);
         }),
+        back: tip.z - rest.Spine2[2] < -0.04 && tip.y - rest.Spine2[1] < 0.13,
       };
     }),
   }));
   let fresh = true;
   let left = 0;
+  let time = 0;
+  const wind = new THREE.Vector3();
 
   /** which way joint `k` hangs now, from which way it hung at rest */
   const hangs = (k: number) => _hang.copy(_head).slerp(_headUp, UPRIGHT[k] ?? 1).slerp(_chestUp, CHEST[k] ?? 1);
@@ -141,6 +157,16 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
       at.addScaledVector(d > 1e-6 ? _s.divideScalar(d) : _s.set(0, 0, 1), j.off[i] - d);
       pushed = true;
     });
+    if (j.back) {
+      _c.copy(at).applyMatrix4(_inv);
+      const t = Math.min(1, Math.max(0, (LEVEL[1] - _c.y) / (LEVEL[1] - LEVEL[0])));
+      const over = (_c.z - BEHIND) * t;
+      if (over > 1e-4) {
+        _c.z -= over;
+        at.copy(_c.applyMatrix4(chest.matrixWorld));
+        pushed = true;
+      }
+    }
     const deep = her.depth(at.x, at.y, at.z, j.near);
     if (deep > 0) {
       at.x += her.out[0] * deep;
@@ -181,11 +207,13 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
     }
   };
   const step = () => {
+    time += STEP;
+    const blows = wind.lengthSq() > 0;
     for (const s of shapes) {
       s.wa.copy(s.a).applyMatrix4(s.bone.matrixWorld);
       if (s.b) s.wb.copy(s.b).applyMatrix4(s.bone.matrixWorld);
     }
-    for (const l of locks) {
+    locks.forEach((l, li) => {
       _p.copy(l.root).applyMatrix4(head.matrixWorld);
       // (how the joint above is turned from how it hangs: the next bends no more than so far from that)
       _turn.identity();
@@ -198,6 +226,8 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
           // carried on, and drawn to where it hangs
           _w.subVectors(j.cur, j.prev).multiplyScalar(1 - (DRAG[k] ?? 0.11)).clampLength(0, FASTEST);
           _n.sub(j.cur).multiplyScalar(PULL[k] ?? 0.023).add(_w).add(j.cur);
+          // (the air takes each lock a little after the one beside it)
+          if (blows) _n.addScaledVector(wind, (BLOWN[k] ?? 0.003) * (1 + 0.55 * Math.sin(time * 2.3 - li * 0.9 - k * 0.5) + 0.25 * Math.sin(time * 5.1 + li * 2.3)));
         }
         _n.sub(_p).setLength(j.len).add(_p);
         _w.copy(_n);
@@ -223,7 +253,7 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
         _turn.setFromUnitVectors(_d, _s.subVectors(_n, _p).normalize());
         _p.copy(_n);
       });
-    }
+    });
     fresh = false;
   };
 
@@ -231,6 +261,7 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
     update(root, dt) {
       root.updateMatrixWorld(true);
       her.bone(chest.matrixWorld.elements);
+      _inv.copy(chest.matrixWorld).invert();
       head.matrixWorld.decompose(_s, _head, _w);
       chest.matrixWorld.decompose(_s, _q, _w);
       upright(_head, _headUp);
@@ -247,6 +278,9 @@ export function makeSprings(chains: HairJoint[][], round: Record<string, Round>,
         left -= STEP;
       }
       pose();
+    },
+    air(w) {
+      wind.set(...w);
     },
     reset() {
       fresh = true;

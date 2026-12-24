@@ -67,6 +67,10 @@ export class Cloth {
   private left = 0;
   private settled = false;
   readonly balls: Ball[] = [];
+  /** the air round her (m/s; alive.ts `breeze`): it runs through the cloth in ripples, no two places at once */
+  wind: readonly [number, number, number] = [0, 0, 0];
+  private time = 0;
+  private readonly puff: Float64Array;
   /** each bone, where it was at the last picture and where it is now: between them her legs move through the cloth's steps
    *  (a leg that jumped a hand's width in one would be out through the other side of it) */
   private readonly moves = new Map<string, { was: Float64Array; now: Float64Array; at: Float64Array; told: boolean }>();
@@ -83,6 +87,7 @@ export class Cloth {
     for (let i = 0; i < n * 3; i++) this.x[i] = d.at[i] / 1000;
     this.p = this.x.slice();
     this.v = new Float64Array(n * 3);
+    this.puff = new Float64Array(n).fill(1);
     this.made = this.x.slice();
     this.there = this.x.slice();
     this.from = this.x.slice(0, nu * d.sewn * 3);
@@ -197,6 +202,7 @@ export class Cloth {
   /** `dt` seconds on. (The bones and the sewn rows have been told first.) */
   step(dt: number) {
     const sewn = this.to.length;
+    this.time += dt;
     if (!this.settled || dt > 0.4) return this.hang();
     const H = this.h;
     this.left += dt;
@@ -217,6 +223,10 @@ export class Cloth {
     const keep = (d.keep ?? 0) * H;
     const clear = d.clear ?? SKIN;
     const there = this.there;
+    const { puff, time } = this;
+    const [wx, wy, wz] = this.wind;
+    const blows = wx !== 0 || wy !== 0 || wz !== 0;
+    if (blows) for (let i = free; i < n; i++) puff[i] = 1 + 0.6 * Math.sin(x[i * 3] * 8 - x[i * 3 + 2] * 5 + x[i * 3 + 1] * 6 - time * 4.3) + 0.3 * Math.sin(x[i * 3 + 1] * 15 - x[i * 3] * 11 - time * 7.1);
     for (let s = 1; s <= k; s++) {
       const f = s / k;
       this.between(f);
@@ -240,7 +250,8 @@ export class Cloth {
         nx /= L;
         ny /= L;
         nz /= L;
-        const vn = v[q] * nx + v[q + 1] * ny + v[q + 2] * nz;
+        let vn = v[q] * nx + v[q + 1] * ny + v[q + 2] * nz;
+        if (blows) vn -= (wx * nx + wy * ny + wz * nz) * puff[i];
         const c = Math.min(0.9, (d.air * Math.abs(vn) * H) / d.weight) * vn;
         v[q] -= c * nx;
         v[q + 1] -= c * ny;

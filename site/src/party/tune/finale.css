@@ -200,15 +200,21 @@
   gap: 2px;
   min-width: 0;
 }
-.fin-words strong,
 .fin-words small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (the list is what they take home: a title takes a second line before it's cut) */
 .fin-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: var(--text-md);
   font-weight: 800;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
 }
 .fin-words small {
   color: var(--color-text-2);
@@ -243,7 +249,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 44%;
+  max-width: 38%;
   color: var(--tc);
 }
 .fin-from .bd {

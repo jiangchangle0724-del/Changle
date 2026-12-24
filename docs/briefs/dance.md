@@ -293,6 +293,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/party-server/src/client/common.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
 - 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。
 - 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
 - 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。

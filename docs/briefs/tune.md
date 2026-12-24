@@ -49,7 +49,9 @@
 - `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
-- 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=tune`（GitHub 的 Mac 常常排不到，深夜最容易）
+- 真手指：PR 正文写一行 `ios-touch: tune mixtape`（两张普通唱片；一人一首），贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里真点、真出声地玩一遍，听得到歌才算过。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=mixtape`；`-f mac=xcode-27`（PR 里写一行 `ios-mac: xcode-27`）是另一种 Mac，iOS 27，自己排一队，慢得多。先在 Linux 上走一遍，同一套手指，用 WebKit 当手机：`HAND=finger PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs mixtape`。
+  - 工具是 `site/scripts/ios_touch.mjs` 加 `ios_hand.mjs`，每个游戏的步骤在 `site/scripts/ios_touch/<游戏>.mjs`。2026-12-24 起按屏幕的是苹果自己的测试手指（`ios_touch/finger/`），网页自己告诉它按哪里；以前用 Safari 的驱动，在 GitHub 的 Mac 上十次有九次连不上（`HAND=driver` 能换回去）。
+  - 手指按下去以后，网页说它收到了什么：抬得太慢的一下会被 iPhone 当成长按，那不算点，再按一次，日志里写着 `no tap on …`；按偏了（键盘把页面顶上去以后，iPhone 自己报的位置是错的）会重新摸一遍位置再按；哪一条没过，日志里跟着写最后三下按到了什么。图是手指拍的（几秒一张，`simctl` 要三四分钟）。录像默认不拍，`FILM=1` 才拍，拍了整台 Mac 就慢下来。`PATIENCE` 是所有等待乘几倍。
 
 ## 定过的事
 
@@ -81,6 +83,9 @@
   - 三个错的歌名从唱片上的歌里挑，不出现这张里别人放的歌；圣诞、过年、儿歌各归各的。
   - 一样的歌两个人都放了：只放一次，算两个人的，猜哪个都对。大家放的全是同一首：放不了，换一首。
   - 题目 23 个，应季的先问，问过的轮到最后；开着「全家模式」不问失恋。
+  - 没写名字的人（1号、2号）轮到手机时，可以当场写上名字（`Gather.tsx` 的 `NameIt`）：后面要猜是谁放的，「3号」没法猜。写的名字全站都认，下次还在。
+  - 封套右上角贴着「新玩法」，到 2027-01-22 自己揭掉（`data/records.ts` 的 `newUntil`，以后哪张唱片是新的，写上日子就行）。从第一张往左看，正好露出这个角。
+  - 英文的题目要短（「must-hear song」），「most-played」这样的词不拆成两行（`ourThemes.ts` 的 `unbroken`）。长的歌名换行，不写省略号：歌单是大家带走的东西。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
@@ -91,7 +96,7 @@
 ## 还剩什么
 
 - 真 iPhone 上还没有试过这一版（只在 Chrome 和 WebKit 里跑过）：声音、震动、横过来、连玩两张唱片，还有一人一首打字找歌时键盘盖住多少。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
-- 苹果的 iPhone 模拟器 12-23 夜里排到过一次机器，脚本没走完就到了 45 分钟，被整个停掉，没有留下记录。
+- 苹果的 iPhone 模拟器 12-23、12-24 夜里各排到过一次机器，都没走完就被整个停掉，没有留下记录。工具改成苹果自己的测试手指（分支 `claude/ios-finger-hand`），还在试。
 - 歌单还可以继续挑：`scripts/records/*.txt` 里有些歌 Apple 上没有能用的版本，会列在脚本的输出里。
 - 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一人一首的歌单一键存进 Apple Music（要苹果开发者账号，一年 99 美元）。
 
@@ -113,6 +118,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 猜歌名: 一人一首: a sticker on its sleeve, names for the numbered, English that fits, its own rules in the sheet (#2363)
 - 2026-12-24 猜歌名: 一人一首, everyone sneaks a song in, then it's the title, and whose it was (#2333)
 - 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (#2202)
 - 2026-12-22 猜歌名: a phone on its side shows the whole record and everyone's points, and another game at the end (#2070)
@@ -150,3 +156,4 @@
 - 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。接着又补了三处：放歌时手机会自己黑屏；iPhone 上拍下去手里没有感觉；「放你自己的歌」一拍，音乐 App 就停了。
 - 2026-12-22 夜里：做了小红书的四张图和一段 18 秒的竖屏视频，建议 12-28（周一）晚上发（12-27 是戏精大赏的），文字在 Project 文档 `claude/name-that-tune-2026-12.md`。视频里的歌是八音盒的《友谊地久天长》，不用苹果的试听。
 - 2026-12-23 晚上 Steve 说「继续」。做了「一人一首」（#2333）：一部手机传一圈，或者每人用自己的手机加电视，三种都走了一遍，3 到 15 个人、竖着横着、中英文、Chrome 和 WebKit 都看过。小红书 12-28 那条改成讲这个，视频和封面重新做了，文字在 Project 文档 `claude/name-that-tune-2026-12.md`。
+- 2026-12-24 凌晨：#2333 上线，在 changle.ca 上一部手机、三部手机加电视各走了一遍，全过。上线后又从头当一次新来的人，补了 #2363：封套上贴「新玩法」、没写名字的人当场写、长歌名不再截断、英文在小手机上不出界、「玩法」里以前没讲一人一首。

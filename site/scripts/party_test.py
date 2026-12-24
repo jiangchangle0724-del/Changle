@@ -1996,17 +1996,53 @@ def t_postit_phone(browser):
     )
     pg = ctx.new_page()
     slow.ease(pg)
-    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    settings = {"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    # (and an iPhone's rule for sound: none until something has been tapped, and a swipe is no tap)
+    pg.add_init_script("""(() => {
+      let tapped = false;
+      addEventListener("click", () => void (tapped = true), true);
+      const c = BaseAudioContext.prototype, its = (k) => Object.getOwnPropertyDescriptor(c, k).get, [state, time] = [its("state"), its("currentTime")], { resume } = AudioContext.prototype;
+      const may = (x) => tapped || x instanceof OfflineAudioContext;
+      Object.defineProperty(c, "state", { configurable: true, get() { return may(this) ? state.call(this) : "suspended"; } });
+      Object.defineProperty(c, "currentTime", { configurable: true, get() { return may(this) ? time.call(this) : 0; } });
+      AudioContext.prototype.resume = function () { return tapped ? resume.call(this) : new Promise(() => {}); };
+    })()""")
     pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     pg._errs, pg._name = [], "iphone"
     # (how much of the least covered of these buttons its tick lies over, in hundredths)
     ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
     pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
     card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+
+    def taller():
+        """By how much the page is taller than the glass, in the windows iPhones have with Safari's bars there: a few points, and it wobbles under a thumb."""
+        most = 0
+        for w, h in ((375, 553), (390, 664), (402, 700)):
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.wait_for_timeout(400)
+            most = max(most, pg.evaluate("() => document.scrollingElement.scrollHeight - innerHeight"))
+        return most
+
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
+    # (the built site puts the shared party.css last, vite's own server puts it first: here as people get it)
+    pg.evaluate("() => { const s = [...document.querySelectorAll('style[data-vite-dev-id]')].find((e) => e.dataset.viteDevId.endsWith('/styles/party.css')); s && document.head.append(s) }")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(taller() == 0, "the shelf stands still under a thumb: it is no taller than the glass")
+    # the first thing anybody does: a swipe along the shelf, before anything has been tapped
+    tabs = lambda: pg.evaluate("() => Math.round(document.querySelector('.pi-shelf-tabs').getBoundingClientRect().top)")
+    stood, chosen = tabs(), pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")
+    box, hand = pg.locator(".pi-shelf-track").bounding_box(), ctx.new_cdp_session(pg)
+    at = lambda k: [{"x": box["x"] + box["width"] / 2 + 60 - 15 * k, "y": box["y"] + box["height"] / 2}]
+    hand.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(0)})
+    for k in range(1, 11):
+        pg.wait_for_timeout(20)
+        hand.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(k)})
+    hand.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    ok(until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label") != chosen), "a swipe goes on to another pad")
+    pg.wait_for_timeout(900)
+    ok(tabs() == stood and taller() == 0, "and a first swipe that brings no sound yet pushes nothing about")
     ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
     # a long way along the shelf, and turned before it gets there
     middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
@@ -2024,6 +2060,8 @@ def t_postit_phone(browser):
     pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
     pg.get_by_role("button", name="开始", exact=True).click()
     pg.wait_for_selector(".pass-curtain")
+    pg.wait_for_timeout(600)
+    ok(taller() == 0, "and so does whose turn it is")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".heads-start", timeout=8000)
     pg.set_viewport_size({"width": 750, "height": 340})
