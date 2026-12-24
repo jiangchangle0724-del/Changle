@@ -214,10 +214,11 @@ void weave( vec3 N ) {
 vec3 hash3( vec2 p ) { vec3 q = vec3( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ), dot( p, vec2( 419.2, 371.9 ) ) ); return fract( sin( q ) * 43758.5453 ); }
 float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hash3( i ).x, hash3( i + vec2( 1., 0. ) ).x, f.x ), mix( hash3( i + vec2( 0., 1. ) ).x, hash3( i + vec2( 1., 1. ) ).x, f.x ), f.y ); }
 `;
-function woven(m: Lit, key: string, body: string, more = ""): Lit {
+/** `body`: what its surface does; `more`: what that needs; `thin`: how much of it there is (before anything's thrown away) */
+function woven(m: Lit, key: string, body: string, more = "", thin = ""): Lit {
   m.onBeforeCompile = (s: Shader) => {
     s.vertexShader = s.vertexShader.replace("void main() {", "varying vec2 vCu;\nvoid main() {").replace("#include <fog_vertex>", "#include <fog_vertex>\n vCu = uv;");
-    s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec2 vCu;\n${WEAVE}\n${more}\nvoid main() {`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n weave( normal );\n${body}`);
+    s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec2 vCu;\n${WEAVE}\n${more}\nvoid main() {`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n weave( normal );\n${body}`).replace("#include <alphamap_fragment>", `#include <alphamap_fragment>\n${thin}`);
   };
   m.customProgramCacheKey = () => `her-${key}`;
   return m;
@@ -279,17 +280,98 @@ const chiffon = (color: number, thin = 0.5) => {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffffff), transparent: true, side: THREE.DoubleSide });
   return woven(m, `chiffon${thin}`, `diffuseColor.a = mix( ${thin.toFixed(2)}, .97, pow( 1. - abs( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );`);
 };
+/** a colour as the shaders write one */
+const glsl = (color: number) => {
+  const c = new THREE.Color(color);
+  return `vec3( ${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)} )`;
+};
+/** Embroidery: five-petalled blossoms with two leaves each, one to a square of `cell` metres, wherever `much` (0 to 1) has one. x: thread or not, y: the stitches' sheen, z: petal 0, leaf 1. */
+const STITCH = `
+vec3 stitch( vec2 at, float cell, float much ) {
+  vec2 g = at / cell; float row = floor( g.y ); g.x += mod( row, 2. ) * .5; vec2 id = vec2( floor( g.x ), row ); vec3 h = hash3( id + 3.7 ); vec2 p = fract( g ) - .5 - ( h.xy - .5 ) * .22;
+  if ( h.z > much ) return vec3( 0. );
+  float t = h.x * 6.283; p = mat2( cos( t ), sin( t ), - sin( t ), cos( t ) ) * p / mix( .72, 1.05, h.y ); float r = length( p ), a = atan( p.y, p.x );
+  float edge = .235 * ( .58 + .42 * pow( abs( cos( 2.5 * a ) ), .55 ) ); float w = fwidth( r ) + .004; float petal = smoothstep( w, - w, r - edge ), heart = smoothstep( w, - w, r - .045 );
+  float gap = smoothstep( .0, .022, abs( cos( 2.5 * a ) ) * r - .004 ); petal *= mix( 1., gap, step( .05, r ) ); float leaf = 0.;
+  for ( float k = 0.; k < 2.; k ++ ) { float q = 1.1 + k * 2.3 + h.y; vec2 l = mat2( cos( q ), sin( q ), - sin( q ), cos( q ) ) * p - vec2( .335, 0. ); float e = length( l * vec2( 1., 2.6 ) ) - .105; leaf = max( leaf, smoothstep( w, - w, e ) * smoothstep( .0, .012, abs( l.y ) + .004 ) ); }
+  float sew = .5 + .5 * sin( mix( a * 34., ( p.x + p.y ) * 190., step( petal, leaf ) ) ); return vec3( max( petal, leaf ), mix( .62, 1., sew ) + heart * .5, step( petal, leaf ) );
+}`;
+/** Silk: soft, heavy enough to hang, one colour running into the other down it (`len` metres), and thinning out into nothing at its hem (what's over it goes on down). With `bloom`: a bodice, sewn towards its top with blossoms in the colour it runs into. */
+const silk = (color: number, to = color, len = 0.6, bloom = false) => {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.52, specularIntensity: 0.7, sheen: 0.35, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xffffff), side: THREE.DoubleSide });
+  // (its hem goes in grains, drawn solid: seen through, the net's far side would be drawn over it)
+  m.alphaHash = !bloom;
+  return woven(
+    m,
+    `silk${color}-${to}-${len}${bloom}`,
+    `
+  diffuseColor.rgb *= mix( ${glsl(color)}, ${glsl(to)}, ${bloom ? "smoothstep( -.17, -.02, vCu.y )" : `smoothstep( .1, 1., vCu.y / ${len.toFixed(2)} )`} );
+  { vec2 w = vCu * vec2( 34., 7. ); float e = .35, a0 = n2( w ), ax = n2( w + vec2( e, 0. ) ), ay = n2( w + vec2( 0., e ) ); normal = normalize( normal - ( cT * ( ax - a0 ) + cB * ( ay - a0 ) ) * .24 ); }
+  ${bloom ? `vec3 st = stitch( vCu, .030, .12 + .84 * smoothstep( -.10, -.21, vCu.y ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${glsl(to)}, vec3( .35, .50, .82 ), .45 ) * st.y, st.x * .9 ); metalnessFactor = mix( metalnessFactor, .22, st.x ); roughnessFactor = mix( roughnessFactor, .30, st.x );` : ""}`,
+    bloom ? STITCH : "",
+    bloom ? "" : `diffuseColor.a = 1. - smoothstep( ${(len * 0.66).toFixed(3)}, ${(len * 0.98).toFixed(3)}, vCu.y );`,
+  );
+};
+/** Tulle: fine net in soft gathers, thinner than chiffon, one colour running into the other down it; blossoms towards the hem and here and there a point that catches the light. */
+const tulle = (color: number, to = color, len = 0.95) => {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffffff), transparent: true, side: THREE.DoubleSide });
+  return woven(
+    m,
+    `tulle${color}-${to}-${len}`,
+    `
+  float dn = vCu.y / ${len.toFixed(2)}; diffuseColor.rgb *= mix( ${glsl(color)}, ${glsl(to)}, smoothstep( .12, 1., dn ) );
+  { vec2 w = vCu * vec2( 95., 2.6 ); float e = .4, a0 = n2( w ), ax = n2( w + vec2( e, 0. ) ); normal = normalize( normal - cT * ( ax - a0 ) * .55 ); }
+  float thru = abs( dot( normal, normalize( vViewPosition ) ) ); diffuseColor.a = mix( .30, .94, pow( 1. - thru, 1.25 ) );
+  vec3 st = stitch( vCu, .052, .05 + .70 * smoothstep( .52, .98, dn ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .86, .90, .98 ) * st.y, st.x ); diffuseColor.a = max( diffuseColor.a, st.x * .92 ); metalnessFactor = mix( metalnessFactor, .2, st.x ); roughnessFactor = mix( roughnessFactor, .32, st.x );
+  { float px = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float cell = .016 * exp2( ceil( max( 0., log2( px * 6. / .016 ) ) ) ); vec2 g = vCu / cell; vec3 h = hash3( floor( g ) + 11. ); vec2 q = fract( g ) - .5 - ( h.xy - .5 ) * .6;
+    float dot_ = smoothstep( 1., .4, length( q ) * cell / max( .0011, px * .75 ) ); float turn = sin( dot( normal, h * 2. - 1. ) * 26. + h.z * 6.283 ); float spark = dot_ * smoothstep( .86, 1., turn ) * step( .42, h.x ); totalEmissiveRadiance += vec3( 1., .98, .95 ) * spark * 2.2; diffuseColor.a = max( diffuseColor.a, spark ); }`,
+    STITCH,
+  );
+};
+/** The veil over her shoulders: net you hardly see, silver blossoms sewn on it, many where the bodice begins, few at its neckline. */
+const veil = (color: number) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.FrontSide });
+  return woven(
+    m,
+    `veil${color}`,
+    `
+  float up = smoothstep( 1.30, 1.40, vCu.y ); vec3 st = stitch( vCu, .030, mix( .96, .22, up ) ); vec2 nt = abs( fract( vCu * mat2( .707, -.707, .707, .707 ) / .0012 ) - .5 ); float net = smoothstep( .40, .5, max( nt.x, nt.y ) );
+  float px = length( fwidth( vCu ) ); float mesh = mix( net * .22, .05, smoothstep( .00025, .0007, px ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .86, .90, .98 ) * st.y, st.x ); diffuseColor.a = max( mesh, st.x * .95 );
+  metalnessFactor = mix( 0., .18, st.x ); roughnessFactor = mix( .6, .30, st.x );`,
+    STITCH,
+  );
+};
+/** A band of little pearls and cut stones, row by row: each round, each with its own point of light. */
+const beads = (color: number, size = 0.0042) =>
+  woven(
+    new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.22, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.8, side: THREE.DoubleSide }),
+    `beads${size}`,
+    `
+  float px = max( length( dFdx( vCu ) ), length( dFdy( vCu ) ) ); float cell = ${size.toFixed(4)} * exp2( ceil( max( 0., log2( px * 2.2 / ${size.toFixed(4)} ) ) ) );
+  vec2 g = vCu / cell; float row = floor( g.x ); g.y += mod( row, 2. ) * .5; vec2 id = vec2( row, floor( g.y ) ); vec2 f = fract( g ) - .5; float r = length( f ); vec3 h = hash3( id );
+  float dome = smoothstep( .5, .42, r ); normal = normalize( normal + ( cT * f.x + cB * f.y ) * 2.3 * dome ); diffuseColor.rgb *= mix( .30, 1., dome ) * mix( .86, 1.06, h.x );
+  float cut_ = step( .72, h.z ); float turn = sin( dot( normal, h * 2. - 1. ) * 22. + h.y * 6.283 ); totalEmissiveRadiance += vec3( .95, .98, 1. ) * dome * ( .10 + cut_ * smoothstep( .75, 1., turn ) * 2.4 );`,
+  );
 const metal = (color: number, roughness = 0.24) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness, envMapIntensity: 1.6 });
 const plain = (color: number, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide });
 
-/** the clothes' stuffs, by the names the scripts give them (after a colon, a colour of the outfit's own) */
-const CLOTHES: Record<string, (color?: number) => THREE.Material> = {
+/** the clothes' stuffs, by the names the scripts give them (after a colon, a colour of the outfit's own; what it runs into; over how many centimetres) */
+const CLOTHES: Record<string, (color?: number, to?: number, len?: number) => THREE.Material> = {
   sequin: (c = 0xf0a890) => sequins(c),
   satin: (c = 0x7a0f22) => satin(c),
   brocade: (c = 0xa80f1e) => brocade(c),
   leather: (c = 0x0b0b0d) => leather(c),
   patent: (c = 0x0a0a0c) => leather(c, 1),
   chiffon: (c = 0xfff6f2) => chiffon(c),
+  silk: (c = 0xf4f8ff, to = c, len = 0.6) => silk(c, to, len),
+  silkbloom: (c = 0xf4f8ff, to = c) => silk(c, to, 0.6, true),
+  tulle: (c = 0xf6f9ff, to = c, len = 0.95) => tulle(c, to, len),
+  veil: (c = 0xe9f0ff) => veil(c),
+  beads: (c = 0xf2f5fb) => beads(c),
+  pearl: (c = 0xf4f1ee) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.25, metalness: 0, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.6, sheenColor: new THREE.Color(0xffd9e6), emissive: new THREE.Color(c), emissiveIntensity: 0.06, envMapIntensity: 1.6 }),
+  gem: (c = 0x8fc0ff) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0.15, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02, emissive: new THREE.Color(c), emissiveIntensity: 0.28, envMapIntensity: 2.6 }),
+  // (worn close to a face under a lamp: bright, not a mirror of a dark room)
+  white: (c = 0xe6eaf2) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, metalness: 0.45, specularIntensity: 1, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.7, side: THREE.DoubleSide }),
   gold: (c = 0xe9b574) => metal(c),
   silver: (c = 0xd8dce2) => metal(c),
   // (her nails: a rose polish, wet to look at)
@@ -300,7 +382,8 @@ const CLOTHES: Record<string, (color?: number) => THREE.Material> = {
 
 /** The stuff a part is made of. */
 export function stuff(name: string, maps: Maps, tone: THREE.Color, dials: SkinDials): THREE.Material {
-  const [kind, hex] = name.split(":");
+  const [kind, more = ""] = name.split(":");
+  const [hex, hex2, cm] = more.split("-");
   const color = hex ? parseInt(hex, 16) : undefined;
   switch (kind) {
     case "face":
@@ -320,6 +403,6 @@ export function stuff(name: string, maps: Maps, tone: THREE.Color, dials: SkinDi
     case "teeth":
       return new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, specularIntensity: 0.8, side: THREE.DoubleSide });
     default:
-      return (CLOTHES[kind] ?? CLOTHES.cotton)(color);
+      return (CLOTHES[kind] ?? CLOTHES.cotton)(color, hex2 ? parseInt(hex2, 16) : undefined, cm ? Number(cm) / 100 : undefined);
   }
 }

@@ -6,6 +6,7 @@
  * There's more cloth round the hem than she is round (`rest`: the pattern it was cut from), so it hangs in folds.
  * Small steps, one pass each (XPBD, "small steps"): the same however fast the screen draws.
  * The net is coarse; what's drawn is a smooth sheet through it (`Drape`). No three.js here: tested without a page.
+ * Since Dec 24 a net may hang from any bone (`anchor`), not only her hips: a wide sleeve from her upper arm.
  */
 
 import { rigidInverse, Solid, type Shape } from "./solid";
@@ -72,7 +73,8 @@ export class Cloth {
   private readonly there: Float64Array;
   private hips: Float64Array | null = null;
 
-  constructor(readonly d: SkirtData, shapes: Shape[]) {
+  /** `anchor`: the bone it was made on; `on`: which of her shapes it lies on */
+  constructor(readonly d: SkirtData, shapes: Shape[], private readonly anchor = "Hips", on = /Hips|Leg/) {
     const { nu, nv } = d;
     const n = (this.n = nu * nv);
     this.x = new Float64Array(n * 3);
@@ -83,7 +85,7 @@ export class Cloth {
     this.there = this.x.slice();
     this.from = this.x.slice(0, nu * d.sewn * 3);
     this.to = this.from.slice();
-    this.her = new Solid(shapes.filter((q) => /Hips|Leg/.test(q.bone)));
+    this.her = new Solid(shapes.filter((q) => on.test(q.bone)));
     const a: number[] = [];
     const b: number[] = [];
     const l: number[] = [];
@@ -134,7 +136,7 @@ export class Cloth {
     if (!b) this.moves.set(name, (b = { was: new Float64Array(16), now: new Float64Array(16), at: new Float64Array(16), told: false }));
     for (let i = 0; i < 16; i++) b.now[i] = m[i];
     // (first told where her hips are at rest: what it was made on)
-    if (name === "Hips" && !this.hips) {
+    if (name === this.anchor && !this.hips) {
       this.hips = new Float64Array(16);
       rigidInverse(m, this.hips);
     }
@@ -147,7 +149,7 @@ export class Cloth {
   private place(name: string, m: Float64Array) {
     this.her.bone(name, m);
     const a = this.hips;
-    if (name !== "Hips" || !a) return;
+    if (name !== this.anchor || !a) return;
     // from where it was made to where her hips are, in one
     const t = new Float64Array(12);
     for (let r = 0; r < 3; r++) {

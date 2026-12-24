@@ -22,19 +22,23 @@ export const LOOKS: readonly Look[] = ["sweet", "party", "club"];
 /**
  * Her outfits (made over on Dec 22 with the figure; Steve: "模特还是要全面大改造"): five cuts, made by site/scripts/dj-dancer/body,
  * each its own file (`fig/<cut>.fig.gz`), and each in a few colours (after the slash; COLOURS below says what of it changes).
- * sweet: a white chiffon dress, sweetheart neck, a pink sash. party: a rose-gold sequin slip, a deep V. gown: a satin evening
+ * cloud (Dec 24; Steve: "惊艳美丽，逼真，细节"): snow white running into ice blue, silk under tulle to the floor, a veil of net sewn with
+ * blossoms, two wide sleeves that float, blossoms and pearls in her hair. sweet: a short one of silk and tulle, white running into
+ * rose, sweetheart neck, a fine sash. party: a rose-gold sequin slip, a deep V. gown: a satin evening
  * gown, slit up one thigh. club: a black leather top and skirt, a short leather jacket, boots. qipao: brocade, plum blossoms in
  * gold. Each look has its own; a song wears one of them (outfitFor), the first one with no song.
  */
 export const OUTFITS: Record<Look, readonly string[]> = {
-  sweet: ["sweet", "qipao/pink", "sweet/sky", "sweet/rose", "qipao/jade", "gown/midnight"],
-  party: ["party", "gown", "qipao", "party/ice", "gown/emerald", "sweet/rose"],
+  sweet: ["cloud", "sweet", "qipao/pink", "cloud/rose", "sweet/sky", "cloud/jade", "qipao/jade", "gown/midnight"],
+  party: ["party", "gown", "qipao", "cloud/rose", "party/ice", "gown/emerald", "sweet/rose"],
   club: ["club", "party", "club/red", "party/ruby", "club/violet"],
 };
 /** A cut in another colour: its stuffs (as its file names them) and what they're made of instead (dancer/stuff.ts). */
 export const COLOURS: Record<string, Record<string, string>> = {
-  "sweet/sky": { "satin:fbf1ea": "satin:a8cbf2", "satin:fdf6f1": "satin:b9d6f6", "chiffon:fff4f1": "chiffon:bfdaf8", "satin:f4b9c9": "satin:ffffff", "cotton:f7efe9": "cotton:cfe2f8" },
-  "sweet/rose": { "satin:fbf1ea": "satin:f6b8c8", "satin:fdf6f1": "satin:f9c4d1", "chiffon:fff4f1": "chiffon:fbcfda", "satin:f4b9c9": "satin:fff3f0", "cotton:f7efe9": "cotton:f9d5de" },
+  "cloud/rose": { "silkbloom:e3eaf7-bfd4f4": "silkbloom:f8e9ec-f0b9c6", "silk:dbe5f6-a4c3f1-68": "silk:f7e6ea-efb0c0-68", "tulle:e6eefc-86b2ef": "tulle:fbeef1-ee97ad", "tulle:e4edfb-93bcf2-76": "tulle:fbeef1-f0a4b7-76", "gem:9cc6ff": "gem:ff9db4", "cotton:c9d8f0": "cotton:f3d3da" },
+  "cloud/jade": { "silkbloom:e3eaf7-bfd4f4": "silkbloom:e9f4ee-a9d8c6", "silk:dbe5f6-a4c3f1-68": "silk:e6f3ec-8fcab5-68", "tulle:e6eefc-86b2ef": "tulle:edf8f2-6dbca2", "tulle:e4edfb-93bcf2-76": "tulle:edf8f2-7dc6ad-76", "gem:9cc6ff": "gem:7fe0bd", "cotton:c9d8f0": "cotton:cfe8dd" },
+  "sweet/sky": { "silkbloom:f8efe9-f3bcc8": "silkbloom:eaf1fb-9dc0f2", "satin:f3b4c4": "satin:9fc3f5", "silk:f8eee8-f4c3cd-44": "silk:e6effc-a9caf6-44", "tulle:fbf1ed-f3b3c1-46": "tulle:eef4fe-8fb9f3-46", "silk:f8efe9-f8efe9-900": "silk:eaf1fb-eaf1fb-900", "cotton:f3dcdc": "cotton:cfe2f8" },
+  "sweet/rose": { "silkbloom:f8efe9-f3bcc8": "silkbloom:f5c2cd-e06a86", "satin:f3b4c4": "satin:e8839b", "silk:f8eee8-f4c3cd-44": "silk:f3b7c4-ee8fa4-44", "tulle:fbf1ed-f3b3c1-46": "tulle:f7c6d0-e8748f-46", "silk:f8efe9-f8efe9-900": "silk:f5c2cd-f5c2cd-900", "cotton:f3dcdc": "cotton:f1b9c5" },
   "party/ice": { sequin: "sequin:dfe6f2", gold: "silver" },
   "party/ruby": { sequin: "sequin:e23a55" },
   "gown/emerald": { "satin:7a1022": "satin:0d5a47" },

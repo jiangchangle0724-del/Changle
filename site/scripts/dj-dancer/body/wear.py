@@ -126,6 +126,14 @@ class Wear:
         at=np.stack(rows); w=s.split(at[:ns_].reshape(-1,3),s.skinw(at[:ns_],None,None,['Hips','Spine','LeftUpLeg','RightUpLeg'])); si,sw=s.top4(w); d=dict(nu=nu,nv=nv,sewn=ns_,at=np.round(at*1000,1).ravel().tolist(),round=np.round(np.array(rnd)*1000,2).tolist(),drop=np.round(np.array(dr)*1000,2).tolist(),weight=weight,bend=bend,air=air,keep=keep)
         if cuts: d['cuts']=[dict(u=int(c),v=int(np.clip(ns_+np.round((ysew-y)/drop),ns_,nv-1))) for c,y in cuts]
         s.meta['skirt']=d; s.meta['sew']=dict(i=si.astype(int).ravel().tolist(),w=np.round(sw,4).ravel().tolist()); return d
+    # ---- a wide sleeve, cloth of its own: a ring round her upper arm, open from there down
+    def sleeve(s,sd,t0,length,flare,layers,nu=26,nv=12,band=.030,weight=.05,bend=.06,air=1.8,keep=0,ease=.006,hang=None):
+        """`t0`: how far down her upper arm it's sewn on; `flare`: times round her arm at its end"""
+        h=s.h; A=limb(h,[sd+'Arm',sd+'ForeArm'],[sd+'Arm',sd+'ForeArm',sd+'Hand'],step=.004); ln=np.linalg.norm(h.T[sd+'ForeArm']-h.T[sd+'Arm']); ang=np.arange(nu)/nu*2*np.pi; ns_=2; u0=t0*ln; ys=[u0,u0+band]; drop=(length-band)/(nv-ns_); g=lambda P: np.linalg.norm(np.roll(P,-1,0)-P,axis=1).mean()
+        rows=[A.at(np.full(nu,y),ang,ease) for y in ys]; rnd=[g(P) for P in rows]; dr=[band]; last=rows[-1]; ctr=last.mean(0); al=h.T[sd+'ForeArm']-h.T[sd+'Arm']; al/=np.linalg.norm(al); fall=al*.55+np.array([0,-1.,0])*.45; fall/=np.linalg.norm(fall)
+        for j in range(1,nv-ns_+1): k=j/(nv-ns_); full=1+(flare-1)*(k**.85 if hang is None else hang(k)); rnd.append(rnd[1]*full); dr.append(drop); rows.append(ctr+(last-ctr)*min(full,1+.45*(full-1))+fall*drop*j*.97)
+        at=np.stack(rows); w=s.split(at[:ns_].reshape(-1,3),s.skinw(at[:ns_],None,None,[sd+'Arm',sd+'Shoulder'])); si,sw=s.top4(w); d=dict(nu=nu,nv=nv,sewn=ns_,at=np.round(at*1000,1).ravel().tolist(),round=np.round(np.array(rnd)*1000,2).tolist(),drop=np.round(np.array(dr)*1000,2).tolist(),weight=weight,bend=bend,air=air,keep=keep)
+        s.meta.setdefault('more',[]).append(dict(cloth=d,sew=dict(i=si.astype(int).ravel().tolist(),w=np.round(sw,4).ravel().tolist()),layers=layers,anchor=sd+'Arm',on='Hips|UpLeg|Spine',along=[[sd+'Arm',sd+'ForeArm',4,.050,.040],[sd+'ForeArm',sd+'Hand',4,.038,.028],[sd+'Hand',sd+'HandMiddle1',2,.030,.030]])); return rows[0]
     # ---- cloth cut straight out of her own shape: where phi is above nothing, its edge exactly there
     def shell(s,name,phi,off,mat,smooth=8,uv=None,bump=None,rim=.004,only=None,hide=True,edge=.012,soft=None,over=None):
         """a fitted piece `off` metres off her, wherever `phi` (a number for every place on her) is above 0"""

@@ -281,9 +281,10 @@ export type Lamps = {
  * her eyes). `light`: an iPhone or iPad as the speaker (a smaller shadow map).
  */
 export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, light: boolean): Lamps {
-  const hemi = new THREE.HemisphereLight(0xfff0f4, 0x3a2440, 0.62);
-  const key = new THREE.DirectionalLight(0xfff0e2, 1.95);
-  key.position.set(1, 3.7, 4);
+  // (Dec 24: less of it from straight in front, so she has a lit side and a shaded one: white cloth had no folds left in it)
+  const hemi = new THREE.HemisphereLight(0xfff0f4, 0x2c1c34, 0.4);
+  const key = new THREE.DirectionalLight(0xfff0e2, 1.9);
+  key.position.set(1.9, 3.5, 3.7);
   key.target.position.set(0, 0.95, 0);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(light ? 1024 : 2048);
@@ -292,7 +293,7 @@ export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, li
   key.shadow.normalBias = 0.006;
   key.shadow.radius = 4;
   key.shadow.intensity = 0.85;
-  const fill = new THREE.DirectionalLight(0xffe4ee, 0.85);
+  const fill = new THREE.DirectionalLight(0xffe4ee, 0.5);
   fill.position.set(-2.4, 1.2, 3.6);
   const left = new THREE.DirectionalLight(0xffffff, RIM);
   left.position.set(-3, 2.3, -2.2);
@@ -332,7 +333,7 @@ export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, li
   panel(0xffd9c0, 1.2, 16, 4, 0, -8, 9);
   const pmrem = new THREE.PMREMGenerator(renderer);
   let seen: THREE.WebGLRenderTarget | null = null;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.62;
   const c = new THREE.Color();
   const hsl = { h: 0, s: 0, l: 0 };
   return {

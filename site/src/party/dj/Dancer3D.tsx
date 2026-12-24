@@ -463,7 +463,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             const wrap = Math.atan2(Math.sin(yawTo), Math.cos(yawTo));
             // (Nov 21, Steve: "侧面人脸看起来还是很怪异": her face kept to the room as much as her neck lets it)
             const yawWant = still.matches || walking ? 0 : Math.max(-1.0, Math.min(1.0, wrap * 0.85));
-            const pitchWant = still.matches || walking ? 0 : Math.max(-0.2, Math.min(0.2, (Math.asin(to.y) - Math.asin(fwd.y)) * 0.5));
+            // (Dec 24: up and down as well, further than before: the camera's below her eyes, and seen from below a face is all chin)
+            const pitchWant = still.matches || walking ? 0 : Math.max(-0.26, Math.min(0.2, (Math.asin(to.y) - Math.asin(fwd.y)) * 0.72));
             const ease = 1 - Math.exp(-dt * 4);
             head.yaw += (yawWant - head.yaw) * ease;
             head.pitch += (pitchWant - head.pitch) * ease;
