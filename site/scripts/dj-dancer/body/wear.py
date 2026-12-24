@@ -16,7 +16,7 @@ def even_line(L,k):
     """a line evened out, its two ends where they were (its own ends mirrored through themselves; without that a strap came out two centimetres short of the dress at each end)"""
     m=int(4*k)+1; q=np.concatenate([2*L[0]-L[m:0:-1],L,2*L[-1]-L[-2:-m-2:-1]]); return gaussian_filter1d(q,k,axis=0)[m:-m]
 class Wear:
-    def __init__(s,h,name): s.h=h; s.name=name; s.P=Pack(); s.hide=np.zeros(len(h.v),bool); s.cloth=[]; s.meta={}; s.B=np.array([h.nm.index(b) for b in BASE]); s.solid={}
+    def __init__(s,h,name): s.h=h; s.name=name; s.P=Pack(); s.hide=np.zeros(len(h.v),bool); s.cloth=[]; s.nail='nail'; s.meta={}; s.B=np.array([h.nm.index(b) for b in BASE]); s.solid={}
     def skinw(s,p,faces=None,blur=None,only=None):
         """how each bone moves a place on her clothes: as it moves her skin just under it"""
         t=s.h.t if faces is None else faces; _,_,ti,b=closest(p.reshape(-1,3),s.h.v,t,k=16); w=(s.h.A[t[ti]]*b[...,None]).sum(1)[:,s.B]
@@ -59,10 +59,14 @@ class Wear:
         P2=np.concatenate(rows); N2=np.concatenate(nr); U2=np.concatenate(uu); w=s.skinw(P2,faces,blur,only)
         if wrap: w=w.reshape(*P2.shape[:2],-1); w[:,0]=w[:,-1]=(w[:,0]+w[:,-1])/2; w=w.reshape(-1,w.shape[-1])
         s.add(name,P2,grid(P2,False),mat,U2,w=w,n=N2,**a); return P2
-    def ribbon(s,name,line,face,width,mat,thick=.0016,w=None,only=None,uvk=1.,soft_w=0):
+    def ribbon(s,name,line,face,width,mat,thick=.0016,w=None,only=None,uvk=1.,soft_w=0,on=None):
         """a flat band along a line, `face` which way its front looks"""
         L=np.asarray(line); tg=np.gradient(L,axis=0); tg/=np.linalg.norm(tg,axis=1,keepdims=True); f=face-tg*(face*tg).sum(1,keepdims=True); f/=np.linalg.norm(f,axis=1,keepdims=True); sd=np.cross(tg,f); W_=np.broadcast_to(np.asarray(width,float),len(L))[:,None]/2; q=np.radians([90,60,25,-25,-60,-90,-120,-180,120,90]); P=np.stack([L+sd*W_*np.sign(np.sin(x))*min(1,abs(np.sin(x))**.6)*1.+f*thick*np.sign(np.cos(x))*abs(np.cos(x))**.6 for x in q],1); N=np.stack([sd*np.sin(x)*.6+f*np.cos(x) for x in q],1); N/=np.linalg.norm(N,axis=2,keepdims=True)
-        l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; U=np.stack([np.stack([np.full(len(L),x),l*uvk],-1) for x in np.sin(q)*np.mean(width)/2],1); w=s.skinw(P,None,None,only) if w is None else w; w=gaussian_filter1d(w.reshape(len(L),-1,w.shape[-1]),soft_w,axis=0,mode='nearest').mean(1,keepdims=True).repeat(P.shape[1],1).reshape(-1,w.shape[-1]) if soft_w else w; s.add(name,P,grid(P,False),mat,U,w=w,n=N); return P
+        l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; U=np.stack([np.stack([np.full(len(L),x),l*uvk],-1) for x in np.sin(q)*np.mean(width)/2],1); w=s.skinw(P,None,None,only) if w is None else w; w=gaussian_filter1d(w.reshape(len(L),-1,w.shape[-1]),soft_w,axis=0,mode='nearest').mean(1,keepdims=True).repeat(P.shape[1],1).reshape(-1,w.shape[-1]) if soft_w else w; 
+        if on is not None:
+            # (sewn to `on` at both ends: there it goes as that does, or an arm's move pulls it off)
+            q,t_,cw=s.solid[on]; _,_,ti,bb=closest(L[[0,-1]],q,t_,k=16); e=(cw[t_[ti]]*bb[...,None]).sum(1); w=s.split(P.reshape(-1,3),w).reshape(len(L),-1,len(BONES)); d0=1-ss(l,.012,.075); d1=1-ss(l[-1]-l,.012,.075); w=(w*(1-d0-d1)[:,None,None]+e[0]*d0[:,None,None]+e[1]*d1[:,None,None]).reshape(-1,len(BONES))
+        s.add(name,P,grid(P,False),mat,U,w=w,n=N); return P
     def over_shoulder(s,x0,x1,y0,y1,off=.002,n=44,side=1):
         """a strap's line: up her front from (x0,y0), over her shoulder, down her back to (x1,y1)"""
         h=s.h; f=h.t[((h.fam('LeftForeArm')+h.fam('RightForeArm')+h.w('Head'))[h.t]<.3).all(1)&(np.abs(h.v[h.t][:,:,0])<.2).all(1)]; P,_,_=sample(h.v,f,400000,5); P[:,0]*=side; c=np.array([1.30,.03]); a0=np.arctan2(y0-c[0],.10); ph=np.linspace(0,1,n); out=[]
@@ -82,11 +86,11 @@ class Wear:
         low=np.zeros(len(u))
         for name,(p,t,cw) in s.solid.items():
             if name in ('dress','top','jacket','collar','shorts','bootL','bootR'): c,_,ti,b=closest(h.v[u],p,t,k=10); d=np.linalg.norm(h.v[u]-c,axis=1); k=(1-ss(d,.006,.040))[:,None]; w=w*(1-k)+(cw[t[ti]]*b[...,None]).sum(1)*k; low=np.maximum(low,1-ss(d,.010,.030))
-        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u],low=low); s.body=(u,i.reshape(-1,3)); return u
+        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); import flesh; flesh.nails(s,s.nail); op=flesh.light(s,u,i.reshape(-1,3)); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u]*(.22+.78*op),low=low); s.body=(u,i.reshape(-1,3)); return u
     def necked(s,lv):
         """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
         from head import head
-        h=s.h; H=head(h); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(Y[T[ti]]*b).sum(1)<11.1; return out
+        h=s.h; H=head(h); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); on=np.concatenate([H['face']['low'],H['back']['low']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(on[T[ti]]*b).sum(1)<.985; return out
     def check(s,T):
         """nothing of her that clothes always cover may be in a file: the outfit isn't written"""
         h=s.h; c=h.v[T].mean(1); br=h.on&(h.w('Spine2','Spine1')>.5); bad=np.zeros(len(T),bool); s.meta['cover']=[]
@@ -105,9 +109,9 @@ class Wear:
             for f in ('Index','Middle','Ring','Pinky','Thumb'):
                 for i in (1,2,3): red+=spot(h.JH[f'{sd}Hand{f}{i}'],.006,.45)
                 red+=spot(h.JT[f'{sd}Hand{f}3'],.008,.7)
-        red=np.clip(red,0,1); return (c*(1-red)+red*np.array([.99,.84,.80]))[u]
+        red=np.clip(red,0,1); return (c*(1-red)+red*np.array([.985,.80,.75]))[u]
     # ---- a skirt for the page's cloth
-    def skirt(s,T,y0,ysew,length,flare,nu=72,nv=14,weight=.25,bend=.2,air=1.1,keep=22,slits=(),ease=.004,hang=None,out=.55):
+    def skirt(s,T,y0,ysew,length,flare,nu=72,nv=14,weight=.25,bend=.2,air=1.1,keep=22,slits=(),ease=.004,hang=None,out=.55,clear=None):
         """`flare`: how much cloth round it, times her hips, from the last sewn row to the hem; `slits`: [(degrees round, height it opens at)]"""
         sl=sorted((d%360,y) for d,y in slits); n=len(sl); cuts=[]
         if not n: ang=np.arange(nu)/nu*2*np.pi
@@ -120,8 +124,17 @@ class Wear:
         for j in range(1,nv-ns_+1):
             k=j/(nv-ns_); full=1+(flare-1)*(k**.8 if hang is None else hang(k)); rnd.append(rnd[ns_-1]*full); dr.append(drop); d=last-ctr; d[:,1]=0; P=ctr+d*min(full,1.+out*(full-1)); P[:,1]=last[:,1]-drop*j*.98; rows.append(P)
         at=np.stack(rows); w=s.split(at[:ns_].reshape(-1,3),s.skinw(at[:ns_],None,None,['Hips','Spine','LeftUpLeg','RightUpLeg'])); si,sw=s.top4(w); d=dict(nu=nu,nv=nv,sewn=ns_,at=np.round(at*1000,1).ravel().tolist(),round=np.round(np.array(rnd)*1000,2).tolist(),drop=np.round(np.array(dr)*1000,2).tolist(),weight=weight,bend=bend,air=air,keep=keep)
+        if clear: d['clear']=clear
         if cuts: d['cuts']=[dict(u=int(c),v=int(np.clip(ns_+np.round((ysew-y)/drop),ns_,nv-1))) for c,y in cuts]
         s.meta['skirt']=d; s.meta['sew']=dict(i=si.astype(int).ravel().tolist(),w=np.round(sw,4).ravel().tolist()); return d
+    # ---- a wide sleeve, cloth of its own: a ring round her upper arm, open from there down
+    def sleeve(s,sd,t0,length,flare,layers,nu=26,nv=12,band=.030,weight=.05,bend=.06,air=1.8,keep=0,ease=.006,hang=None):
+        """`t0`: how far down her upper arm it's sewn on; `flare`: times round her arm at its end"""
+        h=s.h; A=limb(h,[sd+'Arm',sd+'ForeArm'],[sd+'Arm',sd+'ForeArm',sd+'Hand'],step=.004); ln=np.linalg.norm(h.T[sd+'ForeArm']-h.T[sd+'Arm']); ang=np.arange(nu)/nu*2*np.pi; ns_=2; u0=t0*ln; ys=[u0,u0+band]; drop=(length-band)/(nv-ns_); g=lambda P: np.linalg.norm(np.roll(P,-1,0)-P,axis=1).mean()
+        rows=[A.at(np.full(nu,y),ang,ease) for y in ys]; rnd=[g(P) for P in rows]; dr=[band]; last=rows[-1]; ctr=last.mean(0); al=h.T[sd+'ForeArm']-h.T[sd+'Arm']; al/=np.linalg.norm(al); fall=al*.55+np.array([0,-1.,0])*.45; fall/=np.linalg.norm(fall)
+        for j in range(1,nv-ns_+1): k=j/(nv-ns_); full=1+(flare-1)*(k**.85 if hang is None else hang(k)); rnd.append(rnd[1]*full); dr.append(drop); rows.append(ctr+(last-ctr)*min(full,1+.45*(full-1))+fall*drop*j*.97)
+        at=np.stack(rows); w=s.split(at[:ns_].reshape(-1,3),s.skinw(at[:ns_],None,None,[sd+'Arm',sd+'Shoulder'])); si,sw=s.top4(w); d=dict(nu=nu,nv=nv,sewn=ns_,at=np.round(at*1000,1).ravel().tolist(),round=np.round(np.array(rnd)*1000,2).tolist(),drop=np.round(np.array(dr)*1000,2).tolist(),weight=weight,bend=bend,air=air,keep=keep)
+        s.meta.setdefault('more',[]).append(dict(cloth=d,sew=dict(i=si.astype(int).ravel().tolist(),w=np.round(sw,4).ravel().tolist()),layers=layers,anchor=sd+'Arm',on='Hips|UpLeg|Spine',along=[[sd+'Arm',sd+'ForeArm',4,.050,.040],[sd+'ForeArm',sd+'Hand',4,.038,.028],[sd+'Hand',sd+'HandMiddle1',2,.030,.030]])); return rows[0]
     # ---- cloth cut straight out of her own shape: where phi is above nothing, its edge exactly there
     def shell(s,name,phi,off,mat,smooth=8,uv=None,bump=None,rim=.004,only=None,hide=True,edge=.012,soft=None,over=None):
         """a fitted piece `off` metres off her, wherever `phi` (a number for every place on her) is above 0"""

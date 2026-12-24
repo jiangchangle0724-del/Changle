@@ -83,7 +83,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
     let stop = () => {};
     void (async () => {
       try {
-        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage")]);
+        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }, { makeGlow }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage"), import("./dancer/glow")]);
         if (gone) return;
         // her outfits, each loaded the first time it's wanted (with the dances she's on at the time)
         const outfits = new Map<string, Her>();
@@ -204,8 +204,13 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const still = matchMedia("(prefers-reduced-motion: reduce)");
         // her stage: the floor she's mirrored in, the follow spot on her (dancer/stage.ts)
         const lit = makeStage(scene, renderer, camera, [shadow, flash, lamps.floor], () => still.matches);
+        // (what's brightest on her spills a little light: dancer/glow.ts)
+        const spill = makeGlow(renderer);
         // (an iPhone or iPad as the speaker: her once, not twice, a frame)
-        if (light) lit.plain();
+        if (light) {
+          lit.plain();
+          spill.plain();
+        }
         const pxPerM = () => el.clientWidth / (2 * camera.position.z * tan * camera.aspect);
         let x = 0;
         let goal = 0;
@@ -266,8 +271,12 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             if (t - watchFrom >= WATCH_MS && gaps.length >= WATCH_FRAMES) {
               const mid = gaps.sort((x, y) => x - y)[gaps.length >> 1];
               // (a TV that's only just keeping up: less to draw, watched again)
-              if (mid > EASE_MS && (lit.mirrored() || renderer.shadowMap.enabled)) {
-                if (lit.mirrored()) lit.plain();
+              if (mid > EASE_MS && (spill.on() || lit.mirrored() || renderer.shadowMap.enabled)) {
+                if (spill.on() && lit.mirrored()) {
+                  spill.plain();
+                  lit.plain();
+                } else if (lit.mirrored()) lit.plain();
+                else if (spill.on()) spill.plain();
                 else {
                   lamps.plain();
                   easy = true;
@@ -303,6 +312,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           const bpm = clock.bpm() || 120;
           const sec = (t - start) / 1000;
           const lk = lookNow.current();
+          const outfit = outfitNow.current();
           // the dance for this beat (and the next one fetched ahead); with no song, standing easy at her
           // own tempo
           const idle = idleAt(sec);
@@ -356,16 +366,15 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           her!.root.rotation.y = rot;
           // (checking her, on a page of the developer's own: one dance all the time)
           const only = import.meta.env.DEV ? (window as unknown as { __djDance?: string }).__djDance : undefined;
-          const aim = walking ? walk.id : on ? (only ?? danceAt(Math.floor(b), lk, bpm)) : idle.id;
+          const aim = walking ? walk.id : on ? (only ?? danceAt(Math.floor(b), lk, bpm, outfit)) : idle.id;
           let want = aim;
-          if (on) void her!.learn(danceNext(Math.floor(b), lk, bpm)).catch(() => {});
+          if (on) void her!.learn(danceNext(Math.floor(b), lk, bpm, outfit)).catch(() => {});
           if (!her!.knows(want)) {
             void her!.learn(want).catch(() => {});
             // (not here yet: what she's dancing goes on)
             want = cur;
           }
           // the song's outfit: fetched the first time, then changed into in a flash
-          const outfit = outfitNow.current();
           if (!change && outfit !== her!.outfit) {
             const next = outfits.get(outfit);
             // (in it once it has the dance she's on: the change mid-step, not back to standing)
@@ -463,7 +472,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             const wrap = Math.atan2(Math.sin(yawTo), Math.cos(yawTo));
             // (Nov 21, Steve: "侧面人脸看起来还是很怪异": her face kept to the room as much as her neck lets it)
             const yawWant = still.matches || walking ? 0 : Math.max(-1.0, Math.min(1.0, wrap * 0.85));
-            const pitchWant = still.matches || walking ? 0 : Math.max(-0.2, Math.min(0.2, (Math.asin(to.y) - Math.asin(fwd.y)) * 0.5));
+            // (Dec 24: up and down as well, further than before: the camera's below her eyes, and seen from below a face is all chin)
+            const pitchWant = still.matches || walking ? 0 : Math.max(-0.26, Math.min(0.2, (Math.asin(to.y) - Math.asin(fwd.y)) * 0.72));
             const ease = 1 - Math.exp(-dt * 4);
             head.yaw += (yawWant - head.yaw) * ease;
             head.pitch += (pitchWant - head.pitch) * ease;
@@ -508,8 +518,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           const lift = lit.update(0, on ? b : null, gel, beamK, flashK);
           lamps.lift(lift);
           renderer.render(scene, camera);
+          const drawn = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+          spill.draw();
           // (the checks read what she dances and wears, and what drawing her costs: dj_dancer_check.py)
-          if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length };
+          if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), ...drawn, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length };
         };
         tell(watch ? "watching" : "on");
         frame();
@@ -518,6 +530,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           for (const o of outfits.values()) o.dispose();
           outfits.clear();
           lit.dispose();
+          spill.dispose();
           shadow.geometry.dispose();
           (shadow.material as import("three").Material).dispose();
           shadowTex.dispose();
