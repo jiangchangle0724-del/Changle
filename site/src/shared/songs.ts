@@ -227,7 +227,7 @@ export function inPool(s: Song, pool: SongPool): boolean {
 }
 
 /** A title as a game tells two apart: case, spaces and punctuation don't count. */
-const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+export const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /**
  * How many songs a pool has, by title (a song can be in the list twice, credited two ways or released
@@ -384,7 +384,7 @@ function singersIn(artist: string): string[] {
   return v;
 }
 
-const sharesSinger = (a: string, b: string) => {
+export const sharesSinger = (a: string, b: string) => {
   const mine = singersIn(a);
   return singersIn(b).some((x) => mine.includes(x));
 };

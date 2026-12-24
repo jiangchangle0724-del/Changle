@@ -2,7 +2,7 @@
 // and the days a new gathering starts with. Run with `npx tsx --test tests/layout.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITIES, activityOf, activityTitle } from "../src/engine/activity";
+import { ACTIVITIES, activityOf, activityTitle, dishOf } from "../src/engine/activity";
 import { COLUMNS, columnsOf, gridBlocks, widest } from "../src/engine/blocks";
 import { calendarWeeks, dayPicks, pickOf } from "../src/engine/picks";
 import { daysRange, slotOver } from "../src/engine/slots";
@@ -11,8 +11,8 @@ import { addDays, instant, weekday } from "../src/engine/time";
 const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 
 test("every dish on the turntable is what its own title is about, in both languages", () => {
-  assert.equal(ACTIVITIES.length, 12);
-  assert.equal(new Set(ACTIVITIES).size, 12);
+  assert.equal(ACTIVITIES.length, 13);
+  assert.equal(new Set(ACTIVITIES).size, 13);
   for (const activity of ACTIVITIES) {
     if (activity === "own") continue;
     assert.equal(activityOf(activityTitle(activity, "zh")), activity);
@@ -34,9 +34,16 @@ test("titles as people write them", () => {
     bbq: ["烤肉", "Backyard BBQ"],
     coffee: ["奶茶", "Coffee chat", "下午茶"],
     meal: ["年夜饭", "聚餐", "Dim sum", "包饺子", "Team lunch"],
-    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉"],
+    call: ["跟爸妈视频", "视频会议", "微信语音", "FaceTime with mum", "Zoom catch-up"],
+    // (a video that's being made is no call)
+    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉", "周六拍视频", "一起剪个视频", "视频号拍摄"],
   };
   for (const [activity, titles] of Object.entries(said)) for (const title of titles) assert.equal(activityOf(title), activity, title);
+  // a call between places has the phone when its title says nothing, and its title's dish when it does
+  assert.equal(dishOf({ title: "跟爸妈聊天", places: ["vancouver", "china"] }), "call");
+  assert.equal(dishOf({ title: "线上狼人杀", places: ["vancouver", "china"] }), "games");
+  assert.equal(dishOf({ title: "同学聚会" }), "own");
+  assert.equal(dishOf({ title: "同学聚会", places: [] }), "own");
 });
 
 test("a weekend, and a few days, are one block in order", () => {

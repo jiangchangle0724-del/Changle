@@ -29,7 +29,7 @@ function Start() {
   const tv = (
     <a key="tv" class="way is-tv-way" href={to("/party/screen")}>
       <b>{tr("投到电视，大家一起跳", "On the TV, with everyone")}</b>
-      <span>{tr("这台当舞台，每个人用手机扫码上台", "This is the stage; everyone scans to get on it")}</span>
+      <span>{tr("这台当舞台，每个人用手机扫码上台", "This is the stage; everyone scans in")}</span>
     </a>
   );
   return (
@@ -44,7 +44,7 @@ function Start() {
       </div>
       <main class="start-ways">
         <h1>{tr("一起跳", "Dance Along")}</h1>
-        <p>{tr("3D 老师带着跳，25 首歌，不会也能跟上", "A 3D coach leads, 25 songs, and nobody needs to know how")}</p>
+        <p>{tr("3D 老师一步一步教，25 首歌，没跳过舞也学得会", "A 3D teacher shows you step by step. 25 songs, no experience needed")}</p>
         {hand ? [solo, tv] : [tv, solo]}
         <p class="start-more">
           <a href="/party/join">{tr("我有房间码", "I have a room code")}</a>

@@ -1,17 +1,18 @@
 // Only pickup places have structured areas. Neither hours nor delivery labels are a schedule or a map.
 import { pickupDays, type Slot, type SlotDay } from "./slots";
 
+/** `short`: as people here call it, where there's room for a word or two (home's tickets and cards). */
 export const areas = [
-  { id: "vancouver-west", zh: "温哥华西区", en: "Vancouver West" },
-  { id: "vancouver-east", zh: "温哥华东区", en: "Vancouver East" },
-  { id: "downtown", zh: "温哥华市中心", en: "Downtown" },
+  { id: "vancouver-west", zh: "温哥华西区", en: "Vancouver West", short: { zh: "温西", en: "Van West" } },
+  { id: "vancouver-east", zh: "温哥华东区", en: "Vancouver East", short: { zh: "温东", en: "East Van" } },
+  { id: "downtown", zh: "温哥华市中心", en: "Downtown", short: { zh: "市中心", en: "Downtown" } },
   { id: "burnaby", zh: "本拿比", en: "Burnaby" },
   { id: "richmond", zh: "列治文", en: "Richmond" },
   { id: "north-shore", zh: "北岸", en: "North Shore" },
-  { id: "tri-cities", zh: "高贵林及三联市", en: "Coquitlam and Tri-Cities" },
-  { id: "surrey-delta", zh: "素里及三角洲", en: "Surrey and Delta" },
+  { id: "tri-cities", zh: "高贵林及三联市", en: "Coquitlam and Tri-Cities", short: { zh: "三联市", en: "Tri-Cities" } },
+  { id: "surrey-delta", zh: "素里及三角洲", en: "Surrey and Delta", short: { zh: "素里一带", en: "Surrey area" } },
   { id: "langley", zh: "兰里", en: "Langley" },
-  { id: "new-westminster", zh: "新西敏", en: "New Westminster" },
+  { id: "new-westminster", zh: "新西敏", en: "New Westminster", short: { zh: "新西敏", en: "New West" } },
   { id: "other", zh: "其他", en: "Other" },
 ] as const;
 

@@ -72,20 +72,38 @@ final class Finger: XCTestCase {
     mark("\(mode): swipe back"); a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 1.5); mark("\(mode): let go"); sleep(5)
   }
   func shut() { if let x = [safari.buttons["xmark.circle.fill"], safari.buttons["关闭"]].first(where: { $0.exists && $0.isHittable }) { x.tap(); sleep(2) } }
-  func test1Swipe() {
+  /// Safari's own button for going back, wherever this Safari has it.
+  func safariBack(_ what: String) {
+    for name in ["BackButton", "返回", "Back"] {
+      let b = safari.buttons[name].firstMatch
+      if b.exists && b.isHittable { mark("\(what): Safari's back button"); b.tap(); sleep(6); return }
+    }
+    mark("\(what): NO BACK BUTTON"); print(safari.buttons.allElementsBoundByIndex.prefix(30).map { "\($0.identifier)|\($0.label)" })
+  }
+  func begin() {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }
     sleep(4)
-    // two documents, kept to go back to or not
-    for mode in ["keep", "store", "keep", "store"] {
-      mark("open \(mode)"); safari.open(URL(string: "\(at)/a?m=\(mode)")!); sleep(6); shut()
+  }
+  let plain = ProcessInfo.processInfo.environment["PLAIN"] ?? "https://changle.test:8899"
+
+  /// Two documents, kept to go back to or not (swipe-server.py): back by the page's own hand, then by Safari's.
+  func test1Kept() {
+    begin()
+    for mode in ["keep", "store", "keep"] {
+      mark("open \(mode)"); safari.open(URL(string: "\(plain)/a?m=\(mode)")!); sleep(6); shut()
       _ = page.links.firstMatch.waitForExistence(timeout: 120)
-      scrollDown(); tapLink("open the other", mode); swipeBack(mode)
+      scrollDown(); tapLink("open the other", mode); scrollDown(); tapLink("go back", mode); tapLink("open the other", mode); safariBack(mode)
     }
-    // one document, its step's scroll put back by itself or by the browser
-    for mode in ["manual", "auto", "manual", "auto"] {
-      mark("open \(mode)"); safari.open(URL(string: "\(at)/?m=\(mode)")!); sleep(6); shut()
-      _ = page.links.firstMatch.waitForExistence(timeout: 120)
-      scrollDown(); tapLink("open the good", mode); swipeBack(mode)
-    }
+  }
+
+  /// The tool itself (turns-seed.mjs): from home over to the merchants' side and back, from their own page to the shop and back.
+  func test2Tool() {
+    begin()
+    open("/tuan/"); shut(); open("/tuan/", 6)
+    for _ in 1...7 where link("商家入口") == nil { page.swipeUp(velocity: .fast); sleep(1) }
+    tap("商家入口", 8); safariBack("home")
+    tap("商家入口", 8); safariBack("home again")
+    open("/in", 12); tab("店铺", 6); tap("看店铺主页", 8); safariBack("their shop page")
+    tap("看店铺主页", 8); scrollDown(); safariBack("their shop page again")
   }
 }

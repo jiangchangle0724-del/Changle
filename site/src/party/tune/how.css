@@ -41,6 +41,43 @@
   font-size: var(--text-sm);
   font-style: normal;
 }
+.hw-pill em:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hw-pill em svg {
+  color: inherit;
+}
+/* 一人一首's question: another one turns up in its place */
+.shf-theme {
+  line-height: 1.16;
+  white-space: normal;
+}
+/* (English asks at length: a size smaller, and on two lines before it's cut) */
+:lang(en) .shf-theme {
+  font-size: var(--text-sm);
+}
+.shf-theme > span {
+  overflow: visible;
+  text-wrap: balance;
+  animation: hw-turn 260ms var(--ease-out) both;
+}
+@keyframes hw-turn {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shf-theme > span {
+    animation: none;
+  }
+}
 .hw-pill:active {
   background: var(--color-raised);
+}
+/* the rules sheet's paragraphs, apart */
+.hw-rules p + p {
+  margin-top: var(--space-3);
 }

@@ -113,7 +113,7 @@
   - 桌子跟着过节：桌边一圈灯泡换成红绿、金银、红金，瓶子商标上的星星戴圣诞帽、派对帽、金元宝，房间里下雪、冒香槟泡泡、飘红纸金纸（特辣还是火星；转瓶子时停住，减弱动态效果时没有）。揭开应景的题多响一声：雪橇铃、钟声、锣鼓。
   - 写应景题的规矩：温和的给有老人小孩的桌子，不能说破圣诞老人；跨年的零点前后都要说得通，写「过去这一年」「新的一年」，不写今年、明年、去年；别和国王游戏那几天的圣旨撞（舞狮、春晚报幕、猜生肖、亲戚三问、媒人都是它的）。
   - 题的位置：应景的从 1000 号起（`cardAt`），平常的题以后接着往后加，不会让玩到一半的局串题。
-- 换行：引号里不超过八个字的一句话（“我没生气”）不拆开，「一句话」也不拆。
+- 换行：引号里不超过八个字的一句话（“我没生气”）不拆开，书名号里的也不拆，「一句话」也不拆。浏览器的词典不认得的词（圣诞节、圣诞老人、家里人、下一轮、情侣照……）写在 `truthRules.ts` 的 `KNOWN` 里；加新题时看一眼它在哪儿断。
 - 半路回来的手机和大屏不剧透：瓶子转着的时候重新打开，看到瓶子停在正在转的人面前，等大家的瓶子都停了才指过去。
 - 中文题卡的换行：`marked` 在能断的地方放看不见的记号（`U+200B`），词不会被切成两半，字号按能放下的最大算。读页面上的题目要先去掉这个记号（`truth_play.py` 的 `words`）。
 - 悄悄话点名用自己的一排名字（人少是“脸加名字”，人多才是一排排脸），不用全站的 `PlayerPicker`：点名的人是念出一个名字再点，名字要大过脸。
@@ -129,12 +129,13 @@
 2026-11-26 又做了悄悄话、每人底线、这局小结（见「定过的事」）。
 
 还可以做的：
-- 没在真的 iPhone 上试过（这边只有模拟和 Safari 的引擎）；AI 出的题在换行和字号上没有一张张看过。
+- 没在真的 iPhone 上试过（苹果的 iPhone 模拟器 12-24 拍过，见最后几条）；AI 出的题在换行和字号上没有一张张看过。
 - 联机抛到正面时，题目比硬币落地早最多 1.6 秒到手机（藏在数据里，画面上看不到）。要改就让房间服务器晚点发。
 - 底线按字认，新写的题如果说法很特别可能认不出来；`site/tests/truth.test.ts` 第 4 部分列了几张典型的题，加题时看一眼。
 
 ## 交给别的对话
 
+- 你画我猜（2026-12-24）：`tests/visual/guess-opening.spec.ts` 在检查的机器忙的时候等不够（main 上和 PR #2339、#2361 都挂过），这边只把等的时间放长了，别的没动。
 - 首页（2026-12-24）：真心话大冒险到日子会混跨年题、过年题（温和档全家能玩，全家模式也有），`/nye`、`/cny` 那两页的「今晚玩什么」可以写上。
 - 命运转盘（2026-12-24）：应景题在 `site/src/data/truthFestive.ts`，想在那几天也发，用 `placesOf(种类, 尺度, seasonOf(现在))` 和 `cardAt` 拿。
 - 每个对话（2026-12-24）：过节发小红书的视频，`site/scripts/film.py` 现在能带页面自己的声音、能拍手指划、能在画面上写字（`sound=True`、`finger`、`say`）；照着 `film_truth.py` 写就行。拍的时候别动 `site/src`、别换分支，开发服务器一刷新就白拍了。
@@ -160,6 +161,10 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Truth or Dare: a phone that can't keep up gets the same glass bottle photographed, on a table lit the same way
+- 2026-12-24 Truth or Dare on an iPhone: no card over the buttons that says to turn the phone, and the table is never flooded with neon
+- 2026-12-24 Truth or Dare: a feast's words stay whole at the end of a line (圣诞｜节)
+- 2026-12-24 Truth or Dare: a throw is timed by the finger's own clock, so a phone that's busy no longer misses it
 - 2026-12-24 Truth or Dare on Christmas, New Year's and Lunar New Year: 173 cards that only come up then, and the table dressed for it
 - 2026-12-22 Truth or Dare, rebuilt: a glass bottle on the site's own table that points at the real person, everyone a 3D dumpling, two big cards, one thumb
 - 2026-12-12 Truth or Dare: dares name a seat (across, left, next to you) instead of “someone willing”, and say they can say no
@@ -198,3 +203,12 @@
 - 2026-12-22 晚上 联机真实座位和帽子上线（PR #2059），线上用四部手机加大屏核过。大厅里公仔坐上桌以后（#2020），这个游戏也接上：瓶子旁边、题卡边上、存图、大屏都是自己的公仔。查过：`truth_check.py` 的 toys、chairs、online、pictures；Safari 的引擎；320×568、横屏。真 iPhone 没试过，真的公仔（不是编的那三个）也没试过。
 - 2026-12-22 首页对话改了 `TruthTable.tsx` 一处：酒瓶停下来的那一下多画一次。开着「减弱动态效果」时画布从头到尾只画一次，Safari 的引擎有时晚一拍才显示，桌上就是空的（用 `@playwright/test` 的 webkit 看出来的）。
 - 2026-12-24 应景题（见「定过的事」）。查过：engine（圣诞夜每三张一张、节过了牌堆里剩的不再发、悄悄话是应景的别人也不知道）、truth（日子到分钟、每种每档几张、两种语言说同一个座位、跨年的题没有今年明年）、倒计时、tokens；`truth_check.py` 十段全过（单机 424 项、联机 178 项，联机那天正好是圣诞）；Safari 的引擎；大屏。英文 320 宽特辣时「存图」超出题卡（以前就有），这次修了：有火苗时那两个按钮只留字。
+- 2026-12-24 甩瓶子（`site/src/lib/useTurntable.ts`，单机和联机都用它）：快慢改按手指自己的时间（`e.timeStamp`）算。以前按网页听到的时间算，手机正忙的时候（晚听到 0.1 秒）明明甩了，瓶子不转，还叫人「再用力一点」；整下都晚听到，就按最大的力气转。手指被系统收走，或者长按拎起小人，都不算甩。查过：`truth_check.py` 的 single（多了「晚听到也算甩」「停住再松手不算」两条）、seats、chairs、online、toys。
+- 2026-12-24 换行：应景题里「圣诞节」「圣诞老人」「跨年夜」「顺口溜」这些词会从中间断成两行（词典把它们切成两截），平常的题里「家里人」「下一轮」「一夜情」「备注名」也是。都收进 `KNOWN`，589 张题的断行前后对过一遍。查过：truth 测试（加了六句）、`truth_check.py` 的 cards、feasts。iPhone 的照片清单（`ios_scenes.mjs`）加了圣诞、跨年、过年三张。
+- 2026-12-24 iPhone 模拟器（`ios-look: truth`，iPhone 17 Pro，iOS 26.5，12 张照片一段片子）：整场能玩，字都放得下，应景的灯和帽子都对，转的时候一秒 31 格（Mac 虚拟机，真手机更快）。拍出三件脚本看不见的事：
+  - 「横过来玩，画面更大」那张卡每次都盖住最下面的主按钮（脚本开的浏览器不弹它）。这个游戏竖着最好玩，登记成 `upright`，不弹了；横着拿照样能玩。
+  - 第一圈整张桌子是亮粉色：手机忙的时候说图「到了」，画上去却是空的，没有漆面，霓虹灯就铺满了桌子。现在先解开再画（`pictureOf`），画完看一眼中间那一点，没画上就再画；存图也用同一个。
+  - 桌子的图没到之前，金线飘在空中。现在底下先有一张素的漆面和金边；网慢超过一秒半，瓶子先放在素桌子上（`plainTop`），图到了换上。
+  - 手机画不动时，瓶子会从玻璃的变成首页那只又胖又平的，看着像坏了：下一条改了。
+  查过：`truth_check.py` 的 single（多了「图晚到、画不上」三条）、screens、small、pictures。
+- 2026-12-24 画不动时的瓶子：换成游戏自己的玻璃瓶拍的照片（`art/v1/truth/bottle-1..3.webp`，每张 32 KB，用到才下载），大小位置和活的那只一样，当晚的商标（度数、应景的帽子）贴在上面，转起来照样指人，停下来瓶塞照样飞走。桌子的照片也按活的那张打光（`.td-laid-glow`、`.td-laid::after`），所以刚打开那一秒，照片换成活的也看不出来。刚打开的两秒半手机最忙，这时候只画粗一点，不放弃；过了再让酒晃一下试一次，还是不行才换照片，赶在有人转之前（`BUSY`）。查过：`truth_check.py` 的 single（多了「没有 WebGL」四条）、seats、feasts、chairs、online；Safari 的引擎；三档尺度、三个节都和活的并排看过。

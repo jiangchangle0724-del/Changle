@@ -1,6 +1,7 @@
 // Build the pages into dist/client/when (served at changle.ca/when by the Worker):
 //   index.html                  the one page (home, and every gathering)
 //   assets/app-<hash>.js|css    the script and the styles (fonts, changle.ca's tokens, this tool's own)
+//   assets/early.js             opens a page again whose script isn't here, in the seconds of an update
 //   assets/fonts/               the site's two fonts
 //   assets/art/<name>-<hash>    the pictures a page imports (src/client/art), and only those
 //   share/                      the icon, and the pictures a link shows in a chat (src/client/share)
@@ -57,6 +58,9 @@ const options = {
   legalComments: "none",
   logLevel: "info",
 };
+
+// (the server gives it by this name: src/server/worker.ts)
+await esbuild.build({ ...options, entryPoints: { early: "src/client/early-only.ts" }, minify: true });
 
 if (watch) {
   const styles = async () => writeFile(`${out}/assets/app.css`, await css());

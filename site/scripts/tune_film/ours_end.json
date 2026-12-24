@@ -1,0 +1,289 @@
+{
+ "v": 2,
+ "table": "a:小美|b:阿强|c:Kevin|d:老王",
+ "data": {
+  "game": {
+   "rec": "ours",
+   "seed": 955630223,
+   "challenge": null,
+   "day": "",
+   "alone": false,
+   "hard": false,
+   "total": 4,
+   "pool": "",
+   "way": "whole",
+   "ours": {
+    "theme": "year",
+    "each": 1,
+    "put": [
+     {
+      "pid": "d",
+      "found": {
+       "id": 1794039438,
+       "t": "两只老虎",
+       "a": "儿歌",
+       "ae": "Nursery rhyme",
+       "l": 0,
+       "y": 1987,
+       "known": true,
+       "row": [
+        1794039438,
+        "两只老虎",
+        "儿歌",
+        "Nursery rhyme",
+        0,
+        1987,
+        "AudioPreview/tigers",
+        "1|Music/tigers.jpg",
+        "ca"
+       ]
+      }
+     },
+     {
+      "pid": "a",
+      "found": {
+       "id": 535824738,
+       "t": "晴天",
+       "a": "周杰伦",
+       "ae": "Jay Chou",
+       "l": 0,
+       "y": 2003,
+       "known": true
+      }
+     },
+     {
+      "pid": "b",
+      "found": {
+       "id": 1596938779,
+       "t": "孤勇者",
+       "a": "陈奕迅",
+       "ae": "Eason Chan",
+       "l": 0,
+       "y": 2021,
+       "known": true
+      }
+     },
+     {
+      "pid": "c",
+      "found": {
+       "id": 1773452221,
+       "t": "APT.",
+       "a": "ROSÉ & Bruno Mars",
+       "ae": "ROSÉ & Bruno Mars",
+       "l": 1,
+       "y": 2024,
+       "known": true
+      }
+     }
+    ]
+   }
+  },
+  "tracks": [
+   {
+    "id": 1794039438,
+    "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview/tigers.plus.aac.p.m4a",
+    "t": "两只老虎",
+    "by": "儿歌",
+    "byEn": "Nursery rhyme",
+    "y": 1987,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music/tigers.jpg/300x300bb.jpg",
+    "link": "https://music.apple.com/ca/song/1794039438",
+    "four": [
+     {
+      "id": 1695693109,
+      "t": "拔萝卜",
+      "a": "童声",
+      "ae": "童声"
+     },
+     {
+      "id": 1620070262,
+      "t": "小燕子",
+      "a": "朱晓琳",
+      "ae": "朱晓琳"
+     },
+     {
+      "id": 1794039438,
+      "t": "两只老虎",
+      "a": "儿歌",
+      "ae": "Nursery rhyme"
+     },
+     {
+      "id": 1841837248,
+      "t": "找朋友",
+      "a": "新时代小星星组合",
+      "ae": "新时代小星星组合"
+     }
+    ],
+    "base": false,
+    "from": [
+     "d"
+    ]
+   },
+   {
+    "id": 535824738,
+    "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/20/d0/e7/20d0e7db-9c12-795a-d738-2fc3dde4ac9a/mzaf_10317517925583301645.plus.aac.p.m4a",
+    "t": "晴天",
+    "by": "周杰伦",
+    "byEn": "Jay Chou",
+    "y": 2003,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/45/8a/e4/458ae484-dc8b-5683-ce04-8d2948346462/JAY.jpg/300x300bb.jpg",
+    "link": "https://music.apple.com/tw/song/535824738",
+    "four": [
+     {
+      "id": 672641999,
+      "t": "红色高跟鞋",
+      "a": "蔡健雅",
+      "ae": "Tanya Chua"
+     },
+     {
+      "id": 535824738,
+      "t": "晴天",
+      "a": "周杰伦",
+      "ae": "Jay Chou"
+     },
+     {
+      "id": 993867602,
+      "t": "征服",
+      "a": "那英",
+      "ae": "Na Ying"
+     },
+     {
+      "id": 905228635,
+      "t": "渡口",
+      "a": "蔡琴",
+      "ae": "蔡琴"
+     }
+    ],
+    "base": false,
+    "from": [
+     "a"
+    ]
+   },
+   {
+    "id": 1596938779,
+    "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/21/95/fc/2195fc03-7b97-ecf2-d94c-565953fbeaf6/mzaf_13364580786128200519.plus.aac.p.m4a",
+    "t": "孤勇者",
+    "by": "陈奕迅",
+    "byEn": "Eason Chan",
+    "y": 2021,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/2f/fd/80/2ffd80da-797f-2a9f-f7c1-9c7f34c802f0/21UM1IM38495.rgb.jpg/300x300bb.jpg",
+    "link": "https://music.apple.com/tw/song/1596938779",
+    "four": [
+     {
+      "id": 1206744162,
+      "t": "三生三世",
+      "a": "张杰",
+      "ae": "Jason Zhang"
+     },
+     {
+      "id": 1561740547,
+      "t": "世界这么大还是遇见你",
+      "a": "程响",
+      "ae": "程响"
+     },
+     {
+      "id": 1596938779,
+      "t": "孤勇者",
+      "a": "陈奕迅",
+      "ae": "Eason Chan"
+     },
+     {
+      "id": 1871400637,
+      "t": "不为谁而作的歌",
+      "a": "林俊杰",
+      "ae": "JJ Lin"
+     }
+    ],
+    "base": false,
+    "from": [
+     "b"
+    ]
+   },
+   {
+    "id": 1773452221,
+    "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/15/38/7a1538f3-f41a-a2eb-0f24-8eb6712ee043/mzaf_7740628412097685267.plus.aac.p.m4a",
+    "t": "APT.",
+    "by": "ROSÉ & Bruno Mars",
+    "byEn": "ROSÉ & Bruno Mars",
+    "y": 2024,
+    "art": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2d/1a/7d/2d1a7d91-587e-0ceb-d434-327bd66d9e86/075679628312.jpg/300x300bb.jpg",
+    "link": "https://music.apple.com/us/song/1773452221",
+    "four": [
+     {
+      "id": 1506655477,
+      "t": "Lose You To Love Me",
+      "a": "Selena Gomez",
+      "ae": "Selena Gomez"
+     },
+     {
+      "id": 1546390013,
+      "t": "Good Days",
+      "a": "SZA",
+      "ae": "SZA"
+     },
+     {
+      "id": 1299856904,
+      "t": "The Greatest Show",
+      "a": "Hugh Jackman, Keala Settle, Zac Efron, Zendaya & The Greatest Showman Ensemble",
+      "ae": "Hugh Jackman, Keala Settle, Zac Efron, Zendaya & The Greatest Showman Ensemble"
+     },
+     {
+      "id": 1773452221,
+      "t": "APT.",
+      "a": "ROSÉ & Bruno Mars",
+      "ae": "ROSÉ & Bruno Mars"
+     }
+    ],
+    "base": false,
+    "from": [
+     "c"
+    ]
+   }
+  ],
+  "scores": {
+   "a": 6,
+   "b": 7,
+   "c": 8,
+   "d": 5
+  },
+  "table": {
+   "round": 3,
+   "out": [],
+   "tried": [],
+   "misses": 0,
+   "stage": 0,
+   "spent": 0,
+   "scored": false,
+   "log": [
+    {
+     "id": 1794039438,
+     "pid": "a",
+     "pts": 3,
+     "by": [
+      "d"
+     ],
+     "saw": "a"
+    },
+    {
+     "id": 535824738,
+     "pid": "c",
+     "pts": 3,
+     "by": [
+      "a"
+     ],
+     "saw": "c"
+    },
+    {
+     "id": 1596938779,
+     "pid": "a",
+     "pts": 3,
+     "by": [
+      "b"
+     ],
+     "saw": "a"
+    }
+   ]
+  }
+ },
+ "at": 1798106940719
+}

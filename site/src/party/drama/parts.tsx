@@ -22,7 +22,7 @@ import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
 import { Living } from "./living";
 import { useWhole } from "./oneLook";
-import { EarSwitch } from "./Reader";
+import { ReadSetup } from "./Reader";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
@@ -65,7 +65,14 @@ export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boole
 export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read" | "classic">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
-    return at === "classic" ? { classic: true } : at ? { kind: at } : {};
+    const kind = at === "classic" ? undefined : (at ?? undefined);
+    // its own set (data/dramaReadSets.ts), or its kind's; the kind still says what the reader wears
+    const [, of, id] = /^(scene|classic|kind)-(.+)$/.exec(v.read.art ?? "") ?? [];
+    if (of === "classic") return { classic: true, famous: id, kind };
+    if (of === "scene") return { scene: id, kind };
+    if (of === "kind") return { kind: id };
+    if (v.read.art === "stage") return {};
+    return at === "classic" ? { classic: true } : { kind };
   }
   // (one written at the table borrows a built-in scene's picture)
   return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", famous: v.classic?.id, group: v.scene?.group };
@@ -191,12 +198,14 @@ export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => 
   return from.length > 3 ? (zh ? "AI 和大家" : "AI and all of you") : zh ? `AI 和${from.join("、")}` : `AI with ${from.join(", ")}`;
 }
 
-/** A role's costume, when its scene says (现编一出: the AI picks one for each). */
+/** A role's costume, when its scene says (现编一出: the AI picks one for each; a reading has its own). */
 export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
 
-/** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
-export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {
-  return v.mode === "read" && v.read ? READ_DRESS[v.read.kind] : undefined;
+/** Who the puppets dress as, where the plaque isn't a role: a reading says itself, or goes by its kind. */
+export function dressOf(v: Pick<DramaView, "mode" | "read"> & { cast?: { dress?: string }[] }): T | undefined {
+  if (v.mode !== "read" || !v.read) return undefined;
+  const own = v.cast?.[0]?.dress;
+  return isDress(own) ? dressRole(own) : READ_DRESS[v.read.kind];
 }
 
 /** True for a moment after the twist lands: everyone on stage jumps. */
@@ -488,7 +497,7 @@ function ReadingText({ r }: { r: NonNullable<DramaView["read"]> }) {
  * The reader's own card while they read it over: the title, how to read it and the words, then
  * the button that says they're ready.
  */
-export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean }) {
+export function ReadingCard({ r, onDone, doneLabel, inShell, scape = true, onScape }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean; /** the music and effects, and how to switch them */ scape?: boolean; onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
@@ -498,7 +507,7 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
       {/* (above the words: they should have seen it before the phone asks about its microphone) */}
-      {onDone && <EarSwitch />}
+      {onDone && <ReadSetup scape={scape} onScape={onScape} />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>

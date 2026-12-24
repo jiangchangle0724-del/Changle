@@ -408,7 +408,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每轮一个裁判，一个没人听过的词。", "其他人每人一本词典，只有一本印了释义，拿到它的是老实人。拿到空白的，现编一个。", "轮流上台，一本正经地解释。裁判可以追问，也可以给一个人贴问号。", "裁判落槌，说谁是老实人。被指到的人得分，不管他老不老实；指对了，裁判也得分。"],
       asks: [
         ["都是些什么词？", "中文的有生僻字、方言、成语典故、菜名来历、歇后语、中药名、老物件、粤语俚语，还有冷知识、动物和温哥华的。"],
-        ["几个人最好玩？", "4 到 9 个人。3 个人也能开。"],
+        ["几个人最好玩？", "4 到 9 个人，3 个人也能开。一个人也行：三个人都说自己知道，只有一个没瞎编，你来当裁判，每天五个词。"],
       ],
     },
     en: {
@@ -417,7 +417,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Each round has a judge, and a word nobody knows.", "Everyone else gets a dictionary. Only one has the meaning printed in it; the rest open a blank page and make one up.", "Take the stand in turn and explain it with a straight face. The judge may ask questions, and stick one question mark on a suspect.", "The judge names the honest one. Whoever is named scores, honest or not, and a judge who's right scores too."],
       asks: [
         ["What kind of words are they?", "Odd words, idioms, phobias, place names, slang and old jobs, with trivia, food, animals and a Vancouver set."],
-        ["How many people is best?", "Four to nine. Three can play."],
+        ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
     like: ["undercover", "punchline", "drama"],
@@ -430,6 +430,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["翻一翻，挑一张唱片，手机放桌子中间。", "歌响了，谁听出来就拍屏幕上自己的团子，唱片会停下。", "10 秒内，从四个歌名里点出对的。", "越早越值钱：唱针在外圈 3 分，中圈 2 分，里圈 1 分。答错喝一口，这首歌不能再抢。"],
       asks: [
         ["有哪些歌？", "二十多张唱片：人人会唱、KTV 必点、千禧金曲、港乐经典、爸妈金曲、欧美大热、K-Pop、日语和动漫、儿歌动画，还有歌手专场，两百位随你挑。"],
+        ["「一人一首」怎么玩？", "三个人起。出一个题目，比如「今年单曲循环最多的一首」，手机传一圈，每人偷偷放一首。歌一响先抢歌名，答对的人再猜这首是谁放的：猜中加一分，没猜中，放歌的人加一分。最后有一张这桌人的歌单。"],
         ["一个人能玩吗？", "能。每天还有一张今日唱片，五首歌，全世界都一样，比比谁分高。"],
         ["没有网能玩吗？", "八音盒那张不用联网：生日快乐、茉莉花、欢乐颂。"],
       ],
@@ -440,6 +441,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Flip through the crate, put a record on, and leave the phone in the middle.", "Know the song? Slap your own dumpling on the screen, and the record stops.", "You have 10 seconds to pick the right one of four titles.", "Sooner is worth more: 3 points, then 2, then 1. Wrong is a sip, and you're out till the next song."],
       asks: [
         ["What songs are there?", "More than 20 records: pop hits, throwbacks from the 60s to the 90s, love songs, film and TV, K-Pop, J-Pop and anime, Mandopop and Cantopop. Or one singer all night, out of 200."],
+        ["Can we play with our own songs?", "Yes: three or more of you, on the record called Our Mixtape. It asks for, say, your most-played song of the year; the phone goes round and everyone sneaks one in. Name the song first, then guess whose it is. At the end you have the whole table's playlist."],
         ["Can I play alone?", "Yes. There's a new Today's Record every day too: five songs, the same ones for everybody."],
         ["Does it work without internet?", "The Music Box record does. It plays tunes everyone knows by itself."],
       ],
@@ -524,6 +526,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每人用自己的手机，控制人群里的一个人。", "走得像路人，别让人看出哪个是你。", "认出对手就出拳。打到路人，你会愣一下。", "淘汰挑战赛打 5 关，每关换一种玩法：混战、烫手团子、抢皇冠、木头人。"],
       asks: [
         ["一个人能玩吗？", "能，一台手机闯 32 关，越往后越难。"],
+        ["每天有新的吗？", "有。「今日一关」每天换一个，所有人都一样，过了可以把时间发给朋友，看谁更快。"],
         ["看电视会不会看出谁是真人？", "不会。电视上看得到整个人群，不标出谁是真人。"],
       ],
     },
@@ -533,6 +536,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Everyone steers one person in the crowd from their own phone.", "Walk like a passer-by, so nobody can tell which one is you.", "Spot a rival and punch. Hit a passer-by and you're stunned.", "The Gauntlet has five stages, each a different game: a brawl, a hot dumpling, a crown to grab, statues."],
       asks: [
         ["Can I play alone?", "Yes. On one phone there are 32 levels, harder as you go."],
+        ["Is there something new every day?", "Yes. Today's level changes every day and is the same for everyone. Send a friend your time to beat."],
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },

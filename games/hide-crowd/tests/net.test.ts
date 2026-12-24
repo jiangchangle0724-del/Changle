@@ -45,9 +45,12 @@ class FakeSocket {
 }
 
 const listeners = new Set<() => void>();
+const onlineAgain = new Set<() => void>();
 const page = { visibilityState: "visible" as "visible" | "hidden" };
 Object.assign(globalThis, {
   window: globalThis,
+  addEventListener: (type: string, listener: () => void) => type === "online" && onlineAgain.add(listener),
+  removeEventListener: (type: string, listener: () => void) => type === "online" && onlineAgain.delete(listener),
   location: { protocol: "http:", host: "phone.test", hostname: "phone.test" },
   WebSocket: FakeSocket,
   document: {
@@ -129,8 +132,99 @@ test("a hidden page's silence isn't held against the line, and waking up gives i
   mock.timers.tick(30_000);
   assert.equal(FakeSocket.all.length, 1);
   wake();
-  mock.timers.tick(6_000);
+  mock.timers.tick(1_000);
+  socket().say({ t: "pong" });
+  mock.timers.tick(5_000);
   assert.equal(FakeSocket.all.length, 1);
+  connection.close();
+});
+
+test("a phone that slept comes back to a line that only looks open: it has two and a half seconds to bring something", () => {
+  const { connection, socket, statuses } = connect();
+  const first = socket();
+  first.open();
+  first.say({ t: "pong" });
+  const asked = first.pings();
+  page.visibilityState = "hidden";
+  mock.timers.tick(1_000);
+  wake();
+  assert.equal(first.pings(), asked + 1, "asked at once");
+  mock.timers.tick(2_400);
+  assert.equal(FakeSocket.all.length, 1);
+  mock.timers.tick(200);
+  assert.equal(FakeSocket.all.length, 2, "a new line");
+  assert.ok(first.closed);
+  assert.deepEqual(statuses.slice(-2), ["offline", "connecting"]);
+  // (hidden again before the time's up: nothing is judged)
+  socket().open();
+  wake();
+  page.visibilityState = "hidden";
+  mock.timers.tick(5_000);
+  assert.equal(FakeSocket.all.length, 2);
+  page.visibilityState = "visible";
+  connection.close();
+  assert.equal(onlineAgain.size + listeners.size, 0, "nothing goes on listening");
+});
+
+test("knocking five seconds without an answer, it starts again: nobody says when an attempt has come to nothing", () => {
+  const { connection, socket, statuses } = connect();
+  const first = socket();
+  mock.timers.tick(4_900);
+  assert.equal(FakeSocket.all.length, 1);
+  mock.timers.tick(200);
+  assert.ok(first.closed && first.onopen === null);
+  assert.equal(FakeSocket.all.length, 2, "at once: it has waited long enough");
+  assert.deepEqual(statuses.slice(-2), ["offline", "connecting"]);
+  // (one that comes through is left alone)
+  socket().open();
+  for (let at = 0; at < 6_000; at += 500) {
+    mock.timers.tick(500);
+    socket().say({ t: "pong" });
+  }
+  assert.equal(FakeSocket.all.length, 2);
+  assert.equal(statuses[statuses.length - 1], "online");
+  connection.close();
+  mock.timers.tick(20_000);
+  assert.equal(FakeSocket.all.length, 2);
+});
+
+test("a network so slow that five seconds aren't enough still gets in: each knock in a row has longer", () => {
+  const { connection, socket } = connect();
+  const made: number[] = [];
+  for (let at = 0; at < 60_000; at += 100) {
+    if (FakeSocket.all.length > made.length) made.push(at);
+    mock.timers.tick(100);
+  }
+  assert.deepEqual(made.slice(1).map((at, k) => at - made[k]), [5_000, 8_000, 12_000, 12_000, 12_000]);
+  // (it's through in the end, and the next time it's lost the count starts afresh)
+  socket().open();
+  socket().lose(1006);
+  mock.timers.tick(1_000);
+  const n = FakeSocket.all.length;
+  mock.timers.tick(4_900);
+  assert.equal(FakeSocket.all.length, n);
+  mock.timers.tick(200);
+  assert.equal(FakeSocket.all.length, n + 1);
+  connection.close();
+});
+
+test("the network's back: it knocks at once, not when the timer says, and not on the attempt that was lost with it", () => {
+  const { connection, socket } = connect();
+  socket().open();
+  socket().lose(1006);
+  mock.timers.tick(100);
+  for (const back of [...onlineAgain]) back();
+  assert.equal(FakeSocket.all.length, 2);
+  // (still knocking when the network changes again: begun anew, once)
+  const lost = socket();
+  mock.timers.tick(100);
+  for (const back of [...onlineAgain]) back();
+  assert.equal(FakeSocket.all.length, 3);
+  assert.ok(lost.closed);
+  socket().open();
+  socket().say({ t: "pong" });
+  mock.timers.tick(1_500);
+  assert.equal(FakeSocket.all.length, 3);
   connection.close();
 });
 

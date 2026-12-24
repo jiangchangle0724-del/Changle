@@ -25,7 +25,7 @@ import { pdfPages, type PdfError, type PdfLib } from "../../src/web/pdf";
 declare const PDF_WORKER: string;
 
 /** Which copy of this page a summary came from. It goes up by one each time the page changes what it does. */
-const PAGE = 3;
+const PAGE = 4;
 
 /** A step of handling a file, for saying where it stopped. */
 type Stage = "open" | "sort" | "reader" | "pdf" | "read" | "summary" | "copy";

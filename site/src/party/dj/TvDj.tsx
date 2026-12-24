@@ -317,7 +317,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // her look, and the lights while a song plays whole (Steve on Nov 18: "不同的曲风设计不同的衣服，不同的舞蹈，
   // 包括背景的灯光"): by the song's own tempo; the DJ's by the night's stretch (dancer/dances.ts)
   const mood = moodOf(v.phase, beat?.slow);
-  const look = lookOf(song ? own : null, mood);
+  // (Dec 24: the DJ warming up, no song on: the gown and its dances, what a room sees first of her)
+  const look = lookOf(song ? own : null, !song && mood === "warm" ? "cool" : mood);
   // (her outfit: one of the look's, the same one for the same song; Steve on Nov 21: "不同的歌曲搭配不同的衣服和舞蹈")
   const outfit = outfitFor(look, song?.id ?? null);
   // (a whole song: how much they give it follows the song, not the DJ's stretch of the night)

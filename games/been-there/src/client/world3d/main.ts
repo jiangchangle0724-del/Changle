@@ -391,8 +391,8 @@ class Traveler {
   said = 0;
   /** Paying someone: where they stand, and till when (the frame clock, ms) it stays turned to them. */
   pays: { x: number; z: number; until: number } | null = null;
-  /** For tests: the highest its feet have come above its hips (board units; below zero, never), and
-   * how many gestures it has made. */
+  /** For tests: the highest its feet have come above its hips (board units; below zero, never: flying, it
+   * lies nearly flat and they're about level), and how many gestures it has made. */
   fold = -Infinity;
   made = 0;
   /** When it next looks round, or does its own thing, standing about (ms, the page's clock). */
@@ -1417,7 +1417,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
           Math.round(tr.root.position.y),
           Math.round(tr.root.position.z),
         ],
-        fold: +tr.fold.toFixed(0),
+        fold: +tr.fold.toFixed(1),
         chat: tr.chat ? tr.chat.other : null,
         made: tr.made,
         top: (() => {

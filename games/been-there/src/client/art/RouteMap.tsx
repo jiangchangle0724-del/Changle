@@ -14,7 +14,7 @@ import { served } from "../base";
 import { CharacterArt } from "./characters";
 import { PLACES, landmark } from "./flat";
 import { COORDS, isNight, mapRoute, nightPath, polar } from "./geo";
-import { sunNow } from "./satellite";
+import { sunNow } from "./sun";
 import { Up } from "./up";
 import { LAND, WORLD_R } from "./world";
 
@@ -29,7 +29,7 @@ export interface Flight {
   at?: number;
 }
 
-export const GROUP_DOT: Record<number, string> = {
+const GROUP_DOT: Record<number, string> = {
   1: "#9c6b3c",
   2: "#56b4e9",
   3: "#cc79a7",

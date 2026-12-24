@@ -65,6 +65,8 @@ export const declineBell = (): void => write("tuan.bell", "no");
 /** What this phone asked to be told of (ui/push.tsx): its merchant's new orders; which of its orders; all of them (我的), new ones too; the ones turned off one by one since; the goods it keeps (收藏提醒); and the shops it keeps (上新提醒). */
 export interface Pushed {
   merchant: boolean;
+  /** 早上一条 (T119): …and each morning what's due at its shops, unless that was turned off here */
+  morning: boolean;
   orders: string[];
   all: boolean;
   off: string[];
@@ -76,7 +78,7 @@ export interface Pushed {
 export function pushedHere(): Pushed {
   const kept = readJson<Partial<Pushed>>("tuan.push", {});
   const codes = (list: unknown) => (Array.isArray(list) ? list.filter((code): code is string => typeof code === "string").slice(0, 30) : []);
-  return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
+  return { merchant: kept.merchant === true, morning: kept.morning !== false, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
 /** The shop a merchant's home showed last, of the several an account runs (Desk.tsx): its address. */
@@ -677,7 +679,8 @@ export const sayHere = (code: string, tail: string, note: string): Promise<Order
 /** A shop's own page. */
 export const getShopGoods = buyerRead((slug: string, params: Record<string, string>): Promise<ShopGoods> =>
   ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`));
-export const getShop = buyerRead((slug: string): Promise<ShopPage> => ask(`/shops/${slug}`));
+/** (`given`: what 帮人开店's link says after its address, where it's one got ready for somebody: "take=<key>") */
+export const getShop = buyerRead((slug: string, given?: string): Promise<ShopPage> => ask(`/shops/${slug}${given ? `?${given}` : ""}`));
 /** Stable argument order for buyerRead, including prefetch and Back.
  * No filters keeps the same cache key as the embedded home page. */
 export function pickupArgs({ day, area, method }: PickupFilter): [] | [string] {

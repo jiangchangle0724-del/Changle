@@ -11,6 +11,7 @@ import { spotAt, type RunBeat } from "../shared/show";
 import { coachLandmarks, liveJoints, type Landmark } from "./camera/body";
 import { CameraJudge, decidedAfter } from "./camera/match";
 import { CameraSense, ahead, fetchAhead, type CamStatus } from "./camera/sense";
+import { doingAt } from "./coach/index";
 import { poseOf, type Doing } from "./coach/moves";
 import { BASE } from "./coach/pose";
 
@@ -133,8 +134,9 @@ export class PhoneCamera {
       const spot = t !== null && h ? spotAt(h.run, t - (how.lagMs ?? 0)) : null;
       if (spot && h && !how.still) {
         const b = h.run[spot.i]!;
-        const doing: Doing = how.wrong ? { kind: "move", id: how.wrong } : b.move ? { kind: "move", id: b.move.id } : { kind: "clap" };
-        lm = coachLandmarks(poseOf(doing, b.move || how.wrong ? b.count - 1 + spot.frac : spot.frac, 0));
+        const now = doingAt(b, spot.frac);
+        const doing: Doing = how.wrong ? { kind: "move", id: how.wrong } : now.doing;
+        lm = coachLandmarks(poseOf(doing, how.wrong ? b.count - 1 + spot.frac : now.p, 0));
       }
       const lifted = how.up === "one" ? [16, 14] : [15, 16, 13, 14];
       if (how.up && !spot) lm = lm.map((p, i) => (!lifted.includes(i) ? p : { ...p, y: i >= 15 ? lm[0]!.y - 0.4 : (lm[11]!.y + lm[12]!.y) / 2 }));

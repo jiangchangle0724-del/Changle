@@ -111,6 +111,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
+    upright: true,
   },
 
   {
@@ -311,13 +312,14 @@ export const GAMES: GameMeta[] = [
     slug: "in-all-seriousness",
     name: t("一本正经", "In All Seriousness"),
     blurb: t("一个冷门词，只有一个人知道真意思", "One obscure word. Only one of you knows what it means."),
-    minPlayers: 3,
+    // (one: 一个人当裁判, party/straightface/SoloStraightFace.tsx)
+    minPlayers: 1,
     maxPlayers: 9,
     gel: "#9d7bff",
     category: "brain",
     minutes: 15,
     ready: true,
-    newUntil: "2026-12-15",
+    newUntil: "2027-01-15",
     solo: { min: 3, hint: t("4 到 9 人最好玩，手机传着看身份", "Best with 4 to 9. The phone goes round for a private peek") },
   },
   {
@@ -332,7 +334,9 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 15,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-22",
+    // (the record player is bigger held upright: no card over the button that says to turn the phone)
+    upright: true,
     solo: { min: 1, hint: t("手机放桌子中间，听出来就拍自己的团子", "Phone in the middle. Know the song? Slap your dumpling") },
   },
   {
@@ -399,7 +403,7 @@ export const GAMES: GameMeta[] = [
     ready: true,
     // (made over on Dec 21 and 22: five ways to play, a gauntlet, levels for one)
     newUntil: "2027-01-04",
-    solo: { min: 0, hint: t("一台手机：闯 32 关，越往后越难", "One phone: 32 levels, harder as you go") },
+    solo: { min: 0, hint: t("一台手机：闯 32 关，每天还有新的一关", "One phone: 32 levels, and a new one every day") },
   },
   // 最后一张: new (2026-11-05), online only, hidden until Steve has played a round. Its name lives in
   // shared/lastcard/name.ts; /g/last-card/play opens a table for it (party/lastcard/Start.tsx)

@@ -3464,6 +3464,16 @@ describe("the pages", () => {
     }
   });
 
+  it("says in the page itself that one turns into the next (before its stylesheet has come), the one style its headers let in", async () => {
+    for (const path of ["/tuan/", "/tuan/my", "/tuan/sell"]) {
+      const { html, headers } = await open(path);
+      const styles = [...html.matchAll(/<style>([^<]*)<\/style>/g)].map((one) => one[1]);
+      expect(styles).toEqual(["@view-transition{navigation:auto}"]);
+      const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(styles[0])))));
+      expect(/style-src ([^;]+)/.exec(headers.get("content-security-policy") ?? "")?.[1]).toBe(`'self' 'sha256-${hash}'`);
+    }
+  });
+
   it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
     const at = await start();
     const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
@@ -3488,6 +3498,23 @@ describe("the pages", () => {
     expect(held((await open("/tuan/my/orders", "GET", said)).html)).toEqual([false, false, false]);
     // an answer that isn't a page is left alone
     expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
+  });
+
+  it("lets a browser keep a page whole to go back to, on a phone that says it can take one, and never read it from its disk (T124)", async () => {
+    const at = await start();
+    for (const path of ["/tuan/", `/tuan/s/${at.slug}`, "/tuan/sell", "/tuan/my"]) {
+      for (const cookie of ["tuan-has=k", "seen=1; tuan-has=bAAAAAAAA.home~k~mAAAAAAAA.home"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "private, no-cache", "*"]);
+      }
+      for (const cookie of ["", "k", "tuan-has=bAAAAAAAA.home.k", "tuan-has=kk"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "no-store", null]);
+      }
+    }
+    // (what's asked for by a page is as it was, and so is a page that isn't there)
+    expect((await open("/tuan/api/home", "GET", "tuan-has=k")).headers.get("vary")).toBeNull();
+    expect((await open("/tuan/nothing/here", "GET", "tuan-has=k")).headers.get("cache-control")).toBe("no-store");
   });
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
@@ -3548,6 +3575,23 @@ describe("the pages", () => {
     expect(hidden.html).not.toContain('rel="canonical"');
     expect(hidden.html).not.toContain("application/ld+json");
     expect(await map()).not.toContain(at.slug);
+  });
+
+  it("示例店 aren't for search engines, made up as they are, and a link to one says what it is", async () => {
+    const at = await start({}, true);
+    const { data: kept } = await post<{ id: string }>(`/my/shops/${at.slug}/store`, undefined, { session: SESSION.leader });
+    const saved = await post<MyOfferDoc>(`/my/offers/${kept.id}/doc`, { ...offerDoc(Date.now() + DAY), title: "米铺", open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    const pages = [`/tuan/s/${at.slug}`, `/tuan/t/${kept.id}/${saved.data.items[0].id}`, `/tuan/t/${at.id}`];
+    for (const page of pages) {
+      const { headers, html } = await open(page);
+      expect([page, headers.get("x-robots-tag")]).toEqual([page, "noindex, nofollow"]);
+      expect(html).not.toContain("application/ld+json");
+      expect(titleOf(html)).toContain("（示例店 Example shop） · 温村好物 Van Finds");
+    }
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).not.toContain(at.slug);
+    expect(map).not.toContain(kept.id);
   });
 
   it("开店: a page search engines may list, with its title, its line and a picture for a link sent on; on their list too", async () => {
@@ -4547,10 +4591,10 @@ describe("手机推送", () => {
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
     // (卖出第一单: the shop's very first says so, and opens the merchant's home, where it's cheered)
-    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     const next = await place(at, [["五常大米", 1000]]);
     const [again] = to(await pushed(), mine.endpoint);
-    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);

@@ -2,7 +2,7 @@
 shiny, where light comes through, and her pores."""
 import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from skin import *; import beauty, os
-vb=beauty.shape(v); n_=1024
+v=np.load(R/'v6.npy'); vb=beauty.shape(v); n_=1024
 def sky(part,off,extra=None,dirs=300):
     T,F=t[mat==part],ft[mat==part]; uv=d['vt']-[off,0]; p=np.column_stack([uv[:,0]*n_,(1-uv[:,1])*n_,np.zeros(len(uv))]); zb,ti,bc=rast(p,F,n_,n_); on=ti>=0; nv=normals(vb,t); X=interp(ti,bc,T,vb.astype(np.float32))[on].astype(np.float64); nr=interp(ti,bc,T,nv.astype(np.float32))[on].astype(np.float64); nr/=np.linalg.norm(nr,axis=1,keepdims=True)
     tt=t[~np.isin(mat,['usemtl:M_EyeLashes','usemtl:M_EyeOcclusion','usemtl:M_LacrimalFluid','usemtl:M_EyeBlend'])]; V=vb

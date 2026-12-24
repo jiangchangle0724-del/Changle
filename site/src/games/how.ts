@@ -59,9 +59,18 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     custom: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局受罚。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的受罚。也可以拉一根真杆子，手机放音乐记分。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (penalty). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. Blind lean: hit a target angle without seeing your own; furthest off takes the penalty. Or use a real bar, and the phone does the music and the score."),
   },
   prompts: {
-    how: t("念一句“我曾经……”，做过的人喝。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has, drinks. Switch to Most Likely To and everyone points at once."),
-    custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
-    family: t("每人五根手指。念一句“我曾经……”，做过的人弯一根，谁先弯完谁上台演个小节目。也可以换成“谁最有可能”，大家一起指人。", "Five fingers each. Read “Never have I ever…”: anyone who has folds one, and the first to run out goes on stage with a little act. Switch to Most Likely To and everyone points at once."),
+    how: t(
+      "念一句“我曾经……”，做过的人喝。也可以换成“谁最有可能”，大家一起指人；或者“谁干的”，每人偷偷交一件真干过的事，大家猜是谁。",
+      "Read “Never have I ever…”. Anyone who has, drinks. Switch to Most Likely To and everyone points at once. Or to Who Did It: everyone secretly hands in something they've done, and the table guesses whose it is.",
+    ),
+    custom: t(
+      "念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人；或者“谁干的”，每人偷偷交一件真干过的事，大家猜是谁。",
+      "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once. Or to Who Did It: everyone secretly hands in something they've done, and the table guesses whose it is.",
+    ),
+    family: t(
+      "每人五根手指。念一句“我曾经……”，做过的人弯一根，谁先弯完谁上台演个小节目。也可以换成“谁最有可能”，大家一起指人；或者“谁干的”，每人偷偷交一件真干过的事，大家猜是谁。",
+      "Five fingers each. Read “Never have I ever…”: anyone who has folds one, and the first to run out goes on stage with a little act. Switch to Most Likely To and everyone points at once. Or to Who Did It: everyone secretly hands in something they've done, and the table guesses whose it is.",
+    ),
   },
   euchre: {
     how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),
@@ -82,22 +91,22 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   straightface: {
     how: t(
-      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
-      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink. On your own you are the judge: three people swear they know, five words a day.",
     ),
     custom: t(
-      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
-      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it. On your own you are the judge: three people swear they know, five words a day.",
     ),
   },
   tune: {
     how: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
     custom: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {

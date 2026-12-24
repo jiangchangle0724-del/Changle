@@ -24,3 +24,19 @@ Everything lands in `site/local-shots/tune-film/` (not for committing), the scen
 
 The song in the film comes from the game's music box (Auld Lang Syne: nobody's property). A real song's preview is Apple's
 and stays out of a film. For 小红书: no web address and no QR code in a picture or the film; say it was made with AI's help.
+
+## 一人一首
+
+The post of 2026-12-28 is about 一人一首 instead: a film of 23 s and a cover, made the same way (the site and the rooms server
+both up: `VITE_ROOMS_URL=ws://127.0.0.1:8787`, `npx wrangler dev -c worker/wrangler.jsonc --port 8787`).
+
+```
+python3 scripts/tune_film/ours_song.py             # our own Two Tigers, and its beat alone (numpy, scipy)
+python3 scripts/tune_film/ours_covers.py           # covers for the songs in it (pip install cairocffi)
+python3 scripts/tune_film/ours_cover.py            # the post's cover
+python3 scripts/tune_film/ours_takes.py            # the three takes, a quarter of an hour; `end` first when the game has changed
+python3 scripts/tune_film/ours_cut.py film.mp4
+```
+
+Real songs are in it by name only: the covers are drawn here, and the one that is heard we play ourselves (Frère Jacques:
+nobody's property).

@@ -26,6 +26,7 @@ stamp "starting"
 echo "127.0.0.1 changle.test rooms.changle.ca" | sudo tee -a /etc/hosts > /dev/null
 xcrun simctl boot "$ID"
 cd "$TUAN"
+[ -d node_modules ] || npm ci --no-audit --no-fund > "$OUT/npm.log" 2>&1
 WRANGLER_SEND_METRICS=false CI=1 npx wrangler dev -c wrangler.jsonc -c tests/rooms/wrangler.jsonc --port 8793 --ip 127.0.0.1 --persist-to "$STATE" > "$OUT/server.log" 2>&1 &
 for one in turns-seed live; do npx esbuild "scripts/ios/$one.mjs" --bundle --platform=node --format=esm --log-level=error --outfile="$WORK/$one.mjs"; done
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
@@ -37,6 +38,7 @@ xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS S
 for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && break; sleep 1; done
 node "$WORK/turns-seed.mjs" http://127.0.0.1:8793 "$HERE/pics" || { tail -20 "$OUT/server.log"; exit 1; }
 node "$WORK/live.mjs" 8799 8793 "$OUT/pages.log" "$WORK/own.key" "$WORK/own.pem" > "$OUT/live.log" 2>&1 &
+python3 "$HERE/swipe-server.py" "$HERE/swipe.html" "$OUT/plain.log" "$WORK/own.key" "$WORK/own.pem" &
 sleep 2; curl -s --cacert "$WORK/ca.pem" -o /dev/null -w "the pages answer %{http_code} in %{time_total}s\n" https://changle.test:8799/tuan/
 for one in / /cart /me /s/cloud /my /my/orders /my/goods /my/shop; do curl -s --cacert "$WORK/ca.pem" -o /dev/null -m 60 "https://changle.test:8799/tuan$one"; done
 xcrun simctl bootstatus "$ID" -b > /dev/null
@@ -48,10 +50,11 @@ wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -2
 xcrun simctl io "$ID" recordVideo --codec=h264 --mask=ignored --force "$OUT/turns.mp4" 2> "$OUT/film.log" & FILM=$!
 for i in $(seq 1 100); do grep -q "Recording started" "$OUT/film.log" && break; sleep 0.1; done
 python3 -c 'import time; print("%.3f" % time.time())' | tee "$OUT/film-began.txt"
-TEST_RUNNER_PAGE="https://changle.test:8799" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+TEST_RUNNER_PAGE="https://changle.test:8799" TEST_RUNNER_PLAIN="https://changle.test:8899" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
 stamp "the finger is done"
 kill -INT $FILM; wait $FILM; cat "$OUT/film.log"
 { echo "**$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//'), $(xcodebuild -version | head -1)**"; echo
   grep -o 'TURN |.*' "$OUT/finger.log" | sed 's/^/    /'; echo
   grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sed 's/^/    /'; } | tee -a "$SUMMARY"
+echo "== kept?"; cat "$OUT/plain.log"; grep -E "opened|pageshow|pageswap" "$OUT/pages.log" | cut -c1-160
 ls -la "$OUT"; wc -l "$OUT/pages.log"

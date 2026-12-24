@@ -738,7 +738,6 @@ body.is-flat .star-of {
   height: calc(88 * var(--u));
   padding: 0 calc(24 * var(--u));
   background: rgba(255, 255, 255, 0.09);
-  transition: background-color 160ms;
   animation: next-in 300ms var(--ease-out) both;
 }
 @keyframes next-in {
@@ -783,6 +782,10 @@ body.is-flat .star-of {
   line-height: 1;
 }
 
+/* (what's kept on one line when it's too long for it: a clause of a step, a move's name) */
+.clause {
+  display: inline-block;
+}
 /* learning it: what to do on each count, under the video; whose turn it is at the top */
 .now {
   position: absolute;
@@ -853,6 +856,10 @@ body.has-tube .lesson {
   min-width: calc(56 * var(--u));
   color: var(--n);
 }
+.coach-steps li span {
+  min-width: 0;
+  text-wrap: pretty;
+}
 .coach-steps li.is-now {
   background: #fff;
   color: var(--night);
@@ -866,6 +873,197 @@ body.has-tube .lesson {
 .steps-tip {
   color: var(--haze);
   font-size: calc(23 * var(--u));
+}
+
+.steps-slip {
+  margin-top: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: var(--gold);
+  color: var(--night);
+  font-size: calc(26 * var(--u));
+  font-weight: 700;
+  text-shadow: none;
+}
+/* (a long list: a little smaller, so it ends above the called words) */
+.lesson.is-tight .coach-steps {
+  font-size: calc(24 * var(--u));
+}
+.lesson.is-tight .coach-steps li {
+  padding-block: calc(3 * var(--u));
+}
+.lesson.is-tight .coach-steps {
+  padding-block: calc(12 * var(--u));
+}
+.lesson.is-tight .steps-slip {
+  margin-top: calc(5 * var(--u));
+  padding: calc(7 * var(--u)) calc(14 * var(--u));
+  font-size: calc(22 * var(--u));
+}
+.lesson.is-tight .steps-tip,
+.lesson.is-tight .steps-ready {
+  display: none;
+}
+/* a part of the lesson: what everybody does now */
+.now.is-part {
+  background: var(--moon);
+  color: var(--night);
+  text-shadow: none;
+}
+.now.is-part .phase {
+  font-size: calc(50 * var(--u));
+}
+.now.is-part .now-hint {
+  color: inherit;
+  font-size: calc(28 * var(--u));
+  font-weight: 600;
+}
+/* (between the steps and the card, however long the words: over the teacher, never over the video) */
+html:not(.solo) .now.is-part {
+  left: calc(var(--edge) + 496 * var(--u));
+  right: calc(var(--edge) + 538 * var(--u));
+  max-width: 100%;
+  border-radius: calc(46 * var(--u));
+  white-space: normal;
+  text-wrap: balance;
+}
+html:not(.solo) body.has-tube .now.is-part {
+  left: calc(var(--edge) + max(calc(478 * var(--u)), 356px) + 18 * var(--u));
+}
+:lang(en) .now.is-part .phase {
+  font-size: calc(44 * var(--u));
+}
+:lang(en) .now.is-part .now-hint {
+  font-size: calc(26 * var(--u));
+}
+/* which move it is, and the parts it goes through */
+.card-n {
+  font-size: calc(24 * var(--u));
+  font-weight: 700;
+  color: var(--haze);
+}
+.parts {
+  display: flex;
+  gap: calc(8 * var(--u));
+  margin-top: calc(12 * var(--u));
+}
+.parts li {
+  flex: 1 1 auto;
+  padding: calc(5 * var(--u)) calc(10 * var(--u));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  text-align: center;
+  white-space: nowrap;
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  color: var(--haze);
+}
+:lang(en) .parts {
+  gap: calc(6 * var(--u));
+}
+:lang(en) .parts li {
+  padding-inline: calc(6 * var(--u));
+  font-size: calc(23 * var(--u));
+}
+.parts .is-done {
+  background: color-mix(in oklab, var(--n) 42%, transparent);
+  color: #fff;
+}
+.parts .is-now {
+  background: #fff;
+  color: var(--night);
+  text-shadow: none;
+}
+/* what the teacher calls, a word a count; the number's in its foot's colour: the right one's yellow, like the glove and the prints */
+.calls {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: calc(24 * var(--u));
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: calc(12 * var(--u));
+}
+.calls li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(118 * var(--u));
+  padding-top: calc(14 * var(--u));
+  border-radius: calc(26 * var(--u));
+  background: rgba(14, 12, 34, 0.78);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) rgba(255, 255, 255, 0.12);
+  /* (its colors change at once, on the beat: fading, the word can't be read for a moment) */
+  transition: transform 90ms var(--ease-out);
+}
+.calls i {
+  position: absolute;
+  left: calc(12 * var(--u));
+  top: calc(10 * var(--u));
+  display: grid;
+  place-items: center;
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  font-style: normal;
+  font-family: var(--font-display);
+  font-size: calc(25 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+}
+.calls .is-r i {
+  background: var(--gold);
+  color: var(--night);
+  text-shadow: none;
+}
+.calls .is-l i {
+  background: #fff;
+  color: var(--night);
+  text-shadow: none;
+}
+.calls b {
+  font-size: calc(60 * var(--u));
+  line-height: 1.1;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* (English words are longer: under the number, not beside it) */
+:lang(en) .calls li {
+  padding-top: calc(38 * var(--u));
+}
+:lang(en) .calls b {
+  font-size: calc(43 * var(--u));
+}
+:lang(en) .calls .is-long {
+  font-size: calc(38 * var(--u));
+}
+.calls .is-now {
+  background: #fff;
+  color: var(--night);
+  text-shadow: none;
+  transform: translateY(calc(-10 * var(--u))) scale(1.1);
+  box-shadow: 0 0 calc(44 * var(--u)) var(--n);
+  z-index: 1;
+}
+.calls .is-now.is-l i {
+  background: var(--night);
+  color: #fff;
+}
+/* (counting in: the words wait, the numbers run 5, 6, 7, 8) */
+.calls.is-ready b {
+  opacity: 0.42;
+}
+.calls.is-ready .is-now {
+  background: rgba(14, 12, 34, 0.9);
+  color: #fff;
+  box-shadow: inset 0 0 0 calc(6 * var(--u)) #fff, 0 0 calc(30 * var(--u)) var(--n);
+}
+.calls.is-ready .is-now i {
+  background: #fff;
+  color: var(--night);
+  transform: scale(1.5);
+  transform-origin: 20% 20%;
 }
 
 /* the middle of the screen: counting in, a gold move, a cheer */
@@ -978,6 +1176,13 @@ body.has-tube .lesson {
   font-size: calc(22 * var(--u));
   font-weight: 700;
   color: var(--haze);
+}
+/* (a lesson's words are along the bottom: the code goes on the card) */
+.is-learn .room-pill {
+  right: calc(var(--edge) + 14 * var(--u));
+  top: calc(var(--edge) + 12 * var(--u));
+  bottom: auto;
+  padding: calc(2 * var(--u)) calc(14 * var(--u));
 }
 .room-pill.is-foot {
   left: 0;

@@ -13,7 +13,14 @@ type Told = { keyboard: (covers: number, above?: number) => void };
 /** A phone that says how much of the page its keyboard covers, and how far down what it shows has moved. */
 async function typing(browser: Browser, p: Plan, viewport: { width: number; height: number }, who?: string): Promise<Page> {
   const page = await phone(browser, { viewport });
-  await page.addInitScript(() => {
+  await covered(page);
+  if (who) await page.addInitScript(([code, key]) => localStorage.setItem(`when.k.${code}`, key), [p.code, who === "host" ? p.host : p.keys[who]]);
+  await page.goto(p.url);
+  return page;
+}
+/** From the next page on, this one has a keyboard that `keyboard` brings up. */
+const covered = (page: Page) =>
+  page.addInitScript(() => {
     let [covers, above] = [0, 0];
     const view = Object.defineProperties(new EventTarget(), {
       height: { get: () => innerHeight - covers },
@@ -25,10 +32,6 @@ async function typing(browser: Browser, p: Plan, viewport: { width: number; heig
     Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
     (window as unknown as Told).keyboard = (px, moved = 0) => (([covers, above] = [px, moved]), view.dispatchEvent(new Event("resize")));
   });
-  if (who) await page.addInitScript(([code, key]) => localStorage.setItem(`when.k.${code}`, key), [p.code, who === "host" ? p.host : p.keys[who]]);
-  await page.goto(p.url);
-  return page;
-}
 const keyboard = (page: Page, covers: number, above = 0) => page.evaluate(([covers, above]) => (window as unknown as Told).keyboard(covers, above), [covers, above]);
 
 /** The whole of it can be seen, from `from` down to `to`, once the sheet has stopped moving. */
@@ -168,4 +171,54 @@ test("a phone on its side: the field and its button side by side over the keyboa
     await keyboard(page, covers);
     for (const part of [field(page), go(page)]) await within(part, 0, 340 - covers);
   }
+});
+
+for (const { covers, ...viewport } of PHONES)
+  test(`a city is typed over the keyboard, with what's found under it, ${viewport.width} × ${viewport.height}`, async ({ browser }) => {
+    const page = await phone(browser, { viewport, timezoneId: "America/Vancouver" });
+    await covered(page);
+    await page.goto("/when/");
+    await page.locator(".wheel").getByRole("button", { name: "视频聊天" }).click();
+    const [title, chips] = [sheet(page).locator("h2"), sheet(page).locator(".city-list:not([data-away]) .chip")];
+    await expect(go(page)).toBeVisible();
+    await field(page).click();
+    await keyboard(page, covers);
+    const left = viewport.height - covers;
+    // the question, the field and the first cities are there at once, none of them under another
+    await within(title, 0, left);
+    await within(field(page), 0, left);
+    await within(chips.nth(1), 0, left);
+    await expect.poll(async () => (await chips.nth(1).boundingBox())!.y - (await field(page).boundingBox())!.y - (await field(page).boundingBox())!.height).toBeGreaterThanOrEqual(0);
+    await expect(go(page)).toBeHidden();
+    await field(page).fill("哈尔");
+    await expect(chips).toHaveText(["哈尔滨"]);
+    await within(chips.first(), 0, left);
+    // tapped, the keyboard goes, and what came of it and the button are back
+    await chips.first().click();
+    await expect(field(page)).not.toBeFocused();
+    await keyboard(page, 0);
+    await expect(sheet(page)).toContainText("你这边 7–8 点、16–23 点，大家都醒着");
+    await within(go(page), 0, viewport.height);
+    // a city that's tapped with nothing typed sends it away as well
+    await field(page).click();
+    await keyboard(page, covers);
+    await chips.nth(2).click();
+    await expect(field(page)).not.toBeFocused();
+  });
+
+test("where a keyboard makes the page itself smaller (WeChat), a city is typed as well", async ({ browser }) => {
+  const page = await phone(browser, { viewport: { width: 390, height: 753 }, timezoneId: "America/Vancouver" });
+  await page.goto("/when/");
+  await page.locator(".wheel").getByRole("button", { name: "视频聊天" }).click();
+  await field(page).click();
+  await page.setViewportSize({ width: 390, height: 380 });
+  await field(page).fill("加拿大");
+  const chips = sheet(page).locator(".city-list:not([data-away]) .chip");
+  await within(field(page), 0, 380);
+  await within(chips.nth(3), 0, 380);
+  await expect(go(page)).toBeHidden();
+  await chips.nth(1).click();
+  await page.setViewportSize({ width: 390, height: 753 });
+  await expect(sheet(page).locator("h2 small")).toHaveText("温哥华、多伦多");
+  await within(go(page), 0, 753);
 });

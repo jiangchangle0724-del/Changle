@@ -4,10 +4,13 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { MyOffer } from "../../api";
 import { BASE } from "../../base";
+import { weighed, type Unit } from "../../engine/types";
 import { ApiFail, session } from "../api";
-import { t, whenText, type Key } from "../i18n";
+import { said, t, whenText, type Key } from "../i18n";
 import { ApplyAsk } from "./Apply";
-import { IconBack, useKept, useLang } from "./common";
+import { IconBack, qtyText, useKept, useLang } from "./common";
+export { onReturn } from "../back";
+import { onHomeScreen } from "./install";
 import { SignInForm } from "./SignIn";
 
 /** Why a merchant's page can't show what it's for. `signin`: nobody is signed in on this phone; `stale`: the sign-in it has is no longer good. */
@@ -18,18 +21,6 @@ export function troubleOf(e: unknown): Trouble {
 }
 /** Is this trouble about who's asking (so nothing they were shown should stay on the screen)? */
 export const shutOut = (trouble: Trouble): boolean => trouble === "signin" || trouble === "stale" || trouble === "forbidden" || trouble === "notfound";
-
-/** Run `again` whenever this page is looked at again: back from signing in, back from another app. Returns how to stop. */
-export function onReturn(again: () => void): () => void {
-  const seen = () => document.visibilityState === "visible" && again();
-  const shown = (event: PageTransitionEvent) => event.persisted && again();
-  document.addEventListener("visibilitychange", seen);
-  window.addEventListener("pageshow", shown);
-  return () => {
-    document.removeEventListener("visibilitychange", seen);
-    window.removeEventListener("pageshow", shown);
-  };
-}
 
 /** Keep a first reading through a brief outage, but never after access is refused.
  * Signing in from the trouble panel starts a first read even if the page opened signed out. */
@@ -60,7 +51,8 @@ export function TroublePanel({ trouble, onRetry, home = false }: { trouble: Trou
               {t("signInStale")}
             </p>
           )}
-          <p>{t("signInHere")}</p>
+          {/* (T116: an iPhone keeps nothing of Safari's in the app put on its home screen, not even who's signed in) */}
+          <p>{t(onHomeScreen() ? "signInApp" : "signInHere")}</p>
           <SignInForm onIn={onRetry} />
           <a class="link-btn" href="/login">
             {t("signInElsewhere")}
@@ -107,6 +99,9 @@ export function BackLink({ or, word }: { or: string; word?: Key }) {
     </a>
   );
 }
+
+/** What's in an order, in a line: 土鸡蛋 ×2、豆浆 */
+export const goodsSaid = (lines: readonly { name: string; unit: Unit; qty: number }[]): string => lines.map(({ name, unit, qty }) => (!weighed(unit) && qty === 1000 ? said(name) : `${said(name)} ×${qtyText(unit, qty)}`)).join(t("homeAnd"));
 
 /** Draft, taking orders, or closed (by the merchant or by the clock); soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const offerState = (offer: Pick<MyOffer, "status" | "closesAt"> & { opensAt?: number | null }, now: number): "draft" | "soon" | "open" | "closed" =>

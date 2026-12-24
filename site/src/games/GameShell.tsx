@@ -61,7 +61,9 @@ export type GameShellProps = {
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
   /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
-  setup?: { says: (string | false | undefined)[]; children: ReactNode };
+  setup?: { says: (string | false | undefined)[]; children: ReactNode | ((close: () => void) => ReactNode) };
+  /** the same game going on another way (我从来没有's 谁干的 after its cards): it has been counted as started */
+  counted?: boolean;
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
   /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
@@ -69,10 +71,14 @@ export type GameShellProps = {
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…); given a way
       to close it, when they hold a button that goes on with the game (最佳称号: the group photo first) */
   recap?: ReactNode | ((keep: () => void) => ReactNode);
+  /** the tally's first line, for a game where nobody ever pays (一个人当裁判: how many you were right about) */
+  sofar?: string;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** the stamp's names in fewer words ("everyone but Mia", `allBut`); the tally still counts `penalty.who` */
+  names?: ReactNode;
   /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
@@ -105,11 +111,14 @@ export function GameShell({
   counts,
   acts,
   recap,
+  sofar,
   bleed,
   figure,
+  names: stampNames,
   scene = false,
   drink,
   gel,
+  counted: already = false,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -131,7 +140,7 @@ export function GameShell({
     const id = window.setTimeout(() => void import("../components/PictureOut").catch(() => {}), 4000);
     return () => window.clearTimeout(id);
   }, []);
-  const counted = useRef(false);
+  const counted = useRef(already);
   useEffect(() => {
     if (game && !counted.current) {
       track("start", game, "one");
@@ -260,7 +269,7 @@ export function GameShell({
         </div>
       )}
       <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
-        <div className="game-setup-body">{setup?.children}</div>
+        <div className="game-setup-body">{typeof setup?.children === "function" ? setup.children(() => setSetupOpen(false)) : setup?.children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
             {zh ? "好了" : "Done"}
@@ -275,8 +284,8 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} names={stampNames} scene={scene} actions={drink} />
       <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
     </div>
     </MotionConfig>

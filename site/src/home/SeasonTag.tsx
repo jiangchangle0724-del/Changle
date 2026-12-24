@@ -1,13 +1,25 @@
+import { lazy, Suspense } from "react";
+import { festive } from "../lib/skin";
 import { daysTo, homeSeason, nyeNow } from "../router";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 
-/** A season's invitation in the top bar, while it is on: New Year's Eve, the Lunar New Year. */
+// (Christmas is there for ten days a year: its words and bells are a file of their own)
+const Carols = lazy(() => import("../season/Xmas").catch(() => ({ default: () => null })));
+
+/** A season's invitation in the top bar, while it is on: Christmas, New Year's Eve, the Lunar New Year. */
 export function SeasonTag() {
   const { lang } = useStore();
   const zh = lang === "zh";
   const now = nyeNow();
   const season = homeSeason(now);
+  // (the site wears its Christmas skin to the 29th, but the greeting is for Christmas itself: after Boxing Day it's on to New Year's Eve)
+  if (festive() && daysTo("nye", now) > 5)
+    return (
+      <Suspense fallback={null}>
+        <Carols />
+      </Suspense>
+    );
   if (!season) return null;
   const cny = season === "cny";
   const left = daysTo(season, now);

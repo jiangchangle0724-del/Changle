@@ -18,15 +18,17 @@ import { AwayBar } from "./AwayBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
-import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { BellCard } from "./BellCard";
+import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconBox, IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
 import { OfferRow, SellWays } from "./Lists";
 import { ShopPoster } from "./ShopPoster";
+import { useSoon } from "./soon";
 import { Step, type NextStep } from "./Step";
+import { ToBring } from "./ToBring";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Keep the 新店 window in step with Home.tsx. */
@@ -41,7 +43,7 @@ export function Today() {
       title={t("wbToday")}
       line={({ now, shop }) => {
         const shut = shutWord(shop);
-        return shut ? <span class="chip chip-bad">{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;
+        return shut ? <span class={shop.give ? "chip" : "chip chip-bad"}>{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;
       }}
       without={(home) => <NoShop home={home} />}
     >
@@ -66,7 +68,8 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const [poster, setPoster] = useState(false);
   // 怎么收款、怎么找你 (T109): its sheet comes when it's wanted
   const [telling, setTelling] = useState<typeof import("./TellSheet") | null>(null);
-  const tell = () => void import("./TellSheet").then(setTelling, () => say(t("netDown")));
+  const { coming, get } = useSoon(() => import("./TellSheet"), !looking && !tellsAll(shop));
+  const tell = () => get(setTelling, () => say(t("netDown")));
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
@@ -92,10 +95,11 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const way = listed || sold ? "goods" : shop.custom?.on ? "custom" : shop.booking?.on ? "book" : null;
   const begun = sold || shop.custom?.asked === true || shop.booking?.first === true;
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
-  const steps = setup && !toBook && !looking && <FirstSteps shop={shop} way={way} came={begun} onPoster={() => setPoster(true)} onTell={tell} />;
+  const steps = setup && !toBook && !looking && <FirstSteps shop={shop} way={way} came={begun} onPoster={() => setPoster(true)} onTell={tell} telling={coming} />;
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
+      {shop.give && <Given shop={shop} give={shop.give} ready={way !== null} now={now} say={say} load={load} />}
       {live && !looking && <AwayBar shop={shop} now={now} say={say} load={load} />}
       {live && way && !looking && can(shop.rights, "handle") && <BellCard books={only} say={say} />}
       {asked && (
@@ -113,7 +117,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
                   <SellWays shop={shop} first />
                 </>
               )}
-              {!tellsAll(shop) && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: tell }} />}
+              {!tellsAll(shop) && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: tell, busy: coming }} />}
               <p class="hint">{t("firstFree")}</p>
             </div>
           )}
@@ -135,6 +139,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
       {live && <Floor shop={shop} now={now} />}
       {live && <CustomDoor shop={shop} />}
+      {live && can(shop.rights, "handle") && (shop.bring || (looking && sellsGoods(shop))) && <ToBring slug={shop.slug} n={shop.bring?.n ?? 0} runs={shop.bring?.runs} looking={looking} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
     </>
   );
@@ -146,7 +151,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           <span class="chip">{t("helperChip")}</span> {t("helperHome")}
         </p>
       )}
-      {live && selling.length > 0 && (
+      {(live || shop.give) && selling.length > 0 && (
         <section class="wb-part" aria-labelledby="wb-selling">
           <h2 class="wb-part-title" id="wb-selling">
             {t(goods ? "wbSelling" : "wbLists")}
@@ -207,6 +212,13 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
     </>
   );
+}
+
+/** 帮人开店 (T122): over a shop that waits to be taken, for the site's owner alone, so its script comes only here. */
+function Given(props: Parameters<typeof import("./Give").GiveCard>[0]) {
+  const [part, setPart] = useState<typeof import("./Give") | null>(null);
+  useEffect(() => void import("./Give").then(setPart, () => props.say(t("netDown"))), []);
+  return part && <part.GiveCard {...props} />;
 }
 
 /** The three things orders wait for: how many of each, a tap from the list of them. All done: said so. */
@@ -516,7 +528,7 @@ const FIRST = {
  * makes to order, or bookings, each with the thing to send out or put up. None yet: every way there is, to start by
  * one. Before anything's sent out, how it's paid and reached (T109). Gone once it's all done.
  */
-function FirstSteps({ shop, way, came, onPoster, onTell }: { shop: MyShop; way: keyof typeof FIRST | null; /** somebody has ordered, asked or booked */ came: boolean; onPoster: () => void; onTell: () => void }) {
+function FirstSteps({ shop, way, came, onPoster, onTell, telling }: { shop: MyShop; way: keyof typeof FIRST | null; /** somebody has ordered, asked or booked */ came: boolean; onPoster: () => void; onTell: () => void; /** its sheet is on its way */ telling: boolean }) {
   const told = tellsAll(shop);
   const steps: readonly { key: Key; done: boolean }[] = [
     { key: FIRST[way ?? "goods"].open, done: way !== null },
@@ -553,7 +565,7 @@ function FirstSteps({ shop, way, came, onPoster, onTell }: { shop: MyShop; way: 
             {steps.map((step, at) => step.done && <StepDone key={step.key} name={step.key} fresh={!before[at].done} />)}
           </ul>
         )}
-        {way && !told && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: onTell }} next />}
+        {way && !told && <Step step={{ icon: <IconCoins />, name: "firstTells", line: booksFirst(shop.kind) ? "firstTellsPlace" : "firstTellsLine", onClick: onTell, busy: telling }} next />}
         {way && !came && <Step step={send[way]} next={told} />}
         {way && !shop.dressed && <Step step={{ icon: <IconPalette />, name: "shopEditTitle", line: "firstDressLine", href: at }} />}
       </div>

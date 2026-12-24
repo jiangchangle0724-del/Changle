@@ -12,28 +12,29 @@ export type Beat =
   | { at: number; k: "roll"; id: string }
   | { at: number; k: "end" };
 
-export function running(speakers: string[], accused: string, honest: string): Beat[] {
+/** `quick`: for one person going through five of these (party/straightface/SoloStraightFace.tsx): the same show, with less waiting in it. */
+export function running(speakers: string[], accused: string, honest: string, quick = false): Beat[] {
   const rest = speakers.filter((id) => id !== accused && id !== honest);
-  const gap = rest.length > 4 ? 460 : 620;
+  const gap = rest.length > 4 ? 460 : quick ? 420 : 620;
   const out: Beat[] = [{ at: 0, k: "say" }];
-  let t = 1000;
+  let t = quick ? 640 : 1000;
   for (const id of rest) {
     out.push({ at: t, k: "open", id, true: false });
     t += gap;
   }
-  t += 160;
+  t += quick ? 60 : 160;
   out.push({ at: t, k: "roll", id: accused });
-  t += 1700;
+  t += quick ? 1250 : 1700;
   out.push({ at: t, k: "open", id: accused, true: accused === honest });
   if (accused !== honest) {
-    t += 1350;
+    t += quick ? 1000 : 1350;
     out.push({ at: t, k: "roll", id: honest });
     // (time for the one book to go back and the other to come forward)
-    t += 1100;
+    t += quick ? 950 : 1100;
     out.push({ at: t, k: "open", id: honest, true: true });
   }
   // (long enough to see who it was, before anybody drinks)
-  t += 2300;
+  t += quick ? 1700 : 2300;
   out.push({ at: t, k: "end" });
   return out;
 }

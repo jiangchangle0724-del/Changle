@@ -67,3 +67,49 @@ for (const { path, file } of pages)
     await page.mouse.click(180, 400);
     await expect.poll(() => opened).toBe(2);
   });
+
+// 一个人当裁判 (scripts/openingSerious.ts): its first page is the app's own, drawn while the site is built
+const ALONE = '/g/in-all-seriousness/play?c=solo';
+const ALONE_PARTS = ['.solo-bench > img', '.solo-bench i:nth-child(1)', '.solo-bench i:nth-child(3)', '.solo-hello .sf-title', '.solo-hello .sf-lead', '.solo-hello .sf-note', '.game-actions .btn'];
+// (and with Vancouver's words, where changle.ca/cidian leads)
+for (const at of [ALONE, `${ALONE}_vancouver`])
+ for (const { width, height, isMobile, lang } of sizes)
+  test(`${at} at ${width} by ${height}: the first picture is the app's`, async ({ browser }) => {
+    const look = async (app: boolean) => {
+      const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile, locale: lang === 'zh' ? 'zh-CN' : 'en-CA', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
+      const page = await context.newPage();
+      await page.route(url => url.pathname === '/g/in-all-seriousness/play', route => route.fulfill({ path: 'dist/g/in-all-seriousness/play.html', contentType: 'text/html' }));
+      await page.route(/rooms\.changle\.ca/, route => route.abort());
+      if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
+      await page.goto(at, { waitUntil: 'commit' });
+      await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
+      // (as lists: for a moment the page has the words in both languages, and a single one is no single one then)
+      await expect(page.locator('.solo-hello .sf-title')).toHaveText([lang === 'zh' ? '一个人当裁判' : 'Be the judge']);
+      await expect(page.locator('.game-actions .btn')).toHaveText([lang === 'zh' ? '开庭' : 'Begin']);
+      await expect(page.locator('.solo-bench .guest[data-whole]')).toHaveCount(3);
+      await page.evaluate(() => document.fonts.ready);
+      const said = await page.locator('.solo-hello').innerText();
+      const boxes = await page.evaluate(selectors => selectors.map(selector => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box ? [box.left, box.top, box.width, box.height].map(Math.round) : null;
+      }), ALONE_PARTS);
+      await context.close();
+      return { boxes, said };
+    };
+    const [first, app] = [await look(false), await look(true)];
+    expect(first.said).toBe(app.said);
+    for (const [i, part] of ALONE_PARTS.entries()) for (const k of [0, 1, 2, 3]) expect(Math.abs(first.boxes[i]![k] - app.boxes[i]![k]), `${part}: ${first.boxes[i]} and ${app.boxes[i]}`).toBeLessThanOrEqual(1);
+  });
+
+test(`${ALONE}: a tap that came before the app is done once it is there`, async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>(done => { go = done; });
+  await page.route(url => url.pathname === '/g/in-all-seriousness/play', route => route.fulfill({ path: 'dist/g/in-all-seriousness/play.html', contentType: 'text/html' }));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async route => { await held; await route.continue(); });
+  await page.goto(ALONE, { waitUntil: 'commit' });
+  await page.locator('#shell .btn').click();
+  await expect(page.locator('.solo-stand')).toHaveCount(0);
+  go();
+  await expect(page.locator('.solo-stand')).toBeVisible();
+  await expect(page.locator('#shell')).toHaveCount(0);
+});

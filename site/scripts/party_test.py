@@ -1288,7 +1288,8 @@ def t_superlatives_hot(browser):
     pg.wait_for_selector(".aw-winner")
     pg.wait_for_timeout(1500)
     shot(pg, "sup-hot-win")
-    pg.locator(".game-foot .btn-primary").click()
+    # (too shy to prove it: two sips. Proving it is t_superlatives_real's)
+    sup_btn(pg, "不敢").click()
     pg.wait_for_selector(".stamp-layer")
     pg.wait_for_timeout(900)
     pg.locator(".stamp-layer .btn", has_text="收场").click()
@@ -1311,6 +1312,147 @@ def t_superlatives_hot(browser):
     pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
     pg.wait_for_selector(".aw-front")
     ok(pg.locator(".aw[data-heat]").count() == 0 and pg.locator(".aw-heat").count() == 0, "hot: any other night is lit as ever")
+    errors([pg])
+    pg.context.close()
+
+
+def sup_real(pg, sheet):
+    """Only 特辣, from the setup's sheet."""
+    pg.locator(".game-setup").click()
+    pg.wait_for_timeout(600)
+    pg.locator(f"{sheet} .picker").get_by_role("button", name="特辣 18+", exact=True).click()
+    pg.wait_for_timeout(200)
+    pg.locator("button", has_text="好了").last.click()
+    ok(until(lambda: "特辣 18+" in pg.locator(".game-setup-says").inner_text(), 3000), f"{pg._name}: 特辣 alone")
+    pg.wait_for_timeout(600)
+
+
+def t_superlatives_real(browser):
+    """来真的: whoever wins a 特辣 title proves it on the spot, or has two sips."""
+    pg = phone(browser, "solo-real", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pg.wait_for_timeout(600)
+    sup_real(pg, ".sheet")
+    sup_btn(pg, "开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(900)
+    head = lambda: pg.locator(".ui-game-header").inner_text()
+    dare = lambda: pg.evaluate("""async (title) => { const d = await import('/src/data/superlatives.ts'); const t = d.TITLES.find((x) => x.zh.replace(/\\s+/g, '') === title); return t && d.proveOf(t); }""", title)
+
+    def point(who):
+        sup_btn(pg, "三、二、一，指！").click()
+        until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000)
+        pg.wait_for_timeout(450)
+        pg.locator(".aw-star", has_text=who).click()
+        pg.wait_for_selector(".aw-winner")
+        pg.wait_for_timeout(1300)
+
+    # (one with a clock in it, for the clock)
+    for _ in range(40):
+        title = sup_title(pg)
+        if re.search(r"\d+ 秒", (dare() or {}).get("zh", "")):
+            break
+        pg.locator(".aw-tags").get_by_role("button", name="换一个").click()
+        until(lambda: sup_title(pg) != title, 2500)
+        pg.wait_for_timeout(300)
+    what = dare()["zh"]
+    point("Mia")
+    ok(what in pg.locator(".aw-prove-offer").inner_text().replace("\u00a0", " ") and pg.locator(".game-foot .btn").count() == 3, f"real: under the ribbon, what it would take ({what})")
+    shot(pg, "sup-real-asked")
+    # the wrong one can still be taken back
+    pg.locator(".game-foot .btn").first.click()
+    ok(until(lambda: pg.locator(".aw-winner").count() == 0 and pg.locator(".aw-star").count() == 4, 2500), "real: ...or it was the wrong one after all")
+    pg.wait_for_timeout(500)
+    pg.locator(".aw-star", has_text="Mia").click()
+    pg.wait_for_selector(".aw-winner")
+    pg.wait_for_timeout(900)
+    # a double tap says yes once: it doesn't judge them too
+    double_tap(pg, sup_btn(pg, "来真的"), gap=160)
+    ok(until(lambda: pg.locator(".aw-prove").count() == 1, 2000) and pg.locator(".stamp-layer").count() == 0, "real: she's at it")
+    ok(pg.locator(".aw-prove-do").inner_text().replace("\u00a0", " ") == what and "Mia" in pg.locator(".aw-prove-name").inner_text() and pg.locator(".aw-prove-clock").count() == 1, "real: the dare for all to read, with its clock")
+    pg.wait_for_timeout(700)
+    ok(on_screen(pg, ".aw-prove-card")[0] == 0 and on_screen(pg, ".aw-fan")[0] == 0, "real: all of it over the buttons, and the house in front")
+    sup_throw(pg, ".aw-fan", 2)
+    shot(pg, "sup-real-on")
+    sup_btn(pg, "做到了").click()
+    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and all(n in pg.locator(".stamp-names").inner_text() for n in ("Steve", "Jay", "Kev")) and "Mia" not in pg.locator(".stamp-names").inner_text(), "real: she did it: the other three drink")
+    ok("Mia 来真的了" in pg.locator(".stamp-note").inner_text(), "real: and it says why")
+    shot(pg, "sup-real-done")
+    clear_stamps([pg])
+    ok(until(lambda: "第 2 / 5" in head() and pg.locator(".aw-tags").count() == 1, 4000), "real: on to the second award")
+    # too shy
+    pg.wait_for_timeout(500)
+    title = sup_title(pg)
+    point("Jay")
+    sup_btn(pg, "不敢，喝两口").click()
+    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and "Jay" in pg.locator(".stamp-names").inner_text() and "两口" in pg.locator(".stamp-seal").inner_text(), "real: too shy: two sips for Jay")
+    pg.wait_for_timeout(900)
+    pg.locator(".stamp-layer .btn", has_text="收场").click()
+    pg.wait_for_timeout(500)
+    pg.locator(".stamp-layer .btn", has_text="拍大合照").click()
+    ok(until(lambda: pg.locator(".aw-finale").count() == 1, 5000) and "当场证明过" in pg.locator(".aw-last", has_text="Mia").inner_text() and "当场证明过" not in pg.locator(".aw-last", has_text="Jay").inner_text(), "real: the photograph knows who proved it")
+    errors([pg])
+    pg.context.close()
+
+    # at a table: it is asked on the winner's phone, and shown on every screen
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_game(host, everyone, "superlatives")
+    host.wait_for_timeout(500)
+    sup_real(host, ".ui-sheet")
+    ok("特辣 18+" in guests[0].locator(".aw-foot").inner_text(), "real, a table: everybody is told before it starts")
+    host.get_by_role("button", name="开始颁奖").click()
+    until(lambda: view(host)["phase"] == "vote")
+    host.wait_for_timeout(900)
+
+    def round_for_mia():
+        for g in everyone:
+            g.locator(".aw-star", has_text="Mia" if g is not guests[0] else "Jay").click()
+        until(lambda: view(host)["phase"] == "open")
+        opener = by_pid(everyone, view(host)["opener"])
+        opener.wait_for_timeout(700)
+        sup_btn(opener, "拆开").click()
+        ok(until(lambda: view(host)["phase"] == "reveal" and view(host)["real"] == "asked", 9000), "real, a table: Mia is asked")
+        host.wait_for_timeout(700)
+
+    round_for_mia()
+    mia, jay = guests
+    ok(sup_btn(mia, "来真的").count() == 1 and sup_btn(mia, "不敢，喝两口").count() == 1 and "敢不敢来真的" in jay.locator(".aw-foot").inner_text() and sup_btn(host, "TA 来真的").count() == 1, "real, a table: on her phone, and on the host's for her")
+    ok(all(g.locator(".aw-prove-offer").count() == 1 for g in everyone), "real, a table: and everybody reads what it would take")
+    sup_btn(mia, "来真的").click()
+    ok(all(until(lambda g=g: g.locator(".aw-prove").count() == 1, 3000) for g in everyone), "real, a table: she's at it, on every phone")
+    mia.wait_for_timeout(600)
+    shot(mia, "sup-net-real")
+    sup_btn(host, "做到了").click()
+    ok(until(lambda: view(host)["real"] == "done", 3000) and until(lambda: host.locator(".stamp-layer").count() == 1 and jay.locator(".stamp-layer").count() == 1, 5000) and mia.locator(".stamp-layer .stamp-actions").count() == 0, "real, a table: the other two drink")
+    clear_stamps(everyone)
+    ok(until(lambda: host.locator(".aw-foot .aw-wrap").count() == 1, 5000), "real, a table: and the host goes on")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+    # eight people and a small phone: seven names would push the stamp's buttons off it, so it says who doesn't drink
+    eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
+    pg = phone(browser, "small-real", players=eight, w=320, h=568)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pg.wait_for_timeout(600)
+    sup_real(pg, ".sheet")
+    sup_btn(pg, "开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(900)
+    point("Mia")
+    sup_btn(pg, "来真的").click()
+    pg.wait_for_selector(".aw-prove")
+    pg.wait_for_timeout(700)
+    sup_btn(pg, "做到了").click()
+    pg.wait_for_selector(".stamp-layer")
+    pg.wait_for_timeout(1300)
+    ok(pg.locator(".stamp-names").inner_text() == "除了 Mia，所有人" and pg.evaluate("() => [...document.querySelectorAll('.stamp-layer .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"), "real, eight people: everyone but Mia, and the buttons are there to tap")
+    shot(pg, "sup-real-eight")
+    dots = pg.evaluate("() => JSON.parse(localStorage.getItem('changle.game.superlatives')).dots")
+    ok(dots == {p["name"]: 1 for p in eight if p["name"] != "Mia"}, f"real, eight people: and the tally has the seven by name {dots}")
     errors([pg])
     pg.context.close()
 
@@ -1854,17 +1996,53 @@ def t_postit_phone(browser):
     )
     pg = ctx.new_page()
     slow.ease(pg)
-    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    settings = {"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    # (and an iPhone's rule for sound: none until something has been tapped, and a swipe is no tap)
+    pg.add_init_script("""(() => {
+      let tapped = false;
+      addEventListener("click", () => void (tapped = true), true);
+      const c = BaseAudioContext.prototype, its = (k) => Object.getOwnPropertyDescriptor(c, k).get, [state, time] = [its("state"), its("currentTime")], { resume } = AudioContext.prototype;
+      const may = (x) => tapped || x instanceof OfflineAudioContext;
+      Object.defineProperty(c, "state", { configurable: true, get() { return may(this) ? state.call(this) : "suspended"; } });
+      Object.defineProperty(c, "currentTime", { configurable: true, get() { return may(this) ? time.call(this) : 0; } });
+      AudioContext.prototype.resume = function () { return tapped ? resume.call(this) : new Promise(() => {}); };
+    })()""")
     pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     pg._errs, pg._name = [], "iphone"
     # (how much of the least covered of these buttons its tick lies over, in hundredths)
     ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
     pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
     card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+
+    def taller():
+        """By how much the page is taller than the glass, in the windows iPhones have with Safari's bars there: a few points, and it wobbles under a thumb."""
+        most = 0
+        for w, h in ((375, 553), (390, 664), (402, 700)):
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.wait_for_timeout(400)
+            most = max(most, pg.evaluate("() => document.scrollingElement.scrollHeight - innerHeight"))
+        return most
+
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
+    # (the built site puts the shared party.css last, vite's own server puts it first: here as people get it)
+    pg.evaluate("() => { const s = [...document.querySelectorAll('style[data-vite-dev-id]')].find((e) => e.dataset.viteDevId.endsWith('/styles/party.css')); s && document.head.append(s) }")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(taller() == 0, "the shelf stands still under a thumb: it is no taller than the glass")
+    # the first thing anybody does: a swipe along the shelf, before anything has been tapped
+    tabs = lambda: pg.evaluate("() => Math.round(document.querySelector('.pi-shelf-tabs').getBoundingClientRect().top)")
+    stood, chosen = tabs(), pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")
+    box, hand = pg.locator(".pi-shelf-track").bounding_box(), ctx.new_cdp_session(pg)
+    at = lambda k: [{"x": box["x"] + box["width"] / 2 + 60 - 15 * k, "y": box["y"] + box["height"] / 2}]
+    hand.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(0)})
+    for k in range(1, 11):
+        pg.wait_for_timeout(20)
+        hand.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(k)})
+    hand.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    ok(until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label") != chosen), "a swipe goes on to another pad")
+    pg.wait_for_timeout(900)
+    ok(tabs() == stood and taller() == 0, "and a first swipe that brings no sound yet pushes nothing about")
     ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
     # a long way along the shelf, and turned before it gets there
     middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
@@ -1882,6 +2060,8 @@ def t_postit_phone(browser):
     pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
     pg.get_by_role("button", name="开始", exact=True).click()
     pg.wait_for_selector(".pass-curtain")
+    pg.wait_for_timeout(600)
+    ok(taller() == 0, "and so does whose turn it is")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".heads-start", timeout=8000)
     pg.set_viewport_size({"width": 750, "height": 340})
@@ -4468,7 +4648,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_real, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],

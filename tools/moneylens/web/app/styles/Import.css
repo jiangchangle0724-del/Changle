@@ -111,6 +111,10 @@ label.btn {
   row-gap: 0;
 }
 
+/* lines nobody could read: how many, and right under that what they say */
+.unread { display: grid; gap: var(--space-2); }
+.unread-words { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-4); list-style: none; color: var(--color-text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
 /* (the bank's own download, step by step, under the picker) */
 .drop-help { margin-top: var(--space-3); text-align: start; }
 .drop-help-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-inline-start: var(--space-6); line-height: var(--leading); }

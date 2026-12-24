@@ -17,6 +17,9 @@ export function isSfxEnabled() {
   return isEnabled();
 }
 
+/** What a season adds to the sounds of the front page (season/Xmas.tsx). */
+export const extra: { tick?: () => void } = {};
+
 export const homeSfx = {
   /** A wheel's pointer clicking past a peg. */
   tick(speed = 1) {
@@ -25,6 +28,7 @@ export const homeSfx = {
     const now = performance.now();
     if (now - lastTick < 26) return;
     lastTick = now;
+    extra.tick?.();
     const s = Math.max(0.35, Math.min(1.2, speed));
     burst(b, { dur: 0.004, decay: 0.012, f: 3200 + s * 600, q: 2.5, peak: 0.1 * s, wet: 0.1 });
     tone(b, { f: 1700 + s * 300, f2: 1100, glide: 0.015, peak: 0.04 * s, attack: 0.001, decay: 0.018, wet: 0.08 });

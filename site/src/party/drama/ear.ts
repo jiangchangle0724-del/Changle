@@ -1,7 +1,7 @@
 import { setRecording } from "../../lib/audio/core";
 
 /**
- * 朗读, 「听着我读」: the phone's ear while someone reads out loud to it.
+ * 朗读, 「手机听着走」: the phone's ear while someone reads out loud to it.
  *
  * Where the browser has speech recognition (Safari, Chrome), it's the phone's own that listens, and only
  * the words it heard come here (follow.ts finds them in the text). Where it hasn't (WeChat, a page kept on
@@ -11,6 +11,10 @@ import { setRecording } from "../../lib/audio/core";
  * One ear for the page, because it has to be opened inside a tap: 「准备好了，开始读！」, before the reading's
  * own page is up. It keeps itself open: a phone ends every session after a minute or a silence, and an
  * iPhone's sometimes goes deaf without saying so (WebKit bug 321436).
+ *
+ * And a phone may never answer at all (Steve on Dec 24: 「开了麦克风之后直接卡住了」, his iPhone, from the home
+ * screen): nothing on the page waits for it. Until it has opened the words are read by hand (along.ts), and an
+ * ear that hasn't opened by OPEN_MS is given up.
  */
 type Heard = { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> };
 type Recogniser = {
@@ -27,8 +31,10 @@ type Recogniser = {
 };
 
 const wechat = () => /MicroMessenger/i.test(navigator.userAgent);
+/** Opened from an iPhone's home screen: the recogniser is there, and never starts (WebKit bug 225298). */
+const homeScreen = () => (navigator as { standalone?: boolean }).standalone === true;
 const recogniser = (): (new () => Recogniser) | null => {
-  if (typeof window === "undefined" || wechat()) return null;
+  if (typeof window === "undefined" || wechat() || homeScreen()) return null;
   const w = window as unknown as { SpeechRecognition?: new () => Recogniser; webkitSpeechRecognition?: new () => Recogniser };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
@@ -40,26 +46,32 @@ export function hearing(): "words" | "voice" | null {
   return typeof navigator.mediaDevices?.getUserMedia === "function" && "AudioContext" in window ? "voice" : null;
 }
 
-const KEPT = "dm-read-ear";
-/** Whether the reader wants it listening: yes, until they say no on this phone. */
-export const wantsEar = (): boolean => {
+/**
+ * What moves the words: the reader's own finger, their voice, or nothing but the clock. By hand until this phone
+ * says otherwise (Steve on Dec 24: 「设置一个不用麦克风的选项玩家可以手动滑着自己读」): it can't fail, asks for nothing,
+ * and leaves the phone free to play the reading's music.
+ */
+export type ReadWay = "hand" | "listen" | "glide";
+const KEPT = "dm-read-way";
+export const readWay = (): ReadWay => {
   try {
-    return localStorage.getItem(KEPT) !== "0";
+    const w = localStorage.getItem(KEPT);
+    return w === "listen" || w === "glide" ? w : "hand";
   } catch {
-    return true;
+    return "hand";
   }
 };
-export const keepEar = (on: boolean) => {
+export const keepWay = (w: ReadWay) => {
   try {
-    localStorage.setItem(KEPT, on ? "1" : "0");
+    localStorage.setItem(KEPT, w);
   } catch {
     /* not kept */
   }
 };
 
 /**
- * `off`: closed. `asking`: the phone is asking whether it may. `words`, `voice`: open, and what it follows.
- * `refused`: the reader said no, or there is no microphone to be had.
+ * `off`: closed. `asking`: the phone is asking whether it may, or hasn't answered yet. `words`, `voice`: open, and
+ * what it follows. `refused`: the reader said no, or there is no microphone to be had.
  */
 export type EarState = "off" | "asking" | "words" | "voice" | "refused";
 
@@ -67,6 +79,10 @@ type Watcher = { state?: (s: EarState) => void; words?: (text: string, fresh: bo
 
 /** No word for this long, and it is opened again: it may have gone deaf. */
 const DEAF_MS = 9000;
+/** Not a sign of it for this long since it was asked for (two questions to say yes to, on an iPhone): given up. */
+const OPEN_MS = 20_000;
+/** Before that, for this long it's only the phone asking; after it, it's late, and the page says so. */
+const LATE_MS = 3500;
 
 class Ear {
   state: EarState = "off";
@@ -84,6 +100,10 @@ class Ear {
   private meter = 0;
   private dog = 0;
   private again = 0;
+  private late = 0;
+  private askedAt = 0;
+  /** which opening this is: a phone that says yes to one given up long ago is told no, thank you */
+  private turn = 0;
   private startedAt = 0;
   private wordAt = -1e9;
   private loudAt = -1e9;
@@ -109,9 +129,15 @@ class Ear {
     this.wanted = true;
     this.quick = 0;
     setRecording(true);
+    this.askedAt = performance.now();
+    this.late = window.setTimeout(() => this.state === "asking" && this.refuse(), OPEN_MS);
     this.say("asking");
     if (recogniser()) this.listen();
     else void this.measure();
+  }
+  /** It was asked for a while ago, and there's still no sign of it. */
+  get slow(): boolean {
+    return this.state === "asking" && performance.now() - this.askedAt > LATE_MS;
   }
 
   /** Closed, and the phone's sound is the page's again. */
@@ -123,8 +149,10 @@ class Ear {
 
   private shut(over: boolean) {
     this.wanted = false;
+    this.turn++;
     window.clearInterval(this.dog);
     window.clearTimeout(this.again);
+    window.clearTimeout(this.late);
     window.clearInterval(this.meter);
     const r = this.rec;
     this.rec = null;
@@ -222,9 +250,10 @@ class Ear {
   /* ---------- only whether there's a voice ---------- */
 
   private async measure() {
+    const { turn } = this;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (!this.wanted) return stream.getTracks().forEach((t) => t.stop());
+      if (!this.wanted || turn !== this.turn) return stream.getTracks().forEach((t) => t.stop());
       this.stream = stream;
       const room = new AudioContext();
       this.room = room;
@@ -246,7 +275,7 @@ class Ear {
       }, 50);
       this.say("voice");
     } catch {
-      this.refuse();
+      if (turn === this.turn) this.refuse();
     }
   }
 }

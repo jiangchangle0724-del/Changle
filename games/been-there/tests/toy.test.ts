@@ -115,6 +115,18 @@ test("everything a toy does: its legs stay under it, nothing goes astray, and it
       up = y > 0.2;
     }
     assert.equal(ups, 12);
+    // Sent over the middle it flies, lying nearly flat: its feet about level with its hips, never over them.
+    for (const scared of [false, true]) {
+      let flat = -1;
+      for (let i = 0; i < 180; i++) {
+        toy.update(FRAME, { ...STAND, air: Math.min(1, i / 30), scared, mood: scared ? "shock" : "idle" });
+        const hips = toy.joint("hips").getWorldPosition(a).y;
+        for (const f of toy.feet) flat = Math.max(flat, f.getWorldPosition(b).y - hips);
+      }
+      assert.ok(flat > -0.1 && flat < 0.03, `${key}, flying: its feet ${flat.toFixed(2)} over its hips`);
+      for (let i = 0; i < 60; i++) toy.update(FRAME, STAND);
+      under("down again");
+    }
     // Halfway through a wave, off for a walk: the wave is dropped.
     toy.do("wave");
     for (let i = 0; i < 20; i++) toy.update(FRAME, STAND);

@@ -31,6 +31,8 @@ import type { Maps } from "../src/party/dj/dancer/stuff";
 import { feetOf, plantFeet, standFeet } from "../src/party/dj/dancer/plant";
 import { entryOf } from "../src/party/dj/dancer/entry";
 import { bodyFrom, handDepth, keepHands } from "../src/party/dj/dancer/hands";
+import { breeze, makeGlance } from "../src/party/dj/dancer/alive";
+import { heed, heedOf } from "../src/party/dj/dancer/heed";
 import { CAPTURED_SKATE } from "./support/captured";
 import { LIMITS, motionFacts } from "./support/motion";
 
@@ -55,6 +57,13 @@ const unzip = (f: string) => {
 
 const BONES = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"];
 for (const s of ["Left", "Right"]) BONES.push(...["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"].map((n) => s + n));
+
+/** when the air on her stage is strongest, less a second and a half */
+const WINDY = (() => {
+  let at = 0, most = 0;
+  for (let t = 0; t < 300; t += 0.1) if (Math.hypot(...breeze(t)) > most) (most = Math.hypot(...breeze(t))), (at = t);
+  return at - 1.5;
+})();
 
 /** One outfit: herself in it (1), the dances on it (2 and 3, each dance's file read once), her hair and skirt (3). */
 async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
@@ -383,10 +392,19 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       let skirtIn = 0;
       let moved = 0;
       let short = 0;
+      let sleeves = 0;
+      let lostSleeve = false;
       let out = 0;
       let seen = 0;
       const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail), near: Math.min(0, c[c.length - 1].near) }));
       const before = tips.map(() => new THREE.Vector3());
+      // (her head turned to the room as on the page; a lock across her throat from one side to the other, like a scarf: Dec 24)
+      const head = heedOf(root)!;
+      const eye = new THREE.Vector3(0, 1.06, 5.2);
+      const chest = bones.get("Spine2")!;
+      const locks = chains.map((c) => c.map((j) => bones.get(j.name)!));
+      let scarf = 0;
+      let looks = 0;
       const fps = 60;
       const beatS = 60 / d.bpm;
       const secs = 3;
@@ -394,6 +412,9 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
         a.time = (((k / fps / beatS) % h.beats) + h.beats) % h.beats;
         mixer.update(0);
         root.updateMatrixWorld(true);
+        heed(head, eye, 1 / fps);
+        // (in the air of her stage, at its strongest somewhere in this)
+        her.air!(breeze(WINDY + k / fps));
         her.swing(1 / fps);
         root.updateMatrixWorld(true);
         solid.bone(bones.get(solid.name)!.matrixWorld.elements);
@@ -408,12 +429,29 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
           if (deep > 0.006) hairIn++;
         });
         if (k % 6) continue;
+        const inv = chest.matrixWorld.clone().invert();
+        looks++;
+        if (locks.some((l) => l.some((_, j) => {
+          if (!j) return false;
+          const [q, p] = [l[j - 1], l[j]].map((b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv));
+          if (q.x * p.x >= 0 || Math.abs(p.x - q.x) < 1.2 * Math.abs(p.y - q.y)) return false;
+          const f = q.x / (q.x - p.x);
+          return q.z + (p.z - q.z) * f > 0.01 && q.y + (p.y - q.y) * f > 0.06;
+        }))) scarf++;
         for (const b of new Set(own.bones)) own.bone(b, bones.get(b)!.matrixWorld.elements);
         for (let i = nu * wear.file.skirt!.sewn; i < skirt.length / 3; i++) {
           const [x, y, z] = [skirt[i * 3], skirt[i * 3 + 1], skirt[i * 3 + 2]];
           if (!Number.isFinite(x + y + z)) bad++;
           if (own.depth(x, y, z, 0) > 0.008) skirtIn++;
         }
+        (her.cloths ?? []).forEach((c, i) => {
+          const arm = bones.get(`${i ? "Right" : "Left"}Arm`)!.getWorldPosition(new THREE.Vector3()).sub(root.position);
+          for (let q = 0; q < c.length; q += 3) {
+            const far = Math.hypot(c[q] - arm.x, c[q + 1] - arm.y, c[q + 2] - arm.z);
+            if (!Number.isFinite(far)) lostSleeve = true;
+            sleeves = Math.max(sleeves, far);
+          }
+        });
         if (k < fps * 0.5) continue;
         seen++;
         if (!inSkirt()) out++;
@@ -422,8 +460,14 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       ok(bad === 0, `${at} ${d.id}: her hair and skirt swing, never off to nowhere`);
       ok(moved > tips.length * 10, `${at} ${d.id}: and do move (${moved} moves)`);
       ok(hairIn <= tips.length * fps * secs * 0.01, `${at} ${d.id}: her hair stays out of her (${hairIn} ends in her, ${(hairMost * 1000).toFixed(0)} mm at most)`);
+      ok(scarf <= looks * 0.2, `${at} ${d.id}: no lock lies across her throat (${scarf} of ${looks} looks)`);
       ok(skirtIn <= skirt.length * 0.03, `${at} ${d.id}: her skirt lies on her, not in her (${skirtIn})`);
-      if (!wear.file.skirt!.cuts) ok(out <= seen * 0.08, `${at} ${d.id}: both her legs stay inside it (${out} of ${seen} looks not)`);
+      // (a sleeve goes where her arm takes it, and never off to nowhere)
+      ok(sleeves <= 0.95 && !lostSleeve, `${at} ${d.id}: ${her.cloths?.length ? `her sleeves hang on her arms (${sleeves.toFixed(2)} m from them at most)` : "no sleeves"}`);
+      // (in what she dances it in: nobody does a street dance in a ballgown)
+      const worn = LOOKS.filter((l) => OUTFITS[l].some((o) => cutOf(o) === outfit));
+      const hers = !("looks" in d) || (d.looks as readonly Look[]).some((l) => worn.includes(l));
+      if (!wear.file.skirt!.cuts && hers) ok(out <= seen * 0.08, `${at} ${d.id}: both her legs stay inside it (${out} of ${seen} looks not)`);
       ok(short <= seen * 0.12, `${at} ${d.id}: and hangs down (ridden up in ${short} of ${seen} looks)`);
     }
     a.stop();
@@ -435,6 +479,7 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
   });
   hips.position.copy(hipsRest);
   her.still();
+  her.air!([0, 0, 0]);
   for (let k = 0; k < 420; k++) her.swing(1 / 60);
   root.updateMatrixWorld(true);
   const tip = bones.get(chains[0][chains[0].length - 1].name)!;
@@ -468,9 +513,30 @@ async function main() {
   for (const cut of cuts) await oneOutfit(me, cut, checkedDances);
   for (const o of outfits.filter((x) => x.includes("/"))) {
     const wear = await readFig(unzip(onDisk(figFile(o))));
-    const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat)]);
+    const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat), ...(wear.file.more ?? []).flatMap((m) => m.layers.map((l) => l.mat))]);
     const lost = Object.keys(COLOURS[o] ?? { none: "" }).filter((m) => !has.has(m));
     ok(!lost.length, `${o}: each stuff it changes is one its cut has${lost.length ? ` (not ${lost.join(", ")})` : ""}`);
+  }
+
+  // (her eyes: Dec 24) at rest on the one she looks at, a jump now and then, away for half a second at most, never far; and the air: soft, never still
+  {
+    let seed = 5;
+    const look = makeGlance(() => ((seed = (seed * 16807) % 2147483647) / 2147483647));
+    let far = 0, most = 0, away = 0, longest = 0, jumps = 0, was = [0, 0];
+    const N = 60 * 120;
+    for (let k = 0; k < N; k++) {
+      const [x, y] = look(k / 60, 1 / 60);
+      const r = Math.hypot(x, y);
+      most = Math.max(most, r);
+      if (r > 0.06) far++, away++, (longest = Math.max(longest, away));
+      else away = 0;
+      if (Math.hypot(x - was[0], y - was[1]) > 0.004) jumps++;
+      was = [x, y];
+    }
+    ok(most < 0.23 && far / N > 0.02 && far / N < 0.16 && longest < 60, `her eyes are on the room, now and then off it (${((far / N) * 100).toFixed(0)}% of the time, ${(longest / 60).toFixed(2)} s at most, ${((most * 180) / Math.PI).toFixed(0)} degrees)`);
+    ok(jumps > 60 && jumps < N * 0.12, `they rest and jump, they don't swim (${jumps} of ${N} pictures)`);
+    const s = Array.from({ length: 3000 }, (_, k) => Math.hypot(...breeze(k / 10)));
+    ok(Math.max(...s) < 0.55 && Math.min(...s) > 0.04, `the air on her stage: ${Math.min(...s).toFixed(2)} to ${Math.max(...s).toFixed(2)} m/s`);
   }
 
   // 4. what she wears and dances when
@@ -502,6 +568,10 @@ async function main() {
       ok(wrong === 0, `${look} at ${bpm}: only its look's dances`);
       ok(seen.size > 1 && repeats === 0, `${look} at ${bpm}: never the same dance all song, nor twice running (${seen.size} of them)`);
     }
+  // (Dec 24: she dances rather than stands wherever two of her dances fit; the gown to the floor isn't worn in a low wide stance)
+  const kinds = (look: Look, bpm: number, outfit?: string) => new Set(Array.from({ length: 24 }, (_, k) => danceAt(k * DANCE_BEATS, look, bpm, outfit)));
+  for (const bpm of [108, 125]) ok(![...kinds("sweet", bpm)].some((i) => i.startsWith("idle")) && kinds("sweet", bpm, "cloud").size >= 3, `the DJ warming up at ${bpm}: she dances, not stands (${[...kinds("sweet", bpm, "cloud")].join(", ")})`);
+  ok(kinds("sweet", 108).has("salsa_side") && !kinds("sweet", 108, "cloud/jade").has("salsa_side") && !kinds("party", 108, "cloud/rose").has("salsa_side"), "the gown to the floor: not in the salsa's wide steps");
   const near = (bpm: number) => Math.abs(Math.log(bpm / (DANCES.find((d) => d.id === danceAt(0, "club", bpm)) as { bpm: number }).bpm));
   ok(near(118) < Math.log(1.25), "a song at 118: a dance near its tempo");
   // (Nov 25: never hurried: in every look and at every tempo with dances enough, each dance chosen goes at

@@ -458,9 +458,9 @@ export function Qr({ text, label, activity }: { text: string; label: string; act
  */
 export const glued = (text: string): string => text.replace(/(\d) (?=个)/g, "$1\u00a0").replace(/ (?=尽量来)/g, "\u00a0").replace(/ will try/g, "\u00a0will\u00a0try");
 
-/** Text whose times stay on one line: a line never ends at "19:30–". */
+/** Text whose times stay on one line: a line never ends at "19:30–", "16–" or "4–11". */
 export function Keep({ text }: { text: string }) {
-  const parts = text.split(/(\d{1,2}:\d{2}–\d{1,2}:\d{2})/);
+  const parts = text.split(/(\d{1,2}(?::\d{2})?(?: [ap]m)?–(?:\d{1,2}(?::\d{2})?(?: [ap]m| 点)?|midnight))/);
   return (
     <>
       {parts.map((part, i) =>

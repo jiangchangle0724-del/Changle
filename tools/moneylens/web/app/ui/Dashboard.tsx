@@ -26,6 +26,7 @@ import { Plans } from "./Plans";
 import { standalone } from "./install";
 import { isDemo } from "./room";
 import { screen } from "./screen";
+import { parted } from "./sentence";
 
 /**
  * Whether the home has been drawn since the page was opened: the first time, it comes together (its first card rises
@@ -47,7 +48,7 @@ export function WayIn({ sign, said, why, go }: { sign?: string; said: string; wh
       {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
         <span>{said}</span>
-        <span id={id} aria-hidden="true">{why}</span>
+        <span id={id} aria-hidden="true">{parted(why)}</span>
       </span>
       <Chevron />
     </button>
@@ -75,8 +76,13 @@ const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 export function AskEntry({ store, vault, spent, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; small?: boolean }) {
   // (the question it opens with: none, or the one whose lines the person has just come back from)
   const [open, setOpen] = useState<string | null>(() => askedLast.take(vault) ?? null);
+  // (its code comes the first time it is asked for, from the moment the finger is down; the screen stays as it is until
+  // then, with no page's outline drawn into the middle of it)
+  const [coming, setComing] = useState(false);
+  const fetched = () => Ask.preload().catch(() => {});
   return <>
-    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" onClick={() => setOpen("")}>
+    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" aria-busy={coming} onPointerDown={fetched}
+      onClick={() => { setComing(true); void fetched().then(() => { setComing(false); setOpen(""); }); }}>
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M8 19 3.5 21l1-5A9 9 0 1 1 8 19ZM9.5 8.5a2.6 2.6 0 1 1 4 2.2Q12 11.6 12 13M12 16h.01" />
       </svg>
