@@ -165,6 +165,8 @@
 
 /* ---------- over the cover: which of the three ways it is (WayTabs.tsx) ---------- */
 .pd-ways {
+  /* (half a phone on its side is as narrow as the smallest one upright: the row's own width counts, not the screen's) */
+  container-type: inline-size;
   flex: none;
   display: grid;
   /* (谁干的 is the short one) */
@@ -220,7 +222,13 @@
 .pd-ways span:lang(zh) {
   word-break: keep-all;
 }
-@media (max-width: 350px) {
+@container (max-width: 340px) {
+  .pd-ways img {
+    width: 24px;
+    height: 24px;
+  }
+}
+@container (max-width: 312px) {
   .pd-ways img {
     display: none;
   }
@@ -403,6 +411,19 @@
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .pd-aside > .btn-lg {
     min-height: var(--tap-crowded);
+  }
+  /* (nothing over the row here but the header, which would take 新's head off) */
+  .pd-ways:has(em) {
+    margin-top: var(--space-2);
+  }
+}
+/* (and on the shortest there's no room for it) */
+@media (orientation: landscape) and (max-height: 335px) and (pointer: coarse) {
+  .pd-ways:has(em) {
+    margin-top: 0;
+  }
+  .pd-ways em {
+    display: none;
   }
 }
 
