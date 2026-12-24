@@ -421,6 +421,10 @@ the first line is paid with it (`src/app/entry.ts`). It has no statement, so it 
 holds back what is left to spend; until the person says how much is in the wallet it is left out of what they have. Once
 there is one, a withdrawal from a machine is a move to it (`takesCash` in `src/core/classify.ts`), not spent twice.
 
+**A payment app** out of a bank card is on two bills: the app's says the shop, the card's says "ALIPAY *…". `src/app/funds.ts`
+finds the pairs (the app named in the card's own words, about the same amount, days apart), and the card's line is a move.
+It goes by the rates, so it is worked out again when they come (`turnAll` in `src/app/once.ts`).
+
 **Chinese names and words** (`src/core/han.ts`) are filed by the longest word found anywhere in them, after the kind a
 statement gives; what people file apart (理发, 宠物, 转账) is left out on purpose.
 

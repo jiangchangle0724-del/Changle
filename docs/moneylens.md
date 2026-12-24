@@ -80,6 +80,7 @@ Online-banking credentials, bank connections, payments, transfers, investment ex
 - `ACC-5` Only posted transactions are imported. Transaction date and posting date are both kept. Default time zone is America/Vancouver.
 - `ACC-6` Foreign-currency purchases keep the original amount and the converted amount printed on the statement. MoneyLens does not re-convert. (An account that is itself in another currency has no converted amount printed: IN-4 as amended.)
 - `ACC-7` Cash (added by the operator on 24 December 2026, 「也可以手动加一些账单比如说付的现金之类的」): what is paid in cash is written down by hand, in an account for cash in its currency, made the first time. It counts as spending like any line. How much is left in the wallet is known only when the person says, and until then it is no part of what they have. Once there is an account for cash, money taken out of a machine is a move to it, not spent twice.
+- `ACC-8` Payment apps (24 December 2026, with IN-5): a payment by Alipay or WeChat Pay out of a bank card is on the card's statement too. Where the app's own bill has a payment of about that much (to the cent in one currency; within the card's fees across two, at the day's rate) within days of it, the card's line, which names the app, is a move into the app and is not counted again. Without such a payment in the app's bill the card's line stays spending, since it is the only trace there is. The person's own filing of a line stands (`src/app/funds.ts`).
 
 ## 4. Architecture
 

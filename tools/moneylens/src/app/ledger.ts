@@ -24,12 +24,12 @@ import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
-import { WALLETS, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
+import { WALLETS, type Wallet, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
-import { onceFor } from "./once";
+import { onceFor, turnAll } from "./once";
 import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import type { Changed } from "./transactions";
@@ -133,6 +133,16 @@ export function sameAccounts(store: Store): Account[][] {
   return out.sort((a, b) => order(a[0]!, b[0]!));
 }
 
+type Funds = (store: Store) => ReadonlyMap<string, Wallet>;
+let funds: Funds | null = null;
+/** How to know the lines that only put money into a payment app: funds.ts, brought in for a book with an app's bill in it (web/app/ui/room.ts). True when it was not known before. */
+export function goByFunds(find: Funds): boolean {
+  if (find === funds) return false;
+  funds = find;
+  turnAll();
+  return true;
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return onceFor(store, "book", () => ({
@@ -149,6 +159,7 @@ export function bookOf(store: Store): Book {
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
+    funds: (id) => funds?.(store).get(id),
   }));
 }
 
