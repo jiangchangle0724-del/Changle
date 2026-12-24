@@ -16,8 +16,8 @@ const UNDER = 0.1;
 
 export type Tags = {
   mesh: THREE.InstancedMesh;
-  /** Someone's name, on their line. */
-  write(row: number, name: string, color: string): void;
+  /** Someone's name, on their line; and a mark after it, in the bar's colour (`gel`). */
+  write(row: number, name: string, color: string, mark?: string): void;
   begin(): void;
   put(row: number, x: number, y: number, z: number): void;
   /** `h`: how tall the canvas is; `line`: how tall a name is on it; `horizon`: how far down it the horizon is, where the giant word stands (all pixels). */
@@ -25,7 +25,7 @@ export type Tags = {
   dispose(): void;
 };
 
-export function makeTags(max: number): Tags {
+export function makeTags(max: number, gel: string): Tags {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = LINE * max;
@@ -77,7 +77,7 @@ export function makeTags(max: number): Tags {
   };
   return {
     mesh,
-    write(row, name, color) {
+    write(row, name, color, mark = "") {
       const y = row * LINE;
       g.clearRect(0, y, W, LINE);
       g.font = "800 34px system-ui, -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif";
@@ -85,19 +85,26 @@ export function makeTags(max: number): Tags {
       g.textBaseline = "middle";
       const letters = Array.from(name);
       let text = name;
+      const more = mark ? g.measureText(mark).width + 12 : 0;
       // (short enough that two people side by side don't cover each other's: the giant word has the whole name)
-      while (letters.length > 1 && g.measureText(text).width > W * 0.52) {
+      while (letters.length > 1 && g.measureText(text).width > W * 0.52 - more) {
         letters.pop();
         text = letters.join("") + "…";
       }
-      const w = g.measureText(text).width + 40;
+      const named = g.measureText(text).width;
+      const w = named + more + 40;
       long[row] = w / LINE;
       g.fillStyle = "rgba(14, 12, 34, 0.66)";
       g.beginPath();
       g.roundRect(W / 2 - w / 2, y + 6, w, LINE - 12, (LINE - 12) / 2);
       g.fill();
+      g.textAlign = "left";
       g.fillStyle = color;
-      g.fillText(text, W / 2, y + LINE / 2 + 1);
+      g.fillText(text, W / 2 - w / 2 + 20, y + LINE / 2 + 1);
+      if (mark) {
+        g.fillStyle = gel;
+        g.fillText(mark, W / 2 + w / 2 - 20 - more + 12, y + LINE / 2 + 1);
+      }
       tex.needsUpdate = true;
     },
     begin() {

@@ -15,6 +15,8 @@ import type { FigureSpec, World } from "./world";
 export type StagePerson = {
   id: string;
   name: string;
+  /** after their name, in the bar's colour (ease.ts: theirs is two notches higher) */
+  mark?: string;
   color: string;
   seat: number;
   hair: number;
@@ -151,10 +153,10 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
           const p = latest.current;
           const jump = p.cut !== cutWas;
           cutWas = p.cut;
-          const key = p.people.map((f) => `${f.id}|${f.color}|${f.name}|${f.seat}|${f.hair}|${f.at}|${f.sit ? 1 : 0}`).join(",");
+          const key = p.people.map((f) => `${f.id}|${f.color}|${f.name}|${f.mark ?? ""}|${f.seat}|${f.hair}|${f.at}|${f.sit ? 1 : 0}`).join(",");
           if (key !== synced) {
             synced = key;
-            w.sync(p.people.map((f): FigureSpec => ({ id: f.id, color: f.color, name: f.name, seat: f.seat, hair: f.hair, at: f.at, sit: f.sit })));
+            w.sync(p.people.map((f): FigureSpec => ({ id: f.id, color: f.color, name: f.name, mark: f.mark, seat: f.seat, hair: f.hair, at: f.at, sit: f.sit })));
           }
           if (p.hour !== hourWas) {
             hourWas = p.hour;
@@ -207,7 +209,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
             cb.current.onReady();
           }
           // (the checks read what it draws and what drawing it costs: limbo3d_check.py)
-          if (dev) dev.__limbo3d = { ...st, drawn, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at, hair: f.hair })) };
+          if (dev) dev.__limbo3d = { ...st, drawn, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at, hair: f.hair, mark: f.mark })) };
           return st;
         };
 
