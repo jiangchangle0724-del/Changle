@@ -44,8 +44,8 @@ test("back from another document, home is the very page that was left: how far d
   await expect(page.locator(`a[href="/tuan/s/${slug}"]`).first()).toBeVisible();
   await page.getByRole("searchbox").fill("");
   await still(page);
-  await page.evaluate(() => scrollTo(0, 400));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
+  await page.evaluate(() => scrollTo(0, 240));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(240);
   const asked: string[] = [];
   page.on("request", (one) => { if (one.url().includes("/tuan/api/home")) asked.push(one.url()); });
 
@@ -53,7 +53,7 @@ test("back from another document, home is the very page that was left: how far d
   await back(page);
   await expect(page).toHaveURL("/tuan/");
   expect(await same(page)).toBe(true);
-  expect(await page.evaluate(() => scrollY)).toBe(400);
+  expect(await page.evaluate(() => scrollY)).toBe(240);
   await page.waitForTimeout(300);
   expect(asked).toEqual([]);
 
@@ -64,7 +64,7 @@ test("back from another document, home is the very page that was left: how far d
   await expect(page).toHaveURL("/tuan/");
   expect(await same(page)).toBe(true);
   await expect.poll(() => asked.length).toBe(1);
-  expect(await page.evaluate(() => scrollY)).toBe(400);
+  expect(await page.evaluate(() => scrollY)).toBe(240);
 });
 
 test("a language chosen on the other page is this one's too", async () => {
@@ -136,13 +136,13 @@ test("an example shop's back office is looked at still, and their own isn't, whi
   await expect(page.locator(".look-bar")).toBeVisible();
 });
 
-test("from a page that isn't ours, a group buy comes back with its sheet open and its cart, and what's left of its goods is read again", async ({ request }) => {
+test("from a page that isn't ours, a shop comes back with its cart, and what's left of its goods is read again", async ({ request }) => {
   const { slug } = await shopOnly(request);
   await storeOf(request, slug);
   const page = await phone(keeps);
   await page.route("**/elsewhere", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
   await open(page, `/tuan/s/${slug}`);
-  await page.getByRole("button", { name: /^加一份 / }).first().click();
+  await page.locator(".good-buy .add").first().click();
   await expect(page.locator(".dock")).toBeVisible();
   await page.evaluate(() => addEventListener("pagehide", () => { const now = Date.now; Date.now = () => now.call(Date) + 61_000; }));
   await leave(page, "/elsewhere");
