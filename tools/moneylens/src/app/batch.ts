@@ -23,7 +23,7 @@ export const currencyOf = (target: Target): string => ("held" in target ? target
 export const nameOf = (target: Target): string => ("held" in target ? target.held.name : target.fresh.name);
 
 /** A statement as its file was first read: what it is made ready from each time, whatever was saved meanwhile. */
-export type Read = { from: "csv" | "ofx" | "pdf"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
+export type Read = { from: "csv" | "ofx" | "pdf" | "shots"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
 
 /** A statement made ready: the account it goes into, and what saving it would do. */
 export type Found = {

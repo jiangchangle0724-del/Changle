@@ -18,8 +18,8 @@ const LOOK = 640;
 const HIGH = 48, WIDEST = 1600;
 /** How sure the first network has to be of a dot, and of a whole line; and how far a line reaches past its middle, which is what it finds. */
 const DOT = 0.3, LINE = 0.5, REACH = 1.6;
-/** Tall pictures (a list sent on as one long picture) are looked at in pieces this many widths high, one a little over the next. */
-const TALL = 2.4, OVER = 0.12;
+/** Tall pictures are read in parts this many widths high, each this much over the next: a phone's own screen is one. */
+const TALL = 2.4, OVER = 0.16;
 
 /** Part of a picture as a network takes it: `w` by `h` dots, each the mean of what it covers, blue first, set about `mean` and by `dev`. Past `w` there is nothing. */
 export function taken({ data, width, height }: Picture, box: Box, w: number, h: number, mean: readonly number[], dev: readonly number[], wide = w): Float32Array<ArrayBuffer> {
@@ -80,6 +80,19 @@ export function linesOn(map: Float32Array, w: number, h: number): Box[] {
   return boxes;
 }
 
+/**
+ * Lines that begin at one place, as a list's do: one that seems to begin a little after the others is taken from there,
+ * since what is missing is a thin first character ("一碗…") the first network passed over.
+ */
+export function squared(boxes: Box[], width: number): void {
+  const near = width * 0.006;
+  for (const b of boxes) {
+    const before = boxes.filter((o) => o !== b && b.x - o.x > width * 0.01 && b.x - o.x < width * 0.07);
+    const left = before.find((o) => before.filter((p) => Math.abs(p.x - o.x) <= near).length >= 3);
+    if (left) b.x = left.x;
+  }
+}
+
 const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u;
 /**
  * The characters the second network saw along a line (each column says which, or none; one that goes on is said once), with
@@ -117,34 +130,63 @@ function inkOf(line: Float32Array, w: number, h: number, wide: number): Uint8Arr
   return ink;
 }
 
+/** A line with a gap in it as wide as this (of its height) is two: a name that runs up to its amount is found as one with it. */
+const GAP = Math.round(HIGH * 0.42);
+/** The parts of a line, from their first column with something on it to their last. */
+export function partsOf(ink: Uint8Array): [number, number][] {
+  const parts: [number, number][] = [];
+  for (let x = 0; x < ink.length; x++) {
+    if (!ink[x]) continue;
+    const last = parts.at(-1);
+    if (last && x - last[1] <= GAP) last[1] = x;
+    else parts.push([x, x]);
+  }
+  // (a speck is no part)
+  return parts.filter(([from, to]) => to - from >= 3);
+}
+
+/** A long picture (a list sent on as one) in parts, each a little over the next: from which row to which, and the rows whose lines it is the one to read. */
+export function slicesOf(width: number, height: number): { from: number; to: number; keep: [number, number] }[] {
+  const tall = Math.round(width * TALL), over = Math.round(width * OVER);
+  if (height <= tall * 1.25) return [{ from: 0, to: height, keep: [0, height] }];
+  const slices: { from: number; to: number; keep: [number, number] }[] = [];
+  for (let from = 0; ; from += tall - over) {
+    const to = Math.min(height, from + tall), last = to === height;
+    slices.push({ from, to, keep: [from ? from + over / 2 : 0, last ? height : to - over / 2] });
+    if (last) return slices;
+  }
+}
+
 /**
- * Everything written on a picture, from the top down, where it stands in widths of the picture. `characters`: what the
- * second network's answers stand for (the first is none). `went`: how far along it is, from 0 to 1.
+ * Everything written on a picture, or on a part of one, from the top down, where it stands in widths of the picture.
+ * `characters`: what the second network's answers stand for (the first is none). `keep`: only the lines whose middle is
+ * between these rows. `went`: how far along it is, from 0 to 1, and what was just read.
  */
-export async function readPicture(picture: Picture, run: Run, characters: readonly string[], went: (part: number) => void = () => undefined): Promise<{ pieces: Piece[]; height: number }> {
-  const { width, height } = picture, boxes: Box[] = [], tall = Math.round(width * TALL), over = Math.round(width * OVER);
-  const starts = height <= tall * 1.25 ? [0] : Array.from({ length: Math.ceil((height - over) / (tall - over)) }, (_, i) => i * (tall - over));
-  for (const [i, start] of starts.entries()) {
-    const end = starts.length === 1 ? height : Math.min(height, start + tall), w = Math.max(32, Math.round(Math.min(LOOK, width) / 32) * 32), h = Math.max(32, Math.round(((end - start) * w) / width / 32) * 32);
-    const { data } = await run("find", taken(picture, { x: 0, y: start, x1: width, y1: end }, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, h, w]);
-    const sx = width / w, sy = (end - start) / h;
-    for (const b of linesOn(data, w, h)) {
-      const box = { x: Math.max(0, b.x * sx), y: Math.max(0, start + b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, start + b.y1 * sy) }, mid = (box.y + box.y1) / 2;
-      // (a line where two parts meet is taken from the one that has it whole)
-      if (starts.length > 1 && ((i > 0 && mid < start + over / 2) || (end < height && mid >= end - over / 2))) continue;
-      boxes.push(box);
-    }
-    went((0.35 * (i + 1)) / starts.length);
-  }
-  boxes.sort((a, b) => a.y - b.y || a.x - b.x);
+export async function readPicture(picture: Picture, run: Run, characters: readonly string[], { keep = [0, picture.height], went = () => undefined }: { keep?: readonly [number, number]; went?: (part: number, piece?: Piece) => void } = {}): Promise<Piece[]> {
+  const { width, height } = picture, w = Math.max(32, Math.round(Math.min(LOOK, width) / 32) * 32), h = Math.max(32, Math.round((height * w) / width / 32) * 32);
+  const { data: map } = await run("find", taken(picture, { x: 0, y: 0, x1: width, y1: height }, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, h, w]);
+  const sx = width / w, sy = height / h;
+  const boxes = linesOn(map, w, h).map((b) => ({ x: Math.max(0, b.x * sx), y: Math.max(0, b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, b.y1 * sy) }))
+    .filter((b) => (b.y + b.y1) / 2 >= keep[0] && (b.y + b.y1) / 2 < keep[1]).sort((a, b) => a.y - b.y || a.x - b.x);
+  squared(boxes, width);
+  went(0.35);
   const pieces: Piece[] = [];
-  for (const [i, box] of boxes.entries()) {
+  /** One line as the second network takes it: dots of its height, and which of its columns have anything on them. */
+  const lineOf = (box: Box) => {
     const w = Math.max(16, Math.min(WIDEST, Math.round((HIGH * (box.x1 - box.x)) / (box.y1 - box.y)))), wide = Math.max(HIGH, Math.ceil(w / 8) * 8);
-    const line = taken(picture, box, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
-    const { data, dims } = await run("read", line, [1, 3, HIGH, wide]);
-    const { text, sure } = wordsOf(data, dims[1]!, dims[2]!, characters, wide, inkOf(line, w, HIGH, wide));
-    if (text) pieces.push({ x: box.x / width, y: box.y / width, x1: box.x1 / width, y1: box.y1 / width, text, sure });
-    went(0.35 + (0.65 * (i + 1)) / boxes.length);
+    const dots = taken(picture, box, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
+    return { box, w, wide, dots, ink: inkOf(dots, w, HIGH, wide) };
+  };
+  for (const [i, whole] of boxes.entries()) {
+    const had = pieces.length;
+    // (only a line that runs across: in a short one, the space before a time can be as wide)
+    const line = lineOf(whole), parts = whole.x1 - whole.x > width * 0.6 ? partsOf(line.ink) : [], by = (whole.x1 - whole.x) / line.w;
+    for (const one of parts.length > 1 ? parts.map(([from, to]) => lineOf({ ...whole, x: Math.max(whole.x, whole.x + (from - 5) * by), x1: Math.min(whole.x1, whole.x + (to + 5) * by) })) : [line]) {
+      const { data, dims } = await run("read", one.dots, [1, 3, HIGH, one.wide]);
+      const { text, sure } = wordsOf(data, dims[1]!, dims[2]!, characters, one.wide, one.ink);
+      if (text) pieces.push({ x: one.box.x / width, y: one.box.y / width, x1: one.box.x1 / width, y1: one.box.y1 / width, text, sure });
+    }
+    went(0.35 + (0.65 * (i + 1)) / boxes.length, pieces[had]);
   }
-  return { pieces, height: height / width };
+  return pieces;
 }

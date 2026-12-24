@@ -27,7 +27,15 @@ export type Paid = {
   unsure?: boolean;
   shot: number; at: { y: number; y1: number };
 };
-export type ShotsRead = { ok: true; app: "alipay" | "wechat"; paid: Paid[]; months: MonthSaid[]; /** rows seen that could not be read whole */ cut: number; back: number } | { ok: false; why: "not-a-bill" | "no-lines" };
+/** One app's bill, from all the pictures of it. */
+export type Bill = {
+  app: "alipay" | "wechat"; paid: Paid[]; months: MonthSaid[];
+  /** What the rows that are on no picture whole do say: the edge cut them, or a part could not be read. */
+  cut: string[];
+  /** What was paid and paid back whole, left out with its refund: how many, and what they came to in each month. */
+  back: number; returned: Record<string, number>;
+};
+export type ShotsRead = { ok: true; bills: Bill[] } | { ok: false; why: "not-a-bill" | "no-lines" };
 
 // ---------------------------------------------------------------------------------------------
 // What a piece of text is
@@ -107,14 +115,16 @@ function dayOf(when: When, shot: Day, under: { month: number; year: number } | n
   return day && day <= shot ? day : makeDay(now - 1, when.month!, when.day!);
 }
 
-type OnePage = { app: "alipay" | "wechat" | null; paid: Paid[]; months: { month: string; out?: number; in?: number }[]; cut: number };
+/** What there is of a row that is not all there. */
+type Cut = { name?: string; fen?: number; time?: string; posted?: Day };
+type OnePage = { app: "alipay" | "wechat" | null; paid: Paid[]; months: { month: string; out?: number; in?: number }[]; cut: Cut[] };
 
 /** A list: every amount on the right with the name, and the time under it, across from it. */
 function listOf(shot: Shot, index: number): OnePage {
   const pieces = [...shot.pieces].sort((a, b) => a.y - b.y || a.x - b.x);
   const times = pieces.flatMap((p) => { const when = whenOf(p.text); return when && p.x < 0.5 ? [{ p, when }] : []; });
   const app = appOf(pieces, times.map((t) => t.p));
-  if (!times.length) return { app, paid: [], months: [], cut: 0 };
+  if (!times.length) return { app, paid: [], months: [], cut: [] };
   // (the text of every row begins at one place, to the right of its picture)
   const lefts = times.map((t) => t.p.x).sort((a, b) => a - b), left = lefts[lefts.length >> 1]!, tall = Math.max(0.02, times.map((t) => t.p.y1 - t.p.y).sort((a, b) => a - b)[times.length >> 1]!);
   const months: (OnePage["months"][number] & { y: number })[] = [];
@@ -133,8 +143,9 @@ function listOf(shot: Shot, index: number): OnePage {
     }
   }
   const amounts = pieces.flatMap((p) => { const amount = p.x1 > 0.8 && p.x > left ? amountOf(p.text) : null; return amount ? [{ p, amount, taken: false }] : []; });
-  const column = pieces.filter((p) => Math.abs(p.x - left) < 0.035 && !amountOf(p.text)), paid: Paid[] = [];
-  let from = 0, cut = 0;
+  const column = pieces.filter((p) => p.x > left - 0.035 && p.x < left + 0.15 && !amountOf(p.text)), paid: Paid[] = [];
+  const cut: Cut[] = [];
+  let from = 0;
   for (const { p: time, when } of times) {
     // (a row is what stands in the column between the time of the row before and this one's, and what became of it under it)
     const at = column.indexOf(time), above = column.slice(from, at).filter((p) => !STATE.test(plain(p.text)) && !headingOf(p.text) && !sumsOf(p.text) && middle(time) - middle(p) < tall * 6);
@@ -143,25 +154,27 @@ function listOf(shot: Shot, index: number): OnePage {
     const kind = above.length > 1 && KIND.test(plain(above.at(-1)!.text)) ? above.pop() : undefined;
     const name = above.at(-1), top = (name ?? kind ?? time).y - tall * 0.5, end = (state ?? time).y1 + tall * 0.5;
     const across = amounts.filter((a) => !a.taken && middle(a.p) > top && middle(a.p) < end);
+    const head = months.filter((m) => m.y < time.y).at(-1), under = head ? { month: Number(head.month.slice(5)), year: Number(head.month.slice(0, 4)) } : null;
+    const posted = dayOf(when, shot.day, under), right = posted !== null && posted <= addDays(shot.day, 1);
     // (at the edge of the picture a row can be there in part)
-    if (!name || !across.length) {
-      cut++;
+    if (!name || !across.length || !right) {
+      cut.push({ time: when.time, ...(right ? { posted } : {}), ...(name ? { name: nameOf(name.text) } : {}), ...(across[0] ? { fen: across[0].amount.fen } : {}) });
+      for (const a of across) a.taken = true;
       continue;
     }
     const by = middle(name), { p: money, amount } = across.reduce((a, b) => (Math.abs(middle(a.p) - by) <= Math.abs(middle(b.p) - by) ? a : b));
     for (const a of across) a.taken = true;
     const beside = pieces.find((p) => p.x > 0.5 && p !== money && middle(p) > top && middle(p) < end && STATE.test(plain(p.text)));
-    const head = months.filter((m) => m.y < time.y).at(-1), under = head ? { month: Number(head.month.slice(5)), year: Number(head.month.slice(0, 4)) } : null;
-    const posted = dayOf(when, shot.day, under);
-    if (!posted || posted > addDays(shot.day, 1)) {
-      cut++;
-      continue;
-    }
     const became = [state, beside].flatMap((p) => (p ? [plain(p.text)] : [])).join(" ");
     paid.push({
       posted, time: when.time, amount: amount.fen * (amount.way || -1), name: nameOf(name.text), ...(kind ? { kind: plain(kind.text) } : {}), ...(became ? { state: became } : {}),
       ...(amount.way === 0 ? { neutral: true } : {}), ...(Math.min(name.sure, time.sure, money.sure) < 0.8 ? { unsure: true } : {}), shot: index, at: { y: Math.max(0, top - tall * 0.3), y1: Math.min(shot.height, end + tall * 0.3) },
     });
+  }
+  // (the last one's time can be under the edge)
+  for (const { p, amount } of amounts.filter((a) => !a.taken && a.p.y > times.at(-1)!.p.y)) {
+    const name = column.find((c) => Math.abs(middle(c) - middle(p)) < tall && !headingOf(c.text));
+    if (name) cut.push({ name: nameOf(name.text), fen: amount.fen });
   }
   return { app, paid, months: months.map(({ y: _, ...m }) => m), cut };
 }
@@ -199,14 +212,14 @@ function pageOf(shot: Shot, index: number): OnePage {
     return null;
   };
   const time = said(LABEL.time), when = time && whenOf(time.text), money = pieces.flatMap((p) => { const amount = amountOf(p.text); return amount && Math.abs((p.x + p.x1) / 2 - 0.5) < 0.15 ? [{ p, amount }] : []; }).sort((a, b) => b.p.y1 - b.p.y - (a.p.y1 - a.p.y))[0];
-  const none: OnePage = { app, paid: [], months: [], cut: 0 };
+  const none: OnePage = { app, paid: [], months: [], cut: [] };
   if (!when || !money) return none;
   const posted = dayOf(when, shot.day, null);
   if (!posted || posted > addDays(shot.day, 1)) return none;
   const over = pieces.filter((p) => p.y1 <= money.p.y + 0.01 && money.p.y - p.y1 < 0.2 && Math.abs((p.x + p.x1) / 2 - 0.5) < 0.2 && !amountOf(p.text) && !/^(?:账单|账单详情|交易详情|详情)$/.test(plain(p.text))).at(-1);
   const name = over ?? said(LABEL.name) ?? said(LABEL.what), kind = said(LABEL.kind), state = said(LABEL.state) ?? pieces.find((p) => p.y > money.p.y && p.y - money.p.y1 < 0.12 && STATE.test(plain(p.text)));
   if (!name) return none;
-  return { app, months: [], cut: 0, paid: [{
+  return { app, months: [], cut: [], paid: [{
     posted, time: when.time, amount: money.amount.fen * (money.amount.way || -1), name: nameOf(name.text), ...(kind && KIND.test(plain(kind.text)) ? { kind: plain(kind.text) } : {}), ...(state ? { state: plain(state.text) } : {}),
     ...(Math.min(name.sure, time!.sure, money.p.sure) < 0.8 ? { unsure: true } : {}), shot: index, at: { y: Math.max(0, name.y - 0.03), y1: Math.min(shot.height, money.p.y1 + 0.03) },
   }] };
@@ -245,35 +258,48 @@ function together(all: readonly Paid[]): Paid[] {
 
 /** A name that runs up to its amount can be found as one line with it: two pieces again. */
 function apart(p: Piece): Piece[] {
-  const found = p.x < 0.5 && p.x1 > 0.8 ? /^(.*?[^\d\s+-])\s*([+-]\s*[¥￥]?[\d,]+\.\d\d)$/.exec(p.text.normalize("NFKC")) : null;
+  const found = p.x < 0.5 && p.x1 > 0.8 ? /^(.*?[^\d\s+-])\s*([+-])[+-]*\s*([¥￥]?[\d,]+\.\d\d)$/.exec(p.text.normalize("NFKC")) : null;
   if (!found) return [p];
-  const cut = p.x1 - ((p.x1 - p.x) * found[2]!.length * 0.6) / (found[1]!.length + found[2]!.length * 0.6);
-  return [{ ...p, x1: cut, text: found[1]! }, { ...p, x: cut, text: found[2]! }];
+  const [, name, sign, sum] = found as unknown as [string, string, string, string], cut = p.x1 - ((p.x1 - p.x) * (sum.length + 1) * 0.6) / (name.length + (sum.length + 1) * 0.6);
+  return [{ ...p, x1: cut, text: name }, { ...p, x: cut, text: sign + sum }];
 }
 
-/** What the pictures say. `back`: how many were paid and paid back whole, and are left out with their refunds. */
+/** What the pictures say: a bill of each app there is one of. */
 export function readShots(given: readonly Shot[]): ShotsRead {
   const shots = given.map((shot) => ({ ...shot, pieces: shot.pieces.flatMap(apart) }));
   const pages = shots.map((shot, i) => { const list = listOf(shot, i); return list.paid.length ? list : pageOf(shot, i); });
-  const apps = pages.flatMap((p) => (p.app ? [p.app] : [])), wechat = apps.filter((a) => a === "wechat").length;
-  if (!apps.length) return { ok: false, why: "not-a-bill" };
-  const app = wechat * 2 >= apps.length ? "wechat" : "alipay";
-  const seen = together(pages.flatMap((p) => p.paid)).sort((a, b) => (a.posted + a.time < b.posted + b.time ? -1 : a.posted + a.time > b.posted + b.time ? 1 : 0));
-  if (!seen.length) return { ok: false, why: "no-lines" };
+  const of = (app: Bill["app"]): number => pages.filter((p) => p.app === app).length;
+  if (!of("alipay") && !of("wechat")) return { ok: false, why: "not-a-bill" };
+  // (a page with none of either's words goes with the most there are)
+  const most: Bill["app"] = of("wechat") >= of("alipay") ? "wechat" : "alipay";
+  const bills = (["alipay", "wechat"] as const).flatMap((app) => { const mine = pages.filter((p) => (p.app ?? most) === app), bill = billOf(app, mine); return bill.paid.length ? [bill] : []; });
+  return bills.length ? { ok: true, bills } : { ok: false, why: "no-lines" };
+}
+
+const at = (p: { posted: Day; time: string }): string => p.posted + p.time;
+function billOf(app: Bill["app"], pages: readonly OnePage[]): Bill {
+  const seen = together(pages.flatMap((p) => p.paid)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
   const months = new Map<string, MonthSaid>();
   for (const page of pages) for (const m of page.months) if (m.out !== undefined || m.in !== undefined) months.set(m.month, { ...months.get(m.month), ...m });
   // Paid back whole: neither the payment nor what came back is spending or income. The refund stands in the list by itself.
-  const gone = new Set<Paid>();
+  const gone = new Set<Paid>(), returned: Record<string, number> = {};
   let back = 0;
   for (const p of seen) {
     if (p.amount >= 0 || !p.state || !(WHOLE.test(p.state) || NEVER.test(p.state))) continue;
     gone.add(p);
     if (!WHOLE.test(p.state)) continue;
     back++;
-    const refund = seen.find((r) => r.amount === -p.amount && !gone.has(r) && r.posted + r.time >= p.posted + p.time && (/退款|refund/i.test(r.name + (r.kind ?? "")) || alike(r.name, p.name) >= 0.5));
+    returned[monthOf(p.posted)] = (returned[monthOf(p.posted)] ?? 0) - p.amount;
+    const refund = seen.find((r) => r.amount === -p.amount && !gone.has(r) && at(r) >= at(p) && (/退款|refund/i.test(r.name + (r.kind ?? "")) || alike(r.name, p.name) >= 0.5));
     if (refund) gone.add(refund);
   }
-  return { ok: true, app, paid: seen.filter((p) => !gone.has(p)), months: [...months.values()].sort((a, b) => (a.month < b.month ? -1 : 1)), cut: pages.reduce((n, p) => n + p.cut, 0), back };
+  // (what the edge of one picture cut is often whole on the next)
+  const cut = pages.flatMap((p) => p.cut).filter((c, i, all) => !seen.some((p) => (c.time === undefined || c.time === p.time) && (c.posted === undefined || c.posted === p.posted) && (c.fen === undefined || c.fen === Math.abs(p.amount)) && (c.name === undefined || alike(c.name, p.name) >= 0.5))
+    && all.findIndex((o) => o.time === c.time && o.name === c.name && o.fen === c.fen) === i);
+  return {
+    app, paid: seen.filter((p) => !gone.has(p)), months: [...months.values()].sort((a, b) => (a.month < b.month ? -1 : 1)), back, returned,
+    cut: cut.map((c) => [c.posted, c.time, c.name, c.fen === undefined ? undefined : `¥${(c.fen / 100).toFixed(2)}`].filter(Boolean).join(" ")),
+  };
 }
 
 /** Money that only moves within the app, or between it and the person's own bank or card, by the app's own words. */
@@ -281,32 +307,40 @@ const WITHIN = /余额宝|零钱通|转入零钱|小荷包|余额自动转入/, 
 /** How the app puts a payment to somebody before their name. */
 const HOW = /^(扫二维码付款|扫码付款|二维码收款|转账|微信红包|付款)[-—－]?(给|来自|发给)?/;
 
-/** What was read, as a statement of the app's account: one line for each payment, in yuan. */
-export function statementOf(read: ShotsRead & { ok: true }): ParsedStatement {
-  const count = new Map<string, number>(), lines: ParsedLine[] = [];
+/** Where on the pictures a line of the statement stands, and whether it was read with doubt. By the line's `ref`. */
+export type Where = { shot: number; y: number; y1: number; unsure?: boolean };
+
+/** What was read, as a statement of the app's account: one line for each payment, in yuan; and where each stands. */
+export function statementOf(read: Bill): { statement: ParsedStatement; where: Map<string, Where> } {
+  const count = new Map<string, number>(), lines: ParsedLine[] = [], where = new Map<string, Where>();
   for (const p of read.paid) {
     // (money that only changes its place within the app is neither spent nor come in)
     if (p.neutral && WITHIN.test(p.name)) continue;
     const key = `${p.posted} ${p.time} ${p.amount}`, n = (count.get(key) ?? 0) + 1, how = HOW.exec(p.name), who = how ? tidy(p.name.slice(how[0].length), 80) : "";
     count.set(key, n);
+    // (its minute is what tells it from any other, whichever picture or export it comes in with)
+    const ref = `@${key}${n > 1 ? ` ${n}` : ""}`;
+    where.set(ref, { shot: p.shot, ...p.at, ...(p.unsure || p.neutral ? { unsure: true } : {}) });
     lines.push({
       posted: p.posted, amount: p.amount, description: who || p.name, ...(how && who ? { memo: how[1]! } : {}),
-      ...(p.kind ? { trade: p.kind } : MOVED.test(p.name) ? { trade: "账户存取" } : {}),
-      // (its minute is what tells it from any other, whichever picture or export it comes in with)
-      ref: `@${key}${n > 1 ? ` ${n}` : ""}`,
+      ...(p.kind ? { trade: p.kind } : MOVED.test(p.name) ? { trade: "账户存取" } : {}), ref,
     });
   }
   const days = lines.map((l) => l.posted).filter(isDay).sort();
-  return {
+  return { where, statement: {
     parser: `${read.app}-shot`, account: { kind: "chequing", currency: "CNY", wallet: read.app satisfies Wallet }, ...(days.length ? { from: days[0]!, to: days.at(-1)! } : {}),
-    lines, unread: read.cut, warnings: [], ...(read.months.length ? { months: read.months } : {}),
-  };
+    lines, unread: read.cut.length, ...(read.cut.length ? { unreadWords: read.cut.slice(0, 5) } : {}), warnings: [], ...(read.months.length ? { months: read.months } : {}),
+  } };
 }
 
-/** A month's own sums beside what was read of it: how much of what went out, and came in, is not on these pictures. */
-export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number }[]): { out?: number; in?: number } {
-  const mine = lines.filter((l) => monthOf(l.posted) === said.month), sum = (way: number): number => mine.reduce((all, l) => all + (l.amount * way > 0 ? Math.abs(l.amount) : 0), 0);
-  return { ...(said.out === undefined ? {} : { out: said.out - sum(-1) }), ...(said.in === undefined ? {} : { in: said.in - sum(1) }) };
+/**
+ * How much of what the app says went out in a month is not among `lines` (which are the account's, with what is new):
+ * null when nothing is. `returned`: what was paid back whole and left out, which the app may count or not.
+ */
+export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number }[], returned = 0): number | null {
+  if (said.out === undefined) return null;
+  const spent = lines.reduce((all, l) => all + (l.amount < 0 && monthOf(l.posted) === said.month ? -l.amount : 0), 0), short = said.out - spent;
+  return short === 0 || short === returned ? null : short;
 }
 
 // ---------------------------------------------------------------------------------------------

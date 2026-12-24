@@ -23,6 +23,7 @@
     "wrangler": "4.173.1"
   },
   "dependencies": {
+    "onnxruntime-web": "1.18.0",
     "pdfjs-dist": "6.5.438",
     "postal-mime": "4.2.1",
     "preact": "10.29.8"
