@@ -10,7 +10,7 @@
 //   DELETE /split/api/ledgers/<id>          its owner deletes it                 → { ok: true }
 //   POST /split/api/ledgers/<id>/invites    invite a friend on changle.ca, signed in  InviteBody → InviteSent (201 for a new one; 200 when nothing new)
 //   PUT  /split/api/ledgers/<id>/view       make its 查看链接 (the link's key in the VIEW_HEADER)  → { ok: true }
-//   POST /split/api/ledgers/<id>/remind     remind someone who owes me by mail, signed in  RemindBody → Reminded
+//   POST /split/api/ledgers/<id>/remind     remind someone who owes me by mail, signed in  RemindBody → Reminded; or several at once  RemindAllBody → RemindedAll
 //   POST /split/api/ledgers/<id>/thank      I got a payment: thank whoever made it by mail, signed in  ThankBody → Thanking
 //   GET  /split/api/ledgers/<id>/thank      how my thank-yous in it stand, signed in    → Thanks
 //
@@ -165,6 +165,13 @@ export type MyInvites = { invites: Invite[] };
 export type RemindBody = { member: string; to: string; lang: "zh" | "en" };
 /** It went out. */
 export type Reminded = { sent: true };
+/** 提醒所有还没转的人: several at once (to the same address as one), each at an address. */
+export type ToRemind = { member: string; to: string };
+export type RemindAllBody = { people: ToRemind[]; lang: "zh" | "en" };
+/** What came of one: it went out; or why not (ApiError has what each means). */
+export type ReminderCame = "sent" | "again" | "limit" | "today" | "settled" | "to" | "mail";
+/** What came of each, by person. */
+export type RemindedAll = { reminded: Record<string, ReminderCame> };
 /** 大家的邮箱: emails to write down, each for a person of a ledger ("" takes theirs away), and whether thank-yous go by themselves; each left out stays as it is. */
 export type PeopleBody = { people?: Address[]; on?: boolean };
 /** The emails the account has written down, the last one first, and whether thank-yous go by themselves. */
