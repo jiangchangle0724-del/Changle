@@ -213,7 +213,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["选一套词，手机给第一个人。", "把手机举到额头上，屏幕朝外，词会自己转正。", "其他人看着词给提示，可以说可以演，就是不能说出那个词。", "猜对了低头，想跳过就仰头。每人一轮，猜得最少的喝。"],
       asks: [
         ["你比划我猜怎么玩？", "开始前选「只比划」。分成几队，队友只能比划，谁说话那张就作废，一轮最多跳过三次，猜对最多的队赢。"],
-        ["只有两个人能玩吗？", "能，选「面对面」。各看一眼对方头上的词，手机平放在两个人中间，轮流问只能答是或不是的问题，谁先说出自己头上是什么谁赢。"],
+        ["只有两个人能玩吗？", "能，选「面对面」。各看一眼对方头上的词，手机平放在两个人中间，轮流问只能答是或不是的问题，谁先说出自己头上是什么谁赢。有两部手机，扫个码，就各举一部在自己额头上。"],
         ["手机没反应怎么办？", "请旁边的人点屏幕：下半边算猜对，上半边算跳过。"],
         ["每人用自己的手机怎么玩？", "每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，看谁先猜出自己是谁。"],
       ],
@@ -224,7 +224,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Pick a deck, and give the phone to the first player.", "Hold it to your forehead, screen out. The word turns the right way up by itself.", "Everyone else gives clues. Talk or act it out, just don't say the word.", "Nod if you've got it, tip back to pass. One turn each, and the fewest right drinks."],
       asks: [
         ["Can we play charades with it?", "Yes. Pick Charades before you start and split into sides. Your side may only act the word out: if somebody talks, that word is void. Three passes a turn, and the side with the most right wins."],
-        ["What can two people play?", "Face off. Each of you looks at the other's word, then the phone lies flat between you. Ask yes or no questions by turns, and whoever says their own word first wins."],
+        ["What can two people play?", "Face off. Each of you looks at the other's word, then the phone lies flat between you. Ask yes or no questions by turns, and whoever says their own word first wins. With two phones, one scans a code and you each hold one to your forehead."],
         ["What if the phone doesn't feel me nod?", "Let someone next to you tap the screen: the lower half for got it, the upper half to pass."],
         ["What happens when everyone uses their own phone?", "It becomes Who Am I: a note on every forehead that everyone sees except you, and you take turns asking yes or no questions."],
       ],
