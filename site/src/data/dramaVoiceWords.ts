@@ -57,8 +57,8 @@ export const SHOW = {
   mood6: t("台下点戏：喝高了！", "The house says you're a little tipsy!"),
   mood7: t("台下点戏：慢动作！", "The house calls for slow motion!"),
   again: t("台下点戏：换个说法！", "The house says: put it another way!"),
-  // (the newsboy's: a voice of his own)
-  extra: t("号外！号外！", "Extra! Extra!"),
+  // (the paper's: somebody else's voice. It was 「号外！号外！」, and Steve heard 后卫后卫: words anybody knows by ear, Dec 24)
+  extra: t("今晚头条，新鲜出炉！", "Extra! Extra!"),
   // a famous scene's original, on the big screen before they act it (看原片)
   original: t("先看一眼原片！", "First, a look at the original!"),
 } satisfies Record<string, T>;

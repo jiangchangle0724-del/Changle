@@ -24,6 +24,7 @@ const ALSO: Partial<Record<GameId, string>> = {
   wheel: "大转盘|幸运转盘|spin the wheel",
   undercover: "卧底",
   straightface: "憋笑|不许笑|谁先笑|straight face|don't laugh|try not to laugh",
+  orderup: "行动代号|猜词对战|暗号|codenames|code names|word association",
   tune: "猜歌|听歌猜|guess the song",
   draw: "画画猜|我画你猜|draw & guess",
   dj: "打碟|dj",

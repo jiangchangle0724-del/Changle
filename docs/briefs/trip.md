@@ -254,6 +254,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 ## 交给别的对话
 
+- 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/been-there/src/client/net.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
 - 立体棋盘的房间留下的测试用的东西（都只在 `window.__w3dDebug` 打开时有）：`window.__w3dDay`（0 到 1）把房间的时刻定住，随时可以改；`window.__w3dRoom` 读出现在的时刻、太阳、灯、墙的颜色；`window.__w3dLook = [[x, y], …]`（画框的几分之几）以后，`window.__w3dSeen` 是每一帧画完读回来的那几个点的颜色和透明度。这台机器用软件画 3D，一帧 0.3 到 0.4 秒，走棋时 Playwright 截一张图要十几秒；要一帧一帧看走棋，先 `page.clock.install()`，掷骰前 `pauseAt`，再 `runFor(450)` 截一张（脚本在本机 `/home/claude/work/scripts/roomfilm.cjs`，不在仓库里）。「慢的屏幕」那条测试原来靠每帧多烧 60 毫秒，机器本身一帧超过 440 毫秒时就量不出来了（半秒以上的帧不算），现在改成直接让页面的钟每帧走 450 毫秒，和机器快慢无关。
 
 - 没有 3D 的棋盘（`tests/e2e/isles.spec.ts`）：棋盘中间是 `<img class="islesmap">`，图到了 `.roundboard` 才有 `map-on`；岛上立着的在 `.sights` 里，每样有 `data-sight`（城市的 id，或 `bank`）；飞的是 `.flight.fly`，起飞加 `flying`，落地加 `landed`。Playwright 开的浏览器默认没有 3D（`navigator.webdriver`），要 3D 就先设 `localStorage["bt.w3d"] = "1"`。Playwright 的 WebKit 截图不画透视（带透视的变换压成平行四边形，走棋时棋盘看着是扁的），量位置是对的，真 iPhone 也是对的；看倾斜的棋盘用 Chromium 截。

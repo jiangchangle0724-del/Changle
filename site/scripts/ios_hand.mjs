@@ -33,6 +33,16 @@ const page = () => {
     );
   const told = (p) => p.map(([what, t, on]) => `${what} +${t - p[0][1]}${on}`);
   window.touchLast = () => told(presses.at(-1) ?? []);
+  // (what a press came down on, when that is not what was wanted, window.touchWant: something slid in between. Looked at
+  // there and then: what it does may well be to take both of them away)
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const el = window.touchWant;
+      window.touchMissed = !el?.isConnected || el.contains(e.target) || e.target.contains?.(el) ? "" : named(e.target);
+    },
+    { capture: true, passive: true },
+  );
   window.touchStory = () => presses.map((p) => told(p).join(", "));
   const work = async () => {
     let back = {};
@@ -217,14 +227,25 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     if (!hit) throw new Error("the finger presses, and the page feels nothing");
     off = { x: x - hit[0], y: y - hit[1] };
     say("the page on the glass:", JSON.stringify({ screen: [w, h], off }));
+    // (a phone just switched on is busy with itself for minutes: an empty page tells when it has time for one of ours)
+    const pictures = "new Promise((ok) => { let n = 0; const t = performance.now(), f = () => (performance.now() - t < 1000 ? (n++, requestAnimationFrame(f)) : ok(n)); f(); })";
+    let fps = 0;
+    for (const end = Date.now() + 40_000 * patience; Date.now() < end && fps < 40; await wait(1000)) fps = await js(pictures, 60_000).catch(() => 0);
+    say("an empty page:", fps, "pictures a second");
   };
   /** the middle of something (or a place beside it), on the glass, once nothing lies over it */
   const spot = async (css, i = 0, [ox, oy] = [0, 0]) => {
     let last;
-    for (const end = Date.now() + 5000 * patience; Date.now() < end; await wait(150)) {
+    let was = null; // (where it was a moment ago: something still on its way somewhere is waited for)
+    let moving = 0;
+    const at = () => ({ ...last, x: last.cx + off.x - last.at[0], y: last.cy + off.y - last.at[1] });
+    // (three looks at least: on a Mac that has just started one may take ten seconds)
+    for (let k = 0, end = Date.now() + 5000 * patience; k < 3 || Date.now() < end; k++, await wait(120)) {
       last = await js(`(() => {
         const all = [...document.querySelectorAll(${JSON.stringify(css)})], el = all.at(${i}), v = window.visualViewport;
         if (!el) return { none: all.length };
+        window.touchWant = el;
+        window.touchMissed = "";
         let r = el.getBoundingClientRect();
         if (r.top < v.offsetTop + 4 || r.bottom > v.offsetTop + v.height - 4) { el.scrollIntoView({ block: "center", behavior: "instant" }); r = el.getBoundingClientRect(); }
         const x = r.left + r.width * ${0.5 + ox}, y = r.top + r.height * ${0.5 + oy}, top = document.elementFromPoint(x, y);
@@ -232,8 +253,14 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         return { cx: x, cy: y, at, on: !!top && (el.contains(top) || top.contains(el)), over: top ? top.tagName.toLowerCase() + "." + (top.getAttribute("class") ?? "") : "nothing", downs: window.touchDowns };
       })()`);
       if (!last.on) continue;
+      const here = [last.cx, last.cy];
+      const still = was && Math.hypot(here[0] - was[0], here[1] - was[1]) < 3;
+      was = here;
+      // (and something that never stands still, a face that bobs, is pressed all the same)
+      moving ||= Date.now();
+      if (!still && Date.now() - moving < 1500 * patience) continue;
       const [ox2, oy2, , high] = last.at;
-      if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return { ...last, x: last.cx + off.x - ox2, y: last.cy + off.y - oy2 };
+      if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return at();
       const state = last.at.join();
       if (pushed.at !== state) {
         const [x, y] = [Math.round(last.cx - ox2 + off.x), Math.round(off.y + high * 0.45)];
@@ -244,6 +271,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       }
       return { ...last, x: last.cx + pushed.x, y: last.cy + pushed.y };
     }
+    if (last.on) return at();
     throw new Error("none" in last ? `nothing at ${css} [${i}] (${last.none} of them)` : `${css} [${i}] can't be pressed: ${last.over} is there`);
   };
   const felt = async (was, what) => {
@@ -268,7 +296,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       return false;
     },
     tap: async (css, i, offset) => {
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < 3; k++) {
         const p = await spot(css, i, offset);
         await finger({ do: "tap", x: p.x, y: p.y });
         if (!(await felt(p.downs, css))) continue;
@@ -278,6 +306,11 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
           say(`${css} [${i ?? 0}]: pressed ${Math.round(hx - p.cx)}, ${Math.round(hy - p.cy)} beside it; the page is at`, p.at.join(" "));
           pushed = { at: p.at.join(), x: p.x - hx, y: p.y - hy };
           if (Math.abs(p.at[0]) < 2 && Math.abs(p.at[1]) < 2) off = { x: p.x - hx, y: p.y - hy };
+          continue;
+        }
+        const instead = await js("window.touchMissed ?? ''", 8000).catch(() => "");
+        if (instead) {
+          say(`${css} [${i ?? 0}]: the press came down on ${instead}, which slid in between`);
           continue;
         }
         // a tap is a finger that lifts at once (some buttons act as it comes down, and never want a click); a long press,
@@ -290,7 +323,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         }
         say(`no tap on ${css} [${i ?? 0}]:`, (await js("window.touchLast()").catch(() => [])).join(", "));
       }
-      throw new Error(`${css} [${i}]: pressed twice, and it was no tap`);
+      throw new Error(`${css} [${i}]: pressed three times, and it was no tap`);
     },
     hold: async (css, ms) => {
       const p = await spot(css);

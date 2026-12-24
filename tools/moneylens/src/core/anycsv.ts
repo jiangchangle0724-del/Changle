@@ -33,7 +33,7 @@ import { add, isCurrency, isMinor, parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";
-import { lastFour, tidy } from "./text";
+import { lastFour, tidy, wordsOf } from "./text";
 
 /**
  * What the caller knows before the file is read: the kind and currency of the account it is for,
@@ -121,8 +121,8 @@ function kindOf(cell: string): AccountKind | undefined {
 // The table
 // ---------------------------------------------------------------------------------------------
 
-/** The table in a file: its rows of lines, and its row of column names when it has one. `stray` counts rows of another width inside it. */
-type Table = { delimiter: Delimiter; width: number; names: string[] | null; rows: string[][]; stray: number };
+/** The table in a file: its rows of lines, and its row of column names when it has one. `stray`: the rows of another width inside it. */
+type Table = { delimiter: Delimiter; width: number; names: string[] | null; rows: string[][]; stray: string[][] };
 
 /** The text split with one delimiter: rows with something in them, cells trimmed. Null when the text breaks CSV's own rules that way. */
 function split(text: string, delimiter: Delimiter): string[][] | null {
@@ -189,7 +189,7 @@ function tableIn(all: readonly string[][], delimiter: Delimiter, fixed?: number)
   const inside = rows.slice(first, last + 1);
   const table = inside.filter((row) => row.length === width);
   const at = headerAt(table);
-  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: (at < 0 ? table : table.slice(at + 1)).filter((row) => !isSum(row)), stray: inside.length - table.length };
+  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: (at < 0 ? table : table.slice(at + 1)).filter((row) => !isSum(row)), stray: inside.filter((row) => row.length !== width) };
 }
 
 /** Does the table have a column of days? A statement does. */
@@ -725,7 +725,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
   const data = table.rows;
   if (data.length > MAX_LINES) return { ok: false, error: "too-long" };
   const groups = new Map<string, Row[]>();
-  let unread = table.stray;
+  const unread = [...table.stray];
   let pending = 0;
   let empty = 0;
   let read = 0;
@@ -739,7 +739,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     }
     const posted = dayOf(cell(row, layout.date), layout.dateStyle);
     if (!posted) {
-      unread++;
+      unread.push(row);
       continue;
     }
     const says = cell(row, layout.currency).toUpperCase();
@@ -787,7 +787,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
       continue;
     }
     if (!blank && (value === null || !isMinor(value))) {
-      unread++;
+      unread.push(row);
       continue;
     }
     const words = layout.description.map((c) => shown(cell(row, c), 200)).filter((word, i, list) => word !== "" && list.indexOf(word) === i);
@@ -815,8 +815,8 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     if (!blank) read++;
   }
   // a layout that reads nothing, or leaves more than a few rows unread, does not fit this file
-  if (read === 0) return { ok: false, error: unread > 0 || empty > 0 ? "layout-unclear" : "no-lines" };
-  if (unread > Math.max(2, (read + unread) / 20)) return { ok: false, error: "layout-unclear" };
+  if (read === 0) return { ok: false, error: unread.length > 0 || empty > 0 ? "layout-unclear" : "no-lines" };
+  if (unread.length > Math.max(2, (read + unread.length) / 20)) return { ok: false, error: "layout-unclear" };
 
   const statements: ParsedStatement[] = [];
   for (const rows of groups.values()) {
@@ -843,7 +843,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     const kept = lines.filter((_, i) => !rows[i]!.blank);
     const warnings: Warning[] = [...doubts];
     if (pending) warnings.push("pending-left-out");
-    if (unread) warnings.push("lines-left-out");
+    if (unread.length) warnings.push("lines-left-out");
     if (!ends) warnings.push("no-closing-balance");
     const last4 = lastFour(rows[0]!.account);
     statements.push({
@@ -851,7 +851,8 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
       account: { ...(kind ? { kind } : {}), currency: rows[0]!.currency, ...(last4 ? { last4 } : {}) },
       ...(ends ? { opening: ends.opening, closing: ends.closing, closingAsOf: kept.reduce((latest, l) => (l.posted > latest ? l.posted : latest), kept[0]!.posted) } : {}),
       lines: kept,
-      unread,
+      unread: unread.length,
+      ...wordsOf(unread.map((row) => row.filter((cell) => cell !== "").join(" "))),
       warnings,
     });
   }

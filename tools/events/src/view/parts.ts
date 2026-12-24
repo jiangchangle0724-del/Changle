@@ -3,6 +3,7 @@
 // is a link or a button that works without script where it can: a day, a kind, an event's own page.
 import { AREA_LABEL, CATEGORY_LABEL, degrees, esc, shortDate, STATUS_LABEL, two, WEEKDAY, weekday, type Lang, type Pair } from "../labels";
 import { addDays } from "../time";
+import { onlyTown } from "../towns";
 import { AREAS, CATEGORIES, type Category } from "../types";
 
 import { countOf, deckOf, hourOf, href, inView, isOver, kindCounts, km, lasting, onDay, opensOn, PARTS, passes, rowsOf, shownIn, weekendOf, type Card, type Price, type Shown, type View, type World } from "./days";
@@ -386,12 +387,16 @@ export function eventHtml(e: Ev, day: string, w: World, h: 1 | 2): string {
   // a Latin name in Chinese words gets a space either side ("去 Showpass 看详情", "去温哥华公共图书馆看详情")
   const spaced = `${/^[A-Za-z0-9]/.test(e.n) ? " " : ""}${e.n}${/[A-Za-z0-9.]$/.test(e.n) ? " " : ""}`;
   const venueIsStreet = !!(e.v && e.d && plain(e.v) === plain(e.d));
-  const placed = e.v || e.d;
+  // (a town for a place: its page says where; no way there to show)
+  const town = !!e.v && !e.d && onlyTown(e.v);
+  const placed = (e.v || e.d) && !town;
   const facts =
     `<li class="fact">${I.CLOCK}<div><b>${esc(big)}${small ? ` <span>${esc(small)}</span>` : ""}</b><small>${esc(dayName(day, w))}${soon ? ` · <i>${esc(soon)}</i>` : ""}</small></div></li>` +
     (placed
       ? `<li class="fact"><a href="${esc(mapsLink(e))}" target="_blank" rel="noopener noreferrer">${I.PIN}<div><b>${esc(e.v ?? e.d!)}</b><small>${esc([far ? (zh ? `离你 ${far}` : `${far} away`) : "", venueIsStreet || !e.v ? "" : (e.d ?? ""), e.r ? of(AREA_LABEL[e.r], lang) : ""].filter(Boolean).join(" · ") || t("在地图上看", "See it on a map"))}</small></div><em>${t("怎么去", "Directions")}</em></a></li>`
-      : `<li class="fact">${I.PIN}<div><b>${t("地点见主办方的页面", "Place on the organiser's page")}</b></div></li>`) +
+      : town || e.r
+        ? `<li class="fact">${I.PIN}<div><b>${esc(placeOf(e, lang))}</b><small>${t("具体地点见主办方的页面", "The exact place is on the organiser's page")}</small></div></li>`
+        : `<li class="fact">${I.PIN}<div><b>${t("地点见主办方的页面", "Place on the organiser's page")}</b></div></li>`) +
     `<li class="fact">${I.TAG}<div><b class="${e.f ? "free-ink" : ""}">${esc(price || t("票价见主办方的页面", "Price on the organiser's page"))}</b><small>${esc([of(CATEGORY_LABEL[e.c ?? "social"], lang), e.l === "zh" ? t("中文活动", "In Chinese") : e.l === "both" ? t("中英双语", "Chinese and English") : ""].filter(Boolean).join(" · "))}</small></div></li>`;
   const also = (e.also ?? []).map(([name, url]) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>` : esc(name)));
   return (

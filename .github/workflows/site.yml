@@ -65,6 +65,7 @@ jobs:
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
+      - run: npx tsx tests/orderup.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -84,6 +85,7 @@ jobs:
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
+      - run: npx tsx tests/table-line.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/calls.test.ts

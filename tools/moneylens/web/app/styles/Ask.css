@@ -71,7 +71,6 @@
 .ask-sheet .field input,
 .ask-sheet .field input:focus { padding-inline: var(--space-3) var(--space-1); box-shadow: none; }
 .ask-sheet .field button { border-radius: var(--r-field); }
-.ask-sheet h2:focus { outline: none; }
 .ask-lost { color: var(--color-text-2); }
 .ask-which { display: grid; gap: var(--space-3); }
 

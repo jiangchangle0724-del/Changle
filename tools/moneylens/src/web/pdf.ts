@@ -31,7 +31,15 @@ export type PdfRead =
     };
 
 /** The part of PDF.js this file uses. */
-type TextItem = { str?: string; transform?: number[]; width?: number; height?: number };
+type TextItem = {
+  str?: string;
+  transform?: number[];
+  width?: number;
+  height?: number;
+  /** Where marked content starts or ends; `said`: what the file says it reads as (put in by scripts/spelled.mjs). */
+  type?: string;
+  said?: unknown;
+};
 type Viewport = { width: number; height: number; convertToViewportPoint(x: number, y: number): number[] };
 type Page = { getViewport(options: { scale: number }): Viewport; getTextContent(options?: object): Promise<{ items: TextItem[] }>; cleanup(): void };
 type Doc = { numPages: number; getPage(n: number): Promise<Page> };
@@ -57,7 +65,9 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
       disableFontFace: true,
       useSystemFonts: false,
       enableXfa: false,
-      stopAtErrors: true,
+      // (a page that names a font, a picture or a look the file lacks is read on: what else it says is there. What is
+      // missing from a statement is seen in its sums)
+      stopAtErrors: false,
       disableAutoFetch: true,
       disableStream: true,
       disableRange: true,
@@ -70,9 +80,9 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const view = page.getViewport({ scale: 1 });
-      const content = await page.getTextContent({ includeMarkedContent: false });
+      const content = await page.getTextContent({ includeMarkedContent: true });
       const placed: (PdfRun & { turn: number })[] = [];
-      for (const item of content.items) {
+      for (const item of spelledOut(content.items)) {
         // (cut here, before it is posted out of this worker: a run longer than any line of a statement is no line of one; SEC-15, finding 6)
         const text = typeof item.str === "string" ? item.str.slice(0, MAX_RUN_CHARS) : "";
         const t = item.transform;
@@ -106,6 +116,37 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
     await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, LET_GO_MS))]);
   }
 }
+
+/** The most characters a glyph or two can stand for; what says more of a whole line or picture is no spelling. */
+const MAX_SPELLED = 16;
+
+/** A string of the file's own: two bytes a letter when it says so first, otherwise one. */
+const decoded = (text: string): string =>
+  text.startsWith("\xfe\xff") ? text.slice(2).replace(/([^])([^])/g, (_, high: string, low: string) => String.fromCharCode(high.charCodeAt(0) * 256 + low.charCodeAt(0))) : text;
+
+/**
+ * A page's text with what the file spells out for a glyph in the glyph's place: the figures and the minus of some fonts
+ * are glyphs of their own, that no letter stands for.
+ */
+function spelledOut(items: readonly TextItem[]): TextItem[] {
+  const out: TextItem[] = [];
+  const open: { said: string | null; from: number }[] = [];
+  for (const item of items) {
+    if (item.type?.startsWith("begin")) open.push({ said: typeof item.said === "string" ? decoded(item.said) : null, from: out.length });
+    else if (item.type !== undefined) {
+      const mark = open.pop();
+      if (!mark || mark.said === null || mark.said.length > MAX_SPELLED) continue;
+      // (PDF.js puts a space where one text stands far from the next: that is not the glyph, nor where it stands)
+      const within = out.slice(mark.from), seen = within.filter((glyph) => glyph.str?.trim()), glyphs = seen.length ? seen : within.slice(-1), [first] = glyphs;
+      if (!first?.transform || glyphs.some((glyph) => glyph.transform?.slice(0, 4).join() !== first.transform!.slice(0, 4).join() || !level(first.transform!, glyph.transform!))) continue;
+      out.splice(mark.from, within.length, { ...first, str: mark.said, width: glyphs.reduce((sum, glyph) => sum + (glyph.width ?? 0), 0) });
+    } else out.push(item);
+  }
+  return out;
+}
+
+/** Do two texts stand on one line, whichever way it goes? */
+const level = ([a, b, , , x, y]: number[], [, , , , x2, y2]: number[]): boolean => Math.abs((x2! - x!) * b! - (y2! - y!) * a!) <= 0.1 * (a! * a! + b! * b!);
 
 /** How many quarter turns to the right a text that goes this way is set at (0 reads across, 1 down the page, 3 up it); null for one that slants. */
 function turnOf(across: number, down: number): number | null {

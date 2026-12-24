@@ -6,7 +6,7 @@ import { useMemo } from "preact/hooks";
 import { areas } from "../../engine/areas";
 import { asItem, listName, readList, type PastedGood } from "../../engine/paste";
 import { termsOf } from "../../engine/terms";
-import { getLang, t, whenText } from "../i18n";
+import { getLang, packPrice, t, whenText } from "../i18n";
 import { IconPlus, money, priceText } from "./common";
 
 /** So many are shown; the rest are counted. */
@@ -97,6 +97,7 @@ export function TryList({ text }: { text: string }) {
         <div class="try-goods">
           {goods.slice(0, SHOWN).map((options, at) => {
             const least = options.reduce((a, b) => (b.price < a.price ? b : a));
+            const { unit, pack } = asItem(least, "kitchen");
             return (
               <div key={options[0].name} class="try-good" data-tint={at % 6} style={{ "--at": at }}>
                 <span class="try-pic">
@@ -107,7 +108,9 @@ export function TryList({ text }: { text: string }) {
                 </span>
                 <strong>{options[0].name}</strong>
                 <span class="try-price">
-                  {options.length > 1 ? t("customFrom", { m: short(least.price) }) : priceText(least.price, asItem(least, "kitchen").unit).replace(/\.00(?!\d)/, "")}
+                  {options.length > 1 ? t("customFrom", { m: short(least.price) })
+                    : pack ? short(least.price) + packPrice(unit, pack)
+                    : priceText(least.price, unit).replace(/\.00(?!\d)/, "")}
                   {options.length === 1 && least.compareAt !== null && <s>{short(least.compareAt)}</s>}
                 </span>
               </div>

@@ -14,7 +14,7 @@ ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
 os.makedirs(OUT, exist_ok=True)
 # the lobby's games in order (ONLINE_GAMES in shared/protocol.ts): a game's index is its tile
-ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"]
+ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup"]
 GAME_INDEX = {g: i for i, g in enumerate(ORDER)}
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Kev"])]
 
@@ -1237,7 +1237,7 @@ def t_superlatives_people(browser):
 
 
 def t_superlatives_hot(browser):
-    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host is bleeped, and the photo goes out pixelated."""
+    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host says them out loud (or is bleeped, where there is no recording), and the photo goes out pixelated."""
     pg = phone(browser, "solo-hot", players=PLAYERS[:4], sound=True)
     pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
     pg.wait_for_selector(".aw-front")
@@ -1270,7 +1270,10 @@ def t_superlatives_hot(browser):
     sup_btn(pg, "开始颁奖").click()
     pg.wait_for_selector(".aw-tags")
     pg.wait_for_timeout(1200)
-    ok(until(lambda: any(x.get("bleep") for x in pg.evaluate("() => window.__hostSaid || []")), 9000), "hot: the host is bleeped")
+    # (a recording MiniMax wouldn't make, or nobody has made yet, is a bleep: unread.ts)
+    how = pg.evaluate("async (zh) => { const { TITLES } = await import('/src/data/superlatives.ts'); const { saidHow } = await import('/src/party/superlatives/lines.ts'); return saidHow(TITLES.find((t) => t.zh.replace(/\\s+/g, '') === zh), 'zh'); }", sup_title(pg))
+    heard = lambda: pg.evaluate("() => window.__hostSaid || []")
+    ok(until(lambda: len(heard()) == 2, 9000) and re.sub(r"\s+", "", heard()[1]["line"]) == sup_title(pg) and bool(heard()[1].get("bleep")) == (how == "bleep"), f"hot: the host says it out loud, or is bleeped ({how}, {heard()[1:]})")
     seen = []
     for k in range(6):
         seen += sup_packs(pg)
@@ -1996,7 +1999,17 @@ def t_postit_phone(browser):
     )
     pg = ctx.new_page()
     slow.ease(pg)
-    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    settings = {"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    # (and an iPhone's rule for sound: none until something has been tapped, and a swipe is no tap)
+    pg.add_init_script("""(() => {
+      let tapped = false;
+      addEventListener("click", () => void (tapped = true), true);
+      const c = BaseAudioContext.prototype, its = (k) => Object.getOwnPropertyDescriptor(c, k).get, [state, time] = [its("state"), its("currentTime")], { resume } = AudioContext.prototype;
+      const may = (x) => tapped || x instanceof OfflineAudioContext;
+      Object.defineProperty(c, "state", { configurable: true, get() { return may(this) ? state.call(this) : "suspended"; } });
+      Object.defineProperty(c, "currentTime", { configurable: true, get() { return may(this) ? time.call(this) : 0; } });
+      AudioContext.prototype.resume = function () { return tapped ? resume.call(this) : new Promise(() => {}); };
+    })()""")
     pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     pg._errs, pg._name = [], "iphone"
     # (how much of the least covered of these buttons its tick lies over, in hundredths)
@@ -2015,9 +2028,24 @@ def t_postit_phone(browser):
 
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
+    # (the built site puts the shared party.css last, vite's own server puts it first: here as people get it)
+    pg.evaluate("() => { const s = [...document.querySelectorAll('style[data-vite-dev-id]')].find((e) => e.dataset.viteDevId.endsWith('/styles/party.css')); s && document.head.append(s) }")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
     ok(taller() == 0, "the shelf stands still under a thumb: it is no taller than the glass")
+    # the first thing anybody does: a swipe along the shelf, before anything has been tapped
+    tabs = lambda: pg.evaluate("() => Math.round(document.querySelector('.pi-shelf-tabs').getBoundingClientRect().top)")
+    stood, chosen = tabs(), pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")
+    box, hand = pg.locator(".pi-shelf-track").bounding_box(), ctx.new_cdp_session(pg)
+    at = lambda k: [{"x": box["x"] + box["width"] / 2 + 60 - 15 * k, "y": box["y"] + box["height"] / 2}]
+    hand.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(0)})
+    for k in range(1, 11):
+        pg.wait_for_timeout(20)
+        hand.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(k)})
+    hand.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    ok(until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label") != chosen), "a swipe goes on to another pad")
+    pg.wait_for_timeout(900)
+    ok(tabs() == stood and taller() == 0, "and a first swipe that brings no sound yet pushes nothing about")
     ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
     # a long way along the shelf, and turned before it gets there
     middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"

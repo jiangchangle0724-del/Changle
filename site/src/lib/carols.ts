@@ -1,5 +1,5 @@
 /**
- * Christmas on the station: from December 17 to Boxing Day, B.C. time (shared/season.ts), the music around
+ * Christmas on the station: from December 17 to the 29th, B.C. time (shared/season.ts), the music around
  * the site is carols (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」), arranged and recorded for it
  * (scripts/xmas_songs), with the two that 木头人蹦迪 has. As on every other day it is one programme: the same
  * song at the same moment on every phone and TV, bells and bands in the evening, a harp at midnight. Their
@@ -8,7 +8,7 @@
  */
 import { SONG_FILES } from "../party/freeze/songFiles";
 import { CLICK_S, clickIn } from "../party/freeze/tape";
-import { seasonOf } from "../shared/season";
+import { skinOf } from "../shared/season";
 import type { Bus } from "./audio/engine";
 import { CAROL_FILES } from "./carolFiles";
 import { perfOf, runAt, serverNow, shuffled, slew, type Mood } from "./station";
@@ -34,7 +34,7 @@ export const CAROL_POOLS: Record<Mood, string[]> = {
 };
 
 const BY_ID = new Map(CAROLS.map((c) => [c.id, c]));
-export const carolsOn = (ms: number) => seasonOf(ms) === "xmas";
+export const carolsOn = (ms: number) => skinOf(ms) === "xmas";
 
 /** One carol on the programme, in the server's milliseconds. `cut`: it is faded out at `end` (its hour is over, or it has no end). */
 export type Slot = { song: Song; start: number; end: number; cut: boolean };
