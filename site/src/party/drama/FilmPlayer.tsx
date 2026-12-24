@@ -5,8 +5,9 @@ import { loadYt, tapFirst, type YtPlayer } from "../dj/tube";
  * 看原片: one clip in its own site's player (never downloaded). A chunk of its own (film.tsx): nobody else needs
  * YouTube's API.
  *
- * YouTube's player does as it's told: paused, louder, over. Bilibili's takes no orders from another page, so pausing
- * one takes it away, and it comes back where it was; how loud it is stays between it and the television.
+ * YouTube's player does as it's told: paused, louder, ten seconds back, over. Bilibili's takes no orders from another
+ * page, so pausing one takes it away, and it comes back where it was (or ten seconds from there: moved on or back, it
+ * starts again at the new place); how loud it is stays between it and the television.
  */
 export type FilmSay = "on" | "tap" | "over" | "bad";
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   paused?: boolean;
   /** of 100 */
   vol?: number;
+  /** moved on or back so many times: at each, it goes to `at` */
+  hops?: number;
   /** on the big screen: no buttons on it, the phones have them */
   bare?: boolean;
   /** 不 NG 挑战: the scene ends here, seconds (none: with the clip) */
@@ -45,11 +48,13 @@ export default function FilmPlayer(p: Props) {
   return isBili(p.id) ? <Bili key={p.id} {...p} /> : <Tube key={p.id} {...p} />;
 }
 
-function Tube({ id, at, paused = false, vol = 100, bare = false, to = null, clock, onAt, say }: Props) {
+function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = null, clock, onAt, say }: Props) {
   const slot = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const live = useRef({ say, paused, vol, at, to, onAt });
   live.current = { say, paused, vol, at, to, onAt };
+  // (when it last said where it is, or was sent somewhere: it needs a moment to get there)
+  const told = useRef(0);
   useEffect(() => {
     const el = document.createElement("div");
     slot.current?.append(el);
@@ -88,14 +93,13 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, to = null, cloc
       }
     };
     if (clock) clock.current = secs;
-    let told = 0;
     const watch = window.setInterval(() => {
       const x = live.current;
       if (gone || !seen || x.paused) return;
       const now = secs();
       if (x.to && now >= x.to) return tell("over");
-      if (x.onAt && now > 0 && Math.abs(now - x.at()) > ADRIFT && performance.now() - told > ADRIFT_MS) {
-        told = performance.now();
+      if (x.onAt && now > 0 && Math.abs(now - x.at()) > ADRIFT && performance.now() - told.current > ADRIFT_MS) {
+        told.current = performance.now();
         x.onAt(now);
       }
     }, 250);
@@ -166,6 +170,17 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, to = null, cloc
       /* not up yet */
     }
   }, [paused]);
+  const been = useRef(hops);
+  useEffect(() => {
+    if (been.current === hops) return;
+    been.current = hops;
+    told.current = performance.now();
+    try {
+      player.current?.seekTo?.(live.current.at(), true);
+    } catch {
+      /* not up yet: it starts from there */
+    }
+  }, [hops]);
   useEffect(() => {
     try {
       player.current?.setVolume?.(vol);
@@ -176,15 +191,15 @@ function Tube({ id, at, paused = false, vol = 100, bare = false, to = null, cloc
   return <div className="dm-film-slot" ref={slot} />;
 }
 
-function Bili({ id, secs, at, paused = false, to = null, clock, say }: Props) {
+function Bili({ id, secs, at, paused = false, hops = 0, to = null, clock, say }: Props) {
   const live = useRef(say);
   live.current = say;
   const from = Math.max(0, Math.floor(at()));
   // (where it comes back to is fixed as it comes back: a new address would start it again)
   const start = useRef(from);
-  const was = useRef(paused);
-  if (was.current !== paused) {
-    was.current = paused;
+  const was = useRef({ paused, hops });
+  if (was.current.paused !== paused || was.current.hops !== hops) {
+    was.current = { paused, hops };
     start.current = from;
   }
   // (it never says how far in it is: since it came up, less the second or two it takes to begin)
@@ -201,7 +216,7 @@ function Bili({ id, secs, at, paused = false, to = null, clock, say }: Props) {
       window.clearTimeout(over);
       if (clock) clock.current = null;
     };
-  }, [paused, secs, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paused, hops, secs, to]); // eslint-disable-line react-hooks/exhaustive-deps
   if (paused) return <div className="dm-film-slot" />;
   return (
     <div className="dm-film-slot">
