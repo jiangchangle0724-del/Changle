@@ -2003,10 +2003,21 @@ def t_postit_phone(browser):
     ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
     pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
     card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+
+    def taller():
+        """By how much the page is taller than the glass, in the windows iPhones have with Safari's bars there: a few points, and it wobbles under a thumb."""
+        most = 0
+        for w, h in ((375, 553), (390, 664), (402, 700)):
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.wait_for_timeout(400)
+            most = max(most, pg.evaluate("() => document.scrollingElement.scrollHeight - innerHeight"))
+        return most
+
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(taller() == 0, "the shelf stands still under a thumb: it is no taller than the glass")
     ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
     # a long way along the shelf, and turned before it gets there
     middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
@@ -2024,6 +2035,8 @@ def t_postit_phone(browser):
     pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
     pg.get_by_role("button", name="开始", exact=True).click()
     pg.wait_for_selector(".pass-curtain")
+    pg.wait_for_timeout(600)
+    ok(taller() == 0, "and so does whose turn it is")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".heads-start", timeout=8000)
     pg.set_viewport_size({"width": 750, "height": 340})
