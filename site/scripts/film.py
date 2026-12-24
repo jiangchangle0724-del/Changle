@@ -73,7 +73,7 @@ HAND = """(() => {
     const d = document.createElement("div");
     d.className = "film-say";
     d.innerHTML = html;
-    d.style.cssText = "position:fixed;z-index:9000;left:14px;right:14px;top:16px;text-align:center;color:#fff;font:900 31px/1.28 var(--font-text);text-shadow:0 2px 14px rgba(8,6,28,.9),0 0 3px rgba(8,6,28,.8);pointer-events:none;" + (style ?? "");
+    d.style.cssText = "position:fixed;z-index:9000;left:14px;right:14px;top:16px;text-align:center;color:#fff;font:900 31px/1.28 var(--font-text);text-wrap:balance;text-shadow:0 2px 14px rgba(8,6,28,.9),0 0 3px rgba(8,6,28,.8);pointer-events:none;" + (style ?? "");
     document.body.append(d);
     d.animate([{ opacity: 0, transform: "translateY(10px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,1.2,.4,1)", fill: "both" });
   };
