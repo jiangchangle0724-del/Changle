@@ -27,6 +27,18 @@ xcrun simctl boot "$ID"
 (cd "$SITE" && npx esbuild scripts/ios_dj/tv.mjs --bundle --platform=node --alias:cloudflare:workers=./tests/support/cloudflare-workers.mjs --outfile="$WORK/tv.cjs" --log-level=warning) || exit 1
 node "$WORK/tv.cjs" 8787 "$WORK/code" > "$OUT/tv.log" 2>&1 &
 node "$HERE/serve.mjs" 4173 "$SITE/dist" "$OUT/said.log" "$OUT/pictures" "$ID" > "$OUT/site.log" 2>&1 &
+# WALK=film: only her films on the big screen (film.tsx), which need no finger
+if [ "${WALK:-}" = film ]; then
+  mkdir -p "$SITE/dist/film-check"
+  (cd "$SITE" && npx esbuild scripts/ios_dj/film.tsx --bundle --minify --jsx=automatic --define:import.meta.env.DEV=true --define:process.env.NODE_ENV='"production"' --outfile=dist/film-check/film.js --log-level=warning) || exit 1
+  echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>film</title><head></head><body></body><script src="/film-check/film.js"></script>' > "$SITE/dist/film-check/index.html"
+  xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"
+  for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
+  xcrun simctl openurl "$ID" "http://127.0.0.1:4173/film-check/"
+  for i in $(seq 1 240); do grep -qE '"through"|her film:' "$OUT/said.log" 2>/dev/null && break; sleep 1; done; stamp "the films are through"
+  { echo "**Her films in Safari, on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo; grep -E '"step":"film"|"error"' "$OUT/said.log" | sed 's/^/    /'; } | tee -a "$SUMMARY"
+  ls -la "$OUT" "$OUT/pictures"; grep -q '"through"' "$OUT/said.log"; exit
+fi
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"

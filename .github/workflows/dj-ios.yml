@@ -79,10 +79,11 @@ jobs:
         with:
           name: dj-ios-dist-${{ github.run_id }}
           path: site/dist/
-      # (a line "ios-walk: sheets" in the pull request's text: only the sheets and 禁词接歌, each looked at three times)
+      # (a line "ios-walk: sheets" in the pull request's text: only the sheets and 禁词接歌, each looked at three times;
+      # "ios-walk: film": only the big screen's dancer, her films in Safari)
       - run: bash scripts/ios_dj/run.sh dj-ios
         env:
-          WALK: "${{ contains(github.event.pull_request.body, 'ios-walk: sheets') && 'sheets' || '' }}"
+          WALK: "${{ contains(github.event.pull_request.body, 'ios-walk: sheets') && 'sheets' || contains(github.event.pull_request.body, 'ios-walk: film') && 'film' || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

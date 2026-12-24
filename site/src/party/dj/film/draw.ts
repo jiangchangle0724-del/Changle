@@ -26,6 +26,8 @@ vec4 her( sampler2D t, vec2 p ) {
   vec2 h = .75 / tex; vec2 q = clamp( p, h, 1. - h ); vec3 c = texture( t, vec2( q.x, min( q.y * cut.x, cut.x - h.y ) ) ).rgb;
   vec2 half_ = vec2( clamp( q.x * .5, h.x, .5 - h.x ), clamp( cut.x + q.y * cut.y, cut.x + h.y, cut.x + cut.y - h.y ) );
   vec3 r = texture( t, half_ ).rgb; float w = texture( t, half_ + vec2( .5, 0. ) ).g;
+  // (a picture this small has a little dust in its blacks: swept off, or it shows as squares round her)
+  const float dust = 3. / 255.; c = max( c - dust, 0. ) / ( 1. - dust ); r = max( r - dust, 0. ) / ( 1. - dust ); w = clamp( ( w - 2. * dust ) / ( 1. - 3. * dust ), 0., 1. );
   vec3 l = r * mix( left, right, smoothstep( .36, .64, p.x ) ) * ( 1. + .35 * lift ); return vec4( 1. - ( 1. - c ) * ( 1. - min( l, .98 ) ), w );
 }
 // how far what's at p goes till the next frame (in frames' widths and heights)
