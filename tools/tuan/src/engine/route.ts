@@ -164,3 +164,56 @@ export function routeOf<T extends ToGo>(stops: readonly T[], from: Place | null)
   }
   return { stops: route, lost };
 }
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+/** A sketch's dots stand at least this far apart. */
+const APART = 25;
+/**
+ * About where the doors are, to draw: each place's spot in a picture `wide` by `high`, `edge` from its sides, stretched a
+ * little where they lie in a line; those in one neighbourhood side by side. Where the round starts from pulls the picture
+ * only so far: from further off, it's at the picture's edge.
+ */
+export function sketchOf(places: readonly Place[], from: Place | null, wide: number, high: number, edge: number): { spots: Spot[]; from: Spot | null } {
+  if (!places.length) return { spots: [], from: null };
+  const [xs, ys] = [places.map((one) => one.lng * 72.6), places.map((one) => -one.lat * 111.2)];
+  /** from the least to the most of them, in kilometres, and a little towards the start */
+  const reach = (all: readonly number[], start: number | null): [number, number] => {
+    const [least, most] = [Math.min(...all), Math.max(...all)];
+    const more = Math.max(most - least, 3) * 0.4;
+    return start === null ? [least, most] : [Math.min(least, Math.max(start, least - more)), Math.max(most, Math.min(start, most + more))];
+  };
+  const [west, east] = reach(xs, from && from.lng * 72.6);
+  const [north, south] = reach(ys, from && -from.lat * 111.2);
+  const most = [(wide - 2 * edge) / Math.max(east - west, 0.5), (high - 2 * edge) / Math.max(south - north, 0.5)];
+  const [kx, ky] = [Math.min(most[0], most[1] * 1.7), Math.min(most[1], most[0] * 1.7)];
+  const inside = ({ x, y }: Spot): Spot => ({ x: Math.min(wide - edge, Math.max(edge, x)), y: Math.min(high - edge, Math.max(edge, y)) });
+  const at = (x: number, y: number): Spot => inside({ x: wide / 2 + (x - (west + east) / 2) * kx, y: high / 2 + (y - (north + south) / 2) * ky });
+  const spots = places.map((_, n) => at(xs[n], ys[n]));
+  // (pushed apart a little at a time, and back in where that took them out)
+  for (let turn = 0; turn < 80; turn++) {
+    let still = true;
+    for (let a = 0; a < spots.length; a++)
+      for (let b = a + 1; b < spots.length; b++) {
+        const [dx, dy] = [spots[b].x - spots[a].x, spots[b].y - spots[a].y];
+        const far = Math.hypot(dx, dy);
+        if (far >= APART) continue;
+        still = false;
+        // (one on the other: each pair its own way)
+        const [ux, uy] = far > 0.01 ? [dx / far, dy / far] : [Math.cos(b * 2.4), Math.sin(b * 2.4)];
+        const push = (APART - far) / 2 + 0.2;
+        spots[a] = inside({ x: spots[a].x - ux * push, y: spots[a].y - uy * push });
+        spots[b] = inside({ x: spots[b].x + ux * push, y: spots[b].y + uy * push });
+      }
+    if (still) break;
+  }
+  if (!from) return { spots, from: null };
+  let start = at(from.lng * 72.6, -from.lat * 111.2);
+  for (const spot of spots) {
+    const far = Math.hypot(start.x - spot.x, start.y - spot.y);
+    if (far < APART) start = inside({ x: spot.x + (far > 0.01 ? (start.x - spot.x) / far : 0) * APART, y: spot.y + (far > 0.01 ? (start.y - spot.y) / far : 1) * APART });
+  }
+  return { spots, from: start };
+}

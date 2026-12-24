@@ -20,6 +20,7 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { MAKE_STRINGS } from "./i18n-make";
+import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
 import type { TABLE_STRINGS } from "./i18n-table";
 import type { HALL_STRINGS } from "./i18n-hall";
@@ -760,6 +761,13 @@ const STRINGS = {
   stageArrivedPickup: { zh: "可以取货了", en: "Ready for pickup" },
   stageArrivedDelivery: { zh: "到货了，按约好的时间送", en: "In: coming as arranged" },
   stageArrivedPost: { zh: "到货了，就要寄出", en: "In: about to be posted" },
+  // 送货路线 (T115): it's on its way, and how many doors before theirs
+  stageOut: { zh: "正在给你送来", en: "On its way" },
+  stageNext: { zh: "下一家就是你", en: "You're next" },
+  stageNextLine: { zh: "准备收货吧。", en: "Get ready for your delivery." },
+  wayAhead: { zh: "前面还有 {n} 家", en: "{n} stop(s) before you" },
+  cardOut: { zh: "正在送 · 前面 {n} 家", en: "On its way · {n} before you" },
+  liveOut: { zh: "出发送货了", en: "Out for delivery" },
   stagePicked: { zh: "已交付", en: "Picked up" },
   stageDelivered: { zh: "送到了", en: "Delivered" },
   stageSent: { zh: "已寄出", en: "Sent" },
@@ -951,10 +959,10 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
 /** Whether a page's words have come (a merchant's are a script of their own). */
 export const knows = (key: Key): boolean => key in lines;
 export function addStrings(more: Record<string, Line>): void {

@@ -3,6 +3,8 @@
 // (src/server/runs.ts), on the driver's phone (src/client/ui/Run.tsx: it goes on where there's no signal) and at an example
 // shop, where it's only played.
 
+import type { RunOrder } from "../api";
+
 /** Stops in one round, at the most: a car's afternoon, and what one request can tell of. */
 export const RUN_MAX = 25;
 /** A round nobody ended is over so long after it began. */
@@ -89,4 +91,29 @@ export function readRunMove(input: unknown): RunMove | null {
   if (typeof code !== "string") return null;
   if (what === "done") return paid === undefined ? { do: "done", code } : typeof paid === "number" && Number.isSafeInteger(paid) && paid >= 0 ? { do: "done", code, paid } : null;
   return what === "undo" || what === "later" || what === "missed" ? { do: what, code } : null;
+}
+
+/**
+ * 示例店: deliveries to try a round with, made up by the page that plays it (src/client/ui/Run.tsx); nothing of them is kept and
+ * nobody's told. Their doors are public places in Burnaby, libraries and the city hall, so the map has something true to show.
+ */
+const SAMPLE_DOORS = [
+  "6100 Willingdon Ave, Burnaby, BC V5H 4N5",
+  "4595 Albert St, Burnaby, BC V5C 2G6",
+  "7311 Kingsway, Burnaby, BC V5E 1G8",
+  "8888 University Dr, Burnaby, BC V5A 1S6",
+  "4949 Canada Way, Burnaby, BC V5G 1M2",
+  "6501 Deer Lake Ave, Burnaby, BC V5G 3T6",
+];
+export const SAMPLE_STOPS = SAMPLE_DOORS.length;
+export interface SampleWho {
+  name: string;
+  note?: string;
+}
+export function sampleDrops(goods: readonly string[], who: readonly SampleWho[], now: number): RunOrder[] {
+  return SAMPLE_DOORS.map((address, n) => ({
+    code: `S-${n + 1}`, offerId: "", seq: n + 1, rev: 0, name: who[n]?.name ?? "", phone: `60455501${41 + n}`, address, note: who[n]?.note ?? "", area: "", slotAt: null, slotEnd: null,
+    due: 2_400 + n * 750, weigh: false, paidAt: n % 3 === 1 ? null : now, pickedAt: null, gone: false, here: true,
+    lines: goods.length ? Array.from({ length: Math.min(goods.length, 1 + (n % 2)) }, (_, i) => ({ name: goods[(n + i) % goods.length], unit: "each", qty: 1000 * (1 + ((n + i) % 2)) })) : [],
+  }));
 }

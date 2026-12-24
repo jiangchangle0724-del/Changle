@@ -847,14 +847,16 @@ export interface RunPage {
   orders: RunOrder[];
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
-  /** about where the shop is, for a round to start from: its own pickup point's */
-  from: (Place & { name: string }) | null;
+  /** about where a round may start from: where the shop has things picked up, its own goods' first; none it can place: none */
+  from: (Place & { name: string })[];
   /** the round this account drives, on now or just over */
   run: Run | null;
   /** the shop's others that are on now */
   others: { who: string; gone: number; of: number; codes: string[] }[];
   /** deliveries nobody has confirmed yet: not among them */
   fresh: number;
+  /** 示例店: what its made-up deliveries have in them (src/engine/run.ts sampleDrops) */
+  goods?: string[];
   rights: readonly Right[];
   now: number;
 }

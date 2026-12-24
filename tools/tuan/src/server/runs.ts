@@ -16,6 +16,12 @@ export interface KeptRun extends Run {
 const COLS = "id, account, who, stops, rev, started_at, ended_at";
 const runIn = (row: Row): KeptRun => ({ id: text(row.id), account: text(row.account), who: text(row.who), stops: JSON.parse(text(row.stops)) as Stop[], rev: num(row.rev), startedAt: num(row.started_at), endedAt: typeof row.ended_at === "number" ? row.ended_at : null });
 
+/** 示例店: a few of its goods, for the deliveries made up there to have in them. */
+export async function someGoods(db: D1Database, shopId: string): Promise<string[]> {
+  const { results } = await db.prepare("SELECT DISTINCT i.name FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.kind = 'store' AND i.unit IN ('each', 'box', 'bag', 'pack', 'portion') ORDER BY i.pos LIMIT 5").bind(shopId).all<Row>();
+  return results.map((row) => text(row.name));
+}
+
 /** The rounds a shop has on now, the first to set off first; and `also`, whatever became of it, for the page that has it open. */
 export async function runsOn(db: D1Database, shopId: string, now: number, also = ""): Promise<KeptRun[]> {
   const { results } = await db

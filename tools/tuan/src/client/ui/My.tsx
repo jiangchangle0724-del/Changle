@@ -4,10 +4,11 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { MyOffer } from "../../api";
 import { BASE } from "../../base";
+import { weighed, type Unit } from "../../engine/types";
 import { ApiFail, session } from "../api";
-import { t, whenText, type Key } from "../i18n";
+import { said, t, whenText, type Key } from "../i18n";
 import { ApplyAsk } from "./Apply";
-import { IconBack, useKept, useLang } from "./common";
+import { IconBack, qtyText, useKept, useLang } from "./common";
 import { SignInForm } from "./SignIn";
 
 /** Why a merchant's page can't show what it's for. `signin`: nobody is signed in on this phone; `stale`: the sign-in it has is no longer good. */
@@ -107,6 +108,9 @@ export function BackLink({ or, word }: { or: string; word?: Key }) {
     </a>
   );
 }
+
+/** What's in an order, in a line: 土鸡蛋 ×2、豆浆 */
+export const goodsSaid = (lines: readonly { name: string; unit: Unit; qty: number }[]): string => lines.map(({ name, unit, qty }) => (!weighed(unit) && qty === 1000 ? said(name) : `${said(name)} ×${qtyText(unit, qty)}`)).join(t("homeAnd"));
 
 /** Draft, taking orders, or closed (by the merchant or by the clock); soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const offerState = (offer: Pick<MyOffer, "status" | "closesAt"> & { opensAt?: number | null }, now: number): "draft" | "soon" | "open" | "closed" =>

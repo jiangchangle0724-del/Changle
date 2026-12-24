@@ -311,7 +311,7 @@ import {
   shopDoorOf,
   shopFactsOf,
 } from "./store";
-import { beginRun, expireRuns, mayBeOut, runsOn, runsWith, saveRun } from "./runs";
+import { beginRun, expireRuns, mayBeOut, runsOn, runsWith, saveRun, someGoods } from "./runs";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 
@@ -927,7 +927,12 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
   // (what was handed over or called off elsewhere meanwhile isn't gone to)
   const settled = mine && settledRun(mine, new Map(orders.map((order) => [order.code, { pickedAt: order.pickedAt, gone: order.status === "cancelled" }])), now);
   if (mine && settled !== mine) await saveRun(db, settled!, mine.rev);
-  const start = from.map(({ name, address }) => ({ name, place: placeOf(address) })).find(({ place }) => place !== null);
+  // (each by the first of what's said of it that says where: its door, its address, its name)
+  const starts = new Map<string, RunPage["from"][number]>();
+  for (const { name, address } of from) {
+    const place = starts.has(name) ? null : placeOf(address);
+    if (place) starts.set(name, { name, ...place });
+  }
   return json({
     name: shop.name,
     orders: orders.map((order: BookedOrder): RunOrder => {
@@ -940,9 +945,10 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
       };
     }),
     offers: Object.fromEntries([...offers].map(([offerId, { title }]) => [offerId, title])),
-    from: start ? { name: start.name, ...start.place! } : null,
+    from: [...starts.values()],
     run: settled ? { id: settled.id, who: settled.who, startedAt: settled.startedAt, endedAt: settled.endedAt, stops: settled.stops } : null,
     others: on.filter((run) => run !== mine && !runOver(run, now)).map((run) => ({ ...howFar(run), codes: toGo(run).map((stop) => stop.code) })),
+    ...(who.look ? { goods: await someGoods(db, shop.id) } : {}),
     fresh, rights, now,
   } satisfies RunPage);
 }

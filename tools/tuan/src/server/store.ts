@@ -657,7 +657,7 @@ export async function toBring(db: D1Database, shopId: string, also: readonly str
   return {
     orders: withLines(orders.results, orders.results.length ? await linesOf(db, orders.results.map((row) => text(row.code))) : []),
     offers: new Map(offers.results.map((row) => [text(row.id), { title: row.kind === "store" ? "" : text(row.title), here: row.kind === "store" || typeof row.arrived_at === "number" }])),
-    from: points.results.flatMap((row) => [text(row.door), text(row.address)].filter(Boolean).map((address) => ({ name: text(row.name), address }))),
+    from: points.results.flatMap((row) => [text(row.door), text(row.address), text(row.name)].filter(Boolean).map((address) => ({ name: text(row.name), address }))),
     fresh: num(fresh.results[0]?.n),
   };
 }

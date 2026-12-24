@@ -27,7 +27,7 @@ import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { Ticket, ThereAndThen } from "./Ticket";
+import { Road, Ticket, ThereAndThen } from "./Ticket";
 import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
@@ -435,7 +435,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
         </div>
-        {!gone && !received && (
+        {page.run && !order.picked && <Road {...page.run} />}
+        {!gone && !received && !page.run && (
           <ol class="track" aria-hidden="true">
             {steps.map(([word, done], at, all) => (
               <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"} data-new={done && filled.current[at] === false ? "" : undefined}>
@@ -655,12 +656,14 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 const LIVE_MS = 20_000;
 
 /** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
-function stageOf({ order, offer, rule, amountChanged }: OrderPage): { title: Key; line: string } {
+function stageOf({ order, offer, rule, amountChanged, run }: OrderPage): { title: Key; line: string } {
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
   if (order.how === "pickup") return { title: pickupStage(order.status, !!offer.arrived), line: paymentHint(order, amountChanged) };
+  // (送货路线, T115: the driver is on the way, and how many doors are before this one)
+  if (run) return { title: run.ahead ? "stageOut" : "stageNext", line: [run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine"), paymentHint(order, amountChanged)].filter(Boolean).join(" · ") };
   if (offer.arrived) {
     const said = offer.arrived.note.trim();
     // (预约时间: the time booked, before the merchant's words; it says more than the hours)
@@ -680,6 +683,8 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.order.status === "cancelled" && was.order.status !== "cancelled") return "liveCancelled";
   if (now.order.receivedAt && !was.order.receivedAt) return "parcelDelivered";
   if (now.order.picked && !was.order.picked) return now.rule?.kind === "post" ? "stageSent" : "liveDone";
+  if (now.run && !was.run) return now.run.ahead ? "liveOut" : "stageNext";
+  if (now.run && !now.run.ahead && was.run?.ahead) return "stageNext";
   if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
   if (now.order.paid && !was.order.paid) return "livePaid";
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";

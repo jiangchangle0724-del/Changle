@@ -11,6 +11,7 @@ import { BASE } from "../../base";
 import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, stepOf, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
+import { SAMPLE_STOPS } from "../../engine/run";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
@@ -20,7 +21,8 @@ import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
 import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
-import { TroublePanel, useMerchant } from "./My";
+import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { IconVan } from "./Slip";
 
 export function MyOrders() {
   return (
@@ -290,6 +292,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       </label>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
+      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} page={page} looking={looking} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>
@@ -378,6 +381,26 @@ function headOf(group: DeskGroup, view: DeskView, now: number): string {
   return t(VIEW_WORDS[view]);
 }
 
+/** 送货路线 (T115, Run.tsx): what's to be brought to people's doors, a tap from putting it in order; and once somebody's on the road, how far they are. */
+function ToBring({ slug, page, looking }: { slug: string; page: DeskPage; looking: boolean }) {
+  // (an example shop's are made up by the page that plays them)
+  const n = looking ? SAMPLE_STOPS : page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length;
+  const runs = page.runs ?? [];
+  const mine = runs.find((run) => run.mine);
+  const others = runs.filter((run) => !run.mine);
+  if (!n && !runs.length) return null;
+  return (
+    <a class="wb-owed wb-run" href={`${BASE}/my/s/${slug}/run`}>
+      <IconVan size={26} />
+      <span>
+        <strong>{mine ? t("wbRunMine", { n: mine.gone, of: mine.of }) : n ? t("wbRun", { n }) : t("wbRunOther", { who: others[0].who, n: others[0].gone, of: others[0].of })}</strong>
+        <span class="hint">{mine ? t("wbRunMineLine") : n ? (others.length ? t("wbRunOther", { who: others[0].who, n: others[0].gone, of: others[0].of }) : t("wbRunLine")) : ""}</span>
+      </span>
+      <IconNext />
+    </a>
+  );
+}
+
 /** The views along the top, how many orders each holds; the ink slides to the one shown. */
 function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskView, number>; onPick: (view: DeskView) => void }) {
   const row = useRef<HTMLDivElement>(null);
@@ -404,9 +427,6 @@ function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskVi
   );
 }
 
-/** What's in it, in a line. */
-const goodsOf = (order: DeskOrder): string => order.lines.map((line) => (!weighed(line.unit) && line.qty === 1000 ? said(line.name) : `${said(line.name)} ×${qtyText(line.unit, line.qty)}`)).join(t("homeAnd"));
-
 /** An order in the list: whose it is, what's in it, where and when it goes, what it comes to; and its one button. */
 function Card({ order, list, several, act, view, now, busy, done, fresh, came, onAct, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; onAct: (act: Act) => void; onGone: () => void }) {
   const here = waitingHere(order, now);
@@ -429,7 +449,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, o
                 {money(order.due)}
               </span>
             </span>
-            <span class="wb-order-goods">{goodsOf(order)}</span>
+            <span class="wb-order-goods">{goodsSaid(order.lines)}</span>
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">
