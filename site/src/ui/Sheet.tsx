@@ -160,6 +160,7 @@ export function Sheet(props: SheetProps) {
         {props.children}
       </div>
       {props.footer && <div className="ui-sheet-footer">{props.footer}</div>}
+      <i className="foot-edge" />
     </dialog>,
     document.body,
   );

@@ -80,7 +80,7 @@ export function Dock({ at }: { at: Place }) {
           me?.deletePending ? <span className="badge dock-badge">!</span> : waiting > 0 ? <span className="badge dock-badge tabular">{waiting > 99 ? "99+" : waiting}</span> : null,
         )}
       </nav>
-      <div className="dock-edge" />
+      <i className="foot-edge" />
       {join !== undefined && (
         <Suspense fallback={null}>
           <OnlineSheet
