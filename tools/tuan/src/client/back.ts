@@ -25,6 +25,16 @@ export function onReturn(again: () => void): () => void {
   return () => void looks.delete(again);
 }
 
+/**
+ * How far down it was as it was left. iPhone Safari shows a page it kept at its top first, and puts it where it was a
+ * quarter of a second later, once the turn to it is over (filmed in the simulator, iOS 26.5): the turn's own picture of it
+ * is of the wrong place too. So it stands where it was before anything of it is drawn, and Safari finds it there.
+ */
+let stood = 0;
+const stand = () => {
+  if (Math.abs(scrollY - stood) > 1) scrollTo({ top: stood, behavior: "instant" });
+};
+
 let away = false;
 let whose = "";
 let looked = false;
@@ -32,12 +42,14 @@ addEventListener("pagehide", (event) => {
   looked = false;
   away = event.persisted;
   if (!away) return;
+  stood = scrollY;
   whose = session();
   for (const { last } of all) last?.();
 });
 function back() {
   if (away) {
     away = false;
+    stand();
     for (const { first } of all) first?.();
     // (somebody else's now, or nobody's: it's opened as theirs)
     if (session() !== whose) return location.reload();
@@ -52,7 +64,13 @@ function back() {
 }
 // (one that comes back whole is said twice, that it's seen and that it's shown: whichever comes first)
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && back());
-addEventListener("pageshow", (event) => event.persisted && !looked && back());
+addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  if (!looked) back();
+  // (…and once more just before the first frame, where the browser says when that is: the last chance to be in its place)
+  stand();
+  addEventListener("pagereveal", stand, { once: true });
+});
 
 // (once the page is up: the service worker that answers for it is the one to ask)
 if (document.readyState === "complete") void saysItKeeps();
