@@ -30,7 +30,7 @@ type Tag = { id: string; x: number; y: number; head: number; px: number; back: b
 /** what stands high on a head */
 const TALL = new Set<Prop>(["crown", "hat", "bunny", "star", "santa", "cap"]);
 
-/** How the floor turned out, for the checks (dj_floor3d_check.py). */
+/** How the floor turned out, for the checks. */
 type Is = "trying" | "watching" | "on" | "software" | "none" | "slow" | "failed";
 const tell = (is: Is) => {
   if (import.meta.env.DEV) (window as unknown as { __floor3dIs?: Is }).__floor3dIs = is;
@@ -344,7 +344,7 @@ export function Floor3D({
         const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => lay());
         sized?.observe(el);
 
-        // what the checks read (dj_floor3d_check.py), only when they ask
+        // what the checks read, only when they ask
         if (import.meta.env.DEV)
           (window as unknown as { __floor3d?: () => unknown }).__floor3d = () => ({
             n: bots.size,
