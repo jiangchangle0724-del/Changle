@@ -148,6 +148,25 @@ with sync_playwright() as p:
             shoot(host, "9paused")
             host.locator(".dm-film-play").click()
             ok(until(lambda: told(tv)[-1] == "play", 4000), "and on again")
+        # ten seconds back or on, from any phone
+        where = lambda: tv.evaluate("() => window.__player ? window.__player.getCurrentTime() : Number(new URL(document.querySelector('.tvd-film iframe').src).searchParams.get('t'))")
+        hop = lambda g, k: g.locator(".dm-film-hop").nth(k).click()
+        was = where()
+        hop(host, 1)
+        ok(until(lambda: where() >= was + 8.5, 4000), f"进 10 秒: from {was:.0f} s to {where():.0f} s")
+        host.wait_for_timeout(700)
+        was = where()
+        hop(h, 0)
+        ok(until(lambda: where() <= max(0.5, was - 7), 4000), f"退 10 秒, from somebody else's phone: from {was:.0f} s to {where():.0f} s")
+        tv.wait_for_timeout(4600)
+        at = view(host)["film"]
+        ok(at["hops"] == 2 and tv.locator(".tvd-film .fake-yt, .tvd-film iframe").count() == 1, "and it plays on from there")
+        for w, h_ in [(320, 568), (375, 553), (844, 390), (390, 844)]:
+            h.set_viewport_size({"width": w, "height": h_})
+            h.wait_for_timeout(350)
+            cut_off = h.evaluate("() => [...document.querySelectorAll('.dm-film-remote button, .dm-film-remote p')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth + 0.5 || (e.tagName === 'BUTTON' && (r.height < 44 || r.width < 44))); }).map((e) => (e.textContent || e.ariaLabel).slice(0, 16))")
+            ok(not cut_off and h.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, f"{w}x{h_}: the remote fits {cut_off}")
+            shoot(h, f"8remote-{w}x{h_}")
         # the actors have read their cards: the curtain waits
         for x in actors:
             if x.locator(".dm-card-back").count():

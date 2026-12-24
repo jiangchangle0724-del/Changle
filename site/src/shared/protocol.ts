@@ -1207,7 +1207,7 @@ export type DramaView = {
    * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
    * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
    */
-  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** times it has been moved ten seconds on or back: the player goes to where it is now */ hops?: number; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
   /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
   way?: "stars" | "ng";
   /** 不 NG 挑战, while that's the way 名场面 is played */
