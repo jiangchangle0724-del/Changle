@@ -125,7 +125,7 @@ vi.mock('../ui/pause', () => ({ openPause: (o: NonNullable<typeof harness.pause>
 vi.mock('../emote-picker', () => ({ emotePicker: () => ({ isOpen: false, open() {}, close() {}, toggle() {} }) }));
 vi.mock('../pad/controls', () => ({ bindControls: () => ({ aim: { x: 0, y: 0 }, grab: { l: false, r: false }, takeItem: () => false, takeSummon: () => false, reset() {} }) }));
 vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
-  setLevel() {}, syncPlayers() {}, setPlayerStyle: (i: number, st: { look: { hat: string } }) => void (harness.hats[i] = st.look.hat), reset() {}, intro() {}, handleEvents() {}, updateCamera() {}, draw() {}, timeScale: 1, reduced: true,
+  setLevel() {}, syncPlayers() {}, dropPlayer() {}, setPlayerStyle: (i: number, st: { look: { hat: string } }) => void (harness.hats[i] = st.look.hat), reset() {}, intro() {}, handleEvents() {}, updateCamera() {}, draw() {}, timeScale: 1, reduced: true,
 }) } }));
 
 type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; openMenu(): void; setKeyboard(): void; home(): HomeModel | null; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
@@ -571,4 +571,137 @@ it('派对夜记分板刚出来就按「下一局」不算；半路来的人从�
   expect(result().party!.rows.find((r) => r.key === 'pad-00000001')).toMatchObject({ off: true, got: [1] });
   cmd({ do: 'next' });
   expect(host.phase).toBe('countdown');
+});
+
+// ---------------------------------------------------------------- 玩到一半有人来、有人走（12-24）
+
+type Body = { body: { x: number }; dead: boolean; out: boolean; deaths: number };
+const bodies = (): Body[] => (host.sim as unknown as { players: Body[] }).players;
+const tp = (i: number, x: number, y: number): void => (host.sim as unknown as { teleport(i: number, x: number, y: number): void }).teleport(i, x, y);
+const order = (): string[] => (host as unknown as { seatOrder: string[] }).seatOrder;
+/** 名单上这个人现在站在哪儿（取整，刚放下的时候会挪一两像素）。 */
+const xOf = (key: string): number => Math.round(bodies()[order().indexOf(key)]!.body.x / 10) * 10;
+
+it('玩到一半有人进来：谁都还是自己那个身体，新来的从起点开始；有人走了也一样', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none&level=table-01');
+  harness.addPad('pad-00000002');
+  host.setKeyboard();
+  await settle();
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(2);
+  expect(order()).toEqual(['pad-00000001', 'pad-00000002', 'local']);
+  tp(0, 500, 500);
+  tp(1, 700, 500);
+  tp(2, 900, 500);
+  bodies().forEach((p, i) => (p.deaths = i + 1));
+  await frames(1);
+  // 手机局里房主排在最后：以前新来的一个人就把他挤到新身体里，一下子回到起点
+  harness.addPad('pad-00000003');
+  await frames(1);
+  expect(host.localIndex).toBe(2);
+  expect([xOf('pad-00000001'), xOf('pad-00000002'), xOf('local')]).toEqual([500, 700, 900]);
+  expect(xOf('pad-00000003')).toBeLessThan(300);
+  // 头一个走了：后面的人不换身体，摔了几次也还是自己的
+  harness.send({ type: 'KICK', seat: 'pad-00000001' });
+  await frames(1);
+  expect(order()).toEqual(['pad-00000002', 'local', 'pad-00000003']);
+  expect(host.localIndex).toBe(1);
+  expect([xOf('pad-00000002'), xOf('local')]).toEqual([700, 900]);
+  expect(bodies().map((p) => p.deaths)).toEqual([2, 3, 0]);
+  // 下一局照座位重新排
+  harness.send({ type: 'FINISH' });
+  keys().again();
+  await settle();
+  expect(order()).toEqual(['pad-00000002', 'pad-00000003', 'local']);
+});
+
+it('抢元宝打到一半有人来、有人走：赢了几局还是自己的', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none&side=multi&mode=gold');
+  harness.addPad('pad-00000002');
+  host.setKeyboard();
+  await settle();
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(2);
+  const gold = (): { holdT: number[]; holder: number } => (host.sim as unknown as { gold: { holdT: number[]; holder: number } }).gold;
+  const win = async (key: string): Promise<void> => {
+    // 这一步走完他正好抱满
+    const s = host.sim as unknown as { step(dt: number): void; end(who: number[]): void };
+    const step = s.step.bind(s);
+    s.step = (dt) => {
+      s.step = step;
+      step(dt);
+      s.end([order().indexOf(key)]);
+    };
+    // 过两秒换一张场地，接着下一局
+    await frames(2);
+    await vi.advanceTimersByTimeAsync(2500);
+    await settle();
+    await frames(2);
+  };
+  const wins = (): Record<string, number> => {
+    const g = (host as unknown as { goldWins: number[] }).goldWins;
+    return Object.fromEntries(order().map((k, i) => [k, g[i] ?? 0]));
+  };
+  await win('local');
+  await win('local');
+  await win('pad-00000002');
+  expect(gold().holdT).toHaveLength(3);
+  expect(wins()).toEqual({ 'pad-00000001': 0, 'pad-00000002': 1, local: 2 });
+  harness.addPad('pad-00000003');
+  await win('local');
+  expect(wins()).toEqual({ 'pad-00000001': 0, 'pad-00000002': 1, local: 3, 'pad-00000003': 0 });
+  harness.send({ type: 'KICK', seat: 'pad-00000001' });
+  await frames(1);
+  expect(wins()).toEqual({ 'pad-00000002': 1, local: 3, 'pad-00000003': 0 });
+});
+
+it('派对夜接红包接到一半有人来、有人走：接到几个还是自己的，分也对得上人', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none');
+  harness.addPad('pad-00000002');
+  host.setKeyboard();
+  await settle();
+  cmd({ do: 'party', on: true });
+  await settle();
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(3);
+  const rain = (): { caught: number[]; left: number } => (host.sim as unknown as { rain: { caught: number[]; left: number } }).rain;
+  rain().caught = [1, 4, 9];
+  harness.addPad('pad-00000003');
+  await frames(2);
+  harness.send({ type: 'KICK', seat: 'pad-00000001' });
+  await frames(2);
+  expect(order()).toEqual(['pad-00000002', 'local', 'pad-00000003']);
+  rain().left = 0.01;
+  for (let i = 0; i < 80 && host.phase !== 'results'; i++) await frames(1);
+  const got = Object.fromEntries(result().party!.rows.map((r) => [r.key, r.got[0]]));
+  expect(got).toMatchObject({ local: 3, 'pad-00000002': 2, 'pad-00000003': 1 });
+});
+
+it('坐不住打到一半才来的人：这一局先看着，没有白捡一个「撑到最后」', async () => {
+  host.sim.destroy();
+  await boot('?render=0&fest=none&side=multi&mode=last');
+  host.setKeyboard();
+  await settle();
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  (host.sim as unknown as { time: number }).time = 5;
+  await frames(2);
+  harness.addPad('pad-00000002');
+  await frames(2);
+  expect(order()).toEqual(['pad-00000001', 'local', 'pad-00000002']);
+  expect(bodies()[2]).toMatchObject({ dead: true, out: true, deaths: 0 });
+  expect((host.sim as unknown as { won: boolean }).won).toBe(false);
+  tp(0, 640, 1300);
+  await frames(6);
+  expect(host.sim).toMatchObject({ won: true, winners: [1] });
 });

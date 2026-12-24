@@ -341,7 +341,8 @@ export interface MenuPerson {
 export interface Cast {
   /** 收的这部手机是第几个人。 */
   me: number;
-  players: { name: string; color: string; look: Look }[];
+  /** off：走开了（手机断了、切出去了好几秒），头顶的名字后面写着（12-24）。 */
+  players: { name: string; color: string; look: Look; off?: true }[];
   /** 到了结算页才有。 */
   results?: Results;
   /** 这一局的玩法（A7）和比谁先的分队，横幅、结算页、画面（坐不住时手抓久了要抖）用。 */

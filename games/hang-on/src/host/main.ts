@@ -65,7 +65,7 @@ import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
 import type { PlayerView } from '../render/view';
-import { resultsOf, resultsTitle } from '../results';
+import { awayTag, awayText, resultsOf, resultsTitle, sitText } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
 import { track, type Where } from '../track';
@@ -219,8 +219,14 @@ syncStageLevel();
 let link: HostLink | null = null;
 let phase: Phase = 'lobby';
 let room: RoomView | null = null;
-/** 座位顺序 → 玩家下标；这台设备上自己玩的那个人（键盘的，或手机局的房主）永远排最后。 */
-let seatOrder: string[] = [];
+/** 这台设备上自己玩的那个人（键盘的，或手机局的房主）在名单里的 key；别的人是座位 id。 */
+const LOCAL = 'local';
+/**
+ * 第几个身体是谁的。大厅里、每一局开头照座位排，这台设备上玩的人在最后；玩到一半有人进来，新来的排到最后，
+ * 有人走了就收掉他的身体，别的人还是自己那个身体。（12-24 以前一直照座位重排：手机局半路进来一个人，
+ * 房主就和他换了身体，一下子回到检查点；有人走了，后面的人都换到前一个人的身体里。）
+ */
+let order: string[] = phoneMode ? [LOCAL] : [];
 let keyboard = false;
 let forceRelay = params.get('relay') === '1';
 /** `?render=0`：不画画面只跑物理（联机检查用，CI 的机器没有显卡，画画面会把主机页拖慢）。 */
@@ -283,7 +289,9 @@ function setLocalItem(id: ItemId): void {
   renderLobby();
 }
 /** 自己那个人是第几个（没有是 -1）。 */
-const localIndex = (): number => (localOn() ? seatOrder.length : -1);
+const localIndex = (): number => (localOn() ? order.indexOf(LOCAL) : -1);
+/** 第 i 个人的座位；这台设备上玩的人没有座位。 */
+const seatAt = (i: number): string | undefined => (order[i] === LOCAL ? undefined : order[i]);
 const localAssist = (): boolean => (phoneMode ? hostAssist : kbAssist);
 function setLocalAssist(on: boolean): void {
   if (phoneMode) {
@@ -300,7 +308,7 @@ function setLocalAssist(on: boolean): void {
 /** 第 i 个人开没开长辈小孩模式（11-26）。 */
 function assistOf(i: number): boolean {
   if (i === localIndex()) return localAssist();
-  const id = seatOrder[i];
+  const id = seatAt(i);
   return !!(id && link?.peers.get(id)?.assist);
 }
 
@@ -404,7 +412,8 @@ function tagName(i: number, nm: string): string {
   const t = teamOf(i);
   // 长辈小孩模式（11-26）：名字前面一棵小苗
   const a = assistOf(i) ? '🌱 ' : '';
-  return t === undefined ? `${a}${nm}` : `${a}${nm} · ${t === 0 ? tr('甜', 'Sweet') : tr('咸', 'Savory')}`;
+  const off = sim.players[i]?.away ? awayTag() : '';
+  return t === undefined ? `${a}${nm}${off}` : `${a}${nm} · ${t === 0 ? tr('甜', 'Sweet') : tr('咸', 'Savory')}${off}`;
 }
 function setMode(m: GameMode): void {
   if (m === mode && !dailyOn) return;
@@ -506,7 +515,7 @@ const audienceNow = (): { id: string; name: string }[] => room?.audience ?? [];
 const watcherName = (id: string): string => watcherNames.get(id) ?? tr('观众', 'A fan');
 /** 第 i 个人押的时候用的 key：座位 id，主机自己（手机局的房主、键盘加入的）是 'local'。 */
 function playerKey(i: number): string {
-  return seatOrder[i] ?? 'local';
+  return order[i] ?? LOCAL;
 }
 function playerKeys(): string[] {
   return Array.from({ length: playerCount() }, (_, i) => playerKey(i));
@@ -1174,11 +1183,11 @@ async function start(): Promise<void> {
         renderLobby();
       },
       onEmote: (peer, e) => {
-        const i = seatOrder.indexOf(peer.seat);
+        const i = order.indexOf(peer.seat);
         if (i >= 0) emoteFrom(i, e);
       },
       onFart: (peer) => {
-        const i = seatOrder.indexOf(peer.seat);
+        const i = order.indexOf(peer.seat);
         if (i >= 0) fartFrom(i);
       },
       onAchvHave: (peer, ids) => {
@@ -1595,16 +1604,14 @@ function syncStageLevel(): void {
 
 // ---------- 玩家 ----------
 function playerCount(): number {
-  return seatOrder.length + (localOn() ? 1 : 0);
+  return order.length;
 }
 function playerNames(): string[] {
-  const names = seatOrder.map((id) => link?.peers.get(id)?.name ?? '');
-  if (localOn()) names.push(localName());
-  return names;
+  return order.map((id) => (id === LOCAL ? localName() : (link?.peers.get(id)?.name ?? '')));
 }
 function playerLook(i: number): Look {
   if (i === localIndex()) return dress(i, localLook());
-  const id = seatOrder[i];
+  const id = seatAt(i);
   return dress(i, lockLook((id && link?.peers.get(id)?.look) || DEFAULT_LOOK, gachaSet));
 }
 /** 派对夜：皇冠只给领先的人戴，大家都看得见该盯着谁；自己选了皇冠的，没领先（第一局谁都没领先）就先摘下来。 */
@@ -1613,11 +1620,49 @@ function dress(i: number, look: Look): Look {
   if (partyLead.includes(playerKey(i))) return { ...look, hat: 'crown' };
   return look.hat === 'crown' ? { ...look, hat: 'none' } : look;
 }
-/** 大厅里座位变了就重排玩家；玩的时候只跟着座位的来去增减，颜色跟座位走。 */
+/** 照座位排：座位在前，这台设备上玩的人在最后。 */
+const seated = (): string[] => [...(room?.seats.map((s) => s.id) ?? []), ...(localOn() ? [LOCAL] : [])];
+/** 坐不住开局几秒以后进来的算半路来的。 */
+const LATE_S = 3;
+/** 几秒没消息就不等他了：断一下网、切出去看一眼，很快就回来的不算（手机上这一页开着就一直在说话）。 */
+const AWAY_S = 6;
+/** 每部手机几秒没说话了。照这台设备画过的帧攒：房主自己切出去一会儿再回来，不会把大家都当成走开了。 */
+const quiet = new Map<string, { at: number; s: number }>();
+function quietFor(peer: { seat: string; lastInputAt: number }, dt: number): number {
+  const q = quiet.get(peer.seat);
+  if (q && q.at === peer.lastInputAt) return (q.s += dt);
+  quiet.set(peer.seat, { at: peer.lastInputAt, s: 0 });
+  return 0;
+}
+/** 谁走开了、谁回来了：过关不等他，头顶的名字后面写着；一起闯关的时候出一条横幅。 */
+function noteAway(i: number, away: boolean): void {
+  sim.setAway(i, away);
+  const p = sim.players[i];
+  if (p) stage.setPlayerStyle(i, { name: tagName(i, name(i)), color: p.color, look: playerLook(i) });
+  castDirty = true;
+  if (phase !== 'playing' || sim.won || (sim.rules.mode !== 'climb' && sim.rules.mode !== 'team')) return;
+  showNow({ type: 'away', player: i, on: away });
+  if (away) banner(awayText(name(i) || `P${i + 1}`));
+}
+/** 玩到一半，名单上少了第 i 个人：他的身体、比分收掉，后面的人往前挪一个号。 */
+function dropBody(i: number): void {
+  order.splice(i, 1);
+  sim.dropPlayer(i);
+  stage.dropPlayer(i);
+  roundWins.splice(i, 1);
+  goldPast.deaths.splice(i, 1);
+  // 号变了：这一局的成就账、录下来的精彩回放都是照老的号记的
+  achvRound = null;
+  highlights.reset();
+}
+/** 大厅里座位变了就重排玩家；玩的时候只跟着座位的来去增减（谁都不换身体），颜色跟座位走。 */
 function syncPlayers(): void {
-  const seats = room?.seats.map((s) => s.id) ?? [];
-  const changed = seats.length !== seatOrder.length || seats.some((id, i) => seatOrder[i] !== id);
-  if (changed) seatOrder = seats;
+  const now = seated();
+  if (phase === 'lobby') order = now;
+  else {
+    for (let i = order.length - 1; i >= 0; i--) if (!now.includes(order[i] as string)) dropBody(i);
+    for (const k of now) if (!order.includes(k)) order.push(k);
+  }
   const n = playerCount();
   if (phase === 'lobby' && lobbyPlayers !== n) {
     lobbyPlayers = n;
@@ -1632,9 +1677,18 @@ function syncPlayers(): void {
     void resetSim();
     return;
   }
-  if (sim.players.length !== n) sim.setPlayers(n);
+  const had = sim.players.length;
+  if (had !== n) sim.setPlayers(n);
+  // 坐不住打到一半才进来的：这一局先看着，下一局上（刚开局那几秒还来得及）
+  if (phase === 'playing' && sim.rules.mode === 'last' && sim.time > LATE_S)
+    for (let i = had; i < n; i++) {
+      sim.sitOut(i);
+      showNow({ type: 'sit', player: i });
+      banner(sitText(name(i) || `P${i + 1}`));
+    }
   stage.syncPlayers(sim);
-  seatOrder.forEach((id, i) => {
+  stage.hostAt = localOn() ? localIndex() : null;
+  order.forEach((id, i) => {
     const p = sim.players[i];
     const peer = link?.peers.get(id);
     if (!p || !peer) return;
@@ -1647,7 +1701,7 @@ function syncPlayers(): void {
     sfx.setVoice(i, look.voice);
   });
   if (localOn()) {
-    const i = sim.players.length - 1;
+    const i = localIndex();
     const p = sim.players[i];
     if (p) {
       p.color = PLAYER_COLORS[localColor()] ?? p.color;
@@ -1685,6 +1739,8 @@ async function resetSim(): Promise<void> {
   const old = sim;
   sim = next;
   old.destroy();
+  // 新的一局照座位重新排（抢元宝换场地的时候还在玩，不重排：赢了几局是照这个号记的）
+  if (phase === 'countdown') order = seated();
   syncStageLevel();
   stage.reset();
   syncPlayers();
@@ -1698,7 +1754,7 @@ async function resetSim(): Promise<void> {
 let stood = new Set<string>();
 let spots: { x: number; y: number }[] = [];
 function standUp(): void {
-  const who = sim.players.map((_, i) => seatOrder[i] ?? 'me');
+  const who = sim.players.map((_, i) => playerKey(i));
   spots = standSpots(level, who.length);
   who.forEach((id, i) => {
     const p = spots[i];
@@ -1790,8 +1846,7 @@ function roundEnd(): Parameters<AchvRound['onWin']>[1] {
 
 /** 第 i 个人是谁：手柄的座位，或者这台设备上玩的人（local）。 */
 function achvKey(i: number): string | null {
-  if (i === localIndex()) return 'local';
-  return seatOrder[i] ?? null;
+  return order[i] ?? null;
 }
 
 function haveOf(key: string): Set<AchvId> {
@@ -1996,7 +2051,7 @@ function lobbyStep(dt: number, now: number): void {
   const me = localIndex();
   const t = now / 1000;
   sim.players.forEach((_, i) => {
-    const peer = i === me ? undefined : link?.peers.get(seatOrder[i] ?? '');
+    const peer = i === me ? undefined : link?.peers.get(order[i] ?? '');
     const theirs = peer?.connected && peer.input && Math.hypot(peer.input.ax, peer.input.ay) > 0.1 ? { ax: peer.input.ax, ay: peer.input.ay, gl: false, gr: false } : null;
     sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
   });
@@ -2114,16 +2169,19 @@ let last = performance.now();
 let acc = 0;
 let statusAt = 0;
 
-function feedInputs(): void {
-  seatOrder.forEach((id, i) => {
+function feedInputs(dt: number): void {
+  order.forEach((id, i) => {
     const peer = link?.peers.get(id);
-    const input = peer?.input;
-    if (!peer || !input) return;
+    if (!peer) return;
+    const away = quietFor(peer, dt) > AWAY_S;
+    if (sim.players[i] && sim.players[i]?.away !== away) noteAway(i, away);
+    const input = peer.input;
+    if (!input) return;
     // 手柄掉线或半秒没消息：方向归零但手不松，角色原地挂着不死
     const stale = !peer.connected || performance.now() - peer.lastInputAt > 500;
     sim.setInput(i, stale ? { ax: 0, ay: 0, gl: input.gl, gr: input.gr } : input);
   });
-  if (localOn()) sim.setInput(sim.players.length - 1, localInput());
+  if (localOn()) sim.setInput(localIndex(), localInput());
 }
 
 /** 第 i 个人的队友里摔下去还没回来的有几个：闯关、大团队是全队，比谁先分队是自己队，各跑各的和坐不住没有队友可拉。 */
@@ -2186,7 +2244,7 @@ function showHud(): void {
 }
 function sendStatus(): void {
   if (!link) return;
-  seatOrder.forEach((id, i) => {
+  order.forEach((id, i) => {
     const p = sim.players[i];
     const peer = link!.peers.get(id);
     if (!p || !peer || !peer.connected) return;
@@ -2303,8 +2361,8 @@ let castAt = 0;
 function castFor(seat: string): Cast {
   const names = playerNames();
   return {
-    me: seatOrder.indexOf(seat),
-    players: sim.players.map((p, i) => ({ name: names[i] || `P${i + 1}`, color: p.color, look: playerLook(i) })),
+    me: order.indexOf(seat),
+    players: sim.players.map((p, i) => ({ name: names[i] || `P${i + 1}`, color: p.color, look: playerLook(i), ...(p.away ? { off: true as const } : {}) })),
     ...(phase === 'results' ? { results: fullResults() } : {}),
     mode: sim.rules.mode,
     ...(sim.rules.teams ? { teams: sim.rules.teams } : {}),
@@ -2386,7 +2444,7 @@ function menuFor(): Menu {
     canStart: canStart(),
     hasNext: hasNext(),
     ...(phase === 'results'
-      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatOrder[i] ? { seat: seatOrder[i] } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
+      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatAt(i) ? { seat: seatAt(i) } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
       : {}),
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
     ...(!partyOn && (mode === 'climb' || mode === 'team') ? { escort: escortOn } : {}),
@@ -2547,7 +2605,7 @@ function broadcast(now: number): void {
     // 直连每 50 ms 一张；绕路走房间，100 ms 一张
     if (now - (snapAt.get(p.seat) ?? 0) < (p.direct ? SNAP_MS : SNAP_RELAY_MS)) continue;
     snapAt.set(p.seat, now);
-    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev, seatOrder.indexOf(p.seat)));
+    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev, order.indexOf(p.seat)));
     sent = true;
   }
   if (sent) recent.sent();
@@ -2589,7 +2647,7 @@ async function bootDone(): Promise<void> {
 function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  feedInputs();
+  feedInputs(dt);
   if (phase === 'playing' && !paused() && !resetting) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
@@ -2656,7 +2714,7 @@ requestAnimationFrame(frame);
     return phase;
   },
   get seatOrder() {
-    return seatOrder;
+    return order;
   },
   /** 观众（11-26）：账、正在起作用的那一样；马上开一轮投票。 */
   get crowd() {
@@ -2664,6 +2722,10 @@ requestAnimationFrame(frame);
   },
   get crowdFx() {
     return crowdFx;
+  },
+  /** 抢元宝这一场每个人赢了几局，和 sim.players 一个顺序。 */
+  get goldWins() {
+    return goldWins();
   },
   /** 派对夜（12-23）：今晚的账（没在打是 null）。 */
   get party() {

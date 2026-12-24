@@ -85,6 +85,15 @@ export function resultsTitle(r: Results, name: (i: number) => string): string {
   return r.late ? tr('时间到，差一点！', "Time's up, so close!") : tr('到顶了！', 'Made it!');
 }
 
+// ---------------------------------------------------------------- 有人走开、有人半路来（12-24）
+
+/** 走开了的人，头顶的名字后面写的。 */
+export const awayTag = (): string => tr(' · 不在', ' · away');
+/** 一起闯关的时候有人走开了。 */
+export const awayText = (name: string): string => tr(`${name} 走开了，不用等他`, `${name} stepped away. No need to wait`);
+/** 坐不住打到一半来的人。 */
+export const sitText = (name: string): string => tr(`${name} 来了，下一局上`, `${name} is here, and plays next round`);
+
 /**
  * 抢金元宝（A9d）的比分：「第 2 局」，后面每个人一个颜色点、名字、赢了几局。名字长的截短，
  * 超过 4 个人只写颜色点和局数（横着的小手机也放得下）；读屏念完整的一句。没变就不重画。

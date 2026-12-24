@@ -268,8 +268,13 @@ export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: n
     s.left = true;
   }
   if (sim.envelopes?.length) s.env = sim.envelopes.map((e) => e.got);
-  if (mode === 'last') s.alive = sim.players.filter((p) => !p.dead).length;
-  else if (!scored) s.falls = sim.players.reduce((n, p) => n + p.deaths, 0);
+  if (mode === 'last') {
+    s.alive = sim.players.filter((p) => !p.dead).length;
+    // 自己出局了、半路才来的：中间写一句，不然不知道为什么动不了
+    const mine = sim.players[o.me];
+    if (mine?.dead) s.tag = mine.deaths ? { text: tr('你出局了', "You're out"), bad: true } : { text: tr('你下一局上', "You're in next round"), bad: false };
+  }
+  if (!scored && mode !== 'last') s.falls = sim.players.reduce((n, p) => n + p.deaths, 0);
   if (!scored && mode !== 'last' && !sim.level.arena)
     s.trail = {
       knots,

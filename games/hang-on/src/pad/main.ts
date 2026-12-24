@@ -537,7 +537,8 @@ function gotStatus(s: PadStatus): void {
 }
 function tagText(s: PadStatus | null): string {
   if (!s) return '';
-  if (s.out) return tr('出局了', "You're out");
+  // 一次没掉就「出局」的，是坐不住打到一半才来的人
+  if (s.out) return s.deaths ? tr('出局了', "You're out") : tr('下一局上', 'Next round');
   if (s.place) return tr(`第 ${s.place} 个到`, `#${s.place} at the top`);
   if (s.team !== undefined) return s.team === 0 ? tr('甜队', 'Team Sweet') : tr('咸队', 'Team Savory');
   return '';
@@ -618,7 +619,7 @@ function showPlay(): void {
   else {
     // 派对夜：这部手机上看不到电视，中间写着现在是第几局、玩什么
     const text = tagText(s) || (menu?.party?.on ? pickLang(menu.level.title ?? menu.level.name) : '');
-    hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out } } : {}) });
+    hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out && s.deaths > 0 } } : {}) });
   }
   if (!s) return;
   const hand = (k: 0 | 1): { hold: boolean; can: boolean; power?: number } => ({ hold: s.hands[k], can: !!s.can?.[k], ...(s.power && s.power[k] < 0.98 ? { power: s.power[k] } : {}) });

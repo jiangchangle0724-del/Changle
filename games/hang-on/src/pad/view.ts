@@ -18,7 +18,7 @@ import type { Cast, Menu, Phase, RoomView, Snap } from '../net/protocol';
 import { RemoteSim } from '../net/snap';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import { resultsTitle } from '../results';
+import { awayTag, awayText, resultsTitle, sitText } from '../results';
 import { goalText } from '../goal-text';
 import { goalTargets } from '../goals';
 import { h } from '../ui/dom';
@@ -132,7 +132,7 @@ export class PhoneView {
     c.players.forEach((p, i) => {
       const team = c.teams?.[i];
       const name = team === undefined ? p.name : `${p.name} · ${team === 0 ? tr('甜', 'Sweet') : tr('咸', 'Savory')}`;
-      this.stage?.setPlayerStyle(i, { ...p, name });
+      this.stage?.setPlayerStyle(i, { ...p, name: p.off ? name + awayTag() : name });
       sfx.setVoice(i, p.look.voice);
       const q = this.sim.players[i];
       if (q) q.color = p.color;
@@ -317,6 +317,8 @@ export class PhoneView {
       if (ev.type === 'finish') this.banner(tr(`${name(ev.player)} 到了！第 ${ev.place} 个`, `${name(ev.player)} made it! #${ev.place}`));
 
       if (ev.type === 'out') this.banner(tr(`${name(ev.player)} 出局`, `${name(ev.player)} is out`), 'bad');
+      if (ev.type === 'away' && ev.on) this.banner(awayText(name(ev.player)));
+      if (ev.type === 'sit') this.banner(sitText(name(ev.player)));
       if (ev.type === 'betrayal') this.banner(tr(`${name(ev.by)} 松手了`, `${name(ev.by)} let go!`), 'bad');
       if (ev.type === 'summon') {
         const who = ev.who.map(name);

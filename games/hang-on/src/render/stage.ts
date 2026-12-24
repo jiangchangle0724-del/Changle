@@ -440,6 +440,14 @@ export class Stage {
     d.view.visible = this.ghostA.alpha > 0.02;
   }
 
+  /** 玩到一半第 k 个人走了（和 Sim.dropPlayer 一起叫）：收掉他那个，别的人还是自己那个，往前挪一个号。 */
+  dropPlayer(k: number): void {
+    const [d] = this.dumplings.splice(k, 1);
+    d?.view.destroy({ children: true });
+    this.trails.splice(k, 1);
+    this.styles.splice(k, 1);
+  }
+
   setPlayerStyle(i: number, st: PlayerStyle): void {
     this.styles[i] = st;
     const d = this.dumplings[i];
@@ -773,6 +781,9 @@ export class Stage {
 
   // ---------------------------------------------------------------- 镜头
 
+  /** 手机局的房主自己是第几个（主机说）；没说就是最后一个。半路有人进来，新来的排在他后面。 */
+  hostAt: number | null = null;
+
   updateCamera(sim: SimView, dt: number, phonePlayer?: number): void {
     if (this.stale) this.resize();
     const cam = this.cam;
@@ -786,16 +797,18 @@ export class Stage {
       this.podiumCamera(sim, dt, phonePlayer);
       return;
     }
-    // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
+    // 手机房主是第几个听主机的（hostAt）；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
-    const me = phonePlayer ?? (hostPhone ? sim.players.length - 1 : -1);
+    const me = phonePlayer ?? (hostPhone ? (this.hostAt ?? sim.players.length - 1) : -1);
     const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
     const phone = root ? readPhoneLayout(root) : null;
     const local = phone ? sim.players[me] : undefined;
     this.meNow = this.compact ? me : -1;
-    // 镜头跟着还在路上的人（比谁先到了终点的不算）
-    const alive = sim.players.filter((p) => !p.dead && !p.done);
+    // 镜头跟着还在路上的人（比谁先到了终点的、走开了的不算：等着一个没人管的身体，画面越拉越远）
+    const going = sim.players.filter((p) => !p.dead && !p.done);
+    const here = going.filter((p) => !p.away);
+    const alive = here.length ? here : going;
     const ps = local && !local.dead ? [local] : alive.length ? alive : sim.players;
     let tx = level.spawn.x;
     let ty = level.spawn.y - 60;

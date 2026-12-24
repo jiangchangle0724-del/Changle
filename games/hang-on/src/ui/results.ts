@@ -166,7 +166,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
     } else if (r.order) {
       r.order.forEach(([i, t], k) => {
         const team = r.teams?.[i];
-        rows.push(row(i, String(k + 1), t === null ? tr('没到终点', 'did not finish') : mode === 'last' ? tr(`撑了 ${t.toFixed(1)} 秒`, `${t.toFixed(1)} s`) : `${t.toFixed(1)} s`, team === undefined ? '' : teamName(team)));
+        rows.push(row(i, String(k + 1), t === null ? (mode === 'last' ? tr('下一局上', 'plays next round') : tr('没到终点', 'did not finish')) : mode === 'last' ? tr(`撑了 ${t.toFixed(1)} 秒`, `${t.toFixed(1)} s`) : `${t.toFixed(1)} s`, team === undefined ? '' : teamName(team)));
       });
     } else {
       const score = r.rounds ?? r.caught ?? [];
