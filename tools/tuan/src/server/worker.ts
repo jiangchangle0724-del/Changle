@@ -3993,6 +3993,9 @@ function cardWords(req: Request, boot: { data: unknown } | undefined): { lang: "
   return { lang, say: (text) => (lang ? inLang(text, lang, words) : text), other: (text) => words.get(text) };
 }
 
+/** After an example shop's name, in the tab and on the card its link becomes: nobody should take it for a real one there either. */
+const exampleMark = (lang: "zh" | "en" | null): string => (lang === "zh" ? "（示例店）" : lang === "en" ? " (example shop)" : "（示例店 Example shop）");
+
 /**
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
@@ -4214,7 +4217,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const shot = customPhotos(data.plan)[0] ?? data.shop.look.cover ?? data.shop.look.logo;
     const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom");
     const { lang, say } = cardWords(req, boot);
-    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
+    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}${data.shop.demo ? exampleMark(lang) : ""}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
   }
   if (n === 3 && a === "s" && SLUG_RE.test(b) && (parts[2] === "book" || parts[2] === "line")) {
     let data: BookPage | null = null;
@@ -4229,7 +4232,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book");
     const { lang, say } = cardWords(req, boot);
     const does = parts[2] === "line" ? (lang === "en" ? "Take a number" : "取号排队") : lang === "en" ? "Book a time" : "在线预约";
-    return shell(env, url, `${does} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
+    return shell(env, url, `${does} · ${say(data.shop.name)}${data.shop.demo ? exampleMark(lang) : ""}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
   }
   // 桌码 (T91): a table's page, by the code on it, with how it stands in it
   if (n === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(parts[2])) {
@@ -4267,10 +4270,10 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
     const photo = shop.look.cover ?? shop.look.logo;
     // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
-    // its phone and Instagram with it; one that isn't, isn't
+    // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
     let listed = false;
     try {
-      listed = shop.status === "live" && (await shopListed(env.DB, shop.id));
+      listed = shop.status === "live" && !shop.demo && (await shopListed(env.DB, shop.id));
     } catch (e) {
       console.error("tuan page", "/s/:slug", errorKind(e));
     }
@@ -4283,7 +4286,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     // making the link's card for everybody in it doesn't: 云朵烘焙 Cloud Bakery)
     const { lang, say, other } = cardWords(req, boot);
     const also = other(shop.name);
-    const title = lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ");
+    const title = (lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ")) + (shop.demo ? exampleMark(lang) : "");
     const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null, also) } : undefined;
     // (its cover, the first thing its page shows, is asked for as the page arrives: the medium copy its page asks for)
     return shell(env, url, title, 200, listed, { goods: [], photo, line: say(line) }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
@@ -4304,8 +4307,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return data && { path: `/offers/${b}`, data };
     }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
-    const { say } = cardWords(req, boot);
-    return shell(env, url, head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`, 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
+    const { lang, say } = cardWords(req, boot);
+    return shell(env, url, (head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`) + (head.demo ? exampleMark(lang) : ""), 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
   }
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
@@ -4315,7 +4318,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       book = await publicBook(env.DB, b);
       // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
-      if (book?.offer.kind === "store" && book.shop.status === "live") listed = await shopListed(env.DB, book.shop.id);
+      if (book?.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo) listed = await shopListed(env.DB, book.shop.id);
     } catch (e) {
       console.error("tuan page", "/t/:offer/:item", errorKind(e));
       return shell(env, url, null, 200);
@@ -4328,12 +4331,12 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const data = await offerData(env.DB, book.offer.id, now, book);
       return data && { path: `/offers/${book.offer.id}`, data };
     }, "/t/:offer/:item");
-    const { say } = cardWords(req, boot);
+    const { lang, say } = cardWords(req, boot);
     const words = say(item.detail).split("\n").find((one) => one.trim()) ?? "";
     const quote = labelAt(item, now, "en");
     const line = `${dollars(quote.price)}${weighed(item.unit) || item.unit === "box" ? ` / ${quote.per}` : ""}${words ? ` · ${words}` : ""}`;
     const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
-    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ");
+    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ") + (book.shop.demo ? exampleMark(lang) : "");
     // (a good with options is one good: its first option's page is the one address)
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;

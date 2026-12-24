@@ -3550,6 +3550,23 @@ describe("the pages", () => {
     expect(await map()).not.toContain(at.slug);
   });
 
+  it("示例店 aren't for search engines, made up as they are, and a link to one says what it is", async () => {
+    const at = await start({}, true);
+    const { data: kept } = await post<{ id: string }>(`/my/shops/${at.slug}/store`, undefined, { session: SESSION.leader });
+    const saved = await post<MyOfferDoc>(`/my/offers/${kept.id}/doc`, { ...offerDoc(Date.now() + DAY), title: "米铺", open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    const pages = [`/tuan/s/${at.slug}`, `/tuan/t/${kept.id}/${saved.data.items[0].id}`, `/tuan/t/${at.id}`];
+    for (const page of pages) {
+      const { headers, html } = await open(page);
+      expect([page, headers.get("x-robots-tag")]).toEqual([page, "noindex, nofollow"]);
+      expect(html).not.toContain("application/ld+json");
+      expect(titleOf(html)).toContain("（示例店 Example shop） · 温村好物 Van Finds");
+    }
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).not.toContain(at.slug);
+    expect(map).not.toContain(kept.id);
+  });
+
   it("开店: a page search engines may list, with its title, its line and a picture for a link sent on; on their list too", async () => {
     const sell = await open("/tuan/sell");
     expect(sell.status).toBe(200);

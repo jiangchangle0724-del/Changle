@@ -299,12 +299,12 @@ export async function storeWays(db: D1Database, offerId: string): Promise<{ poin
 
 /** A group buy's name and its shop's, for its page's title; null when there's none the public may see. */
 /** A group buy's title and its shop's name, for its page's title: not a draft, and its shop let in. */
-export async function offerHead(db: D1Database, offerId: string): Promise<{ title: string; shop: string; store: boolean; goods: string[]; photo: string | null } | null> {
-  const row = await db.prepare("SELECT f.title, f.kind, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ? AND f.status != 'draft' AND s.status != 'pending'").bind(offerId).first<Row>();
+export async function offerHead(db: D1Database, offerId: string): Promise<{ title: string; shop: string; store: boolean; demo: boolean; goods: string[]; photo: string | null } | null> {
+  const row = await db.prepare("SELECT f.title, f.kind, s.name, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ? AND f.status != 'draft' AND s.status != 'pending'").bind(offerId).first<Row>();
   if (!row) return null;
   // (for the card a shared link becomes: the first few goods, each good once whatever its options, and the first picture)
   const { results } = await db.prepare("SELECT name, photo FROM items WHERE offer_id = ? ORDER BY pos LIMIT 40").bind(offerId).all<Row>();
-  return { title: text(row.title), shop: text(row.name), store: row.kind === "store", goods: [...new Set(results.map((item) => text(item.name)))].slice(0, 7), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
+  return { title: text(row.title), shop: text(row.name), store: row.kind === "store", demo: num(row.demo) === 1, goods: [...new Set(results.map((item) => text(item.name)))].slice(0, 7), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
 }
 
 // ---------- orders ----------
@@ -1518,9 +1518,9 @@ export async function knownPhotos(db: D1Database, ids: string[]): Promise<boolea
   return num(row?.n) === ids.length;
 }
 
-/** The shops shown on the tool's home and taking orders, the newest first: their addresses (slugs, SLUG_RE). */
+/** The shops shown on the tool's home and taking orders, the newest first: their addresses (slugs, SLUG_RE). Not the example shops: a search engine would list them as real ones. */
 export async function listedShops(db: D1Database, limit: number): Promise<string[]> {
-  return (await db.prepare("SELECT slug FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT ?").bind(limit).all<Row>()).results.map((row) => text(row.slug));
+  return (await db.prepare("SELECT slug FROM shops WHERE status = 'live' AND listed = 1 AND demo = 0 ORDER BY created_at DESC LIMIT ?").bind(limit).all<Row>()).results.map((row) => text(row.slug));
 }
 
 /** Whether a shop is shown on the tool's home: its own people choose (shown unless they say not). */
@@ -3026,7 +3026,7 @@ export async function listedGoods(db: D1Database, limit: number): Promise<{ offe
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
-       WHERE s.status = 'live' AND s.listed = 1 AND f.kind = 'store' AND f.status != 'draft'
+       WHERE s.status = 'live' AND s.listed = 1 AND s.demo = 0 AND f.kind = 'store' AND f.status != 'draft'
          AND i.id = (SELECT j.id FROM items j WHERE j.offer_id = i.offer_id AND j.section = i.section AND j.name = i.name ORDER BY j.pos LIMIT 1)
        ORDER BY s.created_at DESC, i.pos LIMIT ?`,
     )
