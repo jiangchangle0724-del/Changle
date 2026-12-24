@@ -86,7 +86,7 @@
   戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
   额头便利贴的三张和它的分享图（`public/og/post-it.png`）是游戏自己的团子、便利贴和马克笔摆的（`scripts/art/postit_how.py`，舞台在 `postit_stage.tsx`，二十秒，2026-12-22）。宽卡片（电脑、横屏手机）只露出图中间三分之二的高度，要紧的东西放在里面。
   谁是卧底的三张和它的分享图（`public/og/undercover.png`）是游戏自己的屋子、团子、词卡和笼子摆的（`scripts/art/undercover_how.py`，舞台在 `undercover_stage.tsx`，半分钟，2026-12-22）。
-  暗号上菜的三张是游戏自己的菜和团子摆的（`scripts/art/orderup_how.py`，舞台借额头便利贴的，十秒，2026-12-24）；它的盖子、四种菜和锅在 `orderup/`（`scripts/art/orderup.py`）。
+  接头暗号的三张是游戏自己的词卡和团子摆的（`scripts/art/passphrase_how.py`，舞台借额头便利贴的，十秒，2026-12-24）；红蓝两队的特工、平民和刺客在 `passphrase/`（`scripts/art/passphrase.py`）。
   端稳了的三张也一样（`scripts/art/spill_how.py`）；它的碗、金碗、团子和洒掉的那一碗在 `spill/`（`scripts/art/spill.py`）。
   憋住别笑的三张也一样（`scripts/art/crack_how.py`）；它的几种脸、石头脸和立着的手机在 `crack/`（`scripts/art/crack.py`）。
   神回复的三张是它自己的两个演员和舞台摆的（`scripts/art/punchline_how.py`，十秒，2026-12-22）。

@@ -22,7 +22,7 @@ export const HINTS: Partial<Record<GameId, T>> = {
   draw: t("手机传着画，大家抢着猜", "Pass the phone to draw. Everyone shouts guesses"),
   hide: t("一台手机：闯 32 关，每天还有新的一关", "One phone: 32 levels, and a new one every day"),
   lastcard: t("只能联机", "Online only"),
-  orderup: t("手机放桌子中间当菜桌，分两队，不用填名字", "The phone is the table. Two teams, no names needed"),
+  passphrase: t("手机放桌子中间，分两队，不用填名字", "The phone goes in the middle. Two teams, no names needed"),
   crack: t("手机立在桌上看着两个人，其他人来逗", "The phone watches two of you. Everyone else is ridiculous"),
   spill: t("只有一部手机就玩传碗：音乐停在谁手里就是谁", "One phone: pass the bowl until the music stops"),
 };

@@ -15,7 +15,7 @@ import { HEADS_DECKS } from "../src/data/postit";
 import { LIKELY, NEVER } from "../src/data/prompts";
 import { PUNCH_NAMED, PUNCH_PROMPTS } from "../src/data/punchline";
 import { RULES } from "../src/data/rogue13";
-import { ORDER_WORDS } from "../src/data/orderup";
+import { PASS_WORDS } from "../src/data/passphrase";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -213,7 +213,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["选一套词，手机给第一个人。", "把手机举到额头上，屏幕朝外，词会自己转正。", "其他人看着词给提示，可以说可以演，就是不能说出那个词。", "猜对了低头，想跳过就仰头。每人一轮，猜得最少的喝。"],
       asks: [
         ["你比划我猜怎么玩？", "开始前选「只比划」。分成几队，队友只能比划，谁说话那张就作废，一轮最多跳过三次，猜对最多的队赢。"],
-        ["只有两个人能玩吗？", "能，选「面对面」。各看一眼对方头上的词，手机平放在两个人中间，轮流问只能答是或不是的问题，谁先说出自己头上是什么谁赢。"],
+        ["只有两个人能玩吗？", "能，选「面对面」。各看一眼对方头上的词，手机平放在两个人中间，轮流问只能答是或不是的问题，谁先说出自己头上是什么谁赢。有两部手机，扫个码，就各举一部在自己额头上。"],
         ["手机没反应怎么办？", "请旁边的人点屏幕：下半边算猜对，上半边算跳过。"],
         ["每人用自己的手机怎么玩？", "每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，看谁先猜出自己是谁。"],
       ],
@@ -224,7 +224,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Pick a deck, and give the phone to the first player.", "Hold it to your forehead, screen out. The word turns the right way up by itself.", "Everyone else gives clues. Talk or act it out, just don't say the word.", "Nod if you've got it, tip back to pass. One turn each, and the fewest right drinks."],
       asks: [
         ["Can we play charades with it?", "Yes. Pick Charades before you start and split into sides. Your side may only act the word out: if somebody talks, that word is void. Three passes a turn, and the side with the most right wins."],
-        ["What can two people play?", "Face off. Each of you looks at the other's word, then the phone lies flat between you. Ask yes or no questions by turns, and whoever says their own word first wins."],
+        ["What can two people play?", "Face off. Each of you looks at the other's word, then the phone lies flat between you. Ask yes or no questions by turns, and whoever says their own word first wins. With two phones, one scans a code and you each hold one to your forehead."],
         ["What if the phone doesn't feel me nod?", "Let someone next to you tap the screen: the lower half for got it, the upper half to pass."],
         ["What happens when everyone uses their own phone?", "It becomes Who Am I: a note on every forehead that everyone sees except you, and you take turns asking yes or no questions."],
       ],
@@ -454,32 +454,34 @@ const WORDS: Partial<Record<GameId, Found>> = {
     like: ["freeze", "crack", "limbo"],
   },
 
-  orderup: {
+  passphrase: {
     zh: {
-      title: "暗号上菜：一个词加一个数字的猜词对战",
-      about: `一桌 25 道盖着的菜，只有传菜员知道哪道是自己队的，他一次只能说一个词加一个数字。两队抢着上菜，别掀到魔鬼椒。${ORDER_WORDS.zh.all.length} 个词，{min} 到 {max} 人，免费。`,
-      steps: ["分两队，每队一个传菜员。25 道菜盖着盖子，每个盖子上一个词。", "只有传菜员看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 道菜跟海边有关。", "队友商量着掀盖子。掀到自己的接着掀，掀到别人的换对面。", "先把自己的菜上齐的队赢。谁掀到魔鬼椒，那队当场输。"],
+      title: "接头暗号：特工主题的猜词对战，一个词加一个数字",
+      about: `25 个词后面藏着红蓝两队的特工，只有队长知道谁是谁，他一次只能说一个词加一个数字。先找齐的赢，别撞上刺客。${PASS_WORDS.zh.all.length} 个中文词、${PASS_WORDS.en.all.length} 个英文词，{min} 到 {max} 人，免费。`,
+      steps: ["分红蓝两队，每队一个队长。桌上 25 张词卡，排成五行五列。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着翻牌。翻到自己人接着翻，翻到平民或对方的特工就换对方。", "先找齐自己特工的队赢。谁翻到刺客，那队当场输。"],
       asks: [
-        ["几个人最好玩？", "6 到 8 个人，分两队。两三个人也能玩：大家一队，一个人传菜，九个回合里上齐九道。"],
-        ["要几部手机？", "一部就够：手机放桌子中间，传菜员按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个传菜员的手机上。"],
-        ["暗号有什么规矩？", "只能是一个词，不能是桌上还盖着的词，也不能跟它有相同的字。打字报的，手机会当场提醒；口头报的，对面可以按犯规。"],
+        ["几个人最好玩？", "6 到 8 个人，分两队。2 个人可以合作；3 个人可以合作，也可以两个队长对决，中间那个人两边都帮。"],
+        ["要几部手机？", "一部就够：手机放桌子中间，队长按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个队长的手机上。"],
+        ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每张卡一种语言，两种各一半。界面是什么语言都行。"],
+        ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有桌上词里的字，也不能用谐音；英文不能是桌上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
       ],
     },
     en: {
-      title: "Order Up: a one-word clue party game for two teams",
-      about: `Twenty-five covered dishes and one word to go on. Your caller knows which are yours; you lift the lids. Mind the devil pepper. {min} to {max} players, free, no app.`,
-      steps: ["Two teams, a caller each. Twenty-five dishes with a word on every lid.", 'Only the callers see the key. One word and one number: "Beach, 3" means three of your dishes have to do with the beach.', "The team talks it over and lifts lids. Your own: keep going. Anybody else's: the turn goes over.", "First to have all its dishes served wins. Lift the devil pepper and you lose on the spot."],
+      title: "Passphrase: a one-word clue spy game for two teams",
+      about: `Twenty-five words, agents hiding behind them, and one word to go on. Your captain knows who is who. {min} to {max} players, English or Chinese, free, no app.`,
+      steps: ["A red team and a blue, a captain each, and twenty-five word cards on the table.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and turns cards. Your own agent: go on. A civilian or one of theirs: the turn goes over.", "The first team to find all its agents wins. Turn over the assassin and you lose on the spot."],
       asks: [
-        ["How many people is best?", "Six to eight, in two teams. Two or three can play as one team: one calls, the rest lift, nine dishes in nine rounds."],
-        ["Do we need a phone each?", "One is enough. It lies on the table, and the caller holds a button to see the key. With a phone each, the key is only ever on the two callers' phones."],
-        ["What counts as a clue?", "One word that isn't on the table, or part of a word that is. Type it and the phone checks; say it out loud and the other team can call a foul."],
+        ["How many people is best?", "Six to eight, in two teams. Two can play together; three can too, or be two captains with one agent guessing for both."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the captain holds a button to see the key. With a phone each, the key is only ever on the two captains' phones."],
+        ["Can we play in two languages?", "Yes: English cards, Chinese cards, or half and half. The buttons stay in each phone's own language."],
+        ["What counts as a clue?", "One word, by its meaning. No form of a word on the table and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
       ],
     },
     like: ["undercover", "draw", "postit"],
     some: {
-      title: t("盖子上的词", "Words on the lids"),
-      items: few(ORDER_WORDS.zh.all, 8).map((w, i) => t(w, few(ORDER_WORDS.en.all, 8)[i])),
-      tail: t(`一共 ${ORDER_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${ORDER_WORDS.en.all.length} of them, and a Vancouver set.`),
+      title: t("桌上的词", "Words on the table"),
+      items: few(PASS_WORDS.zh.all, 8).map((w, i) => t(w, few(PASS_WORDS.en.all, 8)[i])),
+      tail: t(`一共 ${PASS_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${PASS_WORDS.en.all.length} of them, and a Vancouver set.`),
     },
   },
 
@@ -502,7 +504,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
-    like: ["orderup", "crack", "punchline"],
+    like: ["passphrase", "crack", "punchline"],
   },
 
   tune: {

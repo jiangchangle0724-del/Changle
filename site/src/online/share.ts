@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { Lang } from "../i18n";
+import { withLink } from "../lib/passOn";
 import { track } from "../lib/track";
 import { inviteLink } from "./config";
 
@@ -44,7 +45,7 @@ export function useInvite(code: string, lang: Lang) {
   const share = useCallback(async () => {
     if (!canShare()) return copy();
     try {
-      await navigator.share({ title: "changle", text: words, url: link });
+      await navigator.share(withLink(words, link));
       track("share", "invite", "net");
     } catch {
       /* closed the share sheet */

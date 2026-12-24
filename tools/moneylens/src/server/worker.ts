@@ -165,11 +165,18 @@ const HEADERS: Readonly<Record<string, string>> = {
 
 /**
  * What the app's page may load and talk to (SEC-2): its own script, styles, fonts and pictures, from this origin, and
- * this origin's /api; and a worker of its own, PDF.js's, which takes a PDF's text out (IMP-4, src/web/pdfload.ts). No
- * script or style written into the page, no worker from a blob or a data URL, nothing from anywhere else, no frames,
- * no forms.
+ * this origin's /api; and workers of its own, the files' readers', PDF.js's, which takes a PDF's text out (IMP-4,
+ * src/web/pdfload.ts), and the one for pictures (`ocrPolicy`). No script or style written into the page, no worker from
+ * a blob or a data URL, nothing from anywhere else, no frames, no forms.
  */
 const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+/**
+ * The worker that reads what is written on a picture (web/app/ocr.ts) is the one script that runs WebAssembly, and only
+ * its own answer lets it: the page's policy stays as it is, and PDF.js's worker's too. It fetches what it needs from
+ * /assets/ here and can reach nothing else, neither /api nor another origin: a picture's words can only go back to the page.
+ */
+const ocrPolicy = (origin: string): string => `default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src ${origin}/assets/; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
+const OCR = /^\/assets\/ocr-[A-Za-z0-9]+\.js$/;
 /** A file under /assets never changes under one name (scripts/build-app.mjs), so it may be kept for a year. It holds nobody's data. */
 const KEPT = "public, max-age=31536000, immutable";
 /** What the page loads: a file under /assets, in one folder at most, with a plain name and one ending. No other path is ever asked of where the files are kept. */
@@ -261,7 +268,7 @@ async function page(request: Request, env: Env, config: Config, path: string): P
   // (the file, whole, or nothing: a redirect, a part or "not changed" from there is not passed on, and neither is any header but the kind)
   if (found.status !== 200) return refuse(404, "no-such-thing");
   const type = path === "/manifest.webmanifest" ? "application/manifest+json" : found.headers.get("Content-Type");
-  return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
+  return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT, ...(OCR.test(path) ? { "Content-Security-Policy": ocrPolicy(config.origin) } : {}) } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
 }
 
 /** A year of exchange rates (rates.ts): from the edge's copy, or else asked of the Bank of Canada and kept there. */

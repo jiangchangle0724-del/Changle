@@ -100,6 +100,10 @@
   padding: 0;
   list-style: none;
 }
+/* (a phone each: only what was on this one's forehead) */
+.pi-outcome.is-one > .pi-outcome-two {
+  grid-template-columns: minmax(0, 1fr);
+}
 .pi-outcome-two > li {
   display: grid;
   justify-items: center;

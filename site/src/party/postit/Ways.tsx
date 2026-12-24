@@ -8,7 +8,7 @@ import { Tabs } from "../../ui/Tabs";
 import { paperHex } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { TEAMS } from "./teams";
-import { WAYS, type Way } from "./ways";
+import { WAYS, type Way } from "./way";
 import "./ways.css";
 
 /** Over the button that starts: which way it's played, and beside it what else can be chosen. */

@@ -56,7 +56,7 @@
 .install-why {
   margin: 0;
   text-wrap: balance;
-  word-break: keep-all; /* (Chinese breaks after its commas and stops) */
+  word-break: keep-all; /* (Chinese breaks between its clauses: Clauses.tsx says where, for Safari, which finds no such place itself) */
   line-height: var(--leading);
 }
 .install-steps {
