@@ -113,6 +113,10 @@ type S = {
   voice: boolean;
   /** 名场面: each step is read out as the act gets to it (Dec 22; off, the actors read it off the phone) */
   steps?: boolean;
+  /** 现场声: the story's own place, effects and music (Dec 23; off, the composed score as before) */
+  scape?: boolean;
+  /** when the act got to its third step, where a story's music turns (0: not yet) */
+  turnedAt?: number;
   /** 看原片: the original is on, on the big screen (null: it isn't) */
   film?: Film | null;
   /** when the act on now was dealt */
@@ -503,6 +507,7 @@ function newRound(s: S, api: Api) {
   s.twistAt = 0;
   s.cue = 0;
   s.cueSince = 0;
+  s.turnedAt = 0;
   s.tasks = {};
   s.culprit = null;
   s.pk = null;
@@ -637,6 +642,7 @@ function twist(s: S, api: Api) {
   if (s.twisted || s.mode !== "show") return;
   api.clear("twist");
   s.twisted = true;
+  s.turnedAt ||= api.now;
   api.fx("reveal");
 }
 
@@ -657,6 +663,8 @@ function moveCue(s: S, api: Api, by: 1 | -1) {
   s.cue = to;
   s.cueSince = api.now;
   if (p.twist !== null && to >= p.twist) twist(s, api);
+  // (a famous scene has no twist: its music turns with its third step)
+  if (p.kind === "beat" && to >= STEPS / 2) s.turnedAt ||= api.now;
   if (to < p.n) return;
   if (p.kind === "read" || p.kind === "turn") startVote(s, api);
   else if (s.endsAt > api.now + FREE_MS) {
@@ -675,6 +683,7 @@ function startAct(s: S, api: Api) {
   s.endsAt = api.now + s.actMs;
   s.cue = 0;
   s.cueSince = api.now;
+  s.turnedAt = 0;
   api.timer("act", s.endsAt);
   if (s.mode === "show") {
     s.twistAt = api.now + Math.round(s.actMs / 2);
@@ -1102,6 +1111,7 @@ export const drama: GameDef<S> = {
         if (g.pen === "drink" || g.pen === "move" || g.pen === "prank") s.pen = g.pen;
         if (typeof g.voice === "boolean") s.voice = g.voice;
         if (typeof g.steps === "boolean") s.steps = g.steps;
+        if (typeof g.scape === "boolean") s.scape = g.scape;
         if (typeof g.own === "boolean") {
           s.own = g.own;
           if (g.own) s.mode = "show";
@@ -1135,6 +1145,12 @@ export const drama: GameDef<S> = {
         // 名场面: whether the steps are read out, from anyone on stage or the host, any time
         if (typeof g.on !== "boolean" || (!host && !s.cast.includes(pid))) return;
         s.steps = g.on;
+        return;
+      }
+      case "scape": {
+        // 现场声: the place, the effects and the music, from anyone on stage or the host, any time
+        if (typeof g.on !== "boolean" || (!host && !s.cast.includes(pid))) return;
+        s.scape = g.on;
         return;
       }
       case "film": {
@@ -1507,6 +1523,7 @@ export const drama: GameDef<S> = {
       pen: s.pen,
       voice: s.voice ?? true,
       steps: s.steps ?? true,
+      scape: s.scape ?? true,
       film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say } : null,
       ...(live && s.dealtAt ? { dealtAt: s.dealtAt } : {}),
       round: s.round,
@@ -1555,7 +1572,7 @@ export const drama: GameDef<S> = {
       actMs: s.actMs,
       twistAt: s.twistAt,
       // 跟读: which cue the act is on, of how many
-      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
+      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(s.turnedAt ? { turned: s.turnedAt } : {}), ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
       twist: scene && (s.twisted || s.phase === "vote" || s.phase === "reveal") ? twistOf(s, scene) : null,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,

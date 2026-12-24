@@ -23,6 +23,7 @@ import type { MAKE_STRINGS } from "./i18n-make";
 import type { SCREEN_STRINGS } from "./i18n-screen";
 import type { TABLE_STRINGS } from "./i18n-table";
 import type { HALL_STRINGS } from "./i18n-hall";
+import type { INSTALL_STRINGS } from "./i18n-install";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -54,6 +55,7 @@ const STRINGS = {
   privacyCookie: { zh: "为了翻页时不闪白，我们在这台手机上存一个小标记（cookie），只写它已经有了哪几页的程序文件。里面没有你的信息，也不用来统计，7 天后失效。", en: "So that pages don't flash white as they turn, a small cookie on this phone says which pages' program files it already has. It holds nothing about you, isn't used for counting, and expires after 7 days." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
+  brandShop: { zh: "温村好物商家", en: "Van Finds Shop" },
   /** changle.ca's front page */
   hall: { zh: "大厅", en: "Home" },
   toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
@@ -783,12 +785,11 @@ const STRINGS = {
   pushOffFailed: { zh: "还没取消成功，再试一次", en: "Not turned off yet. Try again" },
   pushOffSaid: { zh: "不再通知了。", en: "Notifications off." },
   pushDenied: { zh: "通知被关掉了：在手机的设置里给这个网站（或温村好物）打开通知。", en: "Notifications are blocked: allow them for this site (or Van Finds) in your phone's settings." },
-  pushInstall: { zh: "先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。", en: "Put Van Finds on your home screen first (Me shows how), then you can get notifications." },
   pushFailed: { zh: "没开成，稍后再试。", en: "That didn't work. Try again in a bit." },
   liveKept: { zh: "没有网络：这是上次打开时的样子", en: "No connection: this is how it was when you last opened it" },
   installTitle: { zh: "把温村好物放到手机桌面", en: "Put Van Finds on your home screen" },
   installLine: { zh: "像 App 一样一点就开；没信号时，打开过的订单和取货码也能看。", en: "It opens like an app, and orders you've opened, pickup codes too, still open with no signal." },
-  installIphone: { zh: "在 Safari 里点分享按钮，再点「添加到主屏幕」。没信号时，打开过的订单和取货码也能看。", en: "In Safari, tap Share, then “Add to Home Screen”. Orders you've opened, pickup codes too, still open with no signal." },
+  installShow: { zh: "看怎么放", en: "Show me how" },
   installGo: { zh: "安装", en: "Install" },
   installNo: { zh: "不用了", en: "No thanks" },
   stageThanks: { zh: "谢谢光顾。", en: "Thank you!" },
@@ -951,7 +952,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof INSTALL_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */

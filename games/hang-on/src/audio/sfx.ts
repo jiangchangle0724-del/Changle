@@ -556,7 +556,8 @@ class Sfx {
           this.tone({ freq: 260, to: 150, wave: 'triangle', dur: 0.3, vol: 0.15, delay: 0.05 });
           break;
         case 'win':
-          this.fanfare();
+          if (ev.late && !ev.who?.length) this.timesUp();
+          else this.fanfare();
           break;
         default:
           break;
@@ -582,6 +583,26 @@ class Sfx {
     const f = [784, 988, 1319, 1568][Math.max(0, Math.min(3, i))] as number;
     this.tone({ freq: f, wave: 'triangle', dur: 0.32, vol: 0.2 });
     this.tone({ freq: f * 2, wave: 'sine', dur: 0.42, vol: 0.09 });
+  }
+  /** 时间到、没有人赢：往下的两声。 */
+  private timesUp(): void {
+    this.tone({ freq: 392, to: 370, wave: 'triangle', dur: 0.22, vol: 0.2 });
+    this.tone({ freq: 294, to: 247, wave: 'triangle', dur: 0.5, vol: 0.22, delay: 0.24 });
+  }
+  /** 派对夜的记分板：往上爬一格一声，一声比一声高（五声音阶）。 */
+  climb(k: number): void {
+    if (!this.ready || this.muted_) return;
+    const f = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349][Math.max(0, Math.min(11, k))] as number;
+    this.tone({ freq: f, wave: 'triangle', dur: 0.2, vol: 0.17 });
+    this.tone({ freq: f * 2, wave: 'sine', dur: 0.14, vol: 0.05 });
+  }
+  /** 皇冠落到头上：咚的一声，跟着一串往上的，最后一个大和弦。 */
+  crowned(): void {
+    if (!this.ready || this.muted_) return;
+    this.tone({ freq: 196, to: 98, wave: 'triangle', dur: 0.28, vol: 0.3 });
+    this.noise({ dur: 0.9, vol: 0.12, filter: { type: 'highpass', freq: 5200 } });
+    [523, 659, 784, 1047].forEach((freq, i) => this.tone({ freq, wave: 'triangle', dur: 0.22, vol: 0.17, delay: 0.1 + i * 0.09 }));
+    for (const freq of [523, 784, 1047, 1319, 1568]) this.tone({ freq, wave: 'triangle', dur: 1.5, attack: 0.02, vol: 0.12, delay: 0.5 });
   }
   /** 界面的小声。 */
   tick(): void {

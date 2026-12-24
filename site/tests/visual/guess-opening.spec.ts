@@ -79,3 +79,25 @@ test('without a drawing in the address there is no first picture of one', async 
   await expect(page.locator('#shell')).toHaveCount(0);
   await expect(page.locator('.dg.is-friend')).toHaveAttribute('data-phase', 'pick', { timeout: 20_000 });
 });
+
+// (an iPhone's Copy may take the words and leave the link behind, and WeChat's place in its share sheet wants a link and nothing else)
+for (const [phone, userAgent, words] of [
+  ['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', false],
+  ['an Android phone', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', true],
+] as const)
+  test(`passed on from ${phone}: the link, ${words ? 'and the words with it' : 'and nothing else'}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, userAgent, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
+    const page = await context.newPage();
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async (d: ShareData) => void Object.assign(window, { handed: d }) }));
+    await page.route(url => url.pathname === path, route => route.fulfill({ path: 'dist/g/draw-and-guess/guess.html', contentType: 'text/html' }));
+    await page.route(/rooms\.changle\.ca/, route => route.abort());
+    await page.goto(`${path}?c=${umbrella[0]}`);
+    await page.locator('#root .is-friend[data-phase=open] .btn-primary').click();
+    // the light bulb to its end: what kind of thing it is, a letter, the answer
+    for (let i = 0; i < 3; i++) await page.locator('.fr-hint').click();
+    await page.locator('.is-friend[data-phase=answer] .fr-less').click({ timeout: 20_000 });
+    const handed = await page.evaluate(() => (window as unknown as { handed: ShareData }).handed);
+    expect(handed.url).toBe(`http://127.0.0.1:4173${path}?c=${umbrella[0]}&from=friend`);
+    expect([handed.title, handed.text]).toEqual(['这幅画我没猜出来，你看看是什么？', words ? '这幅画我没猜出来，你看看是什么？' : undefined]);
+    await context.close();
+  });

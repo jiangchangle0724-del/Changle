@@ -21,11 +21,13 @@
 .cell .num:is(.fest, .today) .ico { width: 16px; height: 16px; }
 .cell.daily .num { background: var(--grape); }
 .cell.custom .num { background: var(--mint); }
-.cell:is(.daily, .fest, .custom) .shot::after { box-shadow: inset 0 0 0 3.5px var(--line), inset 0 0 0 7px var(--f); }
+.cell:is(.daily, .fest, .custom, .night) .shot::after { box-shadow: inset 0 0 0 3.5px var(--line), inset 0 0 0 7px var(--f); }
 .cell.daily { --f: #c3a9f5; }
 .cell.fest { --f: #ff8f84; }
 .cell.custom { --f: #8fdc92; }
-.cell:is(.daily, .fest, .custom) .long { background: var(--f); }
+.cell.night { --f: #ffd23f; }
+.cell.night .num { background: var(--sun); }
+.cell:is(.daily, .fest, .custom, .night) .long { background: var(--f); }
 .cell.on.on .shot::after { box-shadow: inset 0 0 0 3.5px var(--line), inset 0 0 0 9px var(--sun); }
 .cell .picked { position: absolute; right: 6px; bottom: 6px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid var(--line); border-radius: 50%; background: var(--sun); }
 .cell .picked .ico { width: 15px; height: 15px; }

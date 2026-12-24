@@ -205,6 +205,73 @@ async function fell(device, lang) {
 await fell('iPhone 15 Pro landscape', 'zh');
 await fell('iPhone SE landscape', 'en');
 
+/** 派对夜（12-23）：大厅的卡片、记分板、领奖台、出的图。rounds：打几局（5 是一晚打完，看得到领奖台）。 */
+async function evening(device, lang, rounds) {
+  const who = `${device}${lang === 'zh' ? '' : ' 英文'}：派对夜`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('hang-on:taught', '1');
+    localStorage.setItem('hang-on:name', '小糯米');
+  });
+  const errors = [];
+  const page = async (url) => {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${BASE}${url}`);
+    return p;
+  };
+  const host = await page(`/hang-on/?lang=${lang}&fest=none`);
+  await host.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  const pad = await page(`/hang-on/pad/?render=0&lang=${lang}&code=${await host.evaluate(() => hangOn.link.code)}`);
+  const see = async (p, name) => {
+    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-night-${name}.png`) });
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  await host.locator('#partyBtn').waitFor({ state: 'visible', timeout: 20000 });
+  await host.waitForTimeout(900);
+  await see(host, '来了人的大厅');
+  await host.locator('#partyBtn').tap();
+  await host.waitForFunction(() => hangOn.home()?.menu.party?.on && hangOn.home().menu.canStart, null, { timeout: 15000 });
+  await host.waitForTimeout(700);
+  await see(host, '选上了');
+  await host.locator('#startBtn').tap();
+  for (let n = 1; n <= rounds; n++) {
+    await host.waitForFunction(() => hangOn.phase === 'playing', null, { timeout: 30000 });
+    await host.evaluate(() => {
+      const s = hangOn.sim;
+      if (s.rain) Object.assign(s.rain, { caught: [2, 7], left: 0.3 });
+      else if (hangOn.mode === 'last') s.teleport(1, 640, 1200);
+      else {
+        if (s.gold) s.gold.holdT[0] = 6;
+        else s.teleport(0, s.level.checkpoints[0].x, s.level.checkpoints[0].y);
+        setTimeout(() => (s.time = 179.6), 200);
+      }
+    });
+    await host.waitForFunction(() => hangOn.phase === 'results' && document.querySelector('#nextBtn') && !document.querySelector('#nextBtn').disabled, null, { timeout: 30000 });
+    if (n === 1) {
+      await host.waitForTimeout(500);
+      await see(host, '记分板');
+      await see(pad, '加入的手机上的记分板');
+    }
+    if (n < rounds) await host.locator('#nextBtn').tap();
+  }
+  if (rounds === 5) {
+    await host.waitForFunction(() => document.querySelector('.pt.fin .said, .pt.fin h2.said'), null, { timeout: 15000 });
+    // 冠军的成就条收掉以后再量
+    await host.waitForTimeout(7000);
+    await see(host, '领奖台');
+    await host.locator('#cardBtn').tap();
+    await host.waitForFunction(() => document.querySelector('.card-img')?.naturalWidth > 1000, null, { timeout: 20000 });
+    await see(host, '领奖台的图');
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await ctx.close();
+}
+await evening('iPhone 15 Pro landscape', 'zh', 5);
+await evening('iPhone SE landscape', 'en', 1);
+await evening('iPhone 15 Pro', 'zh', 1);
+
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
   const miss = { re: /^$/, left: 0 };

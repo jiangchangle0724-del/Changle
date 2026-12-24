@@ -1,7 +1,7 @@
 // What the phone-in-a-browser tests share: a shop and a group buy made through the API (as the
 // owner's panel and a merchant's own pages do), the merchant's own view of it, a phone of its own
 // (a browser context: its own storage), and catching what a page copies.
-import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route, type Locator } from "@playwright/test";
 import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
@@ -132,6 +132,28 @@ export async function still(page: Page): Promise<void> {
       await new Promise((done) => requestAnimationFrame(() => done(undefined)));
     }
   });
+}
+
+/** 放到手机桌面 (T116): a bell on an iPhone still in Safari opened how to put the app on its home screen; read, it's put away again. */
+export async function taught(page: Page): Promise<void> {
+  const guide = page.getByRole("dialog", { name: "放到手机桌面" });
+  await expect(guide.locator(".put-why")).toContainText("iPhone 要先放到桌面，才能通知你");
+  await guide.getByRole("button", { name: "关闭" }).click();
+  // (gone down all the way: a merchant's page doesn't look for new orders under a sheet)
+  await expect(page.locator(".sheet")).toHaveCount(0);
+}
+
+/**
+ * The `n`th day still open in a calendar (src/client/ui/Calendar.tsx, a month at a time), counted from the first it shows:
+ * on in the next month when this one hasn't that many left. (Near a month's end it hasn't: these tests run every day.)
+ */
+export async function openDay(root: Page | Locator, n: number): Promise<Locator> {
+  const open = root.locator('.cal-day[data-state="open"]');
+  await expect(open.first()).toBeVisible();
+  const left = await open.count();
+  if (left > n) return open.nth(n);
+  await root.getByRole("button", { name: /^(?:下个月|The next month)$/ }).click();
+  return open.nth(n - left);
 }
 
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */

@@ -161,7 +161,10 @@ def other(b, mode):
     ok(until(lambda: pg.locator(".dm-cue, .dm-reading").count() >= 1, 5000), "on stage")
     pg.wait_for_timeout(1300)
     shot(pg, OUT, "2-line")
-    lines(pg)
+    if mode == "read":  # nothing to tap from line to line since Dec 22: the phone listens (drama_read_check.py)
+        pg.get_by_role("button", name="读完了" if LANG == "zh" else "Done", exact=True).click(timeout=5000)
+    else:
+        lines(pg)
     ok(until(lambda: pg.locator(".dm-ballot").count() == 1, 4000), "then the stars")
     ok(room_points(pg), "and the result")
     ok(until(lambda: pg.locator(".dm-headline").count() == 1, 8000), "who did it best")

@@ -1,18 +1,15 @@
-// The result as a picture to send to friends (分享战报), in the shape of the site's own posters
-// (site/src/games/recapPoster.ts: 1080 x 1350, the same foot): the winner dancing in the middle of the
-// crowd, photographed in the arena that moment (ui/snapshot.ts), who won, everyone's points and titles
-// with their 团子, and a code that leads to the game. Drawn on the phone; nothing is sent anywhere.
-import qrcode from "qrcode-generator";
+// The result as a picture to send to friends (分享战报), on the board every poster has (posterBoard.ts): the winner
+// dancing in the middle of the crowd, photographed in the arena that moment (ui/snapshot.ts), who won,
+// everyone's points and titles with their 团子, and a code that leads to the game.
 import type { RoomView } from "../room/protocol";
 import { dangoPaint, hatOf, paintDango } from "./dango";
-import { currentLang, other, t } from "./i18n";
+import { other, t } from "./i18n";
+import { blankBoard, dateOf, W } from "./posterBoard";
 import { boardValue, ranked, resultAwards } from "./ui/Result";
 import { PLAY_NAME } from "./ui/modes";
 import { awardName } from "./ui/roundFx";
 import { photo } from "./ui/snapshot";
 
-const W = 1080;
-const H = 1350;
 /** how much of the poster the photo takes, from the top */
 const PHOTO = 800;
 const LINK = "https://changle.ca/g/hide-in-the-crowd?from=poster";
@@ -41,41 +38,10 @@ function everyone(view: RoomView): { seat: number; name: string; value: string }
   return ranked(view.players, !!result?.match, !!result?.knockout).map((player) => ({ seat: player.seat, name: player.name, value: String(result?.match ? player.total ?? 0 : player.score) }));
 }
 
-/** Vancouver's date (the site's posters carry the same) */
-const today = (now: number) => new Date(now - 7 * 3_600_000).toISOString().slice(0, 10);
-
 export async function makePoster(view: RoomView): Promise<File> {
-  const style = getComputedStyle(document.documentElement);
-  const token = (name: string) => style.getPropertyValue(`--${name}`).trim();
-  const [night, moon, muted, gel, line, paper] = ["color-bg", "color-text", "color-text-2", "gel", "color-line", "color-paper"].map(token);
-  const display = token("font-display");
-  const body = token("font-text");
-  const [picture] = await Promise.all([photo(W, PHOTO), document.fonts.ready]);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const context = canvas.getContext("2d")!;
-  context.textBaseline = "middle";
-  const text = (value: string, x: number, y: number, size: number, color: string, width: number, font = body, align: CanvasTextAlign = "left") => {
-    context.textAlign = align;
-    context.font = `800 ${size}px ${font}`;
-    const measured = context.measureText(value).width;
-    if (measured > width) context.font = `800 ${Math.floor((size * width) / measured)}px ${font}`;
-    context.fillStyle = color;
-    context.fillText(value, x, y);
-  };
-  const veil = (from: number, to: number, start: number, end: number) => {
-    const shade = context.createLinearGradient(0, from, 0, to);
-    const [r, g, b] = [1, 3, 5].map((at) => parseInt(night.slice(at, at + 2), 16));
-    shade.addColorStop(0, `rgba(${r},${g},${b},${start})`);
-    shade.addColorStop(1, `rgba(${r},${g},${b},${end})`);
-    context.fillStyle = shade;
-    context.fillRect(0, Math.min(from, to), W, Math.abs(to - from));
-  };
-
-  context.fillStyle = night;
-  context.fillRect(0, 0, W, H);
+  const [picture, board] = await Promise.all([photo(W, PHOTO), blankBoard()]);
+  const { context, token, display, text, veil } = board;
+  const [night, moon, gel, body] = ["color-bg", "color-text", "gel", "font-text"].map(token);
   const players = everyone(view).slice(0, 8);
   const star = players[0];
   if (picture) {
@@ -95,7 +61,7 @@ export async function makePoster(view: RoomView): Promise<File> {
   }
   text(t("title"), 64, 62, 44, moon, 660, display);
   text(other("title"), 65, 108, 28, moon, 660);
-  text(today(Date.now()), W - 64, 65, 32, moon, 250, display, "right");
+  text(dateOf(Date.now()), W - 64, 65, 32, moon, 250, display, "right");
 
   // who won, over the foot of the photo, beside their 团子
   const crowned = star && picture && (view.result?.winner || view.result?.knockout?.champion);
@@ -137,27 +103,6 @@ export async function makePoster(view: RoomView): Promise<File> {
     }
   });
 
-  // the foot, as on every poster of the site
-  context.fillStyle = line;
-  for (let x = 64; x < W - 64; x += 26) context.fillRect(x, 1092, 15, 3);
-  text("changle.ca", 64, 1168, 70, gel, 670, display);
-  text(t("posterScan"), 66, 1247, 43, moon, 670);
-  text(other("posterScan"), 66, 1294, 30, muted, 670);
-  const code = qrcode(0, "M");
-  code.addData(LINK);
-  code.make();
-  const count = code.getModuleCount();
-  const cell = Math.floor(212 / (count + 6));
-  const side = cell * (count + 6);
-  const left = W - 64 - side;
-  const under = 1216 - side / 2;
-  context.fillStyle = paper;
-  context.beginPath();
-  context.roundRect(left, under, side, side, 14);
-  context.fill();
-  context.fillStyle = night;
-  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (code.isDark(row, col)) context.fillRect(left + (col + 3) * cell, under + (row + 3) * cell, cell, cell);
-
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((made) => (made ? resolve(made) : reject(new Error("no picture"))), "image/jpeg", 0.9));
-  return new File([blob], `changle-hide-in-the-crowd-${today(Date.now())}.jpg`, { type: "image/jpeg" });
+  board.foot(LINK, "posterScan");
+  return board.file(`changle-hide-in-the-crowd-${dateOf(Date.now())}.jpg`);
 }

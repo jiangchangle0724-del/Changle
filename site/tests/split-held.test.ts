@@ -58,6 +58,7 @@ function aPage() {
     up: (ms: number, more: object = {}) => say("touchend", { touches: [], changedTouches: [finger()], timeStamp: ms, ...more }),
     lost: (ms: number) => say("touchcancel", { touches: [], timeStamp: ms }),
     menu: () => say("contextmenu", {}),
+    drag: () => say("dragstart", {}),
     /** the browser's own tap: whatever it lands on hears it, unless it was stopped on the way */
     tap: (target: Thing) => {
       const e = say("click", { target, isTrusted: true });
@@ -168,11 +169,11 @@ const SOON = 160;
   ok(field.taps === 0 && field.inside!.taps === 0, "and nothing is tapped");
   const card = new Thing("a");
   p.down(card, 2000);
-  ok(p.menu().defaultPrevented, "a link held: the browser's menu for it stays away, and the finger stays the page's");
+  ok(p.menu().defaultPrevented && p.drag().defaultPrevented, "a link held: the browser's menu for it stays away, it isn't dragged off, and the finger stays the page's");
   p.up(2900);
   await wait(SOON);
   ok(card.taps === 1, "and lifted, it is a tap");
-  ok(!p.menu().defaultPrevented, "no finger down (a mouse's right button): the browser's menu, as anywhere");
+  ok(!p.menu().defaultPrevented && !p.drag().defaultPrevented, "no finger down (a mouse): the browser's menu, and a link dragged, as anywhere");
 }
 {
   const p = aPage();
