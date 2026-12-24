@@ -295,17 +295,21 @@ export function Home({ search }: { search: URLSearchParams }) {
   // The kinds follow the reader down the list: once they're out of sight, by name under the search. One picked there keeps
   // the list where it's read, from its start.
   const [docked, setDocked] = useState(false);
+  const pictured = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLElement>(null);
   const toAll = useRef(false);
   // (nothing open and no shop: nothing to search)
   const bare = !pickup.active && page !== null && !page.offers.length && !page.shops.length;
+  const several = !bare && kinds.length > 1;
   useEffect(() => {
-    const el = picking.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver(([entry]) => setDocked(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    const el = pictured.current;
+    if (!el || typeof IntersectionObserver === "undefined") return setDocked(false);
+    // (out of sight is under the search, which stays at the top)
+    const under = document.querySelector<HTMLElement>(".finder")?.offsetHeight ?? 0;
+    const watch = new IntersectionObserver(([entry]) => setDocked(!entry.isIntersecting && entry.boundingClientRect.top < under), { rootMargin: `-${under}px 0px 0px 0px` });
     watch.observe(el);
     return () => watch.disconnect();
-  }, [bare]);
+  }, [several]);
   useLayoutEffect(() => {
     if (!toAll.current) return;
     toAll.current = false;
@@ -379,7 +383,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           ) : (
             docked &&
             !q &&
-            kinds.length > 1 && (
+            several && (
               <div class="tabs finder-kinds" role="group" aria-label={t("homeKinds")}>
                 {[null, ...kinds].map((each) => (
                   <button
@@ -406,6 +410,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       {!bare && (
         <div class="home-pick" ref={picking}>
           <Kinds
+            at={pictured}
             kinds={kinds}
             kind={kind}
             onPick={(next) => {

@@ -1,7 +1,7 @@
 // What home (Home.tsx) and 商家 (Shops.tsx) share (T129): the box to search in, which stays at the top; the kinds of shop, a
 // tap each; what's typed found in a name however it's written; what's picked and typed kept in the page's address; a
 // card's picture; and shops as small cards, a row to slide.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
@@ -105,10 +105,10 @@ export function Finder({ label, value, onType, onFocus, onComposing, onDone, chi
 }
 
 /** The kinds of shop as tiles, a picture over a word, "all" first; the one picked, tapped again, is let go. */
-export function Kinds({ kinds, kind, onPick }: { kinds: ShopKind[]; kind: ShopKind | null; onPick: (kind: ShopKind | null) => void }) {
+export function Kinds({ kinds, kind, onPick, at }: { kinds: ShopKind[]; kind: ShopKind | null; onPick: (kind: ShopKind | null) => void; at?: RefObject<HTMLDivElement> }) {
   if (kinds.length < 2) return null;
   return (
-    <div class="tabs home-kinds" role="group" aria-label={t("homeKinds")}>
+    <div class="tabs home-kinds" role="group" aria-label={t("homeKinds")} ref={at}>
       {[null, ...kinds].map((each) => (
         <button key={each ?? "all"} type="button" class="tab cat" data-kind={each ?? undefined} aria-pressed={kind === each} onClick={() => onPick(kind === each ? null : each)}>
           <span class="cat-icon" aria-hidden="true">
