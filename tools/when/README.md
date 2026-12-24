@@ -417,7 +417,9 @@ There are two ways to one:
   also as Hong Kong and Taiwan write and call them) or under 全部城市, and with every tap a strip of the day
   here shows when everyone is awake. The next call starts with the last one's cities. With nobody away
   (大家都在温哥华) it is a gathering like any other. Cities belong to the phone: turned to another dish they're
-  put aside, but a title of one's own (跟爸妈聊天) keeps them.
+  put aside, but a title of one's own (跟爸妈聊天) keeps them, and the phone with them: `dishOf`
+  (`src/engine/activity.ts`) is the dish of a gathering, by its title and then by its cities. Everything that
+  draws one asks it, the picture a link carries into a chat too.
 - **The world clock** (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake, and its
   投票 comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
   found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
