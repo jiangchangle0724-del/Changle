@@ -223,6 +223,8 @@ async function tv(lang: Lang) {
   await expect(page.locator(".tv-fit .nye-qr svg")).toBeVisible();
   await expect(game).toHaveText(lang === "zh" ? "你画我猜" : "Draw & Guess");
   await expect(page.locator(".nye-hms")).toHaveText("00:00:42");
+  // (each of them in its own gold: Safari leaves a colon that can be seen through, or a digit on its way in, out of a gold they share)
+  for (const one of [".nye-digit", "i"]) await expect(page.locator(".nye-hms " + one).last()).toHaveCSS("background-clip", "text");
   assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth));
   // the clock, the QR code and the name each have a place of their own
   const boxes = await Promise.all([".nye-clock .nye-hms", ".cny-scan", ".tv-wordmark"].map((at) => page.locator(at).boundingBox()));

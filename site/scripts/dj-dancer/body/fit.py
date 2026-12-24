@@ -15,10 +15,10 @@ def fit(girth=.93,arm=.80,leg=.835,**k):
     # plain where clothes always are: the breasts' tips and between the legs evened out
     L=lap(len(v),q); n0=v.copy(); on=np.zeros(len(v),bool); on[np.unique(q)]=True; br=on&(A[:,nm.index('Spine2')]+A[:,nm.index('Spine1')]>.55)
     for sx in (-1,1):
-        s_=br&(np.sign(v[:,0])==sx)&(np.abs(v[:,0])>.03)&(np.abs(v[:,0])<.17); i=np.where(s_)[0][np.argmax(v[s_][:,2])]; r=np.linalg.norm(v-v[i],axis=1); w=(1-ss(r,.022,.058))*on
+        s_=br&(np.sign(v[:,0])==sx)&(np.abs(v[:,0])>.03)&(np.abs(v[:,0])<.17); i=np.where(s_)[0][np.argmax(v[s_][:,2])]; r=np.linalg.norm(v-v[i],axis=1); w=(1-ss(r,.028,.066))*on
         for _ in range(60): v=v+(L@v-v)*w[:,None]*.6
         # what evening out takes off, given back as a round shape
-        d=n0[i]-v[i]; print('evened out',(np.linalg.norm(d)*1000).round(1),'mm'); v=v+np.outer(np.clip(1-(r/.078)**2,0,1)**2*on,d)*.80
+        d=n0[i]-v[i]; print('evened out',(np.linalg.norm(d)*1000).round(1),'mm'); v=v+np.outer(np.clip(1-(r/.090)**2,0,1)**2*on,d)*.80
     cr=J['LeftUpLeg'][0]*.5+J['RightUpLeg'][0]*.5; w=(1-ss(np.abs(v[:,0]),.028,.055))*(1-ss(np.abs(v[:,1]-cr[1]+.075),.05,.10))*on
     for _ in range(80): v=v+(L@v-v)*w[:,None]*.6
     # each bone's own move
@@ -51,9 +51,16 @@ def fit(girth=.93,arm=.80,leg=.835,**k):
     from scipy.ndimage import gaussian_filter1d
     for s_ in ('Left','Right'):
         i=np.where((A[:,nm.index(s_+'Foot')]+A[:,nm.index(s_+'ToeBase')]>.5)&on)[0]; zz=np.arange(.02,.20,.004); lo=np.array([X[i][np.abs(X[i][:,2]-z)<.006][:,1].min() if (np.abs(X[i][:,2]-z)<.006).any() else np.nan for z in zz]); gg=np.isfinite(lo); lo=np.interp(zz,zz[gg],lo[gg]); sh=np.where(zz>.07,.0072-lo,0); sh=np.maximum(gaussian_filter1d(sh,1.6),0); X[i,1]+=np.interp(X[i,2],zz,sh)
+    # round shoulders: where an arm hangs from her, each place goes with its neighbours, so a lowered arm leaves no corner
+    for s_ in ('Left','Right'):
+        r=np.linalg.norm(X-T[s_+'Arm'],axis=1); k_=((1-ss(r,.075,.135))*on)[:,None]
+        for _ in range(22): A=A+(L@A-A)*k_*.6
+    A=(A/np.maximum(A.sum(1,keepdims=True),1e-9)).astype(np.float32)
     JJ={n:((M[n]@np.r_[J[n][0],1])[:3],(M[n]@np.r_[J[n][1],1])[:3]) for n in nm}
-    return dict(v=X,uv=uv,q=q,qt=ft[g=='body'],A=A,nm=nm,J=JJ,par=par,T=T,L=L)
+    # her throat, collarbones and shoulders finer, then carved
+    from throat import finer,carve; c=X[q].mean(1); X,q,A=finer(X,q,A,(c[:,1]>1.27)&~((c[:,1]>1.50)&(np.abs(c[:,0])<.12))); from neck import tri,normals,closest; t=tri(q); X0=X; X,_,sunk=carve(X0,normals(X0,t),lambda L: closest(L,X0,t)[0])
+    return dict(v=X,v0=X0,sunk=sunk,q=q,A=A,nm=nm,J=JJ,par=par,T=T)
 if __name__=='__main__':
     B=fit(); v=B['v'][np.unique(B['q'])]; print('box',v.min(0).round(3),v.max(0).round(3)); 
     for n in ('LeftHand','LeftHandIndex1','LeftHandIndex3','LeftHandThumb3','LeftToeBase'): print(n,B['J'][n][0].round(3),B['J'][n][1].round(3))
-    np.savez_compressed(W/'fit.npz',v=B['v'],uv=B['uv'],q=B['q'],qt=B['qt'],A=B['A'],nm=B['nm'],JH=np.array([B['J'][n][0] for n in B['nm']]),JT=np.array([B['J'][n][1] for n in B['nm']]))
+    np.savez_compressed(W/'fit.npz',v=B['v'],v0=B['v0'],sunk=B['sunk'],q=B['q'],A=B['A'],nm=B['nm'],JH=np.array([B['J'][n][0] for n in B['nm']]),JT=np.array([B['J'][n][1] for n in B['nm']]))

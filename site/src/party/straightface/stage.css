@@ -77,7 +77,7 @@
   position: relative;
   display: grid;
   justify-items: center;
-  --lw: min(74vw, 292px, calc((100svh - var(--lect-rest, 474px)) * 0.94));
+  --lw: min(74vw, 292px, calc((100svh - var(--lect-rest, 488px)) * 0.94));
 }
 .lect-lamp {
   position: absolute;

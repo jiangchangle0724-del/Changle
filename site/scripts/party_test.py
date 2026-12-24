@@ -778,6 +778,182 @@ def t_superlatives_switch(browser):
         g.context.close()
 
 
+def t_superlatives_wrap(browser):
+    """收场: the group photo before the last award, from the stamp, the sheet, the way out, and the foot."""
+    pg = phone(browser, "solo-wrap", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(700)
+    head = lambda: pg.locator(".ui-game-header").inner_text()
+    # everyone's trophies on the photograph, by name
+    cups = lambda: pg.evaluate("() => Object.fromEntries([...document.querySelectorAll('.aw-last')].map((e) => [e.querySelector('.aw-last-name').textContent, e.querySelectorAll('.aw-last-cups > img').length]))")
+    photo = lambda: until(lambda: pg.locator(".aw-finale").count() == 1, 5000)
+
+    def sheet():
+        pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+        until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000)
+        pg.wait_for_timeout(500)
+
+    def stamp(who):
+        sup_btn(pg, "三、二、一，指！").click()
+        until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000)
+        pg.locator(".aw-star", has_text=who).click()
+        pg.wait_for_selector(".aw-winner")
+        pg.wait_for_timeout(700)
+        pg.locator(".game-foot .btn-primary").click()
+        pg.wait_for_selector(".stamp-layer")
+        pg.wait_for_timeout(900)
+
+    def go_on():
+        """The toast, then five more."""
+        pg.wait_for_timeout(500)
+        sup_btn(pg, "全场干杯").click()
+        clear_stamps([pg])
+        sup_btn(pg, "再来几个奖").click()
+        pg.wait_for_timeout(500)
+        sup_done(pg, "再来 5 个奖")
+        pg.wait_for_selector(".aw-tags")
+        pg.wait_for_timeout(700)
+
+    on_stamp = lambda label: pg.locator(".stamp-layer .btn", has_text=label)
+    sheet()
+    ok(pg.locator(".aw-wrap-row").count() == 0, "wrap: no photo to take before anybody has an award")
+    sup_done(pg)
+    stamp("Mia")
+    ok(on_stamp("收场").count() == 1 and on_stamp("继续").count() == 1, "wrap: beside the button that goes on, on the winner's stamp")
+    on_stamp("收场").click()
+    ok(until(lambda: on_stamp("拍大合照").count() == 1, 1500) and pg.locator(".stamp-layer").count() == 1 and pg.locator(".aw-finale").count() == 0, "wrap: one tap only asks")
+    shot(pg, "sup-wrap")
+    pg.wait_for_timeout(450)
+    on_stamp("继续").click()
+    ok(until(lambda: "第 2 / 5" in head() and pg.locator(".aw-tags").count() == 1, 3000), "wrap: a slip of the thumb: on with the second award")
+    pg.wait_for_timeout(600)
+    stamp("Jay")
+    on_stamp("收场").click()
+    pg.wait_for_timeout(500)
+    on_stamp("拍大合照").click()
+    ok(photo() and "第 2 / 2" in head() and pg.locator(".stamp-layer").count() == 0, "wrap: then the photograph, two of two")
+    ok(cups() == {"Steve": 0, "Mia": 1, "Jay": 1, "Kev": 0} and all(t.strip() for t in pg.locator(".aw-last-title").all_inner_texts()), f"wrap: with the two awards given, and a title for everyone {cups()}")
+    go_on()
+    ok("第 3 / 7" in head(), "wrap: and the night can still go on from there")
+    # on the way out, with a title on the sign that is nobody's yet
+    pg.locator(".ui-hall").click()
+    ok(until(lambda: pg.locator(".aw-parting").count() == 1, 2000) and "颁了 2 个奖，还有 5 个没颁" in pg.locator(".aw-parting").inner_text(), "wrap: leaving in the middle, the photo nobody has taken yet")
+    pg.wait_for_timeout(500)
+    ok(pg.evaluate("() => { const c = document.querySelector('.aw-parting').getBoundingClientRect(), l = document.querySelector('.game-tally-top').getBoundingClientRect(); return c.top >= 0 && c.bottom <= l.top; }"), "wrap: over who drank how much, however long that is")
+    shot(pg, "sup-wrap-leave")
+    pg.locator(".aw-parting").get_by_role("button", name="拍了再走").click()
+    ok(photo() and pg.locator("dialog.ui-sheet[open]").count() == 0 and "第 2 / 2" in head() and sum(cups().values()) == 2, "wrap: taken, and the title on the sign goes")
+    go_on()
+    sheet()
+    pg.locator(".aw-wrap-row").get_by_role("button", name="收场，拍大合照").click()
+    ok(photo() and "第 2 / 2" in head(), "wrap: and from the sheet with the packs")
+    errors([pg])
+    pg.context.close()
+
+    # 悄悄投: everybody has voted on the whole set, so what is still sealed is opened for the photograph
+    pg = phone(browser, "secret-wrap", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(600)
+    sup_mode(pg, "悄悄投")
+    pg.get_by_role("button", name="开始颁奖").click()
+    plan = {"Steve": ["Mia", "Jay", "Kev", "Mia", "Mia"], "Mia": ["Jay", "Jay", "Kev", "Steve", "Jay"], "Jay": ["Mia", "Kev", "Kev", "Steve", "Mia"], "Kev": ["Mia", "Jay", "Jay", "Mia", "Mia"]}
+    for p in PLAYERS[:4]:
+        pg.wait_for_selector(".aw-pass")
+        pg.wait_for_timeout(450)
+        pg.locator(".game-foot .btn", has_text=f"我是 {p['name']}").click()
+        pg.wait_for_selector(".aw-steps")
+        for n, to in enumerate(plan[p["name"]]):
+            until(lambda: pg.locator(".aw-steps > li.is-lit").count() == n and pg.locator(".aw-star[aria-pressed=true]").count() == 0, 3000)
+            pg.locator(".aw-star", has_text=to).click()
+            pg.wait_for_timeout(60)
+        pg.wait_for_timeout(420)
+        pg.locator(".game-foot .btn-primary").click()
+    sup_btn(pg, "拉开大幕").click()
+    for r in range(2):
+        pg.wait_for_selector(".aw-env")
+        pg.wait_for_timeout(700)
+        sup_btn(pg, "拆开").click()
+        pg.wait_for_selector(".aw-winner", timeout=12000)
+        pg.wait_for_timeout(700)
+        pg.locator(".game-foot .btn-primary").click()
+        pg.wait_for_selector(".stamp-layer")
+        pg.wait_for_timeout(700)
+        if r == 0:
+            clear_stamps([pg])
+    on_stamp("收场").click()
+    pg.wait_for_timeout(500)
+    on_stamp("全拆了").click()
+    ok(photo() and "第 5 / 5" in head() and cups() == {"Steve": 1, "Mia": 3, "Jay": 1, "Kev": 1}, f"wrap, secret: two opened, the other three with it: nobody's vote is lost {cups()}")
+    ok(pg.locator(".aw-last.is-best .aw-last-name").all_inner_texts() == ["Mia"], "wrap, secret: the best of the night is who it would have been")
+    errors([pg])
+    pg.context.close()
+
+    # 偷偷问: from the foot, between two titles
+    pg = phone(browser, "whisper-wrap", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(600)
+    sup_mode(pg, "偷偷问")
+    pg.get_by_role("button", name="开始颁奖").click()
+    sup_btn(pg, "我是 Steve").click()
+    pg.wait_for_selector(".aw-star")
+    pg.wait_for_timeout(400)
+    title = sup_title(pg)
+    pg.locator(".aw-star", has_text="Mia").click()
+    sup_btn(pg, "说出来了：Mia！").click()
+    sup_btn(pg, "不看").click()
+    sup_btn(pg, "收场").click()
+    pg.wait_for_timeout(450)
+    sup_btn(pg, "拍大合照").click()
+    ok(photo() and "第 1 / 1" in head() and title in re.sub(r"\s+", "", pg.locator(".aw-last", has_text="Mia").inner_text()), "wrap, paranoia: and the title nobody paid for comes out")
+    errors([pg])
+    pg.context.close()
+
+    # at a table: the host's phone, and every screen goes with it
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_game(host, everyone, "superlatives")
+    host.wait_for_timeout(400)
+    host.get_by_role("button", name="开始颁奖").click()
+    until(lambda: view(host)["phase"] == "vote")
+    host.wait_for_timeout(800)
+    for g, to in ((host, "Mia"), (guests[0], "Jay"), (guests[1], "Mia")):
+        g.locator(".aw-star", has_text=to).click()
+    until(lambda: view(host)["phase"] == "open")
+    opener = by_pid(everyone, view(host)["opener"])
+    opener.wait_for_timeout(600)
+    sup_btn(opener, "拆开").click()
+    ok(until(lambda: view(host)["phase"] == "reveal", 6000), "wrap, a table: a winner")
+    host.wait_for_timeout(700)
+    ok(host.locator(".aw-wrap").count() == 0, "wrap, a table: their sip first")
+    host.locator(".game-foot .btn-primary").click()
+    clear_stamps(everyone)
+    ok(until(lambda: host.locator(".aw-foot .aw-wrap").count() == 1, 4000) and all(g.locator(".aw-wrap").count() == 0 for g in guests), "wrap, a table: between two awards, on the host's phone alone")
+    host.wait_for_timeout(450)
+    host.locator(".aw-foot .aw-wrap").click()
+    ok(until(lambda: sup_btn(host, "拍大合照").count() == 1, 1500) and view(guests[0])["phase"] == "reveal", "wrap, a table: one tap only asks")
+    host.wait_for_timeout(450)
+    sup_btn(host, "接着玩").click()
+    ok(until(lambda: all(view(g)["phase"] == "vote" and view(g)["round"] == 2 for g in everyone), 4000), "wrap, a table: on with the second")
+    # in the middle of a vote, on the host's way out
+    guests[0].wait_for_timeout(700)
+    guests[0].locator(".aw-star", has_text="Jay").click()
+    host.locator(".topbar .ui-hall").click()
+    host.wait_for_timeout(700)
+    ok("颁了 1 个奖，还有 4 个没颁" in host.locator(".aw-parting").inner_text(), "wrap, a table: the photo nobody has taken yet, before the host leaves")
+    host.locator(".aw-parting").get_by_role("button", name="拍了再走").click()
+    ok(until(lambda: all(view(g)["phase"] == "ceremony" and view(g)["round"] == view(g)["total"] == 1 for g in everyone), 4000) and until(lambda: all(g.locator(".aw-finale").count() == 1 for g in everyone), 4000), "wrap, a table: the photograph on every phone")
+    ok(until(lambda: host.locator(".aw-parting").count() == 0, 2000), "wrap, a table: and nothing over it on the host's")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""
     eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
@@ -1305,6 +1481,63 @@ def t_postit_single(browser):
     ok(pg.locator(".pi-haul-title strong").inner_text() == "3", "a tap puts a note right")
     errors([pg])
     pg.context.close()
+
+
+def t_postit_phone(browser):
+    """What only a real iPhone gets: the site's cards about turning it and about its toolbar (they stay away from a browser that a script drives), and the tick under a finger."""
+    ctx = browser.new_context(
+        viewport={"width": 402, "height": 700}, screen={"width": 402, "height": 874}, device_scale_factor=2, has_touch=True, is_mobile=True,
+        user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
+    )
+    pg = ctx.new_page()
+    slow.ease(pg)
+    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    pg._errs, pg._name = [], "iphone"
+    # (how much of the least covered of these buttons its tick lies over, in hundredths)
+    ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
+    card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.wait_for_timeout(2300)
+    ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
+    # a long way along the shelf, and turned before it gets there
+    middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
+    pg.get_by_role("radio", name="世界").click()
+    ok(until(lambda: "温哥华" in (pg.evaluate(middle) or "")), "the pad that was asked for stands in the middle, however far it was")
+    pg.evaluate("() => document.querySelector('.pi-shelf-tabs [role=radio]').click()")
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(900)
+    first = pg.locator(".pi-shelf-slot").first.get_attribute("aria-label")
+    ok(until(lambda: pg.evaluate(middle) == first), "and when the phone is turned on the way, too")
+    pg.wait_for_timeout(1500)
+    if card():
+        pg.get_by_role("button", name="知道了").click()
+    pg.set_viewport_size({"width": 402, "height": 700})
+    pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
+    pg.get_by_role("button", name="开始", exact=True).click()
+    pg.wait_for_selector(".pass-curtain")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".heads-start", timeout=8000)
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(300)
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(1900)
+    ok(pg.locator(".ui-hint").count() == 1 and not card(), "on a forehead, nothing of the site's stands over the word")
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="暂停").click()
+    ok(ticks(".heads-paused .ui-button") > 95, "and the whole of a button")
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.wait_for_timeout(600)
+    ok(not card(), "nor over the notes afterwards")
+    shot(pg, "pi-iphone")
+    errors([pg])
+    ctx.close()
 
 
 def t_postit_film(browser):
@@ -3712,10 +3945,10 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

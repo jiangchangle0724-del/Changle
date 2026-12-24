@@ -51,24 +51,27 @@ bash make.sh party sweet gown club qipao     # 衣服
 
 | 脚本 | 做什么 |
 | --- | --- |
-| `mh`、`fit` | MakeHuman 的身体（亚洲人、瘦、匀称）按她的骨架一段一段转、放长、收细，脚放进十厘米的高跟鞋；一直被衣服盖着的地方抹平。骨架在 `joints-her.json` |
-| `neck`、`head` | 头放到脖子上，接缝两边一个颜色 |
+| `mh`、`fit` | MakeHuman 的身体（亚洲人、瘦、匀称，`HER` 里写着腰、臀、胸、腿各改多少）按她的骨架一段一段转、放长、收细，脚放进十厘米的高跟鞋；一直被衣服盖着的地方抹平。骨架在 `joints-her.json` |
+| `throat` | 脖子、锁骨、肩膀那一片的网格先分细四倍，再雕：颈窝、锁骨、锁骨上面的凹、耳后到颈窝的两条肌肉。每样多深在 `G`，线条在 `COLLAR`、`MUSCLE`。身体和头的脖子用同一个函数雕，接缝才对得上 |
+| `neck`、`head` | 头放到脖子上（多大、多高：`neck.py` 的 `HS`、`HO`，脖子长短就在这里和 `joints-her.json`），接缝两边一个颜色 |
 | `tube`、`wear` | 做衣服的工具：身上任何一段当成一根管子，衣服就是离皮肤几毫米的另一层；直接从身体上裁一块（夹克、靴子、旗袍）；带子；裙子的网；衣服下面的皮肤去掉；每个点跟着哪几根骨头走 |
 | `outfits`、`shoes` | 每套衣服一个函数；凉鞋和靴子 |
-| `person` | 头、眼睛、牙、睫毛、头发拼在一起；头发分成 16 缕，每缕 6 节，页面上用弹簧甩 |
+| `person` | 头、眼睛、牙、睫毛、头发拼在一起；头发分成 16 缕（每缕要么全在胸前要么全在背后），每缕 6 节，页面上自己垂、自己甩（`springs.ts`）；她胸、背、肩膀的形状量成一格一格的给头发躺（`field`） |
 | `makeup` | 妆，画在皮肤图上：平一点的眉、细眼线、淡眼影、卧蚕、腮红、唇色 |
-| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来，偏分，都放到背后；切成一片一片，每片画六十来根 |
+| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来，偏分，大波浪，三成半放到肩膀前面、垂到胸前，其余到背后；切成一片一片，每片画六十来根 |
 | `pics` | 图缩小成 WebP |
 | `../settle.mts`、`../pack.mts` | 裙子先在她身上落好；三角形减少、压缩成页面读的文件 |
 
 想改样子：
 
 - 脸：眼睛大小、脸瘦、下巴、鼻翼在 `head/py/beauty.py` 第一行；眼睛睁多开在 `head/py/export.py` 的 `wide`；妆在 `body/makeup.py`。改完 `bash remake.sh`
-- 头发：长短、卷不卷、分缝在 `hair/grow.py`（`WAVE`、`LONG`、`PART`）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
-- 身材：`fit.py` 的 `girth`、`arm`、`leg` 和 `mh.py` 的 `shape`。改完全部重做一遍
+- 头发：长短、卷不卷、分缝、多少放到前面在 `hair/grow.py`（`WAVE`、`LONG`、`PART`、`ASPLIT`）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
+- 身材：`mh.py` 的 `HER`（腰、臀、胸、大腿……）和 `shape`，`fit.py` 的 `girth`、`arm`、`leg`，骨架 `joints-her.json`。`python3 size.py` 量给你看。改完全部重做一遍；胸的位置变了，领口（`outfits.py` 里每套衣服的高度）要跟着挪，不然 `check()` 不让写文件
 - 加一套衣服：`outfits.py` 加一个函数（照着 `party` 抄），`bash make.sh <名字>`，`dances.ts` 的 `OUTFITS` 写上
 - 只加一个颜色：`dances.ts` 的 `COLOURS` 加一行，不用重做文件
 - 看一眼：没有现成的页面，本地开着网站，电视页的控制台里 `__djOutfit = "gown/emerald"`、`__djDance = "rumba"`（只在开发时有）
+
+她的文件或者舞换了，`dances.ts` 的 `MADE` 也要换（跑 `tests/dancer.test.ts`，它会说写什么）：地址里带着它，浏览器才不会拿旧的头发配新的页面。
 
 别把 `fit.npz`（衣服下面的身体）和 `web/` 放进仓库，`.gitignore` 里写了。
 
@@ -86,6 +89,7 @@ npx tsx scripts/dj-dancer/mocap/pack.ts /tmp/loops public/models/dancer/dance a=
 11 月 21 日起（Steve：「舞蹈动作…一定要…检查没有常见的的AI生成错误，要符合现实物理逻辑」）：
 
 * `retarget.ts`：她的腿和舞者的腿长短不一样，同样的转法脚会落在别处，站着的脚就在地上滑。现在每一帧她的脚踝放到舞者脚踝的位置（按身高缩放），膝盖朝舞者膝盖的方向弯，脚的朝向照舞者。输出里的 feet off by 是够不着的最大距离
+* `retarget.ts` 只把胳膊和腿按骨头的方向对齐；脊椎、脖子、胯、头不对齐，只搬「离站着转了多少」（12 月 23 日前对齐了，她的脖子在每支舞里都往后仰 21 度）。以前做的 20 支用 `trunk.ts` 改过：改过的文件头里有 `mm: 0.1`，别再改第二遍。
 * `loop.ts --travel`：她跳到哪儿就在哪儿（以前每小节把胯走的路去掉，脚就跟着滑）。页面让她的画布跟着她在舞台上走，人留在画布中间（`Dancer3D.tsx`），胳膊不会被画布边切掉。选循环：首尾的姿势最接近、走出去的路最少、整段在画面里的那一段，接缝那半拍一直过渡到开头前一帧。`@bpm` 是 `dances.ts` 里定好的拍子，重剪不会变
 * `srcfacts.ts`：真人自己的动捕在每段循环里脚滑多少，写进 `tests/support/captured.ts`。跳 house、桑巴的人脚本来就擦着地走，这个数就是她的上限（多 0.1，最少 0.15）
 

@@ -1027,6 +1027,22 @@
   padding-top: var(--space-6);
 }
 
+/* ---------- recorded from 约时间's ticket, and on its way back there (FromTable.tsx) ---------- */
+.split-to-ticket {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.split-to-ticket .split-world {
+  width: min(100%, calc(var(--space-12) * 5));
+}
+.split-to-ticket p {
+  margin: 0;
+}
+.split-to-ticket p[role] {
+  color: var(--color-text-2);
+}
+
 /* ---------- a ledger: where you stand, then what was paid ---------- */
 .split-panel {
   display: flex;
@@ -2055,7 +2071,6 @@ button.split-due-ring[class*="is-tone-"] {
    little give */
 .split-due-ring.is-paid {
   color: var(--color-success);
-  cursor: default;
 }
 .split-due-ring.is-fresh svg {
   animation: split-pop var(--dur-emphasis) var(--ease-pop) both;
@@ -2257,7 +2272,7 @@ html[data-split-turn="down"]::view-transition-new(root) {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
-.split-swipe-act.is-again {
+.split-swipe-act:is(.is-again, .is-undo) {
   color: var(--color-text);
   background: var(--color-raised);
 }
@@ -5419,9 +5434,10 @@ a.split-send-link {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 0;
 }
-/* (paid, the line has gone after its amount, to whoever it was for) */
-.split-graph-edge.is-paid {
-  stroke-dashoffset: -1;
+/* (paid, the line is still there, faint: who has paid stays in the picture. Flow.tsx, PAID) */
+.split-graph-edge.is-paid,
+.split-graph-tip.is-paid {
+  opacity: 0.4;
 }
 .split-graph-tip {
   fill: var(--tone, var(--gel));
@@ -5524,9 +5540,22 @@ a.split-send-link {
   height: var(--text-lg);
   color: var(--type-tool);
 }
-.split-graph-tip.is-paid,
-.split-graph-label.is-paid {
-  opacity: 0;
+.split-graph-label.is-paid > rect:first-child {
+  stroke: var(--color-line);
+}
+.split-graph-label.is-paid > text {
+  fill: var(--color-text-2);
+  color: var(--color-text-2);
+}
+.split-graph-check {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.split-graph [data-paid] {
+  cursor: pointer;
 }
 
 /* ---------- pressed, everything answers; close together, apart; read, it fits (the touch round, T4) ---------- */

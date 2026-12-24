@@ -4,7 +4,7 @@
 # yours). `ios-look` photographs what a page can open by itself; this one does what only a finger can: start
 # the sound, press what is really on top, play a whole game. A line "ios-touch: tune" in the pull request's
 # text plays just that one. What is already on main can be played too, without a pull request, at an hour
-# when a Mac is free: `gh workflow run ios-touch.yml -f only=tune`. What it found is the run's log; pictures
+# when a Mac is free: `gh workflow run ios-touch.yml -f only=tune` (`-f mac=macos-latest` for the other kind of Mac). What it found is the run's log; pictures
 # and films are its artifact (`gh run download`). Free on a public repository. Nothing here blocks a merge.
 name: ios touch
 
@@ -17,6 +17,10 @@ on:
         description: "which game (a script in site/scripts/ios_touch/); empty: all of them"
         type: string
         default: ""
+      mac:
+        description: "which Mac: xcode-27 (iOS 27) or macos-latest"
+        type: string
+        default: "xcode-27"
 
 permissions:
   contents: read
@@ -24,7 +28,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ios-touch-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.only }}
+  group: ios-touch-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.only }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 jobs:
@@ -64,11 +68,11 @@ jobs:
 
   touch:
     needs: build
-    # (not macos-latest: every other look at an iPhone here waits for those, and on a busy day GitHub gives up on a
-    # job after half an hour. xcode-27, found by the wish jar's chat on 2026-12-22, is an image of its own, with the
-    # newest iPhone. Nor an Intel one: with no graphics chip a page like ours takes minutes to draw.
-    # "Not acquired by Runner"? Ask again; nights go best)
-    runs-on: xcode-27
+    # (xcode-27, found by the wish jar's chat on 2026-12-22, is an image of its own with the newest iPhone and a queue of
+    # its own; macos-latest is the one every other look at an iPhone here waits for: a line "ios-mac: latest" in the pull
+    # request's text asks for that. Some evenings neither comes, and GitHub gives up after half an hour with "not acquired
+    # by Runner": ask again. No Intel one: with no graphics chip a page like ours takes minutes to draw)
+    runs-on: "${{ inputs.mac || (contains(github.event.pull_request.body, 'ios-mac: latest') && 'macos-latest') || 'xcode-27' }}"
     timeout-minutes: 45
     defaults:
       run:

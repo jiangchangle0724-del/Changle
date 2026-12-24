@@ -32,7 +32,7 @@ budget stays as it is). Paste the output into the PR.
 | `again` | someone taps 再来一局 / play again in a game's summary, or goes on to another game from 下一道 (2026-12-22) | the game id; `next` for 下一道 |
 | `join` | someone sits down at an online table | `scan` (from the scan sheet), `code` (typed), `link` (opened a /t/ link) |
 | `share` | a share button is used (`navigator.share`, a poster saved, an invite copied) | where: the game id, or `invite` |
-| `open` | (tools, 2026-12-22) a friend's phone has the shared link open for the first time | the tool's id: `when`, `eat`, `split`, `tuan` |
+| `open` | (tools, 2026-12-22) a friend's phone has the shared link open for the first time | the tool's id: `when`, `eat`, `split`, `tuan`, `wish` |
 | `fill` | (tools) that friend does their part for the first time: fills in, votes, orders. Counted as well as `join`, which doesn't say where | the tool's id |
 | `set` | (tools) it's decided: the time is set, the place chosen | the tool's id |
 | `step` | how far people get inside a tool on its own address. Only through the rooms server's door for tools (`site/worker/tool.ts`); a page that sends it is not counted | `<tool>-<step>`, which the tool's own server checks |
@@ -88,9 +88,12 @@ tokens only:
 - (2026-12-22) A tool that counts any of `open`, `fill` and `set`: its steps, last 7 days: made (`start` and
   `again`), opened, filled in (and its share of opened), settled (and its share of made), passed on. 约时间
   does, and 两清 since 2026-12-23 (`fill` is a friend saying which one they are, `set` the last transfer
-  marked); another tool only has to send them. A tool that isn't in `GAMES` gets its name in `tools`.
-- (2026-12-22) `step`: a table of its own, the last 7 days beside the whole count (kept for 400 days). It
-  isn't there until a tool has counted one.
+  marked); another tool only has to send them. A tool that isn't in `GAMES` gets its name in `tools`. One whose steps go by
+  other words says them in `own`: 许愿罐 (`wish`, 2026-12-23) has visits that began on its page in the place of
+  `start`, a friend's link to a star, a first star lit (`fill`), a wish made (`set`), passed on.
+- (2026-12-22) `step`: a table for each tool that counts them, the last 7 days beside the whole count (kept for
+  400 days). It isn't there until a tool has counted one. Since 2026-12-23 the steps stand in order and by name:
+  give yours one in `inner` (`site/src/account/AdminEvents.tsx`), or it shows its id, last.
 - A note in small type: counted without names or devices; our own test robots are left out.
 
 ## Where to call track()

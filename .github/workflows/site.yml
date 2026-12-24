@@ -63,6 +63,7 @@ jobs:
       - run: npx tsx tests/dice.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
+      - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
@@ -121,6 +122,7 @@ jobs:
       - run: npx tsx tests/split-keys.test.ts
       - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/split-worlds.test.ts
+      - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts

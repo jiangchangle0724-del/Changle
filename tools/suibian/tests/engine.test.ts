@@ -557,6 +557,28 @@ test("a place hardly anyone has rated gives way to rated ones, unless it is a pi
   assert.equal(ranked([picked, rated])[0], picked.id);
 });
 
+test("where people go comes first: thousands of ratings before a few more stars, within reason (Steve, 2026-12-22)", () => {
+  // 「你应该优先推荐这些评论多的或者开业时间长的，评分可能低一点但是人家去的人多啊」. All in one city, open, and the same food.
+  const richmond = { center: { lat: 49.17, lng: -123.13, label: "Richmond" }, range: "area" as const };
+  const p = (id: string, rating: number, ratings: number, o: Partial<Place> = {}) => place({ id, cuisine: "chinese", rating, ratings, ...o });
+  const order = (...ps: Place[]) => ranked(ps, { ...richmond, likes: { chinese: 1 } });
+  assert.deepEqual(order(p("new", 4.9, 300), p("corner", 4.2, 200), p("everyone", 4.3, 3500), p("known", 4.6, 1500)), ["everyone", "known", "new", "corner"]);
+  // Between places about as well known the stars decide, and a crowd doesn't save a poor one.
+  assert.deepEqual(order(p("more", 4.4, 650), p("better", 4.8, 500)), ["better", "more"]);
+  assert.deepEqual(order(p("foodcourt", 3.4, 4000), p("good", 4.5, 400)), ["good", "foodcourt"]);
+  // Asked for 酸菜鱼 in a line: the first in Google's answer to that before a better known one further down it.
+  assert.deepEqual(order(p("known", 4.4, 1500, { asked: 15 }), p("first", 4.4, 300, { asked: 1 })), ["first", "known"]);
+  // On a list, it's known however few rated it on Google.
+  const listed = p("listed", 4.5, 90, { badges: [{ source: "cra", label: { zh: "金奖", en: "Gold" } }] });
+  assert.deepEqual(order(p("plain", 4.5, 400), listed), ["listed", "plain"]);
+  // A severe allergy, 🚫 and what's closed go down all the same: only the order among equals changed.
+  assert.deepEqual(order(p("shut", 4.3, 3500, { openNow: false, closesAt: undefined }), p("open", 4.2, 200)), ["open", "shut"]);
+  // And its card says so.
+  const why = (x: Place) => reasonsFor(x, { limits: none, ...richmond, now: NOW });
+  assert.ok(why(p("a", 4.3, 3500)).includes("crowd"));
+  assert.ok(!why(p("b", 4.3, 900)).includes("crowd") && !why(p("c", 3.4, 4000)).includes("crowd"));
+});
+
 test("wait: dinner peak at a very popular place is red; quiet afternoon is green; our reports win", () => {
   const busy = place({ ratings: 3000, waitQuote: { text: "排了40分钟", author: "x" } });
   assert.equal(estimateWait(busy, { dow: 5, minutes: 19 * 60 }).level, 2);

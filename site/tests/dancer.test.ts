@@ -16,16 +16,17 @@
  *     her planted foot slides back in it (her `stride`), so her feet keep still on the stage going by; a step on each
  *     beat, or on every other on a much faster song.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
-import { COLOURS, cutOf, danceAt, DANCE_BEATS, danceRate, DANCES, FIG_DIR, figFile, IDLES, idleAt, lookOf, LOOKS, OUTFITS, outfitFor, readDance, stepsPerBeat, WALKS, type Look } from "../src/party/dj/dancer/dances";
+import { COLOURS, cutOf, danceAt, DANCE_BEATS, danceRate, DANCES, FIG_DIR, figFile, IDLES, idleAt, lookOf, LOOKS, MADE, OUTFITS, outfitFor, readDance, stepsPerBeat, WALKS, type Look } from "../src/party/dj/dancer/dances";
 import { danceClip } from "../src/party/dj/dancer/her";
 import { asSelf, dressed, readFig, type Self } from "../src/party/dj/dancer/figure";
 import { easeShoulders } from "../src/party/dj/dancer/limbs";
-import { Solid } from "../src/party/dj/dancer/solid";
+import { Field, Solid } from "../src/party/dj/dancer/solid";
 import type { Maps } from "../src/party/dj/dancer/stuff";
 import { feetOf, plantFeet, standFeet } from "../src/party/dj/dancer/plant";
 import { entryOf } from "../src/party/dj/dancer/entry";
@@ -44,6 +45,8 @@ function ok(cond: unknown, msg: string) {
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 const dir = join(here, "public/models/dancer");
+/** a file of hers, from its address */
+const onDisk = (address: string) => join(here, "public", address.split("?")[0]);
 
 const unzip = (f: string) => {
   const u = gunzipSync(readFileSync(f));
@@ -57,7 +60,7 @@ for (const s of ["Left", "Right"]) BONES.push(...["Shoulder", "Arm", "ForeArm", 
 async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
   const at = `${outfit}:`;
   // 1. herself in it
-  const file = join(here, "public", figFile(outfit));
+  const file = onDisk(figFile(outfit));
   ok(existsSync(file), `${at} its file is there`);
   if (!existsSync(file)) return;
   const wear = await readFig(unzip(file));
@@ -140,7 +143,7 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
   // her shape, that her hands are kept out of (Nov 25; dancer/hands.ts), and her hair (solid.ts)
   const body = bodyFrom(root, wear.file.shapes ?? []);
   ok(body && body.parts.length === 6 && body.arms.length === 2, `${at} her trunk's and thighs' shape in her file, for her hands (${body?.parts.map((p) => p.bone.name).join(", ")})`);
-  const solid = new Solid(me.fig.file.hair?.on ?? []);
+  const solid = new Field(me.fig.file.hair!.on);
   const own = new Solid((wear.file.shapes ?? []).filter((q) => /Hips|Leg/.test(q.bone)));
   const skirt = her.skirt!;
   ok(skirt && skirt.length > 500 * 3, `${at} her skirt is cloth (${skirt?.length / 3} points)`);
@@ -201,7 +204,10 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
     let lowFoot = 0;
     let far = 0;
     let shrug = 0;
+    let nods = 0;
     const v = new THREE.Vector3();
+    // (how far below the bottom of her neck her shoulders hang as she was made)
+    const hang = wear.file.rest.Neck[1] - wear.file.rest.LeftArm[1];
     for (let k = 0; k < 24; k++) {
       a.time = (k / 24) * h.beats;
       mixer.update(0);
@@ -210,14 +216,18 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       lowFoot = Math.max(lowFoot, Math.abs(fy - ankle));
       const hp = hips.getWorldPosition(new THREE.Vector3());
       far = Math.max(far, Math.hypot(hp.x, hp.z));
+      // (Dec 23; Steve: "脖子部分看起来还是有点别扭": the dances had her neck bent back from her chest by thirty degrees, all through)
+      const nq = bones.get("Neck")!.quaternion;
+      nods += (2 * Math.atan2(nq.x, nq.w)) / 24;
       // (her arms down, her shoulders are too: Dec 22, they were up round her ears in every dance)
       for (const q of ["Left", "Right"]) {
         const [sh, el, ch, nk] = [`${q}Arm`, `${q}ForeArm`, "Spine2", "Neck"].map((b) => bones.get(b)!.getWorldPosition(new THREE.Vector3()));
         const up = nk.clone().sub(ch).normalize();
-        if (el.clone().sub(sh).normalize().dot(up) < -0.7) shrug = Math.max(shrug, sh.clone().sub(nk).dot(up) + 0.135);
+        if (el.clone().sub(sh).normalize().dot(up) < -0.7) shrug = Math.max(shrug, sh.clone().sub(nk).dot(up) + hang);
       }
     }
     ok(shrug < 0.05, `${at} ${d.id}: with her arms down her shoulders are down (${(shrug * 100).toFixed(1)} cm up at most)`);
+    ok(Math.abs(nods) < 0.35, `${at} ${d.id}: her neck comes up out of her chest as it does standing (${Math.round((nods * 180) / Math.PI)} degrees off, on the whole)`);
     ok(lowFoot < 0.3, `${at} ${d.id}: a foot near the floor all through (ankle off its rest height by ${lowFoot.toFixed(2)} m at most)`);
     // 5. a walk: how far a step takes her, from how fast her planted foot (the lower one) slides back
     if (d.stride && !checkedDances.has(`${d.id} stride`)) {
@@ -257,7 +267,8 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       const f = motionFacts(n, n / (h.beats * h.beat), pose, { ankle, toe }, !!d.stride);
       if (process.env.MOTION_TABLE) console.log("MOTION", d.id, JSON.stringify(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Math.round(v * 1000) / 1000]))));
       // (her feet may slide as much as the real dancer's did there: support/motion.ts, LIMITS)
-      const limit = { ...LIMITS, skate: Math.max(LIMITS.skate, (CAPTURED_SKATE[d.id] ?? 0) + 0.1) };
+      // (a frame either way is only how the file's numbers are rounded)
+      const limit = { ...LIMITS, skate: Math.max(LIMITS.skate, (CAPTURED_SKATE[d.id] ?? 0) + 0.1) + 1 / n };
       const bad = (Object.keys(limit) as (keyof typeof limit)[]).filter((k) => f[k] > limit[k]);
       ok(!bad.length, `${d.id}: moves like a person (${bad.length ? bad.map((k) => `${k} ${f[k].toFixed(2)} over ${limit[k].toFixed(2)}`).join(", ") : "no skating, sinking, floating, knees bending back, hands in her, falling off a foot, jerks or seam"})`);
     }
@@ -374,7 +385,7 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       let short = 0;
       let out = 0;
       let seen = 0;
-      const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail) }));
+      const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail), near: Math.min(0, c[c.length - 1].near) }));
       const before = tips.map(() => new THREE.Vector3());
       const fps = 60;
       const beatS = 60 / d.bpm;
@@ -385,13 +396,14 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
         root.updateMatrixWorld(true);
         her.swing(1 / fps);
         root.updateMatrixWorld(true);
-        for (const b of new Set(solid.bones)) solid.bone(b, bones.get(b)!.matrixWorld.elements);
+        solid.bone(bones.get(solid.name)!.matrixWorld.elements);
         tips.forEach((t, i) => {
           const p = t.tail.clone().applyMatrix4(t.bone.matrixWorld);
           if (!Number.isFinite(p.x + p.y + p.z)) bad++;
           if (k > 0 && p.distanceTo(before[i]) > 1e-4) moved++;
           before[i].copy(p);
-          const deep = solid.depth(p.x, p.y, p.z, 0);
+          // (a lock spreads round its chain, whose end may lie a few millimetres in her as it was made)
+          const deep = solid.depth(p.x, p.y, p.z, t.near);
           hairMost = Math.max(hairMost, deep);
           if (deep > 0.006) hairIn++;
         });
@@ -445,12 +457,17 @@ async function main() {
   console.log(`her outfits: ${outfits.join(", ")}`);
   // (herself, once: one face in every outfit; her pictures are there, not read here)
   const PICTURES = ["face", "back", "mask", "bump", "smile", "eye", "lash", "hair"];
+  // (their addresses change with them: dances.ts MADE)
+  const sum = createHash("sha256");
+  for (const d of ["fig", "dance"]) for (const f of readdirSync(join(dir, d)).sort()) sum.update(f).update(readFileSync(join(dir, d, f)));
+  const made = sum.digest("hex").slice(0, 8);
+  ok(MADE === made, `her files' addresses are this making of them (dances.ts: MADE = "${made}")`);
   ok(PICTURES.every((n) => existsSync(join(here, "public", FIG_DIR, `${n}.webp`))), "her pictures are there");
   const me = asSelf(await readFig(unzip(join(here, "public", FIG_DIR, "person.fig.gz"))), Object.fromEntries(PICTURES.map((n) => [n, new THREE.Texture()])) as Maps);
   const checkedDances = new Set<string>();
   for (const cut of cuts) await oneOutfit(me, cut, checkedDances);
   for (const o of outfits.filter((x) => x.includes("/"))) {
-    const wear = await readFig(unzip(join(here, "public", figFile(o))));
+    const wear = await readFig(unzip(onDisk(figFile(o))));
     const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat)]);
     const lost = Object.keys(COLOURS[o] ?? { none: "" }).filter((m) => !has.has(m));
     ok(!lost.length, `${o}: each stuff it changes is one its cut has${lost.length ? ` (not ${lost.join(", ")})` : ""}`);

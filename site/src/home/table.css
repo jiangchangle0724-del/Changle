@@ -350,7 +350,8 @@
 /* a phone on its side: the table on the left, as tall as the screen; its words and buttons on the right */
 @media (orientation: landscape) and (max-height: 520px) {
   .lazy-susan {
-    --u: min((50vw - 40px) / 390, (100dvh - 72px) / 338);
+    /* (84px is the bar at the top and a little air under the row of people) */
+    --u: min((50vw - 40px) / 390, (100dvh - 84px - env(safe-area-inset-bottom, 0px)) / 338);
     grid-row: 1 / 3;
     margin-inline: 0;
     overflow: visible;
@@ -366,6 +367,13 @@
   }
   .pick {
     align-self: end;
+  }
+  /* (on the rim of the table, as it is upright: over its name it was under the bar at the top) */
+  .pick-hint {
+    top: auto;
+    bottom: calc(-1 * var(--space-12));
+    left: calc(-50% - var(--space-3));
+    transform: translateX(-50%);
   }
   .seats {
     align-self: start;

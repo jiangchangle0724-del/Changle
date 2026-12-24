@@ -48,10 +48,11 @@ export interface Ev {
   q?: string;
 }
 
-/** The two weeks as the phone gets them. */
+/** The two weeks as the phone gets them: the list's edition in its language (src/edition.ts), and the weather. */
 export interface Deck {
   /** The list's own time: a newer one means a newer list. */
   at: string;
+  /** The first and the last day published. */
   from: string;
   to: string;
   days: Record<string, Sky>;

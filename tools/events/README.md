@@ -6,13 +6,13 @@ Cloudflare Worker, like 随便 (`tools/suibian`). The plan is `docs/whats-on-v2.
 works is [CONTRACTS.md](CONTRACTS.md).
 
 Where it is: the foundation (gate A's tasks A1, A2, A5). Each morning's run reads Luma's
-Vancouver calendar, the Vancouver and Richmond public libraries' events (handed over by a GitHub job, see Live), Burnaby's library's own feed, UBC's calendar (only what
+Vancouver calendar, the Vancouver and Richmond public libraries' own RSS feeds of their events (handed over by a GitHub job, see Live), Burnaby's library's own feed, UBC's calendar (only what
 anyone can walk into: open to all or the community, in person on the Vancouver campus), SFU's
 calendar (LiveWhale's JSON, `src/parsers/livewhale.ts`; the same rule: SFU's audience "Public", in
 person, not a defence, info session or student service, except an art student's thesis show),
 Showpass (its public API, `src/parsers/showpass.ts`: every date as "showpass", what runs longer than
 a day, like the Christmas Market's season, as "showpass-season"; no student club's, nothing on a
-campus, no membership or pass), Eventbrite (the venues of the organizers followed, with Steve's token), Meetup
+campus, no membership or pass), Eventbrite (some 80 organizers followed, each one's own list, with Steve's token), Meetup
 (since 28 November: the groups followed, each one's own public calendar, `src/parsers/meetup.ts`), three
 venues' own calendars and the City of Coquitlam's (since 29 November: `src/parsers/tribe.ts`, The
 Events Calendar's REST API, for Roundhouse, The Dance Centre and Evergreen; `src/parsers/civicplus.ts`),
@@ -30,6 +30,10 @@ colleges' and their teams' public events (since 26 November, `src/parsers/school
 `src/parsers/sidearm.ts`: UBC's and SFU's games played in Greater Vancouver; Capilano's Centre for
 Performing Arts; Langara's Studio 58 plays and community talks; Douglas College's stages, gallery
 and community events; VCC's community events), and Ticketmaster; stores them in D1 and publishes the next 14 days to KV (473 events on 1 November);
+since 23 December also three dozen sites' own event pages, each read by a recipe of a few lines
+(`src/lists.ts`, `src/parsers/list.ts`: four more libraries, city halls and shopping centres, cinemas,
+the smaller stages, music, museums, UBC's schools of music and theatre, Grouse Mountain), after their
+robots.txt and terms of use were read;
 `/go/api/events` and `/go/api/status` answer, and `/go/preview` shows what's published day by day
 (in Chinese, or English with `?lang=en`; not linked from anywhere and not indexed) to check the run by eye.
 The page itself is at `/go` (src/hub.ts and src/view on the Worker, src/client on the phone;
@@ -68,7 +72,7 @@ npm run typecheck && npm test
 npx playwright install chromium && npm run test:e2e   # the page in a phone's browser (tests/e2e, a hand-made list)
 npm run build      # what the phone downloads, into dist/client (dev, test and deploy run it too)
 npm run dev        # then, in another terminal:
-curl "http://127.0.0.1:8787/__scheduled?cron=0,20,40+13,14+*+*+*"   # a morning trigger, now
+curl "http://127.0.0.1:8787/__scheduled?cron=*/5+13,14+*+*+*"   # a morning trigger, now
 curl http://127.0.0.1:8787/go/api/status                             # how far it got, its fetch log
 curl "http://127.0.0.1:8787/go/api/events?tag=free&cat=family"
 open http://127.0.0.1:8787/go/preview                               # the same, as a page
@@ -98,25 +102,28 @@ Worker's Deployments page.
   `TICKETMASTER_KEY` (from developer.ticketmaster.com). Without it that source is skipped.
 - Eventbrite (Steve, once; his call on 25 November): its public search is gone, so What's On follows
   organizers, each through one of their events (`src/follows.ts`: the seeds there, and later the
-  events Steve lets in from submissions), and reads the public events at each one's venue with
-  Steve's own token (an organization's own list Eventbrite gives only to its members: HTTP 403). On the Worker, Settings > Variables and Secrets > add a Secret named `EVENTBRITE_TOKEN`: the
+  events Steve lets in from submissions), and reads each organizer's own list of public events with
+  Steve's token (`/v3/organizers/{id}/events/`, since 23 December; before, the events at the places it
+  used, most of which listed nothing; an organization's list Eventbrite gives only to its members).
+  On the Worker, Settings > Variables and Secrets > add a Secret named `EVENTBRITE_TOKEN`: the
   "Private token" of an API key made at eventbrite.com/platform/api-keys. Without it that source is
   skipped, and the daily check doesn't count that as a problem.
 - The Vancouver and Richmond libraries come by a hand-over (`src/handoff.ts`): their site,
   BiblioCommons, answers the Worker 403 since 2 November, and 200 to the same request from anywhere
   else. At 05:50 the GitHub job `.github/workflows/events-libraries.yml` runs `npm run libraries`,
-  which reads their pages exactly as the run would and posts each to `POST /go/api/handoff` on the
+  which reads each library's events feed (RSS: what BiblioCommons' terms let a program read) as far as
+  the two weeks go, cuts it into parts of 50 events and posts each to `POST /go/api/handoff` on the
   Worker's own address, `changle-events.jiangchangle0724.workers.dev` (changle.ca's bot protection
   answers GitHub's machines with a challenge page; that address serves only this and the status), signed
   in with GitHub's own sign-in token (OIDC, `src/oidc.ts`): the Worker checks it against GitHub's
   public keys and takes only this repository's `events-libraries` job on `main`. No secret to set on
-  either side (below). The 06:00 run reads those pages, and fetches a page itself only when none came.
+  either side (below). The 06:00 run reads those parts, and asks a library itself only when none came.
   GitHub starts the job hours late most days (10:52 to 15:44 from 6 to 11 November), after the run
-  went past the libraries: such pages are read as they come, and once a library's last page is in,
+  went past the libraries: such parts are read as they come, and once a library's last part is in,
   the list is published again (`src/arrival.ts`). The job's log says which it was.
   `/go/api/status` shows each step's `via` (`handoff` or `fetch`) and a `note`. To see what the job
   would send, without sending it: `npm run libraries -- --dry-run`. A key (`EVENTS_HANDOFF_KEY`, on
-  the Worker and where the script runs) is only for handing pages over from outside GitHub.
+  the Worker and where the script runs) is only for handing parts over from outside GitHub.
 - The daily health check (`src/health.ts`): at 02:23 the GitHub job `.github/workflows/events-health.yml`
   runs `npm run health`, which reads `/go/api/status` on the Worker's own address and judges
   yesterday: every source in the list read to the end that day or since, the run published, and at
@@ -155,7 +162,7 @@ Steve 11 月 25 日说学校里大众能去的活动也收。每天早上读这�
 
 ### Eventbrite 的钥匙（Steve 设一次）
 
-Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方办活动的场地（venue）上的公开活动。关注谁：`src/follows.ts` 里列了几场活动做起点（11 月 29 日起 10 个主办方：Rickshaw Theatre、The Invisible Orange、华埠团结、华埠基金会的讲故事中心、中山古典园林，和五个常办喜剧的），每场活动在哪个场地，网站第一次读的时候问 Eventbrite；以后网友投稿、Steve 同意的 Eventbrite 活动，它的场地也会加进来。（原来读每个主办方自己的活动单，11 月 29 日发现 Eventbrite 只给主办方自己的成员看，别人一律 403，所以改成按场地读，这是 Eventbrite 开发者论坛上他们自己人给的办法。）
+Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方各自公开的活动单。关注谁：`src/follows.ts` 里列着八十来个（12 月 23 日起；大多写的是它办过的一场活动，网站每小时问 Eventbrite 那场是谁办的，也有直接写主办方编号的）：脱口秀、即兴、话剧、夜店派对、爵士、做饭做陶、桌游、交友、创业和求职，中文的有一批；以后网友投稿、Steve 同意的 Eventbrite 活动，它的主办方也会加进来。（11 月 29 日到 12 月 22 日是按场地读：主办方的下一场常常新建一个场地，16 个场地有 12 个是空的，所以换了读法。）
 
 1. 打开 https://www.eventbrite.com/platform/api-keys ，用自己的邮箱注册或登录（免费）。
 2. 点 Create API Key：名字填「changle.ca 玩什么」，网址填 https://changle.ca/go，勾选同意条款，点 Create Key。Eventbrite 可能先发邮件批准。
@@ -182,6 +189,12 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 
 同一晚 Steve 又点了 Orpheum、VIFF Centre、Fortune Sound、Rogers Arena、Mansion 和夜店。Rogers Arena 和 Mansion 不用另接：它们的活动本来就从 Ticketmaster、Showpass 进来（它们自己的网站不让程序读）。新接四个：Fortune Sound Club 和 Celebrities 自己网站的活动页（晚上 9 点以后算电音夜店，售罄的会标出来）；温哥华市政剧院的总清单，包括 Orpheum、伊丽莎白女王剧院、Vancouver Playhouse 和 ANNEX（只有日期没有钟点，Ticketmaster 或 Showpass 上有同一场的，合成一张卡、用有钟点的那条）；VIFF Centre 的 What's On，每部电影列出的场次各算一个活动。
 
+### 四十多家网站自己的活动页（什么都不用设）
+
+12 月 23 日起（Steve：「我需要更多的活动」），再读四十多家。三十六家读它自己的活动页：素里、高贵林、北温、菲沙河谷四家图书馆；素里、新西敏、本拿比、Discover Surrey，Aberdeen、Park Royal、Brentwood 三个商场，精酿酒厂；Cinematheque、Rio、Park 三家影院；Fox Cabaret、Frankie's、Rogue Folk、Firehall、Massey、Jericho、Chan Centre、The Cultch、Kay Meek、Arts Club、Hollywood、Michael J. Fox 这些剧场和音乐厅，UBC 的音乐、戏剧和亚洲系，即兴喜剧，基督教堂；温哥华美术馆、PoMo 艺术中心；松鸡山；BC 的 AI 社群。每一家在 `src/lists.ts` 里写几行：活动从哪里开始、名字、日期、链接在哪里。另外 Lonsdale Quay、高贵林旅游局和 West End 商圈走日历接口（和 Roundhouse 一样），会展中心、华裔博物馆、PuSh 艺术节、Gateway 剧院、Music on Main 由 AI 从文字里读日期（和北岸旅游局一样）。网站改版读不出来，当天算没读完，前一天的留着，每天的检查会说是哪一家。
+
+加一家之前先看它的 robots.txt 和使用条款：不许程序读的不接（Destination Vancouver、Humanitix、Cypress Mountain、AdmitOne、Songkick 就是这样没接的）。
+
 ### 求职就业，和三个移民服务机构的日历（什么都不用设）
 
 12 月 2 日晚 Steve 要加上本地的求职和职业发展活动（招聘会、简历和面试辅导这些），点名 WorkBC、MOSAIC。12 月 3 日起清单多了第 9 个分类「求职就业」：名字或来源标签说是找工作的（简历诊所、招聘会、模拟面试、WorkBC……）就归这一类，盖过 AI 选的，专为孩子的除外。新接了 MOSAIC、ISSofBC（卑诗移民服务协会）、中侨互助会 SUCCESS 自己的日历，只收线下的，每个都标「新移民」。WorkBC 和别的求职机构在 Eventbrite 上办活动，所以 Eventbrite 多关注了 6 个场地（Career Fair Canada、WorkBC 几个中心、素里的 Options 和 Unify）。LinkedIn 不接：它禁止程序读取，也没有活动接口。
@@ -202,7 +215,7 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 
 ### 两个图书馆的「接力」（什么都不用设）
 
-温哥华和列治文图书馆的活动放在 BiblioCommons 上。11 月 2 日起，它拒绝 Cloudflare 发出的请求（403），同样的请求从别处发是通的。所以现在每天早上 5:50，GitHub 先替网站把这两个图书馆的活动抓好，交给网站；6:00 那一轮直接用交来的。哪天没交来，网站照旧自己去抓，并在日志里写明原因。
+温哥华和列治文图书馆的活动放在 BiblioCommons 上。11 月 2 日起，它拒绝 Cloudflare 发出的请求（403），同样的请求从别处发是通的。所以现在每天早上 5:50，GitHub 先替网站把这两个图书馆的活动抓好，交给网站；6:00 那一轮直接用交来的。读的是图书馆自己给订阅的那份活动 RSS（12 月 23 日起；BiblioCommons 的条款只许程序读它的 RSS）。哪天没交来，网站照旧自己去抓，并在日志里写明原因。
 
 **不用钥匙，什么都不用设。** 网站靠 GitHub 自己的登录凭证认出交东西来的是我们的任务：每次任务开跑，GitHub 都给它开一张签了名的凭证（OIDC token），写明是哪个仓库、哪个分支、哪个任务、怎么开始跑的，很快就过期。网站用 GitHub 公开的钥匙核对签名，再一项一项核对：
 
@@ -214,10 +227,10 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 别人 fork 的仓库、PR、别的分支、别的任务、过期的旧凭证，一律不收。GitHub 和 Cloudflare 两边都没有要保管、要粘贴的东西。
 
 **合并之后可以检查一次**（不查也行，第二天早上 5:50 会自己跑）：GitHub 仓库 → Actions → 左边点 `events-libraries` → 右边 Run workflow → 再点绿色的 Run workflow。要等合并后 Cloudflare 部署完（几分钟）再点。等两三分钟：
-- 绿色对勾：成了。点进去能看到两个图书馆各交了几页、多少活动。
-- 红叉：点进去看红字那一行，告诉 Claude。`HTTP 403 from gateway.bibliocommons.com`：GitHub 也被图书馆挡了。`GitHub token: ...`：网站没认这张凭证，后面写着哪一项不对。
+- 绿色对勾：成了。点进去能看到两个图书馆各交了几份、多少活动。
+- 红叉：点进去看红字那一行，告诉 Claude。`HTTP 403 from vpl.bibliocommons.com`：GitHub 也被图书馆挡了。`GitHub token: ...`：网站没认这张凭证，后面写着哪一项不对。
 
-GitHub 常常拖到中午才跑这个任务，那时早上那一轮早就过去了：网站收到一页就读一页，一个图书馆最后一页到了就重新发布清单。任务日志里每个图书馆后面有一行，写着是「留给早上那一轮」还是「来了就读」、发布了多少个活动。
+GitHub 常常拖到中午才跑这个任务，那时早上那一轮早就过去了：网站收到一份就读一份，一个图书馆最后一份到了就重新发布清单。任务日志里每个图书馆后面有一行，写着是「留给早上那一轮」还是「来了就读」、发布了多少个活动。
 
 打开 changle.ca/go/api/status：`vpl` 和 `rpl` 那几行写着 `"via": "handoff"` 就对了（来了就读的，`note` 结尾是 `read when it came`）；写着 `"via": "fetch"` 的话，看同一行的 `note` 和 `error`。早上那一轮直接去问图书馆，会被挡（403），那是正常的，等 GitHub 交过来就好。
 

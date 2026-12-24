@@ -6,6 +6,8 @@
  */
 import QRCode from "qrcode";
 import { art } from "../../lib/art";
+import { few } from "./Entry";
+import { wrap } from "./lines";
 import { songReady } from "./song";
 import { THING } from "./things";
 
@@ -46,15 +48,15 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Chinese punctuation that may not start a line: it stays at the end of the one before. */
-const NO_START = /^[，。、；：！？）」』”’》〉…,.;:!?)\]]/;
-
 /**
- * The letters, each face from one size of it: measured at 100 and drawn at a scale. A phone looks for the Chinese
- * characters of every size of a font all over again (every size, every weight), and this picture tried its sizes one
- * by one for each name: the page stood still for 7.8 seconds in an iPhone's simulator (2026-12-23).
+ * The letters, each face from one size of it: measured at 100 and drawn at a scale. And only Latin letters are
+ * measured: a Chinese character is as wide as it is high, and to measure one on a canvas an iPhone works out its
+ * outline first, for every size and weight anew (two seconds for a page of them in the simulator, 2026-12-23).
  */
 const EM = 100;
+const SQUARE = "\\u2e80-\\u9fff\\uf900-\\ufaff\\uff01-\\uff60\\u{20000}-\\u{3ffff}";
+/** a line in pieces: Chinese characters, spaces, words */
+const PIECES = new RegExp(`([${SQUARE}]+)|\\s+|[^\\s${SQUARE}]+`, "gu");
 type Face = "serif" | "slant" | "note" | "strong" | "text" | "display";
 /** What stands small beside a headword leans; Chinese characters never do. */
 const beside = (text: string, zh: Face): Face => (/\p{Script=Han}/u.test(text) ? zh : "slant");
@@ -75,14 +77,18 @@ function letters(faces: Record<Face, string>) {
       now = "";
     },
     width(face: Face, px: number, text: string) {
-      const key = `${face} ${text}`;
-      let w = known.get(key);
-      if (w === undefined) {
-        use(face);
-        w = ctx.measureText(text).width;
-        known.set(key, w);
+      let em = 0;
+      for (const [piece, squares] of text.matchAll(PIECES)) {
+        const key = `${face} ${piece}`;
+        let w = squares ? [...squares].length * EM : known.get(key);
+        if (w === undefined) {
+          use(face);
+          w = ctx.measureText(piece).width;
+          known.set(key, w);
+        }
+        em += w;
       }
-      return (w * px) / EM;
+      return (em * px) / EM;
     },
     put(face: Face, px: number, text: string, x: number, y: number) {
       use(face);
@@ -97,37 +103,6 @@ function letters(faces: Record<Face, string>) {
       return Math.max(min, Math.min(start, Math.floor((start * max) / Math.max(1, this.width(face, start, text)))));
     },
   };
-}
-
-/** Lines of text no wider than `max`: Chinese breaks between characters, English between words. */
-function wrap(width: (text: string) => number, text: string, max: number): string[] {
-  const tokens = text.match(/[⺀-鿿豈-﫿　-〿＀-￯]|[^\s⺀-鿿豈-﫿　-〿＀-￯]+|\s+/g) ?? [];
-  const lines: string[] = [];
-  let line = "";
-  for (const tk of tokens) {
-    const next = line + tk;
-    if (!line.trim() || width(next) <= max || NO_START.test(tk)) {
-      line = next;
-      continue;
-    }
-    lines.push(line.trimEnd());
-    line = tk.trimStart();
-  }
-  if (line.trim()) lines.push(line.trimEnd());
-  // a single word wider than the line (a long English word): cut it by letters
-  return lines.flatMap((l) => {
-    if (width(l) <= max) return [l];
-    const out: string[] = [];
-    let part = "";
-    for (const ch of l) {
-      if (part && width(part + ch) > max) {
-        out.push(part);
-        part = "";
-      }
-      part += ch;
-    }
-    return part ? [...out, part] : out;
-  });
 }
 
 /** Its turn for the page, whenever this has had it for a while: someone is looking at the last screen meanwhile. */
@@ -242,9 +217,11 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
     y += 58 + 14;
     for (const w of p.words) {
       await breathe();
-      y += 50;
+      // (one or two characters: larger, as on the slips)
+      const top = { "is-char": 76, "is-pair": 52, "": 40 }[few(w.main)];
+      y += 50 + (top - 40) * 0.8;
       ctx.fillStyle = INK;
-      const px = type.fit("serif", w.main, inner, 40, 24);
+      const px = type.fit("serif", w.main, inner, top, 24);
       put("serif", px, w.main, X, y);
       const mw = type.width("serif", px, w.main);
       const small = Math.min(28, px);

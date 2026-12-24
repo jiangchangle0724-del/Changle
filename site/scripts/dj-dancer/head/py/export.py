@@ -12,7 +12,7 @@ for k_ in range(1,14):
             if j_ not in lev: lev[j_]=k_; nx.append(j_)
     fr=nx
 for i_,k_ in lev.items(): v[i_,1]+=(-1 if b0[i_,1]>-3.36-.0*abs(b0[i_,0]) else 1)*.034*np.exp(-((k_-6.7)/2.6)**2)
-seal=v-np.load(R/'v5.npy'); wide=(d['exs'][ex.index('eyeWide_L')]+d['exs'][ex.index('eyeWide_R')]).astype(np.float64)*.52; v=v+wide; v0=v; v=beauty.shape(v0); E=beauty.eyes()
+seal=v-np.load(R/'v5.npy'); wide=(d['exs'][ex.index('eyeWide_L')]+d['exs'][ex.index('eyeWide_R')]).astype(np.float64)*.12; v=v+wide; v0=v; v=beauty.shape(v0); E=beauty.eyes()
 t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; nv=normals(v,t[:])
 buf=bytearray(); meta={}
 def put(name,a):

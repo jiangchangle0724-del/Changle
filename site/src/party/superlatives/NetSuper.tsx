@@ -36,7 +36,8 @@ import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules } from "./Rules";
 import { useSeatMemory } from "./seats";
 import { play } from "./sounds";
-import { FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import { askLine, FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import { onward, Parting, WrapRow } from "./Wrap";
 import "../../games/GameShell.css";
 import "../../styles/party.css";
 
@@ -81,6 +82,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const [settings, setSettings] = useState(false);
   /** the host's packs and way to play, in the middle of the night or at its end */
   const [retune, setRetune] = useState(false);
+  /** the host has tapped 收场 once: their foot asks whether the photograph really is next */
+  const [sure, setSure] = useState(false);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
   /** paranoia: the name about to be said out loud */
@@ -92,10 +95,11 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const moment = `${v.phase}:${v.ballot}`;
   useTopOfMoment(moment, body);
   // (what comes next stands where the finger just was: a quick second tap must not cast a vote or skip an award)
-  const { fresh, guard } = useFreshTapGuard(`${moment}:${v.stampAt ? 1 : 0}`);
+  const { fresh, guard } = useFreshTapGuard(`${moment}:${v.stampAt ? 1 : 0}${sure ? "?" : ""}`);
   useEffect(() => {
     setWriting(false);
     setSaying(null);
+    setSure(false);
   }, [moment]);
   useCue(v.phase === "vote", () => sfx.pop());
 
@@ -212,6 +216,15 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const spoken = (to: Taste) => ({ packs: to.packs, mode: to.mode === "whisper" ? "whisper" : "vote" });
   const missing = players.filter((p) => !voted.includes(p.id));
   const lastOne = v.round >= v.total;
+  // 收场: the photograph before the last award, from the host's phone, once there is an award to show for it
+  const given = v.phase === "vote" || v.phase === "ask" ? v.round - 1 : v.round;
+  const wrap = () => {
+    setRetune(false);
+    g("photo");
+  };
+  const wrapping = isHost && v.phase !== "setup" && v.phase !== "ceremony" && given > 0 && given < v.total ? { zh, given, left: v.total - given, go: wrap } : null;
+  /** between two awards, on the host's phone: other packs, 收场, or on */
+  const between = (go: ReactNode) => onward({ btn, zh, sure, ask: () => setSure(true), go: crowned(go), next: () => g("next"), off: due, wrap, before: tune });
   const foot: { line?: ReactNode; actions?: ReactNode } = (() => {
     switch (v.phase) {
       case "setup":
@@ -241,10 +254,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             ) : lastOne ? (
               btn(crowned(zh ? "全场大合照" : "The group photo"), () => g("next"))
             ) : (
-              <>
-                {tune}
-                {btn(crowned(zh ? "下一个奖" : "Next award"), () => g("next"))}
-              </>
+              between(zh ? "下一个奖" : "Next award")
             ),
           };
         return { line: v.winners.includes(me) ? <p className="aw-foot-note is-loud">{zh ? "轮到你说两句" : "The floor is yours"}</p> : <Waiting>{watching ? (zh ? "等主人颁下一个奖" : "Waiting for the host") : zh ? "点屏幕，往台上扔东西" : "Tap the screen to throw things"}</Waiting> };
@@ -275,16 +285,9 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             }
           : { line: <Waiting>{zh ? `看 ${name(v.named ?? "")} 敢不敢` : `Will ${name(v.named ?? "")} dare?`}</Waiting> };
       case "peek":
-        return isHost
-          ? {
-              actions: (
-                <>
-                  {!lastOne && tune}
-                  {btn(crowned(lastOne ? (zh ? "全场大合照" : "The group photo") : zh ? `下一题，${v.named === me ? "你" : name(v.named ?? "")}来问` : `Next: ${v.named === me ? "you ask" : `${name(v.named ?? "")} asks`}`), () => g("next"), { off: due })}
-                </>
-              ),
-            }
-          : { line: <Waiting>{zh ? "等主人翻到下一题" : "Waiting for the host"}</Waiting> };
+        if (!isHost) return { line: <Waiting>{zh ? "等主人翻到下一题" : "Waiting for the host"}</Waiting> };
+        if (lastOne) return { actions: btn(crowned(zh ? "全场大合照" : "The group photo"), () => g("next"), { off: due }) };
+        return { actions: between(askLine(name(v.named ?? ""), zh, v.named === me)) };
       default: {
         const photo = btn(
           <>
@@ -307,7 +310,15 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   })();
 
   const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, zh ? `${v.packs.length || packsFor(!!v.family).length} 个题库` : `${v.packs.length || packsFor(!!v.family).length} packs`].join(" · ");
-  const status = v.phase === "setup" ? null : zh ? `第 ${v.round} / ${v.total} 个奖` : `Award ${v.round} of ${v.total}`;
+  const status =
+    v.phase === "setup" ? null : zh ? (
+      `第 ${v.round} / ${v.total} 个奖`
+    ) : (
+      <>
+        <span className="aw-head-word">Award </span>
+        {`${v.round} of ${v.total}`}
+      </>
+    );
 
   const announcer = (
     <Toggle
@@ -334,6 +345,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
       onLeave={onLeave}
       dock={false}
       follow={false}
+      parting={wrapping ? (close) => <Parting {...wrapping} go={() => (close(), wrap())} /> : undefined}
     >
       <Theatre scene={scene} shut={shut} inner={body} quiet={tv}>
         {v.phase === "setup" && (
@@ -556,6 +568,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
         onClose={() => setRetune(false)}
       >
         {announcer}
+        {wrapping && <WrapRow {...wrapping} />}
       </Retune>
     </NetFrame>
   );

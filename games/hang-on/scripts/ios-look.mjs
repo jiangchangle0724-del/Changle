@@ -109,16 +109,20 @@ async function iphone() {
      */
     async turn() {
       const run = (cmd, a, ms) => execFileSync(cmd, a, { encoding: 'utf8', timeout: ms });
-      // 截的图不管手机怎么拿都是竖的，横没横要问页面自己
+      // 截的图不管手机怎么拿都是竖的，横没横要问页面自己。手机先转过去，Safari 过一两分钟才跟着横（没有显卡的 Mac），所以要多问一会儿
       let size = '';
       const keep = heard;
       heard = async (name) => void (name.startsWith('way-') && (size = name.slice(4)));
-      const wide = async () => {
+      const wide = async (seconds) => {
         size = '';
-        for (let k = 0; k < 60 && !size; k++) await wait(1000);
-        const [w, h] = size.split('x').map(Number);
+        let is = false;
+        for (let k = 0; k < seconds && !is; k++) {
+          await wait(1000);
+          const [w, h] = size.split('x').map(Number);
+          is = w > h;
+        }
         say(`页面说自己是 ${size || '（没回话）'}`);
-        return w > h;
+        return is;
       };
       try {
         run('defaults', ['write', 'com.apple.iphonesimulator', 'DevicePreferences', '-dict-add', d.udid, '<dict><key>SimulatorWindowOrientation</key><string>LandscapeLeft</string><key>SimulatorWindowRotationAngle</key><real>-90</real></dict>'], 30_000);
@@ -128,8 +132,7 @@ async function iphone() {
       run('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', d.udid], 120_000);
       await wait(45_000);
       await openUrl(d.udid, `${BASE}/hang-on/which-way`);
-      await wait(8000);
-      let ok = await wide();
+      let ok = await wide(90);
       const script = [
         'with timeout of 280 seconds',
         'tell application "Simulator" to activate',
@@ -145,8 +148,7 @@ async function iphone() {
       for (let k = 1; k <= 2 && !ok; k++) {
         try {
           run('osascript', script.flatMap((l) => ['-e', l]), 300_000);
-          await wait(8000);
-          ok = await wide();
+          ok = await wide(200);
         } catch (e) {
           say(`菜单点不了（第 ${k} 次）：`, String(e.stderr || e.message || e).replace(/\n/g, ' ').slice(0, 300));
         }
@@ -162,8 +164,12 @@ async function iphone() {
       heard = keep;
       return ok;
     },
-    // 不关机：下一趟接着用
-    quit: () => {},
+    // 不关机：下一趟接着用。游戏还开着的话一直占着机器，simctl 连「有哪些手机」都要等四分钟以上（12-23 两种 Mac 上都是这样，
+    // 横过来那一趟一步都没走成），所以换成一张图，歇一会儿
+    async quit() {
+      await openUrl(d.udid, `${BASE}/hang-on/icon.svg`);
+      await wait(15_000);
+    },
   };
 }
 
