@@ -1,0 +1,55 @@
+// The words of 帮人开店 (T122): the site's owner getting a shop ready and sending it (ui/Give.tsx), and whoever it's for
+// looking at it (ui/Take.tsx) and taking it (ui/TakeShop.tsx). They come with those.
+import { addStrings } from "./i18n";
+
+export const GIVE_STRINGS = {
+  // ---------- getting one ready ----------
+  giveTitle: { zh: "帮人开一家店", en: "Set a shop up for someone" },
+  giveLine: { zh: "有人想开店又不会弄？你先帮他弄好，发个链接，他点一下就是他的。", en: "Someone wants a shop but doesn't know where to start? Get it ready and send a link. One tap, and it's theirs." },
+  giveGo: { zh: "开一家", en: "Start one" },
+  giveName: { zh: "店叫什么", en: "What's it called?" },
+  giveKind: { zh: "卖什么", en: "What does it sell?" },
+  giveMake: { zh: "开始弄", en: "Get it ready" },
+  giveMany: { zh: "帮人开的店还有好多没人收，先发出去再开新的。", en: "A lot of the shops you've set up are still waiting. Send those first." },
+  giveCard: { zh: "这家店还没交给店主", en: "This shop isn't its owner's yet" },
+  giveCardLine: { zh: "现在只有你看得到。弄得差不多就发给他，价钱照片他自己也能改。", en: "Only you can see it. Send it once it looks about right: they can change prices and photos themselves." },
+  giveSee: { zh: "看看他会看到什么", en: "See what they'll see" },
+  giveSeeLine: { zh: "他点开链接，先看到的就是这一页", en: "The page their link opens first" },
+  giveSend: { zh: "发给店主", en: "Send it to its owner" },
+  giveSeen: { zh: "{when}打开过", en: "Opened {when}" },
+  giveUnseen: { zh: "还没人打开", en: "Not opened yet" },
+  giveText: { zh: "「{name}」这家店我帮你开好了，点开看看，喜欢就收下：{link}", en: "I've set a shop up for you: {name}. Have a look, and it's yours if you like it: {link}" },
+  giveCopy: { zh: "复制这段话", en: "Copy this message" },
+  giveShare: { zh: "直接发出去", en: "Share it" },
+  giveScan: { zh: "他就在旁边？让他扫一下", en: "Are they next to you? Let them scan this" },
+  giveUntil: { zh: "{when}以前打开都行，只有一个人能收。", en: "Works until {when}. One person can take it." },
+  giveOver: { zh: "链接过期了，换一个新的再发。", en: "This link has run out. Make a new one to send." },
+  giveNew: { zh: "换一个新链接", en: "Make a new link" },
+  giveNewLine: { zh: "发错人了就换一个，旧的马上打不开。", en: "Sent it to the wrong person? A new link stops the old one at once." },
+  giveNewDone: { zh: "换好了，旧链接打不开了", en: "Done. The old link no longer opens" },
+  // ---------- whoever it's for ----------
+  takeBanner: { zh: "这家店是给你开好的，现在只有你看得到。", en: "This shop was made ready for you. Nobody else can see it yet." },
+  takeGo: { zh: "收下这家店", en: "Make it mine" },
+  takeFree: { zh: "免费，不抽成。价钱和照片随时能改。", en: "Free, and no cut. Change prices and photos any time." },
+  takeHold: { zh: "收下以后，客人就能这样点进来", en: "Once it's yours, people can tap through like this" },
+  takeOver: { zh: "这个链接打不开了", en: "This link doesn't open any more" },
+  takeOverLine: { zh: "店还在。跟发给你的人说一声，再要一个新的。", en: "The shop is still there. Ask whoever sent it to you for a new one." },
+  takeSignIn: { zh: "登录一下，店就是你的", en: "Sign in, and the shop is yours" },
+  takeSignInLine: { zh: "用你自己的邮箱。以后看订单、改价钱都用它。", en: "Use your own email. It's how you'll see orders and change prices." },
+  takeCheck: { zh: "看看对不对", en: "Does it look right?" },
+  takeCheckLine: { zh: "名字、怎么收款，以后也能改。网址开门以后就不能改了。", en: "Its name and how you're paid can change later. Its link can't, once it's open." },
+  takeLast: { zh: "最后一步", en: "One last thing" },
+  takeLastLine: { zh: "勾上下面这条，店就开门了。", en: "Tick the line below, and the shop opens." },
+  takeYes: { zh: "收下，开门", en: "It's mine, open it" },
+  takeDone: { zh: "「{name}」是你的了", en: "{name} is yours" },
+  takeDoneLine: { zh: "已经开门了，客人现在就能下单。", en: "It's open, and people can order right now." },
+  takeDonePlace: { zh: "已经开门了，客人现在就能约。", en: "It's open, and people can book right now." },
+  takeCopyPlace: { zh: "点一下就复制好。发出去，客人点开就能看空位、约时间。", en: "One tap copies it. Send it out: people open it, see what's free and book." },
+  takeDoneGo: { zh: "去我的店", en: "Go to my shop" },
+  takeGiven: { zh: "这家店已经有人收下了", en: "Somebody has this shop already" },
+  takeGivenLine: { zh: "是你收的？用当时那个邮箱登录。", en: "Was it you? Sign in with the email you used then." },
+  takeOwner: { zh: "这是你帮别人开的店", en: "You set this shop up for someone else" },
+  takeOwnerLine: { zh: "把链接发给他，让他自己来收。", en: "Send them the link, and they can take it." },
+} as const;
+
+addStrings(GIVE_STRINGS);

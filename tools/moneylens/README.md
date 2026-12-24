@@ -617,6 +617,10 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   and the amounts stand, and how much closer the lines of one cell are than two rows, and gives each
   row back as one line. A statement is read both ways, as its lines lie and in rows, and the reading
   its own sums bear out is kept (`worth`, in `pdfstatement.ts`); in doubt, the plain one.
+- Other programs print web pages too, each untidy in its own way where a page ends: cells of one row a
+  few points up or down from each other, a row pushed apart, a line that the page's end cuts through
+  printed on both pages. `pdfrows.ts` puts the first two together again and has the third once (by the
+  balance after it: two purchases alike have two). Two days or two amounts that touch are two.
 - A browser prints the minus and the figures of some fonts as glyphs no letter stands for, and says
   beside each what it reads as (`ActualText`). PDF.js passes over that, and "−$12.34" lost its minus:
   its worker is built with one property more (`scripts/spelled.mjs`; the build stops if PDF.js is
@@ -638,11 +642,12 @@ more ways bank statements and three more ways card statements are publicly known
 `tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
 random months broken over pages anywhere. A new layout belongs there. `tests/webtable.ts` sets a table
 as a web page does, without a browser, and `tests/pdfrows.test.ts` reads 160 of them, every option at
-random; `npm run test:app` has the browser itself print a statement, and imports it. (When it was
-written, 2,000 statements printed by Chrome with type, size, alignment, spacing and width at random
-were read back: 1,993 right, four saying that lines were not read, three with a word of a name
-missing or out of place, all seven with columns so narrow that one prints over the next. The reader
-before it got one in five right.) Known limits, left for when a real statement shows them:
+random; `npm run test:app` has the browser itself print a statement, and imports it. (On 24 December
+2026, 2,000 fresh statements printed by Chrome with type, size, alignment, spacing and width at random
+were read back: 1,995 right, two saying that lines were not read, three with a word of a name out of
+place, all five with columns so narrow that one prints over the next. Two programs that servers print
+web pages with, WeasyPrint and wkhtmltopdf, 400 each: 398 and 400. No amount or day was read wrong. The
+reader before it got one in five right.) Known limits, left for when a real statement shows them:
 
 - A statement in French, or one with dates in numbers only, is read by the same rules and has not
   met a real one yet.

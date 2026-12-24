@@ -231,7 +231,9 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   /** the middle of something (or a place beside it), on the glass, once nothing lies over it */
   const spot = async (css, i = 0, [ox, oy] = [0, 0]) => {
     let last;
-    for (const end = Date.now() + 5000 * patience; Date.now() < end; await wait(150)) {
+    let was = null; // (where it was a moment ago: something still on its way somewhere is waited for)
+    let moving = 0;
+    for (const end = Date.now() + 5000 * patience; Date.now() < end; await wait(120)) {
       last = await js(`(() => {
         const all = [...document.querySelectorAll(${JSON.stringify(css)})], el = all.at(${i}), v = window.visualViewport;
         if (!el) return { none: all.length };
@@ -244,6 +246,12 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         return { cx: x, cy: y, at, on: !!top && (el.contains(top) || top.contains(el)), over: top ? top.tagName.toLowerCase() + "." + (top.getAttribute("class") ?? "") : "nothing", downs: window.touchDowns };
       })()`);
       if (!last.on) continue;
+      const here = [last.cx, last.cy];
+      const still = was && Math.hypot(here[0] - was[0], here[1] - was[1]) < 3;
+      was = here;
+      // (and something that never stands still, a face that bobs, is pressed all the same)
+      moving ||= Date.now();
+      if (!still && Date.now() - moving < 1500 * patience) continue;
       const [ox2, oy2, , high] = last.at;
       if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return { ...last, x: last.cx + off.x - ox2, y: last.cy + off.y - oy2 };
       const state = last.at.join();
