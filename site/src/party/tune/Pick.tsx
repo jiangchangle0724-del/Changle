@@ -2,6 +2,7 @@ import { Check, Plus, Search, Shuffle, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { OurTheme } from "../../data/ourThemes";
 import { REC, sleeveArt } from "../../data/records";
+import { reduced } from "../../lib/motion";
 import { shuffle } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import { artUrl } from "../../shared/songs";
@@ -46,6 +47,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   const [seeds, setSeeds] = useState<Found[]>([]);
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState<Found | null>(null);
+  /** they've been at the field, with a keyboard over half the screen: the page is held where that put it (.pk.is-up) */
+  const [up, setUp] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -110,6 +113,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
     sfx.tick(0.9);
     haptic(10);
     setChosen(f);
+    setUp(false);
     top.current?.closest(".game-body, .net-body")?.scrollIntoView({ block: "start" });
   };
   const shown = seeds.slice(page * SEEDS, page * SEEDS + SEEDS);
@@ -142,7 +146,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
       </div>
     );
   return (
-    <div className="pk" ref={top}>
+    <div className={`pk ${up ? "is-up" : ""}`} ref={top}>
       <div className="pk-top">
         <p className="pk-ask">{ask}</p>
         <div className="field pk-field">
@@ -153,11 +157,11 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
             inputMode="search"
             value={q}
             onChange={(e) => setQ(e.target.value.slice(0, 80))}
-            onFocus={(e) => {
-              // (the keyboard takes half the screen: the field goes to the top, and what it finds has the rest)
-              const el = e.currentTarget;
-              if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
-              window.setTimeout(() => el.isConnected && el.closest(".pk-field")?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
+            onFocus={() => {
+              // (a phone's keyboard takes half the screen: what it has to be and the field go to the top, what it finds has the rest)
+              if (!matchMedia("(pointer: coarse)").matches || matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
+              setUp(true);
+              window.setTimeout(() => top.current?.querySelector(".pk-ask")?.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }), 280);
             }}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -205,7 +209,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
           </>
         ) : (
           <>
-            {hits.length > 0 && <ul className="pk-list">{hits.map(row)}</ul>}
+            {hits.length > 0 && <ul className="pk-list is-typed">{hits.map(row)}</ul>}
             {more.length > 0 && (
               <>
                 <div className="pk-head">
