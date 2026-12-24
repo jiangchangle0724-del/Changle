@@ -1,0 +1,82 @@
+# 许愿罐 in a real iPhone's Safari: put the label `ios-wish` on a pull request, and in Apple's iPhone simulator a finger
+# taps the glass, lights a star, puts it back, carries it about, drops it in, stirs, scrolls, writes a wish on the phone's
+# keyboard, sends it and copies the tip's address (site/scripts/ios_wish/Finger.swift: that is where to add to it). The
+# run's summary has what the page heard of each step beside what should have come of it; its artifact has a picture of
+# every step and a film (`gh run download`). Free on a public repository, on a Mac every chat waits for. Nothing here
+# blocks a merge.
+name: wish ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: wish-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  # built on Linux, as Cloudflare does: a Mac's disk doesn't tell split/photos.ts from split/Photos.tsx
+  build:
+    if: github.event.label.name == 'ios-wish' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-wish" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wish-ios-dist-${{ github.run_id }}
+          path: site/dist/
+          retention-days: 1
+
+  finger:
+    needs: build
+    # (not an Intel one: with no graphics chip a page in 3D takes minutes to draw)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: wish-ios-dist-${{ github.run_id }}
+          path: site/dist/
+      - run: bash scripts/ios_wish/run.sh wish-ios
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wish-ios-${{ github.run_id }}
+          path: site/wish-ios/
+          retention-days: 14
