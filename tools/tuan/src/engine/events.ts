@@ -39,7 +39,7 @@ export function readEvents(input: unknown): NewEvent[] | null {
       if (row.kind === "order") event.n = row.n - row.n % 1000;
     }
     if (row.kind === "share" && ["link", "poster", "xhs"].includes(row.what)) event.what = row.what;
-    if (row.kind === "sell" && ["play", "open"].includes(row.what)) event.what = row.what;
+    if (row.kind === "sell" && ["play", "open", "try"].includes(row.what)) event.what = row.what;
     events.push(event);
   }
   return events;

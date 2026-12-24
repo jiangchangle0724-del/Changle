@@ -11,7 +11,7 @@
 // The shop is made at once and waits for the site's owner: no page, its group buys hidden from
 // buyers, no orders; its merchant can get a first group buy ready meanwhile.
 // The rules are the server's (src/engine/apply.ts); the page checks the same before it sends.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome } from "../../api";
 import { BASE } from "../../base";
@@ -248,7 +248,7 @@ export function ApplyPage() {
     );
   if (who.state === "in") {
     const { home } = who;
-    if (home.me.owner) return <Elsewhere words="applyOwner" />;
+    if (home.me.owner) return <Elsewhere words="applyOwner" owner />;
     const asked = home.shops.find((shop) => shop.application && shop.application.state !== "accepted")?.application;
     if (asked?.state === "declined")
       return (
@@ -289,7 +289,7 @@ export function ApplyPage() {
 }
 
 /** The page around a step: back, how far along, the language. */
-function Frame({ step, onBack = leave, children }: { step?: Step; onBack?: () => void; children: ComponentChildren }) {
+export function Frame({ step, onBack = leave, children }: { step?: Step; onBack?: () => void; children: ComponentChildren }) {
   return (
     <div class="page apply">
       <header class="apply-bar">
@@ -313,13 +313,13 @@ function Frame({ step, onBack = leave, children }: { step?: Step; onBack?: () =>
 }
 
 /** An account this isn't for: it has a shop already, or it's the site's owner's. */
-function Elsewhere({ words }: { words: Key }) {
+function Elsewhere({ words, owner = false }: { words: Key; /** the site's own: straight to 站长 */ owner?: boolean }) {
   return (
     <Frame>
       <div class="apply-step">
         <h1 class="apply-title">{t(words)}</h1>
-        <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my`}>
-          {t("myTitle")}
+        <a class="btn btn-primary btn-block btn-lg" href={owner ? `${BASE}/my/owner` : `${BASE}/my`}>
+          {t(owner ? "ownerTitle" : "myTitle")}
         </a>
       </div>
     </Frame>
@@ -327,19 +327,31 @@ function Elsewhere({ words }: { words: Key }) {
 }
 
 type Problem = { field: "name" | "slug" | "declare" | "send"; text: string };
+/** 帮人开店 (T122): a shop that was got ready for them, looked over and taken instead of asked for (ui/TakeShop.tsx): where it goes, and its own words. */
+export interface Taking {
+  send: (application: unknown) => Promise<unknown>;
+  check: readonly [title: string, line: string];
+  last: readonly [title: string, line: string];
+  yes: string;
+  /** what's said of a refusal that only this has, or null */
+  refused: (code: string) => string | null;
+  /** it's theirs */
+  done: (shop: { slug: string; name: string; kind: ShopKind | "" }, mark: RefObject<HTMLSpanElement>, heading: RefObject<HTMLHeadingElement>) => ComponentChildren;
+}
 
 /**
  * The steps. `start`: the asking as it was sent, to change it (`again`: it was sent back), opened at
  * the last step; without one, a new asking, kept on this phone as it's typed, opened where it was left.
  */
-function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
-  draftKey?: string; start?: Application; again?: boolean; email: string; resume?: Draft; onIn: (draft: Draft) => void;
+export function Flow({ start, draftKey = "", again = false, email, resume, onIn, taking }: {
+  draftKey?: string; start?: Application; again?: boolean; email: string; resume?: Draft; onIn: (draft: Draft) => void; taking?: Taking;
 }) {
   const [draft] = useState<Draft>(() => resume ?? (start ? {} : savedApply<Draft>(draftKey) ?? {}));
   // Older drafts had a separate contact step (3), followed by the declaration (4).
   const { step: was, editedSlug: edited, reachOpen, ...fields } = draft;
   const [editedSlug, setEditedSlug] = useState(!!start || (edited ?? !!fields.slug));
-  const [open, setOpen] = useState(reachOpen ?? was === 3);
+  // (one that's taken says there how it's paid, which only whoever takes it knows)
+  const [open, setOpen] = useState(reachOpen ?? (!!taking || was === 3));
   const [typed, setTyped] = useState<Typed>(() => {
     if (start) return { ...typedOf(start), ...fields, vouch: false };
     const typed = { ...EMPTY, ...fields, vouch: false };
@@ -348,7 +360,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
   });
   const [oldContact] = useState(Boolean(typed.contact));
   const [step, setStep] = useState<Step>(() => {
-    if (resume) return 2;
+    if (resume || taking) return 2;
     if (start) return 3;
     if (was === 4 || (was === 3 && reachOpen !== undefined)) return gapOf(typed);
     return typed.kind && (was === 2 || was === 3) ? 2 : 1;
@@ -383,7 +395,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
     heading.current?.focus({ preventScroll: true });
   }, [step, sent]);
   useEffect(() => {
-    if (sent && !start) confetti(mark.current);
+    if (sent && (!start || taking)) confetti(mark.current);
   }, [sent]);
   const set = (more: Partial<Typed>) => {
     setTyped((was) => ({ ...was, ...more }));
@@ -456,7 +468,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
     setBusy(true);
     setProblem(null);
     try {
-      await applyForShop({ ...typed, slug, pays, declared: declarationOf(typed.kind) });
+      await (taking?.send ?? applyForShop)({ ...typed, slug, pays, declared: declarationOf(typed.kind) });
       if (!start) dropApply(draftKey);
       setBusy(false);
       return turn("sent", null, slug);
@@ -470,7 +482,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
       if (code === "signin") return setExpired(true);
       setProblem({
         field: code === "declare" ? "declare" : "send",
-        text: t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
+        text: taking?.refused(code) ?? t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
       });
     }
   }
@@ -493,6 +505,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
     </Frame>
   );
 
+  if (sent !== null && taking) return <Frame step={3} onBack={() => location.assign(`${BASE}/my`)}>{taking.done({ slug: sent, name: typed.name.trim(), kind: typed.kind }, mark, heading)}</Frame>;
   if (sent !== null)
     return (
       <Frame step={3} onBack={() => location.assign(`${BASE}/my`)}>
@@ -529,12 +542,12 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
       </Frame>
     );
 
-  const head = (title: Key, line: Key) => (
+  const head = (title: string, line: string) => (
     <div class="apply-head">
       <h1 class="apply-title" tabIndex={-1} ref={heading}>
-        {t(title)}
+        {title}
       </h1>
-      <p class="apply-line">{t(line)}</p>
+      <p class="apply-line">{line}</p>
     </div>
   );
   // the card buyers will see: its kind, its name, its link
@@ -570,7 +583,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
       >
         {step === 1 && (
           <>
-            {head("applyKindTitle", "applyKindLine")}
+            {head(t("applyKindTitle"), t("applyKindLine"))}
             <div class="kind-tiles">
               {kinds.map((kind) => (
                 <button key={kind} type="button" class="kind-tile tint" data-kind={kind} aria-pressed={typed.kind === kind} onClick={() => choose(kind)}>
@@ -589,7 +602,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
 
         {step === 2 && (
           <>
-            {head("applyNameTitle", "applyNameLine")}
+            {taking ? head(...taking.check) : head(t("applyNameTitle"), t("applyNameLine"))}
             {resume && <p class="apply-line" role="status">{t("applyResume")}</p>}
             {card(false)}
             <div class="apply-fields">
@@ -671,7 +684,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
 
         {step === 3 && (
           <>
-            {head("applyLastTitle", "applyLastLine")}
+            {taking ? head(...taking.last) : head(t("applyLastTitle"), t("applyLastLine"))}
             {again && start && (
               <div class="apply-said">
                 <p class="apply-said-title">{t("applyReturned")}</p>
@@ -681,12 +694,14 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
             {card(true)}
             <div class="apply-fields">
               <PermitFields kind={typed.kind || undefined} typed={typed} onChange={set} required={mustVouch} foodHint={typed.kind === "kitchen" || typed.kind === "farm"} />
-              <label class="field">
-                <span class="field-label">
-                  {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
-                </span>
-                <textarea name="note" rows={4} maxLength={600} placeholder={t(place ? "applyNotePlace" : "applyNoteHint")} value={typed.note} onInput={(event) => set({ note: event.currentTarget.value })} />
-              </label>
+              {!taking && (
+                <label class="field">
+                  <span class="field-label">
+                    {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
+                  </span>
+                  <textarea name="note" rows={4} maxLength={600} placeholder={t(place ? "applyNotePlace" : "applyNoteHint")} value={typed.note} onInput={(event) => set({ note: event.currentTarget.value })} />
+                </label>
+              )}
               <label class="choice choice-tick apply-declare">
                 <input
                   type="checkbox"
@@ -714,7 +729,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
           <div class="apply-foot">
             <Toast text={problem?.field === "send" ? problem.text : null} />
             <button type="submit" class="btn btn-primary btn-block btn-lg" aria-busy={busy} disabled={busy}>
-              {step < 3 ? t(step === 2 && open && !filled ? "applySkip" : "applyNext") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
+              {step < 3 ? t(step === 2 && open && !filled && !taking ? "applySkip" : "applyNext") : (taking?.yes ?? t(!start ? "applySend" : again ? "applySendAgain" : "applySave"))}
             </button>
           </div>
         )}

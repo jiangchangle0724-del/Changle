@@ -111,6 +111,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
+    upright: true,
   },
 
   {
@@ -334,6 +335,8 @@ export const GAMES: GameMeta[] = [
     minutes: 15,
     ready: true,
     newUntil: "2027-01-22",
+    // (the record player is bigger held upright: no card over the button that says to turn the phone)
+    upright: true,
     solo: { min: 1, hint: t("手机放桌子中间，听出来就拍自己的团子", "Phone in the middle. Know the song? Slap your dumpling") },
   },
   {

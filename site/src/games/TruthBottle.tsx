@@ -1,14 +1,15 @@
-import { useMemo, type Ref } from "react";
+import { useEffect, useMemo, useState, type Ref } from "react";
+import type { Heat } from "../data/truthDare";
 import { ART } from "../lib/art";
 import type { Season } from "../shared/season";
-import { BOTTLE_LONG, prop, TABLE_LIP } from "../ui/props";
-import { GLASS_FOOT, GLASS_MOUTH, GLASS_REACH, hatPicture } from "./truthGlass";
+import { prop, TABLE_LIP } from "../ui/props";
+import { drawLabel, GLASS_REACH } from "./truthGlass";
 import "./TruthDare.css";
 
 /*
- * The site's own turntable and bottle as pictures (ui/props.ts, docs/ART.md): the same table as on the
- * home page. The table lies here from the first moment, while the glass bottle (truthGlass.ts) gets
- * ready; a phone that can't draw glass plays with the picture of the bottle.
+ * The site's own turntable and this game's bottle as pictures (ui/props.ts, docs/ART.md). The table lies here from
+ * the first moment, while the glass bottle (truthGlass.ts) gets ready; a phone that can't draw glass, or not fast
+ * enough, plays with the same bottle photographed.
  */
 
 /** so many table radii, as wide as this in the glass's box */
@@ -16,12 +17,12 @@ const wide = (radii: number) => `${((radii / (2 * GLASS_REACH)) * 100).toFixed(3
 const LIP = wide(2 / TABLE_LIP);
 /** the inlay and the bulbs are drawn to the lacquer's edge, just inside the lip */
 const TOP = wide((2 * 1.42) / 1.475);
-const LONG = wide((GLASS_MOUTH - GLASS_FOOT) / BOTTLE_LONG);
 
 /** The turntable from above, its bulbs lit; in a feast's own colors on its nights. */
 export function LaidTable({ feast }: { feast?: Season }) {
   return (
     <span className="td-laid">
+      <span className="td-laid-glow" />
       <img src={prop("table")} alt="" draggable={false} style={{ width: LIP }} />
       <img src={`${ART}/table/inlay.svg`} alt="" draggable={false} style={{ width: TOP }} />
       <img src={`${ART}/table/bulbs${feast ? `-${feast}` : ""}.svg`} alt="" draggable={false} className="td-laid-bulbs" style={{ width: TOP }} />
@@ -29,14 +30,28 @@ export function LaidTable({ feast }: { feast?: Season }) {
   );
 }
 
-/** The bottle's picture lying on it, turned about its middle; on a feast the star on its label has the same hat as the glass one's. */
-export function LaidBottle({ ref, feast }: { ref: Ref<HTMLSpanElement>; feast?: Season }) {
-  const hat = useMemo(() => feast && hatPicture(feast), [feast]);
+/** The glass bottle lying still, its label blank (scripts/art/truth_bottle.py). */
+export const bottlePicture = (heat: Heat) => `${ART}/truth/bottle-${heat}.webp`;
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
+
+/** The bottle's picture lying on it, turned about the table's middle, with tonight's label on. */
+export function LaidBottle({ ref, heat, dry, feast }: { ref: Ref<HTMLSpanElement>; heat: Heat; dry: boolean; feast?: Season }) {
+  // (the proof is set in the site's own type, which may come later than the bottle)
+  const [type, setType] = useState(false);
+  useEffect(() => {
+    let here = true;
+    void document.fonts?.ready.then(() => here && setType(true));
+    return () => void (here = false);
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const label = useMemo(() => drawLabel({ heat, dry, color: token, feast }).toDataURL(), [heat, dry, feast, type]);
   return (
     <span ref={ref} className="td-drawn">
-      <span className="td-drawn-bottle" style={{ width: LONG }}>
-        <img src={prop("bottle")} alt="" draggable={false} />
-        {hat && <img src={hat} alt="" draggable={false} className="td-drawn-hat" />}
+      <span className="td-drawn-bottle">
+        <img src={bottlePicture(heat)} alt="" draggable={false} />
+        <span className="td-drawn-label">
+          <img src={label} alt="" draggable={false} />
+        </span>
       </span>
     </span>
   );

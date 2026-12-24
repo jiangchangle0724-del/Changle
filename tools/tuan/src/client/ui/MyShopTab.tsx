@@ -6,6 +6,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { MyShop } from "../../api";
 import { BASE } from "../../base";
+import { giveLink } from "../../engine/give";
 import { can, type Right } from "../../engine/helpers";
 import { photoUrl } from "../api";
 import { t, type Key } from "../i18n";
@@ -43,7 +44,7 @@ export function MyShopTab() {
 }
 
 /** A row of a part: where it goes, or what it opens. */
-function Row({ icon, children, href, onClick }: { icon: VNode; children: ComponentChildren; href?: string; onClick?: () => void }) {
+function Row({ icon, children, href, onClick, busy }: { icon: VNode; children: ComponentChildren; href?: string; onClick?: () => void; busy?: boolean }) {
   const inside = (
     <>
       {icon}
@@ -56,7 +57,7 @@ function Row({ icon, children, href, onClick }: { icon: VNode; children: Compone
       {inside}
     </a>
   ) : (
-    <button type="button" class="wb-row" onClick={onClick}>
+    <button type="button" class="wb-row" aria-busy={busy ? "true" : undefined} onClick={onClick}>
       {inside}
     </button>
   );
@@ -87,7 +88,9 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const rest = useAwaySheet({ shop, now, say, load });
   const may = (right: Right) => can(shop.rights, right);
   // (a shop still asking has no page yet, and what it says is changed in the asking itself)
-  const live = shop.status !== "pending" && (owner || !shop.application);
+  // (帮人开店, T122: one the site's owner is getting ready for somebody is set up as an open one is, but nobody comes to it yet)
+  const live = !!shop.give || (shop.status !== "pending" && (owner || !shop.application));
+  const open = live && !shop.give;
   const at = `${BASE}/my/s/${shop.slug}`;
   const status = statusOf(shop, now);
   // its face and its buyers; its business and its people
@@ -106,7 +109,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           {live && may("page") && !shop.dressed && <p class="hint">{t("firstDressLine")}</p>}
         </div>
         {live && (
-          <a class="btn btn-quiet btn-block" href={`${BASE}/s/${shop.slug}`}>
+          <a class="btn btn-quiet btn-block" href={shop.give ? `${giveLink(shop.slug, shop.give.key)}&own` : `${BASE}/s/${shop.slug}`}>
             <IconEye />
             {t("shopViewPublic")}
           </a>
@@ -119,19 +122,19 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
                 <span>{t("shopEditTitle")}</span>
               </a>
             )}
-            <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />
-            {may("page") && (
+            {open && <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />}
+            {open && may("page") && (
               <button type="button" class="act" onClick={() => setSheet("poster")}>
                 <IconPoster />
                 <span>{t("shopPoster")}</span>
               </button>
             )}
-            {may("page") && <XhsButton onClick={() => setSheet("xhs")} />}
+            {open && may("page") && <XhsButton onClick={() => setSheet("xhs")} />}
           </div>
         )}
       </section>
 
-      {live && (may("talk") || may("customers")) && (
+      {open && (may("talk") || may("customers")) && (
         <Part word="wbBuyers">
           {may("talk") && (
             <Row icon={<IconStar filled={false} />} onClick={() => setSheet("reviews")}>
@@ -162,12 +165,12 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
     <>
       {live && (may("handle") || may("numbers") || may("page")) && (
         <Part word="wbBusiness">
-          {may("handle") && (
+          {open && may("handle") && (
             <Row icon={<IconCoins />} href={`${at}/pay`}>
               <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
             </Row>
           )}
-          {may("numbers") && (
+          {open && may("numbers") && (
             <Row icon={<IconChart />} href={`${at}/report`}>
               <span>{t("reportTile")}</span>
             </Row>
@@ -180,7 +183,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           )}
           {/* 休息几天 (T112) */}
           {may("page") && shop.status === "live" && (
-            <Row icon={<IconMoon size={20} />} onClick={() => rest.show()}>
+            <Row icon={<IconMoon size={20} />} busy={rest.coming} onClick={() => rest.show()}>
               <span>{shop.away ? awayWords(shop.away, now) : t("awayTitle")}</span>
             </Row>
           )}
@@ -202,7 +205,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t("wordsTitle")}</span>
             </Row>
           )}
-          {may("people") && (
+          {open && may("people") && (
             <Row icon={<IconPeople />} href={`${at}?helpers=1`}>
               <span>{t("helpersTitle")}</span>
             </Row>
@@ -215,7 +218,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           <h2 class="wb-part-title" id="wb-phone">
             {t(wide ? "wbDevice" : "wbPhone")}
           </h2>
-          {live && may("handle") && <DingRow books={booksOnly(shop)} mornings say={say} />}
+          {open && may("handle") && <DingRow books={booksOnly(shop)} mornings say={say} />}
           <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
         </section>
       )}

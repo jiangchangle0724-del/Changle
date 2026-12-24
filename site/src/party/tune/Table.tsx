@@ -744,7 +744,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
               </button>
             ) : (
               <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && !last && over ? "is-running" : ""}`} style={{ ["--next" as string]: `${own.length ? NEXT_MS - 1500 : NEXT_MS}ms` } as CSSProperties} disabled={!over} onClick={() => afterTap(onward)}>
-                {last ? (zh ? "看结果" : "See the scores") : zh ? "下一首" : "Next song"}
+                {last ? (zh ? "看结果" : "Scores") : zh ? "下一首" : "Next song"}
                 <ChevronRight size={20} aria-hidden="true" />
                 <Tick />
               </button>

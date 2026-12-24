@@ -178,6 +178,19 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** A page's script, by the names it has had. */
+const APP_RE = /^\/when\/assets\/app-\w+\.js$/;
+
+/**
+ * For a page whose script this version doesn't have: while an update gets around, a phone can have the
+ * page from the one version and ask the other for its script. It gets one that opens the page again
+ * shortly (src/client/early.ts), and doesn't keep it.
+ */
+async function early(env: Env, url: URL): Promise<Response> {
+  const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/assets/early.js`, url)));
+  return new Response(file.body, { status: file.status, headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
 /** The fingerprint of the key this phone was given back (./phone.ts), if it has one. */
 async function keptHash(req: Request): Promise<string | null> {
   const kept = keptKey(req);
@@ -201,7 +214,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     res.headers.set("x-robots-tag", "noindex");
     return res;
   }
-  if (parts[0] !== "api") return fileOf(env.ASSETS, req);
+  if (parts[0] !== "api") {
+    const file = await fileOf(env.ASSETS, req);
+    return file.status === 404 && APP_RE.test(url.pathname) ? early(env, url) : file;
+  }
 
   // ---------- the API ----------
   const key = keyOf(req);

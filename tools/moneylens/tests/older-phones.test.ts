@@ -47,3 +47,19 @@ test("every rule of the app that still mixes has its plain one", () => {
   }
   assert.ok(left > 20 && left < 45, `${left} rules mix a colour that is known only on the page`);
 });
+
+test("what PDF.js takes for granted is filled in where a phone lacks it, and left alone where it has it", async () => {
+  type Made = { promise: Promise<unknown>; resolve(value: unknown): void; reject(why: unknown): void };
+  const on = Promise as unknown as { withResolvers?: () => Made }, own = on.withResolvers;
+  try {
+    delete on.withResolvers;
+    await import("../web/app/older");
+    const [kept, refused] = [on.withResolvers!(), on.withResolvers!()];
+    kept.resolve(7);
+    refused.reject(new Error("no"));
+    assert.equal(await kept.promise, 7);
+    await assert.rejects(refused.promise, /no/);
+  } finally {
+    if (own) on.withResolvers = own;
+  }
+});

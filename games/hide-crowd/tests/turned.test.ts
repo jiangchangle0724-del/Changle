@@ -37,8 +37,9 @@ test("everything else in the stylesheet is left as it's written", () => {
 test("sizes by the screen, and its edges, go by the picture: --dvh, --vw and --safe-*", () => {
   const said = styles.replace(/\/\*[\s\S]*?\*\//g, "");
   const raw = [...said.matchAll(/^.*(?:\d(?:dvh|svh|lvh|vh|dvw|vw)\b|env\().*$/gm)].map(([line]) => line.trim());
-  // (their own definitions, and the box of the picture itself, which is the page's)
-  const allowed = [/^--(dvh|vw|safe-\w+): /, /^width: 100dvh;$/, /^height: 100dvw;$/, /^transform: translateX\(100dvw\) rotate\(90deg\);$/, /^@supports not/];
+  // (their own definitions; the box of the picture itself, which is the page's; and the veil behind a sheet, which is
+  // turned back the way the page lies)
+  const allowed = [/^--(dvh|vw|safe-\w+): /, /^width: 100dv[hw];$/, /^height: 100dv[wh];$/, /^transform: translateX\(100dvw\) rotate\(90deg\);$/, /^transform: translateY\(100dvw\) rotate\(-90deg\);$/, /^@supports not/];
   assert.deepEqual(raw.filter((line) => !allowed.some((one) => one.test(line))), []);
 });
 

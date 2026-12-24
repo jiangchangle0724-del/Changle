@@ -13,6 +13,8 @@ __pycache__/
 dist-xhs/
 # 一本正经 checks write their screenshots here
 local-shots/straightface*/
+# what the autopilot saw (scripts/autopilot)
+local-shots/autopilot/
 # what the simulated iPhone photographed (scripts/ios_touch.mjs)
 ios-touch/
 # 最佳称号's voice auditions (scripts/superlatives_voices.ts --try)

@@ -144,6 +144,13 @@
   text-wrap: balance;
   animation: bl-title 420ms var(--ease-pop) 260ms both;
 }
+/* (upright, there is nothing on either side of the player: a long one spreads out before it takes a third line) */
+@media (orientation: portrait) {
+  .bl-title .bl-says {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter));
+  }
+}
 .bl-title .bl-says span {
   color: inherit;
   font: inherit;
@@ -154,6 +161,7 @@
   right: 0;
   bottom: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: end;
   gap: 5px;

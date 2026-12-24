@@ -679,7 +679,8 @@ export const sayHere = (code: string, tail: string, note: string): Promise<Order
 /** A shop's own page. */
 export const getShopGoods = buyerRead((slug: string, params: Record<string, string>): Promise<ShopGoods> =>
   ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`));
-export const getShop = buyerRead((slug: string): Promise<ShopPage> => ask(`/shops/${slug}`));
+/** (`given`: what 帮人开店's link says after its address, where it's one got ready for somebody: "take=<key>") */
+export const getShop = buyerRead((slug: string, given?: string): Promise<ShopPage> => ask(`/shops/${slug}${given ? `?${given}` : ""}`));
 /** Stable argument order for buyerRead, including prefetch and Back.
  * No filters keeps the same cache key as the embedded home page. */
 export function pickupArgs({ day, area, method }: PickupFilter): [] | [string] {

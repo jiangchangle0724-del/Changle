@@ -30,6 +30,7 @@ import type { OfferKind } from "./engine/types";
 import type { Place } from "./engine/route";
 import type { Run } from "./engine/run";
 import type { Spot } from "./engine/top";
+import type { Give } from "./engine/give";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
@@ -90,6 +91,8 @@ export type ApiErrorCode =
   | "applied" // this account runs a shop already, or has asked for one before
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
+  | "given" // 帮人开店: somebody has taken this shop already
+  | "over" // 帮人开店: its link's time is over
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
   | "invite" // 邀请有礼 terms that don't hold (src/engine/invite.ts)
   | "notice" // 店铺公告: a notice that doesn't hold (src/engine/announce.ts)
@@ -410,6 +413,8 @@ export interface ShopPage {
   booking?: BookingNow;
   /** 定制 (T83): what it makes to order, while it does */
   custom?: CustomPlan;
+  /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: shown to whoever has its link, and nothing can be had of it */
+  waiting?: true;
   now: number;
 }
 
@@ -1199,6 +1204,8 @@ export interface MyShopPage {
   notice?: Announcement | null;
   /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
   helpers?: Helper[];
+  /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
+  give?: Give;
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
@@ -1418,6 +1425,8 @@ export interface MyShop {
   questions: { count: number; waiting: number };
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
+  /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: its link (the site's owner alone) */
+  give?: Give;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
@@ -1426,6 +1435,11 @@ export interface MyShop {
   /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
   bring?: { n: number; runs?: RoundSaid[] };
   custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
+}
+
+/** 帮人开店 (T122): the shop as whoever has its link looks it over before taking it. */
+export interface TakePage {
+  shop: ShopCard;
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */

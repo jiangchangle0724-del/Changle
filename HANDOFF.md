@@ -123,8 +123,18 @@ npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against
 npm run build
 ```
 
-Phones in a browser, with both local servers above running (Python 3 with Playwright:
-`pip install playwright && playwright install chromium`):
+Phones in a browser, with both local servers above running. The autopilot plays any game by pressing what it
+sees, so it doesn't go stale (`site/scripts/autopilot/README.md`):
+
+```sh
+node scripts/autopilot/solo.mjs        # every one-phone game by itself
+node scripts/autopilot/tables.mjs      # every game at a table: a big screen and four phones (SIT=11: fifteen people)
+node scripts/autopilot/evening.mjs     # one table all evening, game after game
+node scripts/autopilot/accidents.mjs   # no signal, reloads, somebody late, the host gone
+```
+
+The older walks know each game's buttons by name, and some names have changed since (Python 3 with
+Playwright: `pip install playwright && playwright install chromium`):
 
 ```sh
 python3 scripts/local_check.py     # one phone: every game opens and plays a turn
