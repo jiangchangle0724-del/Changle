@@ -337,11 +337,12 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the plan: the DJ's brain (A4), songs players describe (A5); Codex's cards are in
   `docs/codex-tasks/dj/` (C1 presets is done).
 
-* 暗号上菜 · Order Up (brief `docs/briefs/orderup.md`): word clues for two teams over 25 covered dishes. The
-  rules are one pure file (`site/src/shared/orderup/rules.ts`), used by one phone
-  (`site/src/party/orderup/OrderUp.tsx`) and the rooms server (`site/src/shared/engine/games/orderup.ts`).
-  Whose dish is under which lid (`key`) is sent to the two callers only: never to the others, a watcher or the
-  big screen (`tests/orderup.test.ts` and `scripts/orderup_check.cjs`, which reads what each phone receives).
+* 接头暗号 · Passphrase (brief `docs/briefs/passphrase.md`): word clues for two teams of agents over 25 word cards. The
+  rules are one pure file (`site/src/shared/passphrase/rules.ts`), used by one phone
+  (`site/src/party/passphrase/Passphrase.tsx`) and the rooms server (`site/src/shared/engine/games/passphrase.ts`).
+  Who is behind which word leaves the server for the two captains' phones only, never for the others or the
+  big screen (`tests/passphrase.test.ts` and `scripts/passphrase_check.cjs`, which reads what each phone receives).
+  It was 暗号上菜 · Order Up for some hours on 2026-12-24; `/g/order-up` goes to it (`public/_redirects`).
 
 * 端稳了 · Don't Spill (brief `docs/briefs/spill.md`): every phone is a bowl of soup, judged on that phone
   (`site/src/party/spill/judge.ts`, driven by made-up sensor readings in `tests/spill.test.ts`); the table only
