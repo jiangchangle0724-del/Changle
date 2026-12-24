@@ -76,17 +76,30 @@
 .app:has(+ .dock) {
   padding-bottom: calc(var(--safe-bottom) + 62px + var(--space-12));
 }
-/* and goes dark behind it: what scrolls under the bar sinks away instead of showing round its edges, or again further
-   down, behind Safari's own bar (--beyond) */
+/* and goes dark behind it: what scrolls under the bar sinks away instead of showing round its edges */
 .app:has(+ .dock)::after {
-  --high: calc(var(--safe-bottom) + 104px);
   content: "";
   position: fixed;
   z-index: 29;
-  inset: auto 0 calc(-1 * var(--beyond));
-  height: calc(var(--high) + var(--beyond));
-  background: linear-gradient(to top, var(--color-bg) calc(var(--beyond) + var(--high) * 0.36), transparent);
+  inset: auto 0 0;
+  height: calc(var(--safe-bottom) + 104px);
+  background: linear-gradient(to top, var(--color-bg) 36%, transparent);
   pointer-events: none;
+}
+/* From iOS 26 on Safari shows the page under its own bar too, and the rows that sank behind the dock came up again down
+   there. It paints that strip in the colour of what stands along the screen's edge, if it can tell: an element fixed
+   there, more than 10px high, with a background-color (docs/DESIGN.md). Not while a sheet is open: that goes on under
+   Safari's bar itself. */
+.dock-edge {
+  position: fixed;
+  z-index: 29;
+  inset: auto 0 0;
+  height: var(--space-3);
+  background: var(--color-bg);
+  pointer-events: none;
+}
+body:has(> :is(.sheet-backdrop, dialog[open])) .dock-edge {
+  visibility: hidden;
 }
 /* a short phone: the way to a friend's table doesn't reach up into the row of people (table.css) */
 @media (orientation: portrait) and (max-height: 640px) {
@@ -147,6 +160,9 @@
   }
   .app:has(+ .dock)::after {
     content: none;
+  }
+  .dock-edge {
+    display: none;
   }
 }
 

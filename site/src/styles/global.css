@@ -679,10 +679,12 @@ p {
   position: fixed;
   inset: 0;
   z-index: 50;
-  /* (the dark reaches past the top, behind the clock: as a border, so what is in it has the same room) */
+  /* (the dark goes on past the screen's top and foot, behind the clock and behind Safari's bar: as borders, so what is
+     in it has the same room) */
   box-sizing: content-box;
-  margin-top: calc(-1 * var(--beyond));
-  border-top: var(--beyond) solid transparent;
+  margin-block: calc(-1 * var(--beyond));
+  border: solid transparent;
+  border-width: var(--beyond) 0;
   background: var(--color-scrim);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
