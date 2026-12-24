@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import type { WordsPage } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
-import { as, DAY, fits, offerOf, order, phone, putAway, start, still, storeOf, word } from "./help.ts";
+import { as, DAY, fits, offerOf, openDay, order, phone, putAway, start, still, storeOf, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -153,7 +153,7 @@ test("定制 (T83): what a shop asks about something made to order is read in En
   await page.getByRole("button", { name: /^Fresh flowers/ }).click();
   expect(await chinese(page), "asking").toEqual([]);
   await page.locator('textarea[name="words"]').fill("A rabbit, in pink");
-  await page.locator('.cal-day[data-state="open"]').nth(2).click();
+  await (await openDay(page, 2)).click();
   await page.locator('input[name="name"]').fill("Amy");
   await page.locator('input[name="phone"]').fill("604 555 0164");
   await page.getByRole("button", { name: "Ask for a price" }).click();
