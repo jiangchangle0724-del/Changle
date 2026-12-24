@@ -2427,6 +2427,61 @@ html[data-split-turn="down"]::view-transition-new(root) {
   height: var(--icon-sm);
   color: var(--type-tool);
 }
+/* 上一本没转的带过来 (Carry.tsx): who is owed and who owes, a line each with their face */
+.split-carry {
+  display: grid;
+  gap: var(--space-3);
+}
+.split-carry > .split-note {
+  margin: 0;
+}
+.split-carry > .split-note:empty {
+  display: none;
+}
+.split-carry > .split-figure {
+  margin: 0;
+}
+.split-carry-sides {
+  display: grid;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  list-style: none;
+}
+.split-carry-sides > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.split-carry-sides > li + li {
+  border-block-start: 1px solid var(--color-line);
+}
+.split-carry-sides strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-carry-sides span:last-child {
+  flex: none;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.split-carry-sides .is-owed {
+  color: var(--color-success);
+}
+.split-carry-sides .is-owing {
+  color: var(--gel-coral);
+}
+.split-carry-world {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  object-fit: contain;
+}
 .split-subhead {
   margin: var(--space-6) 0 var(--space-1);
   color: var(--color-text-2);
@@ -5556,6 +5611,9 @@ a.split-send-link {
 .split-graph-label.is-paid > text {
   fill: var(--color-text-2);
   color: var(--color-text-2);
+}
+.split-graph-check.is-moved {
+  stroke: var(--color-text-2);
 }
 .split-graph-check {
   fill: none;

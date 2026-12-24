@@ -6,11 +6,12 @@
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronRight, CircleAlert, CloudCheck, CloudOff, CornerDownRight, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
+import { reduced } from "../lib/motion";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Face } from "./parts";
@@ -25,6 +26,7 @@ import { LEDGER_NAME_MAX, NAME_MAX, PAY_MAX, inAnyEntry, nameTaken, tidy } from 
 import { Sentences } from "./parts";
 import { StorageSheet } from "./StorageSheet";
 import { newId } from "./store";
+import { canGoBack, sendAllBack } from "./carrying";
 import { eraseLedger, iAm, lockLedger, record, rekeyLedger, removeLedger } from "./syncing";
 import { WORLD_WORD } from "./lines";
 import { say } from "./words";
@@ -63,9 +65,25 @@ type MenuProps = {
   onWorlds: () => void;
   /** 账本回顾, once there is a story to tell (review.ts): the page opens it in its place */
   onReview?: () => void;
+  /** 把没转的带过来, while another ledger on this phone has something to bring (Carry.tsx) */
+  onCarry?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview }: MenuProps) {
+/** Something asked in a row's place before it is done: at the foot of ⋯ it would open under the fold, its two buttons out of sight. */
+function Ask({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // (in braces: a browser that has scrolling answer with a promise would have an effect's way out be that)
+    at.current?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
+  }, []);
+  return (
+    <div className="split-ask" role="alert" ref={at}>
+      {children}
+    </div>
+  );
+}
+
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview, onCarry }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -92,8 +110,10 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
   };
   const erase = async () => {
     setErasing("busy");
-    if (await eraseLedger(ledger.id)) onDeleted(true);
-    else setErasing("failed");
+    if (!(await eraseLedger(ledger.id))) return setErasing("failed");
+    // (what had been brought here is unpaid again where it came from: Carry.tsx)
+    sendAllBack(ledger);
+    onDeleted(true);
   };
 
   const renamed = tidy(name, LEDGER_NAME_MAX);
@@ -180,6 +200,22 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
               <Orbit aria-hidden="true" />
               <strong>{say(lang, "worldPick")}</strong>
               <span>{say(lang, WORLD_WORD[worldOf(ledger)])}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          )}
+          {/* (only while another ledger on this phone has something to bring) */}
+          {onCarry && (
+            <button
+              type="button"
+              className="split-field split-menu-row"
+              onClick={() => {
+                onClose();
+                onCarry();
+              }}
+            >
+              <CornerDownRight aria-hidden="true" />
+              <strong>{say(lang, "carryRow")}</strong>
+              <span>{say(lang, "carryRowHint")}</span>
               <ChevronRight aria-hidden="true" />
             </button>
           )}
@@ -279,7 +315,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <LangTab />
           </div>
           {deleting === "ask" || deleting === "busy" ? (
-            <div className="split-ask" role="alert">
+            <Ask>
               <p>{say(lang, mine ? "removeMineAsk" : "deleteAsk")}</p>
               {owner && <p>{say(lang, mine ? "removeMineOwner" : "deleteOwner")}</p>}
               <div className="split-pair">
@@ -290,7 +326,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                   {say(lang, mine ? "removeMineYes" : "deleteYes")}
                 </Button>
               </div>
-            </div>
+            </Ask>
           ) : (
             <button type="button" className="split-field split-menu-row" onClick={() => setDeleting("ask")}>
               {/* (off a list, this phone's or the account's: the bin is for deleting it, for everyone) */}
@@ -305,8 +341,11 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
           {owner && made && (
             <>
               {erasing === "ask" || erasing === "busy" ? (
-                <div className="split-ask" role="alert">
+                <Ask>
                   <p>{say(lang, "eraseAsk")}</p>
+                  {[...new Set(canGoBack(ledger).map((x) => x.name))].map((name) => (
+                    <p key={name}>{say(lang, "eraseSendsBack", { name })}</p>
+                  ))}
                   <div className="split-pair">
                     <Button tone="quiet" onClick={() => setErasing(null)}>
                       {say(lang, "keep")}
@@ -315,7 +354,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                       {say(lang, "eraseYes")}
                     </Button>
                   </div>
-                </div>
+                </Ask>
               ) : (
                 <button type="button" className="split-field split-menu-row" onClick={() => setErasing("ask")}>
                   <Trash2 aria-hidden="true" />

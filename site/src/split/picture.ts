@@ -17,7 +17,7 @@
 import type { Lang } from "../i18n";
 import { alongside, type Ledger, type Settlement } from "./core";
 import { money } from "./format";
-import { nameFor, planText, summaryLines } from "./lines";
+import { movedOf, nameFor, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
 import { worldOf } from "./worldname";
@@ -46,7 +46,7 @@ export function grainOf(l: Ledger): number {
 }
 
 /** A transfer on the picture: who pays whom, how much, and whether it has been paid. */
-export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean };
+export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean; /** not paid: gone to another ledger, to be settled there */ moved?: true };
 
 /** What the picture says, top to bottom. */
 export type Picture = {
@@ -111,8 +111,9 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
       from: face(s.from),
       to: face(s.to),
       amount: money(s.amount, l.currency, lang),
-      status: say(lang, s.paid ? "paid" : "notPaid"),
+      status: say(lang, s.paid ? (movedOf(l, s.paid) ? "movedStatus" : "paid") : "notPaid"),
       paid: !!s.paid,
+      ...(movedOf(l, s.paid) ? { moved: true as const } : {}),
     })),
     summaryHead: say(lang, "summary"),
     summary,

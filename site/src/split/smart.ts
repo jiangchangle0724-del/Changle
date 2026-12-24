@@ -1,7 +1,7 @@
 /** Suggestions for one ledger, all worked out on the phone. */
 import type { Lang } from "../i18n";
 import type { Category } from "./categories";
-import { expensesOf, itemPortions, portions, settlement, type Expense, type Ledger } from "./core";
+import { boughtOf, itemPortions, portions, settlement, type Expense, type Ledger } from "./core";
 import { amountOf, draftProblem, mostPaid, payersOf, splitOf, type Draft } from "./draft";
 import { decimalsOf } from "./format";
 import { spentOn } from "./lines";
@@ -18,7 +18,7 @@ export function localCurrency(timeZone: string) {
  * Entries can arrive out of order. Taking one out leaves it in the ledger, so the count
  * changes only when another expense arrives, even if it has an older timestamp. */
 export function settleTime(ledger: Ledger, now: number, clear = settlement(ledger).clear) {
-  if (clear || ledger.locked !== undefined || !expensesOf(ledger).length) return null;
+  if (clear || ledger.locked !== undefined || !boughtOf(ledger).length) return null;
   let last = -Infinity;
   let expenses = 0;
   for (const entry of ledger.entries) {
@@ -33,7 +33,7 @@ export function settleTime(ledger: Ledger, now: number, clear = settlement(ledge
  * sends the link means it for everyone, and it would be on them. Nothing once one is shared. */
 export function soloExpenses(ledger: Ledger, me: string | undefined): Expense[] {
   if (!me || ledger.locked !== undefined || ledger.members.length < 2) return [];
-  const all = expensesOf(ledger);
+  const all = boughtOf(ledger);
   const alone = (e: Expense) => e.payer === me && !e.payers && !e.items && !e.refund && e.split.how === "equal" && e.split.among.length === 1 && e.split.among[0] === me;
   return all.length && all.every(alone) ? all : [];
 }
@@ -79,7 +79,7 @@ export type Bill = { bill: string; last: Expense; due: string; name: string };
 export function monthlyDue(ledger: Ledger, today: string): Bill[] {
   if (ledger.locked !== undefined) return [];
   const named = new Map<string, Expense[]>();
-  for (const e of expensesOf(ledger)) {
+  for (const e of boughtOf(ledger)) {
     const bill = titleOf(e) && billOf(titleOf(e));
     if (bill && !e.refund) named.set(bill, [...(named.get(bill) ?? []), e]);
   }
@@ -102,7 +102,7 @@ type Suggestion = { name: string; category: Category };
 
 export function suggestNames(ledger: Ledger, now: number, lang: Lang): Suggestion[] {
   const used = new Map<string, { count: number; last: Expense }>();
-  for (const e of expensesOf(ledger)) {
+  for (const e of boughtOf(ledger)) {
     if (e.refund) continue;
     const key = titleOf(e).toLowerCase();
     if (!key) continue;
@@ -152,7 +152,7 @@ export function preview(draft: Draft, ledger: Ledger, me: string | undefined, ro
 export function expenseHistory(ledger: Ledger, editing?: string) {
   const amounts: number[] = [];
   const byAmount = new Map<number, Expense[]>();
-  for (const e of expensesOf(ledger)) {
+  for (const e of boughtOf(ledger)) {
     if (e.refund || e.id === editing) continue;
     amounts.push(e.amount);
     const same = byAmount.get(e.amount);
