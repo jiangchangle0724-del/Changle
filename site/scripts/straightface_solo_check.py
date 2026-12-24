@@ -32,7 +32,7 @@ def over(g):
 
 def which(g, lang):
     """the word that is up, by what the three say about it"""
-    says = [s.replace("\n", "") for s in g.locator(".solo-stand button").evaluate_all("(b) => b.map((x) => x.getAttribute('aria-label').replace(/^[^:]+: /, ''))")]
+    says = [s.replace("\n", "") for s in g.locator(".solo-stand button").evaluate_all("(b) => b.map((x) => x.getAttribute('aria-label').replace(/^\\S+ /, ''))")]
     card = next(c for c in WORDS[lang].values() if c["honest"] in says and all(s == c["honest"] or s in c["lies"] for s in says))
     return card, says
 

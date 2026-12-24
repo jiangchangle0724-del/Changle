@@ -417,13 +417,13 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
             let left = at.who > i ? Infinity : at.who === i ? at.letters : 0;
             return (
               <li key={i} className={`${at.who >= i ? "is-here" : ""} ${pick === i ? "is-picked" : ""}`} data-now={at.who === i ? "" : undefined} style={vars({ "--c": three[i].color })}>
-                <button type="button" onClick={() => believe(i)} aria-pressed={pick === i} aria-label={`${three[i].name}: ${c.says}`}>
+                <button type="button" onClick={() => believe(i)} aria-pressed={pick === i} aria-label={`${three[i].name} ${c.says}`}>
                   <span className="solo-who">
                     <span className="solo-fig">
                       <Guest c={THREE[i].c} hat={THREE[i].hat} mood={at.who === i ? "happy" : pick === i ? "wow" : "idle"} />
                     </span>
                     <b>{three[i].name}</b>
-                  </span>
+                  </span>{" "}
                   <span className="solo-says">
                     {inTwo(c.says, room).map((line, k) => {
                       // (its whole size from the start, so that nothing moves while they talk)
