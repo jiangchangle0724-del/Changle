@@ -60,7 +60,6 @@ async function readAll(files: readonly File[], here: () => boolean, went: (now: 
   const say = (next: Partial<Went>): void => { if (here()) went((now = { ...now, ...next })); };
   const count = (more: readonly Shot[]): number => { const read = readShots(more); return read.ok ? read.bills.reduce((n, bill) => n + bill.paid.length, 0) : 0; };
   try {
-    started((ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); })));
     for (const [i, file] of files.entries()) {
       let picture: ImageBitmap;
       try {
@@ -70,6 +69,8 @@ async function readAll(files: readonly File[], here: () => boolean, went: (now: 
       }
       if (!here()) return null;
       const width = Math.min(WIDEST, picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale)), pieces: Piece[] = [];
+      // (nothing is fetched for a picture that cannot be opened)
+      if (!ocr) started((ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); })));
       const day = dayTaken({ name: file.name, lastModified: file.lastModified, bytes: new Uint8Array(await file.slice(0, 65_536).arrayBuffer()) }, today, dayAt);
       now.picture?.close();
       say({ n: i + 1, part: 0, picture, pieces: [] });

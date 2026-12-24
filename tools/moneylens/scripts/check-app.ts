@@ -724,19 +724,26 @@ try {
   await page.getByText("怎么从网银下载账单", { exact: true }).click();
   assert.equal(await page.locator(".drop-help-steps li").count(), 4);
   await page.getByText("怎么从网银下载账单", { exact: true }).click();
+  // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
+  const drop = async (name: string, type: string, bytes: number[]): Promise<void> => {
+    const data = await page.evaluateHandle(([name, type, bytes]) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      return data;
+    }, [name, type, bytes] as const);
+    await page.locator(".drop").dispatchEvent("drop", { dataTransfer: data });
+  };
+  // a picture goes the pictures' way, wherever it is let go of; one that cannot be opened is told so, and nothing is fetched to read it
+  await drop("photo.png", "image/png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78]);
+  await page.getByText("有一张图打不开。选原来的截图（PNG 或 JPG）再试。", { exact: true }).waitFor();
+  assert.deepEqual(page.workers().map((worker) => worker.url()), []);
   // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
   const readerStarts = page.waitForEvent("worker");
-  // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
-  const droppedPhoto = await page.evaluateHandle(() => {
-    const data = new DataTransfer();
-    data.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78])], "photo.png", { type: "image/png" }));
-    return data;
-  });
-  await page.locator(".drop").dispatchEvent("drop", { dataTransfer: droppedPhoto });
+  await drop("page.html", "text/html", [...Buffer.from("<!doctype html><title>Invented</title><p>Not a statement.</p>")]);
   const readers = await readerStarts;
   assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
   const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
-  await page.getByText("这不像银行导出的账单。照片、表格文件和网页都读不了。").waitFor();
+  await page.getByText("这不像银行导出的账单。表格文件和网页都读不了。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "换一个文件" }).waitFor();
   // and a file past the readers' limit, before a byte of it is read
   await page.setInputFiles("#statement-file", { name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
