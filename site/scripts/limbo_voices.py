@@ -157,7 +157,7 @@ def speak(host, group, key, text, voice, lang, tier=None):
         voice_setting["emotion"] = "happy"
     body = {
         "model": MODEL[lang],
-        "text": text if tier or lang == "en" else f"{text}！",
+        "text": text if tier else text + ("！" if lang == "zh" else "!"),
         "stream": False,
         "voice_setting": voice_setting,
         "audio_setting": {"sample_rate": 32000, "bitrate": 128000, "format": "mp3", "channel": 1},
