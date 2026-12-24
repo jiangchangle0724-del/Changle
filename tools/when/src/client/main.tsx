@@ -5,6 +5,7 @@ import { BASE } from "../base";
 import { CODE_RE } from "../engine/ids";
 import { takeMoveKey } from "./api";
 import { carry } from "./carry";
+import { openAgain } from "./early";
 import { watchKeys } from "./keys";
 import { watchRoom } from "./room";
 import { visit } from "./track";
@@ -19,14 +20,20 @@ document.documentElement.addEventListener("click", () => {});
 // must not put the page where it was when the sheet opened: another screen may have come up since.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
-watchRoom();
-watchKeys();
-carry();
-const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
-// a key brought by someone's own "edit on another phone" link: off the address before anything else.
-// The link pasted into a tab already on the gathering only changes what follows "#": start again then.
-const moving = takeMoveKey();
-visit();
-addEventListener("hashchange", () => location.hash.startsWith("#k=") && location.reload());
-render(CODE_RE.test(path) ? <EventPage code={path} moving={moving} /> : <Home />, document.getElementById("app")!);
-document.getElementById("boot")?.remove();
+function start(): void {
+  watchRoom();
+  watchKeys();
+  carry();
+  const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
+  // a key brought by someone's own "edit on another phone" link: off the address before anything else.
+  // The link pasted into a tab already on the gathering only changes what follows "#": start again then.
+  const moving = takeMoveKey();
+  visit();
+  addEventListener("hashchange", () => location.hash.startsWith("#k=") && location.reload());
+  render(CODE_RE.test(path) ? <EventPage code={path} moving={moving} /> : <Home />, document.getElementById("app")!);
+  document.getElementById("boot")?.remove();
+}
+
+// (without its styles, in the seconds of an update, the page is left as it came and opened again; bare if that doesn't help)
+const styled = getComputedStyle(document.documentElement).getPropertyValue("--night") !== "";
+if (styled || !openAgain()) start();

@@ -524,6 +524,12 @@ Worker `when` is connected to this repository in Cloudflare (Workers Builds) wit
 routes (changle.ca/when and changle.ca/when/*) and the two Durable Objects are in `wrangler.jsonc`; there
 are no secrets. The build shows up as the check "Workers Builds: when" on the merge commit.
 
+A new version takes up to a minute to get around, and until then a phone can have the page from the one
+version and ask the other for its script or styles, which isn't there. The page opens itself again then, as
+changle.ca's own do: eight times in two minutes at most (`src/client/early.ts`). The styles are the script's
+to look for before it starts; in place of a script it doesn't have the server gives one that does only that
+(`assets/early.js`). `tests/e2e/early.spec.ts` plays an update.
+
 The bill's sums and its hand-over are 两清's files (`site/src/split/core`, `format.ts`, `table.ts`), built into this tool's
 page. The watch path doesn't cover them: a change to those alone is on the ticket from this tool's next change on.
 
