@@ -2,7 +2,7 @@
 goes on where it was. FILMS_MADE in site/src/party/dj/film/films.ts has to change with the files: tests/dancer-film.test.ts says to what."""
 import json, re, subprocess, sys
 from where import *
-W, H, SAMPLES = 576, 752, 28; F = json.load(open(HERE/'films.json'))
+W, H, SAMPLES = 576, 752, 20; F = json.load(open(HERE/'films.json'))
 own = {m[0]: float(m[1]) for m in re.findall(r'id: "(\w+)", bpm: ([\d.]+)', open(SITE/'src/party/dj/dancer/dances.ts').read())}
 def run(*a): print('--', *a, flush=True); subprocess.run([sys.executable, *map(str, a)], check=True, cwd=HERE)
 if not (WORK/'strands.npz').exists(): run('strands.py')

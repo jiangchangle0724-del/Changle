@@ -20,7 +20,7 @@ def develop(d, o):
     return np.clip(her, 0, 1), np.clip(add, 0, 1), a
 def goes(d, a):
     """how far each place goes till the next frame, in pixels, a quarter as big: what's quicker (it's in front, mostly) has its edges and a little past them, and round her it dies away"""
-    import OpenEXR; c = OpenEXR.File(d+'.vec.exr').channels(); v = np.stack([-c['Z'].pixels, c['W'].pixels], -1); v = np.nan_to_num(v.astype(np.float32)); h, w = v.shape[0]//4, v.shape[1]//4; k = (a[..., 0] > .35).astype(np.float32)
+    v = exr(d+'.vec.exr', 'XYZW')[..., 2:]*np.array([-1, 1], np.float32); h, w = v.shape[0]//4, v.shape[1]//4; k = (a[..., 0] > .35).astype(np.float32)
     cell = lambda x: x[:h*4, :w*4].reshape(h, 4, w, 4, -1).sum((1, 3)); n = cell(k)[..., 0]; q = cell(v*k[..., None])/np.maximum(n, 1e-6)[..., None]; on = n > 2
     near, at = cv2.distanceTransformWithLabels((~on).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(on); lut = np.zeros((at.max()+1, 2), np.float32); lut[at[ys, xs]] = q[ys, xs]; q = lut[at]
     for _ in range(2):
@@ -29,15 +29,25 @@ def goes(d, a):
             for dx in (-1, 0, 1): z = np.roll(q, (dy, dx), (0, 1)); zm = np.hypot(z[..., 0], z[..., 1]); u = zm > bm; best[u] = z[u]; bm = np.where(u, zm, bm)
         q = best
     q = cv2.GaussianBlur(q, (0, 0), .8)*np.clip(1-(near-6)/14, 0, 1)[..., None]; return q
-def sheet(d, o):
+def calm(now, before, after, o):
+    """the noise left in a frame evened out with the ones before and after it, each brought to where she is now; where they aren't alike it's left alone"""
+    h, w = now[2].shape[:2]; y, x = np.mgrid[0:h, 0:w].astype(np.float32); big = lambda q: cv2.resize(q, (w, h), interpolation=cv2.INTER_LINEAR); v = big(now[3]); u = big(before[3]); p = [x-u[..., 0], y-u[..., 1]]
+    for _ in range(2): b = cv2.remap(u, p[0], p[1], cv2.INTER_LINEAR); p = [x-b[..., 0], y-b[..., 1]]
+    out = [now[0].astype(np.float32), now[1].astype(np.float32)]; T = np.ones((h, w, 1), np.float32); K = o.get('calm', .06)
+    for f, px, py in ((after, x+v[..., 0], y+v[..., 1]), (before, p[0], p[1])):
+        a, b, s = [cv2.remap(q.astype(np.float32), px, py, cv2.INTER_CUBIC) for q in f[:3]]; d = np.abs(a-now[0]).max(-1)+np.abs(b-now[1]).max(-1)+np.abs(s-now[2][..., 0]); k = (np.exp(-(cv2.blur(d.astype(np.float32), (3, 3))/K)**2)*.75)[..., None]; out[0] += a*k; out[1] += b*k; T += k
+    return np.clip(out[0]/T, 0, 1), np.clip(out[1]/T, 0, 1), now[2], now[3]
+def sheet(f):
     """one frame's picture (h*7/4 high), and the line her feet are at"""
-    her, add, a = develop(d, o); h, w = a.shape[:2]; h2, w2, h4, w4 = h//2, w//2, h//4, w//4; im = np.zeros((h+h2+h4, w, 3), np.uint8); im[:h] = her*255+.5; sm = lambda x: cv2.resize(x.astype(np.float32), (w2, h2), interpolation=cv2.INTER_AREA)
-    im[h:h+h2, :w2] = np.clip(sm(add), 0, 1)*255+.5; im[h:h+h2, w2:] = np.clip(sm(a[..., 0]), 0, 1)[..., None]*255+.5; q = goes(d, a); u = np.sign(q)*np.sqrt(np.clip(np.abs(q)/FAR, 0, 1)); im[h+h2:] = 128
+    her, add, a, q = f; h, w = a.shape[:2]; h2, w2, h4, w4 = h//2, w//2, h//4, w//4; im = np.zeros((h+h2+h4, w, 3), np.uint8); im[:h] = her*255+.5; sm = lambda x: cv2.resize(x.astype(np.float32), (w2, h2), interpolation=cv2.INTER_AREA)
+    im[h:h+h2, :w2] = np.clip(sm(add), 0, 1)*255+.5; im[h:h+h2, w2:] = np.clip(sm(a[..., 0]), 0, 1)[..., None]*255+.5; u = np.sign(q)*np.sqrt(np.clip(np.abs(q)/FAR, 0, 1)); im[h+h2:] = 128
     for i in range(2): im[h+h2:, i*w4:(i+1)*w4] = np.clip(128+127*u[..., i:i+1]+.5, 0, 255)
     return im, np.where((a[..., 0] > .5).sum(1) > 3)[0].max()/h
 def film(F, out, head, o):
-    B, low = [], []
-    for f in F: im, l = sheet(f, o); q = io.BytesIO(); Image.fromarray(im).save(q, 'WEBP', quality=o.get('q', 82), method=6); B.append(q.getvalue()); low.append(l)
-    h = im.shape[0]*4//7; head = {**head, 'w': im.shape[1], 'h': h, 'frames': len(B), 'foot': round(float(np.percentile(low, 70)), 4), 'sizes': [len(x) for x in B]}; j = json.dumps(head, separators=(',', ':')).encode(); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(B)); print(out, len(B), 'frames', round(os.path.getsize(out)/1e6, 2), 'MB, a frame', round(np.mean(head['sizes'])/1000, 1), 'KB')
+    def one(d): x = develop(d, o); return (*x, goes(d, x[2]))
+    n = len(F); B, low = [], []; first = one(F[0]); before, now = one(F[-1]), first
+    for i in range(n):
+        after = one(F[i+1]) if i+1 < n else first; im, l = sheet(calm(now, before, after, o) if n > 2 and o.get('calm', 1) else now); q = io.BytesIO(); Image.fromarray(im).save(q, 'WEBP', quality=o.get('q', 86), method=6); B.append(q.getvalue()); low.append(l); before, now = now, after
+    h = im.shape[0]*4//7; head = {**head, 'w': im.shape[1], 'h': h, 'frames': n, 'foot': round(float(np.percentile(low, 70)), 4), 'sizes': [len(x) for x in B]}; j = json.dumps(head, separators=(',', ':')).encode(); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(B)); print(out, n, 'frames', round(os.path.getsize(out)/1e6, 2), 'MB, a frame', round(np.mean(head['sizes'])/1000, 1), 'KB')
 if __name__ == '__main__':
     d, out, head = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); film(sorted(x[:-9] for x in glob.glob(d+'/*.base.exr')), out, head, json.loads(sys.argv[4]) if len(sys.argv) > 4 else {})

@@ -254,7 +254,7 @@ class Film:
         return s.cloth(f'{kind} {r}', body, (lambda t: s.gathers(t, .60)) if kind != 'veil' else None, see)
     # ------------------------------------------------------------ hair
     def hair(s):
-        O = s.O; X = np.load(WORK/'strands.npz', allow_pickle=True); take = slice(None, None, O.get('thin', 1)); s.hp, s.b0, s.b1, s.hw = X['p'][take], X['b0'][take], X['b1'][take], X['w'][take][..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in X['names']]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); r = np.random.default_rng(4); R_ = rad[None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
+        O = s.O; X = np.load(WORK/'strands.npz', allow_pickle=True); thin = O.get('thin', 2); take = slice(None, None, thin); s.hp, s.b0, s.b1, s.hw = X['p'][take], X['b0'][take], X['b1'][take], X['w'][take][..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in X['names']]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)*math.sqrt(thin)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); r = np.random.default_rng(4); R_ = rad[None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
         m, t, o = nodes('hair'); h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': O.get('melanin', .86), 'Melanin Redness': O.get('red', .42), 'Roughness': O.get('hr', .24), 'Radial Roughness': O.get('hrr', .38), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': math.radians(2.6)}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
     def pose_hair(s, t):
         q, v = s.both(lambda t: s.hairs(np.asarray(s.Z['bones'][t])), t); d = s.hob.data; d.points.foreach_set('position', up(q).astype(np.float32).ravel())
@@ -306,7 +306,16 @@ class Film:
         s.pose_person(t); s.pose_eyes(t); s.pose_hair(t)
         for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.at(k, t)[fi], t))
         if s.G is not None: s.move('gown', *s.both(lambda t: s.G['P'][t].astype(float), t))
+    def where(s):
+        """the part of the picture she's in, with room for what's soft round her, in pixels from its left and its top (whole eights: what's drawn is the same cut or not)"""
+        S = s.S; w, h = S.render.resolution_x, S.render.resolution_y; M = np.array(s.co.matrix_world.inverted()); k = h/2/math.tan(s.co.data.angle/2); lo, hi = [], []
+        for n, o in s.obs.items():
+            if o.type != 'MESH' or n.startswith('wet'): continue
+            x = np.empty(len(o.data.vertices)*3, np.float32); o.data.vertices.foreach_get('co', x); x = x.reshape(-1, 3)[::3]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
+        x = np.empty(len(s.hob.data.points)*3, np.float32); s.hob.data.points.foreach_get('position', x); x = x.reshape(-1, 3)[::7]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
+        a, b = np.min(lo, 0)-20, np.max(hi, 0)+20; a = np.maximum(np.floor(a/8)*8, 0).astype(int); b = np.minimum(np.ceil(b/8)*8, [w, h]).astype(int); return int(a[0]), int(a[1]), int(b[0]), int(b[1])
     def shoot(s, out):
         d, b = os.path.split(os.path.abspath(out)); os.makedirs(d, exist_ok=True)
         for f, n in s.fo: f.directory = d; f.file_name = b+'.'
+        r = s.S.render; w, h = r.resolution_x, r.resolution_y; x0, y0, x1, y1 = s.where() if s.O.get('cut', True) else (0, 0, w, h); r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0/w, x1/w, 1-y1/h, 1-y0/h; json.dump([x0, y0, x1, y1, w, h], open(out+'.json', 'w'))
         s.S.render.use_compositing = True; s.S.render.compositor_device = 'CPU'; s.S.render.filepath = '/tmp/_x.png'; bpy.ops.render.render(write_still=False)

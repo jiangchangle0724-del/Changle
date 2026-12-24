@@ -5,8 +5,19 @@
     "look": { "dress": "8e1029", "eye": 1.08 },
     "wears": "silk-red"
   },
+  "silk-shenyun": {
+    "take": { "outfit": "gown", "dance": "shenyun5", "fps": 24, "blinks": [1.2, 3.6, 6.3, 8.1], "smile": 0.35, "wide": 0.08 },
+    "gown": {},
+    "look": { "dress": "8e1029", "eye": 1.08 },
+    "wears": "silk-red"
+  },
   "cloud-shenyun": {
     "take": { "outfit": "cloud", "dance": "shenyun5", "fps": 24, "blinks": [1.2, 3.6, 6.3, 8.1], "smile": 0.35, "wide": 0.08 },
+    "look": { "eye": 1.08 },
+    "wears": "cloud"
+  },
+  "cloud-ballet": {
+    "take": { "outfit": "cloud", "dance": "ballet3", "fps": 24, "blinks": [1.3, 3.9], "smile": 0.45, "wide": 0.08 },
     "look": { "eye": 1.08 },
     "wears": "cloud"
   },
@@ -20,8 +31,8 @@
     "look": { "eye": 1.08 },
     "wears": "party"
   },
-  "party-belly": {
-    "take": { "outfit": "party", "dance": "belly", "fps": 24, "blinks": [1.1, 3.3, 5.9], "smile": 0.5, "wide": 0.08 },
+  "party-samba": {
+    "take": { "outfit": "party", "dance": "samba", "from": 1, "beats": 12, "fps": 24, "blinks": [1.4, 4.0, 6.6], "smile": 0.6, "wide": 0.08 },
     "look": { "eye": 1.08 },
     "wears": "party"
   },
@@ -30,13 +41,13 @@
     "look": { "eye": 1.08 },
     "wears": "club"
   },
-  "club-itsme": {
-    "take": { "outfit": "club", "dance": "itsme1", "fps": 24, "blinks": [1.5, 3.7, 6.4], "smile": 0.25, "wide": 0.08 },
+  "club-wave": {
+    "take": { "outfit": "club", "dance": "bodywave", "fps": 24, "blinks": [1.2, 2.9], "smile": 0.2, "wide": 0.08 },
     "look": { "eye": 1.08 },
     "wears": "club"
   },
-  "club-wave": {
-    "take": { "outfit": "club", "dance": "bodywave", "fps": 24, "blinks": [1.2, 2.9], "smile": 0.2, "wide": 0.08 },
+  "club-itsme": {
+    "take": { "outfit": "club", "dance": "itsme4", "fps": 24, "blinks": [1.5, 3.7, 6.4, 9.6], "smile": 0.25, "wide": 0.08 },
     "look": { "eye": 1.08 },
     "wears": "club"
   }
