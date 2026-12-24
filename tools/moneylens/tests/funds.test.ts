@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { fundsOf } from "../src/app/funds";
 import { homeOf } from "../src/app/home";
-import { BOOK, bookOf, groupOf, txns } from "../src/app/ledger";
+import { BOOK, bookOf, goByFunds, groupOf, txns } from "../src/app/ledger";
 import { goBy } from "../src/app/onemoney";
 import { classify } from "../src/core/classify";
 import type { Txn } from "../src/core/model";
@@ -17,6 +17,8 @@ const CARD = idOf(1), YUAN = idOf(2), ALIPAY = idOf(3), WECHAT = idOf(4), IMPORT
 /** A yuan is twenty cents. */
 const RATES = (): RateTable => new RateTable([{ year: 2026, days: ["01-02", "11-02"], rates: { CNY: [0.2, 0.2] } }]);
 afterEach(() => goBy(null));
+// (as the page does for a book with an app's bill in it: web/app/ui/room.ts)
+goByFunds(fundsOf);
 
 let next = 100;
 async function book(...apps: string[]) {

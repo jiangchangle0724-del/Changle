@@ -4434,6 +4434,22 @@ try {
     // (171.90 and 221.80 spent, at the rates of their days: nothing of it is income but what came in)
     assert.equal(await came() - before, 3560 + 3438 + 4436);
     for (const [app, spent] of [["微信支付", "¥171.90"], ["支付宝", "¥221.80"]] as const) await on.locator(".wallet-card").filter({ hasText: app }).filter({ hasText: spent }).waitFor({ state: "attached" });
+    // the card one of them was paid with has it too, in dollars and by the app's name: it counts once, and that line says why
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await on.setInputFiles("#statement-file", file("card.csv", "Date,Description,Debit,Credit\n2026-11-24,WILLOW CORNER VANCOUVER BC,12.00,\n2026-11-26,ALIPAY *INVENTED TELECOM SHANGHAI,20.61,\n2026-11-27,ALIPAY *INVENTED ONE MORE,7.77,\n"));
+    await on.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await on.getByRole("heading", { name: "存好了", exact: true }).waitFor();
+    await on.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    assert.equal(await came() - before, 3560 + 3438 + 4436 + 1200 + 777, "the ¥100.00 already in the app's bill is not spent twice; what its bill does not have is spent");
+    await place(on, "流水");
+    const through = on.locator(".line-head").filter({ hasText: "$20.61" });
+    await through.filter({ hasText: "自己账户之间" }).waitFor();
+    await through.click();
+    await on.getByText("这是付进支付宝的钱。花在哪儿，支付宝的账单里已经有了，所以这里不再算一次。不是的话就在下面改。", { exact: true }).waitFor();
+    await screen(on, "ledger-paid-into-app-zh", true);
+    await through.click();
+    await place(on, "首页");
     // the same picture again: every payment on it is here already, and one that is no bill is told so
     await on.getByRole("button", { name: "导入账单", exact: true }).click();
     await bills([pictures[0]!]);
