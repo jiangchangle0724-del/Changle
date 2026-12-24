@@ -727,7 +727,7 @@ const STRINGS = {
   refusedNotABill: { zh: "没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", en: "This doesn't look like an Alipay or WeChat Pay bill. Take screenshots of the app's list of bills, and choose those." },
   refusedNoPayments: { zh: "是账单，但没有一笔是完整的。截图时让名字、时间和金额都露出来。", en: "It's a bill, but no payment on it is whole. Names, times and amounts all have to show." },
   refusedNoPicture: { zh: "有一张图打不开。选原来的截图（PNG 或 JPG）再试。", en: "One of the pictures can't be opened. Try the original screenshot (PNG or JPG)." },
-  refusedNoPictureReader: { zh: "认字的文件没取下来，或者这台设备认不了图。看看网络再试一次，还不行就换台设备。", en: "What reads the pictures didn't arrive, or this device can't run it. Check the connection and try again, or use another device." },
+  refusedNoPictureReader: { zh: "认字的文件没取下来，或者这台设备太旧，认不了图（iPhone 要 iOS 16.4 或更新）。看看网络再试一次，还不行就换台设备。", en: "What reads the pictures didn't arrive, or this device is too old to run it (an iPhone needs iOS 16.4). Check the connection and try again, or use another device." },
   previewAllNew: { zh: "新的 {n} 笔，没有重复。", en: "{n} new, none repeated." },
   previewAllHeld: { zh: "{n} 笔都已经有了。", en: "All {n} already in the account." },
   previewFresh: { zh: "新的 {n} 笔", en: "{n} new" },
