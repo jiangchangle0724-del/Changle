@@ -332,6 +332,11 @@ const scenes = [
   // 一个人当裁判, as somebody finds it who comes by a link; then all five words and the entry at the end
   { name: "serious-hello", path: `${SERIOUS}?c=solo`, players: 0, seconds: 45, asked: true },
   { name: "serious-solo", path: `${SERIOUS}?c=solo`, players: 0, drive: "serious", seconds: 80, film: true },
+  // (one look only: how long the app takes to come after the first picture, with its scripts asked for ahead of it and not)
+  ...[1, 2, 3].flatMap((i) => [
+    { name: `arrive-${i}a`, path: `${SERIOUS}?c=solo`, players: 0, drive: "arrive", seconds: 62, asked: true },
+    { name: `arrive-${i}b`, path: `${SERIOUS}?c=solo&nopre=1`, players: 0, drive: "arrive", seconds: 62, asked: true },
+  ]),
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
   {
@@ -613,7 +618,7 @@ for (const [code, script] of [[CODE, player()], [FIRE, player(fireTape())], [TOY
 for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
   const at = join(dist, file);
   if (!existsSync(at)) continue;
-  const html = readFileSync(at, "utf8");
+  const html = readFileSync(at, "utf8").replace("setTimeout(function () { fetch(app.concat(", "setTimeout(function () { /nopre/.test(location.search) || fetch(app.concat(");
   if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script><script src="/ios-wishes.js"></script><script src="/ios-account.js"></script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
 }
 
