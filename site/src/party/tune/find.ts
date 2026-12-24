@@ -25,7 +25,7 @@ export type Finder = {
   find: (q: string, max?: number) => Found[];
   /** ours by id */
   byId: (id: number) => Found | undefined;
-  /** well-known ones to start from: from these ids, or this year's */
+  /** these, or this year's well-known ones in the page's language */
   some: (ids: Iterable<number> | "new", zh: boolean) => Found[];
   /** all of them, as far as the index knows them (no preview, no cover): what the wrong titles are picked from */
   songs: Song[];
@@ -136,7 +136,7 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
     some(from, zh) {
       const mine = (e: Entry) => (zh ? e.l !== 5 : e.l === 1);
       const newest = Math.max(...all.map((e) => e.y));
-      const es = from === "new" ? all.filter((e) => mine(e) && e.y >= newest - 1 && (e.chart || e.known)) : [...from].map((id) => ids.get(id)).filter((e): e is Entry => !!e && mine(e));
+      const es = from === "new" ? all.filter((e) => mine(e) && e.y >= newest - 1 && (e.chart || e.known)) : [...from].map((id) => ids.get(id)).filter((e): e is Entry => !!e);
       return shown(es, es.length);
     },
   };
@@ -153,7 +153,10 @@ export function startersFor(f: Finder, lists: Record<string, readonly number[]>,
   if (from !== "new") {
     const all = of(from);
     const mine = mix(all.filter(home));
-    return mine.length >= 12 ? mine : [...mine, ...mix(all.filter((s) => !home(s)))];
+    if (mine.length >= 12) return mine;
+    // (a page in English has few of its own on some of our records: then what everybody knows; but a carol stays a carol)
+    const more = zh || from.some((l) => APART.includes(l)) ? all.filter((s) => !home(s)) : of(["en"]).filter((s) => !mine.some((x) => x.id === s.id));
+    return [...mine, ...mix(more)];
   }
   const apart = new Set(APART.flatMap((l) => lists[l] ?? []));
   const by = new Map<string, number>();

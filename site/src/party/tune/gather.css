@@ -566,6 +566,7 @@
   }
   .ga.is-net {
     grid-template-rows: repeat(4, auto);
+    align-content: start;
     align-content: safe center;
     row-gap: 6px;
   }
