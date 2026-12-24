@@ -11,6 +11,7 @@ import { BASE } from "../../base";
 import { openAt } from "../../engine/booking";
 import { lineOpen } from "../../engine/line";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
+import { mapUrl, whereTo } from "../../engine/place";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, booted, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
@@ -19,7 +20,7 @@ import { t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { aboutText, useClock, whenIn } from "./clock";
-import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Rests, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { pushCan, PushToggle } from "./push";
@@ -181,6 +182,7 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -411,7 +413,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
           >
             <h1 class="panel-title">{t("lnTailTitle")}</h1>
             <label class="field">
-              <span class="field-label">{t("tailLabel")}</span>
+              <span class="field-label">{t("lnTailLabel")}</span>
               <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
             </label>
             {problem && (
@@ -503,9 +505,9 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
               </a>
             )}
             {page.address && (
-              <a class="btn btn-quiet" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.address)}`} target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-quiet" href={mapUrl(whereTo(page.address) || page.address)} target="_blank" rel="noopener noreferrer">
                 <IconPin size={18} />
-                {t("lnWay")}
+                {t("directions")}
               </a>
             )}
           </div>

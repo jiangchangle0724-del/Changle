@@ -158,9 +158,25 @@
 .tvsf-result .entry-word {
   margin: 0;
 }
-/* a word stays on one line, as large as its slip allows (--ems: Entry.tsx) */
+/* a word stays on one line, as large as its slip allows (--ems: Entry.tsx), and one or two characters larger still */
+.tvsf-scene .entry.is-char {
+  --few: 1.5;
+}
+.tvsf-scene .entry.is-pair {
+  --few: 1.2;
+}
+/* (the books stand right under this one, the scores under that) */
+.tvsf-word .entry.is-char {
+  --few: 1.35;
+}
+.tvsf-result .entry.is-char {
+  --few: 1.3;
+}
+.tvsf-result .entry.is-pair {
+  --few: 1;
+}
 .tvsf-word .entry .entry-word {
-  font-size: clamp(44px, calc(850px / var(--ems)), 104px);
+  font-size: clamp(44px, calc(850px / var(--ems)), calc(104px * var(--few, 1)));
 }
 /* (how it is read, beside it: the books stand right under the slip) */
 .tvsf-word > .entry:has(> .entry-read) {
@@ -172,7 +188,7 @@
 }
 .tvsf-word > .entry:has(> .entry-read) > .entry-word {
   grid-column: 1;
-  font-size: clamp(44px, calc(590px / var(--ems)), 104px);
+  font-size: clamp(44px, calc(590px / var(--ems)), calc(104px * var(--few, 1)));
 }
 .tvsf-word > .entry > .entry-read {
   grid-column: 2 !important;
@@ -242,7 +258,7 @@
   max-height: 2lh;
 }
 .tvsf-side .entry .entry-word {
-  font-size: clamp(40px, calc(590px / var(--ems)), 84px);
+  font-size: clamp(40px, calc(590px / var(--ems)), calc(84px * var(--few, 1)));
 }
 .tvsf-queue {
   display: grid;
@@ -451,7 +467,7 @@
 }
 .tvsf-result .entry .entry-word {
   /* (in one line, down to a size that can still be read from the sofa: then in two) */
-  font-size: clamp(44px, calc(590px / var(--ems)), 74px);
+  font-size: clamp(44px, calc(590px / var(--ems)), calc(74px * var(--few, 1)));
 }
 .tvsf-result .entry-def {
   margin: 0;

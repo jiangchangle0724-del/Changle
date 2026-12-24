@@ -2,7 +2,7 @@
 the same place, the same way it faces, the same colour."""
 from fit import *
 from scipy.spatial import cKDTree
-HS=.0095; HO=np.array([0,1.6095-3.60*HS,-.004])      # the head's centimetres to her metres: her eyes at their height
+HS=.0091; HO=np.array([0,1.5549,-.005])      # the head's centimetres to her metres: her chin some seven centimetres over her collarbones: a neck, not a stalk (Steve on Dec 22)
 def tri(q): t=np.concatenate([q[:,[0,1,2]],q[:,[0,2,3]]]); return t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])]
 def normals(v,t):
     n=np.zeros_like(v); c=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]])

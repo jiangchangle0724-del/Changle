@@ -2,9 +2,11 @@
 // the rules are src/engine/custom.ts). A change goes in only where nobody changed it since it was read, and a yes
 // only while its day still has room, checked in the statement that writes it: two people saying yes to the last
 // cake of a day at once get one cake between them.
+import { awayIn, shutWith } from "../engine/away";
 import { CUSTOM_NOTES_MAX, CUSTOM_TAKEN, customPlanIn, deskPart, sampleCustoms, type CustomAnswer, type CustomChange, type CustomNote, type CustomPlan, type CustomRequest, type CustomStatus, type NewCustom, type WrittenCustom } from "../engine/custom";
 import { MILLI } from "../engine/money";
 import type { ReportDay, ReportGood } from "../engine/report";
+import type { MyShop } from "../api";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -61,11 +63,19 @@ const customOf = (r: Row): KeptCustom => ({
 });
 
 /** What a shop makes to order, on or off; null where it never said. */
-export async function customPlanOf(db: D1Database, shopId: string): Promise<CustomPlan | null> {
+export async function customPlanOf(db: D1Database, shopId: string, now = Date.now()): Promise<CustomPlan | null> {
+  const row = await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>();
+  const plan = customPlanIn(row?.custom);
+  // (休息几天, T112: nothing for the days its shop is away, nor for so many after it's back as it needs to make one)
+  return plan && { ...plan, shut: shutWith(plan.shut, awayIn(row?.away_from, row?.away_until, ""), now, plan.lead) };
+}
+/** …as it was set, its own days off alone: for its settings. */
+export async function ownCustomPlanOf(db: D1Database, shopId: string): Promise<CustomPlan | null> {
   return customPlanIn((await db.prepare("SELECT custom FROM shops WHERE id = ?").bind(shopId).first<Row>())?.custom);
 }
-export async function saveCustomPlan(db: D1Database, shopId: string, plan: CustomPlan): Promise<void> {
-  await db.prepare("UPDATE shops SET custom = ? WHERE id = ?").bind(JSON.stringify(plan), shopId).run();
+/** (`door`: 门牌, T111, kept beside the plan; the plan says only that there's one.) */
+export async function saveCustomPlan(db: D1Database, shopId: string, plan: CustomPlan, door: string): Promise<void> {
+  await db.prepare("UPDATE shops SET custom = ?, custom_door = ? WHERE id = ?").bind(JSON.stringify({ ...plan, exact: door ? true : undefined }), door, shopId).run();
 }
 
 /** How many a shop has agreed to make for each day from this one on. */
@@ -239,10 +249,10 @@ export async function customGoodsOf(db: D1Database, shopId: string, since: numbe
 // ---------- for the shop's home, and the site's ----------
 
 /** What of these shops' waits: how many want a price or an answer (`fresh`), and how many are to be made or handed over by the end of a day (`due`), an example shop's made-up ones too. Only shops that make things to order. */
-export async function customSums(db: D1Database, slugs: readonly string[], by: string, now: number): Promise<Map<string, { on: boolean; fresh: number; due: number; open: number }>> {
-  const out = new Map<string, { on: boolean; fresh: number; due: number; open: number }>();
+export async function customSums(db: D1Database, slugs: readonly string[], by: string, now: number): Promise<Map<string, NonNullable<MyShop["custom"]>>> {
+  const out = new Map<string, NonNullable<MyShop["custom"]>>();
   if (!slugs.length) return out;
-  const { results } = await db.prepare(`SELECT id, slug, custom, demo FROM shops WHERE custom != '' AND slug IN (${marks(slugs.length)})`).bind(...slugs).all<Row>();
+  const { results } = await db.prepare(`SELECT id, slug, custom, demo, EXISTS (SELECT 1 FROM customs WHERE shop_id = shops.id) AS asked FROM shops WHERE custom != '' AND slug IN (${marks(slugs.length)})`).bind(...slugs).all<Row>();
   for (const row of results) {
     const plan = customPlanIn(row.custom);
     if (!plan) continue;
@@ -256,9 +266,11 @@ export async function customSums(db: D1Database, slugs: readonly string[], by: s
     const made = num(row.demo) === 1 ? sampleCustoms(plan, text(row.id), now) : [];
     out.set(text(row.slug), {
       on: plan.on,
-      fresh: num(sums?.fresh) + made.filter(({ one }) => one.status === "new").length,
+      // (an example shop's: only its own made-up ones, which can be answered; a visitor's is answered by itself)
+      fresh: (num(row.demo) === 1 ? 0 : num(sums?.fresh)) + made.filter(({ one }) => one.status === "new").length,
       due: num(sums?.due) + made.filter(({ one }) => deskPart(one) === "make" && one.day <= by).length,
       open: num(sums?.open) + made.length,
+      asked: num(row.asked) === 1 || made.length > 0,
     });
   }
   return out;

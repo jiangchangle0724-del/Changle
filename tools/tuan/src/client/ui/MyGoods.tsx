@@ -1,16 +1,13 @@
-// 商品 (T81), of 商家后台's places (Desk.tsx): what the shop sells. The two ways to sell, first: its own
-// goods, ordered any day, and a group buy that closes at a time. Then every list it has, by how it
+// 商品 (T81), of 商家后台's places (Desk.tsx): what the shop sells. The ways to sell, first (Lists.tsx SellWays): its own
+// goods, ordered any day, and a group buy that closes at a time; 定制 and 预约 for one that hasn't tried them. Then every list it has, by how it
 // stands (taking orders, to open, drafts, over), each the way to its orders and to its goods; and
 // what's running low and what sells best.
 import type { MyOffer } from "../../api";
-import { BASE } from "../../base";
 import { can } from "../../engine/helpers";
-import { savedDraft } from "../api";
 import { amountOf, t, type Key } from "../i18n";
 import { Columns, Desk, useWide, type DeskAt } from "./Desk";
-import { IconBox, IconHourglass } from "./icons-my";
 import { offerState } from "./My";
-import { OfferRow, StoreWay } from "./Lists";
+import { OfferRow, SellWays } from "./Lists";
 
 /** Those that are over are folded away once there are more than this many. */
 const OVER_SHOWN = 2;
@@ -29,11 +26,10 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
   const groups = shop.offers.filter((offer) => offer !== shelf);
   const by = (state: ReturnType<typeof offerState>) => groups.filter((offer) => offerState(offer, now) === state);
   const over = by("closed");
-  const asking = shop.status === "pending";
   const list = (offers: MyOffer[]) => (
     <ul class="wb-lists">
       {offers.map((offer) => (
-        <OfferRow key={offer.id} offer={offer} now={now} came={came} edit={!looking} />
+        <OfferRow key={offer.id} offer={offer} now={now} came={came} away={shop.away} edit={!looking} />
       ))}
     </ul>
   );
@@ -45,28 +41,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
   const { low, best } = can(shop.rights, "numbers") ? shop.pulse : { low: [], best: [] };
   const lists = (
     <>
-      {!looking && (
-        <div class="wb-ways">
-          <a class="wb-way" data-way="group" href={`${BASE}/my/new/${shop.slug}`}>
-            <span class="wb-way-icon" aria-hidden="true">
-              <IconHourglass />
-            </span>
-            <strong>{t(savedDraft(shop.slug) ? "resumeGroup" : "editNew")}</strong>
-            <span class="hint">{t("wbGroupLine")}</span>
-          </a>
-          {shelf ? (
-            <a class="wb-way" data-way="shelf" href={`${BASE}/my/t/${shelf.id}/edit`}>
-              <span class="wb-way-icon" aria-hidden="true">
-                <IconBox />
-              </span>
-              <strong>{t("wbShelfAdd")}</strong>
-              <span class="hint">{t("wbShelfLine")}</span>
-            </a>
-          ) : (
-            !asking && <StoreWay slug={shop.slug} />
-          )}
-        </div>
-      )}
+      {!looking && <SellWays shop={shop} />}
       {shelf && (
         <section class="wb-part" aria-labelledby="wb-shelf">
           <h2 class="wb-part-title" id="wb-shelf">

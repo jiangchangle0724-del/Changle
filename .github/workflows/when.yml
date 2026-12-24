@@ -1,15 +1,16 @@
 # Runs every time 约时间 · When Works changes: types, the rules and the room (unit tests), the build,
 # and phones in browsers: Chrome's engine, and WebKit (the engine in iPhone Safari and WeChat on
-# iOS). The design test compares the tool's tokens with the site's, so it runs when those change too;
-# and the bill on the ticket is worked out by 两清's own sums (算账), so it does for those as well.
+# iOS). The design test compares the tool's tokens with the site's, and the call's its cities with the
+# world clock's, so it runs when those change too; and the bill on the ticket is worked out by 两清's
+# own sums (算账), so it does for those as well.
 name: when
 
 on:
   push:
     branches: [main]
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/src/shared/cities.ts", "site/src/tools/clock/meet.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
   pull_request:
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/src/shared/cities.ts", "site/src/tools/clock/meet.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

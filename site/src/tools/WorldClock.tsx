@@ -1,16 +1,17 @@
-import { ChevronRight, ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users } from "lucide-react";
+import { ChevronRight, ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users, Vote } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
+import { track } from "../lib/track";
 import { skyAt } from "../shared/sky";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
 import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
 import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames, toAdd } from "./clock/list";
-import { clockLink, MAX_CITIES, readLink } from "./clock/link";
+import { clockLink, MAX_CITIES, readLink, voteLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
 import { PER_PIXEL, Reel, snap } from "./clock/reel";
@@ -18,6 +19,7 @@ import { degrees, useWeather, weatherText } from "./clock/weather";
 import { aheadText, clockLine, clockText, dateText, dayText, doingText, EN_MONTH, fromNowText, stretchText, two, wallAt } from "./clock/words";
 import { ShareSheet } from "./ShareSheet";
 import { CITIES, CITY_BY_ID, offsetAt, zonedToUtc, type City } from "./tz";
+import { handOff } from "./whenDoor";
 
 const SHOWN_HOW = "changle.clock.nudged";
 /** this close to now, the time on show is now */
@@ -26,7 +28,8 @@ const NEAR = 8 * 60_000;
 /**
  * 世界时间: every city is a window with its own sky, its sun or its moon where they really are, and its
  * people's windows lit or dark. Drag any of them and the whole world turns with the finger; let go and
- * it rests on a quarter of an hour. One button finds the hours when everyone is awake.
+ * it rests on a quarter of an hour. One button finds the hours when everyone is awake; when it takes
+ * more than one of them to settle on a day, 约时间 asks them all.
  */
 export function WorldClock({ q = "" }: { q?: string }) {
   const { lang } = useStore();
@@ -362,6 +365,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
   /** how far the keyboard's drag goes, in minutes: two days either way, and past wherever it is */
   const far = Math.max(2880, Math.ceil(Math.abs((aim ?? now) - now) / 86_400_000 + 1) * 1440);
 
+  /** 投票: on to 约时间, with these cities and this day */
+  const vote = { href: voteLink(offer?.kind === "call" ? offer.all[offer.i].best : shown, ids), onClick: () => (handOff(lang), track("start", "clock-vote")) };
+
   const url = clockLink(at, ids, "friend");
   const moment = party.length ? momentText(party[0].feast!, party.map((l) => l.name), lang) : "";
   const shareText = () => {
@@ -384,7 +390,8 @@ export function WorldClock({ q = "" }: { q?: string }) {
         ) : (
           <span className="clock-live">
             {fromNowText(shown, now, lang)}
-            {sent && <small>{zh ? "朋友发来的时间" : "a time a friend sent"}</small>}
+            {/* (only as long as it's that time: dragged on, it's one's own) */}
+            {link.at === at && <small>{link.set ? (zh ? "约好的时间" : "the time that's set") : zh ? "朋友发来的时间" : "a time a friend sent"}</small>}
           </span>
         )}
         {at !== null && !shows ? (
@@ -513,10 +520,19 @@ export function WorldClock({ q = "" }: { q?: string }) {
             <ListTree size={22} aria-hidden="true" />
             {zh ? "城市" : "Cities"}
           </button>
-          <button type="button" className="day-tool" onClick={() => (sober(), setSheet("share"))}>
-            <Send size={22} aria-hidden="true" />
-            {zh ? "分享" : "Share"}
-          </button>
+          {/* with a time found the main button shares it, and there is another way to settle on one */}
+          {words && offer?.kind === "call" ? (
+            <a className="day-tool" {...vote}>
+              <Vote size={22} aria-hidden="true" />
+              {zh ? "投票" : "Vote"}
+              <span className="ui-visually-hidden">{zh ? "，让大家选哪天" : ": let everyone pick a day"}</span>
+            </a>
+          ) : (
+            <button type="button" className="day-tool" onClick={() => (sober(), setSheet("share"))}>
+              <Send size={22} aria-hidden="true" />
+              {zh ? "分享" : "Share"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -601,6 +617,17 @@ export function WorldClock({ q = "" }: { q?: string }) {
         tool="clock"
         title={zh ? "发给朋友" : "Send it to a friend"}
         text={shareText()}
+        more={
+          at !== null &&
+          !party.length &&
+          ids.length > 1 && (
+            <a className="share-more" {...vote}>
+              <Vote size={18} aria-hidden="true" />
+              {zh ? "定不下来？让大家投票选哪天" : "Can't settle it? Let everyone vote on a day"}
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
+          )
+        }
         make={async () =>
           (await import("./clock/poster")).clockPoster({
             lang,

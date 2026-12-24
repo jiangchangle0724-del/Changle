@@ -7,7 +7,7 @@ import { distanceMeters, vancouverDay, vancouverMs } from "../../src/engine";
 /** Opening hours for a day as [from, to] in hours; past 24 runs into the next day. "all": around the clock. */
 type Hours = [number, number][] | "all";
 
-interface Spot {
+export interface Spot {
   id: string;
   name: string;
   main: string;
@@ -24,6 +24,8 @@ interface Spot {
   about?: string;
   /** What people type to find it. */
   words: string;
+  /** What people write about it. */
+  said?: string[];
   book?: boolean;
   /** Anything else Google says about it, in its own names. */
   more?: object;
@@ -36,7 +38,7 @@ const LATE: Hours = [[16, 26]];
 const MORNING: Hours = [[8, 16]];
 
 let n = 0;
-const spot = (name: string, main: string, at: [number, number], address: string, rating: number, count: number, words: string, o: Partial<Spot> = {}): Spot => ({
+export const spot = (name: string, main: string, at: [number, number], address: string, rating: number, count: number, words: string, o: Partial<Spot> = {}): Spot => ({
   id: `g${(n += 1)}`,
   name,
   main,
@@ -58,7 +60,7 @@ export const SPOTS: Spot[] = [
   spot("REVS Lanes", "bowling_alley", [49.2648, -122.9826], "5502 Lougheed Hwy, Burnaby", 3.8, 2743, "bowling pub", { types: ["amusement_center", "restaurant", "bar"], hours: [[10, 25]], price: undefined }),
   spot("Shu Yuan Szechuan House 蜀园", "chinese_restaurant", [49.2668, -122.9905], "5011 Hastings St, Burnaby", 4.3, 610, "sichuan 川菜", { types: ["sichuan_restaurant", "chinese_restaurant", "restaurant"] }),
   spot("Chili Garden 川味园", "chinese_restaurant", [49.2676, -123.0051], "4555 Lougheed Hwy, Burnaby", 4.1, 1200, "sichuan 川菜"),
-  spot("Red Lantern Kitchen", "chinese_restaurant", [49.2811, -122.9985], "4088 Hastings St, Burnaby", 4.4, 380, "sichuan 川菜", { hours: LUNCH_DINNER }),
+  spot("Red Lantern Kitchen", "chinese_restaurant", [49.2811, -122.9985], "4088 Hastings St, Burnaby", 4.4, 380, "sichuan 川菜", { hours: LUNCH_DINNER, said: ["Real Sichuan cooking: the boiled fish is numbing and hot.", "Lovely room, slow service."] }),
   spot("Yu Xiang Hunan", "chinese_restaurant", [49.2591, -122.9861], "5152 Canada Way, Burnaby", 4.5, 240, "sichuan hunan 川菜 湘菜", { hours: [[11, 22]] }),
   spot("Mama's Dessert Lab", "dessert_shop", [49.2682, -123.0008], "4567 Lougheed Hwy, Burnaby", 4.6, 900, "dessert cafe", { types: ["cafe"], hours: [[12, 24]], price: [5, 15] }),
   spot("Tim's Donuts & Coffee", "coffee_shop", [49.2715, -123.0127], "4120 Lougheed Hwy, Burnaby", 3.6, 700, "coffee cafe breakfast", { types: ["cafe", "breakfast_restaurant", "restaurant"], hours: "all", price: [1, 10] }),
@@ -157,6 +159,7 @@ const asGoogle = (s: Spot, now: number) => ({
   ...(s.about ? { editorialSummary: { text: s.about } } : {}),
   shortFormattedAddress: s.address,
   googleMapsUri: `https://maps.google.com/?cid=${s.id}`,
+  ...(s.said ? { reviews: s.said.map((text) => ({ text: { text }, originalText: { text } })) } : {}),
   ...s.more,
 });
 
@@ -165,12 +168,18 @@ export interface Asked {
   words?: string;
   types?: string[];
   openNow?: boolean;
+  /** It asked for the page from this place on. */
+  from?: number;
+  /** Where a search by words looked: [south, west, north, east]. */
+  box?: [number, number, number, number];
 }
 
 /** Answers like Google: put it in place of `fetch`. `spots`: another city, for a test of its own. */
 export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: typeof fetch; asked: Asked[] } {
   const asked: Asked[] = [];
-  const answer = (list: Spot[]) => new Response(JSON.stringify(list.length ? { places: list.slice(0, 20).map((s) => asGoogle(s, now())) } : {}), { status: 200 });
+  /** Twenty at a time. A search by words says when there are more, and gives at most sixty. */
+  const answer = (list: Spot[], from = 0, pages = false) =>
+    new Response(JSON.stringify(list.length > from ? { places: list.slice(from, from + 20).map((s) => asGoogle(s, now())), ...(pages && list.length > from + 20 && from < 40 ? { nextPageToken: `from ${from + 20}` } : {}) } : {}), { status: 200 });
   const fake = (async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     const q = init?.body ? JSON.parse(String(init.body)) : {};
@@ -184,8 +193,9 @@ export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: t
       return answer(list.sort(q.rankPreference === "DISTANCE" ? (a, b) => far(a) - far(b) : popular));
     }
     if (/places:searchText$/.test(url)) {
-      asked.push({ words: q.textQuery, ...(q.openNow ? { openNow: true } : {}) });
+      const from = q.pageToken ? Number(String(q.pageToken).split(" ")[1]) : 0;
       const { low, high } = q.locationRestriction.rectangle;
+      asked.push({ words: q.textQuery, box: [low.latitude, low.longitude, high.latitude, high.longitude], ...(q.openNow ? { openNow: true } : {}), ...(from ? { from } : {}) });
       const inside = spots.filter((s) => s.at[0] >= low.latitude && s.at[0] <= high.latitude && s.at[1] >= low.longitude && s.at[1] <= high.longitude && (!q.openNow || openAt(s, now()) !== false));
       const words: string[] = String(q.textQuery).toLowerCase().split(/\s+/).filter((w: string) => w !== "restaurant");
       const said = (s: Spot) => `${s.name} ${s.words} ${s.about ?? ""}`.toLowerCase();
@@ -194,7 +204,7 @@ export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: t
       const hits = (s: Spot) => bits.filter((b) => said(s).includes(b)).length;
       const list = inside.map((s) => ({ s, h: hits(s) }));
       // It fills up with whatever else is around, as Google does.
-      return answer(list.sort((a, b) => b.h - a.h || popular(a.s, b.s)).filter((x) => x.h > 0 || bits.length === 0 || x.s.types.includes("chinese_restaurant")).map((x) => x.s));
+      return answer(list.sort((a, b) => b.h - a.h || popular(a.s, b.s)).filter((x) => x.h > 0 || bits.length === 0 || x.s.types.includes("chinese_restaurant")).map((x) => x.s), from, true);
     }
     return new Response(JSON.stringify({}), { status: 200 });
   }) as typeof fetch;

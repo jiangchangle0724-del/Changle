@@ -255,6 +255,8 @@ def main():
         rounds = 0
         while phase(host) not in ("finished", None) and rounds < 6:
             rounds += 1
+            # (each phone hears of the new round by itself: a slow one still had the last one's result up, and its meaning)
+            until(lambda: all(phase(g) == "peek" and view(g)["table"]["roundNumber"] == view(host)["table"]["roundNumber"] for g in phones))
             v = view(host)
             judge = v["table"]["judgeId"]
             parts = {pid: (view(g)["me"] or {}).get("role") for pid, g in by_id.items()}
@@ -361,7 +363,7 @@ def main():
                     shot(tv, f"08-show-r{rounds}-{k}")
                     if rounds == 1 and k == 3:
                         ok(definition[host._lang] not in text(host), f"{at} the books open before anyone reads what it means")
-            stamped = until(lambda: any(g.locator(".stamp-layer").count() for g in phones), 9000)
+            stamped = until(lambda: any(g.locator(".stamp-layer").count() for g in phones), 14000)
             if rounds % 2 == 1 and wrong:
                 spent = time.time() - start
                 ok(stamped and spent > 5, f"{at} the drinks land after the show ({spent:.1f}s)")

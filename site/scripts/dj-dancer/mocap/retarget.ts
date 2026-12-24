@@ -15,13 +15,10 @@ import { herBones } from "./skeleton";
 
 const FPS = 30;
 
-/** which child a bone points at (for lining up the rests) */
+/** which child a bone points at (for lining up the rests). Not her back, neck or head: she and Mixamo's figure both stand
+ *  upright at rest, though the joints inside them sit differently (Dec 23; until then her neck was bent back by 21 degrees
+ *  and her hips tucked under by 15 in every dance: trunk.ts put the ones made before right) */
 const AIM: Record<string, string> = {
-  Hips: "Spine",
-  Spine: "Spine1",
-  Spine1: "Spine2",
-  Spine2: "Neck",
-  Neck: "Head",
   LeftShoulder: "LeftArm",
   LeftArm: "LeftForeArm",
   LeftForeArm: "LeftHand",

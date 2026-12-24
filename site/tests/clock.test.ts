@@ -12,7 +12,8 @@
  */
 import { feastAt, LUNAR, momentText, PARTY, relayOf, stopText, untilText, wishText } from "../src/tools/clock/feast";
 import { burstsAt, stillBeat } from "../src/tools/clock/fireworks";
-import { clockLink, readLink, readStamp, stamp } from "../src/tools/clock/link";
+import { clockLink, MAX_CITIES, readLink, readStamp, stamp, voteLink } from "../src/tools/clock/link";
+import { cleanPlaces, clockLink as whenLink } from "../../tools/when/src/engine/call";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
 import { SCENES } from "../src/tools/clock/scenes";
@@ -137,8 +138,17 @@ eq(stamp(at), "20261223T0130Z", "a time in a link");
 eq(readStamp("20261223T0130Z"), at, "and back");
 eq([null, "", "20261340T0130Z", "20261223T2560Z", "2026-12-23"].map(readStamp).join("|"), "||||", "what isn't a time is dropped");
 eq(clockLink(at, ["vancouver", "china"], "friend"), "https://changle.ca/tools/clock?t=20261223T0130Z&c=vancouver,china&from=friend", "the whole link");
-eq(JSON.stringify(readLink("?t=20261223T0130Z&c=vancouver,china,nowhere,vancouver,constructor&from=friend")), JSON.stringify({ at, ids: ["vancouver", "china"] }), "a link read: each city once, only the ones there are");
-eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [] }), "no link, nothing asked");
+eq(JSON.stringify(readLink("?t=20261223T0130Z&c=vancouver,china,nowhere,vancouver,constructor&from=friend")), JSON.stringify({ at, ids: ["vancouver", "china"], set: false }), "a link read: each city once, only the ones there are");
+eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [], set: false }), "no link, nothing asked");
+{
+  // on to 约时间, and back from its ticket: each app reads what the other writes
+  const cities = CITIES.slice(0, MAX_CITIES + 3).map((c) => c.id);
+  const there = voteLink(at, cities);
+  eq(there, `/when/?c=${cities.slice(0, MAX_CITIES).join(",")}&t=20261223T0130Z`, "the vote: the cities it can take, and the day");
+  eq(cleanPlaces(new URLSearchParams(there.slice(there.indexOf("?"))).get("c")!.split(",")).join(), cities.slice(0, MAX_CITIES).join(), "约时间 knows every one of them");
+  const back = whenLink(["vancouver", "china"], at);
+  eq(JSON.stringify(readLink(back.slice(back.indexOf("?")))), JSON.stringify({ at, ids: ["vancouver", "china"], set: true }), "and the way back opens the clock at that moment, the one that was set");
+}
 
 // 7. the words
 {

@@ -54,6 +54,7 @@ const pages: Route[] = [
   { kind: "home", tab: "tools" },
   { kind: "home", tab: "wish" },
   { kind: "home", tab: "wish", wish: 12 },
+  { kind: "home", tab: "wish", wish: "new" },
   { kind: "home", tab: "party", game: "truth" },
   { kind: "game", id: "rogue" },
   { kind: "room", code: "ABCD" },

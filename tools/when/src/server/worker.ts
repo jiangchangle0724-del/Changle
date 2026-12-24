@@ -176,6 +176,12 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** The fingerprint of the key this phone was given back (./phone.ts), if it has one. */
+async function keptHash(req: Request): Promise<string | null> {
+  const kept = keptKey(req);
+  return kept && (await sha256(kept));
+}
+
 /** The pages and the API, past the guard. */
 async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
@@ -210,7 +216,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const hashed = await adminHash(salt, adminCode);
     for (let tries = 0; tries < 5; tries++) {
       const code = makeCode(rand);
-      const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
+      const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, places: input.places, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
       if (made.ok) return withKey(json({ code, adminCode, state: made.state } satisfies Created, 201), key, code, made.state.expiresAt, req);
       if (made.error !== "exists") return failed(made);
     }
@@ -247,7 +253,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const state = (await stub.snapshot(null))?.state;
     if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
     const { day, part, at, from, to } = state.settled;
-    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to }), {
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part] }), {
       headers: {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="when-${state.code}.ics"`,
@@ -258,7 +264,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   }
   // what opens the ledger on its ticket, for someone who is in it
   if (parts.length === 4 && what === "ledger" && req.method === "GET") {
-    const way = await stub.ledgerFor(keyHash);
+    const way = await stub.ledgerFor(keyHash, await keptHash(req));
     return way.ok ? json({ id: way.id, key: way.key } satisfies LedgerWay) : failed(way);
   }
   if (parts.length !== 4 || req.method !== "POST") return refuse("notfound", 404);
@@ -275,7 +281,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
   }
   if (what === "ledger") {
-    const put = await stub.putLedger(keyHash, input);
+    const put = await stub.putLedger(keyHash, input, await keptHash(req));
     return put.ok ? json({ state: put.state } satisfies LedgerPut) : failed(put);
   }
   if (what === "host") {
@@ -504,15 +510,15 @@ export class EventDO extends DurableObject<Env> {
     return { ok: true, state, ...(done.id ? { id: done.id } : {}) };
   }
 
-  async putLedger(keyHash: string, input: Record<string, unknown>): Promise<WithState | Fail> {
+  async putLedger(keyHash: string, input: Record<string, unknown>, was: string | null): Promise<WithState | Fail> {
     if (!(await this.live())) return { ok: false, error: "gone" };
-    const put = this.room.putLedger(keyHash, input, Date.now());
+    const put = this.room.putLedger(keyHash, input, Date.now(), was);
     return put.ok ? { ok: true, state: this.changed() } : put;
   }
 
-  async ledgerFor(keyHash: string | null): Promise<{ ok: true; id: string; key: string } | Fail> {
+  async ledgerFor(keyHash: string | null, was: string | null): Promise<{ ok: true; id: string; key: string } | Fail> {
     if (!(await this.live())) return { ok: false, error: "gone" };
-    return this.room.ledgerFor(keyHash);
+    return this.room.ledgerFor(keyHash, was);
   }
 
   async claim(keyHash: string, code: string): Promise<{ ok: true } | Fail> {

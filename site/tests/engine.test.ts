@@ -7188,9 +7188,10 @@ test("drama: whose stories: the host's groups come first, everyone's fill in, ot
 
 test("drama: every picture the backdrops ask for is there", () => {
   const dir = fileURLToPath(new URL("../public/drama/", import.meta.url));
-  // a scene's own picture is named for a built-in scene
-  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name));
+  // a scene's own picture is named for a built-in scene, a famous one's for it
+  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name)) || (name.startsWith("classic-") && DRAMA_CLASSICS.some((c) => `classic-${c.id}` === name));
   for (const name of DRAMA_DRAWN_ART) ok(known(name) && existsSync(`${dir}${name}.webp`), `${name}: a name the backdrop uses, with its file`);
+  ok(DRAMA_CLASSICS.every((c) => DRAMA_DRAWN_ART.has(`classic-${c.id}`)), "every famous scene has a set of its own");
   for (const k of ["family", "love", "office", "crime", "palace", "show"]) ok(existsSync(`${dir}kind-${k}.webp`), `kind-${k}: the first set's picture`);
   ok(existsSync(`${dir}stage.webp`) && existsSync(`${dir}pk.webp`), "the empty stage and the duel");
 });
@@ -7308,6 +7309,87 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
 });
 
+test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  const s = () => t.eng.d.game!.s as { cast: string[]; classic: number | null };
+  t.eng.screenHello("tv-1", false);
+  t.eng.setScreens(1);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "classic", cset: "zh", total: 2, steps: false });
+  ok(t.view<V>("p1").steps === false, "the host turns the steps' voice off before the show");
+  t.g("p0", "config", { steps: true });
+  t.g("p1", "want", { want: "act" });
+  t.g("p2", "want", { want: "act" });
+  t.g("p0", "start");
+  let v = t.view<V>("p3");
+  ok(v.phase === "brief" && !v.film && v.steps === true && (v.classic?.clips?.length ?? 0) >= 1, "a famous scene, and where its original is");
+  const cast = [...s().cast];
+  const first = v.endsAt;
+  t.advance(20_000);
+  t.g("p3", "film", { do: "open" });
+  v = t.view<V>("p0");
+  ok(!!v.film && v.film.n === 0 && !v.film.paused && v.film.vol === 70 && v.film.from === 0, "anyone at the table puts it on");
+  t.g("p3", "film", { do: "vol", vol: 90 });
+  t.g("p0", "film", { do: "vol", vol: 400 });
+  ok(t.view<V>("p1").film?.vol === 100, "louder, and no louder than it goes");
+  t.advance(30_000);
+  t.g("p1", "film", { do: "pause" });
+  t.advance(10_000);
+  ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  t.g("p1", "film", { do: "play" });
+  t.advance(30_000);
+  ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
+  for (const c of cast) t.g(c, "ready");
+  ok(t.view<V>("p1").phase === "brief" && !!t.view<V>("p1").film, "even when they've all read their cards");
+  ok(!t.eng.screenAct("tv-1", { x: "film", n: 1, is: "over" }) && !t.eng.screenAct("tv-1", { x: "cut" }), "the big screen only speaks for the clip it's on, and only of that");
+  t.eng.screenAct("tv-1", { x: "film", n: 0, is: "over" });
+  t.eng.flush();
+  v = t.view<V>("p1");
+  ok(v.phase === "act" && !v.film, "it's over: up goes the curtain");
+  // the steps, during the act
+  const out = t.ids.find((id) => !cast.includes(id) && id !== "p0")!;
+  t.g(out, "steps", { on: false });
+  ok(t.view<V>("p1").steps === true, "not the audience's to switch off");
+  t.g(cast[0], "steps", { on: false });
+  ok(t.view<V>("p1").steps === false, "an actor can, in the middle of it");
+  t.g("p0", "steps", { on: true });
+  t.advance(5000);
+  const at = t.view<V>("p1").cue!.at;
+  t.g(cast[0], "cue", { at: 0, again: true });
+  ok(t.view<V>("p1").cue!.i === 0 && t.view<V>("p1").cue!.at > at, "once more: the same step from the top");
+  t.g("p1", "film", { do: "open" });
+  ok(!t.view<V>("p1").film, "no original in the middle of the act");
+  t.g(cast[0], "cut");
+  for (const id of t.ids.filter((x) => !cast.includes(x))) t.g(id, "vote", { stars: Object.fromEntries(cast.map((c) => [c, 4])) });
+  ok(t.view<V>("p1").phase === "reveal", "the stars");
+  t.g("p2", "film", { do: "open" });
+  ok(!!t.view<V>("p1").film, "and then the original, to compare");
+  // one that won't play: the spare, then nothing
+  const n = t.view<V>("p1").classic!.clips!.length;
+  for (let i = 0; i < n; i++) t.eng.screenAct("tv-1", { x: "film", n: i, is: "bad" });
+  t.eng.flush();
+  ok(t.view<V>("p1").film?.say === "bad" && t.view<V>("p1").film?.n === n - 1, "neither plays here: it says so");
+  t.g("p0", "film", { do: "close" });
+  ok(!t.view<V>("p1").film && t.view<V>("p1").phase === "reveal", "closed from a phone");
+  t.g("p2", "film", { do: "open" });
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  ok(t.view<V>("p1").phase === "brief" && !t.view<V>("p1").film, "the next act takes it off");
+
+  // no big screen: whoever is watching on their own phone has the curtain wait for them
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "drama" });
+  u.g("p0", "config", { mode: "classic" });
+  u.g("p0", "start");
+  const ends = u.view<V>("p0").endsAt;
+  u.g("p3", "film", { do: "mine", secs: 120 });
+  ok(u.view<V>("p0").endsAt >= ends + 100_000 - 1000 && !u.view<V>("p0").film, "two minutes of film, and a while to read the card again");
+  u.g("p3", "film", { do: "mine", secs: 99_999 });
+  ok(u.view<V>("p0").endsAt <= clock + 16 * 60_000, "never for ever");
+  ok(u.view<V>("p0").dealtAt! <= clock, "and the lots aren't drawn again for it");
+});
+
 test("drama: read aloud: one reader, the host's set and kinds, the words for everyone once the reading starts, under three stars pays", () => {
   type V = V<"drama">;
   const t = setup(5);
@@ -7335,7 +7417,20 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(t.view<V>("p1").phase === "brief", "only the reader says they're ready");
   t.g("p2", "ready");
   v = t.view<V>("p1");
-  ok(v.phase === "act" && v.actMs === 180_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "three minutes, no twist, and every phone can follow along");
+  ok(v.phase === "act" && v.actMs === 300_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "five minutes at most, no twist, and every phone can follow along");
+  // it goes by itself: the reader's phone says which line they've got to
+  t.g("p2", "cue", { at: 0, to: 2 });
+  ok(t.view<V>("p1").cue?.i === 2, "the reader is on the third line: everyone sees it");
+  t.g("p2", "cue", { at: 0, to: 1 });
+  ok(t.view<V>("p1").cue?.i === 1, "a tap on a word further up: back to that line (whatever the phone last knew)");
+  t.g("p1", "cue", { at: 1, to: 3 });
+  t.g("p2", "cue", { at: 1, to: 99 });
+  t.g("p2", "cue", { at: 1, to: -1 });
+  t.g("p2", "cue", { at: 1, to: 1.5 });
+  t.g("p2", "cue", { at: 1, to: "2" });
+  ok(t.view<V>("p1").cue?.i === 1 && t.view<V>("p1").phase === "act", "not from the audience, and not to a line there isn't");
+  t.g("p0", "cue", { at: 1 });
+  ok(t.view<V>("p1").cue?.i === 2, "the host can still move it on a line");
   t.g("p2", "cut");
   ok(t.view<V>("p1").phase === "vote", "the reader says when they're done");
   t.g("p1", "vote", { guess: "p2", stars: { p2: 2 } });
@@ -7360,8 +7455,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(st().cast.join() === "p3", "two volunteers: whoever has read least goes first");
   ok(second.id !== piece.id && second.set === "en" && second.kind !== piece.kind && ["cry", "deadpan"].includes(second.kind), "another piece, and the kinds take turns");
   t.g("p3", "ready");
-  t.advance(180_000 + 1000);
-  ok(t.view<V>("p1").phase === "vote", "time's up: the vote");
+  t.g("p3", "cue", { at: 0, to: second.lines.length });
+  ok(t.view<V>("p1").phase === "vote", "past the last line, the reading is over");
   for (const a of ["p0", "p1", "p2", "p4"]) t.g(a, "vote", { stars: { p3: 5 } });
   v = t.view<V>("p1");
   ok(v.result!.stars.p3 === 5 && v.result!.best.join() === "p3" && !v.result!.losers.length && v.awards.p3 === 1, "five stars from everyone takes the trophy, and nobody pays");
@@ -7379,7 +7474,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   const reader = "p1";
   ok(ust().cast.join() === reader && DRAMA_READINGS[ust().read!].id !== firstPiece.id, "another piece, and now the volunteer reads it");
   u.g(reader, "ready");
-  u.g(reader, "cut");
+  u.advance(300_000 + 1000);
+  ok(u.view<V>("p0").phase === "vote", "time's up: the vote");
   for (const a of u.ids.filter((id) => id !== reader)) u.g(a, "vote", { stars: { [reader]: 3 } });
   const r = u.view<V>("p0").result!;
   ok(r.stars[reader] === 3 && !r.losers.length && !r.best.length, "exactly three stars passes");

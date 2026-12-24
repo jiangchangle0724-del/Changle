@@ -13,6 +13,7 @@ import { ASKS, BLUFF_TIPS, HONEST_TIPS, oneOf } from "../src/data/straightfaceAs
 import { SENSES } from "../src/data/straightfaceNight";
 import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
+import { wrap } from "../src/party/straightface/lines";
 import { S as WORDS } from "../src/party/straightface/text";
 import { isOver } from "../src/online/table/menu";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -86,6 +87,27 @@ const fakeRound = (i: number, judgeId: string, honestId: string, accusedId: stri
   bets: {},
   accusedId,
   result: null,
+});
+
+/* ---------- the picture's lines ---------- */
+
+test("straightface: a line of the picture never starts with a comma, and never ends with an opening bracket", () => {
+  const w = (s: string) => [...s].length;
+  const cases: [string, number, string[]][] = [
+    ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
+    ["字底的「鬲」是古代的锅，两边的", 11, ["字底的「鬲」是古代的锅，", "两边的"]],
+    ["A flat quick bread, baked", 12, ["A flat quick", "bread, baked"]],
+    ["Pneumonoultramicroscopic", 10, ["Pneumonoul", "tramicrosc", "opic"]],
+    ["", 5, []],
+  ];
+  for (const [text, max, want] of cases) ok(JSON.stringify(wrap(w, text, max)) === JSON.stringify(want), `${text} at ${max}: ${JSON.stringify(wrap(w, text, max))}`);
+  for (const c of cards)
+    for (const l of ["zh", "en"] as const)
+      for (const max of [20, 29]) {
+        const lines = wrap(w, c.definition[l], max);
+        ok(!lines.some((x, i) => (i > 0 && /^[，。、；：！？）」』”’》〉…]/.test(x)) || /[（「『“‘《〈]$/.test(x)), `${c.id} (${l}, ${max}): ${lines.join(" / ")}`);
+        ok(lines.join("").replace(/\s/g, "") === c.definition[l].replace(/\s/g, ""), `${c.id}: nothing lost`);
+      }
 });
 
 /* ---------- the type the dictionaries are printed in ---------- */

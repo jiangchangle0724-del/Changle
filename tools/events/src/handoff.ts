@@ -2,11 +2,12 @@
 // load balancer (AWS, "awselb/2.0") has answered 403 to the Worker since the first live run
 // (2 November 2026). It refuses requests made by the Workers runtime, not cloud addresses: from one
 // and the same address, with the same URL and headers, workerd got 403 and Node 200 (2 November).
-// So a GitHub job (.github/workflows/events-libraries.yml, scripts/libraries.ts) reads their pages
-// with exactly the requests the run's steps make (fetchPages; it asks again after a 5xx) and hands
-// each page to the Worker (receiveHandoff), which keeps it in KV for that day's run. At 06:00 a step
-// of such a source reads its page from there (takeHandoff) and parses it as if it had fetched it;
-// only for a page nothing was handed over for does it ask the library itself, and the run log says
+// So a GitHub job (.github/workflows/events-libraries.yml, scripts/libraries.ts) reads each library's
+// events feed with exactly the request the run's step makes (fetchPages; it asks again after a 5xx),
+// as far as the runs' two weeks go, cuts it into parts of some 50 events (the source's `handoff`) and
+// hands each to the Worker (receiveHandoff), which keeps it in KV for that day's run. At 06:00 a step
+// of such a source reads its part from there (takeHandoff) and parses it as if it had fetched it;
+// only for a part nothing was handed over for does it ask the library itself, and the run log says
 // so (src/run.ts). GitHub starts scheduled jobs 8 to 10 hours late most days (25 November to 2
 // December), so the job is set for 18:00 the evening before as well as 05:50: whenever it starts, it
 // hands over the pages of the run still to come (handoffDates: before 06:00 today's; in the evening
@@ -21,13 +22,13 @@
 // secret to set anywhere. A key (EVENTS_HANDOFF_KEY) also works, when the Worker has one: for runs
 // outside GitHub (`npm run dev`, or by hand).
 //
-// One page a request, as one page is one step of the run: a page is 120 to 420 KB, and reading it
-// takes about 1 ms of the free plan's 10 (a whole library in one request would be several MB).
+// One part a request, as one part is one step of the run: 100 to 200 KB, a small share of the free
+// plan's 10 ms (a library's whole feed, half a year of events, is 3 to 4 MB).
 import type { Arrival } from "./arrival";
 import { readCapped, TooLarge } from "./body";
 import { canAskGithub, githubToken, looksLikeToken, verifyGithubToken, type SignInVars } from "./oidc";
-import { isBcPage } from "./parsers/bibliocommons";
-import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
+import { isLibraryFeed } from "./parsers/bibliocommons";
+import { MAX_BYTES, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
 import { endMs, startMs } from "./store";
 import { addDays, vanIso, vanParts, windowOf } from "./time";
 
@@ -35,7 +36,7 @@ import { addDays, vanIso, vanParts, windowOf } from "./time";
 export const HANDOFF_SOURCES: SourceDef[] = SOURCES.filter((s) => s.handoff);
 /** A page handed over is kept two days: the run reads it the same morning; yesterday's stays to look at. */
 export const HANDOFF_TTL = 2 * 86_400;
-/** A larger page is refused (413): the biggest seen is 420 KB, and reading 2 MB of JSON takes about 5 ms. */
+/** A larger part is refused (413): 50 events take 100 to 200 KB. */
 export const HANDOFF_MAX_BYTES = 2_000_000;
 
 /**
@@ -105,17 +106,6 @@ async function signIn(given: string | undefined, env: Env, now: number): Promise
   return { status: 401, error: env.EVENTS_HANDOFF_KEY ? "wrong key" : "EVENTS_HANDOFF_KEY is not set on the Worker" };
 }
 
-/** Why a body can't be a page the run reads, or null when it can. */
-function notAPage(raw: string): string | null {
-  let page: unknown;
-  try {
-    page = JSON.parse(raw);
-  } catch {
-    return "body: not JSON";
-  }
-  return isBcPage(page) ? null : "body: not a BiblioCommons events page";
-}
-
 /** What's done with a page once it's kept (src/arrival.ts): read it now, or leave it for the run. */
 export type UsePage = (page: { runId: string; source: string; part: number }) => Promise<Arrival>;
 
@@ -123,7 +113,7 @@ export type UsePage = (page: { runId: string; source: string; part: number }) =>
  * A page from the GitHub job. 401 without GitHub's sign-in token for the job, or the Worker's key
  * (when it has one), saying which check failed; 503 while GitHub's keys can't be had to check a token;
  * 400 for a source that isn't handed over, a date that isn't today or tomorrow in Vancouver, a part out of range,
- * or a body that isn't a library's events page; 413 above HANDOFF_MAX_BYTES. Otherwise it's kept for
+ * or a body that isn't a library's events feed; 413 above HANDOFF_MAX_BYTES. Otherwise it's kept for
  * the day's run (200), and `use` says whether it was read at once: the answer has `read`, and when
  * it's true, what the step found and whether the list was published again.
  */
@@ -151,8 +141,7 @@ export async function receiveHandoff(req: Request, env: Env, now = Date.now(), u
   } catch (e) {
     return e instanceof TooLarge ? refuse(413, `body: over ${HANDOFF_MAX_BYTES} bytes`) : refuse(400, "body: couldn't be read");
   }
-  const why = notAPage(raw);
-  if (why) return refuse(400, why);
+  if (!isLibraryFeed(raw)) return refuse(400, "body: not a library's events feed");
   try {
     await keepHandoff(env.CACHE, date, src.id, part, raw, now);
   } catch (e) {
@@ -179,7 +168,7 @@ export type Get = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface Page {
   part: number;
-  /** The page as the library sent it. */
+  /** The part of the feed, as the run reads it. */
   raw: string;
   /** Events on it, and how many of them the run would store (in its 14 days), as its log counts them. */
   found: number;
@@ -190,56 +179,56 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * Tries for a page that fails for now (HTTP 5xx or 429, or no answer), 5 and then 10 seconds
- * apart: the library answers 500 now and then (Vancouver's page 12, on 2 November). A refusal
- * (403 and other 4xx) isn't asked again.
+ * Tries for a feed that fails for now (HTTP 5xx or 429, or no answer), 5 and then 10 seconds apart:
+ * the library answers 500 now and then (2 November). A refusal (403 and other 4xx) isn't asked again.
  */
 export const TRIES = 3;
 
 /**
- * A source's pages for the run of `date`, read exactly as the run's steps read them: the same
- * requests (requestOf), page after page while the parser says there's more (nextPart), the same size
- * limit. One request a second. On a page that fails (after TRIES), it stops: the pages before it,
- * and why. Those are still worth handing over: the run reads them, then asks for the rest itself,
- * just as it would have had it met the same failure.
+ * A source's pages for each of these days' runs: its answer, asked for once with the request the
+ * run's step makes (requestOf), read as far as the last of the days needs, and cut for each into the
+ * parts its run reads (the source's `handoff`). Or why there are none.
  */
-export async function fetchPages(src: SourceDef, date: string, get: Get, pause: (ms: number) => Promise<void> = wait): Promise<{ pages: Page[]; error: string | null }> {
-  const w = windowOf(date);
-  const win: Window = { runId: date, fromMs: w.fromMs, toMs: w.toMs };
-  const pages: Page[] = [];
-  for (let part: number | null = 0; part !== null; ) {
-    const { url, headers } = requestOf(src, part, {}, win);
-    let raw: string | null = null;
-    let why = "";
-    let tries = 0;
-    while (raw === null && tries < TRIES) {
-      await pause(tries === 0 ? 1000 : 5000 * tries);
-      tries++;
-      try {
-        const res = await get(url, { headers, redirect: "follow" });
-        if (res.ok) {
-          raw = await readCapped(res, MAX_BYTES);
-        } else {
-          why = `HTTP ${res.status} from ${new URL(url).host}`;
-          await res.body?.cancel();
-          if (res.status < 500 && res.status !== 429) break;
-        }
-      } catch (e) {
-        why = message(e);
-        if (e instanceof TooLarge) break;
-      }
-    }
-    if (raw === null) return { pages, error: `${src.id} part ${part}: ${why}${tries > 1 ? ` (${tries} tries)` : ""}` };
+export async function fetchPages(src: SourceDef, dates: string[], get: Get, pause: (ms: number) => Promise<void> = wait): Promise<{ days: { date: string; pages: Page[] }[]; error: string | null }> {
+  const windows = dates.map((date): Window => ({ runId: date, fromMs: windowOf(date).fromMs, toMs: windowOf(date).toMs }));
+  const last = windows.reduce((a, b) => (b.toMs > a.toMs ? b : a));
+  const { url, headers } = requestOf(src, 0, {}, last);
+  const enough = src.enough && ((newest: string) => src.enough!(newest, last));
+  let raw: string | null = null;
+  let why = "";
+  let tries = 0;
+  while (raw === null && tries < TRIES) {
+    if (tries) await pause(5000 * tries);
+    tries++;
     try {
-      const { events, more } = await src.parse(raw, part, win);
-      const inWindow = events.filter((e) => startMs(e) < win.toMs && endMs(e) >= win.fromMs).length;
-      pages.push({ part, raw, found: events.length, inWindow });
-      part = nextPart(src, part, more);
+      const res = await get(url, { headers, redirect: "follow" });
+      if (res.ok) {
+        raw = await readCapped(res, MAX_BYTES, enough);
+      } else {
+        why = `HTTP ${res.status} from ${new URL(url).host}`;
+        await res.body?.cancel();
+        if (res.status < 500 && res.status !== 429) break;
+      }
     } catch (e) {
-      return { pages, error: `${src.id} part ${part}: ${message(e)}` };
+      why = message(e);
+      if (e instanceof TooLarge) break;
     }
   }
-  return { pages, error: null };
+  if (raw === null) return { days: [], error: `${src.id}: ${why}${tries > 1 ? ` (${tries} tries)` : ""}` };
+  try {
+    const days: { date: string; pages: Page[] }[] = [];
+    for (const w of windows) {
+      const pages: Page[] = [];
+      for (const part of src.handoff?.(raw, w) ?? [raw]) {
+        const { events } = await src.parse(part, pages.length, w);
+        pages.push({ part: pages.length, raw: part, found: events.length, inWindow: events.filter((e) => startMs(e) < w.toMs && endMs(e) >= w.fromMs).length });
+      }
+      days.push({ date: w.runId, pages });
+    }
+    return { days, error: null };
+  } catch (e) {
+    return { days: [], error: `${src.id}: ${message(e)}` };
+  }
 }
 
 /** The address a page is handed over to: the endpoint, with the source, the run's date and the part. */
@@ -290,7 +279,7 @@ export function whatCameOf(answers: Handed[]): string {
 export async function handOver(post: Get, endpoint: string, credential: string, source: string, date: string, page: Page): Promise<Handed> {
   const res = await post(handoffUrl(endpoint, source, date, page.part), {
     method: "POST",
-    headers: { authorization: `Bearer ${credential}`, "content-type": "application/json; charset=utf-8" },
+    headers: { authorization: `Bearer ${credential}`, "content-type": "application/rss+xml; charset=utf-8" },
     body: page.raw,
   });
   const answer = await res.text();

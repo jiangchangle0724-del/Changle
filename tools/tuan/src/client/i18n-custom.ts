@@ -26,6 +26,8 @@ export const CUSTOM_STRINGS = {
   cfDayNone: { zh: "接下来的日子都满了，直接问问店家。", en: "Every day ahead is full: ask the shop directly." },
   cfHow: { zh: "怎么拿", en: "Getting it" },
   cfPlaceAsk: { zh: "自己去取，地方和店家约", en: "You pick it up: the shop tells you where" },
+  cfDoorLater: { zh: "说定以后，具体地址会写在你的票上", en: "Once it's settled, the exact address comes on your ticket" },
+  ctDoorSoon: { zh: "具体地址：说定以后，会写在这里", en: "Exact address: it shows here once it's settled" },
   cfWho: { zh: "怎么找你", en: "How to reach you" },
   cfNext: { zh: "接下来", en: "What happens next" },
   cfNext1: { zh: "店家看过，给你报价", en: "The shop looks, and names a price" },

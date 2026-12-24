@@ -3,7 +3,8 @@
 // what's to be done, the most pressing first; a card done with ticks itself off and folds away, and a
 // toast takes a payment or a hand-over back. Or: what waits to be confirmed, to be paid, to be handed
 // over (by place and time), or all of them; or whatever is typed. A card opens its order (MyOffer.tsx,
-// ?order=). In an example shop's back office it can all be tried: nothing of it is sent.
+// ?order=). In an example shop's back office it can all be tried: nothing of it is sent. What's asked for to order (定制)
+// is the page's other list (T108), a tap at the top.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, DeskPage, OrderMove } from "../../api";
 import { BASE } from "../../base";
@@ -18,7 +19,7 @@ import { said, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
-import { Desk, type DeskAt } from "./Desk";
+import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
 import { TroublePanel, useMerchant } from "./My";
 
 export function MyOrders() {
@@ -63,7 +64,58 @@ const whoOf = (order: DeskOrder): string => order.name || `···· ${order.tail
 /** How long a card done with stays, ticked, before it folds away (the fold itself ends it: this is for when no animation runs). */
 const SETTLE_MS = 1100;
 
+/** 订单 holds two lists (T108): its goods' orders, and what's been asked for to order, for a shop that makes things so; with only one of them, that one. */
+type Of = "goods" | "made";
 function OrdersAt({ desk }: { desk: DeskAt }) {
+  const { shop } = desk;
+  const [asked, setAsked] = useState<Of>(() => (new URLSearchParams(location.search).get("of") === "made" ? "made" : "goods"));
+  const makes = makesNow(shop);
+  const both = makes && sellsGoods(shop);
+  const of: Of = both ? asked : makes ? "made" : "goods";
+  const n: Record<Of, number> = { goods: shop.pulse.todo.confirm, made: shop.custom?.fresh ?? 0 };
+  return (
+    <>
+      {both && (
+        <div class="seg" role="group" aria-label={t("wbOrders")}>
+          {(["goods", "made"] as const).map((one) => (
+            <button
+              type="button"
+              key={one}
+              class="seg-btn"
+              aria-pressed={of === one}
+              onClick={() => {
+                setAsked(one);
+                replaceAddress(`${BASE}/my/orders${one === "made" ? "?of=made" : ""}`);
+              }}
+            >
+              {t(one === "made" ? "ordersMade" : "ordersGoods")}
+              {n[one] > 0 && <span class="wb-view-n">{n[one]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {of === "made" ? <Made slug={shop.slug} /> : <GoodsOrders desk={desk} />}
+    </>
+  );
+}
+
+/** 定制's list (CustomDesk.tsx): its script comes the first time it's wanted. */
+let customs: typeof import("./CustomDesk") | undefined;
+function Made({ slug }: { slug: string }) {
+  const [part, setPart] = useState(customs);
+  const [lost, setLost] = useState(false);
+  const bring = () => {
+    setLost(false);
+    import("./CustomDesk").then(
+      (got) => setPart((customs = got)),
+      () => setLost(true),
+    );
+  };
+  useEffect(() => void (part || bring()), []);
+  return lost ? <TroublePanel trouble="network" onRetry={bring} /> : part ? <part.CustomsIn slug={slug} /> : <Skeleton />;
+}
+
+function GoodsOrders({ desk }: { desk: DeskAt }) {
   const { shop, home, looking, came, say, load: readHome } = desk;
   const { page, setPage, trouble, load } = useMerchant<DeskPage>(deskPath(shop.slug), () => getDesk(shop.slug));
   const [view, setView] = useState<DeskView>(() => {

@@ -16,7 +16,7 @@ import { Clauses } from "./wish/Clauses";
 import { Jar, type JarHandle } from "./wish/Jar";
 import type { JarStar } from "./wish/jar/stage";
 import { wishSfx } from "./wish/notes";
-import { claimWishes, fetchWishes, flyStar, seenNews, sendVote, shareWish, sorry, takeOut, tellMe } from "./wish/send";
+import { came, claimWishes, fetchWishes, flyStar, seenNews, sendVote, shareWish, sorry, takeOut, tellMe } from "./wish/send";
 import { Slip, WantButton } from "./wish/Slip";
 import { fill, goTo, paper, said, title, W, whose } from "./wish/words";
 import "../styles/wish.css";
@@ -37,10 +37,11 @@ const AGAIN = 60_000;
  * 许愿罐 (changle.ca/wish): a jar of folded stars on the site's table. Each is something somebody would
  * like to play or have. Shake one out and read it, light it if you want it too, or fold one of your own.
  */
-export function WishlistTab({ wish }: { /** arrived at changle.ca/wish/<id>: that star comes out by itself */ wish?: number }) {
+/** `wish`: arrived at changle.ca/wish/<id>, that star comes out by itself; at /wish/new (from a game's 下一道), the paper. */
+export function WishlistTab({ wish }: { wish?: number | "new" }) {
   return (
     <ToastProvider>
-      <Wishes first={wish} />
+      <Wishes first={wish === "new" ? undefined : wish} fresh={wish === "new"} />
     </ToastProvider>
   );
 }
@@ -114,7 +115,7 @@ const toJar = async (sheet = false) => {
 
 const starOf = (w: Wish): JarStar => ({ id: w.id, paper: paper(w), big: 1 + Math.min(0.3, w.votes * 0.04), lit: Math.min(1, w.votes / 9), little: Math.min(5, Math.max(0, w.votes - 1)) });
 
-function Wishes({ first }: { first?: number }) {
+function Wishes({ first, fresh }: { first?: number; fresh: boolean }) {
   const toast = useToast();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -246,6 +247,7 @@ function Wishes({ first }: { first?: number }) {
     if (!first || !wishes || arrived.current) return;
     arrived.current = true;
     const w = wishes.find((x) => x.id === first && !x.hidden);
+    if (w && !w.mine) came();
     if (!w) {
       toast(W.notHere[lang]);
       readdress("/wish");
@@ -289,13 +291,24 @@ function Wishes({ first }: { first?: number }) {
       },
     );
   };
-  const write = () => {
-    sfx.tap();
-    haptic(8);
+  const paperUp = () => {
     jar.current?.home();
     setAfter(null);
     setWriting(true);
   };
+  const write = () => {
+    sfx.tap();
+    haptic(8);
+    paperUp();
+  };
+  // here to write one: the jar is seen first, then the paper comes up over it
+  useEffect(() => {
+    if (!fresh) return;
+    readdress("/wish");
+    const id = window.setTimeout(paperUp, 600);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
   const landing = useRef<{ id: number; same?: boolean } | null>(null);
   const land = () => {
     const l = landing.current;

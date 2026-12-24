@@ -1,0 +1,223 @@
+/* 朗读 on the phone that's read from (Reader.tsx): one size of words, lit as they're said. */
+
+.dm-cue.is-reader {
+  gap: var(--space-2);
+}
+.dm-cue.is-reader > .dm-cue-top {
+  display: grid;
+  gap: var(--space-2);
+}
+.dm-cue.is-reader .dm-cue-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-ra-bar {
+  --by: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 16%, transparent);
+}
+.dm-ra-bar::after {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--velvet);
+  content: "";
+  transform: scaleX(var(--by));
+  transform-origin: left;
+}
+.dm-ra-words {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  /* (the words, the way under them and the two buttons, all on one screen) */
+  --tall: clamp(200px, 100svh - 336px, 640px);
+  height: var(--tall);
+  /* (room at both ends for the first line and the last to come to the reading line) */
+  padding-block: calc(var(--tall) * 0.08) calc(var(--tall) * 0.62);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  cursor: pointer;
+  mask-image: linear-gradient(transparent, black 7%, black 82%, transparent);
+}
+.dm-ra-words::-webkit-scrollbar {
+  display: none;
+}
+/* (one size for all of it: a line that grew as its turn came would push the rest about) */
+.dm-ra-words p {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.48;
+  opacity: 0.55;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.dm-ra-words p.is-on {
+  opacity: 1;
+}
+.dm-ra-words p.is-done {
+  opacity: 0.42;
+}
+.dm-ra-words i {
+  font-style: normal;
+  transition: color 140ms linear;
+}
+.dm-ra-words p.is-on i {
+  color: color-mix(in oklab, var(--night) 66%, transparent);
+}
+.dm-ra-words p i.is-said {
+  color: var(--velvet);
+}
+.dm-ra-words .is-dir {
+  font-size: 0.68em;
+  opacity: 0.72;
+}
+
+/* what moves the words, under them */
+.dm-ra-way {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+}
+.dm-ra-way p {
+  margin: 0;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.dm-ra-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+}
+.dm-ra-row .dm-act-link {
+  gap: var(--space-1);
+  min-height: var(--tap);
+}
+.dm-ra-pace {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--marquee) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dm-ra-pace button {
+  min-width: 56px;
+  min-height: calc(var(--tap) - 6px);
+  padding-inline: var(--space-3);
+  border-radius: inherit;
+  color: var(--haze);
+  font-weight: 700;
+}
+.dm-ra-pace button[aria-pressed="true"] {
+  background: var(--marquee);
+  color: var(--night);
+}
+
+/* the two buttons */
+.btn:is(.dm-ra-hold, .dm-ra-done) {
+  white-space: nowrap;
+}
+.btn.dm-ra-hold {
+  flex: 1.35 1 0;
+}
+.btn.dm-ra-hold.is-live {
+  border: 0;
+  background: color-mix(in oklab, var(--gel-honey) 16%, var(--night));
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gel-honey) 60%, transparent);
+  color: var(--marquee);
+}
+.dm-ra-bars {
+  --h: 0.08;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.dm-ra-bars i {
+  width: 3.5px;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--gel-honey);
+  transform: scaleY(clamp(0.18, var(--h) * var(--k, 1), 1));
+}
+.dm-ra-bars i:nth-child(1) {
+  --k: 0.62;
+}
+.dm-ra-bars i:nth-child(2) {
+  --k: 1.15;
+}
+.dm-ra-bars i:nth-child(3) {
+  --k: 0.86;
+}
+.dm-ra-bars i:nth-child(4) {
+  --k: 0.5;
+}
+.dm-ra-bars.is-still i {
+  transform: scaleY(0.18);
+}
+.btn.dm-ra-done {
+  --by: 0;
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+/* the last word is said: it goes on by itself, and shows how long that is */
+.btn.dm-ra-done.is-over::before {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--night) 16%, transparent);
+  content: "";
+  transform: scaleX(var(--by));
+  transform-origin: left;
+}
+.btn.dm-ra-done > * {
+  position: relative;
+}
+
+/* on the card, before the start */
+.dm-ra-ask {
+  display: grid;
+  gap: var(--space-1);
+}
+.dm-ra-ask p {
+  margin: 0;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+/* (sideways: the way sits beside its note, and the title gives up its row) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .dm-ra-words {
+    --tall: clamp(120px, 100svh - 236px, 260px);
+  }
+  .dm-cue.is-reader {
+    padding-block: var(--space-2);
+  }
+  .dm-ra-way {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+}
+/* a narrow phone: the two buttons keep to a line each */
+@media (max-width: 350px) {
+  .btn:is(.dm-ra-hold, .dm-ra-done) {
+    gap: 6px;
+    padding-inline: var(--space-2);
+    font-size: var(--text-md);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-ra-words :is(p, i) {
+    transition: none;
+  }
+}
