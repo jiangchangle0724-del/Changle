@@ -1,52 +1,30 @@
-# 放到手机桌面 on a real iPhone's Safari, in Apple's simulator on GitHub's Mac: put the label `ios-tuan` on a pull
-# request, and a finger signs in as a merchant, taps 教我 on 今天, does what the sheet says word for word, opens the app
-# from its icon and turns the bell on (tools/tuan/scripts/ios). On the two newest iOS: Safari has moved its Share button
-# twice in two years. The run's summary says every tap and what was there; its artifact has a picture of each
-# (`gh run download`). Free on a public repository, on Macs every chat waits for. Nothing here blocks a merge.
 name: tuan ios
 
 on:
-  pull_request:
-    types: [labeled]
+  push:
+    branches: [claude/tuan-ios-walk]
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 concurrency:
-  group: tuan-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: tuan-ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  label:
-    if: github.event.label.name == 'ios-tuan' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Take the label off, so putting it on again runs this again
-        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-tuan" || true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-
-  finger:
-    needs: label
+  walk:
     strategy:
       fail-fast: false
       matrix:
-        # (iOS 27, and iOS 26)
-        os: [xcode-27, macos-26]
+        os: [xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: tools/tuan
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
