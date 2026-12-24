@@ -130,7 +130,7 @@ export const QUESTIONS: Question[] = [
 export const QUESTION = new Map(QUESTIONS.map((x) => [x.id, x]));
 
 /** What each deck is mostly made of: that kind's questions are worth offering before anything is known. */
-const DECK_KIND: Record<string, Kind> = { animals: "animal", food: "food", act: "doing", people: "person", places: "place", things: "thing", movies: "work" };
+export const DECK_KIND: Record<string, Kind | undefined> = { animals: "animal", food: "food", act: "doing", people: "person", places: "place", things: "thing", movies: "work" };
 
 /**
  * A handful of good questions to ask next, given what the table has answered (question id → yes or

@@ -17,6 +17,9 @@
  *  6. A pad people write themselves (own.ts): a pasted list comes apart, a deck comes out of its link as
  *     it went in and nothing else does, a friend's stays face down until it is read, and a long phrase
  *     breaks between its words (paper/pieces.ts).
+ *  7. Sides (teams.ts): dealt round the table, still right when somebody comes or goes.
+ *  8. Face to face (duel.ts): who looks, who asks, what they are told, who has won, and the way back
+ *     from a tap beside it.
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
@@ -29,6 +32,8 @@ import { asDeck, blank, giftIn, hasIt, OWN, packDeck, read, unpackDeck, withWord
 import { pieces } from "../src/party/postit/paper/pieces";
 import { freshIn, pileOf } from "../src/party/postit/words";
 import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
+import * as duel from "../src/party/postit/duel";
+import { cross, dealOut, mostTeams, tidy, upFor } from "../src/party/postit/teams";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -285,6 +290,60 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const cut = (t: string) => pieces(t).map((p) => p.text).join("/");
   ok(cut("公司年会抽奖") === "公司年会/抽奖" && cut("永远修不好的打印机") === "永远修/不好的/打印机" && cut("《泰坦尼克号》的结尾") === "《泰坦尼克号》的/结尾", `a long one breaks between its words (${cut("公司年会抽奖")}, ${cut("永远修不好的打印机")}, ${cut("《泰坦尼克号》的结尾")})`);
   ok(cut("老王的假发") === "老王的假发" && cut("New York") === "New/York" && pieces("上次在温哥华岛露营的时候大家一起迷路的那个晚上").length <= 9, "a short one stays whole");
+}
+
+/* ---------- 7. sides */
+{
+  const ids = ["a", "b", "c", "d", "e"];
+  const two = dealOut(ids, 2);
+  ok(JSON.stringify(two) === '[["a","c","e"],["b","d"]]', "sides are dealt round the table: whoever sits next to you is against you");
+  ok(JSON.stringify(cross(two, "c")) === '[["a","e"],["b","d","c"]]' && JSON.stringify(cross(cross(two, "c"), "c")) === '[["a","e","c"],["b","d"]]', "a tap takes somebody over to the next side, and back");
+  ok(JSON.stringify(tidy(cross(two, "a"), ["a", "b", "c", "e", "f"], 2)) === '[["c","e","f"],["b","a"]]', "somebody left, somebody came: the rest stay on their side, and the smaller one gets the newcomer");
+  ok(tidy(two, ids, 3).length === 3 && tidy(two, ids, 3).flat().length === 5, "another number of sides: dealt again, nobody left out");
+  ok(mostTeams(4) === 2 && mostTeams(5) === 2 && mostTeams(6) === 3 && mostTeams(8) === 4 && mostTeams(15) === 4, "a side has two people at least, and there are four sides at most");
+  ok([0, 1, 2, 3].map((r) => upFor(["b", "d"], r)).join("") === "bdbd" && upFor([], 1) === undefined, "everybody on a side goes up in turn");
+}
+
+/* ---------- 8. face to face */
+{
+  const words: [{ zh: string; en: string }, { zh: string; en: string }] = [{ zh: "长颈鹿", en: "Giraffe" }, { zh: "企鹅", en: "Penguin" }];
+  let d = duel.facing(words);
+  ok(d.step === "peek" && d.looks === 0 && d.asks === 0, "first one of them looks at the other's word");
+  d = duel.looked(d);
+  ok(d.step === "peek" && d.looks === 1, "then the other one");
+  d = duel.looked(d);
+  ok(d.step === "board" && d.asks === 0, "then they ask");
+  const q = duel.offer(d, 0, "animals")!;
+  ok(q.kind === "animal", `whoever can't think of a question is offered one about the deck they play, whose name they have been told (${q.t.zh})`);
+  d = duel.setAside(d, q.id);
+  const r = duel.offer(d, 0, "animals")!;
+  ok(r.id !== q.id && r.kind === "animal" && JSON.stringify(duel.offer(d, 1, "animals")) === JSON.stringify(duel.offer(duel.facing(words), 1, "animals")), "not that one: another, and the other side's stays as it was");
+  d = duel.push(d, r.id);
+  ok(d.card === r.id && duel.push(d, "fly").card === r.id, "one card goes over at a time");
+  d = duel.answered(d, true);
+  ok(d.asks === 1 && d.card === null && JSON.stringify(d.said[0]) === JSON.stringify([{ yes: true, q: r.id }]), "the answer is theirs to keep, and the other one asks");
+  ok(duel.offer(d, 0, "animals")!.id !== r.id, "what they know isn't offered again");
+  d = duel.answered(d, false);
+  ok(JSON.stringify(d.said[1]) === '[{"yes":false}]' && d.asks === 0, "a question said out loud only leaves a yes or a no");
+  ok(duel.mended(d, 1).said[1][0].yes === true && duel.mended(d, 1).asks === 0, "a tap on the last answer turns it round, and nobody loses their turn");
+  const p = duel.facing(words);
+  const person = { ...p, step: "board" as const, said: [[{ yes: true, q: "person" }], []] as duel.Duel["said"] };
+  ok(duel.offer(person, 0, "mix")!.kind === "person", "a person now: what is offered next is about people");
+  const again = duel.lookAgain(d, 1);
+  ok(again.step === "peek" && again.looks === 1 && duel.looked(again).step === "board" && duel.looked(again).asks === 0, "forgotten: one of them looks once more, and it goes on where it was");
+  const won = duel.gotIt(d);
+  ok(won.step === "won" && won.won === 0 && won.wins.join() === "1,0", "whoever asks has said their own word: a point for their side");
+  ok(JSON.stringify(duel.notYet(won)) === JSON.stringify(d), "a tap beside it is taken back, point and all");
+  ok(duel.turned(won).step === "over" && duel.answered(duel.turned(won), true).step === "over", "the note is off: over, and nothing more counts");
+  const none = duel.giveUp(d);
+  ok(none.step === "over" && none.won === null && none.wins.join() === "0,0", "neither gets it: no points");
+  ok(duel.facing(words, 1, [1, 0]).asks === 1, "whoever started starts second the next time");
+  ok(duel.rounds([["a"], ["b"]]) === 0 && duel.rounds([["a", "c", "e"], ["b", "d"]]) === 3, "one against one goes on as long as they like; sides until everybody has been up");
+  ok(duel.last(duel.facing(words, 2), [["a", "c", "e"], ["b", "d"]]) && !duel.last(duel.facing(words, 9), [["a"], ["b"]]), "and it knows the last pair");
+  const deck = words[0];
+  ok(duel.covered(deck, true, 0) === "" && duel.covered(deck, true, 1) === "□□□" && duel.covered(deck, true, 2) === "长□□" && duel.covered({ zh: "x", en: "Harry Potter's hat" }, false, 2) === "H□□□□ □□□□□□'□ □□□", "a hint says how long the word is, the next one how it begins");
+  const hints = duel.hinted(duel.hinted(duel.hinted(d)));
+  ok(hints.hints === duel.HINTS, "and there are no more than that");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

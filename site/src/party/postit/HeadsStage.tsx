@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, Pause, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Pause, Volume2, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { reduced } from "../../lib/anim";
 import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
@@ -11,6 +11,7 @@ import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
 import { GIVES, Pad } from "./paper/pad";
 import type { Way } from "./paper/peel";
+import { PASSES } from "./ways";
 import "./heads.css";
 
 export type StageHandle = {
@@ -62,8 +63,11 @@ export function HeadsStage({
   feels,
   paused,
   filming = false,
+  passes,
+  nope = 0,
   onRaised,
   onAnswer,
+  onFoul,
   onPause,
   onResume,
   onEnd,
@@ -90,8 +94,14 @@ export function HeadsStage({
   paused: boolean;
   /** the front camera is on: whoever is in its picture is told so */
   filming?: boolean;
+  /** how many more they may pass, where that is counted */
+  passes?: number;
+  /** how often they have tried to pass with none left */
+  nope?: number;
   onRaised: () => void;
   onAnswer: (ok: boolean) => void;
+  /** their side may only act it out: somebody talked */
+  onFoul?: () => void;
   onPause: () => void;
   onResume: () => void;
   onEnd: () => void;
@@ -313,6 +323,12 @@ export function HeadsStage({
   useBackCloses(step === "play" && !paused, onPause);
   useBackCloses(paused, onResume);
 
+  const foul = () => {
+    if (now.current.step !== "play" || now.current.paused) return;
+    head.current?.settle();
+    onFoul?.();
+  };
+
   const last = step === "play" && left <= 10;
   const shown = faces[0];
   const reads = !shown ? "" : shown.k === "word" ? `${zh ? shown.t.zh : shown.t.en} ${zh ? shown.t.en : shown.t.zh}` : shown.k === "digit" ? String(shown.n) : shown.k === "raise" ? `${shown.big} ${shown.small}`.replaceAll("｜", "") : "";
@@ -325,7 +341,7 @@ export function HeadsStage({
   });
 
   return (
-    <div className={`heads-stage is-${step}${last ? " is-last" : ""}${paused ? " is-paused" : ""}${h && h < 480 ? " is-low" : ""}`} ref={root}>
+    <div className={`heads-stage is-${step}${last ? " is-last" : ""}${paused ? " is-paused" : ""}${h && h < 480 ? " is-low" : ""}${onFoul ? " has-foul" : ""}`} ref={root}>
       <div className={`heads-turn is-turn-${turn < 0 ? "left" : turn}`} style={{ width: w || undefined, height: h || undefined, rotate: `${turn}deg` }} data-turn={turn}>
         <div className="heads-band" ref={band}>
           {step === "play" || step === "time" ? (
@@ -348,7 +364,14 @@ export function HeadsStage({
                 </button>
               )}
               <span className="heads-right">
-                {run >= 3 && (
+                {passes !== undefined && (
+                  <span className="heads-passes" role="img" aria-label={zh ? `还能跳过 ${passes} 次` : `${passes} passes left`}>
+                    {Array.from({ length: PASSES }, (_, n) => (
+                      <ArrowUp key={n} size={18} strokeWidth={3} aria-hidden="true" className={n < passes ? "" : "is-used"} />
+                    ))}
+                  </span>
+                )}
+                {run >= 3 && passes === undefined && (
                   <span className="heads-run" key={run}>
                     {zh ? `连对 ${run}` : `${run} in a row`}
                   </span>
@@ -384,6 +407,21 @@ export function HeadsStage({
           <>
             <button type="button" className="heads-zone heads-pass" ref={(el) => void (zones.current[0] = el)} aria-label={zh ? "跳过" : "Pass"} {...zone(false)} />
             <button type="button" className="heads-zone heads-ok" ref={(el) => void (zones.current[1] = el)} aria-label={zh ? "猜对" : "Got it"} {...zone(true)} />
+            {onFoul && (
+              <button type="button" className="heads-foul" onClick={foul}>
+                <Volume2 size={18} strokeWidth={2.6} aria-hidden="true" />
+                <span className="heads-foul-long">{zh ? "有人说话，作废" : "Someone talked: void"}</span>
+                <span className="heads-foul-short" aria-hidden="true">
+                  {zh ? "作废" : "Void"}
+                </span>
+                <Tick />
+              </button>
+            )}
+            {nope > 0 && (
+              <p className="heads-nope" role="status" key={nope}>
+                {zh ? "跳过用完了，得猜出来" : "No passes left. Guess it"}
+              </p>
+            )}
             {!feels && (
               <>
                 <span className="heads-hint is-pass" aria-hidden="true">
