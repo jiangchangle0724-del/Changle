@@ -105,6 +105,8 @@
 }
 /* (谁干的: nothing to go back to, so what it says has the whole line) */
 .pd-ask.is-alone {
+  position: relative;
+  z-index: 1;
   grid-template-columns: minmax(0, 1fr);
 }
 /* what to look for and the way to write it instead; what's handed in and the way to take it back */
