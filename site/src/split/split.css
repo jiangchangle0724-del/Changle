@@ -2503,6 +2503,10 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-mails-row:active {
   background: var(--color-raised);
 }
+/* (on 成员's sheet it stands out from the sheet, as it does from the page) */
+.ui-sheet-body .split-mails-row {
+  background: var(--color-raised);
+}
 .split-late > svg,
 .split-mails-row > svg {
   flex: none;
