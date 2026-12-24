@@ -1230,6 +1230,14 @@ li.is-ready .dm-roster-state {
   animation-delay: calc(var(--i) * 120ms);
   transform-origin: 50% 0;
 }
+/* (nothing under the name in a duel or a reading: it stands in the middle) */
+.dm-truths li:not(:has(.dm-truth-secret, .dm-truth-task)) {
+  align-items: center;
+  .dm-truth-stars {
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
 @keyframes dm-flipin {
   from {
     opacity: 0;

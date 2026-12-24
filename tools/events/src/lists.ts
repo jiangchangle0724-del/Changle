@@ -241,6 +241,7 @@ const CITIES: SourceDef[] = [
     url: "https://www.burnaby.ca/recreation-and-arts/events",
     pages: { at: (page) => `https://www.burnaby.ca/recreation-and-arts/events?page=${page}`, perPart: 2, parts: 1 },
     home: { name: null, city: "Burnaby" },
+    places: true,
     recipe: {
       each: '<article class="events-item">',
       link: /events-item__title">\s*<a href="([^"]+)"/,
@@ -248,6 +249,9 @@ const CITIES: SourceDef[] = [
       when: /events-item__date">([\s\S]*?<\/div>)\s*<\/div>\s*<\/div>/,
       about: /<\/h2>([\s\S]*?)<div class="events-item__details">/,
       label: /events-item__tags__tag">([^<]*)</,
+      where: /events-item__location">[\s\S]*?<\/svg>([\s\S]*?)<\/div>/,
+      // "Free admission", "Free tickets", "Register"
+      price: /events-item__cta__text">([^<]*)</,
       image: /<img [^>]*src="([^"]+)"/,
     },
     category: (label) => (/\b(exhibition|gallery|arts?)\b/i.test(label ?? "") ? "arts" : null),
