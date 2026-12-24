@@ -64,6 +64,12 @@ final class Finger: XCTestCase {
     sleep(1)
   }
 
+  /// Safari's tips on a new phone lie over its foot, and our player there: a tap on the page's own name, where there's nothing to press, puts one away.
+  func tips() {
+    guard app == safari else { return }
+    for _ in 1...2 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.13)).tap(); sleep(2) }
+  }
+
   func night() {
     let name = page.textFields.firstMatch
     guard name.waitForExistence(timeout: 90) else { say("0", "the page", "it never came", false); picture("0 never came"); return }
@@ -76,9 +82,11 @@ final class Finger: XCTestCase {
     app.typeText("\n"); sleep(2)
     if button("坐下").exists { button("坐下").tap() }
     guard called("气氛").waitForExistence(timeout: 40) else { say("0", "sat down", "no", false); picture("0 not in"); return }
-    sleep(3)
+    sleep(3); tips()
     player("1 sat down")
-    let find = page.textFields.firstMatch
+    // (a search box is its own kind of field here, and asking for one that isn't there takes five minutes to give up)
+    let find = page.searchFields.firstMatch.waitForExistence(timeout: 10) ? page.searchFields.firstMatch : page.textFields.firstMatch
+    guard find.exists else { say("2", "the search box", "not there", false); picture("2 no search box"); return }
     find.tap(); sleep(2); app.typeText("zjl"); sleep(2); player("2 looking for a song")
     pull(0.45, 0.2); player("3 the songs pulled up, keys still there")
     ask(); player("4 one asked for"); sleep(4); player("5 a moment later")
@@ -102,6 +110,11 @@ final class Finger: XCTestCase {
 
   /// Safari, started: a Mac that's only just up can need more than one go.
   func start() {
+    // (up already, from the part before: a Mac this slow can't put it away to start it afresh)
+    if safari.state == .runningForeground || safari.state == .runningBackground || safari.state == .runningBackgroundSuspended {
+      safari.activate()
+      if safari.wait(for: .runningForeground, timeout: 60) { sleep(5); return }
+    }
     for _ in 1...3 {
       safari.launch()
       if safari.wait(for: .runningForeground, timeout: 90) { sleep(5); return }
