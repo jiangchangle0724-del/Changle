@@ -68,14 +68,14 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
       {!looking && <SellWays shop={shop} />}
       {/* 推上首页 (MyTop.tsx): once there's something to sell */}
       {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
-      {bare > 0 && <Way icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
+      {bare > 0 && <Chore icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
       {shelf && (
         <section class="wb-part" aria-labelledby="wb-shelf">
           <h2 class="wb-part-title" id="wb-shelf">
             {t("firstShelf")}
           </h2>
           {list([shelf])}
-          {stock.may && shelf.goods > 0 && <Way icon={<IconBox />} title={t("stockTitle")} line={t("stockWay")} onClick={() => stock.show(shelf.id)} busy={stock.coming} />}
+          {stock.may && shelf.goods > 0 && <Chore icon={<IconBox />} title={t("stockTitle")} line={t("stockWay")} onClick={() => stock.show(shelf.id)} busy={stock.coming} />}
         </section>
       )}
       {parts.map(
@@ -155,9 +155,9 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
 }
 
 /** What's done to all of a shop's goods in one place, a card of its own: 库存, what's there now of each; 加照片, for those without. */
-function Way({ icon, title, line, onClick, busy }: { icon: ComponentChildren; title: string; line: string; onClick: () => void; busy: boolean }) {
+function Chore({ icon, title, line, onClick, busy }: { icon: ComponentChildren; title: string; line: string; onClick: () => void; busy: boolean }) {
   return (
-    <button type="button" class="wb-row wb-way" aria-busy={busy ? "true" : undefined} onClick={onClick}>
+    <button type="button" class="wb-row wb-chore" aria-busy={busy ? "true" : undefined} onClick={onClick}>
       {icon}
       <span>
         {title}

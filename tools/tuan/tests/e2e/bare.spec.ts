@@ -17,7 +17,13 @@ for (const width of [320, 390])
     const { slug } = await shopOf(request, "handmade", [...names, `戒指 ${w}`], { 0: bare, 1: bare, 2: bare });
     const page = await phone(browser, { viewport: { width, height: 800 }, session: SESSION.leader });
     await page.goto(`/tuan/my/goods?shop=${slug}`);
-    await page.getByRole("button", { name: "3 样还没有照片" }).click();
+    const chore = page.getByRole("button", { name: "3 样还没有照片" });
+    await expect(chore).toBeVisible();
+    // (its drawing, its words and its arrow side by side)
+    const [drawing, words, arrow] = await chore.evaluate((el) => [...el.children].map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    expect(drawing.right).toBeLessThanOrEqual(words.left);
+    expect(words.right).toBeLessThanOrEqual(arrow.left);
+    await chore.click();
     await expect(sheet(page).locator(".pic-name")).toHaveText(names);
     await fits(page, "加照片");
     expect((await new AxeBuilder({ page }).include(".sheet").analyze()).violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
