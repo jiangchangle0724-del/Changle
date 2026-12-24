@@ -303,7 +303,7 @@
   }
   /* (it leaves her lips as her hand comes down: rogueLady.tsx, KISS) */
   .xj-blown {
-    animation: xj-blown 0.62s cubic-bezier(0.3, 0, 0.6, 1) var(--at) both;
+    animation: xj-blown var(--flies) cubic-bezier(0.3, 0, 0.6, 1) var(--at) both;
   }
   .tv-lady.is-leaving {
     animation: xj-leaves 0.42s ease-in both;
