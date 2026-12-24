@@ -289,7 +289,7 @@ def net(browser):
     watcher = join("Wendy")
     watcher.locator(".table-btn").click()
     watcher.wait_for_timeout(500)
-    watcher.locator(".ts-tv").click()
+    watcher.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click()
     watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     watcher.keyboard.press("Escape")
     watcher.wait_for_timeout(400)

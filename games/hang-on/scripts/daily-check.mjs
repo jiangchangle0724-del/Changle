@@ -59,7 +59,7 @@ await run('每日一关', async () => {
     const id = await t.evaluate(() => hangOn.home().menu.daily.id);
     await T.ctx.close();
     const b = (await api(`?day=${real}&level=${id}`)).body;
-    if (guideOf(id).stops.length && !b.solo.length) {
+    if (!guideOf(id).stops.some((s) => s[4]) && !b.solo.length) {
       [day, level] = [d, id];
       break;
     }

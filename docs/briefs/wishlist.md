@@ -30,7 +30,7 @@
 - Safari：`python3 scripts/webkit.py http://127.0.0.1:5173/wish /tmp/wish.png`（同一个引擎，在 Linux 上跑）。它抓到过两处只有 Safari 或只有一帧的毛病：罐子背后的光被切出两条硬边，纸条打开和收起的最后一帧散成一堆。真 iPhone 的样子：PR 里写一行 `ios-look: wish`，再加 `ios-look` 标签（`scripts/ios_scenes.mjs` 里 `wish-` 开头的几幕，服务器由 `ios_look/wishes.js` 在页面里扮演）。苹果的机器排不到就再写一行 `ios-mac: xcode-27`：最新的 iPhone，自己排队。
   录像会骗人：一边录像一边送出愿望，纸折好以后画面会停两三秒（录了三次都这样）。不录像是 0.12 到 0.18 秒，光是退一步历史 0.03 到 0.17 秒（12-22 在 iOS 27 上量的，机器很忙，真手机只会更短）。所以看顺不顺，用 `ios_scenes.mjs` 的 `["gaps", 毫秒]`，那一幕别开 `film`。
 - 真手指：苹果模拟器里的 Safari，一根手指从头走到尾：点罐子、点亮、放回去、摇一颗、拎到旁边、扔进罐口、搅一搅、从罐子上往上推页面、许个愿、换一张纸、键盘开着写、放进罐子、滑到打赏、复制邮箱。每一步看两样：页面该变成什么样，那一下是不是只响一次、只震一次。
-  用的是大家共用的手指：`site/scripts/ios_touch/wish.mjs`，PR 上写一行 `ios-touch: wish`，再贴标签 `ios-touch`（愿望是假的服务器给的，不碰线上）。12-24 在 iPhone 17 Pro（iOS 26.5，那时用的是我自己写的手指，#2159，没合并）和 iPhone 18 Pro（iOS 27，圣诞的样子）上都全走通了。
+  用的是大家共用的手指：`site/scripts/ios_touch/wish.mjs`，PR 上写一行 `ios-touch: wish`，再贴标签 `ios-touch`（愿望是假的服务器给的，不碰线上）。12-24 在 iPhone 17 Pro（iOS 26.5，那时用的是我自己写的手指，#2159，没合并）和 iPhone 18 Pro（iOS 27，圣诞的样子）上都全走通了。12-24 下午在 iOS 27 上用现在这根手指又走了一遍，也全对：弹窗收好以后，页面才往上走。
 - 屏幕外面的两条（时钟后面、Safari 底栏后面）：`ios-touch: edges`，它自己看照片上的颜色。规矩在 `docs/DESIGN.md`「iPhone 屏幕外面的两条」。
 - 拍视频：`python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 愿望里写的字 --sound`，罐子当天穿什么就拍什么，`--sound` 带上页面自己的声音。
 
