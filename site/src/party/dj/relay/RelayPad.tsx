@@ -86,11 +86,11 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
     line = won ? L(zh, `${sideName(won, zh)}赢了！`, `${sideName(won, zh)} wins!`) : "";
   }
 
-  // (while someone sings, the button to call it has the word on it; whoever watches has both)
-  const told = (["a", "b"] as const).filter((x) => r.bans[x] !== undefined && x !== mine && (r.at === "ready" || !mine));
+  // (read before anyone sings; while someone does, the button to call it has the word on it)
+  const told = r.at === "ready" ? (["a", "b"] as const).filter((x) => r.bans[x] !== undefined && x !== mine) : [];
 
   return (
-    <section className={`rl is-${r.at} turn-${r.at === "over" && won ? won : r.turn}`} aria-label={zh ? RELAY_NAME.zh : RELAY_NAME.en}>
+    <section className={`rl is-${r.at}${mine ? "" : " is-watching"} turn-${r.at === "over" && won ? won : r.turn}`} aria-label={zh ? RELAY_NAME.zh : RELAY_NAME.en}>
       <div className="rl-wash" aria-hidden="true" />
       <header className="rl-head">
         <Button tone="icon" icon={ChevronDown} label={L(zh, "先去点歌，游戏接着", "Back to the songs, the game goes on")} onClick={aside} />
@@ -138,14 +138,13 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
       {(r.at === "ready" || r.at === "sing") && <p className={`rl-ask${r.about || singing || r.at === "ready" ? "" : " is-spare"}`}>{askOf(r, zh)}</p>}
 
       {/* what this phone knows that the singers don't */}
-      {(r.at === "ready" || r.at === "sing") &&
-        told.map((x) => (
-          <p key={x} className={`rl-secret is-${x} ${r.at === "sing" && x !== r.turn ? "is-later" : ""}`}>
-            <small>{L(zh, `${sideName(x, zh)}不能唱`, `${sideName(x, zh)} mustn't sing`)}</small>
-            <b>{r.bans[x]}</b>
-            {r.at === "ready" && <em>{L(zh, "别说出来，听到就抓", "Keep it quiet. Hear it, call it")}</em>}
-          </p>
-        ))}
+      {told.map((x) => (
+        <p key={x} className={`rl-secret is-${x}`}>
+          <small>{L(zh, `${sideName(x, zh)}不能唱`, `${sideName(x, zh)} mustn't sing`)}</small>
+          <b>{r.bans[x]}</b>
+          <em>{L(zh, "别说出来，听到就抓", "Keep it quiet. Hear it, call it")}</em>
+        </p>
+      ))}
       {mine && r.at === "ready" && (
         <p className="rl-own">
           <Lock size={16} aria-hidden="true" />
@@ -178,7 +177,7 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
               )}
               {!mine && (
                 <Button tone="quiet" icon={PenLine} onClick={() => setSetting(true)}>
-                  {L(zh, "自己出题", "Your own words")}
+                  {L(zh, "自己出题", "Your words")}
                 </Button>
               )}
             </div>
@@ -202,9 +201,9 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
               </div>
             )}
             <p className="rl-pick">{singing ? L(zh, "唱完了，点一个人接", "Sung? Pick who's next") : L(zh, `${who} 唱完了，点一个人接`, `${who} is done? Pick who's next`)}</p>
-            <div className="rl-faces" data-n={Math.min(next.length, 5)}>
+            <div className="rl-faces" data-n={Math.min(next.length, 5)} role="group" aria-label={L(zh, "唱完了，点一个人接", "Sung? Pick who's next")}>
               {next.map((p) => (
-                <button key={p} type="button" onClick={() => (haptic(16), say("sung", { who: r.who, to: p }))} aria-label={L(zh, `唱完了，${nameOf(p)} 接`, `Sung. ${nameOf(p)} is next`)}>
+                <button key={p} type="button" onClick={() => (haptic(16), say("sung", { who: r.who, to: p }))}>
                   <SeatFace seat={seat(p)} size={56} />
                   <span>{nameOf(p)}</span>
                 </button>
@@ -230,7 +229,7 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
             </button>
             <div className="rl-two">
               <Button tone="quiet" icon={ThumbsDown} onClick={() => (haptic(10), say("nope"))}>
-                {L(zh, "不算，再来一句", "Doesn't count")}
+                {mine ? L(zh, "不算，再来一句", "Doesn't count") : L(zh, "不算", "Doesn't count")}
               </Button>
               {!mine && <Join r={r} me={me} zh={zh} say={say} />}
             </div>
@@ -265,7 +264,7 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
                 {L(zh, "换队伍", "New teams")}
               </Button>
               <Button tone="quiet" icon={Flag} onClick={() => (haptic(10), say("stop"))}>
-                {L(zh, "接着放歌", "Back to the music")}
+                {L(zh, "接着放歌", "To the music")}
               </Button>
             </div>
           </>
@@ -283,7 +282,7 @@ function Score({ r, zh, mine }: { r: RelayView; zh: boolean; mine: Side | null }
   const side = (x: Side) => (
     <span className={`rl-score is-${x} ${mine === x ? "is-mine" : ""}`}>
       <b>{sideName(x, zh)}</b>
-      <span aria-label={String(r.score[x])}>
+      <span role="img" aria-label={String(r.score[x])}>
         {Array.from({ length: r.win }, (_, i) => (
           <i key={i} className={i < r.score[x] ? "is-on" : undefined} />
         ))}

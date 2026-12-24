@@ -383,6 +383,10 @@
 .rl.is-out {
   --sign: clamp(112px, min(72vw, 100svh - 420px), 310px);
 }
+/* (whoever watches has both words to read) */
+.rl.is-watching.is-ready {
+  --sign: clamp(112px, min(72vw, 100svh - 590px), 310px);
+}
 .rl > * {
   margin: 0;
 }
@@ -521,13 +525,6 @@
   color: var(--color-text-2);
   font: 500 var(--text-sm) / 1.4 var(--font-text);
 }
-/* (someone in neither team: the word of the team that isn't singing now, small) */
-.rl-secret.is-later {
-  opacity: 0.6;
-}
-.rl-secret.is-later b {
-  font-size: var(--text-xl);
-}
 .rl-own,
 .rl-both {
   display: flex;
@@ -581,6 +578,10 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-2);
+}
+.rl-two .ui-button {
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
 }
 .rl-pick {
   margin: 0;
@@ -735,7 +736,8 @@
     gap: var(--space-1);
   }
   .rl-kicker,
-  .rl-ask.is-spare {
+  .rl-ask.is-spare,
+  .rl.is-watching .rl-secret em {
     display: none;
   }
   .rl-ask {

@@ -115,7 +115,7 @@ export function RelaySetup({ g, zh, gel, on, close, was }: { g: G; zh: boolean; 
                     <b className="tabular">{team(side).length}</b>
                   </h3>
                   {team(side).map((s) => (
-                    <button key={s.id} type="button" className="rl-chip" onClick={() => move(s.id)} aria-label={L(zh, `${s.name}，在${sideName(side, zh)}，点一下换`, `${s.name}, ${sideName(side, zh)}. Tap to move`)}>
+                    <button key={s.id} type="button" className="rl-chip" onClick={() => move(s.id)}>
                       <SeatFace seat={s} size={30} />
                       <span>{s.name}</span>
                     </button>
@@ -127,7 +127,7 @@ export function RelaySetup({ g, zh, gel, on, close, was }: { g: G; zh: boolean; 
               <section className="rl-side is-out" aria-label={L(zh, "看戏的", "Watching")}>
                 <h3>{L(zh, "看戏的：两个词都知道，帮忙抓", "Watching: they know both words, and can call them")}</h3>
                 {team("-").map((s) => (
-                  <button key={s.id} type="button" className="rl-chip" onClick={() => move(s.id)} aria-label={L(zh, `${s.name}，在看戏，点一下换`, `${s.name}, watching. Tap to move`)}>
+                  <button key={s.id} type="button" className="rl-chip" onClick={() => move(s.id)}>
                     <SeatFace seat={s} size={30} />
                     <span>{s.name}</span>
                   </button>

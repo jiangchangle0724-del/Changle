@@ -11,10 +11,10 @@ export const askOf = (r: Pick<RelayView, "say" | "about">, zh: boolean) => (r.ab
 
 /**
  * The word as it's set on the sign, a sign one wide: one line or two, and how tall its letters are. A Chinese
- * character is as wide as it's tall, a letter about two thirds of that.
+ * character is as wide as it's tall, one of the display face's letters a little less.
  */
 export function setWord(text: string): { lines: string[]; k: number } {
-  const wide = (s: string) => Array.from(s).reduce((n, c) => n + (/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : c === " " ? 0.34 : /[mwMW]/.test(c) ? 0.92 : /[iljtfI1'.]/.test(c) ? 0.42 : 0.7), 0);
+  const wide = (s: string) => Array.from(s).reduce((n, c) => n + (/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : c === " " ? 0.34 : /[mwMW]/.test(c) ? 1.18 : /[iljtfrI1'.]/.test(c) ? 0.52 : 0.84), 0);
   const words = text.split(" ");
   let lines = [text];
   if (words.length > 1 && wide(text) > 4) {

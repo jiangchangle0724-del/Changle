@@ -31,6 +31,23 @@ def small(pg, name):
     ok(not bad, f"{name}: every button in reach and big enough {bad or ''}")
 
 
+DRANK = re.compile(L("我喝了|继续|做完了", "I drank|Continue|Done"))
+
+
+def drunk():
+    """whoever has a glass in front of them empties it (it may go by itself first)"""
+    for x in ph:
+        for _ in range(3):
+            c = x.get_by_role("button", name=DRANK)
+            if not c.count():
+                break
+            try:
+                c.first.click(timeout=2500)
+            except Exception:  # noqa: BLE001
+                pass
+            x.wait_for_timeout(400)
+
+
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     tv = new_tv(b)
@@ -119,6 +136,7 @@ with sync_playwright() as p:
 
     print("== the word was in it: called a moment later, then taken back")
     ok(until(lambda: ph[to].locator(".rl-late").count() == 1, 3000), "the line before can still be called")
+    ph[to].wait_for_timeout(400)
     small(ph[to], "with that button too")
     shot(ph[to], "relay-3-late")
     press(to, ".rl-late")
@@ -137,15 +155,9 @@ with sync_playwright() as p:
     print("== nothing left to sing")
     ok(at("out", 40000) and r()["out"]["why"] == "time", "time ran out")
     lost = r()["out"]["side"]
-    ok(until(lambda: tv.evaluate("() => window.__room.pens?.length ?? 1") , 9000), "the team drinks in a moment")
-    tv.wait_for_timeout(6500)
-    pens = tv.evaluate("() => window.__pens ?? null")
-    for x in ph:
-        for _ in range(3):
-            c = x.get_by_role("button", name=re.compile(L("我喝了|继续|做完了", "I drank|Continue|Done")))
-            if c.count():
-                c.first.click()
-                x.wait_for_timeout(400)
+    said_so = lambda: any(x.get_by_role("button", name=DRANK).count() for x in ph)
+    ok(until(said_so, 9000), "the team drinks in a moment")
+    drunk()
     ok(all(x.locator(".rl").count() == 1 for x in ph), "back to the game after it")
     btn(0, "下一局", "Next round").click()
     ok(at("ready") and r()["round"] == 2 and r()["turn"] == lost, "the second round: whoever lost goes first")
@@ -157,12 +169,7 @@ with sync_playwright() as p:
     press(foe, ".rl-catch")
     ok(at("out") and max(r()["score"].values()) == 2, "caught: two rounds")
     ok(at("over", 12000), "that's the match")
-    for x in ph:
-        for _ in range(3):
-            c = x.get_by_role("button", name=re.compile(L("我喝了|继续|做完了", "I drank|Continue|Done")))
-            if c.count():
-                c.first.click()
-                x.wait_for_timeout(400)
+    drunk()
     tv.wait_for_timeout(1500)
     shot(tv, "relay-4-over-tv")
     shot(ph[foe], "relay-4-over-won")

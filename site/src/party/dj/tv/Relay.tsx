@@ -76,7 +76,7 @@ export function RelayScene({ r, zh, nameOf, speaker, sfx, voice }: { r: RelayVie
       <section className={`rlt-team is-${side} ${r.turn === side && !lost ? "is-on" : ""} ${won === side ? "is-won" : lost ? "is-lost" : ""}`} aria-label={sideName(side, zh)}>
         <header>
           <b>{sideName(side, zh)}</b>
-          <span aria-label={String(r.score[side])}>
+          <span role="img" aria-label={String(r.score[side])}>
             {Array.from({ length: r.win }, (_, i) => (
               <i key={i} className={i < r.score[side] ? "is-in" : undefined} />
             ))}
