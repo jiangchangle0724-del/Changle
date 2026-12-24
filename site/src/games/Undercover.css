@@ -532,12 +532,9 @@
   gap: 0 var(--space-2);
 }
 
-/* 换个游戏, in its sheet: the sheet's own title says what it is */
+/* 换个游戏, in its sheet */
 .uc-next {
   padding-bottom: var(--space-3);
-}
-.uc-next .next-up > h3 {
-  display: none;
 }
 
 /* a quiet way out of the main road: 忘词了, 换一组 */
