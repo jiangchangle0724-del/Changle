@@ -1,7 +1,7 @@
 // What a party does to a table: node scripts/autopilot/accidents.mjs [谁是卧底,你画我猜]
 // In the middle of the game a phone has no signal for a while, another reloads, so does the big screen, somebody
 // comes late, and then the host's phone is gone for good. The others go on every time.   (README.md)
-import { NAMES, bigScreen, errorsOf, finish, open, play, reads, sit, start } from "./pilot.mjs";
+import { NAMES, bigScreen, errorsOf, finish, open, play, reads, sit, sitters, start } from "./pilot.mjs";
 
 const games = process.argv[2]?.split(",") ?? ["谁是卧底", "流氓十三张", "你画我猜", "神回复"];
 const browser = await open();
@@ -21,6 +21,7 @@ const wire = async (p) => {
 const bad = [];
 for (const game of games) {
   console.log(`== ${game}`);
+  let leave = () => {};
   const tried = new Map();
   const check = (ok, what, words = "") => {
     console.log(`  ${ok ? "ok  " : "FAIL"} ${what}${words ? `: ${words.slice(0, 100)}` : ""}`);
@@ -35,6 +36,7 @@ for (const game of games) {
     const { tv, code } = await bigScreen(browser);
     const people = [];
     for (const name of NAMES.slice(0, 4)) people.push(await sit(browser, code, name, wire));
+    leave = await sitters(code, Number(process.env.SIT ?? 0));
     await start(people[0], game);
     const [first, second, third, fourth] = people;
     await goOn(people, 12_000, "under way");
@@ -70,6 +72,7 @@ for (const game of games) {
   } catch (e) {
     check(false, `stopped: ${e.message.split("\n").slice(0, 2).join(" ")}`);
   }
+  leave();
   for (const context of browser.contexts()) await context.close();
 }
 await browser.close();
