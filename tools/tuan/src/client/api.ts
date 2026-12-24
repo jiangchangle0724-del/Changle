@@ -14,9 +14,11 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
+import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
+import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -217,6 +219,35 @@ export function noteWait(offerId: string, itemId: string, token: string | null):
   write("tuan.waits", JSON.stringify(token ? { ...others, [`${offerId}:${itemId}`]: token } : others));
 }
 export const askWait = (offerId: string, itemId: string, input: WaitInput): Promise<WaitState> => ask(`/offers/${offerId}/goods/${itemId}/wait`, { method: "POST", body: input });
+
+/** 有位告诉我 (T128): a time this phone waits for at a shop that takes bookings, with what it was given to take it back with, and what 我的 says of it. */
+export interface SeatHere extends SeatWanted {
+  token: string;
+  slug: string;
+  shop: string;
+  color: ShopLook["color"];
+  what: string;
+}
+const SEATS_KEPT = 12;
+/** …all of them, the soonest first; what's past isn't among them. */
+export function seatsHere(now = Date.now()): SeatHere[] {
+  const today = vancouverDay(now - 6 * 3_600_000);
+  return readJson<unknown[]>("tuan.seats", [])
+    .filter((one): one is SeatHere => !!one && typeof one === "object" && typeof (one as SeatHere).token === "string" && typeof (one as SeatHere).slug === "string" && typeof (one as SeatHere).day === "string" && typeof (one as SeatHere).minutes === "number")
+    .filter(({ at, day }) => (at === null ? day >= today : at > now))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at ?? 0) - (b.at ?? 0)));
+}
+const writeSeats = (seats: SeatHere[]) => write("tuan.seats", JSON.stringify(seats.slice(-SEATS_KEPT)));
+export const noteSeat = (one: SeatHere): void => writeSeats([...seatsHere(), one]);
+/** Waits for these no more: forgotten here, and the shop's board hears of it. */
+export function leaveSeats(which: (one: SeatHere) => boolean): void {
+  const left = seatsHere().filter(which);
+  if (!left.length) return;
+  writeSeats(seatsHere().filter((one) => !which(one)));
+  void askSeat(left[0].slug, { do: "off", tokens: left.map((one) => one.token) }).catch(() => undefined);
+}
+export const askSeat = (slug: string, input: SeatAsk): Promise<WaitState> => ask(`/shops/${slug}/booking/wait`, { method: "POST", body: input });
+export const lookSeats = (tokens: string[]): Promise<SeatsPage> => ask("/seats", { method: "POST", body: { tokens } });
 
 /** The goods this phone kept, as they stand now. */
 export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));

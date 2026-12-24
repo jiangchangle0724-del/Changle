@@ -24,6 +24,7 @@ test("fallback titles remove statement clutter and case uppercase wording", () =
     ["MOON VANCOUVERISH", "Moon Vancouverish"], ["VANCOUVER MOON", "Vancouver Moon"],
     ["Moon HOUSE BC", "Moon HOUSE"], ["MOON 123", "Moon 123"],
     [" --* MOON, / . ", "Moon"], ["\t #1234\n", "#1234"], ["SQ *X #1234", "SQ *X #1234"],
+    ["ALIPAY *INVENTED CAFE", "Alipay *Invented Cafe"], ["MOON (EAST) 1ST AVE", "Moon (East) 1st Ave"],
     ["", ""], ["心里有数", "心里有数"],
   ];
   for (const [wording, expected] of examples) assert.equal(tidyName(wording!), expected, wording);

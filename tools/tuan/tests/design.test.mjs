@@ -145,7 +145,7 @@ const sellFiles = ["ui/Sell.tsx", "ui/TryList.tsx"];
 /** The halls' page (T94): the same way. */
 const hallFiles = ["ui/Hall.tsx"];
 /** 在线预约 (T80): booking, and a booking's own page, a script of their own; the shop's side of it comes with the merchant's pages and these words. */
-const bookFiles = ["ui/Book.tsx", "ui/Times.tsx"];
+const bookFiles = ["ui/Book.tsx", "ui/Times.tsx", "ui/SeatWait.tsx"];
 const boardFiles = ["ui/Board.tsx", "ui/BoardLine.tsx", "ui/BoardParts.tsx", "ui/BoardWants.tsx", "ui/BookSetup.tsx", "ui/TableSetup.tsx"];
 /** 排队等位 (T85): taking a number, and one's own page, a script of their own. (LineWatch.tsx says 到你了 on the tool's other pages, in the words those have.) */
 const lineFiles = ["ui/Line.tsx"];

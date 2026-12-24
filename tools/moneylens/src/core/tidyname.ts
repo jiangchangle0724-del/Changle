@@ -26,7 +26,7 @@ function titleWord(word: string, index: number): string {
   // A domain keeps just its first letter capital; apostrophes and hyphens have their own casing.
   if (word.includes(".")) return lower.replace(/\p{L}/u, (letter) => letter.toUpperCase());
   return lower.split("-").map((part) => part
-    .replace(/^\p{L}/u, (letter) => letter.toUpperCase())
+    .replace(/^[^\p{L}\p{N}]*\p{L}/u, (letter) => letter.toUpperCase())
     .replace(/^(\p{L}')\p{L}/u, (start) => start.slice(0, -1) + start.slice(-1).toUpperCase())
     .replace(/^Mc\p{L}/u, (start) => "Mc" + start.slice(2).toUpperCase())).join("-");
 }

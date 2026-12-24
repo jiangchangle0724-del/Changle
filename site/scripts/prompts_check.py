@@ -664,6 +664,9 @@ def hunt(browser):
             sizes = [g.evaluate("Math.max(document.scrollingElement.scrollWidth, innerWidth)") for g in everyone]
             if set(sizes) != {390}:
                 wrong("a page is wider than its phone", sizes, did[-20:])
+            # nobody points at themself, and their own face says so (a tap on it did nothing, and an iPhone ticked)
+            if any(g.locator(".pd-one.is-me:not([aria-disabled])").count() for g in everyone):
+                wrong("somebody's own face can be tapped", seen, did[-20:])
             # nobody's phone is told whose it is before it's out
             v = at(host).get("verdict")
             if at(host).get("phase") == "guess" and v or v and v["how"] == "cold" and v["by"]:

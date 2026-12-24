@@ -11,6 +11,7 @@ import { GIVES } from "./paper/pad";
 import type { Way } from "./paper/peel";
 import { usePadStage } from "./paper/stage";
 import { PASSES } from "./way";
+import { Worn } from "./worn";
 import "./heads.css";
 
 export type StageHandle = {
@@ -124,13 +125,16 @@ export function HeadsStage({
   useEffect(() => {
     if (!feels) return;
     const hd = (head.current = new Head());
+    // (whoever holds it upright and still may only be reading what to do: it has to have been turned away from them)
+    const up = new Worn();
+    up.again();
     let raised = false;
     const listen = (e: DeviceOrientationEvent) => {
       if (e.beta === null) return;
       const go = hd.read(e.beta, e.gamma ?? 0, performance.now());
       setHeld(hd.turn);
       const { step: s, paused: p } = now.current;
-      if (s === "raise" && hd.raised && !raised) {
+      if (s === "raise" && !raised && up.read(e.alpha, e.beta, e.gamma ?? 0, performance.now()) === "up") {
         raised = true;
         now.current.onRaised();
       }

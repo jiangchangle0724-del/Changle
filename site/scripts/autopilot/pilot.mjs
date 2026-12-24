@@ -5,6 +5,7 @@
  * whether anything breaks on the way; whether it is fun it can't (README.md).
  */
 import * as pw from "@playwright/test";
+import { tsImport } from "tsx/esm/api";
 
 export const BASE = process.env.BASE ?? "http://127.0.0.1:5173";
 export const ROOMS = process.env.ROOMS ?? "ws://127.0.0.1:8787";
@@ -258,9 +259,16 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
   return { bad: [...bad], says: `${presses} presses, ${moments.size} moments, still for ${Math.round(still / 1000)} s at most | wrong: ${[...bad].join(" ; ") || "nothing"}` };
 }
 
-/** The games of a table and their pages, as the site calls them. */
-export const TABLE_GAMES = ["真心话大冒险", "谁是卧底", "你画我猜", "国王游戏", "最佳称号", "命运转盘", "流氓十三张", "戏精大赏", "七八九", "神回复", "我从来没有", "额头便利贴", "猜歌名", "林波舞", "尤克牌", "木头人蹦迪", "一本正经", "端稳了", "接头暗号", "憋住别笑", "顶住了"];
-export const SOLO_GAMES = ["truth-or-dare", "rogue-thirteen", "superlatives", "kings-game", "undercover", "wheel-of-fate", "seven-eight-nine", "never-have-i-ever", "draw-and-guess", "name-that-tune", "freeze-dance", "post-it-note", "in-all-seriousness", "drama-queens", "limbo", "euchre", "punchline", "passphrase", "dont-spill", "dont-crack", "top-it-off"];
+/**
+ * Every game there is, from the site's own list, so a new one is played the day it comes: a table's by the names on its
+ * tiles, one phone's by their addresses. (Not the ones that are pages of their own: 打碟, 一起跳, 藏在人群里, 抓紧了, 到此一游.)
+ */
+const { GAMES } = await tsImport("../../src/games/registry.ts", import.meta.url);
+const { ONLINE_GAMES } = await tsImport("../../src/shared/protocol.ts", import.meta.url);
+const ELSEWHERE = ["dj", "dance", "hide", "hangon", "trip"];
+const HERE = GAMES.filter((g) => g.ready && !g.hidden && !ELSEWHERE.includes(g.id));
+export const TABLE_GAMES = HERE.filter((g) => ONLINE_GAMES.includes(g.id)).map((g) => g.name.zh);
+export const SOLO_GAMES = HERE.map((g) => g.slug);
 /** node script.mjs [seconds] [games, with commas between] */
 export const asked = (seconds, games) => ({ ms: Number(process.argv[2] ?? seconds) * 1000, games: process.argv[3]?.split(",") ?? games });
 /** The last line, and how the script ends. */

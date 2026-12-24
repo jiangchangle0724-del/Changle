@@ -337,7 +337,8 @@ async function deliver(env: Env, made: readonly (Send & { id?: number })[], now:
       }
     }),
   );
-  if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+  // (a phone that's gone hears nothing any more, and stands in nobody's way: 到货告诉我, 有位告诉我)
+  if (gone.length) await env.DB.batch(["push_subs", "waits", "seat_waits"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone)));
   return retry;
 }
 

@@ -7,6 +7,7 @@ import { Tick } from "../lib/tick";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
 import { usePenaltyText, useStore } from "../store";
+import { PromptSay } from "./PromptSay";
 import "./PromptCard.css";
 
 /*
@@ -291,7 +292,11 @@ export function CoverCard({ mode, lang, how, family = false, toyStyle }: { mode:
         <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>
           {never ? (zh ? "Never Have I Ever" : "我从来没有") : zh ? "Most Likely To" : "谁最有可能"}
         </p>
-        {how && <p className="pd-how">{how}</p>}
+        {how && (
+          <p className="pd-how">
+            <PromptSay lang={lang}>{how}</PromptSay>
+          </p>
+        )}
       </div>
     </Stock>
   );

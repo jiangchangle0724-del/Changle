@@ -306,7 +306,8 @@ function billOf(app: Bill["app"], pages: readonly OnePage[]): Bill {
 }
 
 /** Money that only moves within the app, or between it and the person's own bank or card, by the app's own words. */
-const WITHIN = /余额宝|零钱通|转入零钱|小荷包|余额自动转入/, MOVED = /提现|充值到余额|零钱充值|余额充值|账户存取/, CAME = /退款|充值到余额|零钱充值|余额充值/;
+export const WITHIN = /余额宝|零钱通|转入零钱|小荷包|余额自动转入/;
+const MOVED = /提现|充值到余额|零钱充值|余额充值|账户存取/, CAME = /退款|充值到余额|零钱充值|余额充值/;
 /** The kinds an app leaves out of what a month came to: money moved, borrowed and paid back, put by. */
 const APART = /^(?:账户存取|信用借还|投资理财)$/;
 /**
@@ -326,7 +327,7 @@ export type Where = { shot: number; y: number; y1: number; unsure?: boolean };
  * What a payment is known by, whichever picture or export it comes in with: its minute and how much it was, and which
  * of several alike it is. (Which way the money went is not in it: a minus is the first thing a poor picture loses.)
  */
-function refOf(posted: Day, time: string, amount: number, taken: (ref: string) => boolean): string {
+export function refOf(posted: Day, time: string, amount: number, taken: (ref: string) => boolean): string {
   const ref = `@${posted} ${time} ${Math.abs(amount)}`;
   let n = 1;
   while (taken(n > 1 ? `${ref} ${n}` : ref)) n++;

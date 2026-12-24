@@ -14,7 +14,7 @@ ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
 os.makedirs(OUT, exist_ok=True)
 # the lobby's games in order (ONLINE_GAMES in shared/protocol.ts): a game's index is its tile
-ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff"]
+ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"]
 GAME_INDEX = {g: i for i, g in enumerate(ORDER)}
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Kev"])]
 
@@ -2393,6 +2393,18 @@ def t_postit_two(browser):
     ok(until(lambda: host.locator(".pi-hand").count() == 1) and host.locator(".pi-worn").count() == 0, "closed and opened again: the word isn't there to be read")
     errors([host, guest])
     host.context.close()
+    # (the same sense starts a turn of the other ways: not in the hand of whoever is still reading what to do)
+    guest.get_by_role("button", name="换一本词").click()
+    guest.get_by_role("radio", name="给提示").click()
+    guest.evaluate("() => window.__hand(178, 5, 1)")
+    guest.get_by_role("button", name="开始", exact=True).click()
+    guest.get_by_role("button", name="准备好了").click()
+    guest.wait_for_selector(".heads-stage.is-raise")
+    guest.wait_for_timeout(1600)
+    ok(guest.locator(".heads-stage.is-raise").count() == 1, "one phone, for clues: held up straight to be read, it waits too")
+    up(guest)
+    ok(until(lambda: guest.locator(".heads-stage.is-play").count() == 1, 9000), "and starts on the forehead")
+    errors([guest])
     guest.context.close()
     # a phone that can't feel itself move, on its side; and a code that lost its end
     pg = phone(browser, "two-still", lang="en", w=750, h=340)

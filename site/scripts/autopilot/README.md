@@ -14,8 +14,8 @@ It refuses any other address, because it presses whatever it sees.
 
 ```sh
 cd site
-node scripts/autopilot/solo.mjs                    # 20 one-phone games, a minute each
-node scripts/autopilot/tables.mjs                  # 20 games at a table: a big screen and four phones
+node scripts/autopilot/solo.mjs                    # every one-phone game, a minute each
+node scripts/autopilot/tables.mjs                  # every game of a table: a big screen and four phones
 SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
