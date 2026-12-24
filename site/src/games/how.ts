@@ -95,6 +95,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Twenty-five covered dishes: nine for the red broth, eight for the clear, some that belong to nobody, and one devil pepper. Only the two callers know which is which. A caller says one word and one number (\"beach, 3\") and their team lifts lids. Someone else's dish ends the turn, the devil pepper ends the game, and the first team with everything served wins. With two or three of you, serve all nine together in nine rounds.",
     ),
   },
+  spill: {
+    how: t(
+      "每人的手机都是一碗快满出来的汤，平放在掌心端着走。音乐慢的时候动一点就洒，音乐快的时候可以快走，也可以伸手去碰别人的手。最后一个没洒的赢，三局两胜。只有一部手机就围着桌子传，音乐停在谁手里，或者在谁手里洒了，谁喝一口。",
+      "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take a sip.",
+    ),
+    custom: t(
+      "每人的手机都是一碗快满出来的汤，平放在掌心端着走。音乐慢的时候动一点就洒，音乐快的时候可以快走，也可以伸手去碰别人的手。最后一个没洒的赢，三局两胜。只有一部手机就围着桌子传，音乐停在谁手里，或者在谁手里洒了，谁受罚。",
+      "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
+    ),
+  },
   straightface: {
     how: t(
       "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
