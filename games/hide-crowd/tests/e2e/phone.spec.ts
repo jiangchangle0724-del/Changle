@@ -234,13 +234,14 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await hint.getByRole("button", { name: "知道了" }).click();
   await expect(steve.locator(".bars-hint")).toHaveCount(0);
   await steve.reload();
-  await until(steve, (v) => v.phase === "playing" && !!v.game?.me);
+  // (it comes once the count is over)
+  await until(steve, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs <= 0);
   await steve.waitForTimeout(800);
   await expect(steve.locator(".bars-hint")).toHaveCount(0);
   // with the bars hidden (the whole screen's height), there's nothing to say
   const full = await phone(browser, "Mia", "zh", { iphone: true, size: { width: 852, height: 393 }, screen: { width: 393, height: 852 } });
   await full.goto("/hide/practice?arena=plaza&flat=1");
-  await until(full, (v) => v.phase === "playing" && !!v.game?.me);
+  await until(full, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs <= 0);
   await full.waitForTimeout(800);
   await expect(full.locator(".bars-hint")).toHaveCount(0);
   noErrors(steve, full);
