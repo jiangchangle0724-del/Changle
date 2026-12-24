@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
-import { ACTIVITIES, CALL_ACTIVITIES } from "../src/engine/activity";
+import { ACTIVITIES } from "../src/engine/activity";
 import { langOf, linkCard } from "../src/engine/card";
 
 const share = (name: string) => new URL(`../src/client/share/${name}`, import.meta.url);
@@ -42,7 +42,7 @@ test("once it is set the link is the answer, minutes and all", () => {
 });
 
 test("every kind of gathering has its picture, small enough for a chat to fetch", () => {
-  for (const activity of new Set([...ACTIVITIES, ...CALL_ACTIVITIES])) {
+  for (const activity of ACTIVITIES) {
     const file = share(`${activity}.jpg`);
     assert.ok(existsSync(file), `${activity}: run scripts/og.mjs`);
     assert.ok(statSync(file).size < 120_000, `${activity}: ${statSync(file).size} bytes`);

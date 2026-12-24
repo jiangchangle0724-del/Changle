@@ -12,8 +12,8 @@ import { still, useLang } from "./common";
 import { Plate } from "./Plate";
 
 const N = ACTIVITIES.length;
-/** Where a dish stands on this table; one that isn't on it goes by the pencil. */
-const placeOf = (dishes: readonly Activity[], activity: Activity): number => Math.max(0, dishes.includes(activity) ? dishes.indexOf(activity) : dishes.indexOf("own"));
+/** Where a dish stands on the table. */
+const placeOf = (activity: Activity): number => Math.max(0, ACTIVITIES.indexOf(activity));
 const wrap = (k: number) => ((k % N) + N) % N;
 /** Between two dishes on a table too large to see round, in dishes; on one that is all in view they share it out. */
 const APART = 1.13;
@@ -22,12 +22,12 @@ const STIFF = 150;
 const DAMP = 20;
 
 /** `at`: the dish in front; `lift`: it's being picked up, to go to the gathering's own page. `onPick`: a dish came to the front under someone's hand; `tapped` when it was the one in front already and was tapped, or brought there by a tap. */
-export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /** as many as ACTIVITIES has */ dishes?: readonly Activity[]; at: Activity; onPick: (activity: Activity, tapped: boolean) => void; lift?: boolean }) {
+export function Wheel({ at, onPick, lift = false }: { at: Activity; onPick: (activity: Activity, tapped: boolean) => void; lift?: boolean }) {
   const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
   const dishes = useRef(new Map<number, HTMLElement>());
   /** where the table stands: the place in front, in dishes, as far round as it has ever gone */
-  const pos = useRef(placeOf(on, at));
+  const pos = useRef(placeOf(at));
   const speed = useRef(0);
   const frame = useRef(0);
   const [front, setFront] = useState(pos.current);
@@ -70,7 +70,7 @@ export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /
   useEffect(() => {
     if (byHand.current) {
       navigator.vibrate?.(4);
-      tell.current(on[wrap(front)], false);
+      tell.current(ACTIVITIES[wrap(front)], false);
     }
   }, [front]);
 
@@ -107,7 +107,7 @@ export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /
 
   // the title says another kind of gathering now: its dish comes round, the short way
   useEffect(() => {
-    const want = placeOf(on, at);
+    const want = placeOf(at);
     if (wrap(Math.round(pos.current)) === want && !frame.current) return;
     // while a hand is turning it, or has just let go, what the title says is this table's own words coming
     // back; on a slow phone they come back late, for a dish already gone by, and it doesn't turn back to that
@@ -128,7 +128,7 @@ export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /
       if (carried || !there || byHand.current || drag.current || still()) return;
       pos.current -= 2.4;
       place();
-      spin(placeOf(on, at));
+      spin(placeOf(at));
     });
     const resized = () => {
       sized.current = null;
@@ -182,7 +182,7 @@ export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /
     // the dishes it passes on the way aren't picked
     byHand.current = false;
     if (k !== Math.round(pos.current)) spin(k);
-    tell.current(on[wrap(k)], true);
+    tell.current(ACTIVITIES[wrap(k)], true);
   };
 
   return (
@@ -208,8 +208,8 @@ export function Wheel({ dishes: on = ACTIVITIES, at, onPick, lift = false }: { /
       }}
     >
       <div class="wheel-top" aria-hidden="true" />
-      {Array.from({ length: N }, (_, i) => front - N / 2 + 1 + i).map((k) => {
-        const activity = on[wrap(k)];
+      {Array.from({ length: N }, (_, i) => front - Math.ceil(N / 2) + 1 + i).map((k) => {
+        const activity = ACTIVITIES[wrap(k)];
         const shown = Math.abs(k - front) <= 2;
         return (
           <button
