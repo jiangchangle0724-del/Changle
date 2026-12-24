@@ -28,7 +28,7 @@ budget stays as it is). Paste the output into the PR.
 | `e` | When | `i` (item) |
 | --- | --- | --- |
 | `visit` | the first page of a visit (once per browser tab session) | the first path's top segment: `home`, `g`, `tools`, `eat`, `when`, `split`, `tuan`, `go`, `member`, `t` (a table link), else `other` |
-| `start` | a game begins: a one-phone game's screen opens, or the host starts a game at an online table, or a big screen (`/tv`) starts one | the game id from `site/src/games/registry.ts`; a way to play that is counted by itself: `prompts-who` (谁干的, each round's first card read out, 2026-12-24, beside `prompts` for the game it's in) |
+| `start` | a game begins: a one-phone game's screen opens, or the host starts a game at an online table, or a big screen (`/tv`) starts one | the game id from `site/src/games/registry.ts`; a way to play that is counted by itself: `prompts-who` (谁干的, each round's first card read out, 2026-12-24, beside `prompts` for the game it's in), `dj-relay` (禁词接歌 in the DJ booth, 2026-12-24) |
 | `again` | someone taps 再来一局 / play again in a game's summary, or goes on to another game from 下一道 (2026-12-22) | the game id; `next` for 下一道 |
 | `join` | someone sits down at an online table | `scan` (from the scan sheet), `code` (typed), `link` (opened a /t/ link) |
 | `share` | a share button is used (`navigator.share`, a poster saved, an invite copied) | where: the game id, or `invite` |

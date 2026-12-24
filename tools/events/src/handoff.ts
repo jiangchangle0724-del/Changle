@@ -32,7 +32,7 @@ import { MAX_BYTES, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Windo
 import { endMs, startMs } from "./store";
 import { addDays, vanIso, vanParts, windowOf } from "./time";
 
-/** The sources whose pages are handed over: Vancouver's and Richmond's libraries. */
+/** The sources whose pages are handed over: Vancouver's and Richmond's libraries, and Aberdeen Centre. */
 export const HANDOFF_SOURCES: SourceDef[] = SOURCES.filter((s) => s.handoff);
 /** A page handed over is kept two days: the run reads it the same morning; yesterday's stays to look at. */
 export const HANDOFF_TTL = 2 * 86_400;
