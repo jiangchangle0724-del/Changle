@@ -14,6 +14,12 @@ export function useSheet(dialog: RefObject<HTMLDialogElement>, back: () => void,
   function finish(): void {
     pushed.current = false;
     dialog.current?.close();
+    // (the button it was opened with has the focus again; after typing, a phone's browser would draw a ring round it)
+    const opener = document.activeElement;
+    if (opener instanceof HTMLElement && matchMedia("(pointer: coarse)").matches) {
+      opener.blur();
+      opener.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    }
     away.current();
     leave.current?.();
   }
