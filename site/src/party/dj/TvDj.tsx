@@ -203,6 +203,21 @@ export default function TvDj({ v }: { v: DjView }) {
     const id = window.setInterval(() => g("live", { source: want }), 3000);
     return () => window.clearInterval(id);
   }, [booth.status, want, v.phase, v.set, g]);
+  // the night's on and this page plays nothing (2026-12-23): it was opened again (a browser plays no
+  // sound till it's pressed), or takes the place of a TV that went. The room holds the music where it
+  // stopped, so nobody's song goes by unheard, and the phones say to press 接着放 (said again until
+  // the room has it; another screen that plays, it isn't taken). Pressed, it plays on from there
+  const midSet = v.phase !== "wait" && v.phase !== "end";
+  const still = !!v.deck?.still;
+  const asleep = midSet && !still && (booth.status === "idle" || booth.status === "error");
+  const back = midSet && still && booth.status === "on";
+  useEffect(() => {
+    if (!asleep && !back) return;
+    const say = () => g(back ? "play" : "still");
+    say();
+    const id = window.setInterval(say, back ? 2000 : 4000);
+    return () => window.clearInterval(id);
+  }, [asleep, back, g]);
   // and when its music changes hands mid-set (Lyria took over, or the stand-in came back), said
   // again every few seconds until the room has it
   useEffect(() => {
