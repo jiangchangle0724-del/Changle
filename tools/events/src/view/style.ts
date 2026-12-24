@@ -155,7 +155,7 @@ body.theming{transition:background-color .32s linear,color 0s .16s}
 .round{flex:none;display:grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);font-size:20px;font-weight:700}
 .round.lang{font-size:var(--text-sm)}
 .hall{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);height:var(--tap);padding:0 var(--space-3) 0 10px;border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);font-weight:800;font-size:var(--text-sm);white-space:nowrap}.hall svg{width:20px;height:20px}
-@media (max-width:374px){.hall{width:var(--tap);padding:0}.hall span{display:none}}@media (max-width:429px){:lang(en) .hall{width:var(--tap);padding:0}:lang(en) .hall span{display:none}}
+@media (max-width:374px){.hall{width:var(--tap);padding:0}.hall span{display:none}}@media (max-width:429px){:lang(en) .hall{width:var(--tap);padding:0}:lang(en) .hall span{display:none}.top:has(.when-cal[aria-current]) .hall{width:var(--tap);padding:0}.top:has(.when-cal[aria-current]) .hall span{display:none}}
 .when{position:relative;flex:1;min-width:0;display:flex;height:var(--tap);padding:4px;border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);isolation:isolate}
 .when a{flex:1 1 auto;display:grid;place-items:center;min-width:52px;height:100%;padding:0 8px;border-radius:var(--r-pill);font-weight:650;font-size:var(--text-sm);line-height:1.2;white-space:nowrap;position:relative}
 .when a::after{content:"";position:absolute;inset:-4px 0}
@@ -303,6 +303,7 @@ ${Object.entries(KIND)
 .note{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:var(--r-field);background:var(--raised);font-size:var(--text-sm);line-height:1.5}
 .fine{color:var(--ink-2);font-size:var(--text-sm);line-height:1.6}.fine a,footer a{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px;padding:8px 2px;margin:-8px 0}
 footer{display:grid;gap:12px;margin-top:36px;padding:22px 0 calc(var(--safe-b) + 128px);border-top:.5px solid var(--hair);color:var(--ink-2);font-size:var(--text-sm);line-height:1.7}
+footer .from summary{display:flex;align-items:center;gap:6px;min-height:var(--tap);cursor:pointer}footer .from summary svg{font-size:18px;color:var(--ink-3);transition:rotate var(--dur-enter) var(--ease-out)}footer .from[open] summary svg{rotate:90deg}
 footer .do{display:grid;gap:8px}
 footer .do a,footer .do button{display:flex;align-items:center;gap:10px;min-height:var(--tap-crowded);padding:0 16px;margin:0;border-radius:var(--r-field);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink);font-weight:650;text-decoration:none;text-align:left;width:100%}
 footer .do svg:first-child{font-size:20px;color:var(--gel-ink)}footer .do svg:last-child:not(:first-child){margin-left:auto;color:var(--ink-3)}
@@ -355,6 +356,9 @@ dialog.sheet::backdrop{background:none}
 .save-big[aria-pressed=true]{background:var(--gel-amber);color:var(--night);box-shadow:none}.save-big[aria-pressed=true] svg{color:var(--night);fill:currentColor}
 .btn.wide{min-height:54px;margin-top:12px;background:var(--gel-amber);color:var(--night);font-size:var(--text-md);width:100%}
 .btn svg{font-size:19px}
+.meal{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;margin-top:14px;padding:12px 14px 14px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
+.meal .toy{width:52px;height:52px}.meal h3{font-size:var(--text-md);font-weight:750}.meal p{color:var(--ink-2);font-size:var(--text-sm);line-height:1.45}
+.meal-acts{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:8px}.meal-acts .btn{flex-wrap:wrap;gap:0 7px;margin:0;padding:6px 10px;line-height:1.35}.meal-acts small{color:var(--ink-2);font-size:var(--text-sm);font-weight:500}
 .others{margin-top:20px}.others h3{font-size:var(--text-md);font-weight:800}
 .others ul{margin-top:6px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
 .others a{position:relative;display:grid;gap:0 8px;min-height:56px;align-content:center;padding:8px 40px 8px 16px;line-height:1.4}.others li+li a{box-shadow:0 -.5px 0 var(--hair)}
@@ -400,7 +404,7 @@ dialog.sheet::backdrop{background:none}
 .stub-b b{font-weight:750;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.stub-b small{color:var(--ink-2);font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stub-b i{color:var(--bad-ink);font-weight:700;font-size:var(--text-sm)}
 .stub .rm{position:absolute;right:4px;top:50%;margin-top:-22px;display:grid;place-items:center;width:var(--tap);height:var(--tap);color:var(--ink-3);font-size:18px}
 .mine-acts{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 4px;background:linear-gradient(transparent,var(--bg) 14px)}.mine-acts .btn{margin:0;padding:0 10px}.mine-acts .btn.main{grid-column:1/-1;background:var(--gel-amber);color:var(--night);min-height:54px;font-size:var(--text-md)}
-.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine b{color:var(--ink);font-size:var(--text-lg)}
+.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine :is(b,h2){color:var(--ink);font-size:var(--text-lg);font-weight:800}
 
 /* the die */
 .roll{display:grid;justify-items:center;text-align:center;padding:26px 16px 8px}

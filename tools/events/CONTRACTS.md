@@ -18,12 +18,14 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
 - **A run is many small steps.** The scheduled handler (`src/worker.ts`) calls `runDay`
   (`src/run.ts`), which calls each step through `ctx.exports.Steps`, a request of its own with its
   own 10 ms. One step = one part (a page) of one source: fetch, keep the raw answer, parse, store.
-  Then one publish step. At most 31 calls a trigger (Cloudflare allows 32 invocations per request):
-  30 steps and publish.
-- **A morning has six triggers**, every 20 minutes from 06:00 to 07:40 (one cron; `morningTurn`).
+  Then a publish, four steps: what's in the database, the list (merged and stored), and its edition in
+  each language (below). At most 31 calls a trigger (Cloudflare allows 32 invocations per request): 27
+  steps and the publish's four.
+- **A morning has a trigger every five minutes**, from 06:00 to 07:55 (one cron; `morningTurn`).
   Each goes on where the last stopped (table `runs`: the next source and part), so a run has room for
-  180 steps. It publishes once every source is done (most days at 06:40); the 07:40 trigger publishes
-  whatever it has, and sources not reached that day keep yesterday's events. On 2 December 2026 a run
+  540 steps by 07:40. It publishes once every source is done (about 170 steps: at about 06:30); the
+  07:40 trigger publishes whatever it has, and sources not reached that day keep yesterday's events.
+  (Until 23 December 2026 they were 20 minutes apart, 30 steps each: 91 steps were out at 07:01.) On 2 December 2026 a run
   needed more than 90 steps (Showpass 35, the Vancouver library 12, Meetup 11, Eventbrite 11), when
   only the three at 06:xx ran: Eventbrite and Ticketmaster weren't read that day.
 - **A step stays well under 10 ms of CPU.** Measure a parser on its biggest saved page: at most
@@ -37,8 +39,9 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   retired that day), three steps at a time,
   each handed its own 15 by id (with offsets they took the same ones, one step's writes shifting the next's),
   at most 10 rounds (30 steps and the publish) or 12 minutes; then it publishes again, unless the
-  morning's run is under way. Since 3 December, 9 rounds: first, where the list's places are
-  (below), at most 2 steps of 8 venues; a publish then also when places were found. Since 3 December
+  morning's run is under way. Since 23 December, 8 rounds: first, organizers to follow that are new, and
+  their events (at most 7 steps, `src/arrival.ts`), and where the list's places are (below), at most 2
+  steps of 8 venues; a publish then also when places were found. Since 3 December
   (v5) the same answer has an English sentence too (`"e"`, `summary_en`: the English page had none),
   with the Chinese one's rules (`groundedEn`: no praise, no people or country the source doesn't say;
   when it breaks one, or isn't English, only the English is left out). Workers AI's free allowance is 10,000 neurons a day: the first pass
@@ -197,19 +200,24 @@ Never edit a migration that has gone out; add the next number and list it in `sr
 Each `fetch_log` row says how its step got its answer: `via` is `fetch` or `handoff` (below), and
 `note` why, in a few words.
 Eventbrite (0006 and 0011, `eventbrite_follows`): an organizer is followed through one of its
-events (`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the
-morning's "eventbrite" step asks Eventbrite (`/v3/events/{id}/`) where up to 10 not yet asked about
-are (the oldest first; more wait for the next morning; the seeds include, from 3 December, the
-career organizers': Career Fair Canada, WorkBC centres, Options Community Services, Unify) (`venue_id`; '' for one online; 404: set aside; 401 or 403, the token refused: the step's error,
-so the daily check sees it), then each part reads one venue's public events
-(`/v3/venues/{id}/events/`), keeping what's at a place in Greater Vancouver and for those who come
-(not "Employer Registration", "Exhibitor and Sponsor Registration", an employer's ticket). (Not `/v3/organizations/{id}/events/`: Eventbrite gives that only to
-the organization's own members, HTTP 403, 29 November 2026.) A step's error for a page refused is
-`HTTP {status}: ` and the start of what the site said (160 characters, no key or token in it). A source with
-`keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
-the source's `noKeys`). A part of such a source that fails (a venue's page refused, a
-Meetup group renamed or gone) is logged and the next one is still read (`nextKey`, `src/run.ts`);
-the source is then not done for the day, so publish keeps what it listed before.
+events (`src/follows.ts`: a seed there, or an event let in from a submission) or by its own number
+(`EVENTBRITE_ORGANIZERS`). Part 0 of the morning's "eventbrite" step, and every hour until none is
+left (`useFollows`, `src/arrival.ts`, up to 3 rounds), asks Eventbrite (`/v3/events/{id}/`) whose up to
+30 events not yet asked about are (the oldest first; `organizer_id`, 0018; '' when it doesn't say;
+404: set aside; 401 or 403, the token refused: the step's error, so the daily check sees it). Then
+each part reads four organizers' own lists of public events, the soonest first
+(`/v3/organizers/{id}/events/`, page after page while they're in the window), keeping what's at a place
+in Greater Vancouver and for those who come: not "Employer Registration" or an exhibitor's ticket, not a
+drinks pass for a night listed as itself, not a fetish night. (Until 23 December it read the events at
+the places those organizers used, `/v3/venues/{id}/events/`: an organizer's next event often makes a
+place of its own, and 12 of the 16 listed nothing. Not `/v3/organizations/{id}/events/`: Eventbrite
+gives that only to the organization's own members, HTTP 403, 29 November 2026.) A step's error for a
+page refused is `HTTP {status}: ` and the start of what the site said (160 characters, no key or token
+in it). A source with `keys` has exactly as many parts as they fill, `perStep` a part; none: nothing
+asked, done for the day (the log's note is the source's `noKeys`). A list that's gone or turned private
+while the others answer has no events any more, and the note names it; one that fails is the part's
+error, once the others are in, and the next part is still read (`nextKey`, `src/run.ts`); the source is
+then not done for the day, so publish keeps what it listed before.
 The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parsers/tribe.ts`): the REST
 API's fortnight by date, 50 a page; times from `start_date`, the site's wall time (its `utc_*` use the
 rules of before March 2026); a venue that is one building (Roundhouse, Evergreen) gives an event that
@@ -302,20 +310,29 @@ A group with two listings from one source that aren't each other's twins (a doub
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
 that's up has comes from the last written publish row, not from reading the list back.
-KV: `events:live` (the published `Published`), `raw:<runId>:<source>:<part>` (the raw answer of
-every step, kept 30 days: rerun a parser without fetching again), `handoff:<date>:<source>:<part>`
-(a library's page handed over for that day's run, kept 2 days).
+KV: `events:live` (the published `Published`), `events:zh` and `events:en` (its **editions**, src/edition.ts:
+every event in one language as the pages show it, made by the publish, each in a step of its own given
+the list as stored; the page, an event's page and the phone's file read these, not the list: at 1,500
+events reading the list and wording it was half of a page's CPU), `events:pics` (the pictures `/go/pic`
+may make smaller, by name), `raw:<runId>:<source>:<part>` (the raw answer of every step, kept 7 days:
+rerun a parser without fetching again; a month of them would fill the free plan's 1 GB), `handoff:<date>:<source>:<part>`
+(a part of a library's feed handed over for that day's run, kept 2 days).
 
 ## The libraries' hand-over
 
 Vancouver's and Richmond's libraries (BiblioCommons) answer the Worker 403 since 2 November, and
-200 to the same request from anywhere else; such a source has `handoff: true` (`src/sources.ts`).
-At 05:50 Vancouver time a GitHub job (`.github/workflows/events-libraries.yml`, `scripts/libraries.ts`)
-reads their pages with the run's own requests (`requestOf`, `nextPart`: the same URLs, headers and
-paging; it asks again after a 5xx) and posts each page to `POST /go/api/handoff`. A step of such a
-source reads today's page from KV and parses it like a fetched one; only for a page nothing came for
-does it fetch, and its `note` says so. One page a request, as one page is one step: the free plan's
-10 ms. The code for both ends is `src/handoff.ts`.
+200 to the same request from anywhere else; such a source has a `handoff` (`src/sources.ts`). Since
+23 December 2026 what's read is each library's own events feed (`/events/rss/all`, RSS with
+BiblioCommons' event fields, `src/parsers/bibliocommons.ts`): its terms let a program read its feeds
+and nothing else. At 05:50 Vancouver time a GitHub job (`.github/workflows/events-libraries.yml`,
+`scripts/libraries.ts`) asks for the feed with the run's own request (`requestOf`; again after a 5xx),
+once, and stops reading where the runs' two weeks end (the source's `enough`: the feed is half a year,
+3 to 4 MB, the soonest first). `handoff` cuts it into parts of 50 events, each a feed of its own that
+says at its end whether there's another after it, and each is posted to `POST /go/api/handoff`. A step
+of such a source reads today's part from KV and parses it like a fetched one; only for a part nothing
+came for does it fetch, and its `note` says so. One part a request, as one part is one step: the free
+plan's 10 ms. The code for both ends is `src/handoff.ts`. (The feed has no event that began before the
+day it's read: an exhibition already on isn't in it.)
 
 Since 3 December the job is also set for 18:00 the evening before (GitHub started its scheduled jobs
 8 to 10 hours late every day from 25 November to 2 December: the 05:50 one came in the afternoon, and
@@ -497,7 +514,7 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   English). Not linked from anywhere, `noindex`: for checking the run, with what the page leaves out
   (areas to check, uncategorised events, every source's count).
 - `POST /go/api/handoff?source=vpl&date=YYYY-MM-DD&part=N`, `Authorization: Bearer <GitHub's OIDC token>`
-  (or `<EVENTS_HANDOFF_KEY>`, when the Worker has one), the page as the body: the GitHub job only.
+  (or `<EVENTS_HANDOFF_KEY>`, when the Worker has one), the part as the body: the GitHub job only.
   The job uses the Worker's own address (`https://changle-events.jiangchangle0724.workers.dev`):
   changle.ca's bot protection challenges GitHub's machines. On that address every other path but
   `GET /go/api/status` is 404.
@@ -537,6 +554,11 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   day, and a weekend to come, on its best (`opensOn`). After 20:00, with fewer than three things left that aren't a library's,
   the page opens on tomorrow and says so (`openDay`). Turned past the last hour: the next morning; before the first: the
   night before.
+- 去哪吃 on an event's sheet (`eat.ts`, 24 December 2026): a dinner before what starts from 18:30, a bite after what's
+  over by 23:00, each a link to 随便 with the day, the hour and who's coming (`/eat/?from=go&date=…&time=…&occasion=…`,
+  read by `tools/suibian/src/client/ui/Home.tsx`). Two hours long when the source gives no end; what goes on for days, or
+  for five hours and more, gets dinner at 18:30 (sooner if it shuts sooner), before it when it opens from 16:30 and goes on
+  past nine. None for food events, a dinner by its own name, what's cancelled or over, or a meal whose hour has gone by.
 - What an iPhone pays for it was measured in WebKit (Playwright's, drawing in software, 22 December 2026): no `filter:drop-shadow`
   on anything there are many of (thirteen tickets with two each: 250 MB and 4.7 of the first 8 s of CPU), but `box-shadow`, and a
   gradient under a standing toy (`GROUND` in `view/style.ts`); the clouds go a pixel at a time (`steps()`: at rest 0.2 of a core
@@ -556,6 +578,10 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   Steve's own; never the same twice until all have been.
 - 票夹 (`client/saved.ts`): localStorage `changle.go.saved.v1`, as it has been kept since November (id, day, last day, time, name,
   place, link); a past one drops off. Sent on as `/go/s/…`.
+  Signed in to changle.ca (收藏时登录, Steve 2026-12-22), the list is the account's: what changed goes to `POST /go/api/saved`
+  (`src/wallet.ts`, D1 `saved`) a moment later, several at once, and the answer is the whole list; with no signal it's said the
+  next time (`changle.go.saved.due.v1`). While the owner's switch says so (`keep`, `site/src/shared/doors.ts`) the first heart on a phone
+  nobody is signed in on asks for a sign-in, and what was tapped is kept on the way back (`changle.go.wanted.v1`).
 - 叫上朋友 (`client/share.ts`, `client/poster.ts`): a 1080 × 1440 picture of the ticket over the city at its hour, with a code
   (`?from=poster`); the phone's share sheet, or in WeChat the picture to long-press and the link copied (`?from=friend`).
 - 地图 (`client/map.ts`): Leaflet 1.9.4 (BSD-2-Clause, copied into the Worker by `npm run vendor`, `tests/map.test.ts` checks the copy;
@@ -634,8 +660,8 @@ respected, at most one request a second to a site, never Facebook, Instagram, We
 ## Commands (in `tools/events`, Node 22)
 
 - `npm ci`, `npm run typecheck`, `npm test` (Vitest inside the Workers runtime)
-- `npm run dev`: the Worker locally; then `curl "http://127.0.0.1:8787/__scheduled?cron=0+13,14+*+*+*"`
+- `npm run dev`: the Worker locally; then `curl "http://127.0.0.1:8787/__scheduled?cron=*/5+13,14+*+*+*"`
   runs a morning run at once, and `/go/api/status` shows its fetch log.
 - `npm run types` after changing `wrangler.jsonc`.
-- `npm run libraries -- --dry-run`: read the libraries' pages as the GitHub job does, and print the
+- `npm run libraries -- --dry-run`: read the libraries' feeds as the GitHub job does, and print the
   counts; nothing is sent. (Behind a proxy, Node's fetch needs `NODE_USE_ENV_PROXY=1`.)

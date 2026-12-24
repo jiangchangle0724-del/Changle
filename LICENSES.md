@@ -60,8 +60,23 @@ The game's spoken lines (`site/public/sounds/freeze/`, 木头人！, the poses' 
 [Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Chinese), small open speech
 models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)
 (MIT). The voices are the models' own stock voices, no real person's voice was cloned, and the words are
-the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
+the site's own. Pitched up and mixed by the script. The nine club songs (`site/src/lib/nightset.ts`,
 `site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
+
+The twenty recorded songs (`site/public/sounds/freeze/songs/`, since 2026-12-23) were arranged, played and
+mixed by `site/scripts/freeze_songs/`: our own arrangements, nobody's recording or sample of a song.
+
+* **The tunes** are in the public domain, their composers dead for over 70 years: Mozart (Rondo alla Turca),
+  Offenbach (the galop from *Orphée aux enfers*), Tchaikovsky (the Dance of the Little Swans), Bizet (the
+  Habanera, after Iradier, and the Toreador's song), Grieg (In the Hall of the Mountain King), Rossini
+  (*Guillaume Tell*), Rimsky-Korsakov (the Flight of the Bumblebee), Beethoven (Ode to Joy), Pierpont
+  (Jingle Bells), Leontovych (Shchedryk, the Carol of the Bells; not its 1936 English words); or folk tunes:
+  茉莉花, 两只老虎 (Frère Jacques), 新年好 (Oh My Darling, Clementine's tune), the Irish jig, the sea shanty.
+  广场舞, 漂移, 像素, 旁遮普鼓 and 桑巴 are ours.
+* **The instruments**: [Surge XT](https://github.com/surge-synthesizer/surge), an open-source synthesizer
+  (GPL-3.0: its code; what's played on it belongs to whoever plays it), and the FluidR3 General MIDI
+  orchestra by Frank Wen (MIT), through FluidSynth (LGPL-2.1). None of the three is on the site, only the
+  finished songs. The drums are made from sines and noise by our own code.
 
 With the phone as the judge (手机当裁判, since 2026-12-22) the game finds people's outlines in the
 camera's picture, on the phone itself: `site/public/models/freeze/selfie_segmenter.tflite` is Google's
@@ -81,10 +96,21 @@ rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing
 
 # 戏精大赏 · Drama Queens: the narrator
 
-The narrator's lines, every scene's story and twist, and the newsboy's shout (`site/public/sounds/drama/`,
-since 2026-12-22) were made by `site/scripts/drama_voice.py` the same way as 木头人蹦迪's above: the same two
-Kokoro models (Apache License 2.0), their own stock voices, the site's own words. The music and every other
+The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
+(`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
+Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
+`English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
+scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
+木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
 sound in the game are the site's own code.
+
+# 戏精大赏 · Drama Queens: the famous scenes' sets, and their originals
+
+The 48 sets of the famous scenes (`site/public/drama/classic-*.webp`) are **AI-made**: drawn on 2026-12-22 with
+豆包 (ByteDance's Doubao) on Steve's account, from prompts that describe the kind of place (a beach at dawn, a palace
+hall, a diner) with nobody in it, no words and no marks; every one was looked at. They are places in general, not
+copies of a film's set. 看原片 plays clips other people have put on YouTube and Bilibili
+(`site/src/data/dramaClips.ts`) in those sites' own players; nothing of theirs is downloaded or kept.
 
 # 约时间 · When Works: the pictures
 

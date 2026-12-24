@@ -3,7 +3,7 @@ import { pickupMatch } from "../src/engine/areas";
 import { pickupDays, slotDays } from "../src/engine/slots";
 import { LOOK, lookOf, onlyRepeats, photosOf, readLook } from "../src/engine/look";
 import { describe, expect, it } from "vitest";
-import { appliedNotice, DECLARATION, decidedNotice, NOTE_MAX, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
+import { appliedNotice, DECLARATION, decidedNotice, declarationOf, NOTE_MAX, PLACE_DECLARATION, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
 import { caseFill } from "../src/engine/cases";
 import { chainText, type ChainWords } from "../src/engine/chain";
 import { makeCode, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../src/engine/ids";
@@ -464,7 +464,7 @@ describe("asking to open a shop", () => {
   const asked = (more: Record<string, unknown> = {}) => ({ slug: "xiao-chu", name: "  小厨房 ", kind: "kitchen", about: "每周三\n\n\n\n开团", note: "群里 80 人", declared: DECLARATION, ...more });
 
   it("reads the shop's words as ever, its address, a note for the owner, and the declaration of now", () => {
-    expect(readApplication(asked())).toEqual({ ok: true, application: { slug: "xiao-chu", words: { name: "小厨房", kind: "kitchen", about: "每周三\n\n开团", contact: "", pay: "", permit: "", tagline: "" }, note: "群里 80 人" } });
+    expect(readApplication(asked())).toEqual({ ok: true, application: { slug: "xiao-chu", words: { name: "小厨房", kind: "kitchen", about: "每周三\n\n开团", contact: "", pay: "", permit: "", tagline: "" }, note: "群里 80 人", declared: DECLARATION } });
     expect(readApplication(null)).toEqual({ ok: false, error: "bad" });
     expect(readApplication([asked()])).toEqual({ ok: false, error: "bad" });
     expect(readApplication(asked({ name: "" }))).toEqual({ ok: false, error: "name" });
@@ -473,6 +473,16 @@ describe("asking to open a shop", () => {
     expect(readApplication(asked({ declared: true }))).toEqual({ ok: false, error: "declare" });
     const long = readApplication(asked({ note: "长".repeat(NOTE_MAX + 50) }));
     expect(long.ok && Array.from(long.application.note).length).toBe(NOTE_MAX);
+  });
+
+  it("keeps which declaration was ticked: a place people come to has words of its own (T106)", () => {
+    expect(declarationOf("play")).toBe(PLACE_DECLARATION);
+    expect(declarationOf("salon")).toBe(PLACE_DECLARATION);
+    expect(declarationOf("kitchen")).toBe(DECLARATION);
+    expect(readApplication(asked({ kind: "play", declared: PLACE_DECLARATION }))).toMatchObject({ ok: true, application: { declared: PLACE_DECLARATION } });
+    // a page from before there were two still sends the first; a kitchen can't tick a hall's
+    expect(readApplication(asked({ kind: "salon" }))).toMatchObject({ ok: true, application: { declared: DECLARATION } });
+    expect(readApplication(asked({ declared: PLACE_DECLARATION }))).toEqual({ ok: false, error: "declare" });
   });
 
   it("reads the owner's answer: sending it back says what to change, saying no may say why", () => {
@@ -493,6 +503,10 @@ describe("asking to open a shop", () => {
     expect(appliedNotice("小厨房", "leader", "a@example.com", true).text).toMatch(/^改过以后又交来的开店申请：「小厨房」（团长）/);
     expect(Array.from(appliedNotice("长".repeat(200), "leader", "a@example.com", false).subject).length).toBe(SUBJECT_MAX);
     expect(decidedNotice({ do: "accept" }, "小厨房").subject).toBe("温村好物 「小厨房」开通了 · Your shop is open");
+    expect(decidedNotice({ do: "accept" }, "小厨房", "kitchen").text).toContain("现在可以上商品、开团");
+    // (a hall's first thing is its bookings, T106)
+    expect(decidedNotice({ do: "accept" }, "老陈台球", "play").text).toContain("把在线预约设好，客人就能自己看空位、约时间");
+    expect(decidedNotice({ do: "accept" }, "老陈台球", "play").text).not.toContain("开团");
     expect(decidedNotice({ do: "return", reply: "写上许可号" }, "小厨房").text).toContain("\n\n写上许可号\n\n");
     expect(decidedNotice({ do: "decline", reply: "" }, "小厨房").text).toBe(["「小厨房」的开店申请没有通过。", "", 'The application for "小厨房" was not approved.'].join("\n"));
   });

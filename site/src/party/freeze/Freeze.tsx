@@ -10,7 +10,7 @@ import { randInt } from "../../lib/random";
 import { holdBackground } from "../../lib/music";
 import { personColor } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
-import { FREEZE_SONGS, planRound, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
+import { drawSong, musicOk, planRound, songAfter, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
 import { NameFace, useSecondsLeft } from "../common";
 import { useWakeLock } from "../sensors";
@@ -23,6 +23,7 @@ import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Opti
 import { kickAudio, SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
+import { warm } from "./tape";
 import { usePart, type Tempo } from "./usePart";
 import { loadVoice, roundLead, say, sayRound } from "./voice";
 import "../../styles/party.css";
@@ -70,7 +71,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useEffect(() => loadVoice(lang), [lang]);
   const [setup, setSetup] = useState<Setup>({
     mode: saved?.mode ?? "out",
-    track: FREEZE_SONGS.some((s) => s.id === saved?.track) ? saved!.track : "mix",
+    music: musicOk(saved?.track) ? saved.track : "mix",
     poses: saved?.poses ?? true,
     slowmo: saved?.slowmo ?? true,
     fakes: saved?.fakes ?? true,
@@ -86,7 +87,16 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [tune, setTune] = useState<Tune | null>(null);
   /** when the music really cut (the judge may have cut it), and how long everyone holds */
   const [cutAt, setCutAt] = useState(0);
-  const last = useRef<{ song: string | null; pose: number }>({ song: null, pose: saved?.pose ?? -1 });
+  const last = useRef({ pose: saved?.pose ?? -1 });
+  /** what has been played, and what plays next: fetched ahead, so it's there when the round starts */
+  const heard = useRef<string[]>([]);
+  const next = useRef("");
+  const lineUp = (song: string) => {
+    next.current = song;
+    void warm(song);
+  };
+  const any = (k: number) => randInt(0, k - 1);
+  useEffect(() => lineUp(drawSong(setup.music, heard.current, new Date(), any)), [setup.music]);
   const repeat = saved?.repeat ?? false;
   const fc = useFreezeCam();
   const camTimers = useRef<number[]>([]);
@@ -108,7 +118,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useKeepProgress<Kept>(
     {
       mode,
-      track: setup.track ?? "mix",
+      track: setup.music,
       phase: keptPhase,
       round: round + (stamped ? 1 : 0),
       alive,
@@ -156,7 +166,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const play = (r: Tune) => {
     if (playing.current !== r) return;
     handle.current?.stop(0.05);
-    handle.current = startFreezeGroove(r.song, { startPerf: r.start, slowAtPerf: r.slowAt, slowEndPerf: r.slowEnd, fakeAtPerf: r.fakeAt, fakeEndPerf: r.fakeEnd });
+    handle.current = startFreezeGroove(r.song, { startPerf: r.start, slowAtPerf: r.slowAt, slowEndPerf: r.slowEnd, fakeAtPerf: r.fakeAt, fakeEndPerf: r.fakeEnd, round: r.round });
   };
   const restart = () => {
     const r = playing.current;
@@ -196,8 +206,10 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   /** `walk`: someone tapped the phone that judges, and has to get back in front of it */
   const dance = (n: number, walk = true) => {
-    const plan = planRound(n, setup, last.current, (k) => randInt(0, k - 1), setup.track === "mix" ? undefined : setup.track);
-    last.current = { song: plan.song, pose: plan.pose < 0 ? last.current.pose : plan.pose };
+    const plan = planRound(n, setup, last.current, any, next.current || drawSong(setup.music, heard.current, new Date(), any));
+    if (plan.pose >= 0) last.current.pose = plan.pose;
+    heard.current = [...heard.current.filter((x) => x !== plan.song), plan.song].slice(-30);
+    lineUp(songAfter(n, plan.song, setup.music, heard.current, new Date(), any));
     setRound(n);
     setMoved([]);
     setHands(false);
@@ -267,6 +279,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
   const finish = () => {
     window.clearTimeout(timer.current);
+    // (the next game opens on another song)
+    lineUp(drawSong(setup.music, heard.current, new Date(), any));
     setPhase("end");
     setMoved([]);
     setCutAt(performance.now());
@@ -311,7 +325,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const guests: ClubGuest[] = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), out: phase !== "setup" && !alive.includes(p.id), moved: phase === "setup" ? demo.moved.includes(p.id) : moved.includes(p.id) }));
   const pose = tune?.pose ?? -1;
   const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
-  const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled });
+  const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled, song: tune?.song });
   const camNote = setup.cam ? camTrouble(fc.status, zh, fc.coming) : null;
   const judging = phase === "freeze" || phase === "judge";
   const canPush = judging || (phase === "dance" && part === "slow");
@@ -509,7 +523,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               {part === "slow" ? <p className="fz-line is-ask">{zh ? "谁动得快？点一下推倒" : "Anyone moving fast? Tap to push them over"}</p> : <RoundNote fresh={tune?.fresh ?? null} pose={pose} />}
               {!tune?.fresh && pose < 0 && part !== "slow" && <p className="fz-line">{zh ? "跳！音乐随时会停" : "Dance! It can stop any moment"}</p>}
               {camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
-              <SoundLine playing onRestart={restart} />
+              <SoundLine playing song={tune?.song} onRestart={restart} />
             </>
           )}
           {judging && (

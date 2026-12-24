@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { BookingPage } from "../../src/api.ts";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { as, fits, phone, putAway, word } from "./help.ts";
 
@@ -69,7 +70,8 @@ test("the desk is told who's been before and who once didn't come; asked to be a
   }
   const missed = await book(request, slug, "周先生", "604 555 0142", 0);
   await act(request, missed.code, "noshow");
-  expect((await book(request, slug, "林小姐", "604 555 0141", 1)).status).toBe("confirmed");
+  const hers = await book(request, slug, "林小姐", "604 555 0141", 1);
+  expect(hers.status).toBe("confirmed");
   expect((await book(request, slug, "周先生", "604 555 0142", 1)).status).toBe("new");
 
   await page.goto(`/tuan/my/s/${slug}/bookings`);
@@ -84,8 +86,9 @@ test("the desk is told who's been before and who once didn't come; asked to be a
   await fits(page, "their booking");
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // (hers to come, on its own day: late in the evening that's tomorrow; the two she's been to are folded under what's over)
+  await page.goto(`/tuan/my/s/${slug}/bookings?day=${vancouverDay(hers.at)}`);
   await page.getByRole("button", { name: "名单" }).click();
-  // (hers to come; the two she's been to are folded under what's over)
   await page.locator(".board-row", { hasText: "林小姐" }).first().click();
   await expect(page.getByRole("dialog", { name: "林小姐" }).locator(".who-past")).toContainText("来过 2 次 · 上次");
 });

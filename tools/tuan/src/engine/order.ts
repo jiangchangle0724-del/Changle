@@ -1,8 +1,9 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
+import { isAway, type Away } from "./away";
 import type { MealLine } from "./meal";
 import { vancouverDay, vancouverTime } from "./time";
-import { slotFor, slotOf } from "./slots";
+import { slotDays, slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal, type SpendDeal } from "./deals";
@@ -234,8 +235,17 @@ const NO_SLOTS: ReadonlyMap<number, number> = new Map();
 
 const refuse = (error: RefusalCode, more: Omit<Refused, "ok" | "error"> = {}): Refused => ({ ok: false, error, ...more });
 
-/** Is the group buy taking orders at this moment? (定时开团: not before its opening time, src/engine/opens.ts.) */
-export const isOpen = (book: Pick<OfferBook, "shop" | "offer">, now: number): boolean => book.shop.status === "live" && book.offer.status === "open" && now < book.offer.closesAt && !(book.offer.opensAt != null && now < book.offer.opensAt);
+/** 休息几天 (T112): the days its shop is away, where they count: for what it sells any day. A group buy goes by its own times. */
+export const awayFor = ({ shop, offer }: Pick<OfferBook, "shop" | "offer">): Away | null => (offer.kind === "store" ? (shop.away ?? null) : null);
+/** A shop's own goods while it's away: none to be had, but where buyers book a time and there's one after it's back. */
+export function restsNow(book: Pick<OfferBook, "shop" | "offer">, now: number): boolean {
+  const away = awayFor(book);
+  return isAway(away, now) && !(book.offer.slots && slotDays(book.offer.slots, now, NO_SLOTS, false, away).length > 0);
+}
+/** On sale at all: its shop, the list and its times say so. */
+export const onSale = ({ shop, offer }: Pick<OfferBook, "shop" | "offer">, now: number): boolean => shop.status === "live" && offer.status === "open" && now < offer.closesAt && !(offer.opensAt != null && now < offer.opensAt);
+/** Is the group buy taking orders at this moment? (定时开团: not before its opening time, src/engine/opens.ts; 休息几天: not while its shop is away.) */
+export const isOpen = (book: Pick<OfferBook, "shop" | "offer">, now: number): boolean => onSale(book, now) && !restsNow(book, now);
 
 /**
  * What delivery costs for so much goods: the area's fee, or nothing from its free-delivery mark up.
@@ -341,7 +351,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     if (kept) return slotOf(previous);
     const plan = book.offer.slots;
     if (!plan || mailed) return null;
-    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS);
+    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, null, awayFor(book));
     return typeof got === "string" ? refuse(got) : got;
   };
   if (raw.how === "pickup") {
@@ -381,9 +391,9 @@ export function without(book: OfferBook, order: Pick<Order, "status" | "lines">)
   return { ...book, items: book.items.map((item) => (held.has(item.id) ? { ...item, sold: Math.max(0, item.sold - held.get(item.id)!) } : item)) };
 }
 
-/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. */
+/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. (Its shop being away is no reason to keep it.) */
 export const buyerMayChange = (book: Pick<OfferBook, "shop" | "offer">, order: Pick<Order, "status" | "paidAt" | "pickedAt">, now: number): boolean =>
-  isOpen(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null;
+  onSale(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null;
 
 /** The line amounts of an order, for showing: each line's cents as ordered. */
 export const amountOf = (line: Pick<PricedLine, "price" | "qty">): number => lineAmount(line.price, line.qty);

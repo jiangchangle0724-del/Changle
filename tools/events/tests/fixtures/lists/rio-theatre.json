@@ -1,0 +1,92 @@
+[
+{
+"id": 351686,
+"event": {
+"id": 218316,
+"title": "Tokyo Godfathers",
+"link": "https://riotheatre.ca/movie/tokyo-godfathers/"
+},
+"start_time": "2026-12-23T18:15:00-07:00",
+"end_time": "2026-12-23T18:15:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "https://riotheatretickets.ca/events/46067-tokyo-godfathers",
+"doors_time": "",
+"sold_out": false
+},
+{
+"id": 351416,
+"event": {
+"id": 212237,
+"title": "Happy Holidays! (We're Closed.)",
+"link": "https://riotheatre.ca/event/closed/"
+},
+"start_time": "2026-12-25T12:00:00-07:00",
+"end_time": "2026-12-25T12:00:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "",
+"doors_time": "",
+"sold_out": false
+},
+{
+"id": 351344,
+"event": {
+"id": 215035,
+"title": "Petunia & The Vipers",
+"link": "https://riotheatre.ca/event/petunia-the-vipers/"
+},
+"start_time": "2026-12-26T20:00:00-07:00",
+"end_time": "2026-12-26T20:00:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "https://riotheatretickets.ca/events/45840-petunia-the-vipers",
+"doors_time": "19:15:00",
+"sold_out": false
+},
+{
+"id": 351366,
+"event": {
+"id": 217627,
+"title": "The Lord of the Rings: The Fellowship of the Rings",
+"link": "https://riotheatre.ca/movie/one-trilogy-marathon-to-rule-them-all-the-lord-of-the-rings-extended-edition/"
+},
+"start_time": "2026-12-27T11:00:00-07:00",
+"end_time": "2026-12-27T11:00:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "https://riotheatretickets.ca/events/45861-the-lord-of-the-rings-trilogy-marathon-extended-editions",
+"doors_time": "10:00:00",
+"sold_out": true
+},
+{
+"id": 351713,
+"event": {
+"id": 351711,
+"title": "Kevin McDonald Superstar NYE: VIP Meet & Greet Pre-Show Soiree (Add-On)",
+"link": "https://riotheatre.ca/event/kevin-mcdonald-superstar-nye-vip-meet-greet-pre-show-soiree-add-on/"
+},
+"start_time": "2026-12-31T20:00:00-07:00",
+"end_time": "2026-12-31T20:00:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "https://riotheatretickets.ca/events/46006-kevin-mcdonald-superstar-nye-vip-meet-greet-pre-show-soiree-add-on",
+"doors_time": "20:00:00",
+"sold_out": false
+},
+{
+"id": 351435,
+"event": {
+"id": 351429,
+"title": "Kevin McDonald Superstar (A Rock Opera): New Year's Eve Spectacular",
+"link": "https://riotheatre.ca/event/kevin-mcdonald-superstar-a-rock-opera-new-years-eve-spectacular/"
+},
+"start_time": "2026-12-31T21:00:00-07:00",
+"end_time": "2026-12-31T21:00:00-07:00",
+"extra": "",
+"premiere": false,
+"tickets_link": "https://riotheatretickets.ca/events/45899-kevin-mcdonald-superstar-a-rock-opera-new-year-s-eve-spectacular",
+"doors_time": "20:00:00",
+"sold_out": false
+}
+]

@@ -74,7 +74,12 @@ test("a hall sets up its bookings: what kind of place it is, then the numbers; i
   await page.locator('select[name="每天一样-to"]').selectOption("1440");
   await page.locator('input[name="address"]').fill("1234 Example Rd, Richmond");
   await page.getByRole("button", { name: "开始接预约" }).click();
-  await expect(page.locator(".toast")).toContainText("开好了，客人现在就能约");
+  // (open from now on, T106: what to do next, a sheet of it, gone with a tap)
+  const opened = page.getByRole("dialog", { name: "开好了，客人现在就能约" });
+  await expect(opened.locator(".setup-step")).toHaveCount(3);
+  await expect(opened.getByRole("link", { name: "看客人看到的预约页" })).toHaveAttribute("href", `/tuan/s/${slug}/book`);
+  await fits(page, "a hall's bookings, just opened");
+  await opened.getByRole("button", { name: "关闭" }).click();
   await expect(page.locator(".dock")).toHaveCount(0);
 
   // kept: opened again, it's as it was left, and the hours as they were said

@@ -9,13 +9,17 @@
  *     older page still lands where it says; the turn moves on by itself; a second spin picks someone.
  *     大家来写: every phone puts its slices on, nobody hears whose is whose until one lands.
  *     Tonight's luck says so when somebody is on a streak, and nothing the rest of the time.
- *  4. A wheel sent as a link comes back as it was, and a link somebody made up can't do harm.
+ *  4. A wheel sent as a link or in a picture's code comes back as it was, the code has few enough dots to scan,
+ *     the links people already have still open, and one somebody made up can't do harm.
  */
-import { cutLabel, DEFAULT_SLICES, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, widthOf, WIDTHS, withLuck, type Slice } from "../src/data/wheel";
+import jsQR from "jsqr";
+import QRCode from "qrcode";
+import { cutLabel, DEFAULT_SLICES, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, widthOf, WIDTHS, withLuck, WRITTEN, type Slice } from "../src/data/wheel";
 import { NEAR_R, Wheel } from "../src/games/wheel/engine";
 import { along, towardWords, wordsAt, type Spot } from "../src/games/wheel/face";
-import { OWN_TOYS, toyOf } from "../src/games/wheel/looks";
-import { isSame, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SEASONS, seasonWheels, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
+import { KNOWN, packWheel, readWheel, things, wheelLink } from "../src/games/wheel/code";
+import { OWN_TOYS, toyFor, toyOf } from "../src/games/wheel/looks";
+import { isSame, NAME_MAX, ownSlice, presetOf, PRESETS, refresh, SEASONS, seasonWheels, SLICES_MAX } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, GameView, RoomEvent } from "../src/shared/protocol";
 import { MIN_TRAVEL, near, ringOf, SHOW, speedTo, turn, TURN_OVER, under } from "../src/shared/wheelSpin";
@@ -422,6 +426,39 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   t.g("p0", "slices", { slices: [{ id: "sip", kind: "drink", label: { zh: "喝一口", en: "A sip" } }, { id: "safe", kind: "safe", label: { zh: "免罪", en: "Safe" } }] });
   ok(t.v().wrote === 0 && !t.v("p1").due && !t.v("p9").due, "another wheel on: it isn't the table's any more");
 
+  // tonight so far, for the picture: what came up most, and whose it was once it has come up on this wheel
+  const n = table(3);
+  ok(n.v().night!.spins === 0 && n.v().night!.top === null, "nothing has come up yet");
+  n.force(0);
+  n.wait(4600);
+  n.force(1);
+  n.wait(4600);
+  ok(n.v().night!.spins === 2 && n.v().night!.top === null, "once each is no most");
+  n.force(1);
+  n.wait(4600);
+  ok(n.v().night!.top?.i === 1 && n.v().night!.top.n === 2 && !("by" in n.v().night!.top!), "twice is, and one of ours is nobody's");
+  n.force(9);
+  ok(n.v().night!.spins === 3, "再转一次 is no spin of its own");
+  n.force(5);
+  n.wait(4600);
+  n.g("p0", "write");
+  for (const p of ["p0", "p1", "p2"]) n.g(p, "put", { slices: [say(`${p}的`), p === "p1" ? { id: "full" } : say(`${p}又`)] });
+  n.wait(1400);
+  const full = names(n.v()).indexOf("喝一杯");
+  ok(n.v().night!.top?.i === full && !("by" in n.v().night!.top!), "it came up on the wheel before this one: who put it on this one stays a secret");
+  for (let k = 0; k < 2; k++) {
+    n.force(names(n.v()).indexOf("p2的"));
+    n.wait(4600);
+  }
+  ok(n.v().night!.top?.i === names(n.v()).indexOf("p2的") && n.v().night!.top!.n === 2 && n.v("p1").night!.top!.by === "p2", "as often as one of ours: the table's own words, and whose they are");
+  n.g("p2", "put", { slices: [say("constructor")] });
+  n.force(names(n.v()).indexOf("免罪"));
+  n.wait(4600);
+  n.force(names(n.v()).indexOf("constructor"));
+  ok(n.v().night!.top!.n === 2 && !JSON.stringify(n.v().night).includes("function"), "whatever somebody writes counts as itself");
+  n.g("p0", "slices", { slices: Array.from({ length: 20 }, (_, i) => ({ id: "own-star", kind: "custom", label: { zh: `第${i}`, en: `No. ${i}` } })) });
+  ok(n.v().slices.length === 16, "a friend's wheel of sixteen goes on whole");
+
   // the host doesn't wait; phones that went away aren't waited for; whoever's turn it was leaves
   const w = table(3);
   w.g("p0", "write");
@@ -484,36 +521,74 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok([...play(["sip", "sip", "sip", "all"], true)].every((x) => !/喝|drink|round/i.test(x)), "a table with its own penalty is never told it drinks");
 }
 
-/* ---------- 4. a wheel as a link ---------- */
+/* ---------- 4. a wheel as a link, and as a code to scan ---------- */
 {
+  /** how many dots across its code is */
+  const dots = (link: string) => QRCode.create(link, { errorCorrectionLevel: "M" }).modules.size;
   for (const p of [...PRESETS, ...SEASONS]) {
-    const back = readWheel(packWheel(p.name.zh, p.slices));
-    ok(
-      back?.name === p.name.zh && back.slices.length === p.slices.length && back.slices.every((x, i) => x.kind === p.slices[i].kind && x.label.zh === p.slices[i].label.zh && x.label.en === p.slices[i].label.en && toyOf(x) === toyOf(p.slices[i])),
-      `${p.id} goes through a link and back`,
-    );
+    for (const scan of [false, true]) ok(isSame(readWheel(packWheel(p.name.zh, p.slices, "zh", scan))!.slices, p.slices), `${p.id} goes through ${scan ? "a code" : "a link"} and is itself again`);
     ok(p.slices.length >= 8 && p.slices.length <= SLICES_MAX && p.slices.every((x) => Array.from(x.label.zh).length <= 7 && x.label.en.length <= 22), `${p.id}: the words fit their slices`);
     ok(p.slices.some((x) => x.kind === "safe") && presetOf(p.slices)?.id === p.id, `${p.id}: has its 免罪, and is itself`);
   }
+  ok(dots(wheelLink("", PRESETS[0].slices, "qr", "zh")) <= 37, "a ready-made wheel is a small code");
   const out = (y: number, m: number, d: number) => seasonWheels(new Date(y, m - 1, d)).map((p) => p.id).join();
   ok(out(2026, 12, 14) === "" && out(2026, 12, 21) === "xmas,nye" && out(2026, 12, 26) === "xmas,nye" && out(2026, 12, 27) === "nye" && out(2027, 1, 1) === "nye" && out(2027, 1, 2) === "", "the Christmas and New Year's Eve wheels come and go on their days");
   ok(out(2027, 1, 20) === "cny" && out(2027, 2, 20) === "cny" && out(2027, 2, 21) === "", "so does 过年's");
+
   const own: Slice[] = [{ ...DEFAULT_SLICES[0], w: WIDTHS.small }, { ...DEFAULT_SLICES[1], label: { zh: "喝一杯啤酒", en: "喝一杯啤酒" } }, ownSlice("dance", { zh: "跳舞", en: "跳舞" }, WIDTHS.big)];
-  const back = readWheel(packWheel("我们的", own))!;
-  ok(back.slices[0].w === WIDTHS.small && back.slices[0].kind === "drink" && back.slices[0].label.en === DEFAULT_SLICES[0].label.en, "a built-in slice keeps its words, its effect and its width");
-  ok(back.slices[1].id === "full" && back.slices[1].kind === "drink" && back.slices[1].label.zh === "喝一杯啤酒", "a reworded one its effect and its new words");
-  ok(toyOf(back.slices[2]) === "dance" && back.slices[2].kind === "custom" && back.slices[2].w === WIDTHS.big, "one of the table's own its toy and its width");
-  ok(!isSame(own, back.slices.slice(0, 2)) && isSame(own.slice(0, 2), back.slices.slice(0, 2)), "and two wheels are the same only when every slice is");
+  for (const scan of [false, true]) {
+    const back = readWheel(packWheel("我们的", own, "zh", scan))!;
+    ok(back.name === "我们的" && back.slices[0].w === WIDTHS.small && back.slices[0].kind === "drink" && back.slices[0].label.en === DEFAULT_SLICES[0].label.en, "a built-in slice keeps its words, its effect and its width");
+    ok(back.slices[1].id === "full" && back.slices[1].kind === "drink" && back.slices[1].label.zh === "喝一杯啤酒", "a reworded one its effect and its new words");
+    ok(toyOf(back.slices[2]) === "dance" && back.slices[2].kind === "custom" && back.slices[2].w === WIDTHS.big, "one of the table's own its toy and its width");
+    ok(!isSame(own, back.slices.slice(0, 2)) && isSame(own.slice(0, 2), back.slices.slice(0, 2)), "and two wheels are the same only when every slice is");
+  }
+
+  // a wheel eight people wrote: ours, ready-made ones and lines of their own, sixteen slices and all of them there
+  const say = (zh: string, en = zh) => ownSlice(toyFor(zh), { zh, en });
+  const typed = ["学老板开会", "给前任点赞", "说粤语点菜", "唱一句副歌", "夸左边三句", "拍丑照发群", "谁迟到谁喝", "交出遥控器"];
+  const wrote = [...typed.map((x) => say(x)), ...IDEAS.slice(3, 9).map((x) => ownSlice(x.toy, x.label)), { ...DEFAULT_SLICES[5] }, { ...DEFAULT_SLICES[4] }];
+  const link = wheelLink("大家写的转盘", wrote, "poster", "zh");
+  const got = readWheel(new URL(link).searchParams.get("c")!)!;
+  ok(got.name === "大家写的转盘" && got.slices.length === 16 && got.slices.every((x, i) => x.kind === wrote[i].kind && x.label.zh === wrote[i].label.zh && x.label.en === wrote[i].label.en && toyOf(x) === toyOf(wrote[i])), "a wheel of sixteen, every slice in its own words and with its own toy");
+  ok(/[?&]from=poster&c=\d+$/.test(link) && dots(link) <= 65, `its code has few enough dots to scan off a picture (${dots(link)} across)`);
+  const scan = (text: string) => {
+    const { size, data } = QRCode.create(text, { errorCorrectionLevel: "M" }).modules;
+    const n = (size + 8) * 3;
+    const px = new Uint8ClampedArray(n * n * 4).fill(255);
+    for (let y = 0; y < size * 3; y++) for (let x = 0; x < size * 3; x++) if (data[Math.floor(y / 3) * size + Math.floor(x / 3)]) px.fill(0, ((y + 12) * n + x + 12) * 4, ((y + 12) * n + x + 12) * 4 + 3);
+    return (jsQR as unknown as typeof import("jsqr").default)(px, n, n)?.data;
+  };
+  ok(scan(link) === link, "and a scanner reads the link back, figures and all");
+  // an AI's, in two languages
+  const made = ["寿星干一杯|Birthday star drinks", "唱句生日歌|Sing Happy Birthday", "说件寿星糗事|One funny star story", "夸寿星三句|Praise the star x3", "和寿星自拍|Selfie with the star", "带全场跳一段|Lead a group dance", "替寿星许愿|Make a wish for them", "给寿星捏肩|Rub the star's neck"].map((x) => say(...(x.split("|") as [string, string])));
+  const two = readWheel(packWheel("寿星专场", made, "zh", true))!;
+  ok(two.slices.every((x, i) => x.label.zh === made[i].label.zh && x.label.en === made[i].label.en), "one in two languages keeps both");
+  ok(dots(wheelLink("寿星专场", made, "poster", "zh")) <= 77, `and still scans (${dots(wheelLink("寿星专场", made, "poster", "zh"))} across)`);
 
   const long = "一二三四五六七八九十一二三四五六七八";
-  const full = Array.from({ length: 20 }, () => ownSlice("star", { zh: long, en: long + "x" }, WIDTHS.big));
-  const url = new URL(wheelLink(long, full, "friend"));
-  const c = url.searchParams.get("c")!;
-  const big = readWheel(c)!;
-  ok(/^[A-Za-z0-9_-]{1,1600}$/.test(c), `the longest wheel's link is one the page takes (${c.length})`);
-  ok(big.slices.length === SLICES_MAX && Array.from(big.name).length === NAME_MAX && Array.from(big.slices[0].label.zh).length === LABEL_WIDE, "too many slices and too long words are cut");
+  const full = Array.from({ length: 20 }, (_, i) => ownSlice("star", { zh: long, en: "A line as long as thirty letter" }, i % 2 ? WIDTHS.big : WIDTHS.small));
+  for (const from of ["friend", "poster"] as const) {
+    const c = new URL(wheelLink(long, full, from, "zh")).searchParams.get("c")!;
+    const big = readWheel(c)!;
+    ok(/^[A-Za-z0-9_-]{1,2400}$/.test(c), `the longest wheel's link is one the page takes (${from}, ${c.length})`);
+    ok(big.slices.length === WRITTEN.most && Array.from(big.name).length === NAME_MAX && Array.from(big.slices[0].label.zh).length === LABEL_WIDE && big.slices[0].label.en === big.slices[0].label.zh, "too many slices and too long words are cut; too much for two languages, it speaks the phone's");
+  }
+  ok(readWheel(new URL(wheelLink("", full, "poster", "en")).searchParams.get("c")!)!.slices[0].label.zh.startsWith("A line as long"), "an English phone's in English");
+  const odds = ["\u{1F600}笑", "a‮b", "Ça va?", "한국어 노래", "0123 + % \"", "「引号」（全角）"].map((x) => say(x));
+  ok(readWheel(packWheel("\u{1F389}", odds, "zh", true))!.slices.map((x) => x.label.zh).join() === "\u{1F600}笑,a b,Ça va?,한국어 노래,0123 + % \",「引号」（全角）".replace("a b", readWheel(packWheel("", odds, "zh"))!.slices[1].label.zh), "any letters there are go through, and nothing invisible");
 
+  // what the pictures out there were made with: these lists only grow at the end
+  const FIRST =
+    "唱一句歌|跳十秒舞|讲个冷笑话|模仿一个人|学动物叫|夸左边的人|和左边合影|深蹲十个|用方言说句话|讲件糗事|来段绕口令|走一圈猫步|全桌合唱|单脚站十秒|摆搞怪表情|学左边的人说话|学机器人走路|憋笑十秒|叫对面一声老板|一轮不许说「我」|学一个表情包|唱生日快乐歌|给大家倒一圈水|用屁股写名字|五个俯卧撑|大喊我最棒|假装接老板电话|学猫叫三声|说一个小秘密|和对面击掌|介绍右边的人|夸对面一句|说首本命歌|模仿在座一人|唱句圣诞歌|送左边一样东西|学圣诞老人笑|谢在座一个人|学麋鹿跑一圈|全桌合影|说出你的愿望|说句祝酒词|今年最糗的事|唱你的年度歌|明年想做的事|大喊十秒倒数|今年最后合影|说句吉祥话|发个小红包|学羊叫三声|学亲戚催婚|夸长辈一句|唱句过年的歌|拍张全家福|学春晚主持人";
+  ok(KNOWN.join("|").startsWith(FIRST) && new Set(KNOWN).size === KNOWN.length && KNOWN.length <= 128, "the things to do in a code keep their numbers");
+  const missing = [...things.keys()].filter((x) => !KNOWN.includes(x));
+  ok(!missing.length, `every thing to do of ours has a number: add new ones at the end of KNOWN in wheel/code.ts ${missing}`);
+
+  // links from before 2026-12-23 are still in people's chats
   const pack = (x: unknown) => Buffer.from(JSON.stringify(x)).toString("base64url");
+  const before = readWheel(pack([1, "老转盘", [["sip"], ["full", "喝一杯啤酒"], ["own-dance", "跳舞", "", 1.7], ["own-animal", "学猫叫三声", "Meow three times"]]]))!;
+  ok(before.name === "老转盘" && before.slices.length === 4 && before.slices[1].kind === "drink" && before.slices[1].label.zh === "喝一杯啤酒" && before.slices[2].w === WIDTHS.big && toyOf(before.slices[3]) === "animal" && before.slices[3].label.en === "Meow three times", "a link the old way still opens");
   for (const [what, code] of [
     ["not base64", "%%%"],
     ["not a wheel", pack({ a: 1 })],
@@ -521,6 +596,12 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     ["one slice", pack([1, "x", [["sip"]]])],
     ["no words", pack([1, "x", [["own-star", ""], ["own-star", "   "]]])],
     ["nonsense rows", pack([1, "x", [1, null, {}, "sip"]])],
+    ["nothing", ""],
+    ["a dash", "-"],
+    ["a few figures", "1234567"],
+    ["no code of ours", "-hello_world"],
+    ["cut short", new URL(link).searchParams.get("c")!.slice(0, -7)],
+    ["cut short, in letters", packWheel("大家写的转盘", wrote, "zh").slice(0, -4)],
   ] as const)
     ok(readWheel(code) === null, `a link that is ${what} is no wheel`);
   const odd = readWheel(pack([1, "a\u0000b\nc", [["safe", "<b>免罪</b>", "x", 40], ["truth"], ["__proto__", "hi"], ["own-bomb", "‮abc"]]]))!;

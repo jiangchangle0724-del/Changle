@@ -3,7 +3,7 @@
 // (After.tsx); from when it has begun, the bill (Bill.tsx), and once it's over, the next one too. While
 // the page is open and the time is set, the ticket drops in with a handful of confetti, once. Someone it
 // doesn't count yet (a friend who opens the link late, or who had said no) has one main thing to do: 我也来.
-import { Armchair, ArrowRightLeft, BookOpen, ReceiptText, Repeat2, Send } from "lucide-preact";
+import { Armchair, ArrowRightLeft, BookOpen, Plus, ReceiptText, Repeat2, Send } from "lucide-preact";
 import { cloneElement, type ComponentChildren, type Ref, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
@@ -89,9 +89,9 @@ export function Ticket({
   titleRef: Ref<HTMLHeadingElement>;
   /** I'm coming too, and this start time suits me, if I tapped one */
   onCome: (start?: number) => void;
-  /** 算账: off to 两清 with everyone who was there; and into the ledger, once there is one */
+  /** 算账: off to 两清 with everyone who was there; and into the ledger, once there is one: to look, to pay, or to add what somebody else paid for */
   onBill: () => void;
-  onBook: (view?: "settle") => void;
+  onBook: (view?: "settle" | "add") => void;
   onTell: () => void;
   onPeople: () => void;
   onStarts: () => void;
@@ -174,6 +174,13 @@ export function Ticket({
       {t("billOpen")}
     </button>
   );
+  // (dinner, then karaoke, then the taxi: somebody else pays each time)
+  const more = (
+    <button type="button" class="btn btn-white btn-lg" onClick={() => onBook("add")}>
+      <Plus {...icon} />
+      {t("billMore")}
+    </button>
+  );
   const owes = bill?.sum?.owes ?? [];
   const pay = (
     <button type="button" class="btn btn-white btn-lg" onClick={() => onBook("settle")}>
@@ -193,11 +200,11 @@ export function Ticket({
       : !bill!.mine
         ? [again]
         : owes.length
-          ? [pay, again]
+          ? [pay, more, again]
           : bill!.sum?.owed
-            ? [tell, book, again]
+            ? [tell, more, again]
             : bill!.sum && bill!.sum.people > 1
-              ? [again, book]
+              ? [again, past && bill!.sum.clear ? book : more]
               : [book, again];
   const names = Math.min(coming.length, LEDGER_MOST);
   const hint = !say.call && unsplit && billFirst && t(coming.length > LEDGER_MOST ? "billStartMany" : names > 1 ? "billStartHint" : "billStartOne", { n: names });

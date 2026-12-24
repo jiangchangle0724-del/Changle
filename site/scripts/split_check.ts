@@ -5435,8 +5435,37 @@ async function tabling() {
     ok((await pb.locator('.split-tabs .ui-tab[aria-selected="true"]').innerText()).trim() === W.settle[lang] && !(await pb.locator("dialog[open]").count()), `${lang}: a friend from their own ticket: 结清 at once, and nobody asks who they are`);
     ok((await keptBy(pb)).me[server.id] === "p5" && !pb.url().includes("#k="), `${lang}: they are Kevin, and the key is off the address`);
     await pb.screenshot({ path: join(out, `table-seat-${lang}-${w}x${h}.png`) });
+
+    // 再记一笔 there: 记一笔 alone, of that day, and then the ticket again; the first time in the ledger on this phone, too
+    const d = await atTable(lang, w, h);
+    const pd = d.page;
+    const night = localDay(Date.now() - 864e5);
+    const more = () => pd.evaluate(`sessionStorage.setItem("changle.split.seat", JSON.stringify({ ...${JSON.stringify({ ledger: server.id, me: "p6", view: "add", day: night })}, at: Date.now() })); location.assign(${JSON.stringify(`/split/${server.id}#k=${opens}`)})`);
+    const spent = async () => (await onServer(pd, server.id, opens)).ledger.entries;
+    const before = (await spent()).length;
+    await more();
+    await pd.locator(".split-key").first().waitFor();
+    await pd.waitForTimeout(500);
+    ok((await pd.locator(".split-tabs").count()) === 0 && (await pd.locator(".split-bar").innerText()).includes(table.name), `${lang}: 再记一笔: 记一笔 at once, called what the gathering was`);
+    await pd.screenshot({ path: join(out, `table-more-${lang}-${w}x${h}.png`) });
+    await type(pd, "36");
+    await pd.getByRole("button", { name: W.done[lang], exact: true }).click();
+    ok(await onTicket(pd), `${lang}: recorded: the ticket again`);
+    const now = await spent();
+    const it = now.at(-1) as unknown as { amount: number; payer: string; date?: string; split: { how: string; among: string[] } };
+    ok(now.length === before + 1 && it.amount === 3600 && it.payer === "p6" && it.date === night && it.split.how === "equal" && it.split.among.length === NAMES.length, `${lang}: with the rest on the server: what they paid, for everyone, on that day`);
+    await more();
+    await pd.locator(".split-key").first().waitFor();
+    await pd.locator(".split-bar button").first().click();
+    ok((await onTicket(pd)) && (await spent()).length === before + 1, `${lang}: closed with nothing recorded: the ticket again`);
+    await more();
+    await pd.locator(".split-key").first().waitFor();
+    await pd.waitForTimeout(500);
+    await pd.goBack();
+    ok(await onTicket(pd), `${lang}: the phone's own back button does the same, in one step`);
     await a.ctx.close();
     await b.ctx.close();
+    await d.ctx.close();
   }
 
   // the ticket was being read in English, on a phone that speaks Chinese: so is 记一笔, and what's said after it

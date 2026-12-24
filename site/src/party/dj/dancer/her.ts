@@ -42,11 +42,12 @@ export function danceClip(d: { head: DanceHead; q: Int16Array; hips: Int16Array 
     tracks.push(new THREE.QuaternionKeyframeTrack(`${head.bones[i]}.quaternion`, times, vals));
   }
   const hv = new Float32Array((N + 1) * 3);
+  const m = (head.mm ?? 1) / 1000;
   for (let j = 0; j <= N; j++) {
     const o = (j % N) * 3;
-    hv[j * 3] = hipsRest.x + hips[o] / 1000;
-    hv[j * 3 + 1] = hipsRest.y + hips[o + 1] / 1000;
-    hv[j * 3 + 2] = hipsRest.z + hips[o + 2] / 1000;
+    hv[j * 3] = hipsRest.x + hips[o] * m;
+    hv[j * 3 + 1] = hipsRest.y + hips[o + 1] * m;
+    hv[j * 3 + 2] = hipsRest.z + hips[o + 2] * m;
   }
   tracks.push(new THREE.VectorKeyframeTrack("Hips.position", times, hv));
   return new THREE.AnimationClip(head.id, head.beats, tracks);

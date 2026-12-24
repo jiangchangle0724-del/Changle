@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { editionOf } from "../../src/edition";
 import { deckFile, pickLang, renderEventPage, renderOffline, renderPage, renderPlan } from "../../src/hub";
 import { policy } from "../../src/safety";
 import { LEAFLET_CSS, LEAFLET_JS } from "../../src/vendor/leaflet";
@@ -30,7 +31,7 @@ createServer(async (req, res) => {
   };
   try {
     if (path === "/go") return send(renderPage(pub, url.searchParams, lang, now, weather));
-    if (path === "/go/api/deck") return send(deckFile(pub, lang, now, weather), "application/json");
+    if (path === "/go/api/deck") return send(deckFile(JSON.stringify(editionOf(pub, lang)), weather), "application/json");
     if (path === "/go/weekly") return send(renderWeekly(pub, lang, now, weather));
     if (path === "/go/offline") return send(renderOffline(lang));
     const one = /^\/go\/e\/([0-9a-z]{1,7})$/.exec(path);

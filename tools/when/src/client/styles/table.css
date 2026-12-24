@@ -721,10 +721,16 @@ html[data-set] body {
   background: conic-gradient(from -45deg at bottom, transparent, var(--color-surface) 1deg 89deg, transparent 90deg) 50% 0 / calc(var(--tooth) * 2) calc(var(--tooth) + 1px) repeat-x;
 }
 .slip-paper small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .slip-line {
   display: flex;
@@ -754,7 +760,12 @@ html[data-set] body {
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
+/* (it opens: the ledger is behind it) */
+.slip-paper small svg {
+  flex: none;
+}
 .slip-line .slip-total {
+  transform-origin: right;
   font-family: var(--font-display);
   font-size: min(var(--text-2xl), 9.6vw);
   font-weight: 900;

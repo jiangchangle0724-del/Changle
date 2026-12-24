@@ -18,7 +18,7 @@
 // address can't be used to resize anything else or to run the month's count up.
 
 import { USER_AGENT } from "./sources";
-import type { Published } from "./types";
+import type { PublicEvent } from "./types";
 
 const SHOWPASS = /^https:\/\/doavub8d2uzrx\.cloudfront\.net\/(media\/[^?#]+)$/;
 const SQUARESPACE = /^https:\/\/images\.squarespace-cdn\.com\/[^?#]+$/;
@@ -70,30 +70,22 @@ export function picKey(url: string): string {
 
 export const PIC_PATH = /^\/go\/pic\/([0-9a-z]{2,14})$/;
 
-/** The list's pictures that go through /go/pic, by name; worked out once for a list. */
-const NAMED = new WeakMap<Published, Map<string, string>>();
-function named(pub: Published): Map<string, string> {
-  let m = NAMED.get(pub);
-  if (!m) {
-    m = new Map();
-    for (const e of pub.events) if (e.imageUrl && throughUs(e.imageUrl)) m.set(picKey(e.imageUrl), e.imageUrl);
-    NAMED.set(pub, m);
-  }
-  return m;
-}
+/** A list's pictures that go through /go/pic, by name: kept beside it when it's published (src/edition.ts). */
+export const picturesOf = (events: Pick<PublicEvent, "imageUrl">[]): Record<string, string> =>
+  Object.fromEntries(events.flatMap((e) => (e.imageUrl && throughUs(e.imageUrl) ? [[picKey(e.imageUrl), e.imageUrl]] : [])));
 
 /**
  * /go/pic/<name>: a listed event's picture, 800 wide at most, as a WebP, kept a week (its name is
  * its address's). Cloudflare resizes it on the way (`cf.image`) and says so in `cf-resized`; an
  * answer without that header is the picture as it came (resizing isn't on, or it's past the
  * month's count), and it isn't passed on: 404, and the page asks the picture's own site instead.
- * `via` is the asking request's: a request from the resizer itself is never resized again.
+ * `pictures`: the list's, by name (src/edition.ts). `via` is the asking request's: a request from the resizer itself is never resized again.
  */
-export async function smallerPicture(pub: Published | null, name: string, via: string | null, fetcher: typeof fetch = fetch): Promise<Response> {
+export async function smallerPicture(pictures: Record<string, string> | null, name: string, via: string | null, fetcher: typeof fetch = fetch): Promise<Response> {
   const none = (why: string) =>
     new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300", "x-go-pic": why } });
   if (/image-resizing/i.test(via ?? "")) return none("loop");
-  const src = pub ? named(pub).get(name) : undefined;
+  const src = pictures && Object.hasOwn(pictures, name) ? pictures[name] : undefined;
   if (!src) return none("unlisted");
   const res = await fetcher(src, {
     headers: { "user-agent": USER_AGENT, accept: "image/avif,image/webp,image/*;q=0.8" },

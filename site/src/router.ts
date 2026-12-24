@@ -6,7 +6,7 @@
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
  *   /games/<id>       games for an occasion
- *   /wish/<number>    the wish jar with that wish's star out
+ *   /wish/<number>    the wish jar with that wish's star out   /wish/new: with a paper to write on
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /tools/jian       见山 · Worth the Climb, at jian.changle.ca: the way in for a member who wants Claude to write there (tools/Jian.tsx)
@@ -49,8 +49,8 @@ const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwn
 export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
 
 export type Route =
-  /** `wish`: one wish's own address, on the wish tab */
-  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number }
+  /** `wish`: one wish's own address, on the wish tab, or a new one to write */
+  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number | "new" }
   | { kind: "game"; id: GameId; c?: string }
   /** `q`: what a link sent round carries (a time and its cities; an amount), as the address has it */
   | { kind: "tool"; id: ToolId; q?: string }
@@ -144,7 +144,7 @@ export function parse(pathname: string, search = ""): Route {
   if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
   // (a full stop a chat took for part of the link does no harm; one that has no number is the jar)
-  if ((m = /^\/wish\/([1-9]\d{0,8})?/.exec(p))) return { kind: "home", tab: "wish", ...(m[1] ? { wish: Number(m[1]) } : {}) };
+  if ((m = /^\/wish\/(new|[1-9]\d{0,8})?/.exec(p))) return { kind: "home", tab: "wish", ...(m[1] ? { wish: Number(m[1]) || "new" } : {}) };
   if (p === "/tools/finance" || p === "/tools/jian") {
     const kind = p === "/tools/jian" ? "jian" : "finance";
     const h = new URLSearchParams(search).get("handoff");
@@ -168,7 +168,7 @@ export function parse(pathname: string, search = ""): Route {
       if (m[2] && g.stage) return { kind: "home", tab: "party", game: id };
       if (m[2] && g.ready) {
         const c = new URLSearchParams(search).get("c");
-        return c && /^[A-Za-z0-9_-]{1,1600}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
+        return c && /^[A-Za-z0-9_-]{1,2400}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
       }
       // (a hidden game has no card: only its own /play address opens it, nothing else is a page)
       if (!g.hidden) return { kind: "home", tab: "party", game: id };

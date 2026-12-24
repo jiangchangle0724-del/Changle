@@ -20,13 +20,15 @@ import { GIFT_CODE } from "../../engine/gifts";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
-import { clockOf, type SlotDay } from "../../engine/slots";
+import { isAway } from "../../engine/away";
+import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
+import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
 import { flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
-import { amountOf, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
@@ -39,7 +41,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
-import { Allergens, Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was, useWide } from "./common";
+import { Allergens, Announce, ArrivedNote, awayWords, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, useWide, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -128,6 +130,11 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
+  // 下单先登录 (Steve, 2026-12-22): asked as the page opens, so it's known by the time checkout is (an order being changed never asks)
+  const [signFirst, setSignFirst] = useState(() => !changeCode && !signedIn() && shutLast("order") === true);
+  useEffect(() => {
+    if (!changeCode) void signInFirst("order").then(setSignFirst);
+  }, []);
   const [screen, setScreen] = useState<"goods" | "checkout" | "direct" | "repeat">(() => {
     if (!changeCode && !goodId && !query.has("item") && (query.get("go") === "checkout" || history.state?.directCheckout)) return "direct";
     return resume ? "checkout" : "goods";
@@ -371,8 +378,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const store = page.offer.kind === "store";
   // 定时开团: put up and still to open (its time, else null); what's said of that where there's one line for it
   const soon = page.offer.state === "soon" ? page.offer.opensAt : null;
-  const stateLine = page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
-  const shutLine = page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
+  // (休息几天, T112)
+  const away = store && !open && isAway(page.shop.away, now) ? page.shop.away : null;
+  const stateLine = page.offer.state === "paused" ? t("paused") : away ? awayWords(away, now) : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
+  const shutLine = page.offer.state === "paused" ? t("pausedLine") : away ? t("restShelf") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
   const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
   const available = again && open ? mergeCart({}, requested, page.items) : {};
   const proposed = again || direct ? mergeCart(cart, available, page.items) : cart;
@@ -455,6 +464,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       </div>
     );
   }
+  // (an example shop never asks: anyone may see how an order goes there)
+  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
   if (again || checkout) {
     const summary = (
       <Checkout
@@ -478,6 +489,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           setToast({ text: t("errClosed") });
           await load();
         }}
+        onSignIn={() => setSignFirst(true)}
         onDone={(order) => {
           rememberOrder(order, order.order.tail);
           // (拼单: the friend's link has done its part)
@@ -774,6 +786,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         )}
         {soon !== null ? (
           <Opening offerId={page.offer.id} opensAt={soon} skew={skew.current} say={(text) => setToast({ text })} />
+        ) : away && !changing ? (
+          <Rests away={away} now={now} more={shutLine} />
         ) : (
           <>
             <p class={`state ${open ? "state-open" : "state-shut"}`}>
@@ -783,6 +797,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             {!open && <p class="hint">{shutLine}</p>}
           </>
         )}
+        {/* (days off to come, T112: it takes orders till then) */}
+        {!changing && store && !away && <Rests away={page.shop.away} now={now} />}
         {/* 店铺公告: the line its shop hung, while it hangs */}
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
@@ -794,7 +810,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
-        <Translated of={[page.shop.name, page.offer.title, page.offer.note, ...page.items.map((item) => item.name)]} />
+        <Translated of={[page.shop.name, page.offer.title, page.offer.note, store ? page.shop.away?.say : "", ...page.items.map((item) => item.name)]} />
         <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
@@ -1404,6 +1420,23 @@ function focusNext(form: HTMLFormElement, selector: string) {
   }
 }
 
+/** In checkout's place on a phone nobody is signed in on, where an order asks for that. The cart waits, and signing in comes back to it. */
+function SignFirst({ offerId, pieces, onBack }: { offerId: string; pieces: number; onBack: () => void }) {
+  return (
+    <div class="page page-grouped page-room page-mid">
+      <CheckoutHeader title={t("checkoutTitle")} onBack={onBack} />
+      <div class="empty">
+        <EmptyArt />
+        <h1>{t("signFirst")}</h1>
+        <p>{t("signFirstWhy", { n: pieces })}</p>
+        <a class="btn btn-primary btn-block" href={signInAt(`${BASE}/t/${offerId}?go=checkout`)}>
+          {t("signFirstGo")}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 /**
  * One screen, one sheet of paper (T79): the order's ticket being filled in, under its shop's head. How
  * to get it, when, who you are, each numbered and ticked once it's done; what it comes to; and the
@@ -1423,6 +1456,7 @@ function Checkout({
   onBack,
   onAdjust,
   onClosed,
+  onSignIn,
   onDone,
 }: {
   page: OfferPage;
@@ -1438,6 +1472,8 @@ function Checkout({
   onBack: () => void;
   onAdjust: (items: { id: string; left: number }[], text: string) => Promise<void>;
   onClosed: () => Promise<void>;
+  /** the sign-in on this phone is no longer good, or one is asked for since the page opened */
+  onSignIn: () => void;
   onDone: (order: OrderPage) => void;
 }) {
   const { lines, goods, left, estimate } = basket;
@@ -1618,6 +1654,8 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
+    // (热门 15: and what in it was opened from the top of home)
+    const byTop = was ? [] : fromTop(page.offer.id, lines.map(({ item }) => item));
     const order: OrderInput = {
       key: newKey(), quote, name, phone: was ? "" : phone, wechat, note,
       how: how === "pickup" ? "pickup" : "delivery",
@@ -1629,7 +1667,7 @@ function Checkout({
       ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
       ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
       ...(from ? { from } : {}),
-      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }),
+      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined, ...(byTop.length ? { top: byTop } : {}) }),
     };
     onSubmitOrder();
     setBusy(true);
@@ -1653,6 +1691,7 @@ function Checkout({
       if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
+      if (why === "signin") return onSignIn();
       if (why === "lines") return turnBack({ form: lineLimit() });
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
       // (a price that moved since the page was read: a sale started or over, or the merchant's change; read again, and said)
@@ -1742,6 +1781,7 @@ function Checkout({
             {singlePickup ? <span class="choice-what">
               <strong>{chosen}</strong>
               <span class="hint">{[point?.address, point?.hours].filter(Boolean).join(" · ")}</span>
+              {point?.exact && <span class="hint">{t("doorLater")}</span>}
             </span> : summary || points.map((point) => (
               <label key={point.id} class="choice">
                 <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
@@ -1749,6 +1789,7 @@ function Checkout({
                   <strong>{point.name}</strong>
                   {point.address && <span class="hint">{point.address}</span>}
                   {point.hours && <span class="hint">{point.hours}</span>}
+                  {point.exact && pickupId === point.id && <span class="hint">{t("doorLater")}</span>}
                 </span>
               </label>
             ))}

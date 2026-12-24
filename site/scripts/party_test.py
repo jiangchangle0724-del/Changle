@@ -1483,6 +1483,63 @@ def t_postit_single(browser):
     pg.context.close()
 
 
+def t_postit_phone(browser):
+    """What only a real iPhone gets: the site's cards about turning it and about its toolbar (they stay away from a browser that a script drives), and the tick under a finger."""
+    ctx = browser.new_context(
+        viewport={"width": 402, "height": 700}, screen={"width": 402, "height": 874}, device_scale_factor=2, has_touch=True, is_mobile=True,
+        user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
+    )
+    pg = ctx.new_page()
+    slow.ease(pg)
+    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    pg._errs, pg._name = [], "iphone"
+    # (how much of the least covered of these buttons its tick lies over, in hundredths)
+    ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
+    card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.wait_for_timeout(2300)
+    ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
+    # a long way along the shelf, and turned before it gets there
+    middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
+    pg.get_by_role("radio", name="世界").click()
+    ok(until(lambda: "温哥华" in (pg.evaluate(middle) or "")), "the pad that was asked for stands in the middle, however far it was")
+    pg.evaluate("() => document.querySelector('.pi-shelf-tabs [role=radio]').click()")
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(900)
+    first = pg.locator(".pi-shelf-slot").first.get_attribute("aria-label")
+    ok(until(lambda: pg.evaluate(middle) == first), "and when the phone is turned on the way, too")
+    pg.wait_for_timeout(1500)
+    if card():
+        pg.get_by_role("button", name="知道了").click()
+    pg.set_viewport_size({"width": 402, "height": 700})
+    pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
+    pg.get_by_role("button", name="开始", exact=True).click()
+    pg.wait_for_selector(".pass-curtain")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".heads-start", timeout=8000)
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(300)
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(1900)
+    ok(pg.locator(".ui-hint").count() == 1 and not card(), "on a forehead, nothing of the site's stands over the word")
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="暂停").click()
+    ok(ticks(".heads-paused .ui-button") > 95, "and the whole of a button")
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.wait_for_timeout(600)
+    ok(not card(), "nor over the notes afterwards")
+    shot(pg, "pi-iphone")
+    errors([pg])
+    ctx.close()
+
+
 def t_postit_film(browser):
     """回放: the turn filmed by the phone's own camera (a made-up one here), watched back, kept, let go."""
     b = browser.browser_type.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
@@ -1867,13 +1924,18 @@ def t_freeze_single(browser):
     pg.context.close()
 
 
-# counts the notes and the stop-and-start cycles from now on (installed with evaluate, so after the page loaded)
+# counts the notes, the recorded songs and the stop-and-start cycles from now on (installed with evaluate, so after the page loaded)
 SPY_NOTES = """() => {
   if (window.__spied) return;
-  window.__spied = true; window.__notes = 0; window.__kicks = 0;
+  window.__spied = true; window.__notes = 0; window.__kicks = 0; window.__tapes = [];
   for (const K of ['OscillatorNode', 'AudioBufferSourceNode']) {
     const st = window[K].prototype.start;
-    window[K].prototype.start = function (...a) { window.__notes++; return st.apply(this, a); };
+    // (a recorded song is one long loop: party/freeze/tape.ts)
+    window[K].prototype.start = function (...a) {
+      if (this.loop && this.buffer && this.buffer.duration > 20) window.__tapes.push({ secs: this.buffer.duration, at: a[1] });
+      else window.__notes++;
+      return st.apply(this, a);
+    };
   }
   const su = AudioContext.prototype.suspend;
   AudioContext.prototype.suspend = function (...a) { window.__kicks++; return su.apply(this, a); };
@@ -1892,7 +1954,8 @@ def t_freeze_sound(browser):
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     ok(pg.locator(".fz-sound").count() == 0, "sound on: nothing to say on the setup screen")
     pg.locator(".game-setup").click()
-    pg.get_by_role("button", name="迪斯科", exact=True).click()  # a busy song, so the note counts below mean something
+    pg.get_by_role("button", name="夜店", exact=True).click()
+    pg.get_by_role("button", name="迪斯科", exact=True).click()  # a busy song, played live: the note counts below mean something
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
@@ -1926,6 +1989,68 @@ def t_freeze_sound(browser):
     pg.context.close()
 
 
+def t_freeze_songs(browser):
+    """The recorded songs: heard when they're picked, named on the wall, played from another part each round; and the live music when one can't be had."""
+    pg = phone(browser, "songs", players=PLAYERS[:4], sound=True)
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".game-setup").click()
+    kinds = pg.locator(".fz-kinds .chip")
+    ok(kinds.all_inner_texts() == ["随机换", "名曲", "国风", "派对", "夜店", "过节"] and pg.locator(".fz-songs").count() == 0, "the music: all mixed, or one kind of it")
+    pg.get_by_role("button", name="名曲", exact=True).click()
+    ok(pg.locator(".fz-songs .chip").count() == 8 and pg.locator(".fz-songs .chip[aria-pressed=true]").count() == 0, "a kind shows its songs")
+    ok(pg.evaluate("() => { const box = document.querySelector('.fz-songs').getBoundingClientRect(); return [...document.querySelectorAll('.fz-songs .chip')].every((c) => c.getBoundingClientRect().right <= box.right); }"), "none of them wider than the sheet")
+    shot(pg, "fz-music")
+    pg.evaluate(SPY_NOTES)
+    swans = pg.get_by_role("button", name="四小天鹅", exact=True)
+    swans.click()
+    ok(until(lambda: pg.evaluate("() => window.__tapes.length") == 1, 9000), "a song tapped plays")
+    ok(swans.get_attribute("aria-pressed") == "true" and pg.locator(".is-heard").count() == 1 and "整局都放这首" in pg.locator(".fz-music .set-note").inner_text(), "and is the one for the game")
+    shot(pg, "fz-music-one")
+    pg.keyboard.press("Escape")
+    ok(until(lambda: pg.locator(".is-heard").count() == 0, 2000), "it stops when the settings close")
+    ok("四小天鹅" in pg.locator(".game-setup").inner_text(), "the line of what's chosen names it")
+    pg.wait_for_timeout(300)
+    was = pg.evaluate("() => window.__tapes.length")
+    pg.get_by_role("button", name="放音乐").click()
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    ok(until(lambda: pg.evaluate("() => window.__tapes.length") > was, 3000), "to the recording")
+    pg.wait_for_timeout(1500)
+    ok("四小天鹅" in pg.locator(".fzd-sign").inner_text() and "四小天鹅" in pg.locator(".fz-playing").inner_text(), "its name on the wall and under it")
+    shot(pg, "fz-song")
+    first = pg.evaluate("() => window.__tapes.at(-1)")
+    ok(fz_cut(pg), "cut")
+    pg.locator(".fz-catch-btn").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    # the network goes: the next song asked for can't be fetched
+    pg.route("**/sounds/freeze/songs/**", lambda r: r.abort())
+    ok(until(lambda: fz_phase(pg) == "dance", 5000), "round 2")
+    pg.wait_for_timeout(2500)
+    second = pg.evaluate("() => window.__tapes.at(-1)")
+    ok(second["secs"] == first["secs"] and abs(second["at"] - first["at"]) > 5, f"the same song from another part of it ({first['at']:.1f}s, then {second['at']:.1f}s)")
+    errors([pg])
+    pg.context.close()
+
+    # nothing to be had from the start: the live music plays the round
+    pg = phone(browser, "songs-gone", players=PLAYERS[:3], sound=True)
+    pg.route("**/sounds/freeze/songs/**", lambda r: r.abort())
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="派对", exact=True).click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
+    pg.get_by_role("button", name="放音乐").click()
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    pg.wait_for_timeout(900)
+    pg.evaluate(SPY_NOTES)
+    ok(notes_in(pg, 1500) > 8 and pg.evaluate("() => window.__tapes.length") == 0, "no recording to be had: live music instead")
+    pg._errs = [e for e in pg._errs if "ERR_FAILED" not in e]  # (the songs that were kept from it)
+    errors([pg])
+    pg.context.close()
+
+
 def t_freeze_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
@@ -1945,7 +2070,7 @@ def t_freeze_online(browser):
     mia.evaluate(SPY_NOTES)
     mia.get_by_role("button", name="打开声音").click()
     mia.wait_for_timeout(1200)
-    ok(mia.evaluate("() => window.__notes") > 5, "sound turned on mid-round: the music joins")
+    ok(mia.evaluate("() => window.__notes > 5 || window.__tapes.length > 0"), "sound turned on mid-round: the music joins")
     ok(mia.get_by_role("button", name="没声音？").count() == 1, "and the line is the quiet 没声音？")
     ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut on every phone")
     mia.wait_for_timeout(400)
@@ -3891,8 +4016,8 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
+    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

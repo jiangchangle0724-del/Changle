@@ -23,10 +23,13 @@ import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, t
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
-import { FREEZE_SONGS, planRound, POSE_COUNT, songBpm, tricksOn } from "../src/shared/engine/games/freezeRound";
+import { drawSong, FREEZE_SONGS, inSeason, musicOk, olden, planRound, POSE_COUNT, sectionOf, songAfter, songBpm, SONG_KINDS, tricksOn } from "../src/shared/engine/games/freezeRound";
 import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
+import { SONG_FILES } from "../src/party/freeze/songFiles";
+import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
+import { clickIn, heardBy } from "../src/party/freeze/tape";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -3904,6 +3907,104 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
+test("punchline: the other language under the answers, brought by one phone for the whole table", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  type PV = V<"punchline">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  const lines = (pid: string, ...said: [text: string, gloss: unknown][]) => t.g(pid, "gloss", { lines: said.map(([text, gloss]) => ({ text, gloss })) });
+  const under = (pid = "p0") => Object.fromEntries(v(pid).match!.answers.map((x) => [x.text, x.gloss]));
+  /** everybody writes: two of a kind in each language, and a stock line from whoever `stock` is */
+  const write = (stock = "") => {
+    for (const pid of t.ids) for (const m of v(pid).mine) t.g(pid, "answer", pid === stock ? { k: m.k, safety: true, lang: "zh" } : { k: m.k, text: ["p1", "p3"].includes(pid) ? `${pid} says ${m.k}` : `${pid} 说 ${m.k}` });
+  };
+  ok(v().glosser === null && v().how!.gloss === true, "nobody has said they can, and the table would like it");
+  lines("p2", ["p0 说 0", "p0 says 0"]);
+  ok(v().glosser === "p2" && v("p4").glosser === "p2", "a phone says it can, while they write");
+  lines("p3");
+  ok(v().glosser === "p2", "one is enough");
+  write();
+  ok(v().phase === "present" && v().match!.answers.every((x) => x.text && x.gloss === undefined), "nothing was kept from before the answers were up");
+  const [a, b] = v().match!.answers.map((x) => x.text);
+  const next = (t.eng.d.game!.s as { matches: { answers: string[] }[] }).matches[1].answers.find((x) => x !== a && x !== b)!;
+  lines("p3", [a, "from somebody else"]);
+  ok(under()[a] === undefined, "only the phone that said so");
+  const step = v().step;
+  lines("p2", [a, "  A in the\nother language "], [b, b], [next, "too early"], ["nobody wrote this", "x"], [b, 7]);
+  ok(under()[a] === "A in the other language" && under()[b] === undefined && under("p4")[a] === under()[a], `what is up there, for everybody, and never the same words again (${JSON.stringify(under())})`);
+  ok(v().step === step, "the show doesn't start over for it");
+  lines("p2", [a, "a second thought"], [b, "B in the other language"]);
+  ok(under()[a] === "A in the other language" && under()[b] === "B in the other language", "the first one stays");
+  // the vote and the result keep them
+  t.g("p0", "next");
+  ok(v().phase === "vote" && under()[a] === "A in the other language", "there at the vote");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  ok(v().phase === "result" && under()[a] === "A in the other language", "and at the result");
+  t.advance(20_000);
+  ok(v().phase === "present" && under()[next] === undefined, "what came too early wasn't kept");
+  // that phone is gone: another can take over, and not before
+  t.eng.setOnline("p2", false);
+  lines("p3", [next, "N in the other language"]);
+  ok(v().glosser === "p3" && under()[next] === "N in the other language", "somebody else's phone goes on when that one is gone");
+  t.eng.setOnline("p2", true);
+  lines("p2");
+  ok(v().glosser === "p3", "and keeps it");
+  // the night's best lines have theirs
+  for (let i = 0; i < 80 && v().phase !== "end"; i++) {
+    if (v().phase === "write") write("p4");
+    else if (v().phase === "vote") {
+      lines("p3", ...v().match!.answers.map((x): [string, string] => [x.text, /说/.test(x.text) ? `${x.text.length} in English` : "中文"]));
+      for (const pid of t.ids) {
+        const m = v(pid).match!;
+        if (m.canVote) m.answers.map((_, j) => j).filter((j) => j !== m.mine).slice(0, m.maxVotes).forEach((j) => t.g(pid, "vote", { slot: j }));
+      }
+    } else t.advance(15_000);
+  }
+  ok(v().phase === "end" && v().best!.length > 0 && v().best!.filter((x) => x.text).every((x) => !!x.gloss), `the best lines keep them (${JSON.stringify(v().best!.map((x) => [x.text, x.gloss]))})`);
+
+  // again, with a stock line: it has its own, and only at a table that has them at all
+  t.g("p0", "again");
+  ok(v().phase === "write" && v().glosser === "p3", "the same phone does the next game too");
+  const stock = PUNCH_SAFETY[5];
+  const two = v("p1").mine[0].k;
+  const s = t.eng.d.game!.s as { matches: { authors: string[]; answers: string[] }[]; glosser: string | null; gloss: Record<string, string> };
+  ok(!Object.keys(s.gloss).length, "with nothing left of the last one's");
+  write();
+  const typed = s.matches[0].answers[1];
+  s.matches[0].answers[0] = stock.zh;
+  ok(two >= 0 && under()[stock.zh] === undefined, "a stock line brings its own, and not before the others have theirs: that would give it away");
+  lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
+  ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
+  s.glosser = null;
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a phone that brings them none has: it would give the stock ones away");
+  t.g("p2", "gloss", { lines: "no" });
+  ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
+
+  // the host can do without, before the first prompt has been played, and nobody writes again for that
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  const w = (pid = "p0") => u.view<PV>(pid);
+  u.g("p1", "gloss", { lines: [] });
+  u.g("p1", "answer", { k: w("p1").mine[0].k, text: "先写一句" });
+  const was = w().step;
+  u.g("p0", "choose", { ...w().how!, gloss: false });
+  ok(w().how!.gloss === false && w().step === was && w("p1").mine[0].done, "off, and what was written stays");
+  for (const pid of u.ids) for (const m of w(pid).mine) if (!m.done) u.g(pid, "answer", { k: m.k, text: `${pid} 说 ${m.k}` });
+  const [c] = w().match!.answers.map((x) => x.text);
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }] });
+  ok(w().phase === "present" && w().match!.answers.every((x) => x.gloss === undefined), "then there are none");
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }, null, 3, { text: 9 }] });
+  u.g("p0", "choose", { ...w().how!, gloss: true });
+  ok(w().how!.gloss === true, "and back on, while nothing has been played");
+  u.g("p1", "gloss", { lines: [null, 3, { text: 9 }, { text: c, gloss: "C" }] });
+  ok(w().match!.answers.find((x) => x.text === c)!.gloss === "C", "whatever else is in the message");
+  u.act("p1", { a: "leave" });
+  ok(w().glosser === null, "whoever leaves takes it along");
+  seed = seedWas;
+});
+
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
@@ -4306,11 +4407,18 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const all = { poses: true, slowmo: true, fakes: true };
   let seed = 7;
   const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-  let was = { song: null as string | null, pose: -1 };
+  const day = new Date(2027, 4, 1);
+  let was = { pose: -1 };
+  let song = drawSong("mix", [], day, int);
+  const heard: string[] = [];
   let slows = 0;
   let fakes = 0;
-  for (let r = 1; r <= 80; r++) {
-    const p = planRound(r, all, was, int);
+  for (let r = 1; r <= 240; r++) {
+    const p = planRound(r, all, was, int, song);
+    ok(p.song === song, "the song that was lined up");
+    heard.push(song);
+    song = songAfter(r, song, "mix", heard, day, int);
+    ok((r % 2 === 1) === (song === p.song), "two rounds to a song");
     const beat = 60000 / songBpm(p.song);
     if (r === 1) ok(p.pose === -1 && !p.slowAt && !p.fakeAt && p.fresh === null, "round 1: nothing but the music and the stop");
     ok(p.fresh === ([null, "pose", "slow", "fake"][r - 1] ?? null), `round ${r} brings ${p.fresh ?? "nothing new"}`);
@@ -4331,18 +4439,76 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
     }
     ok(p.stop >= 6500 && p.stop < 32000, `a dance of a fair length (${p.stop})`);
     ok(p.hold >= 3600 && p.hold <= 6200, "the hold");
-    was = { song: p.song, pose: p.pose };
+    was = { pose: p.pose };
   }
-  ok(slows > 15 && fakes > 15, `both keep coming back (${slows} slow, ${fakes} fake of 80)`);
-  ok(planRound(9, all, was, int).hold > planRound(2, all, was, int).hold, "a longer hold as the game goes on");
-  ok(planRound(5, all, was, int, "fiesta").song === "fiesta", "the song someone chose");
+  ok(slows > 45 && fakes > 45, `both keep coming back (${slows} slow, ${fakes} fake of 240)`);
+  ok(planRound(9, all, was, int, "neon").hold > planRound(2, all, was, int, "neon").hold, "a longer hold as the game goes on");
   // whichever are switched on come in order, with no empty round between
   ok(tricksOn({ poses: false, slowmo: true, fakes: true }).join() === "slow,fake", "the ones that are on");
-  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int).fresh === "fake", "with only one on, round 2 brings it");
-  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
+  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int, "neon").fresh === "fake", "with only one on, round 2 brings it");
+  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int, "neon");
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
-  for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
   ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the songs: where they come from, and which comes next", () => {
+  let seed = 11;
+  const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const summer = new Date(2027, 6, 1);
+  for (const s of FREEZE_SONGS) {
+    ok(styleOf(s.id).bpm === s.bpm, `${s.id}: played live, it's at the server's tempo`);
+    const was = olden(s.id);
+    ok(!!FREEZE_SONGS.find((x) => x.id === was.song)?.groove && was.groove in GROOVES && (was.song === s.id || !s.groove), `${s.id}: what an older page plays for it`);
+    ok(!!songName(s.id)?.zh && !!songName(s.id)?.en, `${s.id}: a name in both languages`);
+    // a recording, or one of the nine played live
+    const f = SONG_FILES[s.id];
+    ok(!!f === !s.groove, `${s.id}: ${s.groove ? "live" : "a recording"}`);
+    if (!f) continue;
+    ok(Math.abs(f.secs - (f.bars * 240) / s.bpm) < 0.0005, `${s.id}: the recording's length is its bars at that tempo`);
+    ok(f.starts.length >= 3 && f.starts[0] === 0 && f.starts.every((b, i) => Number.isInteger(b) && b < f.bars && (!i || b > f.starts[i - 1])), `${s.id}: places to start on`);
+    ok(existsSync(new URL(`../public${f.file}`, import.meta.url)), `${s.id}: its file is there`);
+  }
+  ok(new Set(FREEZE_SONGS.map((s) => songName(s.id)!.zh)).size === FREEZE_SONGS.length, "no two called the same");
+
+  // a mix: another kind each time, none back before half of the others have been
+  const heard: string[] = [];
+  for (let i = 0; i < 400; i++) {
+    const id = drawSong("mix", heard, summer, int);
+    const kind = (x: string) => FREEZE_SONGS.find((s) => s.id === x)!.kind;
+    if (i) ok(kind(id) !== kind(heard[i - 1]), "another kind of music");
+    ok(!heard.slice(-10).includes(id), `${id} so soon again`);
+    ok(kind(id) !== "holiday", "no carols in July");
+    heard.push(id);
+  }
+  ok(new Set(heard).size === FREEZE_SONGS.filter((s) => !s.season).length, "everything gets its turn");
+  for (const k of SONG_KINDS) {
+    const own = songsOf(k).map((s) => s.id);
+    const got: string[] = [];
+    for (let i = 0; i < 40; i++) got.push(drawSong(k, got, summer, int));
+    ok(got.every((x, i) => own.includes(x) && x !== got[i - 1]) && new Set(got).size === own.length, `only ${k}, all of it, never the same twice running`);
+    ok(!!MUSIC_KINDS[k].zh && musicSays(k, true) === MUSIC_KINDS[k].zh, "and its name");
+  }
+  ok(drawSong("fiesta", ["fiesta"], summer, int) === "fiesta" && musicSays("fiesta", false) === "Latin", "or one song all night");
+  ok(musicOk("mix") && musicOk("guofeng") && musicOk("swans") && !musicOk("nope") && !musicOk(undefined) && !musicOk({}), "what can be asked for");
+
+  // the holidays' songs come up around their day only
+  const mixes = (d: Date) => new Set(Array.from({ length: 300 }, () => drawSong("mix", [], d, int)));
+  ok(mixes(new Date(2026, 11, 23)).has("jingle") && !mixes(new Date(2026, 11, 28)).has("jingle") && !mixes(new Date(2026, 10, 30)).has("bells"), "carols in December, up to Boxing Day");
+  for (const [d, on] of [[new Date(2026, 11, 26), false], [new Date(2026, 11, 31), true], [new Date(2027, 0, 3), true], [new Date(2027, 0, 10), false], [new Date(2027, 0, 22), true], [new Date(2027, 1, 20), true], [new Date(2027, 1, 21), false], [new Date(2028, 0, 26), true]] as const) ok(inSeason("year", d) === on, `新年好 ${on ? "" : "not "}on ${d.toDateString()}`);
+
+  // where a round starts in it: another section the second time, the same on every phone
+  ok([1, 2, 3, 4, 5].map((r) => sectionOf(r, 3)).join() === "0,1,2,1,0" && [1, 2, 3, 4, 5].map((r) => sectionOf(r, 4)).join() === "0,1,2,3,0" && sectionOf(7, 1) === 0, "its sections in turn");
+  // half speed: as many bars heard as the step grid counts, and a late phone comes in at the right place
+  const g = slowGrid(0.125, 32, 32);
+  for (const n of [0, 10, 32, 40, 64, 80]) ok(Math.abs(heardBy(g.at(n), g.at(32), g.at(64)) - n * 0.125) < 1e-9, `step ${n} of the music`);
+  ok(heardBy(7, 0, 0) === 7, "no slow part");
+  // the click that says how late a decoder is
+  const x = new Float32Array(48000);
+  x.fill(0.1);
+  ok(clickIn(x, 48000) === null, "no click");
+  x[2300] = -0.7;
+  x[20000] = 1;
+  ok(clickIn(x, 48000) === 2300 / 48000, "found, and not the music after it");
 });
 
 test("freeze: the statues strike what the wall shows, each its own", () => {
@@ -4392,6 +4558,7 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   t.g("p0", "go");
   const lead = t.view<V<"freeze">>("p1").musicAt - clock;
   const seen: number[] = [];
+  let lined: string | undefined;
   for (let r = 1; r <= 6; r++) {
     v = t.view<V<"freeze">>("p1");
     ok(v.phase === "dance" && v.round === r, `round ${r}`);
@@ -4400,7 +4567,9 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
     if (r === 4) ok(v.fakeAt! > v.musicAt && v.fakeEnd! > v.fakeAt! && v.stopAt > v.fakeEnd!, "the fake stop's times, on the server's clock");
     if (r > 1) ok(v.pose >= 0 && v.pose !== seen[seen.length - 1], "a new pose");
     seen.push(v.pose);
-    ok(FREEZE_SONGS.some((s) => s.id === v.song && s.old === v.groove), "a song, and the groove an older page plays");
+    ok(musicOk(v.tune) && v.song === olden(v.tune).song && v.groove === olden(v.tune).groove, "a song, and what an older page plays");
+    if (r > 1) ok(v.tune === lined, "the one the last round lined up");
+    lined = v.next;
     if (v.fakeAt) {
       t.advance(v.fakeAt + 300 - clock);
       t.g("p1", "moved");
@@ -4413,11 +4582,20 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   const u = setup(2);
   u.act("p0", { a: "start", game: "freeze" });
   for (const x of ["poses", "slowmo", "fakes"]) u.g("p0", x, { on: false });
+  // the host chooses the music, and the phones know the first song before the round
+  u.g("p1", "music", { id: "swans" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only the host");
+  u.g("p0", "music", { id: "../secret" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only what there is");
+  u.g("p0", "music", { id: "guofeng" });
+  const first = u.view<V<"freeze">>("p1");
+  ok(first.music === "guofeng" && FREEZE_SONGS.find((s) => s.id === first.next)?.kind === "guofeng", "a kind of music");
   u.g("p0", "mode", { mode: "drink" });
   u.g("p0", "go");
   for (let r = 0; r < 5; r++) {
     v = u.view<V<"freeze">>("p1");
     ok(v.pose === -1 && !v.slowAt && !v.fakeAt && !v.fresh, "all off: always plain");
+    ok((r > 0 || v.tune === first.next) && FREEZE_SONGS.find((s) => s.id === v.tune)?.kind === "guofeng", "and only that kind of music");
     freezeRound(u);
     u.advance(BETWEEN_MS + 100);
   }
@@ -4557,7 +4735,7 @@ test("freeze: slow motion: never round 1, on bar lines, fast movers caught only 
     if (r < 3) ok(v.slowAt === 0, "not before the round that brings it");
     if (v.slowAt) {
       slowRounds++;
-      const bar = (4 * 60000) / songBpm(v.song!);
+      const bar = (4 * 60000) / songBpm(v.tune!);
       const into = (v.slowAt - v.musicAt) / bar;
       const long = (v.slowEnd - v.slowAt) / bar;
       ok(Math.abs(into - Math.round(into)) < 1e-6 && Math.round(into) >= 2 && Math.round(into) <= 3, `slows on a bar line, after 2 or 3 bars (${into})`);
@@ -7188,9 +7366,10 @@ test("drama: whose stories: the host's groups come first, everyone's fill in, ot
 
 test("drama: every picture the backdrops ask for is there", () => {
   const dir = fileURLToPath(new URL("../public/drama/", import.meta.url));
-  // a scene's own picture is named for a built-in scene
-  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name));
+  // a scene's own picture is named for a built-in scene, a famous one's for it
+  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name)) || (name.startsWith("classic-") && DRAMA_CLASSICS.some((c) => `classic-${c.id}` === name));
   for (const name of DRAMA_DRAWN_ART) ok(known(name) && existsSync(`${dir}${name}.webp`), `${name}: a name the backdrop uses, with its file`);
+  ok(DRAMA_CLASSICS.every((c) => DRAMA_DRAWN_ART.has(`classic-${c.id}`)), "every famous scene has a set of its own");
   for (const k of ["family", "love", "office", "crime", "palace", "show"]) ok(existsSync(`${dir}kind-${k}.webp`), `kind-${k}: the first set's picture`);
   ok(existsSync(`${dir}stage.webp`) && existsSync(`${dir}pk.webp`), "the empty stage and the duel");
 });
@@ -7308,6 +7487,87 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
 });
 
+test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  const s = () => t.eng.d.game!.s as { cast: string[]; classic: number | null };
+  t.eng.screenHello("tv-1", false);
+  t.eng.setScreens(1);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "classic", cset: "zh", total: 2, steps: false });
+  ok(t.view<V>("p1").steps === false, "the host turns the steps' voice off before the show");
+  t.g("p0", "config", { steps: true });
+  t.g("p1", "want", { want: "act" });
+  t.g("p2", "want", { want: "act" });
+  t.g("p0", "start");
+  let v = t.view<V>("p3");
+  ok(v.phase === "brief" && !v.film && v.steps === true && (v.classic?.clips?.length ?? 0) >= 1, "a famous scene, and where its original is");
+  const cast = [...s().cast];
+  const first = v.endsAt;
+  t.advance(20_000);
+  t.g("p3", "film", { do: "open" });
+  v = t.view<V>("p0");
+  ok(!!v.film && v.film.n === 0 && !v.film.paused && v.film.vol === 70 && v.film.from === 0, "anyone at the table puts it on");
+  t.g("p3", "film", { do: "vol", vol: 90 });
+  t.g("p0", "film", { do: "vol", vol: 400 });
+  ok(t.view<V>("p1").film?.vol === 100, "louder, and no louder than it goes");
+  t.advance(30_000);
+  t.g("p1", "film", { do: "pause" });
+  t.advance(10_000);
+  ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  t.g("p1", "film", { do: "play" });
+  t.advance(30_000);
+  ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
+  for (const c of cast) t.g(c, "ready");
+  ok(t.view<V>("p1").phase === "brief" && !!t.view<V>("p1").film, "even when they've all read their cards");
+  ok(!t.eng.screenAct("tv-1", { x: "film", n: 1, is: "over" }) && !t.eng.screenAct("tv-1", { x: "cut" }), "the big screen only speaks for the clip it's on, and only of that");
+  t.eng.screenAct("tv-1", { x: "film", n: 0, is: "over" });
+  t.eng.flush();
+  v = t.view<V>("p1");
+  ok(v.phase === "act" && !v.film, "it's over: up goes the curtain");
+  // the steps, during the act
+  const out = t.ids.find((id) => !cast.includes(id) && id !== "p0")!;
+  t.g(out, "steps", { on: false });
+  ok(t.view<V>("p1").steps === true, "not the audience's to switch off");
+  t.g(cast[0], "steps", { on: false });
+  ok(t.view<V>("p1").steps === false, "an actor can, in the middle of it");
+  t.g("p0", "steps", { on: true });
+  t.advance(5000);
+  const at = t.view<V>("p1").cue!.at;
+  t.g(cast[0], "cue", { at: 0, again: true });
+  ok(t.view<V>("p1").cue!.i === 0 && t.view<V>("p1").cue!.at > at, "once more: the same step from the top");
+  t.g("p1", "film", { do: "open" });
+  ok(!t.view<V>("p1").film, "no original in the middle of the act");
+  t.g(cast[0], "cut");
+  for (const id of t.ids.filter((x) => !cast.includes(x))) t.g(id, "vote", { stars: Object.fromEntries(cast.map((c) => [c, 4])) });
+  ok(t.view<V>("p1").phase === "reveal", "the stars");
+  t.g("p2", "film", { do: "open" });
+  ok(!!t.view<V>("p1").film, "and then the original, to compare");
+  // one that won't play: the spare, then nothing
+  const n = t.view<V>("p1").classic!.clips!.length;
+  for (let i = 0; i < n; i++) t.eng.screenAct("tv-1", { x: "film", n: i, is: "bad" });
+  t.eng.flush();
+  ok(t.view<V>("p1").film?.say === "bad" && t.view<V>("p1").film?.n === n - 1, "neither plays here: it says so");
+  t.g("p0", "film", { do: "close" });
+  ok(!t.view<V>("p1").film && t.view<V>("p1").phase === "reveal", "closed from a phone");
+  t.g("p2", "film", { do: "open" });
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  ok(t.view<V>("p1").phase === "brief" && !t.view<V>("p1").film, "the next act takes it off");
+
+  // no big screen: whoever is watching on their own phone has the curtain wait for them
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "drama" });
+  u.g("p0", "config", { mode: "classic" });
+  u.g("p0", "start");
+  const ends = u.view<V>("p0").endsAt;
+  u.g("p3", "film", { do: "mine", secs: 120 });
+  ok(u.view<V>("p0").endsAt >= ends + 100_000 - 1000 && !u.view<V>("p0").film, "two minutes of film, and a while to read the card again");
+  u.g("p3", "film", { do: "mine", secs: 99_999 });
+  ok(u.view<V>("p0").endsAt <= clock + 16 * 60_000, "never for ever");
+  ok(u.view<V>("p0").dealtAt! <= clock, "and the lots aren't drawn again for it");
+});
+
 test("drama: read aloud: one reader, the host's set and kinds, the words for everyone once the reading starts, under three stars pays", () => {
   type V = V<"drama">;
   const t = setup(5);
@@ -7335,7 +7595,20 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(t.view<V>("p1").phase === "brief", "only the reader says they're ready");
   t.g("p2", "ready");
   v = t.view<V>("p1");
-  ok(v.phase === "act" && v.actMs === 180_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "three minutes, no twist, and every phone can follow along");
+  ok(v.phase === "act" && v.actMs === 300_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "five minutes at most, no twist, and every phone can follow along");
+  // it goes by itself: the reader's phone says which line they've got to
+  t.g("p2", "cue", { at: 0, to: 2 });
+  ok(t.view<V>("p1").cue?.i === 2, "the reader is on the third line: everyone sees it");
+  t.g("p2", "cue", { at: 0, to: 1 });
+  ok(t.view<V>("p1").cue?.i === 1, "a tap on a word further up: back to that line (whatever the phone last knew)");
+  t.g("p1", "cue", { at: 1, to: 3 });
+  t.g("p2", "cue", { at: 1, to: 99 });
+  t.g("p2", "cue", { at: 1, to: -1 });
+  t.g("p2", "cue", { at: 1, to: 1.5 });
+  t.g("p2", "cue", { at: 1, to: "2" });
+  ok(t.view<V>("p1").cue?.i === 1 && t.view<V>("p1").phase === "act", "not from the audience, and not to a line there isn't");
+  t.g("p0", "cue", { at: 1 });
+  ok(t.view<V>("p1").cue?.i === 2, "the host can still move it on a line");
   t.g("p2", "cut");
   ok(t.view<V>("p1").phase === "vote", "the reader says when they're done");
   t.g("p1", "vote", { guess: "p2", stars: { p2: 2 } });
@@ -7360,8 +7633,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(st().cast.join() === "p3", "two volunteers: whoever has read least goes first");
   ok(second.id !== piece.id && second.set === "en" && second.kind !== piece.kind && ["cry", "deadpan"].includes(second.kind), "another piece, and the kinds take turns");
   t.g("p3", "ready");
-  t.advance(180_000 + 1000);
-  ok(t.view<V>("p1").phase === "vote", "time's up: the vote");
+  t.g("p3", "cue", { at: 0, to: second.lines.length });
+  ok(t.view<V>("p1").phase === "vote", "past the last line, the reading is over");
   for (const a of ["p0", "p1", "p2", "p4"]) t.g(a, "vote", { stars: { p3: 5 } });
   v = t.view<V>("p1");
   ok(v.result!.stars.p3 === 5 && v.result!.best.join() === "p3" && !v.result!.losers.length && v.awards.p3 === 1, "five stars from everyone takes the trophy, and nobody pays");
@@ -7379,7 +7652,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   const reader = "p1";
   ok(ust().cast.join() === reader && DRAMA_READINGS[ust().read!].id !== firstPiece.id, "another piece, and now the volunteer reads it");
   u.g(reader, "ready");
-  u.g(reader, "cut");
+  u.advance(300_000 + 1000);
+  ok(u.view<V>("p0").phase === "vote", "time's up: the vote");
   for (const a of u.ids.filter((id) => id !== reader)) u.g(a, "vote", { stars: { [reader]: 3 } });
   const r = u.view<V>("p0").result!;
   ok(r.stars[reader] === 3 && !r.losers.length && !r.best.length, "exactly three stars passes");
