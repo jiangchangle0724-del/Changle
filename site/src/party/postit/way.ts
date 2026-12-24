@@ -13,23 +13,27 @@ export const WAYS: { id: Way; name: T; pitch: T; /** the deck it's best with: wh
 ];
 export const isWay = (w: unknown): w is Way => WAYS.some((x) => x.id === w);
 
+/** 面对面: one phone lies between the two, or each has one on their forehead. */
+export type Phones = 1 | 2;
+
 /** What a side may pass in a turn, when it may only act: after that they have to get it. */
 export const PASSES = 3;
 
 const LAST = "changle.postit.way";
 /** How they played it last, tonight. */
-export function lastWay(): Way {
+export function lastWay(): { way: Way; phones: Phones } {
   try {
-    const [way, at] = (localStorage.getItem(LAST) ?? "").split("|");
-    return isWay(way) && Date.now() - Number(at) < NIGHT_MS ? way : "clue";
-  } catch {
-    return "clue";
-  }
-}
-export function keepWay(way: Way) {
-  try {
-    localStorage.setItem(LAST, `${way}|${Date.now()}`);
+    const [way, at, phones] = (localStorage.getItem(LAST) ?? "").split("|");
+    if (isWay(way) && Date.now() - Number(at) < NIGHT_MS) return { way, phones: phones === "2" ? 2 : 1 };
   } catch {
     // private browsing: it starts with the first way next time
+  }
+  return { way: "clue", phones: 1 };
+}
+export function keepWay(way: Way, phones: Phones) {
+  try {
+    localStorage.setItem(LAST, `${way}|${Date.now()}|${phones}`);
+  } catch {
+    // (as above)
   }
 }
