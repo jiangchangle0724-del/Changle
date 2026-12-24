@@ -1,5 +1,5 @@
 import type { DramaView, SeatView } from "../../shared/protocol";
-import { partIn } from "./awards";
+import { bowing, partIn } from "./awards";
 import { bigPage, toldOfAct, type Told } from "./bigPage";
 import { frontPage, storyOfAct, type FrontPage } from "./frontPage";
 import { drawPage } from "./pagePicture";
@@ -19,7 +19,7 @@ export function nightPapers(v: Pick<DramaView, "acts">, nameOf: (pid: string) =>
   return (v.acts ?? []).flatMap((a, i) => {
     const page = frontPage(storyOfAct(a, i), nameOf);
     if (!page) return [];
-    const actors = a.cast.map((c, k): Actor => {
+    const actors = bowing(a.ng, a.cast).map((c, k): Actor => {
       const name = nameOf(c.pid);
       return { pid: c.pid, role: c.role, name, face: () => null, seat: seatOf(c.pid) ?? { id: c.pid, name, on: true, c: k }, dress: partIn(a, c).wears, palace: a.palace };
     });

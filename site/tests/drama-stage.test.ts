@@ -14,12 +14,13 @@ import { READINGS } from "../src/data/dramaReadings";
 import { DRESSES } from "../src/data/dramaSets";
 import { TWIST_S } from "../src/data/dramaTwistTimes";
 import { LEAD, VOICE } from "../src/data/dramaVoice";
-import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
+import { ACTS, GALA, NG, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
 import { ceremonySteps } from "../src/party/drama/awards";
 import { moodFaces } from "../src/party/drama/moods";
 import { bitsOf } from "../src/party/drama/cues";
 import { byWord, phrases } from "../src/party/drama/Words";
+import { NG_CHECK, NG_STOP } from "../src/shared/dramaTimes";
 import { CAPTIONS, FILLERS, HEADS, QUOTES } from "../src/data/dramaPaper";
 import { beatOf, frontPage, type Story } from "../src/party/drama/frontPage";
 import { BLOWS } from "../src/party/drama/blows";
@@ -204,7 +205,7 @@ test("the narrator: every line of his is recorded in both languages, where the t
   ok(Array.from({ length: ACTS }, (_, i) => `act${i + 1}`).every((k) => k in SHOW), "a number for each act");
   const old: string[] = [];
   for (const lang of ["zh", "en"] as const) {
-    for (const [name, lines] of [["show", SHOW], ["gala", GALA]] as const) {
+    for (const [name, lines] of [["show", SHOW], ["gala", GALA], ["ng", NG]] as const) {
       let end = 0;
       for (const [k, at] of Object.entries(VOICE[lang][name])) {
         ok(at[0] > end && at[1] > 0.4 && at[1] < 8, `${lang} ${name} ${k}: after the line before it, and a line long (${at})`);
@@ -239,6 +240,11 @@ test("the narrator: every line of his is recorded in both languages, where the t
     const steps = ceremonySteps(2, 3);
     const slot = (i: number) => steps.find((x) => x.s.k === "award" && x.s.i === i && x.s.open)!.from - steps.find((x) => x.s.k === "award" && x.s.i === i && !x.s.open)!.from;
     for (const [k, [, long]] of Object.entries(VOICE[lang].gala)) if (k.startsWith("award-")) ok(long < (k === "award-best" ? slot(1) : slot(0)), `${lang} ${k}: said before the winner is out (${long} s)`);
+    // 不 NG 挑战: a second for each of the count, NG said before they're back in their places, and the check over before it's decided
+    const ng = VOICE[lang].ng;
+    for (const k of ["three", "two", "one"]) ok(ng[k][1] < 0.95, `${lang} ${k}: within its second (${ng[k][1]} s)`);
+    for (const k of ["cut0", "cut1", "cut2"]) ok(0.42 + ng[k][1] < NG_STOP / 1000, `${lang} ${k}: said before the next take (${ng[k][1]} s)`);
+    ok(ng.check[1] < NG_CHECK / 2000 && ng.crew[1] < slot(0), `${lang}: asked in time`);
     for (const id of book.keys()) if (!(id in VOICE[lang].scenes)) old.push(`${lang} ${id}`);
   }
   // (not a failure: the game announces such a scene without its story until scripts/drama_voice.py is run again)

@@ -188,6 +188,53 @@
   background: var(--gel-honey);
   color: var(--night);
 }
+/* 不 NG 挑战: this much of it, and no more */
+.dm-film-here {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dm-film-here,
+.dm-film-remote .dm-film-here {
+  background: var(--gel-honey);
+  color: var(--night);
+}
+.dm-film-remote:has(.dm-film-here) .dm-film-play {
+  background: color-mix(in oklab, var(--marquee) 14%, transparent);
+  color: var(--marquee);
+}
+.dm-film-here:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.dm-film-here:disabled {
+  opacity: 0.45;
+}
+.dm-film-here > span {
+  display: grid;
+}
+.dm-film-here strong {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.dm-film-here small {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dm-film-remote .dm-film-here {
+  justify-content: center;
+  border-radius: var(--r-field);
+}
 .dm-film-vol {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 48px;
