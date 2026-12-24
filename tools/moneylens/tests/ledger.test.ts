@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK, accounts, bookOf, groupOf, imports, preview, save, txns } from "../src/app/ledger";
 import { overviewOf } from "../src/app/overview";
+import { whose } from "../src/app/whose";
 import { choose, makeRule, offerRule, removeImport, removeTwice, setUnpaired, shownOf, splitLine } from "../src/app/transactions";
 import type { AccountKind, ParsedLine, ParsedStatement } from "../src/core/model";
 import { readStatementFile } from "../src/core/read";
+import { missingOf, readShots, statementOf as billOf, type Piece } from "../src/core/shots";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { bankV1, bytesOf, cardV2 } from "./samples";
@@ -266,4 +268,43 @@ test("a line the person has spoken for is not paired by a guess", async () => {
     assert.equal(store.get(out.id)?.pair, into.id);
     assert.deepEqual([totalsOf(store).income, totalsOf(store).spending, totalsOf(store).movedIn, totalsOf(store).movedOut], [0, 0, 100, 100]);
   }
+});
+
+/** An invented picture of a payment app's list, as what is written on it: a name, a time and an amount for each row. */
+const picture = (rows: readonly (readonly [string, string, string])[], sums = ""): Piece[] => {
+  const at = (text: string, x: number, y: number, x1: number, tall = 0.05): Piece => ({ x, y, x1, y1: y + tall, text, sure: 1 });
+  return [at("全部账单", 0.04, 0.2, 0.2), ...(sums ? [at("2026年12月", 0.04, 0.3, 0.3), at(sums, 0.04, 0.37, 0.6, 0.035)] : []), ...rows.flatMap(([name, time, amount], i) => [at(name, 0.17, 0.5 + i * 0.2, 0.5), at(amount, 0.8, 0.5 + i * 0.2, 0.96), at(time, 0.17, 0.57 + i * 0.2, 0.36, 0.035)])];
+};
+const billFrom = (rows: readonly (readonly [string, string, string])[], sums?: string): ParsedStatement => {
+  const read = readShots([{ pieces: picture(rows, sums), height: 2.17, day: "2026-12-24" }]);
+  assert.ok(read.ok);
+  return billOf(read.bills[0]!).statement;
+};
+
+test("a payment app's bill read off pictures: into an account of its own, the next picture adds only what is new, and a line left out is not saved", async () => {
+  const { store } = await fresh();
+  // (the person's own account in yuan at a bank is not the app's)
+  store.add("account", BOOK, { id: idOf(901), name: "Invented yuan account", kind: "chequing", currency: "CNY" });
+  const first = billFrom([["地铁出行", "12月22日 08:12", "-2.40"], ["云朵咖啡", "12月21日 16:48", "-25.50"], ["认错的一行", "12月20日 10:00", "-8.00"]], "支出¥27.90 收入¥0.00");
+  const to = whose(store, first);
+  assert.ok(to.to === "new" && to.account.wallet === "wechat" && to.account.name === "WeChat Pay" && to.because === "file", JSON.stringify(to));
+  const shown = preview(store, first, "");
+  assert.deepEqual([shown.counts, shown.rows.map((row) => row.classified.category)], [{ fresh: 3, exact: 0, likely: 0 }, [null, "dining", "transport"]]);
+  const saved = save(store, shown, { account: { name: "微信支付", kind: "chequing" }, without: [0] }, when);
+  assert.ok(saved.ok && saved.added === 2 && saved.skipped === 1);
+  if (!saved.ok) return;
+  assert.deepEqual(accounts(store).find((a) => a.id === saved.account), { id: saved.account, name: "微信支付", kind: "chequing", currency: "CNY", wallet: "wechat" });
+  // (what was left out is in the month's sum no more, and the sum says so)
+  assert.equal(missingOf(first.months![0]!, txns(store, saved.account)), null);
+
+  // later in the day: the same list a little further on, with a second ride at the same price
+  const next = billFrom([["地铁出行", "12月22日 18:40", "-2.40"], ["地铁出行", "12月22日 08:12", "-2.40"], ["云朵咖啡", "12月21日 16:48", "-25.50"]], "支出¥60.30 收入¥0.00");
+  const same = whose(store, next);
+  assert.deepEqual([same.to, same.account], ["existing", accounts(store).find((a) => a.id === saved.account)]);
+  const again = preview(store, next, saved.account);
+  assert.deepEqual([again.counts, again.rows.map((row) => row.status)], [{ fresh: 1, exact: 2, likely: 0 }, ["exact", "exact", "fresh"]]);
+  assert.ok(save(store, again, { account: saved.account }, when).ok);
+  assert.equal(txns(store, saved.account).length, 3);
+  assert.equal(missingOf(next.months![0]!, txns(store, saved.account)), 3000);
+  assert.deepEqual(imports(store).map((r) => r.parser), ["wechat-shot", "wechat-shot"]);
 });

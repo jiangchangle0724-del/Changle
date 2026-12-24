@@ -264,6 +264,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/art.tsx` | The home as a picture, for the signed-out page and an empty vault |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
+| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
@@ -707,6 +708,32 @@ that PDF.js cannot open at all ("InvalidPDFException") is called damaged; any ot
 reader's is said to be the reader's, since another program may open the same file without
 complaint. Shown inside another page, the page says so before a file is chosen.
 
+## A payment app's bill, from pictures of it
+
+Screenshots of Alipay's or WeChat Pay's list of bills, or of one payment's page, chosen together on the import page
+(Steve, 24 December 2026). Nothing of a picture leaves the device (assessment 1.35).
+
+1. **What is written, and where**: `src/ocr/reader.ts`, with two small networks (`models/find.onnx` finds the lines,
+   `models/read.onnx` reads each; PaddleOCR's PP-OCRv4 mobile, how they were made is in `scripts/ocr/halve.py`). It
+   knows nothing of what runs them, so the tests hand it stand-ins. A long picture goes in parts; a line with a digit
+   it is not sure of is looked at twice more.
+2. **The worker**: `web/app/ocr.ts`, started by `src/web/ocrload.ts` when a picture is first chosen. It is the only
+   script that runs WebAssembly (ONNX Runtime 1.18.0: the last version that has a build for one thread, without memory
+   shared between threads, which a page can only have under headers this one does not send), by a policy of its own
+   (`ocrPolicy` in `src/server/worker.ts`). About eleven megabytes are fetched the first time, and kept by the browser.
+3. **What it means**: `src/core/shots.ts`, from pieces of text at places to payments. A row is a time, with the name and
+   the amount across from it over that. The two apps are told apart by the words and the way of writing a day only one of
+   them has. A payment is known by its minute and its amount, so a list scrolled past in several pictures gives each once;
+   the same goes for `ref` (`@2026-12-22 16:48 2550`), by which the next picture's lines are known to be here already
+   (`dedupe.ts`). What an edge cuts is said and left out; what was paid back whole is left out with its refund.
+4. **The check**: the app prints what each month came to (`months`), and `missingOf` compares the account's lines with
+   it. There is no balance to go by.
+
+Kinds the apps file under become categories through `src/core/han.ts`; money that only moves (零钱提现, 花呗还款) is a move.
+
+To try it on more than the two pictures in `tests/pictures/` (drawn by `scripts/ocr/pictures.mjs`): draw your own. **Never
+a real one**, yours or anyone's, in the repository, an issue or a chat (SEC-12): try those in the app itself.
+
 ## Run it
 
 Node 22, in this folder:
@@ -732,7 +759,8 @@ The random run of the store's tests (three devices on a bad network) runs eight 
 More: `MONEYLENS_SEEDS=500 npx tsx --test tests/sync.test.ts`. One of them again:
 `MONEYLENS_SEED=37 npx tsx --test tests/sync.test.ts`.
 
-What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the statement check, and
+What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the statement check and the app,
+ONNX Runtime (`onnxruntime-web`, MIT) with PaddleOCR's two networks (Apache 2.0) for pictures, and
 Preact (MIT) in the app's pages. The others (`esbuild`, `playwright-core`,
 `@axe-core/playwright`, `tsx`, `typescript`, `wrangler`) build and test.
 

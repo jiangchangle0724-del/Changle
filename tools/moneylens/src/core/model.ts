@@ -54,7 +54,8 @@ export type Warning =
   | "other-currency-lines" // lines in a currency that isn't the account's were kept as printed (IN-4)
   // The two things a CSV file can leave open (anycsv.ts). The preview asks the person, and the answer is kept with the account.
   | "date-order-guessed" // which number in "03/04/2026" is the month was assumed; nothing in the file settles it
-  | "sign-guessed"; // which amounts are money out was assumed, not read off the file
+  | "sign-guessed" // which amounts are money out was assumed, not read off the file
+  | "read-with-doubt"; // some lines were read off a picture with doubt (shots.ts): the preview shows them beside it
 
 /** One account's part of one file. */
 export type ParsedStatement = {
@@ -85,7 +86,11 @@ export type ParsedStatement = {
   /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
   unreadWords?: string[];
   warnings: Warning[];
+  /** What the app itself says each month came to, where its pictures show it (shots.ts): what the lines are checked against. */
+  months?: MonthSaid[];
 };
+/** A month's own sums on a payment app's bill, in the smallest unit: what went out and what came in. */
+export type MonthSaid = { month: string; out?: number; in?: number };
 
 /** Why a file was refused. Nothing of it is saved (IMP-3, T-11). */
 export type ImportError =

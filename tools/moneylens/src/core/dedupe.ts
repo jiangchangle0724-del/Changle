@@ -13,7 +13,8 @@
  * - `likely`: same amount, a day within `window` of a line the account holds that nothing else
  *   matched, and a day the account's earlier imports already cover. This is what the same
  *   statement looks like when it arrives a second time in another format (the CSV after the QFX):
- *   the wording and the day differ a little. The user decides.
+ *   the wording and the day differ a little. The user decides. Two payments of an app's bill that both say their
+ *   minute (`ref` starting with "@", shots.ts) and say different ones are two payments, never one seen twice.
  * - `fresh`: new.
  */
 import { daysBetween, type Day } from "./dates";
@@ -33,6 +34,8 @@ export type Duplicates = {
   likely: { index: number; held: string; days: number }[];
 };
 
+/** Both say the very minute they were paid in, and not the same one (shots.ts). */
+export const twoMinutes = (a: { ref?: string }, b: { ref?: string }): boolean => !!a.ref?.startsWith("@") && !!b.ref?.startsWith("@") && a.ref !== b.ref;
 const contentKey = (l: { posted: Day; amount: number; description: string }): string => `${l.posted}|${l.amount}|${fold(l.description)}`;
 
 export function findDuplicates(held: readonly Held[], incoming: readonly Incoming[], options: { window?: number } = {}): Duplicates {
@@ -68,8 +71,9 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
   }
   const unmatched: number[] = [];
   for (const index of rest) {
-    const h = byContent.get(contentKey(incoming[index]!))?.shift();
-    if (h) {
+    const line = incoming[index]!, same = byContent.get(contentKey(line)) ?? [], at = same.findIndex((held) => !twoMinutes(held, line));
+    if (at >= 0) {
+      const [h] = same.splice(at, 1) as [Held];
       used.add(h.id);
       out.exact.push({ index, held: h.id, by: "content" });
     } else unmatched.push(index);
@@ -90,7 +94,7 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
     if (covered === null || line.posted > covered) continue;
     for (const h of byAmount.get(line.amount) ?? []) {
       const days = Math.abs(daysBetween(h.posted, line.posted));
-      if (days <= window) candidates.push({ index, held: h, days });
+      if (days <= window && !twoMinutes(h, line)) candidates.push({ index, held: h, days });
     }
   }
   candidates.sort((a, b) => a.days - b.days || a.index - b.index);

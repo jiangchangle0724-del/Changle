@@ -35,7 +35,9 @@ export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?:
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
 
 /** Why a file was not read: the reader's reason, a PDF's, no PDF reader in this browser, or no readers' worker (src/web/readerload.ts). */
-export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader";
+export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
+  /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
+  | "not-a-bill" | "no-payments" | "no-picture" | "no-picture-reader";
 
 export type Reading =
   /** Not read, for this reason. */
@@ -45,7 +47,7 @@ export type Reading =
   /** A table whose layout two readings fit: the person says which column is which (`layoutOf`). `text` is the file's, for reading it again. */
   | { is: "unclear"; text: string; table: Table }
   /** Read: one statement for each account in the file. A CSV file's comes with the layout it was read with, and its text, to be read again with an answer. */
-  | { is: "read"; from: "csv" | "ofx" | "pdf"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string };
+  | { is: "read"; from: "csv" | "ofx" | "pdf" | "shots"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string };
 
 const hinted = (hints: Hints) => ({ kind: hints.kind, currency: hints.currency, today: hints.today, ...(hints.layout ? { layout: hints.layout } : {}) });
 

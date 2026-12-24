@@ -77,6 +77,12 @@ test("PDF.js's two scripts are served under the names the build gives them, with
     assert.match(file.headers.get("Content-Type")!, /^text\/javascript/);
     assert.equal(file.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
   }
+  // The worker that reads pictures is the one script that may run WebAssembly, by its own answer alone; it can fetch what
+  // is under /assets/ here and nothing else, so nothing it reads can go anywhere but back to the page.
+  const ocr = directives((await served("/assets/ocr-AB12CD34.js")).headers.get("Content-Security-Policy")!);
+  assert.deepEqual([...ocr], [["default-src", ["'none'"]], ["script-src", ["'wasm-unsafe-eval'"]], ["connect-src", [`${ORIGIN}/assets/`]], ["frame-ancestors", ["'none'"]], ["base-uri", ["'none'"]], ["form-action", ["'none'"]]]);
+  for (const path of ["/assets/ort-AB12CD34.wasm", "/assets/find-AB12CD34.onnx", "/assets/read-AB12CD34.onnx", "/assets/ocr-AB12CD34.css", "/assets/fonts/ocr-AB12CD34.js"])
+    assert.equal((await served(path)).headers.get("Content-Security-Policy"), "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", path);
   // names the build does not make are not files of the app: nothing is asked of the store for them
   for (const path of ["/assets/pdf-worker-AB12CD34.js/x", "/assets/../pdf.js", "/assets/pdf worker.js", "/pdf-worker.js", "/assets/a/b/pdf.js"]) assert.equal((await served(path)).status, 404, path);
 });
@@ -88,7 +94,13 @@ test("PDF.js's two scripts are served under the names the build gives them, with
 test("the import's code touches no storage of the browser, no network of its own, no markup and no link: a scan of its source", () => {
   const forbidden = /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|EventSource|\bfetch\s*\(|innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write|\beval\s*\(|new Function|\bhref\s*=|window\.open|location\.(?:assign|replace|href)|console\.|Blob\b|createObjectURL|importScripts|["'`]data:/;
   // (since the fix of finding 3, the readers' worker and its loader too)
-  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts",
+    // (and what reads pictures, 24 December 2026: only its worker fetches, and only the three files the build wrote down)
+    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+  const ocr = code("web/app/ocr.ts");
+  assert.deepEqual([ocr.match(/\bfetch\s*\([^)]*\)/g), ocr.match(/\[files\.[^\]]*\]/g)], [["fetch(url)"], ["[files.wasm, files.find, files.read]"]]);
+  assert.doesNotMatch(ocr.replace("fetch(url)", ""), forbidden);
+  assert.deepEqual(code("src/web/ocrload.ts").match(/new Worker\([^)]*\)/g), ["new Worker(OCR.worker)"]);
   // the screen's one way to the server is the vault's own sync, which sends sealed chunks
   const screen = code("web/app/ui/Import.tsx");
   // (since the demo, C20: the two syncs take their remote from the room, which makes the one real one; review)

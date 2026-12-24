@@ -19,6 +19,8 @@ const edges = (name: string): string => name.replace(/^[-*,/.\s]+|[-*,/.\s]+$/g,
 
 function titleWord(word: string, index: number): string {
   if (word.includes("&") || KEPT.has(word)) return word;
+  // (letters run together with Chinese: a few are the shop's own way of writing itself, 「KTV」 or 「A 店」; more are a name)
+  if (/\p{Script=Han}/u.test(word)) return word.replace(/[A-Z]{5,}/g, (name) => name[0] + name.slice(1).toLowerCase());
   if (index > 0 && SMALL.has(word)) return word.toLowerCase();
   const lower = word.toLowerCase();
   // A domain keeps just its first letter capital; apostrophes and hyphens have their own casing.
