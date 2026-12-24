@@ -1,0 +1,254 @@
+/*
+ * 圣诞夜: the Christmas skin (Steve, 2026-12-24: 「能不能做一套圣诞节的皮肤和配套的音乐」).
+ * index.html puts data-skin="xmas" on the page from December 17 to Boxing Day, B.C. time (shared/season.ts has the
+ * same days), before anything is painted; the rest of the year none of this applies and none of its pictures load.
+ * They are drawn by scripts/art/xmas.py (docs/ART.md). The music is lib/carols.ts.
+ *
+ * The places round the games wear it: the front page and its tabs, an online table, one's own pages, signing in,
+ * and the big screen's room (tv/room.css). A game's own stage keeps its light and its colors.
+ */
+:root[data-skin="xmas"] {
+  --xmas-red: #e5263d;
+  --xmas-berry: #a30f2b;
+  --xmas-gold: #ffc65c;
+  --xmas-amber: #f08a1d;
+  --xmas-snow: #f4faff;
+}
+/* a winter night: fir for violet, each as dark as the one it stands in for, so every word reads as it did */
+:root[data-skin="xmas"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page, .tv-lobby) {
+  --night: #071713;
+  --night-2: #0a1e18;
+  --dusk: #0c251e;
+  --dusk-2: #12342a;
+  --dusk-3: #1a4437;
+  --line: #2a5a49;
+  --line-soft: rgba(178, 222, 200, 0.15);
+  --haze: #bcd1c7;
+  --fog: #7d978b;
+}
+/* candle light above, a red and a green dark below */
+:root[data-skin="xmas"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page) .room-light {
+  background:
+    radial-gradient(90% 44% at 50% -8%, color-mix(in oklab, var(--xmas-gold) 34%, transparent), color-mix(in oklab, var(--xmas-gold) 9%, transparent) 48%, transparent 74%),
+    radial-gradient(80% 42% at 0% 104%, color-mix(in oklab, var(--xmas-red) 17%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 100% 108%, color-mix(in oklab, var(--gel-jade) 14%, transparent), transparent 70%),
+    var(--night);
+}
+
+/* ---------- the garland along the top, every other bulb taking its turn ---------- */
+:root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page) {
+  position: relative;
+}
+:root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::before,
+:root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+  /* two swags on a phone, seven on a computer: the bows land a quarter in from the sides */
+  --swag: max(50vw, 196px);
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: calc(-1 * var(--space-2) - var(--safe-top));
+  left: 50%;
+  width: 100vw;
+  height: calc(var(--swag) * 0.38);
+  margin-left: -50vw;
+  background: url("/art/xmas/v1/lights-a.webp") 50% 0 / var(--swag) auto repeat-x, url("/art/xmas/v1/garland.webp") 50% 0 / var(--swag) auto repeat-x;
+  pointer-events: none;
+}
+:root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+  background: url("/art/xmas/v1/lights-b.webp") 50% 0 / var(--swag) auto repeat-x;
+}
+@media (min-width: 560px) {
+  :root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::before,
+  :root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+    --swag: max(100vw / 7, 200px);
+  }
+}
+/* the site's name in front of it, in a Santa hat */
+:root[data-skin="xmas"] .home-head .wordmark {
+  position: relative;
+  text-shadow: 0 0 var(--space-2) var(--night), 0 0 var(--space-1) var(--night), 0 1px 2px var(--night);
+}
+:root[data-skin="xmas"] .home-head .wordmark::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: -11px;
+  width: 25px;
+  aspect-ratio: 1;
+  background: url("/art/xmas/v1/hat.webp") 50% 100% / contain no-repeat;
+  transform: rotate(-20deg);
+}
+
+/* ---------- the table: fir-green lacquer, gold snowflakes, greenery round its edge ---------- */
+:root[data-skin="xmas"] .susan-base {
+  content: url("/art/xmas/v1/table.webp");
+  /* (3.64 rings wide where the everyday one is 3.24: room for what hangs round the edge) */
+  width: calc(var(--u) * 546);
+  aspect-ratio: 3.64 / 2.72;
+}
+:root[data-skin="xmas"] .susan-top > img {
+  content: url("/art/xmas/v1/inlay.svg");
+}
+:root[data-skin="xmas"] .susan-top > .susan-bulbs {
+  content: url("/art/v1/table/bulbs-xmas.svg");
+}
+:root[data-skin="xmas"] .susan-spot {
+  opacity: 0.5;
+}
+/* the words under the table stand clear of the greenery, and the table gives them the room */
+@media (orientation: portrait) {
+  :root[data-skin="xmas"] .hero .lazy-susan {
+    --u: min(100vw / 390, 560px / 390, max(0.63px, (100svh - 414px) / 338));
+  }
+  :root[data-skin="xmas"] .hero .pick {
+    margin-top: 14px;
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  :root[data-skin="xmas"] .hero .lazy-susan {
+    --u: min(100vw / 390, 560px / 390, max(0.47px, (100svh - 356px) / 338));
+  }
+  :root[data-skin="xmas"] .hero .pick {
+    margin-top: 12px;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  :root[data-skin="xmas"] .hero .lazy-susan {
+    --u: 1.07px;
+  }
+  :root[data-skin="xmas"] .hero .pick {
+    margin-top: 18px;
+  }
+}
+
+/* ---------- the one button that matters: red, with snow on it ---------- */
+:root[data-skin="xmas"] .hero .pick-start {
+  position: relative;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--xmas-red) 90%, var(--xmas-snow)), var(--xmas-red) 42%, var(--xmas-berry));
+  color: var(--color-paper);
+  box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--xmas-red) 75%, transparent);
+}
+/* snow lies along the top edge of things: its ends as they are, its middle as many times over as it takes */
+:root[data-skin="xmas"] .hero .pick-start::before,
+:root[data-skin="xmas"] .hero .seats::before,
+:root[data-skin="xmas"] .dock::before {
+  --deep: 21px;
+  --ends: calc(var(--deep) * 2.78);
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--deep) * -0.44);
+  right: 24px;
+  left: 24px;
+  height: var(--deep);
+  border: solid transparent;
+  border-width: 0 var(--ends);
+  border-image: url("/art/xmas/v1/snow.webp") 0 300 fill / 0 var(--ends) round;
+  pointer-events: none;
+}
+:root[data-skin="xmas"] .hero .seats::before {
+  right: 12px;
+  left: 12px;
+}
+:root[data-skin="xmas"] .dock::before {
+  --deep: 18px;
+  /* (behind the ball that hangs over it) */
+  z-index: 0;
+}
+
+/* ---------- the way to a friend's table: a glass ball on the bar ---------- */
+@media (max-width: 899px) and (min-height: 521px) {
+  :root[data-skin="xmas"] .dock-join .dock-icon {
+    background: radial-gradient(circle at 33% 26%, var(--xmas-snow) 0 5%, transparent 17%), radial-gradient(circle at 38% 32%, var(--gel-honey), var(--xmas-amber) 66%, var(--xmas-berry) 118%);
+  }
+  :root[data-skin="xmas"] .dock-join .dock-icon::before {
+    content: "";
+    position: absolute;
+    bottom: calc(100% - 3px);
+    left: 50%;
+    width: 16px;
+    height: 9px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, var(--xmas-amber), var(--gel-honey) 40%, var(--xmas-amber));
+    transform: translateX(-50%);
+  }
+  :root[data-skin="xmas"] .dock-join .dock-icon::after {
+    content: "";
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--gel-honey);
+    border-radius: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- Merry Christmas, in the top bar (home/SeasonTag.tsx): it plays the carols ---------- */
+.season-tag.is-xmas {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--xmas-red) 84%, var(--night)), var(--xmas-berry));
+  outline-color: color-mix(in oklab, var(--xmas-gold) 70%, transparent);
+  color: var(--color-text);
+}
+.season-tag.is-xmas small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gel-honey);
+}
+.season-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 9px;
+}
+.season-bars i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleY(0.4);
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="xmas"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+    animation: xmas-lights calc(9 * var(--dur-emphasis)) steps(1, end) infinite;
+  }
+  .season-bars i {
+    animation: xmas-bars calc(1.6 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+  .season-bars i:nth-child(2) {
+    animation-delay: calc(-0.7 * var(--dur-emphasis));
+  }
+  .season-bars i:nth-child(3) {
+    animation-delay: calc(-1.2 * var(--dur-emphasis));
+  }
+}
+/* (on most of the time, out for a breath, and a quick double wink) */
+@keyframes xmas-lights {
+  0%,
+  46% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.12;
+  }
+  66%,
+  76% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.12;
+  }
+  84%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes xmas-bars {
+  to {
+    transform: scaleY(1);
+  }
+}

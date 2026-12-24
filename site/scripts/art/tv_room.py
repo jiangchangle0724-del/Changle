@@ -10,6 +10,8 @@ RIM, RIM_Y = 1.535, -0.45                          # the page's table, seen by t
 SEAT_Y = -0.58                                     # the middle of the ring people sit on
 FLOOR = -1.10
 WALL = 2.45                                        # the window's line
+# what is covered in cloth, each with the colour its edges catch, and the floor's planks (xmas.py dresses the room again)
+CLOTH = dict(velvet=("#4a1f86", "#c79bff"), curtain=("#5a1f7e", "#ffb0e0"), rug="#3b1c6e", planks=("#2a1a4c", "#22153f", "#120b26"))
 
 
 def cam(px, left=LEFT, top=TOP, wide=WIDE, high=HIGH):
@@ -70,7 +72,7 @@ A0, A1 = -84, 84        # how far round the booth goes, either side of the far e
 
 
 def booth(strips=None):
-    vel, dark = velvet("velvet", "#4a1f86", "#c79bff"), mat("plinth", "#150f30", rough=0.4, coat=0.6, sss=0)
+    vel, dark = velvet("velvet", *CLOTH["velvet"]), mat("plinth", "#150f30", rough=0.4, coat=0.6, sss=0)
     gold = mat("gold", "gold", rough=0.22, metal=0.9, coat=0.5, sss=0)
     ring(pill(1.80, 2.18, FLOOR, -0.42, 0.03), A0 + 1, A1 - 1, dark)
     ring(pill(1.70, 2.16, -0.42, -0.12, 0.12), A0, A1, vel)                              # the seat
@@ -96,11 +98,11 @@ def floor():
     m = bpy.data.materials.new("floor"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = 0.16; b.inputs["Coat Weight"].default_value = 0.8; b.inputs["Coat Roughness"].default_value = 0.07
     tc = nt.nodes.new("ShaderNodeTexCoord"); br = nt.nodes.new("ShaderNodeTexBrick"); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(90)); mp.inputs["Scale"].default_value = (24, 11, 1)
-    br.inputs["Color1"].default_value = srgb("#2a1a4c"); br.inputs["Color2"].default_value = srgb("#22153f"); br.inputs["Mortar"].default_value = srgb("#120b26")
+    a, c, gap = CLOTH["planks"]; br.inputs["Color1"].default_value = srgb(a); br.inputs["Color2"].default_value = srgb(c); br.inputs["Mortar"].default_value = srgb(gap)
     br.inputs["Scale"].default_value = 1.0; br.inputs["Mortar Size"].default_value = 0.006; br.inputs["Brick Width"].default_value = 1.9; br.inputs["Row Height"].default_value = 0.24
     tc2 = nt.nodes.new("ShaderNodeNewGeometry"); nt.links.new(tc2.outputs["Position"], mp.inputs[0]); mp.inputs["Scale"].default_value = (1, 1, 1); nt.links.new(mp.outputs[0], br.inputs[0]); nt.links.new(br.outputs["Color"], b.inputs["Base Color"])
     give(o, m)
-    rug = mat("rug", "#3b1c6e", rough=0.95, coat=0, sss=0); lathe(round_profile([(0, FLOOR), (2.62, FLOOR), (2.62, FLOOR + 0.03), (0, FLOOR + 0.03)], 0.012), rug, 128, (0, SEAT_Y, 0))
+    rug = mat("rug", CLOTH["rug"], rough=0.95, coat=0, sss=0); lathe(round_profile([(0, FLOOR), (2.62, FLOOR), (2.62, FLOOR + 0.03), (0, FLOOR + 0.03)], 0.012), rug, 128, (0, SEAT_Y, 0))
     for r in (2.50, 2.40): torus(r, 0.012, (0, SEAT_Y, FLOOR + 0.03), m=mat("rugline", "#d9a441", rough=0.6, coat=0, sss=0), seg=128)
 
 
@@ -112,7 +114,7 @@ def table_stand():
 
 
 def curtains():
-    vel = velvet("curtain", "#5a1f7e", "#ffb0e0")
+    vel = velvet("curtain", *CLOTH["curtain"])
     for x0, x1 in ((-5.6, -3.45), (6.35, 8.4)):
         me = bpy.data.meshes.new("cur"); vs, fs = [], []; n = 220
         for i in range(n + 1):
@@ -152,8 +154,10 @@ def shoot(path, samples):
     s = bpy.context.scene; s.cycles.samples = samples; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.03; s.render.filepath = path; bpy.ops.render.render(write_still=True)
 
 
-def draw_room(path, img, px, samples, hour="night"):
+def draw_room(path, img, px, samples, hour="night", more=None):
+    """`more`: what else stands in it"""
     _, _, lamp, soft, tint = LIGHT[hour]; furnish(img, hour)
+    if more: more()
     light("AREA", (0, -0.4, 3.6), (0, -0.4, 0), lamp, "#ffe2c0", 1.6)                     # the lamp over the table
     light("AREA", (-2.6, -4.6, 4.6), (0, 0.8, 0), soft, tint, 2.0)
     light("AREA", (4.6, -3.2, 4.2), (4.0, 0.4, FLOOR), 60, "#d9ccff", 2.6)
