@@ -1,7 +1,7 @@
 #!/bin/bash
 # 打碟's phone page with a finger, on Apple's iPhone simulator (finger/Finger.swift): in Safari, and opened from the
 # home screen as an app. macOS with Xcode only; .github/workflows/dj-ios.yml runs it.
-#   bash run.sh OUT          (in site/, built already with VITE_ROOMS_URL=ws://127.0.0.1:8787, and `npm ci` done)
+#   bash run.sh OUT          (in site/, built already with VITE_ROOMS_URL=ws://127.0.0.1:4173/__rooms, and `npm ci` done)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SITE=$(cd "$HERE/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)

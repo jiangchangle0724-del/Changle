@@ -6,7 +6,8 @@
 // buttons are from outside, as a test usually does, took minutes on a Mac this slow, or never came back.
 // PHONE is the simulator's id, for the pictures; without it whoever plays the finger takes them (a rehearsal: rehearse.py).
 import { execFile } from "node:child_process";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
+import { connect } from "node:net";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 
@@ -96,7 +97,23 @@ async function DRIVE() {
     await sleep(500);
     door?.click();
   }
-  if (!(await till(() => document.querySelector(".djr-tabs"), 90000))) return say({ step: "never sat down" });
+  if (!(await till(() => document.querySelector(".djr-tabs"), 90000))) {
+    // (what this page can reach from here, for whoever reads the log)
+    const how = async (what, go) => {
+      const t = Date.now();
+      try { return `${what}: ${await go()} in ${Date.now() - t} ms`; } catch (e) { return `${what}: ${e} after ${Date.now() - t} ms`; }
+    };
+    const socket = (at) => new Promise((ok, no) => { const w = new WebSocket(at); w.onopen = () => (w.close(), ok("open")); w.onerror = () => no("refused"); setTimeout(() => no("nothing"), 15000); });
+    const code = location.hash.split("/").pop();
+    await say({ step: "never sat down", says: document.querySelector(".join-card")?.parentElement?.innerText.slice(0, 200), reach: [
+      await how("the rooms through this address", async () => (await fetch("/__rooms/api/time", { signal: AbortSignal.timeout(15000) })).status),
+      await how("their socket through it", () => socket(`ws://${location.host}/__rooms/room/${code}/ws`)),
+      await how("their own port", async () => (await fetch("http://127.0.0.1:8787/api/time", { signal: AbortSignal.timeout(15000) })).status),
+      await how("their own port's socket", () => socket(`ws://127.0.0.1:8787/room/${code}/ws`)),
+    ] });
+    await want({ do: "shot", name: `${part}00 never sat down` });
+    return want({ do: "end" });
+  }
   await sleep(4000);
 
   // where this page lies on the glass: a press in the middle of it, on a sheet of nothing. (Safari's tips on a new phone
@@ -231,7 +248,18 @@ const answers = {
   "/__look": (w) => (picture(w.name), {}),
 };
 
-createServer((q, s) => {
+// The rooms server (wrangler, 8787) through this one's own address, at /__rooms: iOS 27's Safari never got through to a second
+// port of the same computer (Dec 24: the page came, 正在入座 stayed).
+const ROOMS = "/__rooms";
+const server = createServer((q, s) => {
+  if (q.url.startsWith(`${ROOMS}/`)) {
+    const to = request({ host: "127.0.0.1", port: 8787, path: q.url.slice(ROOMS.length), method: q.method, headers: { ...q.headers, host: "127.0.0.1:8787" } }, (r) => {
+      s.writeHead(r.statusCode, r.headers);
+      r.pipe(s);
+    });
+    to.on("error", (e) => (note({ rooms: String(e).slice(0, 200), path: q.url }), s.headersSent ? s.end() : s.writeHead(502).end()));
+    return void q.pipe(to);
+  }
   const { pathname } = new URL(q.url, "http://127.0.0.1");
   const answer = answers[pathname];
   if (answer) {
@@ -253,4 +281,20 @@ createServer((q, s) => {
   s.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
   if (!file.endsWith(".html")) return void createReadStream(file).pipe(s);
   s.end(readFileSync(file, "utf8").replace("<head>", `<head><script>(${SAID})();(${DRIVE})()</script>`));
-}).listen(Number(port), "127.0.0.1");
+});
+// (a table's socket: handed on as it came)
+server.on("upgrade", (q, from, first) => {
+  if (!q.url.startsWith(`${ROOMS}/`)) return void from.destroy();
+  const to = connect(8787, "127.0.0.1", () => {
+    const heads = [];
+    for (let i = 0; i < q.rawHeaders.length; i += 2) heads.push(`${q.rawHeaders[i]}: ${/^host$/i.test(q.rawHeaders[i]) ? "127.0.0.1:8787" : q.rawHeaders[i + 1]}`);
+    to.write(`GET ${q.url.slice(ROOMS.length)} HTTP/1.1\r\n${heads.join("\r\n")}\r\n\r\n`);
+    if (first.length) to.write(first);
+    from.pipe(to).pipe(from);
+  });
+  note({ socket: q.url, who: /iPhone/.test(q.headers["user-agent"] ?? "") ? "phone" : "TV" });
+  const gone = (e) => (note({ socket: q.url, gone: String(e ?? "").slice(0, 160) }), from.destroy(), to.destroy());
+  from.on("error", gone);
+  to.on("error", gone);
+});
+server.listen(Number(port), "127.0.0.1");

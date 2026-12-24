@@ -1,7 +1,7 @@
 """The iPhone check (run.sh) without a Mac: Playwright's phone and a made-up finger, to see that the page's own way
 through it (serve.mjs, DRIVE) finds every button. What only an iPhone does (its keyboard, what it draws) isn't here.
 
-Needs the rooms server on 8787 and the site built with VITE_ROOMS_URL=ws://127.0.0.1:8787.
+Needs the rooms server on 8787 and the site built with VITE_ROOMS_URL=ws://127.0.0.1:4173/__rooms.
 usage: python3 scripts/ios_dj/rehearse.py DIST OUT [webkit|chromium]
 """
 import json, os, re, subprocess, sys, time, urllib.request
