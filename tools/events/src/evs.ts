@@ -1,13 +1,15 @@
 // The published events as the pages have them (src/view/ev.ts): one language, light pictures, short names.
 import { SOURCE_ZH, webUrl, type Lang } from "./labels";
 import { lighter, picKey, throughUs } from "./pictures";
-import { calm } from "./title";
+import { shown } from "./title";
 import type { PublicEvent, Tag } from "./types";
 import { dayOf, type Ev } from "./view/ev";
 import { slugOf } from "./view/slug";
 
 /** The libraries' programs: many, alike, and with the same banners. Not the ones to show first. */
 export const LIBRARY = /^(vpl|rpl|bpl|[a-z-]+-library):/;
+/** Somebody else's at a library (WorkBC's résumé clinic at a branch, a conversation circle): with the libraries' own. Library Square is a pub. */
+const AT_A_LIBRARY = /\blibrar(y|ies)\b(?! (square|pub|district))/i;
 
 export const isFree = (e: Pick<PublicEvent, "isFree" | "tags">) => e.isFree === true || e.tags.includes("free");
 
@@ -43,7 +45,7 @@ const short = (iso: string) => iso.slice(0, 16);
 
 export function evOf(e: PublicEvent, lang: Lang, shared: Set<string>): Ev {
   const zh = lang === "zh";
-  const name = calm(e.title);
+  const name = shown(e.title);
   const t = zh && e.titleZh ? e.titleZh : name;
   const ev: Ev = { s: slugOf(e.id), id: e.id, t, a: e.allDay || e.timeTBD ? dayOf(e.start) : short(e.start), n: sourceName(e.sourceName, lang) };
   if (t !== name) ev.o = name;
@@ -76,7 +78,7 @@ export function evOf(e: PublicEvent, lang: Lang, shared: Set<string>): Ev {
     ev.y = Math.round(e.lat * 1e5) / 1e5;
     ev.z = Math.round(e.lon * 1e5) / 1e5;
   }
-  if (LIBRARY.test(e.id)) ev.lib = 1;
+  if (LIBRARY.test(e.id) || AT_A_LIBRARY.test(e.venue ?? "")) ev.lib = 1;
   const q = e.tags.map((tag) => TAG[tag] ?? "").join("");
   if (q) ev.q = q;
   return ev;

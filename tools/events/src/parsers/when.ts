@@ -123,6 +123,13 @@ export function readWhen(words: string, today: string): When | null {
 
   const first = found[0];
   const more = DAY_AFTER.exec(text.slice(first.to));
+  // "Nov 27 - 26": a year of days, its last month not said because it's the first one's (the City of
+  // Burnaby's year-long exhibition); the one that's on now
+  if (more && !first.year && !more[3] && /^(-|–|—|to)$/i.test(more[1]) && Number(more[2]) === first.day - 1) {
+    const now = Number(today.slice(0, 4));
+    const y = dayOf(now, first.month, first.day) <= today ? now : now - 1;
+    return { start: dayOf(y, first.month, first.day), end: dayOf(y + 1, first.month, Number(more[2])), allDay: true };
+  }
   if (more && !first.year && Number(more[2]) > first.day) {
     const last = { month: first.month, day: Number(more[2]), year: more[3] ? Number(more[3]) : null };
     const y = yearOf(last, today);

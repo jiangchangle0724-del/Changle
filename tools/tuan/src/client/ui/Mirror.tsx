@@ -4,7 +4,6 @@
 // never fetches this: there the top of the page stands over what's being changed (ShopEdit.tsx).
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopCard } from "../../api";
-import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { t } from "../i18n";
 
@@ -14,7 +13,7 @@ export interface Worn {
   at: Part | "top" | null;
 }
 
-export function Mirror({ slug, worn, at }: { slug: string } & Worn) {
+export function Mirror({ slug, page, worn, at }: { slug: string; /** its address */ page: string } & Worn) {
   const frame = useRef<HTMLIFrameElement>(null);
   // (it says so once it's drawn, and again after it's loaded anew)
   const [asked, setAsked] = useState(0);
@@ -32,7 +31,7 @@ export function Mirror({ slug, worn, at }: { slug: string } & Worn) {
     <aside class="mirror" aria-label={t("mirrorTitle")}>
       <p class="field-label">{t("mirrorTitle")}</p>
       <div class="mirror-phone">
-        <iframe ref={frame} src={`${BASE}/s/${slug}?mirror`} title={t("mirrorTitle")} />
+        <iframe ref={frame} src={`${page}${page.includes("?") ? "&" : "?"}mirror`} title={t("mirrorTitle")} />
       </div>
       <p class="hint">{t("mirrorLine")}</p>
     </aside>

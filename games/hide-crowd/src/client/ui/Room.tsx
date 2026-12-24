@@ -9,7 +9,7 @@ import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/prot
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
-import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { openRoomClient, roomInfo, type ConnectionState, type RoomConnection } from "../net";
 import { asHat, noteHats, type Hat } from "../dango";
 import { afterTry, hatsWon, loadLevels, savedHat, saveHat, whereNow, type LevelRecord, type Records } from "../levels";
 import { hold, wallNow } from "../now";
@@ -91,6 +91,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     };
     document.addEventListener("visibilitychange", visibility);
     line.current.reset();
+    setFatal(null);
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
@@ -159,11 +160,32 @@ function useLineTold({ view, status, word, send }: Session): void {
   }, [playing, view]);
 }
 
+/** a phone at the door of a full room asks this often whether there's a place */
+const DOOR_MS = 5_000;
+
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
-  return useSession(
+  const [knock, setKnock] = useState(0);
+  const session = useSession(
     (onMessage, onStatus) => openRoomClient(code, role, identity(role === "screen"), role === "screen" ? "TV" : savedName() || t("you"), lang, onMessage, onStatus),
-    `${code}:${role}`
+    `${code}:${role}:${knock}`
   );
+  // (nine at a table for eight: whoever is left at the door goes in by themselves when somebody leaves, and goes back to
+  // the table with everyone when the game is over)
+  const waiting = session.fatal === "full" && role === "player";
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void roomInfo(code).then(
+        (info) => {
+          if (!info.exists || !info.full) setKnock((n) => n + 1);
+        },
+        () => undefined
+      );
+    }, DOOR_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting, code]);
+  return session;
 }
 
 export function usePracticeSession(lang: Lang): Session {
@@ -293,7 +315,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
     return () => window.clearTimeout(timer);
   }, [view?.ended]);
 
-  const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
+  const fatalText = session.fatal ? t(session.fatal === "full" && props.role === "screen" ? "fullTv" : session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
   if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} online={online} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} send={session.send} listen={session.listen} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
   return <PhoneInRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
@@ -609,7 +631,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
       <main class="page">
         {top}
         <div class="page-body notice-body">
-          {!props.fatalText && <span class="spinner" aria-hidden="true" />}
+          {(!props.fatalText || session.fatal === "full") && <span class="spinner" aria-hidden="true" />}
           <p class="notice-text" role="status">
             {props.fatalText ?? t(session.status === "offline" ? "reconnecting" : "connecting")}
           </p>

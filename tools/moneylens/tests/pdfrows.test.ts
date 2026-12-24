@@ -102,6 +102,67 @@ test("what a page says of its own, after the table or over its names, is no part
   }
 });
 
+/** More rows than a page holds, and the pages they are on. */
+const LONG = months(500000, Array.from({ length: 34 }, (_, i): [number, number, string] => [1 + Math.floor(i * 0.8), i % 9 === 4 ? 90000 : -1000 - 37 * i, i % 9 === 4 ? PAYS[0]! : SHOPS[i % SHOPS.length]!]));
+const longPages = (look: Partial<Look> = {}): PdfPage[] => webTable([...HEAD, "Opening balance $5,000.00"], NAMES, rowsOf(LONG), { ...PLAIN, widths: [60, 90, 80, 80, 90], ...look });
+/** Where the lines of a page stand, from the top down. */
+const heights = (page: PdfPage): number[] => [...new Set(page.runs.map((run) => run.y))].sort((a, b) => a - b);
+
+test("a row whose cells a printer set a few points up or down from each other, where the page ends, is one row", () => {
+  // (another program that prints web pages moves the cells that meet the page's end, each by as much as it needs)
+  for (const cells of ["top", "middle", "bottom"] as const) for (const by of [-4, -2.5, 2.5, 4]) for (const what of ["the day", "the amounts", "the words"] as const) {
+    const pages = longPages({ cells }), [first] = pages, end = Math.max(...first!.runs.filter((run) => run.x > 380).map((run) => run.y));
+    const own = (x: number): boolean => (what === "the day" ? x < 110 : what === "the words" ? x > 110 && x < 200 : x > 200);
+    // (a name of several lines is moved whole: the lines from there to the end)
+    const from = what === "the words" ? end - (cells === "top" ? 3 : cells === "middle" ? 18 : 30) : end - 3, runs = first!.runs.map((run) => (own(run.x) && run.y >= from ? { ...run, y: run.y + by } : run));
+    if (what === "the words" && first!.runs.filter((run) => own(run.x) && run.y >= from).length !== first!.runs.filter((run) => own(run.x) && run.y >= end - 3).length) continue;
+    right([{ ...first!, runs }, ...pages.slice(1)], LONG, 500000, `${what} by ${by}, ${cells}`);
+  }
+});
+
+test("a line that a page's end cuts through, and that is printed on both pages, is there once", () => {
+  for (const again of [true, false]) for (const cells of ["top", "middle", "bottom"] as const) {
+    const pages = longPages({ cells, again }), [first, second] = pages, last = heights(first!).at(-1)!;
+    const names = again ? heights(second!).filter((y) => second!.runs.some((run) => run.y === y && NAMES.includes(run.text))).at(-1)! : 40;
+    const down = names + 12, over = first!.runs.filter((run) => run.y === last).map((run) => ({ ...run, y: down }));
+    const rest = second!.runs.map((run) => (run.y > names ? { ...run, y: run.y + 13 } : run));
+    // (only a line that says which it is: one with the balance after it, or words by themselves)
+    if (!over.some((run) => run.x > 380) && !over.every((run) => run.x > 110 && run.x < 200)) continue;
+    right([first!, { ...second!, runs: [...rest, ...over] }, ...pages.slice(2)], LONG, 500000, `${again ? "names again" : "names once"}, ${cells}`);
+  }
+});
+
+test("two days, or two amounts, in columns so narrow that they touch are two", () => {
+  const two = FEW.map((l) => [l.posted, l.posted, l.words, l.amount < 0 ? money(l.amount) : "", l.amount > 0 ? money(l.amount) : "", money(l.balance)]);
+  const names = ["Transaction date", "Posting date", "Description", "Withdrawals ($)", "Deposits ($)", "Balance ($)"];
+  const look: Look = { ...PLAIN, widths: [58, 58, 110, 80, 70, 70], edges: ["left", "left", "left", "right", "right", "right"], named: ["left", "left", "left", "right", "right", "right"] };
+  const pages = webTable([...HEAD, "Opening balance $5,000.00"], names, two, look);
+  // (what a printer that writes a whole line at once makes of them: one run, with no space where the columns meet)
+  const touching = pages.map((page) => {
+    const runs: PdfPage["runs"] = [];
+    for (const run of page.runs) {
+      const last = runs[runs.length - 1];
+      const both = last && last.y === run.y && ((/^2026-\d\d-\d\d$/.test(last.text) && /^2026-/.test(run.text)) || (/^[\d,]+\.\d\d$/.test(last.text) && /^[\d,]+\.\d\d$/.test(run.text) && run.x - last.x < 90));
+      if (both) runs[runs.length - 1] = { ...last, text: last.text + run.text, w: run.x + run.w - last.x };
+      else runs.push(run);
+    }
+    return { ...page, runs };
+  });
+  assert.ok(touching[0]!.runs.some((run) => run.text === "2026-11-022026-11-02") && touching[0]!.runs.some((run) => /\.\d\d\d/.test(run.text)), "days and amounts touch");
+  right(touching, FEW, 500000, "touching");
+});
+
+test("a line that says the table goes on is no part of the row under it", () => {
+  for (const cells of ["top", "middle", "bottom"] as const) for (const said of ["(continued)", "Continued from the page before", "(suite)"]) {
+    const pages = longPages({ cells }).map((page, i) => {
+      if (!i) return page;
+      const names = heights(page).filter((y) => page.runs.some((run) => run.y === y && NAMES.includes(run.text))).at(-1)!;
+      return { ...page, runs: [...page.runs.map((run) => (run.y > names ? { ...run, y: run.y + 13 } : run)), { text: said, x: 115, y: names + 13, w: said.length * 4.4, h: 9 }] };
+    });
+    right(pages, LONG, 500000, `${said}, ${cells}`);
+  }
+});
+
 test("rows with no more between them than between the lines of one", () => {
   for (const cells of ["top", "middle", "bottom"] as const) right(webTable([...HEAD, "Opening balance $5,000.00"], NAMES, rowsOf(FEW), { ...PLAIN, pad: [0.4, 5], cells }), FEW, 500000, cells);
 });

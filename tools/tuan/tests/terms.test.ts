@@ -36,6 +36,10 @@ it("where and when it's picked up", () => {
   expect(places("取货：8181 Cambie Rd, Richmond 周六 14:00–17:00")).toEqual(["列治文 | richmond | 8181 Cambie Rd, Richmond | 周六 14:00–17:00"]);
   expect(places("自提：列治文/本拿比 周日 11:00-14:00")).toEqual(["列治文 | richmond |  | 周日 11:00-14:00", "本拿比 | burnaby |  | 周日 11:00-14:00"]);
   expect(places("Order by Friday 8pm. Pickup Saturday 2-5pm at Metrotown")).toEqual(["Metrotown | burnaby |  | Saturday 2-5pm"]);
+  expect(places("取货点：Metrotown / Richmond Brighouse")).toEqual(["Metrotown | burnaby |  | ", "Richmond Brighouse | richmond |  | "]);
+  // an area on one line, and where in it on another
+  expect(places("Burnaby pickup Saturday 2-5pm\nPickup: Metrotown Burnaby")).toEqual(["Metrotown Burnaby | burnaby |  | Saturday 2-5pm"]);
+  expect(places("周六列治文自取\n取货：8181 Cambie Rd, Richmond")).toEqual(["列治文 | richmond | 8181 Cambie Rd, Richmond | 周六"]);
   // nowhere said, and what's no place at all
   expect(places("【周末小厨房】周六自取\n订金$20，取货付清\n只自提，不送货")).toEqual([]);
 });

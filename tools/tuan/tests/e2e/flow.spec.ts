@@ -589,7 +589,7 @@ test("home: new shops wear a tag but have no separate row when every shop is new
 test("home: the group buys open now, found by a word or a kind of shop, each card saying what it is and how it reaches you; a shop can keep off it", async ({ browser, request }) => {
   // (both engines use one database, where the other tests' group buys are open too: this run's have a word of their own, and close sooner)
   const w = word();
-  const rice = await start(request, { title: `首页的团 ${w}`, closesAt: Date.now() + 5 * 3_600_000, items: [...offerDoc(0).items, { section: "米面", name: `首页专属挂面 ${w}`, price: 699, unit: "pack" }] });
+  const rice = await start(request, { title: `首页的团 ${w}`, closesAt: Date.now() + 5 * 3_600_000, points: offerDoc(0).points.map((point, at) => ({ ...point, area: at ? "" : "vancouver-west" })), items: [...offerDoc(0).items, { section: "米面", name: `首页专属挂面 ${w}`, price: 699, unit: "pack" }] });
   const farm = await start(request, { title: `菜园的团 ${w}`, closesAt: Date.now() + 3 * 3_600_000 });
   const farmName = `山边农场 ${w}`;
   const renamed = await request.post(`/tuan/api/my/shops/${farm.slug}`, { headers: as(SESSION.leader), data: { name: farmName, kind: "farm", about: "自家种的菜，周六自提。", contact: "微信 farm-test", pay: "现金", permit: "" } });
@@ -608,8 +608,9 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await expect(cards.nth(0).locator(".deal-shop")).toHaveText(farmName);
   const card = cards.nth(1);
   await expect(card.locator(".deal-shop")).toHaveText("大米团（测试）");
-  // (its stub: when it closes, how many places it's picked up at, how many are in)
-  await expect(card.locator(".stub-fact")).toHaveText([/^截单(今天|明天) \d\d:\d\d$/, "取货3 处可选", "已跟团1 单"]);
+  // (its stub: when it closes, where it's picked up, how many are in; without an area, how many places)
+  await expect(cards.nth(0).locator(".stub-fact").nth(1)).toHaveText("取货3 处可选");
+  await expect(card.locator(".stub-fact")).toHaveText([/^截单(今天|明天) \d\d:\d\d$/, "取货温西 +2", "已跟团1 单"]);
   // (no picture: its first goods say what's in it)
   await expect(card.locator(".deal-goods")).toHaveText(/^五常大米 10kg、东北珍珠米 15lb、黄小米 2lb、土鸡蛋 30 枚、/);
   await expect(card.locator(".badge")).toHaveText([/^还剩 [45] 小时$/, "满 $68 免运费"]);

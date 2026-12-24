@@ -12,7 +12,7 @@ import type { T } from "../i18n";
 const t = (zh: string, en: string): T => ({ zh, en });
 
 export const PAPER = t("客厅日报", "The Living Room Times");
-export const EXTRA = t("号外！号外！", "Extra! Extra!");
+export const EXTRA = t("今晚头条，新鲜出炉！", "Extra! Extra!");
 
 /** What happened, by what the front page is about. */
 export type Beat = "caught" | "escaped" | "framed" | "quiet" | "guessed" | "kept" | "pk" | "tie" | "classic" | "read" | "polite";

@@ -187,14 +187,19 @@ export function termsOf(text: string, now: number): Terms {
       }
       // "列治文/本拿比": two places
       const several = place.split(/[/、]| (?:and|or) /).map(trimmed).filter(Boolean);
-      const each = several.length > 1 && several.every((one) => placesIn(one).length === 1 && Array.from(one).length <= 16) ? several : [place];
+      const each = several.length > 1 && several.every((one) => placesIn(one).length === 1 && Array.from(one).length <= (CJK.test(one) ? 16 : 32)) ? several : [place];
       for (const one of each) {
         const street = STREET.exec(one)?.[0] ?? "";
         const area = placesIn(one)[0] ?? "";
         const known = areas.find(({ id }) => id === area);
         // (a street and number is the address; the place goes by its area)
         const name = street && known ? (CJK.test(line) ? known.zh : known.en) : one;
-        if (!points.some((point) => point.name === name)) points.push({ name: Array.from(name).slice(0, 40).join(""), area, address: street ? one : "", hours: time });
+        const same = points.find((point) => point.name === name);
+        // (said twice: what the second adds)
+        if (same) {
+          same.address ||= street ? one : "";
+          same.hours ||= time;
+        } else points.push({ name: Array.from(name).slice(0, 40).join(""), area, address: street ? one : "", hours: time });
       }
       continue;
     }
@@ -210,9 +215,16 @@ export function termsOf(text: string, now: number): Terms {
       bring = { areas: [...new Set([...before.areas, ...where])], fee: fee ?? before.fee, min: min ?? before.min, freeFrom: freeFrom ?? before.freeFrom };
     }
   }
-  if (hours) for (const point of points) point.hours ||= hours;
+  // ("Burnaby" on one line and "Metrotown, Burnaby" on another are one place: the one that says where)
+  const places = points.filter((point) => {
+    const only = !point.address && areas.some(({ id, zh, en }) => id === point.area && [zh, en.toLowerCase()].includes(point.name.toLowerCase()));
+    const where = only && points.find((other) => other !== point && other.area === point.area);
+    if (where) where.hours ||= point.hours;
+    return !where;
+  });
+  if (hours) for (const point of places) point.hours ||= hours;
   // (each area at its own fee, and what's said of them all)
   const all = bring as TermsDelivery | null;
   const delivery = apart.length ? apart.map((one) => ({ ...one, min: all?.min ?? 0, freeFrom: all?.freeFrom ?? null })) : all ? [all] : [];
-  return { closesAt, points: points.slice(0, 6), delivery };
+  return { closesAt, points: places.slice(0, 6), delivery };
 }
