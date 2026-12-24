@@ -28,7 +28,7 @@ const SAYS: Record<LimboPick, [zh: string, en: string]> = {
   steady: ["仰到横杆，一动不动撑住", "Lean to the bar, then don't move"],
   moving: ["横杆上下浮动，跟住它", "The bar floats up and down: follow it"],
   tilt: ["往后仰，还要往边上歪", "Lean back, and to one side"],
-  walk: ["最难：仰着走四步，真钻过去", "The hard one: four steps, bent back"],
+  walk: ["最难：仰着走四步", "Hardest: take four steps"],
   party: ["每一杆换一种玩法", "Another twist every bar"],
   blind: ["看不到角度，全凭感觉", "No numbers: go by feel"],
   bar: ["拉根杆子，手机放音乐记分", "Your own stick; the phone keeps score"],

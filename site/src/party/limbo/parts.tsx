@@ -4,7 +4,7 @@ import type { LimboBar } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
 import { BOW_DEG, FALL_MS, STAND_FREE, WALK_HIT_MS, WALK_SETTLE_MS, atBar, atSide, fallLine, followGapAfter, hitAfter, holdAfter, leanFrom, nearFall, nearHit, pastAfter, riseFor, standingOf, standingWatch, underBar } from "./measure";
-import { STEP_RISE, stepCounter, type V3 } from "./steps";
+import { STEP_RISE, pushOf, stepCounter } from "./steps";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -289,8 +289,6 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
 const DEAF_MS = 1500;
 /** ...so on that one they go under by themselves, a step this often, for as long as they stay down. */
 const DEAF_STEP_MS = 900;
-/** (nothing at all, to the last digit, is a phone without a gyroscope saying that it can't tell) */
-const v3 = (a: DeviceMotionEventAcceleration | null): V3 | null => (a && a.x !== null && a.y !== null && a.z !== null && (a.x || a.y || a.z) ? [a.x, a.y, a.z] : null);
 
 /**
  * Walk under (走过去) while `on`: lean back to `target`, then take `need` steps (steps.ts) without coming
@@ -339,9 +337,9 @@ export function useWalk(on: boolean, target: number, onPass: (deg: number) => vo
     if (!on) return;
     const count = stepCounter();
     const read = (e: DeviceMotionEvent) => {
-      const all = v3(e.accelerationIncludingGravity);
-      if (!all) return;
       const t = performance.now();
+      const push = pushOf(e, t);
+      if (!push) return;
       const r = run.current;
       r.heard = t;
       // (only just at the bar: how they got down there isn't a step)
@@ -349,7 +347,7 @@ export function useWalk(on: boolean, target: number, onPass: (deg: number) => vo
         r.there = r.at;
         count.calm();
       }
-      const took = count.add({ t, all, own: v3(e.acceleration) }, riseFor(STEP_RISE, r.at ? t - r.since : 0));
+      const took = count.add(push, riseFor(STEP_RISE, r.at ? t - r.since : 0));
       if (took && r.at && !done.current && t - r.since >= WALK_SETTLE_MS) step.current(t);
     };
     window.addEventListener("devicemotion", read);

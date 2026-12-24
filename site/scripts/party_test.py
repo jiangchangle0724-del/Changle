@@ -3620,7 +3620,7 @@ def lean_to(pg, deg):
 # A stand-in for the motion sensor as well (走过去 counts steps by it): the earth's pull the way the stand-in
 # tilt has the phone, sixty times a second, and a dip and a rise of it for every foot that comes down
 # (window.__steps has when, in seconds).
-FAKE_MOTION = """() => {
+FAKE_WALK = """() => {
   if (window.__motion) return;
   window.__steps = [];
   window.__motion = setInterval(() => {
@@ -4551,7 +4551,7 @@ def t_limbo_walk_single(browser):
     ok("空出两米" in pg.locator(".lb-howto").inner_text() and pg.locator(".lb-how li").count() == 3, "how it goes, and to clear the floor first")
     shot(pg, "lb-walk-setup")
     fake_sensor(pg)
-    pg.evaluate(FAKE_MOTION)
+    pg.evaluate(FAKE_WALK)
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "再仰着往前走 4 步" in pg.locator(".lb-ask").inner_text(), 6000), "before the turn it says what this bar asks")
     pg.get_by_role("button", name="准备好了").click()
@@ -4617,7 +4617,7 @@ def t_limbo_walk_closest(browser):
     limbo_up(pg)
     limbo_mode(pg, "走过去")
     fake_sensor(pg)
-    pg.evaluate(FAKE_MOTION)
+    pg.evaluate(FAKE_WALK)
     pg.get_by_role("button", name="放音乐，开始").click()
     for who, lean, steps in (("Steve", 34, 1), ("Mia", 22, 3)):
         ok(until(lambda: who in said(pg), 6000), f"{who}'s turn")
@@ -4969,7 +4969,7 @@ def t_limbo_walk_online(browser):
     mia, jay = guests
     tv = limbo_tv(browser, host)
     for g in everyone:
-        g.evaluate(FAKE_MOTION)
+        g.evaluate(FAKE_WALK)
     host.get_by_role("button", name="开始", exact=True).click()
     for g in everyone:
         g.wait_for_selector(".lb .gauge", timeout=14000)

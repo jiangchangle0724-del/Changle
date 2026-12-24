@@ -8,9 +8,12 @@
  *     way round (an iPhone's are).
  *  2. A step is told at once: within a third of a second of the foot coming down.
  *  3. What went before `calm` isn't a step, and a lone knock isn't two.
+ *  4. A recording made by …/play?c=steps (stepsRecord.ts) comes back out of its text the way it went in: the
+ *     same steps are counted in it.
  */
 import { readFileSync } from "node:fs";
-import { STEP_RISE, stepCounter, type V3 } from "../src/party/limbo/steps";
+import { STEP_RISE, stepCounter, type Push, type V3 } from "../src/party/limbo/steps";
+import { pack, unpack } from "../src/party/limbo/stepsRecord";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -90,6 +93,25 @@ for (const c of cutsOf("standing")) ok(count(readings(c)) === 0, `standing still
   c.calm();
   ok(feed(c, steps([1], 1.6), 1.02, 1.1).length === 0, "and what was under way when they got to the bar doesn't count");
 }
+
+// 4. a recording, there and back
+for (const c of cutsOf("walking")) {
+  const x = readings(c);
+  const m = mean(x);
+  const again = (pushes: Push[]) => {
+    const k = stepCounter();
+    return pushes.filter((p) => k.add(p)).length;
+  };
+  for (const how of ["own", "all"] as const) {
+    const pushes: Push[] = x.map((v, i) => ({ t: 5000 + i * 20, all: v, own: how === "own" ? (v.map((q, j) => q - m[j]) as unknown as V3) : null }));
+    const text = pack({ counted: 9, real: 10, pushes });
+    const back = unpack(` ${text}\n`);
+    ok(back?.counted === 9 && back.real === 10 && !!back.pushes[0].own === (how === "own"), `a recording (${how}) of person ${c.who} says how many were counted and how many taken: ${text.length} characters`);
+    const n = again(back!.pushes);
+    ok(Math.abs(n - c.steps) <= 2, `...and holds their ${c.steps} steps: ${n}`);
+  }
+}
+ok(unpack("something else") === null, "anything else isn't one");
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);

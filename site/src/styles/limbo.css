@@ -1501,3 +1501,41 @@ html[data-turned] .lb-keeps {
 .lb-foot > .net-wait {
   align-self: center;
 }
+
+/* ---------- …/play?c=steps: a recording of somebody's steps (StepsLab.tsx) ---------- */
+.lb-lab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 100%;
+  padding: var(--space-4) var(--gutter);
+  text-align: center;
+}
+.lb-lab p {
+  max-width: 30ch;
+  margin: 0;
+  color: var(--color-text-2);
+}
+.lb-lab-word {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+}
+.lb-lab-word.is-number {
+  color: var(--gel);
+  font-size: var(--text-poster);
+  line-height: 1;
+}
+.lb-lab-real {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.lb-lab-real b {
+  min-width: 2ch;
+  font-size: var(--text-2xl);
+}
+.lb-lab-real .icon-btn {
+  background: var(--dusk);
+}

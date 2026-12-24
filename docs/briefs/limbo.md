@@ -10,11 +10,12 @@
 - 稳住：仰到位以后一动不动撑住，一晃就重来，每杆要撑得更久。
 - 跟着动的杆：横杆上下浮动，跟着它仰下去又回来，跟丢超过 3 秒就出局。
 - 歪着过：往后仰的同时往左或往右歪到指定角度，每杆方向随机。
-- 派对：每杆随机一种（经典、稳住、跟着动的杆、歪着过）。
+- 走过去（最难）：仰到横杆的角度，再仰着往前走四步，手机数着步子，舞台上的小人跟着一步一步钻过去；半路起来就碰杆，出局。
+- 派对：每杆随机一种（经典、稳住、跟着动的杆、歪着过；走过去要先腾地方，不会突然抽到）。
 - 盲仰：看不到自己的角度，凭感觉仰到目标，离得最远的喝。
 - 真杆子（只有单机）：拉一根真杆子，手机放音乐记分。
 
-横杆从 20° 一路降到 90°（手机平躺，再低测不到了；稳住和歪着过到 82° 为止）：到了底谁都过的话，最慢到位的出局；跟着动的杆比跟得松不松，平均离杆最远的出局（全员同差或有手机没报差值就继续下一杆）。过杆有解说喊话（跟页面的语言，越深越夸张），没过有叹气。
+横杆从 20° 一路降到 90°（手机平躺，再低测不到了；稳住、歪着过和走过去到 82° 为止）：到了底谁都过的话，最慢到位的出局；跟着动的杆比跟得松不松，平均离杆最远的出局（全员同差或有手机没报差值就继续下一杆）。过杆有解说喊话（跟页面的语言，越深越夸张），没过有叹气。
 
 腰硬的、老人小孩可以让自己的横杆高两格：开局前点一下小人打开，每一杆都是大家两杆以前的角度（盲仰和真杆子没有）。
 
@@ -24,6 +25,7 @@
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/limbo.ts`（每种杆子要什么、跟着动的杆的路线 `barAngleAt`、派对怎么抽）
 - 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是三张图的说明、一句话的要求、规则页的字；`Modes.tsx` 是选玩法（按钮上面一行，点开是单子）；`replay.ts` 是结束的回放；`tip.ts` 是歪手机时画面跟着转；`Keepsake.tsx` 是结束的「视频 / 海报」（`useKeepsake`：按钮和弹层），`poster.ts` 画海报，`film/` 做回放视频（`script.ts` 剧本：放哪几段、每一刻是什么，全在拍子上；`film.ts` 另开一个舞台一帧一帧走、写成 MP4；`paint.ts` 天空、巨字、条纹、片尾；`sound.ts` 配乐和音效；`can.ts` 这台手机能不能做），`sky.ts` 是海报和视频共用的天空；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
+- 走过去：数步子是 `site/src/party/limbo/steps.ts`（`stepCounter()`，纯函数，一条一条喂 `devicemotion` 的读数），`parts.tsx` 的 `useWalk` 把它和仰的角度合起来（到位、走了几步、快碰杆了、摔了），数在 `measure.ts`（`WALK_GIVE`、`WALK_HIT_MS`、`riseFor`），舞台上的走法在 `figure.ts`（`FigureState.go` 是走了多少，`striding`、`flopping`、`walkedOut`）
 - 横杆高两格：角度在规则里（`easedAngle`、`angleFor`、`barTo`），记在这部手机上、名字旁的「↑2」和共用舞台上怎么画在 `ease.ts`，三处开关（点小人的卡片、「换」里的一排名字、结束页问一句）在 `EaseSwitch.tsx`
 - 只支持竖屏：`site/src/party/limbo/portrait.ts`（真的横着、又是手机才转回来：有的屏幕竖着也说自己转了 90°；转回来以后手机横屏的布局都要让开，写成 `:where(html:not([data-turned]))`，小结的三个按钮、「下一道」和视频的高度 12-22 晚上补上了；`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
@@ -40,6 +42,7 @@
 
 - `site/tests/engine.test.ts` 里名字以 `limbo` 开头的测试
 - `site/tests/limbo-measure.test.ts`：判定的小零件和滤波（`eulerOf` 反得回去；滤波：不动就是原值、±2° 的抖只剩五分之一、仰 30° 在 60 Hz 下 170 ms 内读到、20 Hz 的假传感器 300 ms；迟滞和撑住进度的数；站直校准：倒数里什么算站着、取最低的那次、手里拿着不算、站直 16° 按 10° 算、平躺还是 90°、鞠躬不算站直；仰过头：摔倒线在横杆后 20°、过线 350 ms 算摔、晃过去马上回来不算、70° 及更深的杆没有线）。CI 的 `site.yml` 里有它一行。
+- `site/tests/limbo-steps.test.ts`：数步子。真人的几秒钟（`tests/fixtures/limbo-steps.json`，MHEALTH 数据集胸口的传感器，CC BY 4.0）：走路数得对、放慢到六成也对、读数三条一起来也对、苹果和安卓的正负号都对，站着和弯腰不数。CI 的 `site.yml` 里有它一行。
 - `site/tests/limbo-replay.test.ts`：回放留了什么（最后三秒、从站直开始、举着不动的也在）、挑哪几段、差几度。CI 的 `site.yml` 里有它一行。
 - `site/tests/limbo-film.test.ts`：回放视频的剧本：换镜头、「过了 / 摔了」、从杆下出来都在拍子上，换画面时条纹正好盖住，仰的角度不跳，总长不到 19 秒。CI 的 `site.yml` 里有它一行。
 - 苹果模拟器：PR 正文写一行 `ios-look: limbo`，贴标签 `ios-look`：Safari 自己玩一局（`site/scripts/ios_look/limbo.js` 装了假传感器）、做一段视频，最后停在一页只有字的纸上：做了多久、每一成几秒、视频多大、什么编码、有没有声音、三张截图；没做成就写为什么，再单独试 Safari 的编码器。（一直在画的页面会让那台机器连照片都拍不下来。）
@@ -51,6 +54,16 @@
 
 ## 定过的事
 
+- **走过去：仰下去再往前走，真的钻过杆子（2026-12-24，Steve：「不知道 motion 能不能识别到人在走路，我想弄个高难度的 lean back 之后再往前走，像是真的过了那个杆子」）**
+  - 能认出来。拿 MHEALTH 数据集九个人胸口传感器的记录试的（走路、站着、坐着、弯腰、抬手、下蹲各一分钟，脚踝的传感器当标准答案）：走路数对 98% 到 100%；同一段走路放慢一半（力气只剩四分之一）还是 99% 到 105%；站着五分钟误数一步；弯腰起来一百次误数一次。量不出走了多远：原地踏步也算，规则页里写明了。
+  - 怎么数：把加速度投到重力方向上（手机怎么拿都一样），去掉太慢的晃和太快的抖，往上冲一下超过 0.55 m/s² 就是一步；两步至少隔 0.28 秒；0.4 秒里仰的角度变了 12° 以上是在仰，不是在走（左右晃可以到 24°：仰着走路本来就左右摇）。
+  - 玩法：到横杆的角度才开始数；四步走完就过，光撑着不算。走的时候身子会一起一落，所以到位以后比横杆高 8° 以内都行（`WALK_GIVE`），高过 3° 教练喊「别起来」、屏幕变红，高过 8° 待满 0.35 秒就是碰杆。仰过头 20° 照样摔。开 22 秒，梯子和经典一样，到 82° 为止，高两格照用。谁都没过时先比谁走得多，再比仰得深。
+  - 走得太轻的人：2.5 秒没数到一步就慢慢放宽，最多放宽到一半多一点（`riseFor`）。手机没有动作传感器（只有方向的）：仰住了小人自己走，一步 0.9 秒。
+  - 走的时候手机不震：震动会被它自己当成脚步。每一步一声鼓加一个音（do mi so do），人不看屏幕也知道走了几步。
+  - 舞台：每走一步小人往前钻四分之一（一只脚站着，一只脚抬起来往前放），镜头跟着走七成，看得见杆从头顶过去（倒下去以后对准整个人，头脚都在画面里）。半路起来：杆在挂钩上弹一下（不掉下来，下面躺着人），人平躺进水里，往杆的一边滑，起来的时候不穿杆。`limbo-figure.test.ts` 第 11 段一帧一帧查过不碰杆、不碰立柱、不沉到地下。
+  - 回放和视频里走过去的那几杆按普通过杆放（仰下去、慢动作钻过去）：四步全放太长。
+  - 安全：选了它，三张图下面写「先空出两米，后面站个人护着」；38° 起轮到谁都提醒后面有人跟着走。所以不放进派对。
+  - **还没有人录过仰着走路的数据**，上面的数是从直着走路推出来的，要真手机试（见「还剩什么」）。
 - **教练和解说都有中文了（2026-12-24，Steve：「能不能给提示音也做中文」）**
   - 中文页面说中文，英文页面说英文，联机时每部手机按自己的语言，回放视频也是。解说原来是全站都用英文，那条不作数了。
   - 解说的中文是现场会喊的话，不是把英文翻过来：漂亮、可以啊、干净利落 / 太轻松了、稳得很、太丝滑了 / 厉害了、势不可挡、这都行 / 难以置信、太疯狂了、这也太离谱了 / 封神了、神了神了、这还是人吗；没过是就差一点点，摔了是哎呀完蛋。
@@ -178,7 +191,7 @@
 
 ## 还剩什么
 
-- 解说和教练的声音要 Steve 听（这边听不了，只量了音高、亮度、响度，再让语音识别听写）：线上直接点 `changle.ca/sounds/limbo/hype/zh/godlike.mp3`（中文）、`hype/godlike.mp3`（英文）。中文解说的六个候选（12-24 试音，发给 Steve 了）：不羁青年、播报男声、电台主持、霸道青年、嘴硬朋友、现在用的这位。要换：改脚本里的 `VOICES`，再 `gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=<自己的分支> -f 'inputs[what]=hype' -f 'inputs[only]=zh' -F 'inputs[again]=true'`，把推上来的 `claude/limbo-voices-<run_id>` 合进来（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
+- 解说和教练的声音要 Steve 听（这边听不了，只量了音高、亮度、响度，再让语音识别听写）：线上直接点 `changle.ca/sounds/limbo/hype/zh/godlike.mp3`（中文）、`hype/godlike.mp3`（英文）。中文解说试过六个人声，挑四个做成一段试音发给 Steve 了（12-24，每个声音前面响几下就是几号）：1 现在用的 `English_PassionateWarrior`，2 播报男声 `Chinese (Mandarin)_Male_Announcer`，3 霸道青年 `male-qn-badao`，4 嘴硬朋友 `Chinese (Mandarin)_Stubborn_Friend`；他回一个数字就换。要换：改脚本里的 `VOICES`，再 `gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=<自己的分支> -f 'inputs[what]=hype' -f 'inputs[only]=zh' -F 'inputs[again]=true'`，把推上来的 `claude/limbo-voices-<run_id>` 合进来（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
 - 林波舞的旧分支删完了（2026-12-19）：Steve 先同意删，又点头让 Codex 删，Codex 用一条 `git push origin --delete` 删了 27 个（12-12 那 26 个加记分支状态的 `claude/limbo-branches-note`），`git ls-remote` 核对过，别的对话的 `claude/tv-limbo-modes`、`codex/ui-c2-limbo`、`codex/ui-c10-limbo` 没动。云端会话自己删不了分支（`git push --delete` 被代理 403，GitHub 接口回 not permitted through this proxy），先问 Steve 再交给 Codex 删，没问之前转给 Codex 会被自动审核拦。这个记录本身的分支 `claude/limbo-branches-gone` 合并后还会留着，下次清理时一起删。以后不想攒分支：仓库 Settings → General 勾 Automatically delete head branches（改 GitHub 设置，要 Steve 自己点）。
 - 过杆和跑回去的动作要 Steve 真机看（这边只在无头浏览器里一帧一帧拍过）：过杆时身体贴着杆的下沿过（留 1.5 厘米），挨着立柱的人收一只手臂，过完绕左边立柱小跑回去；看着怪就调 `figure.ts` 的 `CLEAR`（离杆多远）、`PASS_S`（过杆多快）、`BACK_SPEED`（跑多快）。改完跑 `FULL=1 npx tsx tests/limbo-figure.test.ts`。
 - 两条新规则要 Steve 真机试：仰过头 20° 太严还是太松（`measure.ts` 的 `FALL_DEG`，过线多久算摔 `FALL_MS`），站直校准扣得对不对（站直读数在量角器下面那行）。量角器的红段在小屏上看不看得清。
@@ -188,6 +201,7 @@
 - （做了，2026-12-12，见「定过的事」）两条借来的玩法上的主意：A. 站直校准：胸口本来就斜，每个人站直时手机读数可能 5° 到 20° 不等，等于有人起步让了十几度；可以在倒数时记下站直的读数，只扣掉超过 10° 的部分（倒数时弯腰也占不到便宜：弯腰读 0°，扣不了；仰着读得高，只会扣自己）。要动 `useLean`/`usePose`/`useFollow` 的 lean 输入和盲仰，联机时每部手机各自校准就行，不用改协议。B. 仰过头会摔（马里奥派对的林波舞小游戏就这样）：超过横杆 20° 以上算摔倒出局，逼人贴着杆过；要加一个往后摔的姿势（`figure.ts` 现在只有往前撞杆坐地的）和规则里的 fail 原因。
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
 - 大改版要 Steve 真机看（2026-12-21）：①免点开局：读完翻过来贴胸口，3 秒内开始倒数吗？会不会还在看就开始（会就把 `measure.ts` 的 `CHEST_MS` 调大）；②iPhone 上流不流畅、烫不烫（跟不上会自己降清晰度、去倒影、换平面画的那版）；③朋友隔两三米看不看得清巨字和颜色；④第一杆倒数 6.5 秒（联机）够不够把手机放好。
+- 走过去要 Steve 真机试（最好用录步子的页面 `changle.ca/g/limbo/play?c=steps`，`StepsLab.tsx`：录十五秒，问真的走了几步，点复制，粘给这个聊天；`stepsRecord.ts` 的 `unpack` 读得回来，放进 `tests/limbo-steps.test.ts` 那样重数一遍就能调）：①仰着小步走，数不数得到（数不到就把 `steps.ts` 的 `STEP_RISE` 0.55 调小；站着抖也数就调大）；②到位的那一下会不会白送一步（会就把 `measure.ts` 的 `WALK_SETTLE_MS` 调大）；③8° 的余地是松还是紧（`WALK_GIVE`）；④四步够不够长（`limbo.ts` 的 `WALK_STEPS`）。
 - 横杆高两格要 Steve 真机看：高两格够不够（不够就把 `limbo.ts` 的 `EASE_NOTCHES` 改成 3：`EASE_FIRST` 要多一个数，`ease.ts` 和各处的「两格」「↑2」跟着改）；头两杆 14°、17° 会不会太容易；结束那句会不会让人不好意思。
 - 回放视频要 Steve 真机看：iPhone 上做一段要多久、烫不烫；「发给朋友」能不能进微信、存进相册；相册和微信里有没有声音。
 - 大改版以后想接着做的（2026-12-22 报给 Steve 了，①已经做了，见「定过的事」）：②（做了，见「定过的事」）中文的教练和解说；③（做了，见「定过的事」）给身体硬的人放宽；④跟着动的杆严一点（现在站在中间不动也能过：杆上下 20°，允许差 12°）；⑤每天一根同样的杆，跟别人比（要服务器，改产品方向，先问）。
@@ -225,6 +239,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 林波舞：走过去，仰着往前走四步，手机数步子（#PR）
 - 2026-12-24 林波舞：教练和解说有中文了（#2468）
 - 2026-12-24 林波舞：腰硬的、老人小孩，横杆可以高两格（#2319）
 - 2026-12-22 林波舞：回放视频一种做法不成就换下一种，都不成会报到后台（#2235）

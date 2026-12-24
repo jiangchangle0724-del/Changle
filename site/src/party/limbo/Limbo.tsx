@@ -1,5 +1,5 @@
 import { Check, Play, Smartphone, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
@@ -36,6 +36,8 @@ import { bestHere, keepBest, leaned, missedBy, outAt, outEarly, standings, under
 import type { LimboPick } from "./guide";
 import "../../styles/party.css";
 
+const StepsLab = lazy(() => import("./StepsLab"));
+
 type Mode = LimboPick;
 type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number; /** the phone began it by itself, on a chest: off it again, and it's given up */ auto?: boolean } | { k: "try"; i: number; ends: number; t0: number } | { k: "verdict"; i: number; ok: boolean; fell?: boolean; /** walking under it, they came up into it */ hit?: boolean } | { k: "bar" } | { k: "end"; winner: string | null };
 type Pending = { k: "blind" | "level"; stay: string[] } | { k: "retry" } | { k: "end"; winner: string | null };
@@ -65,6 +67,14 @@ const FINALE_MS = 3600;
  * moves on to the next one, and what it shows is for the friends looking on.
  */
 export function Limbo({ onBack }: { onBack: () => void }) {
+  // (…/play?c=steps: a page that records somebody's steps, for tuning the counter)
+  const [lab] = useState(() => new URLSearchParams(location.search).get("c") === "steps");
+  if (lab)
+    return (
+      <Suspense fallback={null}>
+        <StepsLab onBack={onBack} />
+      </Suspense>
+    );
   return (
     <Resume<Kept> game="limbo" version={1}>
       {(saved) => <LimboGame onBack={onBack} saved={saved} />}

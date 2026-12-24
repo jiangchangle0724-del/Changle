@@ -108,6 +108,8 @@ const BACK_STAND = -1;
 const JOG = 2.9;
 /** Somebody walking under the bar: how much of their way the picture goes with them. */
 const ALONG = 0.72;
+/** ...and when they come down half way, all of it, and this much further towards their feet (metres): they lie across the picture, and all of them is in it. */
+const LYING = 0.3;
 /** Going under the bar, alone on it, time runs this fast. */
 const SLOW = 0.42;
 /** How long a way under the bar of `time` seconds takes to go by at that (seconds, in steps of `dt`): a film has them out on a beat (film/film.ts). */
@@ -436,8 +438,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const f = star();
     // (walking under it, the picture goes along with them, but only some of the way: it's the bar they are seen to get past)
     const go = f && f.pass && (f.state.pose === "lean" || f.state.pose === "fall") ? clamp01(f.state.go ?? 0) : 0;
-    const x = f ? f.home.x + (go && (f.x - f.home.x) * ALONG) : 0;
-    const z = f ? f.home.z + (go && (f.z - f.home.z) * ALONG) : 0;
+    const flat = go > 0 && f?.state.pose === "fall";
+    const x = f ? f.home.x + (go && (f.x - f.home.x) * (flat ? 1 : ALONG)) + (flat ? FWD.x * LYING : 0) : 0;
+    const z = f ? f.home.z + (go && (f.z - f.home.z) * (flat ? 1 : ALONG)) + (flat ? FWD.z * LYING : 0) : 0;
     const k = f && f.state.pose === "lean" ? clamp01(f.state.lean / 90) : 0;
     const n = figures.filter((g) => !g.leaving).length;
     // (standing people reach 1.8 m: from a little higher than that they are all under the horizon, and

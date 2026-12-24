@@ -20,6 +20,14 @@ export type V3 = readonly [number, number, number];
 /** One reading: the push on the phone with the earth's pull in it and, from a phone that can tell the two apart, without (m/s²); `t` in ms. */
 export type Push = { t: number; all: V3; own?: V3 | null };
 
+/** (nothing at all, to the last digit, is a phone without a gyroscope saying that it can't tell) */
+const told = (a: DeviceMotionEventAcceleration | null): V3 | null => (a && a.x !== null && a.y !== null && a.z !== null && (a.x || a.y || a.z) ? [a.x, a.y, a.z] : null);
+/** What a phone's motion sensor has just said, as `stepCounter` takes it; null when that was nothing. */
+export function pushOf(e: DeviceMotionEvent, t: number): Push | null {
+  const all = told(e.accelerationIncludingGravity);
+  return all && { t, all, own: told(e.acceleration) };
+}
+
 /** A step is a rise of the push along the pull, smoothed as below, of at least this much (m/s²)... */
 export const STEP_RISE = 0.55;
 /** ...and of at least this share of what the last ones were like: a strong step has an echo, and that isn't another... */
