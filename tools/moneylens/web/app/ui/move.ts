@@ -3,7 +3,8 @@
 // (styles.css names what moves and how long it takes). Where the browser cannot, or the person asks for less motion,
 // the change is made at once. Nothing waits on it, and nothing depends on it having moved.
 
-type Moving = Document & { startViewTransition?: (update: () => Promise<void>) => unknown };
+type Moved = Partial<Record<"ready" | "finished", Promise<unknown>>> | undefined;
+type Moving = Document & { startViewTransition?: (update: () => Promise<void>) => Moved };
 
 /** After the task that changed the state: Preact has drawn it by then (it draws on the microtasks of that task). */
 const drawn = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
@@ -27,8 +28,10 @@ export function moveTo(change: () => void | Promise<void>, kind?: string): void 
       // (a change may say when what it changes is drawn: the page is held as it was until then)
       await change();
       await drawn();
-    }) as { finished?: Promise<unknown> } | undefined;
-    if (marked) void Promise.resolve(moving?.finished).catch(() => undefined).finally(() => document.documentElement.classList.remove(marked));
+    });
+    // (one move can cut another short, and the browser says so to whoever waits on it: nobody does)
+    void Promise.resolve(moving?.ready).catch(() => undefined);
+    void Promise.resolve(moving?.finished).catch(() => undefined).finally(() => marked && document.documentElement.classList.remove(marked));
   } catch {
     // (a transition already under way, or a browser that refuses one: the change is made all the same)
     if (marked) document.documentElement.classList.remove(marked);

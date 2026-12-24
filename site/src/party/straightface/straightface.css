@@ -29,6 +29,12 @@
 .app:has(.sf-phase[data-phase="show"]) {
   overflow: clip;
 }
+/* (a tablet and a computer have room beside the page: the light round a book ends by itself there, not at the page's edge) */
+@media (min-width: 800px) {
+  .app:has(.sf-phase[data-phase="show"]) {
+    overflow-x: visible;
+  }
+}
 /* two buttons side by side, each in one line */
 .screen:has(.sf) :is(.game-actions, .sf-foot-row) > .btn-lg {
   padding-inline: var(--space-3);

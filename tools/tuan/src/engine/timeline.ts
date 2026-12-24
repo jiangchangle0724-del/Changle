@@ -5,7 +5,7 @@
 // handed over.
 import type { Order } from "./types";
 
-export const STEP_KINDS = ["placed", "changed", "confirmed", "paid", "unpaid", "picked", "unpicked", "track", "weighed", "cancelled", "issue", "answered", "settled", "reviewed", "here"] as const;
+export const STEP_KINDS = ["placed", "changed", "confirmed", "paid", "unpaid", "picked", "unpicked", "track", "weighed", "cancelled", "issue", "answered", "settled", "reviewed", "here", "out"] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** Something that happened to an order. */

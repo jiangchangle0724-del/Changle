@@ -106,6 +106,17 @@ ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLine
 ok(layLines("你最近一次心软，答应了吗？", 7).lines === 3 && layLines("你最近一次心软，答应了吗？", 7).bad < 0.5, "a phrase too long for a line goes on between two words");
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).split("\u200b").every((x) => !/^西|东$/.test(x)), `a word is never cut (${marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).replace(/\u200b/g, "|")})`);
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 9).endsWith("\u200b比如室友的外卖。"), "a phrase that fits a line stays in one piece");
+ok(
+  [
+    ["你过过最惨的一个圣诞节是什么样的？", "圣诞节"],
+    ["给圣诞老人口述一封投诉信，三句话。", "圣诞老人"],
+    ["坐在左边的人腿上，直到下一轮。", "下一轮"],
+    ["你跟家里人撒过最大的谎是什么？", "家里人"],
+    ["在座谁发红包最大方？", "最大方"],
+    ["和对面的人一起把《铃儿响叮当》唱完一遍。", "把《铃儿响叮当》"],
+  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => x.includes(word))),
+  "nor a feast's (圣诞｜节 on two lines, seen on 2026-12-24), nor what a card says often",
+);
 ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
 {
   // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide

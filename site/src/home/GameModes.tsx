@@ -1,4 +1,4 @@
-import { Bot, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Gavel, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
@@ -225,6 +225,16 @@ export function Modes({
             </span>
           </button>
         </div>
+      )}
+      {/* 一本正经 for one: three of them explain, you are the judge (party/straightface/SoloStraightFace.tsx) */}
+      {g.id === "straightface" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "straightface", c: "solo" }))}>
+          <Gavel size={22} />
+          <span>
+            <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
+            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
+          </span>
+        </button>
       )}
       {g.id === "punchline" && (
         <button type="button" className="mode-btn" onClick={bigScreen} aria-expanded={tvHelp}>

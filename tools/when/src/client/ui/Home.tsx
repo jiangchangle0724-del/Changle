@@ -6,7 +6,7 @@
 import { ChevronDown, ChevronRight, Globe, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, callDays, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, homeCity, MAX_AHEAD, MAX_DAYS, pickOf, setDay, vancouverDay } from "../../engine";
+import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, callDays, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, dishOf, everyoneIn, homeCity, MAX_AHEAD, MAX_DAYS, pickOf, setDay, vancouverDay } from "../../engine";
 import type { Activity, Day, DayPick, EventState, Grain, Lang } from "../../engine";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
 import { tap } from "../carry";
@@ -101,7 +101,7 @@ export function Home() {
   // a call between places: the cities the world clock brought, or the old gathering's
   const [clock] = useState(() => fromClock(today));
   const brought = clock?.places ?? before?.places ?? null;
-  const [activity, setActivity] = useState<Activity>(() => (before ? activityOf(before.title) : clock ? "call" : ACTIVITIES[0]));
+  const [activity, setActivity] = useState<Activity>(() => (before ? dishOf(before) : clock ? "call" : ACTIVITIES[0]));
   // is it a call: the words of the title say so, or somebody's hand did, on the turntable or among the cities
   const [call, setCall] = useState<"no" | "words" | "hand">(brought || activity === "call" ? "hand" : "no");
   // where everybody is, once somebody has said (none: all of them here); until then as in the last call made on this phone
@@ -172,10 +172,10 @@ export function Home() {
   const write = (words: string) => {
     setProblem(null);
     setTyped(words);
-    // the dish follows the words; words the table doesn't know bring the pencil round
+    // the dish follows the words; words the table doesn't know bring the pencil round, but a call that is given a
+    // name of its own (跟爸妈聊天) is a call still
     const next = activityOf(words);
-    setActivity(next);
-    // (a call that is given a name of its own, 跟爸妈聊天, is a call still)
+    setActivity(next === "own" && call === "hand" ? "call" : next);
     if (call !== "hand") setCall(next === "call" ? "words" : "no");
   };
   const placed = (next: readonly string[]) => {
@@ -286,7 +286,7 @@ export function Home() {
               return (
                 <li key={r.code}>
                   <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined} onClick={(e) => tap(e.currentTarget)}>
-                    <Plate activity={activityOf(r.title)} size={40} />
+                    <Plate activity={dishOf(r)} size={40} />
                     <span>
                       <b>{r.title}</b>
                       <small>{text}</small>
