@@ -193,15 +193,17 @@ export function TvWho({ v, h, sound }: { v: PromptsView; h: HuntView; sound: boo
       </TvShow>
     );
 
-  const sip = family ? "" : verdict?.how === "cold" ? pen.line({ zh: "全桌喝一口", en: "a sip for everyone" }, { zh: "全桌受罚", en: "everyone pays" }) : pen.line({ zh: "喝一口，讲讲吧", en: "a sip, and tell us" }, { zh: "受罚，讲讲吧", en: "pay up, and tell us" });
-  const story = family ? tx("讲讲吧", "Story time") : sip;
+  // (who drinks is on nobody's face up here, as it is on the phones: it says so)
+  const all = family ? "" : pen.line({ zh: "全桌喝一口", en: "A sip for everyone" }, { zh: "全桌受罚", en: "Everyone pays" });
+  const rest = family ? "" : pen.line({ zh: "，别人都喝一口", en: ". A sip for everyone else" }, { zh: "，别人都受罚", en: ". Everyone else pays" });
+  const story = family ? tx("讲讲吧", "Story time") : pen.line({ zh: "喝一口，讲讲吧", en: "Take a sip, and tell us" }, { zh: "受罚，讲讲吧", en: "Pay up, and tell us" });
   const talk = (() => {
     if (!verdict || !out) return step === "shaking" ? says(tx("到底是……", "And it was…"), undefined, "and") : says(tx("都点了谁？", "Who picked whom?"), undefined, "who");
     const who = verdict.by ? name(verdict.by) : "";
     if (verdict.how === "caught") return says(tx(`是 ${who}！`, `It was ${who}!`), tx(`${names(verdict.right)} 猜中了。${story}`, `${names(verdict.right)} got it. ${story}`), "caught");
     if (verdict.how === "owned") return says(tx(`是 ${who}！`, `It was ${who}!`), tx("自己认了，讲讲吧", "They owned up. Story time"), "owned");
-    if (verdict.how === "last") return says(tx(`只剩 ${who} 了！`, `That leaves ${who}!`), tx("没人猜中", "Nobody got it"), "last");
-    return says(tx("没人猜中！", "Nobody got it!"), `${sip}${sip && tx("。", ". ")}${verdict.left.length < n ? tx(`就在这 ${verdict.left.length} 个人里`, `It's one of these ${verdict.left.length}`) : ""}`, "cold");
+    if (verdict.how === "last") return says(tx(`只剩 ${who} 了！`, `That leaves ${who}!`), `${tx("没人猜中", "Nobody got it")}${rest}`, "last");
+    return says(tx("没人猜中！", "Nobody got it!"), `${all}${all && tx("。", ". ")}${verdict.left.length < n ? tx(`就在这 ${verdict.left.length} 个人里`, `It's one of these ${verdict.left.length}`) : ""}`, "cold");
   })();
   const cast = verdict ? players.slice(0, turned).filter((s) => verdict.votes[s.id]) : [];
   return (

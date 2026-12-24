@@ -3,11 +3,13 @@
  *  1. The verdict (src/shared/whodid.ts): who was right, who is left, who pays, the titles.
  *  2. In a room (src/shared/engine/games/whodid.ts): handing in, reading out, pointing, the reveal, owning up.
  *  3. Nobody can find out whose something is from what their phone is sent.
+ *  4. One phone passed round (src/games/whoTable.ts), and how much one in your own words may say.
  */
 import { CARDS, FAMILY_ALL, MILD } from "../src/data/prompts";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
+import * as one from "../src/games/whoTable";
 import { WHO_GUESS_MS } from "../src/shared/engine/games/whodid";
-import { hasWho } from "../src/shared/prompts";
+import { CARD_ROOM, fitCard, hasWho, roomTaken } from "../src/shared/prompts";
 import type { Action, GameView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { DEEDS_EACH, judge, payers, whoCounted } from "../src/shared/whodid";
 
@@ -260,6 +262,46 @@ ok(t.hunt("p0").given === 0, "none of the deck's that have been handed in tonigh
   ok(fam.hunt().phase === "told" && fam.hunt().verdict?.how === "caught", "caught");
   fam.advance(12_000);
   ok(fam.pens().length === 0 && Object.keys(fam.view().lost ?? {}).length === 0, "nobody drinks, and nobody folds a finger: they tell the story");
+}
+
+/* ---------- 4. one phone passed round ---------- */
+
+{
+  const at = CARDS.never.map((_, i) => i).filter((i) => MILD.includes(CARDS.never[i].cat) && !hasWho(CARDS.never[i]) && !CARDS.never[i].off);
+  let w: one.WhoTable = one.begin(one.newTable());
+  ok(w.phase === "pass" && one.handIn(w, four, { at: at[0] }, MILD) === w, "nothing is handed in till it's in somebody's hands");
+  ok(!one.canTakeBack(w, four) && one.takeBack(w, four) === w, "nothing to take back yet");
+  w = one.handIn(one.mine(w), four, { at: at[0] }, MILD);
+  ok(w.phase === "pass" && w.turn === 1 && w.pile[0].by === "a" && w.used.join() === String(at[0]), "one of the deck's: and on to the next");
+  const back = one.takeBack(w, four);
+  ok(one.canTakeBack(w, four) && back.phase === "pick" && back.turn === 0 && !back.pile.length && !back.used.length, "thrown the wrong way: it comes back, and they look again");
+  ok(!one.canTakeBack(one.mine(w), four), "not once the next one has the phone");
+  w = one.skip(w, four);
+  ok(w.turn === 2 && !one.canTakeBack(w, four), "someone who has handed in nothing has nothing to take back");
+  w = one.handIn(one.mine(w), four, { text: "在电梯里跟陌生人聊过八层楼" }, MILD);
+  ok(one.givers(w) === 2 && w.pile[1].zh === w.pile[1].en && w.pile[1].at === undefined, "or in their own words");
+  w = one.handIn(one.mine(w), four, { at: at[1] }, MILD);
+  ok(w.phase === "middle" && one.canTakeBack(w, four) && one.takeBack(w, four).turn === 3, "the last one: into the middle, and it can still come back");
+  w = one.read(w, () => 0);
+  ok(w.phase === "guess" && w.n === 1 && w.up?.by === "a" && w.pile.length === 2 && one.tell(w, four, true) === w, "one is read out; it says nothing before somebody is pointed at");
+  w = one.tell(one.point(one.point(one.point(w, "b"), "a"), "b"), four, true);
+  ok(w.told?.how === "caught" && w.told.by === "a" && w.drinks.a === 1 && w.tally.a.s === 1 && !w.tally.b, "tapped twice is not pointed at; somebody was right: they drink");
+  w = one.tell(one.point(one.read(w, () => 0), "b"), four, true);
+  ok(w.told?.how === "cold" && w.told.by === null && w.told.left.join() === "a,c,d" && w.cold.length === 1 && w.drinks.a === 2 && w.drinks.d === 1 && w.tally.b.a === 1, "nobody was right: the whole table drinks, and it says one of three");
+  const family = one.tell(one.point(one.read({ ...w, pile: [{ id: 9, by: "c", zh: "x", en: "x" }] }), "c"), four, false);
+  ok(family.told?.how === "caught" && JSON.stringify(family.drinks) === JSON.stringify(w.drinks), "a family counts no sips");
+  w = one.tell(["a", "b", "c"].reduce(one.point, one.read(w, () => 0)), four, true);
+  ok(w.told?.how === "last" && w.told.by === "d" && !w.told.left.some((id) => id !== "d") && w.drinks.d === 1 && w.drinks.b === 2, "only one nobody pointed at: everyone knows, and the others drink");
+  w = one.read(w);
+  ok(w.phase === "over" && w.n === 3 && w.up === null, "all read out");
+  const second = one.again(w);
+  ok(second.phase === "pass" && second.turn === 0 && !second.pile.length && second.used.length === 2 && second.drinks.b === 2 && second.seq === w.seq, "once more: the sips stay, and what has been handed in doesn't come by again");
+}
+{
+  const zh = "趁大家都睡着的时候偷偷把冰箱里最后一块蛋糕吃掉了第二天还跟着一起找是谁吃的呢对吧";
+  const en = "told my mom I was at the library for three whole years and never once set foot in it";
+  ok(roomTaken(zh) === 40 && fitCard(zh) === zh && fitCard(`${zh}真的`) === zh, "a card holds forty characters");
+  ok(en.length > 80 && fitCard(en) === en.slice(0, 2 * CARD_ROOM).trim() && roomTaken(fitCard(en)) <= CARD_ROOM, "or eighty letters");
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

@@ -1,4 +1,4 @@
-import { Hand, PenLine, Plus } from "lucide-react";
+import { Hand, PenLine, Plus, Undo2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
@@ -63,6 +63,8 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
   }, [sent, h.given]);
   const [mine, setMine] = useState<number[]>([]);
   const choosing = handing && !watching && sent === null && (h.given === 0 || more);
+  // (thrown to the right without meaning to: while everyone is still handing in, it can come back)
+  const undo = handing && !watching && !choosing && sent === null && h.last !== null;
   const handIn = (what: { at: number } | { text: string }) => {
     if ("at" in what) setMine((list) => [...list, what.at]);
     g("hand", what);
@@ -255,8 +257,8 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
       </PromptDeck>
 
       <div className="pd-side">
-        <div className={`pd-ask${choosing ? " wd-ask" : ""}`}>
-          {choosing ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
+        <div className={`pd-ask${choosing || undo ? " wd-ask" : ""}`}>
+          {choosing || undo ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
           <p role="status" className={out ? "is-said" : undefined}>
             {ask()}
           </p>
@@ -266,6 +268,20 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             <button type="button" className="wd-write" onClick={() => setWriting(true)}>
               <PenLine size={18} aria-hidden="true" />
               {zh ? "自己写" : "Write one"}
+            </button>
+          ) : undo ? (
+            <button
+              type="button"
+              className="wd-write"
+              aria-label={zh ? "撤回刚交的那件" : "Take back the last one you handed in"}
+              onClick={() => {
+                g("take");
+                if (sound) sfx.cardSlide();
+                haptic(8);
+              }}
+            >
+              <Undo2 size={18} aria-hidden="true" />
+              {zh ? "撤回" : "Undo"}
             </button>
           ) : (
             <span />

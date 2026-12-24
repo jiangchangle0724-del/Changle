@@ -49,6 +49,14 @@ export function handIn(t: WhoTable, players: readonly string[], what: { at: numb
   const deed: Deed = { id: t.seq + 1, by, ...(card ? { zh: card.zh, en: card.en, at: (what as { at: number }).at, cat: catAt(card, packs) } : { zh: (what as { text: string }).text, en: (what as { text: string }).text }) };
   return round({ ...t, pile: [...t.pile, deed], used: card ? [...t.used, deed.at!] : t.used, seq: deed.id }, players);
 }
+/** Whoever has just handed something in still has the phone: nobody has said they've got it. */
+export const canTakeBack = (t: WhoTable, players: readonly string[]) => (t.phase === "pass" || t.phase === "middle") && t.turn > 0 && t.pile.at(-1)?.by === players[t.turn - 1];
+/** Thrown the wrong way, or on second thoughts: it comes back, and they look again. */
+export function takeBack(t: WhoTable, players: readonly string[]): WhoTable {
+  if (!canTakeBack(t, players)) return t;
+  const { at } = t.pile.at(-1)!;
+  return { ...t, phase: "pick", turn: t.turn - 1, pile: t.pile.slice(0, -1), used: t.used.filter((x) => x !== at) };
+}
 /** How many different people there is something from: fewer than two, and there's nobody to guess between. */
 export const givers = (t: WhoTable) => new Set(t.pile.map((d) => d.by)).size;
 

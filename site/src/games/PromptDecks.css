@@ -344,8 +344,22 @@
   .pd-ask {
     min-height: 38px;
   }
+  /* (before the first card there's nothing to go back to: the line is only as tall as its words) */
+  .pd-table:has(> .pd-ways) .pd-ask {
+    min-height: 0;
+  }
+  .pd-table:has(> .pd-ways) .pd-undo {
+    height: 0;
+  }
   .pd-ask > p {
     font-size: var(--text-sm);
+  }
+}
+
+/* (a phone on its side: as tall as the button beside it, GameShell.css) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pd-aside > .btn-lg {
+    min-height: var(--tap-crowded);
   }
 }
 

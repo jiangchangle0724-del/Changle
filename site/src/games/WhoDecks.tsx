@@ -1,4 +1,4 @@
-import { Hand, PenLine } from "lucide-react";
+import { Hand, PenLine, Undo2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { FAMILY_ALL, MILD, type Cat, type Mode, type Way } from "../data/prompts";
@@ -21,7 +21,7 @@ import { Ways } from "./Setup";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { ClosedCard, WhoCard, WhoCover, type Bagged } from "./WhoCard";
 import { useWhoHand } from "./WhoHand";
-import { again, begin, givers, handIn, mine, newTable, point, read, skip, tell, type WhoTable } from "./whoTable";
+import { again, begin, canTakeBack, givers, handIn, mine, newTable, point, read, skip, takeBack, tell, type WhoTable } from "./whoTable";
 
 /** Taps on a button closer together than this are one press. */
 const TAP_GAP = 320;
@@ -176,6 +176,8 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
     const among = zh ? `就在这 ${told.left.length} 个人里` : `It's one of these ${told.left.length}`;
     return family ? (zh ? `没人指对！${among}` : `Nobody got it! ${among}`) : zh ? `没人指对，全桌${sip}。${among}` : `Nobody got it: ${sip} for everyone. ${among}`;
   };
+  // (thrown to the right without meaning to: as long as it's still in their hands it can come back)
+  const undo = canTakeBack(t, ids);
   // while it goes round it's bags that count, not sips
   const round = t.phase === "pass" || picking || t.phase === "middle";
   const stamp = step !== "stamped" || !told ? null : told.how === "caught" ? (zh ? "破案！" : "Solved!") : told.how === "last" ? (zh ? "溜了！" : "Got away!") : zh ? "悬案" : "Unsolved";
@@ -360,7 +362,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
           {hand.layers}
         </PromptDeck>
         <div className="pd-side">
-          <div className={`pd-ask ${picking ? "wd-ask" : "is-alone"}`}>
+          <div className={`pd-ask ${picking || undo ? "wd-ask" : "is-alone"}`}>
             <p role="status" className={out ? "is-said" : undefined}>
               {ask()}
             </p>
@@ -368,6 +370,21 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
               <button type="button" className="wd-write" onClick={() => setWriting(true)}>
                 <PenLine size={18} aria-hidden="true" />
                 {zh ? "自己写" : "Write one"}
+              </button>
+            )}
+            {undo && (
+              <button
+                type="button"
+                className="wd-write"
+                aria-label={zh ? "撤回刚交的那件" : "Take back what was just handed in"}
+                onClick={() => {
+                  go(takeBack(live.current, ids));
+                  if (sound) sfx.cardSlide();
+                  haptic(8);
+                }}
+              >
+                <Undo2 size={18} aria-hidden="true" />
+                {zh ? "撤回" : "Undo"}
               </button>
             )}
           </div>
