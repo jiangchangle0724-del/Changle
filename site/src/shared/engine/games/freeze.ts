@@ -1,6 +1,6 @@
 import type { FreezeView } from "../../protocol";
 import { t, type Api, type GameDef } from "../api";
-import { FREEZE_SONGS, planRound, type Trick } from "./freezeRound";
+import { musicOk, olden, drawSong, planRound, songAfter, type Trick } from "./freezeRound";
 
 /**
  * Freeze Dance. Every phone plays the same track and cuts out at the same moment. Freeze.
@@ -27,9 +27,12 @@ type S = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
-  /** what an older page plays (one of the five it knows) */
-  groove: string;
+  /** this round's song, and the one the next round will play (the phones fetch it meanwhile) */
   song: string;
+  next?: string;
+  /** what was asked for: "mix", a kind of music, or one song; and what has been played at this table */
+  music?: string;
+  heard?: string[];
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -87,9 +90,11 @@ export const CHECK_MS = 20000;
 
 function startRound(s: S, api: Api) {
   s.round += 1;
-  const plan = planRound(s.round, { poses: s.poses, slowmo: s.slowmo, fakes: s.fakes ?? true }, { song: s.round === 1 ? null : (s.song ?? null), pose: s.pose }, (n) => api.int(n));
-  s.song = plan.song;
-  s.groove = FREEZE_SONGS.find((x) => x.id === plan.song)?.old ?? "disco";
+  const int = (n: number) => api.int(n);
+  s.song = s.next ?? drawSong(s.music ?? "mix", s.heard ?? [], new Date(api.now), int);
+  s.heard = [...(s.heard ?? []).filter((x) => x !== s.song), s.song].slice(-30);
+  s.next = songAfter(s.round, s.song, s.music ?? "mix", s.heard, new Date(api.now), int);
+  const plan = planRound(s.round, { poses: s.poses, slowmo: s.slowmo, fakes: s.fakes ?? true }, { pose: s.pose }, int, s.song);
   s.fresh = plan.fresh;
   s.pose = plan.pose;
   s.musicAt = api.now + LEAD_MS + (plan.fresh ? FRESH_MS : 0);
@@ -172,8 +177,10 @@ export const freeze: GameDef<S> = {
       phase: "ready",
       mode: "out",
       round: 0,
-      groove: "disco",
       song: "mirror-ball",
+      next: drawSong("mix", [], new Date(api.now), (n) => api.int(n)),
+      music: "mix",
+      heard: [],
       musicAt: 0,
       stopAt: 0,
       judgeAt: 0,
@@ -223,6 +230,12 @@ export const freeze: GameDef<S> = {
       case "fakes": {
         if (!host || s.phase !== "ready") return;
         s.fakes = !!g.on;
+        return;
+      }
+      case "music": {
+        if (!host || s.phase !== "ready" || !musicOk(g.id)) return;
+        s.music = g.id;
+        s.next = drawSong(g.id, s.heard ?? [], new Date(api.now), (n) => api.int(n));
         return;
       }
       case "finish": {
@@ -305,6 +318,7 @@ export const freeze: GameDef<S> = {
       case "again": {
         if (!host || s.phase !== "end") return;
         Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0, slowAt: 0, slowEnd: 0, fakeAt: 0, fakeEnd: 0, fresh: null, falls: {}, outAt: {}, fast: [], camSaw: -1, checkAt: 0 });
+        s.next = drawSong(s.music ?? "mix", s.heard ?? [], new Date(api.now), (n) => api.int(n));
         // someone out who held the camera dances again
         if (s.cam && s.alive.includes(s.cam)) s.cam = null;
         return;
@@ -364,8 +378,10 @@ export const freeze: GameDef<S> = {
       phase: s.phase,
       mode: s.mode,
       round: s.round,
-      groove: s.groove,
-      song: s.song,
+      ...olden(s.song),
+      tune: s.song,
+      next: s.next,
+      music: s.music ?? "mix",
       musicAt: s.musicAt,
       stopAt: s.stopAt,
       judgeAt: s.judgeAt,

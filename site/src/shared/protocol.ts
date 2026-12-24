@@ -673,9 +673,13 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
-  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
-  groove: string;
+  /** this round's song, the next round's (to fetch meanwhile), and what the host asked for: "mix", a kind, or one song (shared/engine/games/freezeRound.ts) */
+  tune?: string;
+  next?: string;
+  music?: string;
+  /** what a page opened before Dec 23 plays instead, and one opened before Dec 21 */
   song?: string;
+  groove: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
