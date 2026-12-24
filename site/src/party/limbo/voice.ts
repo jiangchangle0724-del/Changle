@@ -22,8 +22,8 @@ export const LINES: Record<Line, Record<Lang, string>> = {
   kept: { zh: "跟住了", en: "With it" },
   left: { zh: "往左歪", en: "Tilt left" },
   right: { zh: "往右歪", en: "Tilt right" },
-  walk: { zh: "往前走", en: "Now walk" },
-  low: { zh: "低一点", en: "Stay low" },
+  walk: { zh: "往前走", en: "Walk forward" },
+  low: { zh: "别起来", en: "Stay low" },
   last: { zh: "最后一步", en: "One more step" },
 };
 

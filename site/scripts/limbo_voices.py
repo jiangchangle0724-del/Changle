@@ -55,9 +55,12 @@ MODEL = {"zh": "speech-2.8-hd", "en": "speech-02-hd"}
 BOOST = {"zh": "Chinese", "en": "English"}
 VOICES = {
     "cues": {"zh": "Chinese (Mandarin)_Crisp_Girl", "en": "English_Graceful_Lady"},
-    "hype": {"zh": "Chinese (Mandarin)_Unrestrained_Young_Man", "en": "English_PassionateWarrior"},
+    "hype": {"zh": "English_PassionateWarrior", "en": "English_PassionateWarrior"},
 }
-# who tried out for it (--try), and what they were given to say
+# who tried out for it (--try), and what they were given to say. (2026-12-24: nobody here can listen, so they were
+# measured. The coach is the brightest of the four, to be heard over the band. The announcer is the same man in both
+# languages: of the six he is the highest and the brightest, a shout and not a reading, a recogniser reads all of his
+# Chinese back right, and his tones are as near to the five Mandarin voices' as theirs are to each other's.)
 SHORTLIST = {
     ("cues", "zh"): ["Chinese (Mandarin)_Crisp_Girl", "female-tianmei", "Chinese (Mandarin)_Warm_Bestie", "Chinese (Mandarin)_Sweet_Lady"],
     ("hype", "zh"): ["Chinese (Mandarin)_Unrestrained_Young_Man", "Chinese (Mandarin)_Male_Announcer", "Chinese (Mandarin)_Radio_Host", "male-qn-badao", "Chinese (Mandarin)_Stubborn_Friend", "English_PassionateWarrior"],
