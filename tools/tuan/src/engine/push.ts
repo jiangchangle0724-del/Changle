@@ -30,6 +30,8 @@ export interface PushMessage {
   g: string;
   a?: { action: "confirm"; title: string }[];
   k?: string;
+  /** something new that waits for a merchant's word: one more on their app's icon (T117, src/client/sw.js) */
+  w?: 1;
 }
 /** A phone's subscription, as its browser gives it: its push service's address for it, and its two keys (base64url). */
 export interface PushSub {
@@ -128,6 +130,7 @@ export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order, f
     b: `#${order.seq}`,
     u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}?order=${order.code}`,
     g: `order-${order.code}`,
+    w: 1,
   };
 }
 
@@ -213,7 +216,7 @@ export function issueMessage(lang: PushLang, book: OfferBook, order: Order, _iss
 export function shopBookingMessage(event: "new" | "ask" | "cancelled" | "moved", lang: PushLang, slug: string, booking: Pick<Booking, "code" | "what" | "at" | "end">, day: string): PushMessage {
   const zh = lang === "zh";
   const t = { new: ["新预约", "New booking"], ask: ["新预约，等你确认", "New booking to confirm"], cancelled: ["预约取消了", "A booking was cancelled"], moved: ["预约改了时间", "A booking was moved"] }[event][zh ? 0 : 1];
-  return { t, b: `${bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/my/s/${slug}/bookings?day=${day}`, g: `booking-${booking.code}` };
+  return { t, b: `${bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/my/s/${slug}/bookings?day=${day}`, g: `booking-${booking.code}`, ...(event === "ask" ? { w: 1 as const } : {}) };
 }
 
 /** …and the phone of whoever booked: the shop confirmed it, moved it to another time, called it off, or it's an hour away. */
@@ -264,7 +267,7 @@ export function lineMessage(event: "called" | "next", lang: PushLang, shop: stri
 export function shopCustomMessage(event: "new" | "agreed" | "cancelled" | "note", lang: PushLang, slug: string, one: Pick<CustomRequest, "code" | "what" | "day">): PushMessage {
   const zh = lang === "zh";
   const t = { new: ["新的定制，等你报价", "Custom request: name your price"], agreed: ["客人同意了你的报价", "They said yes to your price"], cancelled: ["定制取消了", "A custom order was called off"], note: ["客人留言了", "A message on a custom order"] }[event][zh ? 0 : 1];
-  return { t, b: `${one.what} · ${dayWords(one.day, lang)}`, u: `/tuan/my/s/${slug}/customs/${one.code}`, g: `custom-${one.code}` };
+  return { t, b: `${one.what} · ${dayWords(one.day, lang)}`, u: `/tuan/my/s/${slug}/customs/${one.code}`, g: `custom-${one.code}`, ...(event === "new" ? { w: 1 as const } : {}) };
 }
 
 /** …and the phone of whoever asked for it: a price, a no, that it's ready, that it's called off, or a note from the shop. */

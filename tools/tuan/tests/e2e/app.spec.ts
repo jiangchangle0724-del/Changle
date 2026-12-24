@@ -1,7 +1,8 @@
 // The tool as an app on a phone's home screen: what the page says of it (manifest.webmanifest, its
 // icons), and the service worker (src/client/sw.js) that keeps an order opened on this phone, so it
 // opens again with no network, said to be as it was. (How it's put there: install.spec.ts.)
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { SESSION } from "../accounts.ts";
 import { order, phone, start } from "./help.ts";
 
 test("on the home screen: the page names its app, its colors and its icons, each there to fetch", async ({ page, request }) => {
@@ -62,6 +63,41 @@ test("an order opened on this phone opens again with no network, said to be as i
   await buyer.context().setOffline(false);
   await buyer.reload();
   await expect(buyer.locator(".live")).toHaveText("实时更新");
+});
+
+test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser, browserName, request }) => {
+  const at = await start(request);
+  const seen = async (page: Page) => page.evaluate(async () => (await (await caches.open("tuan-waiting")).match("/tuan/waiting"))?.text() ?? "");
+  const shop = await phone(browser, { session: SESSION.leader, serviceWorkers: "allow" });
+  await shop.addInitScript(() => {
+    const said: number[] = ((window as unknown as { said: number[] }).said = []);
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(navigator, "setAppBadge", { value: async (n: number) => void said.push(n) });
+    Object.defineProperty(navigator, "clearAppBadge", { value: async () => void said.push(0) });
+  });
+  // (the test account runs every test's shops: however many wait at them, and one more)
+  const icon = (page: Page) => page.evaluate(() => (window as unknown as { said: number[] }).said.at(-1) ?? -1);
+  await shop.goto(`/tuan/my?shop=${at.slug}`);
+  await expect.poll(() => icon(shop)).toBeGreaterThanOrEqual(0);
+  const before = await icon(shop);
+  await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
+  await shop.reload();
+  await expect.poll(() => icon(shop)).toBe(before + 1);
+  await expect.poll(() => seen(shop)).toBe(String(before + 1));
+  // (only Chromium lets a test push)
+  if (browserName !== "chromium") return;
+  await shop.context().grantPermissions(["notifications"]);
+  await shop.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  const cdp = await shop.context().newCDPSession(shop);
+  const registration = new Promise<string>((found) => cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => registrations[0] && found(registrations[0].registrationId)));
+  await cdp.send("ServiceWorker.enable");
+  const push = async (data: Record<string, unknown>) => cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(shop.url()).origin, registrationId: await registration, data: JSON.stringify(data) });
+  await push({ t: "新订单", b: "#2", u: "/tuan/my", g: "order-AAAAAA", w: 1 });
+  await expect.poll(() => seen(shop)).toBe(String(before + 2));
+  // (a customer's message, or one that asks nothing, isn't one more)
+  await push({ t: "预约取消了", b: "", u: "/tuan/my", g: "booking-AAAAAA" });
+  await push({ t: "新的定制，等你报价", b: "", u: "/tuan/my", g: "custom-AAAAAA", w: 1 });
+  await expect.poll(() => seen(shop)).toBe(String(before + 3));
 });
 
 test.describe("T35 cache ownership", () => {
