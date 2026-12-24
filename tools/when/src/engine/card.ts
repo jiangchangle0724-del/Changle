@@ -1,7 +1,9 @@
 // What a link to a gathering says in a chat before anyone opens it: WeChat reads the page's title,
 // the others the tags the server fills in (src/server/worker.ts). Before the time is set it asks,
-// and says how many have answered once a few have; afterwards it's the answer.
+// and says how many have answered once a few have; afterwards it's the answer, and once somebody has
+// said what it cost (算账), the bill.
 import { activityOf, type Activity } from "./activity";
+import { callSaid } from "./call";
 import { everyoneIn, leftOf } from "./invited";
 import { whenLabel } from "./minutes";
 import type { EventState, Lang } from "./types";
@@ -18,10 +20,15 @@ export interface LinkCard {
   picture: Activity;
 }
 
-export function linkCard({ title, settled, people = [], invited = [], seats = 0 }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "people" | "invited" | "seats">>, lang: Lang = langOf(title)): LinkCard {
+export function linkCard({ title, settled, ledger = null, people = [], invited = [], seats = 0, ...asked }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "ledger" | "people" | "invited" | "seats" | "grain" | "places" | "hours">>, lang: Lang = langOf(title)): LinkCard {
   const picture = activityOf(title);
   const zh = lang === "zh";
+  if (settled && ledger) return { title: `${title} · ${zh ? "账单出来了" : "The bill's in"}`, line: zh ? "点开看看你该给谁多少。" : "Open it to see what you owe, and whom.", picture };
+  // a call between places says when it is in every one of them
+  const call = !!asked.places?.length;
   if (settled) {
+    const said = call ? callSaid({ grain: "periods", ...asked }, lang, settled.day, settled.part, settled.from, settled.to) : null;
+    if (said) return { title: `${title} · ${said.when}`, line: [...said.others, zh ? "点开加到日历" : "Open it for your calendar"].join(" · "), picture };
     const when = whenLabel(settled.day, settled.part, lang, settled.from, settled.to);
     return { title: `${title} · ${when}`, line: zh ? "时间定了。点开加到日历，看看都有谁来。" : "It's set. Open it for your calendar and who's coming.", picture };
   }
@@ -31,5 +38,5 @@ export function linkCard({ title, settled, people = [], invited = [], seats = 0 
   const n = people.length;
   const left = leftOf({ invited, seats }, people).n;
   const ask = n < 2 ? (zh ? "你什么时候有空？" : "When are you free?") : left > 0 ? (zh ? `${n} 个人填好了，还差 ${left} 个` : `${n} have answered, ${left} to go`) : zh ? `${n} 个人填好了，你呢？` : `${n} have answered. You?`;
-  return { title: `${title} · ${ask}`, line: zh ? "点一下你有空的时间就行，不用登录。" : "Tap the times that suit you. No sign-in.", picture };
+  return { title: `${title} · ${ask}`, line: call ? (zh ? "看到的是你那边的时间，点有空的就行，不用登录。" : "It's all in your own time. Tap what suits you. No sign-in.") : zh ? "点一下你有空的时间就行，不用登录。" : "Tap the times that suit you. No sign-in.", picture };
 }

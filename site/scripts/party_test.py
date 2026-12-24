@@ -778,6 +778,182 @@ def t_superlatives_switch(browser):
         g.context.close()
 
 
+def t_superlatives_wrap(browser):
+    """收场: the group photo before the last award, from the stamp, the sheet, the way out, and the foot."""
+    pg = phone(browser, "solo-wrap", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(700)
+    head = lambda: pg.locator(".ui-game-header").inner_text()
+    # everyone's trophies on the photograph, by name
+    cups = lambda: pg.evaluate("() => Object.fromEntries([...document.querySelectorAll('.aw-last')].map((e) => [e.querySelector('.aw-last-name').textContent, e.querySelectorAll('.aw-last-cups > img').length]))")
+    photo = lambda: until(lambda: pg.locator(".aw-finale").count() == 1, 5000)
+
+    def sheet():
+        pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+        until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000)
+        pg.wait_for_timeout(500)
+
+    def stamp(who):
+        sup_btn(pg, "三、二、一，指！").click()
+        until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000)
+        pg.locator(".aw-star", has_text=who).click()
+        pg.wait_for_selector(".aw-winner")
+        pg.wait_for_timeout(700)
+        pg.locator(".game-foot .btn-primary").click()
+        pg.wait_for_selector(".stamp-layer")
+        pg.wait_for_timeout(900)
+
+    def go_on():
+        """The toast, then five more."""
+        pg.wait_for_timeout(500)
+        sup_btn(pg, "全场干杯").click()
+        clear_stamps([pg])
+        sup_btn(pg, "再来几个奖").click()
+        pg.wait_for_timeout(500)
+        sup_done(pg, "再来 5 个奖")
+        pg.wait_for_selector(".aw-tags")
+        pg.wait_for_timeout(700)
+
+    on_stamp = lambda label: pg.locator(".stamp-layer .btn", has_text=label)
+    sheet()
+    ok(pg.locator(".aw-wrap-row").count() == 0, "wrap: no photo to take before anybody has an award")
+    sup_done(pg)
+    stamp("Mia")
+    ok(on_stamp("收场").count() == 1 and on_stamp("继续").count() == 1, "wrap: beside the button that goes on, on the winner's stamp")
+    on_stamp("收场").click()
+    ok(until(lambda: on_stamp("拍大合照").count() == 1, 1500) and pg.locator(".stamp-layer").count() == 1 and pg.locator(".aw-finale").count() == 0, "wrap: one tap only asks")
+    shot(pg, "sup-wrap")
+    pg.wait_for_timeout(450)
+    on_stamp("继续").click()
+    ok(until(lambda: "第 2 / 5" in head() and pg.locator(".aw-tags").count() == 1, 3000), "wrap: a slip of the thumb: on with the second award")
+    pg.wait_for_timeout(600)
+    stamp("Jay")
+    on_stamp("收场").click()
+    pg.wait_for_timeout(500)
+    on_stamp("拍大合照").click()
+    ok(photo() and "第 2 / 2" in head() and pg.locator(".stamp-layer").count() == 0, "wrap: then the photograph, two of two")
+    ok(cups() == {"Steve": 0, "Mia": 1, "Jay": 1, "Kev": 0} and all(t.strip() for t in pg.locator(".aw-last-title").all_inner_texts()), f"wrap: with the two awards given, and a title for everyone {cups()}")
+    go_on()
+    ok("第 3 / 7" in head(), "wrap: and the night can still go on from there")
+    # on the way out, with a title on the sign that is nobody's yet
+    pg.locator(".ui-hall").click()
+    ok(until(lambda: pg.locator(".aw-parting").count() == 1, 2000) and "颁了 2 个奖，还有 5 个没颁" in pg.locator(".aw-parting").inner_text(), "wrap: leaving in the middle, the photo nobody has taken yet")
+    pg.wait_for_timeout(500)
+    ok(pg.evaluate("() => { const c = document.querySelector('.aw-parting').getBoundingClientRect(), l = document.querySelector('.game-tally-top').getBoundingClientRect(); return c.top >= 0 && c.bottom <= l.top; }"), "wrap: over who drank how much, however long that is")
+    shot(pg, "sup-wrap-leave")
+    pg.locator(".aw-parting").get_by_role("button", name="拍了再走").click()
+    ok(photo() and pg.locator("dialog.ui-sheet[open]").count() == 0 and "第 2 / 2" in head() and sum(cups().values()) == 2, "wrap: taken, and the title on the sign goes")
+    go_on()
+    sheet()
+    pg.locator(".aw-wrap-row").get_by_role("button", name="收场，拍大合照").click()
+    ok(photo() and "第 2 / 2" in head(), "wrap: and from the sheet with the packs")
+    errors([pg])
+    pg.context.close()
+
+    # 悄悄投: everybody has voted on the whole set, so what is still sealed is opened for the photograph
+    pg = phone(browser, "secret-wrap", players=PLAYERS[:4])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(600)
+    sup_mode(pg, "悄悄投")
+    pg.get_by_role("button", name="开始颁奖").click()
+    plan = {"Steve": ["Mia", "Jay", "Kev", "Mia", "Mia"], "Mia": ["Jay", "Jay", "Kev", "Steve", "Jay"], "Jay": ["Mia", "Kev", "Kev", "Steve", "Mia"], "Kev": ["Mia", "Jay", "Jay", "Mia", "Mia"]}
+    for p in PLAYERS[:4]:
+        pg.wait_for_selector(".aw-pass")
+        pg.wait_for_timeout(450)
+        pg.locator(".game-foot .btn", has_text=f"我是 {p['name']}").click()
+        pg.wait_for_selector(".aw-steps")
+        for n, to in enumerate(plan[p["name"]]):
+            until(lambda: pg.locator(".aw-steps > li.is-lit").count() == n and pg.locator(".aw-star[aria-pressed=true]").count() == 0, 3000)
+            pg.locator(".aw-star", has_text=to).click()
+            pg.wait_for_timeout(60)
+        pg.wait_for_timeout(420)
+        pg.locator(".game-foot .btn-primary").click()
+    sup_btn(pg, "拉开大幕").click()
+    for r in range(2):
+        pg.wait_for_selector(".aw-env")
+        pg.wait_for_timeout(700)
+        sup_btn(pg, "拆开").click()
+        pg.wait_for_selector(".aw-winner", timeout=12000)
+        pg.wait_for_timeout(700)
+        pg.locator(".game-foot .btn-primary").click()
+        pg.wait_for_selector(".stamp-layer")
+        pg.wait_for_timeout(700)
+        if r == 0:
+            clear_stamps([pg])
+    on_stamp("收场").click()
+    pg.wait_for_timeout(500)
+    on_stamp("全拆了").click()
+    ok(photo() and "第 5 / 5" in head() and cups() == {"Steve": 1, "Mia": 3, "Jay": 1, "Kev": 1}, f"wrap, secret: two opened, the other three with it: nobody's vote is lost {cups()}")
+    ok(pg.locator(".aw-last.is-best .aw-last-name").all_inner_texts() == ["Mia"], "wrap, secret: the best of the night is who it would have been")
+    errors([pg])
+    pg.context.close()
+
+    # 偷偷问: from the foot, between two titles
+    pg = phone(browser, "whisper-wrap", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-wait")
+    pg.wait_for_timeout(600)
+    sup_mode(pg, "偷偷问")
+    pg.get_by_role("button", name="开始颁奖").click()
+    sup_btn(pg, "我是 Steve").click()
+    pg.wait_for_selector(".aw-star")
+    pg.wait_for_timeout(400)
+    title = sup_title(pg)
+    pg.locator(".aw-star", has_text="Mia").click()
+    sup_btn(pg, "说出来了：Mia！").click()
+    sup_btn(pg, "不看").click()
+    sup_btn(pg, "收场").click()
+    pg.wait_for_timeout(450)
+    sup_btn(pg, "拍大合照").click()
+    ok(photo() and "第 1 / 1" in head() and title in re.sub(r"\s+", "", pg.locator(".aw-last", has_text="Mia").inner_text()), "wrap, paranoia: and the title nobody paid for comes out")
+    errors([pg])
+    pg.context.close()
+
+    # at a table: the host's phone, and every screen goes with it
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_game(host, everyone, "superlatives")
+    host.wait_for_timeout(400)
+    host.get_by_role("button", name="开始颁奖").click()
+    until(lambda: view(host)["phase"] == "vote")
+    host.wait_for_timeout(800)
+    for g, to in ((host, "Mia"), (guests[0], "Jay"), (guests[1], "Mia")):
+        g.locator(".aw-star", has_text=to).click()
+    until(lambda: view(host)["phase"] == "open")
+    opener = by_pid(everyone, view(host)["opener"])
+    opener.wait_for_timeout(600)
+    sup_btn(opener, "拆开").click()
+    ok(until(lambda: view(host)["phase"] == "reveal", 6000), "wrap, a table: a winner")
+    host.wait_for_timeout(700)
+    ok(host.locator(".aw-wrap").count() == 0, "wrap, a table: their sip first")
+    host.locator(".game-foot .btn-primary").click()
+    clear_stamps(everyone)
+    ok(until(lambda: host.locator(".aw-foot .aw-wrap").count() == 1, 4000) and all(g.locator(".aw-wrap").count() == 0 for g in guests), "wrap, a table: between two awards, on the host's phone alone")
+    host.wait_for_timeout(450)
+    host.locator(".aw-foot .aw-wrap").click()
+    ok(until(lambda: sup_btn(host, "拍大合照").count() == 1, 1500) and view(guests[0])["phase"] == "reveal", "wrap, a table: one tap only asks")
+    host.wait_for_timeout(450)
+    sup_btn(host, "接着玩").click()
+    ok(until(lambda: all(view(g)["phase"] == "vote" and view(g)["round"] == 2 for g in everyone), 4000), "wrap, a table: on with the second")
+    # in the middle of a vote, on the host's way out
+    guests[0].wait_for_timeout(700)
+    guests[0].locator(".aw-star", has_text="Jay").click()
+    host.locator(".topbar .ui-hall").click()
+    host.wait_for_timeout(700)
+    ok("颁了 1 个奖，还有 4 个没颁" in host.locator(".aw-parting").inner_text(), "wrap, a table: the photo nobody has taken yet, before the host leaves")
+    host.locator(".aw-parting").get_by_role("button", name="拍了再走").click()
+    ok(until(lambda: all(view(g)["phase"] == "ceremony" and view(g)["round"] == view(g)["total"] == 1 for g in everyone), 4000) and until(lambda: all(g.locator(".aw-finale").count() == 1 for g in everyone), 4000), "wrap, a table: the photograph on every phone")
+    ok(until(lambda: host.locator(".aw-parting").count() == 0, 2000), "wrap, a table: and nothing over it on the host's")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""
     eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
@@ -3769,7 +3945,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],

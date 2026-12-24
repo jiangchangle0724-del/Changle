@@ -571,12 +571,14 @@ function openMenu(): void {
   emotes.close();
   keep.start(myGrips());
   controls.reset();
+  controls.reset();
   menuSheet = openPause({
     stopped: () => false,
     touch: true,
     onClose: () => {
       menuSheet = null;
       keep.end(performance.now());
+      controls.resume();
     },
     ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => (backFrames = 12) } } : {}),
     lobby: () => send({ do: 'lobby' }),

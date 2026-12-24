@@ -326,6 +326,7 @@ function openMenu(): void {
     onClose: () => {
       pauseSheet = null;
       keep.end(performance.now());
+      touch.resume();
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
