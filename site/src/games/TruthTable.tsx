@@ -11,7 +11,7 @@ import { LaidBottle, LaidTable } from "./TruthBottle";
 import { bringDumplings, capOf, Dumpling, type Face, type Wear } from "./TruthDumpling";
 import { useFeast } from "./TruthFest";
 import { Sparks } from "./TruthReveal";
-import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
+import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, plainTop, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
 
 const RAD = Math.PI / 180;
@@ -250,7 +250,14 @@ export function GlassTable({
     measure();
     look();
     settled();
+    // (the bottle doesn't wait for a slow line: it lies on plain lacquer until the table's pictures have come)
+    const slow = window.setTimeout(() => {
+      if (gone) return;
+      gl.table(plainTop());
+      wake();
+    }, 1500);
     void tableTop().then((picture) => {
+      window.clearTimeout(slow);
       if (gone) return;
       gl.table(picture);
       wake();
@@ -282,6 +289,7 @@ export function GlassTable({
       gone = true;
       cancelAnimationFrame(raf);
       window.clearTimeout(still);
+      window.clearTimeout(slow);
       sizes.disconnect();
       for (const off of turns) off?.();
       canvas.removeEventListener("webglcontextlost", lost);

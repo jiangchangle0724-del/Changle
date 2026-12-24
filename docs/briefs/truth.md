@@ -161,6 +161,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Truth or Dare on an iPhone: no card over the buttons that says to turn the phone, and the table is never flooded with neon
 - 2026-12-24 Truth or Dare: a feast's words stay whole at the end of a line (圣诞｜节)
 - 2026-12-24 Truth or Dare: a throw is timed by the finger's own clock, so a phone that's busy no longer misses it
 - 2026-12-24 Truth or Dare on Christmas, New Year's and Lunar New Year: 173 cards that only come up then, and the table dressed for it
@@ -203,3 +204,9 @@
 - 2026-12-24 应景题（见「定过的事」）。查过：engine（圣诞夜每三张一张、节过了牌堆里剩的不再发、悄悄话是应景的别人也不知道）、truth（日子到分钟、每种每档几张、两种语言说同一个座位、跨年的题没有今年明年）、倒计时、tokens；`truth_check.py` 十段全过（单机 424 项、联机 178 项，联机那天正好是圣诞）；Safari 的引擎；大屏。英文 320 宽特辣时「存图」超出题卡（以前就有），这次修了：有火苗时那两个按钮只留字。
 - 2026-12-24 甩瓶子（`site/src/lib/useTurntable.ts`，单机和联机都用它）：快慢改按手指自己的时间（`e.timeStamp`）算。以前按网页听到的时间算，手机正忙的时候（晚听到 0.1 秒）明明甩了，瓶子不转，还叫人「再用力一点」；整下都晚听到，就按最大的力气转。手指被系统收走，或者长按拎起小人，都不算甩。查过：`truth_check.py` 的 single（多了「晚听到也算甩」「停住再松手不算」两条）、seats、chairs、online、toys。
 - 2026-12-24 换行：应景题里「圣诞节」「圣诞老人」「跨年夜」「顺口溜」这些词会从中间断成两行（词典把它们切成两截），平常的题里「家里人」「下一轮」「一夜情」「备注名」也是。都收进 `KNOWN`，589 张题的断行前后对过一遍。查过：truth 测试（加了六句）、`truth_check.py` 的 cards、feasts。iPhone 的照片清单（`ios_scenes.mjs`）加了圣诞、跨年、过年三张。
+- 2026-12-24 iPhone 模拟器（`ios-look: truth`，iPhone 17 Pro，iOS 26.5，12 张照片一段片子）：整场能玩，字都放得下，应景的灯和帽子都对，转的时候一秒 31 格（Mac 虚拟机，真手机更快）。拍出三件脚本看不见的事：
+  - 「横过来玩，画面更大」那张卡每次都盖住最下面的主按钮（脚本开的浏览器不弹它）。这个游戏竖着最好玩，登记成 `upright`，不弹了；横着拿照样能玩。
+  - 第一圈整张桌子是亮粉色：手机忙的时候说图「到了」，画上去却是空的，没有漆面，霓虹灯就铺满了桌子。现在先解开再画（`pictureOf`），画完看一眼中间那一点，没画上就再画；存图也用同一个。
+  - 桌子的图没到之前，金线飘在空中。现在底下先有一张素的漆面和金边；网慢超过一秒半，瓶子先放在素桌子上（`plainTop`），图到了换上。
+  - 还没改：手机画不动时换上的那只瓶子（首页那只胖瓶子）和玻璃瓶差太多。
+  查过：`truth_check.py` 的 single（多了「图晚到、画不上」三条）、screens、small、pictures。
