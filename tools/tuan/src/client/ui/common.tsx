@@ -14,7 +14,7 @@ import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
-import { allCarts, copyText } from "../api";
+import { copyText, goodsInCarts, hearCarts } from "../api";
 import { underWay } from "../going";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
@@ -242,7 +242,18 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
   );
 }
 // (the tab bar's drawings: lines at rest; the page you're on fills its shape in, as a phone app's does)
-/** its own front page, the shops: a stall under its awning (a house is changle.ca's, at the top left) */
+/** home: the mark's sun, coming up over its water (a house is changle.ca's, at the top left) */
+const IconSun = () =>
+  svg(
+    24,
+    <>
+      <path class="tab-fill" d="M6.500 14.500a5.500 5.500 0 0 1 11 0z" />
+      <path d="M12 5.500V3.500M5.800 8.300L4.400 6.900M18.200 8.300l1.400-1.400" />
+      <path d="M3.500 18.500c1.400-1 2.800-1 4.250 0s2.850 1 4.250 0 2.850-1 4.250 0 2.850 1 4.250 0" />
+    </>,
+    2,
+  );
+/** 商家, the shops: a stall under its awning */
 const IconShops = () =>
   svg(
     24,
@@ -272,8 +283,8 @@ const IconMe = () =>
     2,
   );
 /**
- * The app's three places along the bottom, as a phone app has them: home, the carts, 我的. On
- * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
+ * The app's four places along the bottom, as a phone app has them: home (the goods), 商家 (the shops, T129), the carts,
+ * 我的. On those four pages only: a shop's, a group buy's and an order's page have their own way back, and
  * the cart bar at the bottom.
  */
 /** A screen wide enough for a page's parts to stand beside each other (a buyer's: T99; 商家后台's: T84, T96). styles.css has the same widths. */
@@ -289,15 +300,18 @@ export function useWide(from: 900 | 1200 = 900): boolean {
   return wide;
 }
 
-type Place = "home" | "cart" | "me";
+type Place = "home" | "shops" | "cart" | "me";
 export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
-  const carts = allCarts().length;
+  // (how many goods are in the carts, as it stands: one added from a tile here is counted at once, T130)
+  const [goods, setGoods] = useState(goodsInCarts);
+  useEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
   // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
   const going = underWay();
   const tabs = [
-    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconShops /> },
+    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconSun /> },
+    { key: "shops", href: `${BASE}/shops`, label: t("tabShops"), icon: <IconShops /> },
     { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
@@ -305,17 +319,17 @@ function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places
     <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
-          <span class="tabbar-icon">
+          <span class="tabbar-icon" data-cart={tab.key === "cart" ? "" : undefined}>
             {tab.icon}
-            {tab.key === "cart" && carts > 0 && (
+            {tab.key === "cart" && goods > 0 && (
               <span class="tabbar-badge" aria-hidden="true">
-                {carts}
+                {goods}
               </span>
             )}
-            {tab.key === "cart" && !carts && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
+            {tab.key === "cart" && !goods && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
           </span>
           <span>{tab.label}</span>
-          {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+          {tab.key === "cart" && goods > 0 && <span class="hidden-words">{t("cartHolds", { n: goods })}</span>}
           {tab.key === "cart" && going > 0 && <span class="hidden-words">{t("goingN", { n: going })}</span>}
         </a>
       ))}
@@ -487,9 +501,9 @@ export function TopBar({ at }: { at?: Place }) {
           <span>{t("hall")}</span>
         </a>
       )}
-      <a class="bar-brand" href={`${BASE}/`}>
+      <a class="bar-brand" href={`${BASE}/`} aria-label={t("brand")}>
         <Mark size={28} />
-        {t("brand")}
+        <span class="bar-name">{t("brand")}</span>
       </a>
       <Places at={at} class="bar-places" />
       <LangSwitch />

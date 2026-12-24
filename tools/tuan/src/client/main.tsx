@@ -1,5 +1,5 @@
 // 跟一单 · Count Me In: the phone pages. A buyer's start in this script, each page in one of its own (ui/lazy.tsx):
-//   /tuan/                       home: how it works, the orders placed from this phone, the way in for merchants
+//   /tuan/                       home: the goods, all of them; /tuan/shops, 商家: the shops, and the way in for merchants (T129)
 //   /tuan/t/<group buy>          a group buy: pick, check out (…?change=<order> changes that order)
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
@@ -7,7 +7,7 @@
 //   /tuan/s/<shop>/line          排队等位 (T85): taking a number when every table is taken; /tuan/q/<code>, that number
 //   /tuan/s/<shop>/<x7k2-pool-3> 桌码 (T91): a table's own page, by the code on it
 //   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
-//   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
+//   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home and 商家, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
 // (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
 import "./saying";
@@ -25,7 +25,7 @@ import { getLang, t } from "./i18n";
 import { hasPages } from "./has";
 import { track } from "./track";
 import { NotFound } from "./ui/NotFound";
-import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, tablePages } from "./ui/lazy";
+import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -86,6 +86,8 @@ new MutationObserver(changes => {
 // the history; the page starts without them, so the mark goes.
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 
+/** Where the door leads back to: home, or 商家. */
+const frontOf = (page: "home" | "shops") => (page === "home" ? `${BASE}/` : `${BASE}/shops`);
 const route = (path: string) => (path.startsWith(BASE + "/") ? buyerPage(partsOf(path)) : null);
 
 function changeOf(query: URLSearchParams) {
@@ -101,6 +103,7 @@ async function warm(url: URL) {
   };
   switch (route(url.pathname)) {
     case "home": return homePages().then(({ warmHome }) => warmHome(url.searchParams));
+    case "shops": return shopsPages().then(({ warmShops }) => warmShops(url.searchParams));
     case "cart": return Promise.all([mePages(), ...allCarts().map(({ offerId }) => getOffer.warm(offerId))]);
     case "me": return mePages().then(({ warmMe }) => warmMe());
     case "shop": {
@@ -165,6 +168,7 @@ function drawable(url: URL) {
   const [, id, item] = partsOf(url.pathname);
   switch (route(url.pathname)) {
     case "home": return homePages.ready()?.homeKept(url.searchParams) ?? false;
+    case "shops": return shopsPages.ready()?.shopsKept(url.searchParams) ?? false;
     case "cart": return !!mePages.ready() && allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
     case "me": return !!mePages.ready();
     case "shop": return !!shopPages.ready() && !!getShop.kept(id);
@@ -209,14 +213,15 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
   useLayoutEffect(() => {
     if (mirrored || given) return;
     if (page === "shop") track({ kind: "view", page, shop: id });
-    else if (page === "home" || page === "order" || page === "privacy") track({ kind: "view", page });
+    else if (page === "home" || page === "shops" || page === "order" || page === "privacy") track({ kind: "view", page });
     else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
-    // (home, come to from another page: the door is there too)
-    if (page === "home") void atTheDoor("tuan", `${BASE}/`);
+    // (home and 商家, come to from another page: the door is there too)
+    if (page === "home" || page === "shops") void atTheDoor("tuan", frontOf(page));
   }, []);
   switch (page) {
     case "privacy": return <LazyPrivacy render={({ Privacy }) => <Privacy />} />;
     case "home": return <LazyHome render={({ Home }) => <Home search={query} />} />;
+    case "shops": return <LazyShops render={({ Shops }) => <Shops search={query} />} />;
     case "cart": return <LazyMe render={({ Carts }) => <Carts />} />;
     case "me": return <LazyMe render={({ Me }) => <Me />} />;
     case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
@@ -294,5 +299,6 @@ const open = () => (!wanted || pagesOf(wanted).ready() ? start() : void pagesOf(
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
 // A phone that found it open last time doesn't wait, and a shop's or a group buy's link never does.
-if (parts.length || signedIn() || shutLast("tuan") === false) open();
-else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || open());
+// (商家 is a front page too, T129)
+if ((page !== "home" && page !== "shops") || signedIn() || shutLast("tuan") === false) open();
+else void atTheDoor("tuan", frontOf(page)).then(gone => gone || open());

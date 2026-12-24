@@ -17,24 +17,29 @@ async function beside(left: Locator, right: Locator, where: string) {
   expect(a.x + a.width, where).toBeLessThanOrEqual(b.x + 1);
 }
 
-test("home on a computer: the places in its header, the search beside its words and then in the header, rows as wide as the page", async ({ browser, request }) => {
-  const shops = await Promise.all([start(request), start(request), start(request)]);
+test("home and 商家 on a computer: the places in the header, the search beside the words and then in the header, rows as wide as the page", async ({ browser, request }) => {
+  // (of two kinds, so there are kinds to pick from)
+  const shops = await Promise.all([start(request), start(request), start(request, {}, { kind: "bakery" })]);
   await Promise.all(shops.map(({ slug }) => storeOf(request, slug)));
   const page = await phone(browser, WIDE);
   await page.goto("/tuan/");
   await expect(page.locator("ul.deck > li").first()).toBeVisible();
   await expect(page.locator(".tabbar")).toBeHidden();
-  await expect(places(page).getByRole("link")).toHaveCount(3);
+  await expect(places(page).getByRole("link")).toHaveText(["首页", "商家", /^购物车/, "我的"]);
   await expect(places(page).locator("[aria-current]")).toHaveText("首页");
   const search = page.getByRole("searchbox", { name: "搜店、商品或者团购" });
   await beside(page.locator(".home-hero h1"), search, "the words, then the search");
   await fits(page, "wide, home");
-  const [first, second, third] = [0, 1, 2].map((at) => page.locator("ul.stores:not(.stores-row) > li").nth(at));
-  await beside(first, second, "shops");
-  await beside(second, third, "shops");
-  expect(Math.abs((await box(first)).y - (await box(third)).y)).toBeLessThan(2);
+  const across = async (list: string, what: string) => {
+    const [first, second, third] = [0, 1, 2].map((at) => page.locator(`${list} > li`).nth(at));
+    await beside(first, second, what);
+    await beside(second, third, what);
+    expect(Math.abs((await box(first)).y - (await box(third)).y), what).toBeLessThan(2);
+  };
+  await across(".home-all ul.goods", "all goods");
   // down the page: the header stays, and the search is in it, clear of the places and the other language
-  await page.mouse.wheel(0, 700);
+  // (past the kinds, however tall what's over them is: other tests' goods stand in the first row too)
+  await page.locator(".home-all").evaluate((el) => el.scrollIntoView());
   const bar = page.locator(".page-home > .bar");
   await expect.poll(async () => Math.round((await box(bar)).y)).toBe(0);
   const [head, field] = [await box(bar), await box(page.locator(".finder .search"))];
@@ -42,9 +47,19 @@ test("home on a computer: the places in its header, the search beside its words 
   expect(field.y + field.height).toBeLessThanOrEqual(head.y + head.height);
   await beside(places(page), page.locator(".finder .search"), "the places, then the search");
   await beside(page.locator(".finder .search"), page.locator(".bar-lang"), "the search, then the other language");
+  // (the kinds, gone by: by name under the header)
+  await expect(page.locator(".finder-kinds")).toBeVisible();
+  await fits(page, "wide, down home");
   await search.fill("五常");
   await expect(page.locator("section[aria-labelledby='home-goods'] .good-mark").first()).toBeVisible();
-  // the header's places lead on
+  // the header's places lead on: the shops, their search on the line of their name
+  await places(page).getByRole("link", { name: "商家" }).click();
+  await expect(page).toHaveURL(/\/tuan\/shops$/);
+  await expect(places(page).locator("[aria-current]")).toHaveText("商家");
+  await beside(page.getByRole("heading", { level: 1, name: "商家" }), page.locator(".finder .search"), "商家, then its search");
+  await beside(page.locator(".finder .search"), page.locator(".shops-mine"), "the search, then the merchants' way in");
+  await across("ul.stores:not(.stores-row)", "shops");
+  await fits(page, "wide, 商家");
   await places(page).getByRole("link", { name: "我的" }).click();
   await expect(page).toHaveURL(/\/tuan\/me$/);
   await expect(places(page).locator("[aria-current]")).toHaveText("我的");

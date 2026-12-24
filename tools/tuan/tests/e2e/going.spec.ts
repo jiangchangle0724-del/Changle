@@ -40,10 +40,10 @@ test("the cart has what's under way first, two of three shown, the rest at a tap
   await expect(inCart.locator(".home-title")).toHaveText("还没下单的");
   await expect(inCart.locator(".me-cart")).toHaveCount(1);
   expect((await going.boundingBox())!.y).toBeLessThan((await inCart.boundingBox())!.y);
-  // (the tab says how many carts, as before)
+  // (the tab says how many goods are in it, and no dot)
   await expect(page.locator(".tabbar .tabbar-badge")).toHaveText("1");
   await expect(page.locator(".tabbar .tabbar-dot")).toHaveCount(0);
-  await expect(page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，1 个购物车里有东西\s*，3 个进行中$/ })).toBeVisible();
+  await expect(page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，里面有 1 样\s*，3 个进行中$/ })).toBeVisible();
   await fits(page, "the cart, with orders under way and something in it");
   await going.getByRole("button", { name: "全部 3 单" }).click();
   await expect(going.locator(".mine-ticket")).toHaveCount(3);
@@ -67,7 +67,7 @@ test("the cart has what's under way first, two of three shown, the rest at a tap
   await expect(going).toHaveCount(0);
   await expect(page.locator("#cart-in")).toHaveCount(0);
   await page.goto("/tuan/");
-  await expect(page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，1 个购物车里有东西$/ })).toBeVisible();
+  await expect(page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，里面有 1 样$/ })).toBeVisible();
 });
 
 test("in English, on a small phone", async ({ browser, request }) => {
