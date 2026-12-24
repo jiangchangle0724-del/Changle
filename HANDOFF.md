@@ -350,6 +350,12 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the server at the start of a round and kept by every phone on the room's clock. With one phone: 传碗.
   `scripts/spill_check.cjs` plays a whole game with four phones, made-up sensors and a big screen.
 
+* 追着镜头跑 · In the Shot (brief `docs/briefs/shot.md`): squads in poses after a phone somebody carries about.
+  The rules (`site/src/shared/shot/rules.ts`) are the same on one phone and at an online table
+  (`site/src/shared/engine/games/shot.ts`). It takes three pictures and finds the people in them afterwards, on the
+  phone (`site/src/party/shot/`, with the pose model at `/party/camera`); pictures never leave it, only who was in
+  them. `scripts/shot_check.cjs` plays a whole game with four phones and a big screen.
+
 * 接得上 · Say Next (brief `docs/briefs/saynext.md`): two teams and a burning fuse. The rules
   (`site/src/shared/saynext/rules.ts`) are the same on one phone and at an online table
   (`site/src/shared/engine/games/saynext.ts`); nothing listens, people object and vote. The cards are in

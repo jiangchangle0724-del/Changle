@@ -8,7 +8,7 @@
 /** A limb: the upper bone's direction, then the lower one's. 0 is straight down, 90 points to the
  *  viewer's right, 180 straight up, -90 to the left. */
 type Limb = [number, number];
-type Shape = { la: Limb; ra: Limb; ll: Limb; rl: Limb; /** hips lower (a squat) */ drop?: number; /** body leans right (+) or left */ lean?: number; /** a phone in the right hand */ phone?: boolean; /** arms this much longer than usual, to meet over a head */ reach?: number };
+export type Shape = { la: Limb; ra: Limb; ll: Limb; rl: Limb; /** hips lower (a squat) */ drop?: number; /** body leans right (+) or left */ lean?: number; /** a phone in the right hand */ phone?: boolean; /** arms this much longer than usual, to meet over a head */ reach?: number };
 
 export type PoseDef = { id: string; zh: string; en: string; shape: Shape };
 
@@ -41,7 +41,7 @@ const at = (p: [number, number], a: number, len: number): [number, number] => {
 const pts = (...p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
 /** A pose's joints on a 100 × 120 board: the head, the lines of the body, and a phone if it holds one. */
-function jointsOf(s: Shape) {
+export function jointsOf(s: Shape) {
   const hip: [number, number] = [50, 70 + (s.drop ?? 0)];
   const up = 180 - (s.lean ?? 0);
   const neck = at(hip, up, 32);
@@ -72,8 +72,12 @@ function jointsOf(s: Shape) {
 /** One pose as a stick pictogram (100 × 120, drawn in currentColor). */
 export function PosePic({ pose, className = "" }: { pose: number; className?: string }) {
   const p = POSES[pose];
-  if (!p) return null;
-  const j = jointsOf(p.shape);
+  return p ? <ShapePic shape={p.shape} className={className} /> : null;
+}
+
+/** Any shape as a stick pictogram (追着镜头跑 has its own sixty). */
+export function ShapePic({ shape, className = "" }: { shape: Shape; className?: string }) {
+  const j = jointsOf(shape);
   return (
     <svg className={`pose-pic ${className}`} viewBox="0 0 100 120" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">

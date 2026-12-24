@@ -22,6 +22,7 @@ export type GameId =
   | "crack"
   | "topoff"
   | "saynext"
+  | "shot"
   | "tune"
   | "punchline"
   | "draw"
@@ -526,6 +527,21 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 12,
     gel: "#dbe24a",
     category: "brain",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+  },
+  {
+    // 追着镜头跑 (2026-12-24): a squad in their poses after a phone that won't stand still (rules: src/shared/shot/rules.ts)
+    id: "shot",
+    family: true,
+    slug: "in-the-shot",
+    name: t("追着镜头跑", "In the Shot"),
+    blurb: t("对手拿着镜头到处走，全队摆好动作追着入镜", "They run off with the camera. Hold your pose and stay in the picture."),
+    minPlayers: 4,
+    maxPlayers: 15,
+    gel: "#a9c4ff",
+    category: "body",
     minutes: 10,
     ready: true,
     newUntil: "2027-01-24",

@@ -406,6 +406,32 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  shot: {
+    zh: {
+      title: "追着镜头跑：摆好动作追着手机入镜的团队拍照游戏",
+      about: "对手给每人挑一个动作，再拿着手机到处走。全队摆着动作追着镜头跑，手机随时拍三张，没有倒数。{min} 到 {max} 人，一部手机就能玩，免费，照片不上传。",
+      steps: ["分 2 到 4 队，每队 2 到 5 人。先把地上清空。", "轮到一队，对手给他们排好位置，每人挑一个动作。这一队有 10 秒记住。", "对手拿着手机，屏幕朝着他们，走 20 秒。全队摆着动作追着跑，手机随时拍，一共三张。", "看照片算分：入镜 1 分，动作对了再加 1 分，全队都对再加 3 分。拿不准的大家看照片定。"],
+      asks: [
+        ["照片会传到网上吗？", "不会。照片只在拍照的那部手机里，关掉页面就没了。想留就自己按存图。"],
+        ["地方小能玩吗？", "能。开「原地版」，人站着不走，只有镜头左右转。"],
+        ["手机怎么知道动作对不对？", "拍完以后手机在自己这里数人头、看胳膊的方向。拿不准的会标出来，大家看照片点一下就改。"],
+        ["不想开摄像头行吗？", "行。手机只喊咔嚓，大家当场看谁对；也可以用系统相机拍了放进来。"],
+      ],
+    },
+    en: {
+      title: "In the Shot: a photo game that runs away",
+      about: "The others pick your poses, then walk off with the camera. Hold them, run after it, get in the photo. {min} to {max} players, one phone, free.",
+      steps: ["Make two to four squads of two to five, and clear the floor.", "When a squad is up, the others line them up and pick everybody a pose. The squad has 10 seconds to learn it.", "One of the others carries the phone around for 20 seconds, screen towards the squad. It takes three photos whenever it likes.", "Score each photo: one for being in it, one for the right pose, three more if the whole squad got both. If the phone isn't sure, you decide."],
+      asks: [
+        ["Do our photos go anywhere?", "No. They stay on the phone that took them and go when you close the page. There's a button if you want to keep one."],
+        ["What if there isn't much room?", "Turn on On the spot. Nobody walks and only the camera turns."],
+        ["How does it know who got the pose right?", "After the photo is taken, the phone counts people and looks at where their arms point. It says when it isn't sure, and you can change anything with a tap."],
+        ["Can we play without the camera?", "Yes. The phone just clicks and the others judge on the spot, or you add photos from your own camera app."],
+      ],
+    },
+    like: ["freeze", "topoff", "hide"],
+  },
+
   saynext: {
     zh: {
       title: "接得上：成语接龙、叠词、首字母造句，引线烧完就输",
@@ -452,7 +478,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
       ],
     },
-    like: ["spill", "limbo", "freeze"],
+    like: ["spill", "limbo", "shot"],
   },
 
   crack: {

@@ -105,6 +105,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
     ),
   },
+  shot: {
+    how: t(
+      "分 2 到 4 队，每队 2 到 5 人，一部手机就能玩。轮到一队，对手给每个人排好位置、挑好动作，这一队有 10 秒记住。然后对手拿着手机到处走 20 秒，全队摆着动作追着跑，手机自己挑时候拍三张，不倒数。每张照片：入镜 1 分，动作对了再加 1 分，全队都入镜又都对再加 3 分。总分最低的队一人一口。地方小就开原地版，人不走，只转镜头。照片只在手机里，不上传。",
+      "Two to four squads of two to five, and one phone is enough. When your squad is up, the others put you in a line, pick everybody a pose and give you 10 seconds to learn it. Then they walk off with the camera for 20 seconds while you run after it, still in your poses, and it takes three photos without warning. In each one it's a point for being in it, another for the right pose, and three more if the whole squad got both. The lowest squad takes a sip each. In a small room, play on the spot and only turn the camera. Photos stay on the phone.",
+    ),
+    custom: t(
+      "分 2 到 4 队，每队 2 到 5 人，一部手机就能玩。轮到一队，对手给每个人排好位置、挑好动作，这一队有 10 秒记住。然后对手拿着手机到处走 20 秒，全队摆着动作追着跑，手机自己挑时候拍三张，不倒数。每张照片：入镜 1 分，动作对了再加 1 分，全队都入镜又都对再加 3 分。总分最低的队全队受罚。地方小就开原地版，人不走，只转镜头。照片只在手机里，不上传。",
+      "Two to four squads of two to five, and one phone is enough. When your squad is up, the others put you in a line, pick everybody a pose and give you 10 seconds to learn it. Then they walk off with the camera for 20 seconds while you run after it, still in your poses, and it takes three photos without warning. In each one it's a point for being in it, another for the right pose, and three more if the whole squad got both. The lowest squad takes the penalty. In a small room, play on the spot and only turn the camera. Photos stay on the phone.",
+    ),
+  },
   saynext: {
     how: t(
       "分两队，手机放中间当话筒，屏幕上是一根烧着的引线。大声说出答案，拍一下手机，引线就到对面；也能点名让谁来接。每次 10 秒，越接越快，最短 4 秒，烧完在谁手里谁输这局。三种题：成语接龙、像「绿油油」的叠词、首字母造句（s t y d s：上堂要抖擞）。说得不对就喊不算，大家来定。三局两胜，输的队一人一口。",
