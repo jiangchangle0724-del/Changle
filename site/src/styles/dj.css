@@ -572,6 +572,10 @@
 .dj-coach-3d.is-her {
   bottom: -200px;
 }
+/* her film (DancerFilm.tsx): as wide as her arms go, past her own place on both sides (the video stands in front of it) */
+.dj-coach-3d.is-film {
+  inset: 0 -107px -200px;
+}
 .dj-coach-3d canvas {
   display: block;
   width: 100% !important;
