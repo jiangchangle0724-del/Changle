@@ -42,8 +42,8 @@ const MAC = process.platform === "darwin";
 const HAND = process.env.HAND ?? (MAC ? "finger" : "playwright");
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// (on a GitHub Mac a word to the page and back takes a second or more, and a page half a minute)
-const PATIENCE = MAC ? 4 : 1;
+// how much longer everything may take (a Mac with the newest iPhone needs minutes for what another does in seconds)
+const PATIENCE = Number(process.env.PATIENCE) || 1;
 const began = Date.now();
 const say = (...a) => {
   const line = [`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...a].join(" ");
