@@ -258,7 +258,9 @@ a {
 [data-reduced="1"] *::after {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 1ms !important;
+  /* (0s, not 1ms: a transition however short is one on every element for whatever changes, and while one runs an iPhone
+     draws a box before and after things that have nothing there) */
+  transition-duration: 0s !important;
 }
 
 /* ---------- pages ---------- */
