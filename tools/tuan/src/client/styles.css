@@ -10302,8 +10302,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) var(--space-4);
+  margin: 0 calc(var(--side) * -1);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--side) var(--space-4);
   background: linear-gradient(var(--color-bg) 92%, transparent);
 }
 .hall-floor {
