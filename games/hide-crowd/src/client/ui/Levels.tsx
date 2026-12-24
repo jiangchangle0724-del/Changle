@@ -4,11 +4,11 @@
 // themselves are room/levels.ts; what this phone has got through, client/levels.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ARENAS, type ArenaId, type Mode } from "../../engine";
-import { CHAPTER, levelAt, LEVELS, type LevelSpec } from "../../room/levels";
+import { CHAPTER, isLimit, levelAt, LEVELS, type LevelSpec } from "../../room/levels";
 import type { ClientMsg, LevelView, RoomView } from "../../room/protocol";
 import { art } from "../base";
-import { t } from "../i18n";
-import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelName, rivalsOf, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
+import { t, type Key } from "../i18n";
+import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelHead, levelName, rivalsOf, STAR, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
 import { usePlacesAhead } from "../placeFiles";
 import { reducedNow } from "../prefs";
 import { say, sfx } from "../sound";
@@ -26,7 +26,7 @@ import { isLong, Mine } from "./Result";
 export function Star(props: { on?: boolean; size?: number; class?: string }) {
   return (
     <svg class={`star${props.on ? " is-on" : ""}${props.class ? ` ${props.class}` : ""}`} width={props.size ?? 16} height={props.size ?? 16} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2.8l2.75 5.75 6.3.85-4.6 4.4 1.13 6.25L12 17l-5.58 3.05 1.13-6.25-4.6-4.4 6.3-.85z" />
+      <path d={STAR} />
     </svg>
   );
 }
@@ -39,7 +39,7 @@ function Heart(props: { on: boolean }) {
   );
 }
 
-const bits = (stars: number) => [0, 1, 2].map((index) => !!(stars & (1 << index)));
+export const bits = (stars: number) => [0, 1, 2].map((index) => !!(stars & (1 << index)));
 
 // ---------- the map ----------
 
@@ -76,19 +76,20 @@ function Trail(props: { kind: "wave" | "back"; reached: number }) {
   );
 }
 
-/** The two halves of playing by yourself, in the top bar: the levels, or whatever you like. */
-export function SoloTabs(props: { tab: SoloTab; onTab: (tab: SoloTab) => void }) {
+/** The three halves of playing by yourself: the levels, today's one, or whatever you like. `due`: today's is still to be got through. */
+export function SoloTabs(props: { tab: SoloTab; due: boolean; onTab: (tab: SoloTab) => void }) {
   return (
     <div class="solo-tabs" role="tablist">
-      {(["levels", "free"] as const).map((tab) => (
-        <button type="button" key={tab} role="tab" aria-selected={props.tab === tab} class={props.tab === tab ? "is-on" : ""} onClick={() => props.onTab(tab)}>
-          {t(tab === "levels" ? "soloLevels" : "soloFree")}
+      {(["levels", "today", "free"] as const).map((tab) => (
+        <button type="button" key={tab} role="tab" aria-selected={props.tab === tab} class={props.tab === tab ? "is-on" : ""} aria-label={tab === "today" && props.due ? t("todayDot") : undefined} onClick={() => props.onTab(tab)}>
+          {t(tab === "levels" ? "soloLevels" : tab === "today" ? "soloToday" : "soloFree")}
+          {tab === "today" && props.due && <i class="solo-due" aria-hidden="true" />}
         </button>
       ))}
     </div>
   );
 }
-export type SoloTab = "levels" | "free";
+export type SoloTab = "levels" | "today" | "free";
 
 /**
  * The map. `from`: the level your 团子 last stood on (it hops on to where you're up to now); `picked`: a level
@@ -212,7 +213,13 @@ function Chapter(props: { arena: ArenaId; chapter: number; records: Records; now
   );
 }
 
-const filmOf = (spec: LevelSpec): Mode => (spec.play === "gauntlet" ? "classic" : spec.play);
+/** How a level is played, in a little film and a line: its way to play, or, in a 混战 that's about its four spots or about staying hidden, that. */
+export function howOf(spec: LevelSpec): { film: { mode: Mode; walk: boolean }; line: Key } {
+  const [first] = spec.goals;
+  const quiet = spec.play === "classic" && (first.k === "quest" || isLimit(first.k));
+  const mode = spec.play === "gauntlet" ? "classic" : spec.play;
+  return { film: { mode, walk: quiet }, line: quiet ? (first.k === "quest" ? "howQuest" : "howHold") : spec.play === "gauntlet" ? PLAY_LINE.gauntlet : MODE_HOW[mode] };
+}
 
 /** What a level asks, before it starts: a film of how it's played, what's odd about it, its three goals and who's against you. */
 function LevelSheet(props: { id: number | null; records: Records; onClose: () => void; onStart: (id: number) => void }) {
@@ -221,16 +228,17 @@ function LevelSheet(props: { id: number | null; records: Records; onClose: () =>
   const spec = levelAt(id)!;
   const record = props.records[id - 1];
   const shut = !isOpen(props.records, id);
+  const how = howOf(spec);
   return (
     <Sheet open={props.id !== null} title={`${t("levelNo", { n: id })} · ${levelName(id)}`} onClose={props.onClose} wide>
       <div class={`level-sheet is-${spec.play}`}>
         <div class="level-sheet-film">
-          <ModeFilm mode={filmOf(spec)} eager />
+          <ModeFilm {...how.film} eager />
           <p>
             <Icon name={PLAY_ICON[spec.play]} size={18} />
             <strong>{t(PLAY_NAME[spec.play])}</strong>
           </p>
-          <small>{t(spec.play === "gauntlet" ? PLAY_LINE.gauntlet : MODE_HOW[spec.play])}</small>
+          <small>{t(how.line)}</small>
         </div>
         <div class="level-sheet-text">
           <GoalList spec={spec} stars={record.stars} />
@@ -256,7 +264,7 @@ function LevelSheet(props: { id: number | null; records: Records; onClose: () =>
 }
 
 /** The three goals, a star each: lit where it's been earned. */
-function GoalList(props: { spec: LevelSpec; stars: number }) {
+export function GoalList(props: { spec: LevelSpec; stars: number }) {
   return (
     <ol class="goal-list">
       {props.spec.goals.map((goal, index) => (
@@ -269,7 +277,7 @@ function GoalList(props: { spec: LevelSpec; stars: number }) {
   );
 }
 
-function Twists(props: { spec: LevelSpec }) {
+export function Twists(props: { spec: LevelSpec }) {
   const list = twistsOf(props.spec);
   if (!list.length) return null;
   return (
@@ -289,18 +297,18 @@ export function LevelCardText(props: { level: LevelView; mode: Mode }) {
   const spec = levelAt(props.level.id);
   if (!spec) return null;
   const [twist] = twistsOf(spec);
-  const name = levelName(props.level.id);
+  const [number, name] = levelHead(props.level.id);
   return (
     <>
       <p class="mode-card-stage">
-        <b>{t("levelNo", { n: props.level.id })}</b>
+        <b>{number}</b>
         <span>{t(PLAY_NAME[spec.play])}</span>
       </p>
       <h2>
         <span>{name}</span>
       </h2>
       {/* (a level named after what's odd about it: not said twice) */}
-      <p class="mode-card-how">{!twist ? t(MODE_HOW[props.mode]) : twist.name === name ? twist.why : t("twistLine", { name: twist.name, why: twist.why })}</p>
+      <p class="mode-card-how">{!twist ? t(howOf(spec).line) : twist.name === name ? twist.why : t("twistLine", { name: twist.name, why: twist.why })}</p>
       <GoalList spec={spec} stars={0} />
     </>
   );
@@ -392,9 +400,7 @@ export function LevelAsks(props: { level: LevelView }) {
   if (!spec) return null;
   return (
     <div class="level-asks">
-      <p>
-        {t("levelNo", { n: level.id })} · {levelName(level.id)}
-      </p>
+      <p>{levelHead(level.id).join(" · ")}</p>
       <ol class="goal-list">
         {level.goals.map((goal, index) => (
           <li key={index} class={`is-${goal.state}${index ? "" : " is-main"}`}>
@@ -421,17 +427,8 @@ export function levelTitle(level: LevelView): string {
   return t(level.end.stars.every(Boolean) ? "levelPerfect" : "levelPassed");
 }
 
-/**
- * The end of a level: the winner still dancing on one side; on the other its three stars, stamped on one by
- * one, what each was for, and the next level under the thumb. `before`: how it stood before this try; `hat`:
- * the one it won, its place's last level got through.
- */
-export function LevelResult(props: { view: RoomView; level: LevelView; records: Records; before: LevelRecord; hat: Hat; send: (message: ClientMsg) => void }) {
-  const { view, level, records, before, hat, send } = props;
-  const spec = levelAt(level.id)!;
-  const stars = level.end?.stars ?? [false, false, false];
-  const passed = !!level.end?.passed;
-  const [now, setNow] = useState(() => reducedNow());
+/** The three stars stamped on one by one, each with its note (all at once when `now`): how many are on so far. */
+export function useStamps(stars: readonly boolean[], now: boolean): number {
   const [stamped, setStamped] = useState(now ? 3 : 0);
   useEffect(() => {
     if (now) {
@@ -446,10 +443,59 @@ export function LevelResult(props: { view: RoomView; level: LevelView; records: 
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [now]);
+  return stamped;
+}
+/** (the announcer waits for them) */
+export const STAMPED_MS = STAR_FROM_MS + 3 * STAR_STEP_MS;
+
+/** What a level came to: its three stars, large, and what each was for. `had`: the ones it had before this try. */
+export function StarList(props: { level: LevelView; spec: LevelSpec; had: number; stamped: number }) {
+  const { level, spec, had: before, stamped } = props;
+  const stars = level.end?.stars ?? [false, false, false];
+  return (
+    <>
+      <div class="big-stars" aria-hidden="true">
+        {stars.map((on, index) => (
+          <span key={index} class={`big-star${index < stamped && on ? " is-on" : ""}`}>
+            <Star on={on} size={64} />
+          </span>
+        ))}
+      </div>
+      <ol class="goal-list is-over">
+        {level.goals.map((goal, index) => {
+          const had = !!(before & (1 << index));
+          const count = goalCount(spec, goal);
+          return (
+            <li key={index} class={`${stars[index] ? "is-got" : had ? "is-had" : "is-missed"}${index ? "" : " is-main"}`} style={{ "--i": index }}>
+              <Star on={stars[index] || had} size={20} />
+              <span>{goalText(spec, goal)}</span>
+              {stars[index] && !had && !!before && <em>{t("levelNewStar")}</em>}
+              {!stars[index] && had && <em>{t("levelHad")}</em>}
+              {!stars[index] && !had && count && <b class="tabular">{count}</b>}
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+/**
+ * The end of a level: the winner still dancing on one side; on the other its three stars, stamped on one by
+ * one, what each was for, and the next level under the thumb. `before`: how it stood before this try; `hat`:
+ * the one it won, its place's last level got through.
+ */
+export function LevelResult(props: { view: RoomView; level: LevelView; records: Records; before: LevelRecord; hat: Hat; send: (message: ClientMsg) => void }) {
+  const { view, level, records, before, hat, send } = props;
+  const spec = levelAt(level.id)!;
+  const stars = level.end?.stars ?? [false, false, false];
+  const passed = !!level.end?.passed;
+  const [now, setNow] = useState(() => reducedNow());
+  const stamped = useStamps(stars, now);
   // (and the announcer, once the stars are on)
   useEffect(() => {
     if (!passed) return;
-    const timer = window.setTimeout(() => say(level.id === LEVELS.length ? "champion" : "qualified"), STAR_FROM_MS + 3 * STAR_STEP_MS);
+    const timer = window.setTimeout(() => say(level.id === LEVELS.length ? "champion" : "qualified"), STAMPED_MS);
     return () => window.clearTimeout(timer);
   }, []);
   const nextId = level.id + 1;
@@ -485,7 +531,7 @@ export function LevelResult(props: { view: RoomView; level: LevelView; records: 
     >
       <header class="result-scene">
         <p class="result-round">
-          {t("levelNo", { n: level.id })} · {levelName(level.id)}
+          {levelHead(level.id).join(" · ")}
         </p>
         <h2 id="result-title" class={`result-title${isLong(levelTitle(level)) ? " is-long" : ""}`}>
           {levelTitle(level)}
@@ -493,28 +539,7 @@ export function LevelResult(props: { view: RoomView; level: LevelView; records: 
         {view.result?.mine && <Mine mine={view.result.mine} />}
       </header>
       <section class={`result is-stars${passed ? " is-passed" : ""}`} aria-labelledby="result-title">
-        <div class="big-stars" aria-hidden="true">
-          {stars.map((on, index) => (
-            <span key={index} class={`big-star${index < stamped && on ? " is-on" : ""}`}>
-              <Star on={on} size={64} />
-            </span>
-          ))}
-        </div>
-        <ol class="goal-list is-over">
-          {level.goals.map((goal, index) => {
-            const had = !!(before.stars & (1 << index));
-            const count = goalCount(spec, goal);
-            return (
-              <li key={index} class={`${stars[index] ? "is-got" : had ? "is-had" : "is-missed"}${index ? "" : " is-main"}`} style={{ "--i": index }}>
-                <Star on={stars[index] || had} size={20} />
-                <span>{goalText(spec, goal)}</span>
-                {stars[index] && !had && !!before.stars && <em>{t("levelNewStar")}</em>}
-                {!stars[index] && had && <em>{t("levelHad")}</em>}
-                {!stars[index] && !had && count && <b class="tabular">{count}</b>}
-              </li>
-            );
-          })}
-        </ol>
+        <StarList level={level} spec={spec} had={before.stars} stamped={stamped} />
         {!passed && <p class={`level-hint${letBy ? " is-letby" : ""}`}>{t(letBy ? "levelLetBy" : hintFor(spec, level))}</p>}
         {hat > 0 && (
           <p class="level-hint is-hat">

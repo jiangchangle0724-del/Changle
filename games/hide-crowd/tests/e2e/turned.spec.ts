@@ -41,7 +41,8 @@ test("a round on a phone locked upright lies on its side: the same picture as si
     await expect(page.locator(".sheet.is-open")).toBeVisible();
     await expect.poll(() => page.locator(".sheet.is-open").evaluate((sheet) => sheet.getAnimations().length)).toBe(0);
   }
-  expect(await boxes(kev, ".sheet, .sheet .btn, .sheet-title")).toEqual(await boxes(mia, ".sheet, .sheet .btn, .sheet-title"));
+  // (as far as the line about how many pictures a second each draws: what it says is as high as its words)
+  expect(await boxes(kev, ".sheet, .sheet-title, .menu-pause .btn")).toEqual(await boxes(mia, ".sheet, .sheet-title, .menu-pause .btn"));
   await shot(kev, "phone-turned-menu");
   await kev.getByRole("button", { name: "继续" }).click();
   await until(kev, (v) => v.game!.readyMs <= 0, 20_000);

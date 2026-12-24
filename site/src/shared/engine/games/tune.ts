@@ -232,7 +232,8 @@ function go(s: S, api: Api) {
     s.before = { ...s.scores };
     s.options = null;
     s.tune = -1;
-    const t0 = api.now + SONG_LEAD_MS;
+    // (一人一首's first song is known only now: the phones have it to load before its one second)
+    const t0 = api.now + SONG_LEAD_MS + (s.ours && s.snap && s.round === 1 ? 2000 : 0);
     s.startAt = t0;
     s.stageAt = (s.snap ? SNAP_GAPS : s.quiz ? QUIZ_GAPS : STAGE_GAPS).map((g) => t0 + g);
     s.endsAt = t0 + (s.snap ? (s.quiz ? SNAP_QUIZ_MS : SNAP_MS) : s.quiz ? QUIZ_MS : SONG_MS);
@@ -308,7 +309,7 @@ function tell(s: S, api: Api) {
   if (last) last.saw = w.right;
   // (only now: whoever neither knew it nor drinks would give themselves away)
   oursDrink(s, api);
-  api.fx(w.right.length ? "correct" : "wrong", w.right[0]);
+  api.fx(w.right.length ? "correct" : "reveal", w.right[0]);
   api.timer("next", api.now + WHOSE_NEXT_MS);
 }
 
@@ -723,7 +724,8 @@ export const tune: GameDef<S> = {
       revealPos: s.revealPos,
       pre: songs && s.next && s.phase !== "end" ? previewUrl(s.next.p) : null,
       // (a singer special's four titles are all theirs: no singer on them)
-      choices: songs && s.choices && showAnswers ? shownChoices(s.choices, !!s.hard || !!specialOf(s.pool)) : null,
+      // (一人一首 is anybody's songs, whatever record was on before it)
+      choices: songs && s.choices && showAnswers ? shownChoices(s.choices, !!s.hard || (!s.ours && !!specialOf(s.pool))) : null,
       song: songs && done && s.song ? shown(s.song) : null,
       singer: songs && live && s.song ? s.song.g : 0,
       // how the song feels, from its title and categories: the stage plays it (tears for a sad one)

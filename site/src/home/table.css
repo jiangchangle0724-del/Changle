@@ -347,6 +347,16 @@
     margin: 0 auto 0 var(--space-4);
   }
 }
+/* (a narrow window: only its picture fits beside the bar of tabs; the words are still read out) */
+@media (min-width: 900px) and (max-width: 1059px) and (min-height: 521px) {
+  .season-tag {
+    padding-right: var(--space-1);
+  }
+  .season-tag > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
 /* a phone on its side: the table on the left, as tall as the screen; its words and buttons on the right */
 @media (orientation: landscape) and (max-height: 520px) {
   .lazy-susan {

@@ -1,14 +1,14 @@
-import { Dices, Flag, PenLine, SlidersHorizontal, Trophy } from "lucide-react";
+import { Dices, Flag, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { FAMILY_ALL, isFamily, MILD, type Mode } from "../../data/prompts";
+import { FAMILY_ALL, isFamily, MILD } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
-import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, ShowCard, Stamp, toggled } from "../../games/PromptCard";
+import { CoverCard, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
-import { PromptPeople, type One } from "../../games/PromptPeople";
+import { PromptPeople } from "../../games/PromptPeople";
 import { Choice, More, Toggle } from "../../games/Setup";
+import { WayTabs } from "../../games/WayTabs";
 import { UI, type T } from "../../i18n";
 import { art } from "../../lib/art";
 import { confetti } from "../../lib/confetti";
@@ -16,15 +16,14 @@ import { haptic, sfx } from "../../lib/sfx";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers, familyFingers, FINGERS, PROMPTS_FLIP, promptsFlips, PROMPTS_STAGE } from "../../shared/prompts";
 import { usePenaltyText, useStore } from "../../store";
-import { Button, Sheet } from "../../ui";
 import { prop } from "../../ui/props";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
-import { usePlayers, useWatching } from "../players";
-import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
-import { Sitter } from "../table/Sitter";
-import { photoOf } from "./truthSeat";
+import { useWatching } from "../players";
+import { HostButton, useYourTurn, Waiting } from "./common";
+import { NetWho } from "./NetWho";
+import { useSeated } from "./promptsSeats";
+import { PromptsTop } from "./PromptsTop";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
@@ -33,20 +32,15 @@ import "./NetPrompts.css";
 const TAP_GAP = 600;
 
 /**
- * 我从来没有 online: the card on everyone's phone, everyone's face under it. Each answers in secret
- * (or points at someone); then the faces turn over one by one, on every phone at once. Whoever reads
- * next deals the next card with one tap.
+ * 我从来没有 online: how this table plays, in a line (the host changes it there), and under it the cards, or 谁干的
+ * (NetWho.tsx).
  */
 export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void }) {
-  const { room, me, isHost, g, nameOf, offset } = useRoom();
+  const { isHost, g } = useRoom();
   const { lang, sound, family: mine } = useStore();
   const zh = lang === "zh";
-  const still = useReducedMotion() ?? false;
   const pen = usePenaltyText();
-  // who answers: the players (someone just watching doesn't, and isn't counted)
-  const players = usePlayers();
-  const watching = useWatching();
-  const never = v.mode === "never";
+  const { people } = useSeated();
   // (a room from before 分类 and 数手指 sends neither: every 分类 but 辣, not counting)
   const packs = v.packs?.length ? v.packs : MILD;
   // 全家版: the table is a family one for everybody when the host's phone is in 全家模式 as the game begins
@@ -55,6 +49,132 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   useEffect(() => {
     if (asFamily) g("packs", { packs: FAMILY_ALL });
   }, [asFamily, g]);
+  const line = (drink: T, custom: T, fold: T) => (family ? fold[lang] : pen.line(drink, custom));
+  const fingers = asFingers(v.fingers);
+  const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
+
+  const setup = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  // AI 出题: the host asks from their own phone, and hands the ten to the table
+  const ai = usePromptsAi(isHost);
+  const [aiOpen, setAiOpen] = useState(false);
+  const askAi = async (theme: string) => {
+    const mode = v.mode;
+    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family: family || mine, theme, players: people.length });
+    if (!cards) return;
+    g("ai", { mode, cards: cards.map((c) => ({ zh: c.zh, en: c.en })) });
+    if (sound) sfx.shuffle();
+    haptic([10, 40, 14]);
+    setAiOpen(false);
+    setup[1](false);
+  };
+  /** Not one to play: nobody drinks, the next one comes, and we hear about it. */
+  const flag = () => {
+    if (!v.card || !v.ai) return;
+    ai.report(v.card);
+    g(v.phase === "answer" ? "skip" : "draw");
+  };
+
+  const rules = (
+    <p>
+      {line(
+        {
+          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的喝；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的喝，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改喝法：双倍喝两口，反转是没做过的喝（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
+          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it drinks. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes drinks, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is two sips; flipped means whoever hasn't drinks (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
+        },
+        {
+          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的受罚，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改罚法：双倍罚两次，反转是没做过的受罚（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
+          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it takes the penalty. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes takes the penalty, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is twice the penalty; flipped means whoever hasn't pays (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
+        },
+        {
+          zh: "每人五根手指。我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的弯一根手指；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的弯一根，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。谁的手指先弯完，谁上台演一个小节目，这局结束，再来一局。点铅笔可以自己写题，谁也看不到是谁写的。玩法、分类和手指的数目由主人在上面那一行里换。",
+          en: "Everyone has five fingers. Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it folds a finger. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes folds one, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Whoever runs out of fingers first goes on stage with a little act, and the game is over. Play again! Tap the pencil to write cards of your own; nobody sees who wrote them. The host changes the game, its categories and how many fingers in the line at the top.",
+        },
+      )}
+    </p>
+  );
+
+  const whoRules = (
+    <p>
+      {line(
+        {
+          zh: "谁干的：每人在自己手机上交一件真干过的事，从题库里翻一张，或者自己写，谁也看不到是谁交的。然后一件一件念出来，大家偷偷点是谁干的，干了的人也跟着装。有人猜中，纸袋就摘掉，TA 喝一口，讲讲经过；没人猜中，全桌喝，手机谁也不告诉，除非 TA 自己认。一分钟没点完就直接亮。要三个人以上。",
+          en: "Who Did It: from their own phone, everyone hands in something they've really done, a card from the deck or in their own words, and nobody sees whose it is. They're read out one by one, and everyone secretly taps whoever they think it was; whoever did it plays along. Someone is right: the bag comes off, they drink and tell the story. Nobody is: the whole table drinks, and no phone will say who it was, unless they own up. After a minute it comes out anyway. Three players or more.",
+        },
+        {
+          zh: "谁干的：每人在自己手机上交一件真干过的事，从题库里翻一张，或者自己写，谁也看不到是谁交的。然后一件一件念出来，大家偷偷点是谁干的，干了的人也跟着装。有人猜中，纸袋就摘掉，TA 受罚，讲讲经过；没人猜中，全桌受罚，手机谁也不告诉，除非 TA 自己认。一分钟没点完就直接亮。要三个人以上。",
+          en: "Who Did It: from their own phone, everyone hands in something they've really done, a card from the deck or in their own words, and nobody sees whose it is. They're read out one by one, and everyone secretly taps whoever they think it was; whoever did it plays along. Someone is right: the bag comes off, they take the penalty and tell the story. Nobody is: the whole table takes it, and no phone will say who it was, unless they own up. After a minute it comes out anyway. Three players or more.",
+        },
+        {
+          zh: "谁干的：每人在自己手机上交一件真干过的事，从题库里翻一张，或者自己写，谁也看不到是谁交的。然后一件一件念出来，大家偷偷点是谁干的，干了的人也跟着装。有人猜中，纸袋就摘掉，请 TA 讲讲经过；没人猜中，手机谁也不告诉，除非 TA 自己认。念完了评神探。一分钟没点完就直接亮。要三个人以上。",
+          en: "Who Did It: from their own phone, everyone hands in something they've really done, a card from the deck or in their own words, and nobody sees whose it is. They're read out one by one, and everyone secretly taps whoever they think it was; whoever did it plays along. Someone is right: the bag comes off, and they tell the story. Nobody is: no phone will say who it was, unless they own up. The sharpest eyes get a title in the end. After a minute it comes out anyway. Three players or more.",
+        },
+      )}
+    </p>
+  );
+
+  return (
+    <NetFrame title={UI.gamePrompts} rules={v.hunt ? <>{whoRules}{rules}</> : <>{rules}{whoRules}</>} onLeave={onLeave} className="pdn-screen">
+      <div className={`pd-table pdn${people.length > 6 ? " is-many" : ""}`}>
+        <PromptsTop v={v} people={people} setup={setup} own={slips.never + slips.likely} onWrite={() => setOwnOpen(true)}>
+          {ai.status?.on && (
+            <div className="set-list">
+              <More
+                icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
+                label={zh ? "AI 出题" : "AI cards"}
+                note={<PromptAiNote lang={lang} left={ai.status.left} />}
+                count={v.aiLeft ?? 0}
+                onOpen={() => {
+                  ai.clear();
+                  ai.refresh();
+                  setAiOpen(true);
+                }}
+              />
+            </div>
+          )}
+          <Choice
+            label={family ? (zh ? "每人几根手指" : "Fingers each") : zh ? "数手指" : "Fingers"}
+            value={fingers}
+            onPick={(f) => g("fingers", { n: f })}
+            note={v.phase === "answer" ? (zh ? "这张答完才能改" : "You can change this once the card is answered") : line({ zh: "喝一次弯一根，谁先弯完谁喝一杯，这局结束", en: "Fold one each time you drink. The first to run out finishes their drink and the game is over" }, { zh: "罚一次弯一根，谁先弯完谁受大罚，这局结束", en: "Fold one for each penalty. The first to run out takes the big one and the game is over" }, { zh: "谁先弯完，谁上台演一个小节目", en: "The first to run out goes on stage with a little act" })}
+            options={(family ? familyFingers : FINGERS).map((f) => ({ value: f, label: f === 0 ? (zh ? "不数" : "Off") : zh ? `${f} 根` : f, off: v.phase === "answer" }))}
+          />
+          {!family && <Toggle label={zh ? "加料卡" : "Twists"} note={fingers ? (zh ? "数手指的时候不出" : "Not while counting fingers") : zh ? "偶尔来一张双倍或者反转" : "Now and then a card comes doubled or flipped"} on={v.twists !== false && !fingers} disabled={!!fingers} onChange={(on) => g("twists", { on })} />}
+        </PromptsTop>
+        {isHost && !v.n && (v.hunt ? v.hunt.phase === "hand" && !v.hunt.gave.length : v.phase === "draw") && <WayTabs way={v.hunt ? "who" : v.mode} players={people.length} lang={lang} onPick={(m) => g("mode", { mode: m })} />}
+        {v.hunt ? <NetWho v={v} h={v.hunt} /> : <NetCards key="cards" v={v} onWrite={() => setOwnOpen(true)} onFlag={flag} />}
+      </div>
+      <PromptOwn
+        open={ownOpen}
+        onClose={() => setOwnOpen(false)}
+        lang={lang}
+        sound={sound}
+        mode={v.mode}
+        pile={{ waiting: slips.never + slips.likely, mine: slips.mine }}
+        onAdd={(mode, text) => g("add", { mode, text })}
+        onClear={isHost ? () => g("clearOwn") : undefined}
+      />
+      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} family={family} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
+    </NetFrame>
+  );
+}
+
+/**
+ * The card on everyone's phone, everyone's face under it. Each answers in secret
+ * (or points at someone); then the faces turn over one by one, on every phone at once. Whoever reads
+ * next deals the next card with one tap.
+ */
+function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ onWrite: () => void; /** not one to play */ onFlag: () => void }) {
+  const { room, me, isHost, g, nameOf, offset } = useRoom();
+  const { lang, sound } = useStore();
+  const zh = lang === "zh";
+  const still = useReducedMotion() ?? false;
+  const pen = usePenaltyText();
+  // who answers: the players (someone just watching doesn't, and isn't counted)
+  const { players, people, names, face, photo, stand } = useSeated();
+  const watching = useWatching();
+  const never = v.mode === "never";
+  const family = isFamily(v.packs ?? MILD);
   /** What a card costs, in a line: a drink; at a table with a penalty of its own, that; at a family one, a finger. */
   const line = (drink: T, custom: T, fold: T) => (family ? fold[lang] : pen.line(drink, custom));
   const fingers = asFingers(v.fingers);
@@ -64,34 +184,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   // 点名卡: the player the card names sits it out (doesn't answer 我从来没有, can't be voted for)
   const who = v.who ?? null;
   const aboutMe = never && !!who && who === me;
-  const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  const people: One[] = players.map((s) => ({ id: s.id, name: s.name, hue: seatColor(s) }));
-  const face = (pid: string, size: number) => <SeatFace seat={seatOf(pid)} size={size} />;
-  const names = (ids: readonly string[]) => joinNames(ids.map(nameOf), lang);
   const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
-
-  const [setupOpen, setSetupOpen] = useState(false);
-  const [ownOpen, setOwnOpen] = useState(false);
-  const [recapOpen, setRecapOpen] = useState(false);
-  // AI 出题: the host asks from their own phone, and hands the ten to the table
-  const ai = usePromptsAi(isHost);
-  const [aiOpen, setAiOpen] = useState(false);
-  const askAi = async (theme: string) => {
-    const mode = v.mode;
-    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family: family || mine, theme, players: players.length });
-    if (!cards) return;
-    g("ai", { mode, cards: cards.map((c) => ({ zh: c.zh, en: c.en })) });
-    if (sound) sfx.shuffle();
-    haptic([10, 40, 14]);
-    setAiOpen(false);
-    setSetupOpen(false);
-  };
-  /** Not one to play: nobody drinks, the next one comes, and we hear about it. */
-  const flag = () => {
-    if (!v.card || !v.ai) return;
-    ai.report(v.card);
-    g(v.phase === "answer" ? "skip" : "draw");
-  };
 
   // whoever reads the next one deals it, straight from the reveal; the host can too
   // (a room on a server from before 12-22 passes the turn first)
@@ -215,52 +308,6 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     return v.mine === null ? (zh ? "偷偷选，最后一起亮" : "Answer in secret. All at once in the end") : zh ? `还差 ${answering - v.answered.length} 个人，想改就再点` : `${answering - v.answered.length} to go. Tap to change it`;
   };
 
-  /* ---------- the setup, one line; the host changes it ---------- */
-
-  const says = [
-    never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
-    family ? (zh ? "全家版" : "Family") : packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy"),
-    packs.length < (family ? FAMILY_ALL : MILD).length && !packs.includes("spicy") && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
-    fingers > 0 && (zh ? `${family ? "" : "数 "}${fingers} 根手指` : `${fingers} fingers`),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const top = (
-    <div className="pdn-top">
-      {isHost ? (
-        <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
-          <SlidersHorizontal aria-hidden="true" />
-          <span className="game-setup-says">{says}</span>
-          <span className="game-setup-change">{zh ? "换" : "Change"}</span>
-        </button>
-      ) : (
-        <p className="pdn-says">{says}</p>
-      )}
-      <button type="button" className="pd-undo" onClick={() => setRecapOpen(true)} aria-label={zh ? "这局小结" : "This game so far"}>
-        <Trophy size={20} aria-hidden="true" />
-      </button>
-    </div>
-  );
-
-  const rules = (
-    <p>
-      {line(
-        {
-          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的喝；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的喝，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改喝法：双倍喝两口，反转是没做过的喝（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
-          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it drinks. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes drinks, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is two sips; flipped means whoever hasn't drinks (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
-        },
-        {
-          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的受罚，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改罚法：双倍罚两次，反转是没做过的受罚（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
-          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it takes the penalty. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes takes the penalty, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is twice the penalty; flipped means whoever hasn't pays (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
-        },
-        {
-          zh: "每人五根手指。我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的弯一根手指；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的弯一根，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。谁的手指先弯完，谁上台演一个小节目，这局结束，再来一局。点铅笔可以自己写题，谁也看不到是谁写的。玩法、分类和手指的数目由主人在上面那一行里换。",
-          en: "Everyone has five fingers. Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it folds a finger. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes folds one, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Whoever runs out of fingers first goes on stage with a little act, and the game is over. Play again! Tap the pencil to write cards of your own; nobody sees who wrote them. The host changes the game, its categories and how many fingers in the line at the top.",
-        },
-      )}
-    </p>
-  );
-
   const stamp = !told || !result ? null : result.yes && !result.yes.length ? (zh ? "清白！" : "Clean!") : !drink.length ? null : all && !flip ? (zh ? "全员沦陷" : "Everyone!") : drink.includes(me) ? (zh ? "有你！" : "You too!") : line({ zh: twist === "double" ? "两口！" : "喝！", en: twist === "double" ? "Two sips!" : "Drink!" }, { zh: "罚！", en: "Pay up!" }, { zh: "弯一根！", en: "One down!" });
   const voters = never
     ? undefined
@@ -276,9 +323,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
       );
 
   return (
-    <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave} className="pdn-screen">
-      <div className={`pd-table pdn${players.length > 6 ? " is-many" : ""}`}>
-        {top}
+      <>
         <PromptDeck>
           <AnimatePresence initial={false}>
             <motion.div
@@ -316,11 +361,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             {v.phase === "answer" && isHost && (watching || aboutMe || v.mine !== null) ? (
               <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
             ) : v.ai && isHost ? (
-              <button type="button" className="pd-undo pdn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={onFlag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
                 <Flag size={20} aria-hidden="true" />
               </button>
             ) : !watching && (
-              <button type="button" className="pd-undo pdn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
+              <button type="button" className="pd-undo pdn-pen" onClick={onWrite} aria-label={zh ? "自己出题" : "Write your own card"}>
                 <PenLine size={20} aria-hidden="true" />
                 {slips.never + slips.likely > 0 && <b className="tabular">{slips.never + slips.likely}</b>}
               </button>
@@ -344,11 +389,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             calling={false}
             lang={lang}
             face={face}
-            photo={(pid, size) => photoOf(seatOf(pid), size)}
-            stand={(pid, mood) => {
-              const s = seatOf(pid);
-              return s && <Sitter seat={s} crown={pid === room?.host} mood={s.on ? mood : "sleep"} />;
-            }}
+            photo={photo}
+            stand={stand}
             tight
             turned={revealing ? turned : undefined}
             me={me}
@@ -397,66 +439,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               ))}
           </div>
         </div>
-      </div>
-
-      <Sheet open={setupOpen && isHost} onClose={() => setSetupOpen(false)} lang={lang} title={zh ? "这局怎么玩" : "This game"} gel="var(--gel-mint)" footer={<Button tone="primary" size="lg" block onClick={() => setSetupOpen(false)}>{zh ? "好了" : "Done"}</Button>}>
-        <div className="game-setup-body">
-          <Choice<Mode>
-            label={zh ? "玩法" : "Way to play"}
-            value={v.mode}
-            onPick={(m) => g("mode", { mode: m })}
-            note={never ? line({ zh: "每人偷偷选，做过的喝", en: "Everyone answers in secret. Whoever has, drinks" }, { zh: "每人偷偷选，做过的受罚", en: "Everyone answers in secret. Whoever has takes the penalty" }, { zh: "每人偷偷选，做过的弯一根手指", en: "Everyone answers in secret. Whoever has folds a finger" }) : line({ zh: "每人偷偷点一个，票最多的喝", en: "Everyone secretly picks someone. The most votes drinks" }, { zh: "每人偷偷点一个，票最多的受罚", en: "Everyone secretly picks someone. The most votes takes the penalty" }, { zh: "每人偷偷点一个，票最多的弯一根", en: "Everyone secretly picks someone. The most votes folds a finger" })}
-            options={[
-              { value: "never", label: zh ? "我从来没有" : "Never have I ever" },
-              { value: "likely", label: zh ? "谁最有可能" : "Most likely to" },
-            ]}
-          />
-          <section className="set-item">
-            <h3 className="set-label">{zh ? "抽哪些题" : "Which cards"}</h3>
-            <CatTiles packs={packs} onToggle={(c) => g("packs", { packs: toggled(packs, c) })} own={slips.never + slips.likely} onWrite={() => setOwnOpen(true)} />
-            {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
-            {family && <p className="set-note">{zh ? "全家版：不喝酒，也没有大人的题" : "The family edition: no drinks, nothing for adults only"}</p>}
-          </section>
-          {ai.status?.on && (
-            <div className="set-list">
-              <More
-                icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
-                label={zh ? "AI 出题" : "AI cards"}
-                note={<PromptAiNote lang={lang} left={ai.status.left} />}
-                count={v.aiLeft ?? 0}
-                onOpen={() => {
-                  ai.clear();
-                  ai.refresh();
-                  setAiOpen(true);
-                }}
-              />
-            </div>
-          )}
-          <Choice
-            label={family ? (zh ? "每人几根手指" : "Fingers each") : zh ? "数手指" : "Fingers"}
-            value={fingers}
-            onPick={(f) => g("fingers", { n: f })}
-            note={v.phase === "answer" ? (zh ? "这张答完才能改" : "You can change this once the card is answered") : line({ zh: "喝一次弯一根，谁先弯完谁喝一杯，这局结束", en: "Fold one each time you drink. The first to run out finishes their drink and the game is over" }, { zh: "罚一次弯一根，谁先弯完谁受大罚，这局结束", en: "Fold one for each penalty. The first to run out takes the big one and the game is over" }, { zh: "谁先弯完，谁上台演一个小节目", en: "The first to run out goes on stage with a little act" })}
-            options={(family ? familyFingers : FINGERS).map((f) => ({ value: f, label: f === 0 ? (zh ? "不数" : "Off") : zh ? `${f} 根` : f, off: v.phase === "answer" }))}
-          />
-          {!family && <Toggle label={zh ? "加料卡" : "Twists"} note={fingers ? (zh ? "数手指的时候不出" : "Not while counting fingers") : zh ? "偶尔来一张双倍或者反转" : "Now and then a card comes doubled or flipped"} on={v.twists !== false && !fingers} disabled={!!fingers} onChange={(on) => g("twists", { on })} />}
-        </div>
-      </Sheet>
-      <PromptOwn
-        open={ownOpen}
-        onClose={() => setOwnOpen(false)}
-        lang={lang}
-        sound={sound}
-        mode={v.mode}
-        pile={{ waiting: slips.never + slips.likely, mine: slips.mine }}
-        onAdd={(mode, text) => g("add", { mode, text })}
-        onClear={isHost ? () => g("clearOwn") : undefined}
-      />
-      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} family={family} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
-      <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
-        <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
-      </Sheet>
-      <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
-    </NetFrame>
+        <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
+      </>
   );
 }

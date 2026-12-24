@@ -1430,6 +1430,25 @@ def ours_one(browser):
     pg = open_shelf(browser, "ours", players=CREW[:2])
     ok(pg.locator(".sl", has_text="一人一首").count() == 0, "[ours] two people: nobody to guess about, so it isn't in the crate")
     pg.context.close()
+    # (English asks at length: all of it on the narrowest phone, and the word that changes it)
+    en = phone(browser, "ours", players=CREW, lang="en")
+    en.set_viewport_size({"width": 320, "height": 568})
+    en.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: en.locator(".crate-pick").count() > 0, 15000)
+    en.locator(".crate-pick").first.dispatch_event("click")
+    until(lambda: en.locator(".shf-theme").count() == 1, 4000)
+    wide = en.evaluate("""async () => {
+      const out = [], q = () => document.querySelector(".shf-theme");
+      for (let i = 0; i < 24; i++) {
+        const r = q().getBoundingClientRect();
+        if (r.left < 8 || r.right > innerWidth - 8 || r.height > 56) out.push(q().innerText);
+        q().click();
+        await new Promise((f) => setTimeout(f, 40));
+      }
+      return out;
+    }""")
+    ok(not wide, f"[ours] every question fits a narrow phone in English {wide[:3]}")
+    en.context.close()
     pg = open_shelf(browser, "ours", players=CREW)
     asked = apple_has_it(pg.context)
     pg.locator(".crate-pick").first.click()

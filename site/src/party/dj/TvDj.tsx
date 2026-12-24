@@ -226,7 +226,7 @@ export default function TvDj({ v }: { v: DjView }) {
     const id = window.setInterval(() => g("src", { source: want }), 3000);
     return () => window.clearInterval(id);
   }, [booth.status, want, v.phase, v.source, g]);
-  // local runs: what the checks read (scripts/dj_lyria_check.py)
+  // local runs: what the checks read
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     (window as unknown as { __djBooth: unknown }).__djBooth = {

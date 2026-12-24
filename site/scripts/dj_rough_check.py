@@ -5,132 +5,21 @@ for and one skipped meanwhile; a phone loses its signal; a second screen opens t
 browser is closed and changle.ca/dj opened in it again. The song goes on from where it stopped, on one
 screen; nobody's song goes by unheard; the TV finds its own table again; the phones say what to do.
 
-Needs the two local servers (site/README.md). YouTube's player stands in (dj_tube.py).
+Needs the two local servers (site/README.md). YouTube's player stands in (dj_night.py).
 usage: python3 scripts/dj_rough_check.py [zh|en]
 """
-import base64, hashlib, io, json, os, re, sys, tempfile, time
-from urllib.parse import parse_qs, urlparse
+import os, re, sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
-from party_test import until, ok, fails, phone  # noqa: E402
-from dj_tube import FAKE_YT, deck  # noqa: E402
-
-BASE = "http://127.0.0.1:5173/"
-LANG = next((a for a in sys.argv[1:] if a in ("zh", "en")), "zh")
-OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-rough"))
-os.makedirs(OUT, exist_ok=True)
-L = lambda zh, en: zh if LANG == "zh" else en
-
-
-def vid(q):
-    return base64.urlsafe_b64encode(hashlib.md5(q.encode()).digest()).decode()[:11]
-
-
-def yt_api(route):
-    q = parse_qs(urlparse(route.request.url).query)
-    words = q.get("q", ["x"])[0]
-    said = {"hits": [{"id": vid(words), "t": f"{words} (Official MV)", "a": "Official"}]} if "/yt/search" in route.request.url else {"bpm": 104} if "/yt/bpm" in route.request.url else {}
-    route.fulfill(status=200, body=json.dumps(said), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"})
-
-
-def picture(route):
-    from PIL import Image
-    h = int(hashlib.md5(route.request.url.encode()).hexdigest()[:6], 16)
-    o = io.BytesIO()
-    Image.new("RGB", (320, 180), (h & 255, (h >> 8) & 255, (h >> 16) & 255)).save(o, "JPEG")
-    route.fulfill(status=200, body=o.getvalue(), headers={"Content-Type": "image/jpeg", "Access-Control-Allow-Origin": "*"})
-
-
-def stand_in(pg):
-    """YouTube standing in, and a line to the room that can be cut (`down`) and mended (`up`)"""
-    pg.route("http://127.0.0.1:8787/api/yt/**", yt_api)
-    pg.route("https://i.ytimg.com/**", picture)
-    pg.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(status=200, body=FAKE_YT, headers={"Content-Type": "text/javascript"}))
-    pg.add_init_script("""(() => { const W = window.WebSocket; window.__wsTries = 0; window.WebSocket = class extends W {
-      constructor(u, ...a) { const room = String(u).includes(':8787'); if (room) window.__wsTries++; super(room && window.__down ? 'ws://127.0.0.1:9/' : u, ...a); if (room && !window.__down) window.__ws = this; } }; })();""")
-    return pg
-
-
-def down(pg):
-    pg.evaluate("() => { window.__down = true; window.__ws.close(); }")
-
-
-def up(pg):
-    pg.evaluate("() => { window.__down = false; }")
-
-
-def shot(pg, name):
-    pg.screenshot(path=os.path.join(OUT, f"{LANG}-{name}.png"))
-
-
-def place(pg):
-    """how far into its song the room says it is (seconds), as this page sees the room's clock"""
-    return pg.evaluate("() => { const d = window.__room?.game?.deck; return d?.song ? ((d.paused || Date.now()) - d.song.at) / 1000 : null; }")
-
-
-def yt(tv):
-    return tv.evaluate("() => window.__yt ? { video: window.__yt.video, t: window.__yt.t, state: window.__yt.state, muted: window.__yt.muted, log: window.__yt.log.slice(-14) } : null")
-
-
-def new_tv(browser, ctx=None):
-    ctx = ctx or browser.new_context(viewport={"width": 1600, "height": 900})
-    tv = stand_in(ctx.new_page())
-    tv._errs = []
-    # (the browser's own note that two pages didn't fade into one another isn't one: party_test.py)
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
-    tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); window.__ytConf = { length: 240 };" % json.dumps(json.dumps({"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []})))
-    tv.set_default_timeout(60000)
-    return tv
-
-
-def said(pg, sel):
-    """the words of what's shown there now ("" when nothing is)"""
-    return pg.evaluate("(q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).map((e) => e.innerText.replace(/\\s+/g, ' ')).join(' | ')", sel)
-
-
-def waits(pg):
-    """how many songs wait on the 歌单, the one up next with them"""
-    d = deck(pg)
-    return len([r for r in (d.get("reqs") or []) + [d.get("up")] if r and not r.get("auto")])
-
-
-def ask(ph, name):
-    ph.evaluate("(m) => window.__ws.send(JSON.stringify(m))", {"t": "act", "a": {"a": "g", "g": {"x": "req", "yt": [vid(name), name, "歌手"], "key": name}}})
-
-
-def right_place(tv, tag, within=2.5):
-    """the video on the TV is the song the room says plays, about where the room says it is"""
-    got = {}
-
-    def there():
-        y, s = yt(tv), deck(tv).get("song")
-        if not y or not s or y["state"] != 1 or y["video"] != s.get("yt"):
-            return False
-        got["y"], got["p"] = y["t"], place(tv)
-        return abs(y["t"] - got["p"]) < within
-    fine = until(there, 25000, 250)
-    ok(fine, f"{tag}: the video plays where the room says the song is ({got.get('y', -1):.1f} s, {got.get('p') or -1:.1f} s)")
-    if not fine:
-        print("   ", yt(tv), {k: deck(tv).get(k) for k in ("song", "up", "paused", "tap")})
-
+from dj_night import BASE, L, OUT, ask, deck, down, fails, new_tv, ok, open_tv, place, right_place, said, shot, sit, tell, until, up, waits, yt  # noqa: E402
 
 with sync_playwright() as p:
     phones_in = p.chromium.launch()
     tv_in = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     tv = new_tv(tv_in)
-    tv.goto(BASE + "dj", wait_until="domcontentloaded")
-    tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
-    code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
-    phones = []
-    for name in ("Amy", "Ben"):
-        g = stand_in(phone(phones_in, name, LANG))
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
-        g.locator(".join-card input").fill(name)
-        g.locator(".join-card button[type=submit]").click()
-        ok(until(lambda: g.locator(".djr-tabs").count() == 1, 20000), f"{name} sits down")
-        phones.append(g)
-    amy, ben = phones
+    code = open_tv(tv)
+    amy, ben = sit(phones_in, code, "Amy"), sit(phones_in, code, "Ben")
     tv.locator(".tvx-start").click()
     ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
     ask(amy, "晴天")
@@ -218,8 +107,7 @@ with sync_playwright() as p:
     ok(until(lambda: L("连不上电视了", "Can't reach the TV") in said(ben, ".djr-tv"), 12000), "the phones say it's gone, and where to open it")
     shot(ben, "6-phone-tv-closed")
     tv = new_tv(tv_in, ctx)
-    tv.goto(BASE + "dj", wait_until="domcontentloaded")
-    tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
+    open_tv(tv)
     ok(tv.url.endswith(code), f"back at the same table ({code}, {tv.url[-4:]})")
     ok(until(lambda: deck(ben).get("still") and said(ben, ".djr-nudge") and not said(ben, ".djr-tv"), 8000), "the phones: just 接着放 to press")
     ok(tv.locator(".tvx-idle-side .tvx-start").count() == 1 and waits(tv) == n and (deck(tv).get("song") or {}).get("id") == song, f"its song and the {n} that wait are all there")
@@ -259,7 +147,7 @@ with sync_playwright() as p:
     ok(until(lambda: tv.locator(".ask-way").count() == 1, 3000), "退出 asks first: the songs come from here")
     tv.keyboard.press("Escape")
     ok(until(lambda: tv.locator(".ask-way").count() == 0, 3000) and yt(tv)["state"] == 1, "stay: nothing changed")
-    ben.evaluate("(m) => window.__ws.send(JSON.stringify(m))", {"t": "act", "a": {"a": "g", "g": {"x": "full", "on": True}}})
+    tell(ben, "full", on=True)
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 1, 5000), "the video over the whole TV")
     tv.wait_for_timeout(6000)
     ok(not tv.evaluate(reach)["up"], "(they're gone while nobody moves)")
@@ -273,8 +161,7 @@ with sync_playwright() as p:
     tv.locator("[data-way=exit].tv-ctl").click()
     tv.locator(".ask-way button").filter(has_text=re.compile("^(退出|Exit)")).click()
     tv.wait_for_url(re.compile(r"5173/(#.*)?$"), timeout=20000)
-    tv.goto(BASE + "dj", wait_until="domcontentloaded")
-    tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
+    open_tv(tv)
     ok(not tv.url.endswith(code), f"a fresh one ({tv.url[-4:]}, not {code})")
 
     ok(not tv._errs, f"no errors on the TV {tv._errs}")

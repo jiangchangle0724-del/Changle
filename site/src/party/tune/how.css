@@ -50,7 +50,17 @@
   color: inherit;
 }
 /* 一人一首's question: another one turns up in its place */
+.shf-theme {
+  line-height: 1.16;
+  white-space: normal;
+}
+/* (English asks at length: a size smaller, and on two lines before it's cut) */
+:lang(en) .shf-theme {
+  font-size: var(--text-sm);
+}
 .shf-theme > span {
+  overflow: visible;
+  text-wrap: balance;
   animation: hw-turn 260ms var(--ease-out) both;
 }
 @keyframes hw-turn {

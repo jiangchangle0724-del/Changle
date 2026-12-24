@@ -5,7 +5,7 @@
  * written (tests/split-screens.test.ts); ReviewPage.tsx shows it, paint.ts paints its picture.
  */
 import type { Lang } from "../i18n";
-import { expensesOf, paidBy, settlement, type Expense, type Ledger } from "./core";
+import { boughtOf, paidBy, settlement, type Expense, type Ledger } from "./core";
 import { byKind, type KindSpent } from "./kinds";
 import { dayName, localDay, money, percent } from "./format";
 import type { Category } from "./categories";
@@ -56,7 +56,7 @@ const dayOf = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
 
 /** The ledger's story, or null while there is none to tell (nothing bought, or refunds came to all of it). */
 export function reviewOf(l: Ledger): Review | null {
-  const all = expensesOf(l);
+  const all = boughtOf(l);
   const bought = all.filter((e) => !e.refund);
   const spent = all.reduce((sum, e) => sum + (e.refund ? -e.amount : e.amount), 0);
   if (!bought.length || spent <= 0) return null;

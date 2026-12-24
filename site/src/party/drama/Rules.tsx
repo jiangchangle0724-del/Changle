@@ -59,6 +59,13 @@ const MORE: { title: T; lines: T[] }[] = [
     ],
   },
   {
+    title: { zh: "现场声和布景", en: "Live sound and the set" },
+    lines: [
+      { zh: "每个故事都有自己的环境音、音效和配乐，灯光、天气和道具也跟着剧情变。连着电视时声音从电视出来。不想要，开演前在设置里关，演到一半点台上左上角也能关。", en: "Every story has its own background sound, effects and music, and the lights, the weather and the props follow the story. With a TV the sound comes from there. Switch it off in the setup, or tap the top left of the stage in the middle of an act." },
+      { zh: "配乐：Kevin MacLeod（incompetech.com），CC BY 4.0，我们剪短过。音效：Freesound 上不要求署名的录音（CC0），还有一些是我们自己做的。", en: "Music: Kevin MacLeod (incompetech.com), CC BY 4.0, cut shorter by us. Effects: recordings from Freesound given away for any use (CC0), and some of our own." },
+    ],
+  },
+  {
     title: { zh: "用大屏幕玩", en: "On a big screen" },
     lines: [
       { zh: "在电视或电脑上打开 changle.ca/tv，手机扫码加入。大屏放舞台和字幕，每个人的手机是自己的台词。", en: "Open changle.ca/tv on a TV or a computer and scan to join. The big screen has the stage and the subtitles; your phone has your lines." },

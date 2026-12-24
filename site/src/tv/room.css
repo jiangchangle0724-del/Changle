@@ -161,6 +161,21 @@
   -webkit-mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
   mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
 }
+/* at Christmas (styles/xmas.css) the tree stands where the first two would hang, and glass balls hang for the others */
+:root[data-skin="xmas"] .room-lantern,
+:root[data-skin="xmas"] .room-lantern::before,
+:root[data-skin="xmas"] .room-lantern > i {
+  display: none;
+}
+:root[data-skin="xmas"] .room-lantern ~ .room-lantern ~ .room-lantern {
+  display: block;
+}
+:root[data-skin="xmas"] .room-lantern > img {
+  content: url("/art/xmas/v1/ball-red.webp");
+}
+:root[data-skin="xmas"] .room-lantern ~ .room-lantern ~ .room-lantern ~ .room-lantern > img {
+  content: url("/art/xmas/v1/ball-gold.webp");
+}
 /* out of focus: behind a game, and until the sharp pictures are here (under it, so it is only this that fades) */
 .room[data-here]:not([data-soft]) .room-soft {
   opacity: 0;

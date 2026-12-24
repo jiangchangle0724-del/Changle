@@ -9,7 +9,7 @@
  * amount comes to at the rate. That is the plan's rule: convert first, then share.
  */
 import type { Rates } from "../tools/money";
-import { allot, convert, expensesOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
+import { allot, convert, boughtOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
 import { isKnown } from "./currencies";
 import { dayBefore, decimalsOf, localDay } from "./format";
 import { press, type Key } from "./input";
@@ -94,7 +94,7 @@ export type Draft = {
  */
 export function blankDraft(l: Ledger, me: string | undefined, now: number, payer?: string): Draft {
   const everyone = l.members.map((m) => m.id);
-  const last = expensesOf(l).at(-1);
+  const last = boughtOf(l).at(-1);
   const lead = last && now - last.at <= RECENT ? paidInOf(last, l) : null;
   return {
     text: "",

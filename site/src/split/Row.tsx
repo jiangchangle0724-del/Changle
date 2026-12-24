@@ -1,11 +1,11 @@
 /** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
-import { Paperclip } from "lucide-react";
+import { CornerDownRight, Paperclip } from "lucide-react";
 import type { Lang } from "../i18n";
 import type { Entry, Expense, Ledger } from "./core";
 import { money, signedMoney } from "./format";
 import { rowPart } from "./glance";
 import { categoryOf } from "./kinds";
-import { calledOf, CATEGORY_WORD, extrasText, paidBy, sharedHow } from "./lines";
+import { calledOf, carriedLine, CATEGORY_WORD, extrasText, paidBy, sharedHow } from "./lines";
 import { KindMark } from "./parts";
 import { paidInOf } from "./rates";
 import { say } from "./words";
@@ -38,6 +38,18 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
 export function ExpenseRow({ e, ledger, me, lang, day }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang; day?: string }) {
   const extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang);
   const kind = categoryOf(e);
+  // (brought from another ledger: nothing bought, so no kind; who is owed and who owes)
+  if (e.carried)
+    return (
+      <>
+        <span className="split-kind-mark is-neutral" aria-hidden="true"><CornerDownRight /></span>
+        <span className="split-row-text">
+          <strong>{calledOf(e, lang)}</strong>
+          <span>{carriedLine(e, ledger, me, lang)}</span>
+        </span>
+        <RowValue e={e} ledger={ledger} me={me} lang={lang} />
+      </>
+    );
   return (
     <>
       {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}

@@ -81,6 +81,9 @@ export const expensesOf = (l: Ledger): Expense[] => {
   return l.entries.filter((e): e is Expense => e.kind === "expense" && kept(e) && !problem(e, roster));
 };
 
+/** What was bought here: the expenses that count, but for what was brought from another ledger (it was spent there). */
+export const boughtOf = (l: Ledger): Expense[] => expensesOf(l).filter((e) => !e.carried);
+
 /** The transfers that count: not taken out, and sound. */
 export const transfersOf = (l: Ledger): Transfer[] => {
   const roster = rosterOf(l);
@@ -95,7 +98,7 @@ export const portionsOf = (e: Expense, l: Ledger) => (e.items ? itemPortions(e.a
 export const paidBy = (e: Pick<Expense, "payer" | "amount" | "payers">): Record<string, number> => e.payers ?? { [e.payer]: e.amount };
 
 /** What was spent in all: the expenses, less the refunds (types.ts, refund). */
-export const spent = (l: Ledger) => expensesOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
+export const spent = (l: Ledger) => boughtOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
 
 /**
  * Whose turn it is for the odd cents on the next expense: one place on for every odd cent any
@@ -213,4 +216,27 @@ export function settlement(l: Ledger): Settlement {
   if (fits) return { steps, others: [], clear: steps.every((s) => s.paid) };
   const now = plan(netsOf(l, true));
   return { steps: now, others: made, clear: now.length === 0 };
+}
+
+/** Someone everyone could pay (collectors), and how many have paid them already. */
+export type Collector = { id: string; has: number };
+
+/**
+ * 都转给一个人: whom it makes sense to pay, the best first (Steve, 2026-12-24: 只能选最 make sense 的那个人). Those who are
+ * owed, the most first. Anyone else would only pass the money on: one transfer more, and a picture that goes back and
+ * forth. Before them all, whoever has been collecting: everyone who has paid this round paid them what the plan
+ * through them says, so the rest go on as they were told, even once what came in is more than they are owed (not once
+ * it is just what they are owed: they are done).
+ */
+export function collectors(l: Ledger): Collector[] {
+  const nets = netsOf(l, true);
+  return rosterOf(l)
+    .map((id, i) => {
+      const plan = settlement({ ...l, hub: id });
+      const paid = plan.steps.filter((s) => s.paid);
+      return { id, net: nets[i], left: plan.steps.length - paid.length, has: plan.others.length || !nets[i] ? 0 : paid.filter((s) => s.to === id).length };
+    })
+    .filter((c) => c.left && (c.net > 0 || c.has))
+    .sort((a, b) => Number(!!b.has) - Number(!!a.has) || a.left - b.left || b.net - a.net)
+    .map(({ id, has }) => ({ id, has }));
 }

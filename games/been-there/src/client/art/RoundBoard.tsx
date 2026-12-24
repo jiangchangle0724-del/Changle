@@ -10,7 +10,6 @@ import { BOARD, CITY_AT, GROUPS, type WorldId } from "../../engine";
 import { perSpace } from "../../room/beats";
 import { CHARACTERS, CharacterArt, type Mood } from "./characters";
 import { bringAll } from "./flat";
-import { savingData } from "./satellite";
 import { CityGlyph, SpaceGlyph } from "./icons";
 import { RouteMap, type Flight, type Held } from "./RouteMap";
 import { MapLife } from "./MapLife";
@@ -19,6 +18,7 @@ import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
 import { turnStep } from "./turn";
 import { Up, standOf, standTf } from "./up";
 import { file, served } from "../base";
+import { savingData } from "../device";
 import { lineAt } from "../stride";
 import { stage } from "../ui/stage3d";
 

@@ -8,7 +8,7 @@ import { chromium } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { faceArt, svgFile, tableArt } from "../src/client/art/scene.ts";
 import { seatPlan, VIEW } from "../src/client/seats.ts";
-import { ACTIVITIES, CALL_ACTIVITIES } from "../src/engine/activity.ts";
+import { ACTIVITIES } from "../src/engine/activity.ts";
 
 const [W, H] = [1200, 630];
 const CREAM = "#fffaf1";
@@ -38,7 +38,7 @@ body{width:${W}px;height:${H}px;overflow:hidden;background:${CREAM};color:#0e0c2
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const tab = await browser.newPage({ viewport: { width: W, height: H } });
 const some = process.argv.slice(2);
-for (const id of new Set([...ACTIVITIES, ...CALL_ACTIVITIES])) {
+for (const id of ACTIVITIES) {
   if (some.length > 0 && !some.includes(id)) continue;
   await tab.setContent(page(id));
   await tab.evaluate(() => document.fonts.ready);

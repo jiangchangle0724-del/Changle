@@ -93,7 +93,7 @@ export class LocalDj {
 
   /** `decode` turns a song's file into samples at 48 kHz (the tests hand in their own) */
   constructor(private decode: (file: File) => Promise<Pcm> = decodeFile) {
-    // local runs: the checks look inside (scripts/dj_local_check.py)
+    // local runs: the checks look inside
     if (typeof window !== "undefined" && import.meta.env?.DEV) (window as unknown as { __localDj: LocalDj }).__localDj = this;
   }
 

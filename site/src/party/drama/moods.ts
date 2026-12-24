@@ -11,6 +11,10 @@ export function moodFaces(live: NonNullable<DramaView["calls"]>): Record<string,
   return out;
 }
 
+/** While 剧情反转 is being told everybody looks guilty (by their place on the stage: it gives nobody away). */
+const GUILTY: Mood[] = ["scared", "sly", "shy", "sad"];
+export const twistFaces = (cast: DramaView["cast"]): Record<string, Mood> => Object.fromEntries(cast.map((c, i) => [c.pid, GUILTY[i % GUILTY.length]]));
+
 /** Faces at the reveal: nervous through the drum roll, then the culprit smug or in tears, the best proud. */
 export function revealMoods(v: Pick<DramaView, "cast" | "mode" | "result">, step: number): Record<string, Mood> {
   const r = v.result;

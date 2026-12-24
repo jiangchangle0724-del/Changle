@@ -91,8 +91,14 @@ body.phone .crowd-vote .vrow { font-size: 15px; }
 @keyframes rec-blink { to { visibility: hidden; } }
 .replay-skip { position: absolute !important; left: 50%; bottom: calc(22px + var(--sb)); z-index: 27; margin-left: -62px; width: 124px; }
 
-/* 抢金元宝、红包雨的比分（results.ts 的 renderGoldScore）：颜色点、截短的名字、局数 */
+/* 抢金元宝、红包雨的比分（results.ts 的 renderGoldScore）：颜色点、截短的名字、局数；放不下就不写名字（tight） */
 .gold-score { gap: 12px; }
+.gold-score > * { flex: none; }
+.gold-score .gs.me i { margin: 0 2px 0 4px; box-shadow: 0 0 0 2.5px var(--line), 0 0 0 4.5px var(--paper); }
+.gold-score .gs.me b { color: var(--sun); }
+.gold-score.tight { gap: 10px; }
+.gold-score.tight .nm { display: none; }
+@container frame (max-width: 620px) { .gold-score.tight { gap: 7px; padding-inline: 9px; } }
 .gold-score .gs { display: inline-flex; align-items: center; gap: 5px; }
 .gold-score .gs i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--line); }
 .gold-score .gs .nm { max-width: 5em; overflow: hidden; text-overflow: ellipsis; }
