@@ -65,7 +65,11 @@ jobs:
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
-      - run: npx tsx tests/orderup.test.ts
+      - run: npx tsx tests/passphrase.test.ts
+      - run: npx tsx tests/spill.test.ts
+      - run: npx tsx tests/crack.test.ts
+      - run: npx tsx tests/topoff.test.ts
+      - run: npx tsx tests/saynext.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts

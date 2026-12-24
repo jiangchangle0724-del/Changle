@@ -1,10 +1,11 @@
 import { Camera as CameraIcon, CameraOff, Circle } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { MOODS } from "../../data/dramaKit";
+import { NG_WHYS, ngSide, ngTime } from "../../data/dramaNg";
 import { useRoomEvent } from "../../online/RoomContext";
 import type { DramaView } from "../../shared/protocol";
 import { useLang } from "../../tv/show";
-import { canFilm, openCamera, Reel, type Clip, type MomentKind } from "./replay";
+import { canFilm, openCamera, Reel, type Clip, type Moment, type MomentKind } from "./replay";
 
 /*
  * 名场面录像回放 on the big screen (replay.ts films): the switch on the big screen's playbill, a red
@@ -92,7 +93,7 @@ export const actKey = (v: DramaView) => `${v.round}|${v.scene?.id ?? v.classic?.
 
 /**
  * Filming the scenes and marking what's worth seeing again: the twist, each call from the house,
- * a storm of roses or of tomatoes.
+ * a storm of roses or of tomatoes; in 不 NG 挑战 the outtakes, and a team getting to the end.
  */
 export function useFilming(v: DramaView, cam: Camera, nameOf: (pid: string) => string) {
   const key = actKey(v);
@@ -108,8 +109,25 @@ export function useFilming(v: DramaView, cam: Camera, nameOf: (pid: string) => s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase, key, on]);
   const mark = (kind: MomentKind, weight: number, label?: { zh: string; en: string }) => {
-    if (v.phase === "act") cam.reel.current?.mark({ at: performance.now(), weight, kind, label });
+    return v.phase === "act" ? (cam.reel.current?.mark({ at: performance.now(), weight, kind, label }) ?? null) : null;
   };
+  // an NG: whose, and what for as soon as a judge says (into the next take, sometimes)
+  const ng = v.ng?.act ?? null;
+  const slip = useRef<Moment | null>(null);
+  useEffect(() => {
+    if (!ng) return;
+    const team = ngSide(ng.order[ng.turn]).name;
+    if (ng.stage === "ng") slip.current = mark("ng", 6, { zh: `${team.zh} NG！从头再来`, en: `${team.en}: cut! From the top` });
+    const row = ng.rows[ng.rows.length - 1];
+    if (ng.stage === "out" && row && !row.out) mark("end", row.takes === 1 ? 4 : 2, { zh: `${team.zh}${row.takes === 1 ? "一条过" : "拍完了"}：${ngTime(row.ms, true)}`, en: `${team.en}${row.takes === 1 ? ", in one take" : ""}: ${ngTime(row.ms, false)}` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ng?.stage, ng?.turn, key]);
+  useEffect(() => {
+    if (!ng || ng.why === null || !slip.current) return;
+    const team = ngSide(ng.order[ng.turn]).name;
+    slip.current.label = { zh: `${team.zh} NG：${NG_WHYS[ng.why].zh}`, en: `${team.en}, cut: ${NG_WHYS[ng.why].en.toLowerCase()}` };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ng?.why, ng?.ngs]);
   useEffect(() => {
     if (v.twist) mark("twist", 5);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,6 +219,7 @@ const CAPTION: Record<MomentKind, { zh: string; en: string }> = {
   call: { zh: "台下喊了一嗓子", en: "A call from the house" },
   roses: { zh: "玫瑰雨", en: "A rain of roses" },
   tomatoes: { zh: "番茄雨", en: "A tomato storm" },
+  ng: { zh: "NG！从头再来", en: "Cut! From the top" },
   end: { zh: "最后十秒", en: "The last ten seconds" },
 };
 

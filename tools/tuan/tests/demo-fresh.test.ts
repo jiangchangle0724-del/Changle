@@ -133,6 +133,21 @@ describe("示例店不过期", () => {
     expect((await offer("demo", "demo-store")).doc_rev).toBe(rev);
   });
 
+  it("T126: the good that's sold out for show, with its made-up few who wait, stays sold out; one that's back every morning is left to that", async () => {
+    const stockOf = async (id: string) => await db.prepare("SELECT stock, sold FROM items WHERE id = ?").bind(id).first<{ stock: number | null; sold: number }>();
+    await db.batch([
+      db.prepare("INSERT INTO items (id, offer_id, pos, name, price, stock, sold, least, step) VALUES ('demo-shown', 'demo-store', 20, 'Made-up cake', 900, 7000, 7000, 1000, 1000), ('demo-daily', 'demo-store', 21, 'Made-up bun', 900, 7000, 6000, 1000, 1000)"),
+      db.prepare("UPDATE items SET daily = 24000, daily_on = '2026-12-20' WHERE id = 'demo-daily'"),
+      db.prepare("INSERT INTO waits (token, item_id, created_at) VALUES ('example1', 'demo-shown', 1), ('example2', 'demo-shown', 2)"),
+    ]);
+    await freshenDemos(db, now);
+    expect([await stockOf("demo-shown"), await stockOf("demo-daily")]).toEqual([{ stock: 7000, sold: 7000 }, { stock: 7000, sold: 6000 }]);
+    // (a visitor's order from a week ago gives back what it held: still none of it there)
+    await db.prepare("UPDATE items SET sold = 5000 WHERE id = 'demo-shown'").run();
+    await clearDemoVisits(db, now);
+    expect(await stockOf("demo-shown")).toEqual({ stock: 5000, sold: 5000 });
+  });
+
   it("T72: a visitor's order at a demo shop goes after a week, with its lines and steps, giving back what it held; samples and other shops' stay", async () => {
     let seq = 100;
     const put = async (code: string, shopId: string, age: number, more: { sample?: boolean; cancelled?: boolean; qty?: number } = {}) => {

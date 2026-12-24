@@ -138,6 +138,8 @@ export interface Item {
   meal?: MealLine[];
   /** 税 (T73): GST 1, PST 2, as the merchant ticked them; absent: the shop's own way (src/engine/tax.ts goodTaxes) */
   taxed?: number | null;
+  /** 每天自动补 (T126): a shop's own good there's as much of again every morning (src/engine/stock.ts); absent: not */
+  daily?: number | null;
 }
 
 export interface PickupPoint {

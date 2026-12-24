@@ -192,6 +192,7 @@ export function Sheet({
           </div>
         </div>
         <div className="sheet-body">{open ? children : kept.current}</div>
+        <i className="foot-edge" />
       </div>
     </div>,
     document.body,

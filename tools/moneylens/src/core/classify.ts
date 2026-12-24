@@ -8,7 +8,8 @@
  *   4. the user's merchant aliases, the longest matching phrase;
  *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
  *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
- *      money out that names a card and paying it. Not income and not spending (ACC-4);
+ *      money out that names a card and paying it. Not income and not spending (ACC-4); and one that
+ *      only puts money into a payment app whose own bill has what it paid for (app/funds.ts);
  *   6. what the statement itself says the payment is for: the code of an automatic payment, or its
  *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
  *   7. the site's own merchant dictionary (curated by the operator from public information),
@@ -27,7 +28,8 @@
  */
 import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
-import type { Source } from "./model";
+import type { Source, Wallet } from "./model";
+import { hanOf } from "./han";
 import { fold, swap } from "./text";
 import { tradeOf } from "./trade";
 
@@ -105,6 +107,10 @@ export type Book = {
   hints?: readonly Hint[];
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
+  /** Is there an account for cash? Then money taken out of a machine goes there, and is spent when it is paid with. */
+  cash?: boolean;
+  /** Which payment app a line only puts money into, if its bill has the payment: by the line's id (app/funds.ts). */
+  funds?: (id: string) => Wallet | undefined;
   /** Resolve the other leg by transaction id for a kept move. */
   reciprocal?: (id: string, partner: string) => boolean;
   pairedAccount?: (id: string) => string | undefined;
@@ -290,6 +296,11 @@ const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CRE
 const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY) |还款|還款|还卡|還卡/;
 const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
 
+/** Cash taken out of a machine or over a counter, as the bank says it. */
+const CASH_OUT = / (?:ATM|ABM|CASH|GUICHET|BANKING MACHINE) (?:[A-Z0-9]+ ){0,3}(?:WITHDRAWAL|WITHDRAWALS|WDL|WD|W D|RETRAIT) | (?:WITHDRAWAL|RETRAIT) (?:[A-Z0-9]+ ){0,2}(?:ATM|ABM|CASH|GUICHET) |取现|取款/;
+/** The words that say this is money taken out in cash. Only where cash is kept track of: elsewhere it is all there is to see of what was paid with it. */
+const takesCash = (t: Classifiable, hay: string, book: Book): string | undefined => (book.cash && t.amount < 0 ? CASH_OUT.exec(hay)?.[0].trim() : undefined);
+
 /**
  * Is this line a payment to a credit card, by its own words (step 5)? `onCard`: its account is a card, and the line is
  * the card's own for money it received. Otherwise the account it left: said only where the vault holds a card, since
@@ -330,12 +341,18 @@ export function classify(t: Classifiable, book: Book): Classified {
   }
   if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
   if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
+  const app = known.has(TRANSFER) && t.id !== undefined ? book.funds?.(t.id) : undefined;
+  if (app) return { category: TRANSFER, source: "funds", by: app, ...named };
+  const cash = known.has(TRANSFER) ? takesCash(t, hay, book) : undefined;
+  if (cash) return { category: TRANSFER, source: "kind", by: cash, ...named };
   const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);
   if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
   if (entry && known.has(entry.category)) return { category: entry.category, source: merchant ? "dictionary" : "kind", by: phraseOf(entry.phrase), ...named };
 
-  const trade = t.trade ? tradeOf(t.trade) : null;
+  const trade = t.trade ? tradeOf(t.trade) ?? hanOf(fold(t.trade), t.amount)?.category : null;
   if (trade && known.has(trade)) return { category: trade, source: "kind", by: t.trade!, ...named };
+  const han = hanOf(hay, t.amount);
+  if (han && known.has(han.category)) return { category: han.category, source: "kind", by: han.by, ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));

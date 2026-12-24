@@ -86,10 +86,10 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`) and finding it however it's written (`alike.ts`). |
 | `src/api.ts` | What a phone and the server say to each other: every shape, every error code. |
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
-| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
+| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, who waits for one in `seats.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
 | `src/server/who.ts` | Who is signed in: asks the rooms server (below). |
 | `src/server/words.ts`, `src/server/claude.ts` | What shops wrote, in the other language: asked for, kept, and sent with every answer to a buyer; and every question to Claude. |
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
@@ -188,6 +188,18 @@ scroll put back by the browser ("auto"); any other is plain white. So every step
 at, whichever way it's left (`step.ts`), and only while one is being arrived at does the page place itself. A page that
 comes back as a new document (home, after a look at the merchants' side; a reload) is where it was left with its first
 frame (`leaveMark` and `settle` in `nav.ts`), so nothing moves as the picture gives way to the page.
+
+**A page left for another document is kept whole to go back to** (回来就是原来的样子, T124): the browser puts it away as it is
+and shows it again at once, where it was, with what was typed and open. Neither Safari nor Chrome does that with a page
+that says `no-store`, so on a phone that can take such a page it's sent `no-cache` and `Vary: *` (`stays` in
+`worker.ts`): kept in memory, and never read again from the disk, where it would be an old version's. Which phones can is
+said by one letter in `tuan-has`, once the service worker that answers for them has said that it can put such a page away
+(`saysItKeeps` in `has.ts`; `sw.js` takes `Vary` off the copy it keeps for when there's no network). What's put right as
+one comes back is in `src/client/back.ts`, before anything on it looks again: another sign-in, or none, and it's opened
+afresh (a merchant's page isn't seen till that's known); the language chosen meanwhile; an example shop's back office is
+still only looked at. Then it looks again for what's new: a merchant's page always, a buyer's after a minute, home after
+five (`useLookAgain`). A page that listens for coming back uses `onReturn`, which says each return once.
+`tests/e2e/kept-page.spec.ts` runs in a Chrome of its own: Playwright's Chromium is told to keep none, and its WebKit never does.
 
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
@@ -289,7 +301,7 @@ The merchant's pages come in a script of their own (`src/client/my.tsx`, with th
 `/tuan/my…`. The build stops if any of them ends up in what a buyer downloads, and prints the sizes:
 on 2026-12-22 a buyer's first page took 103 KB of scripts and styles gzipped (home; 154 KB before), a
 table's own page, opened by the code on it, 65 KB (165 KB before). The scripts, styles and fonts carry
-a hash in their names and are kept by phones for a year; the page itself is never kept (`no-store`),
+a hash in their names and are kept by phones for a year; the page itself is never read again from a phone's disk (`no-store`; 回来就是原来的样子, above),
 so a new version arrives on the next visit. A content-security policy lets nothing run or load but the
 site's own files (and Cloudflare's visitor statistics).
 
@@ -466,6 +478,25 @@ cancellation, the merchant's mark) names the `rev` it was read at; if the order 
 changes nothing, and the server reads again and retries once. So a buyer changing an order while
 the merchant marks it paid can't leave the shelf and the orders disagreeing. The tests check that
 they agree after a crowd of orders, changes and cancellations at once.
+
+What a merchant reads and writes is **what's there now** (T126, `src/engine/stock.ts`), never the running total
+the table keeps: 10 in the field is ten on the counter, whatever's been ordered. The page sends the total made
+from it and the `sold` it saw, so an order that comes in while they type comes off it.
+
+* **库存** (`ui/StockSheet.tsx`, `StockBar.tsx`; `GET`/`POST /tuan/api/my/offers/<id>/stock`): all of a list's
+  goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
+  商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
+  editor open elsewhere hears before it saves over it.
+* **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
+  again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
+  Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
+  tomorrow. 先不卖 stops it.
+* **到货告诉我** (`ui/Wait.tsx`, `src/server/stock.ts`, the table `waits`): where the + was, on what's sold out. A row
+  a phone, with where it can be told if it said yes, and nobody's name. When it can be had again (the stock
+  sheet says so at once, by day; else the timer's next run), the phones that asked first are told, as many as
+  there are orders to be had, once; the rest at the next look if there's still some. A phone that can't be told
+  counts too: the good is kept there (收藏), and 我的 says 到货了. The shop sees how many wait: on 今天, on the
+  sheet, in the morning's word and in 每日小结. A row goes once it's told, taken back, or after ninety days.
 
 ### Who may see and do what
 
@@ -872,6 +903,17 @@ what it comes to, and people pay there.
   waiting for the site's owner, that it's ready.
 * **With nobody left to come today** the board has the next day somebody booked a tap away, and 今天 names whoever comes
   next, whatever the day (`later` in `boardsToday`, T106): a salon's next booking is often tomorrow's.
+* **有位告诉我** (T128; `src/engine/seats.ts`, `src/server/seats.ts`, the table `seat_waits`; `ui/SeatWait.tsx`): a time
+  that's full can be tapped. Right under its row: the nearest free ones, that time for a shorter stay or for another
+  kind, and a bell. A day with nothing left has the bell too, for any time of it. A row a phone, with where it can be
+  told if it said yes, and nobody's name. When a place frees up (somebody called off, moved or left early, or the shop
+  put in another table: `seatsFreed`, at once; and the timer's every run), the phones that wait for it are told in the order
+  they asked, as many as there are places; if it's still free ten minutes later, the next in line hears too. Nothing is
+  held for anybody. Taken again, they all wait again. Not from eleven at night to eight, unless it's for the next three
+  hours. The notification opens the page with that time picked, or, where somebody was faster, with the card open.
+  我的 has 在等空位, each with how it stands (`POST /tuan/api/seats`), for phones that can't be told too. Whoever books
+  there that day waits no more. The board says how many wait for that day's times (`SeatsWaiting`). A row goes once its
+  time is past.
 * **An example shop's board** is played with: its bookings are made up from the date, the same for
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.
@@ -1131,7 +1173,8 @@ buys, bookings, and the latest reviews and questions on it.
   always there in the shop's own words too.
 * **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
   another way or give back to the translation. Its own wording is never written over, until the text itself changes.
-* The search looks in the translations too ("dumplings" finds 手工水饺).
+* The searches look in the translations too: home's ("dumplings" finds 手工水饺) and, since T127, a shop's own ("cake"
+  in 云朵烘焙).
 * **What's said away from the page** (T103) is in its reader's language too: a buyer's notifications (`inTheirs` in
   `src/server/push.ts`: the names are found in the line by `lineIn`, by the language the phone asked to be told in; a
   shop's own people read them as the shop wrote them), a calendar's event (`?lang=`), and the card a link becomes and
@@ -1141,6 +1184,27 @@ buys, bookings, and the latest reviews and questions on it.
 
 What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
 addresses or orders (the privacy page says so).
+
+## 搜索，怎么写都找得到
+
+One word is written two ways here and one thing has several names: 餃子 and 饺子; 土豆, 薯仔 and 马铃薯 (T127, 2026-12-24;
+`src/engine/alike.ts`). Until then a search in traditional characters found nothing by itself, and waited for Claude.
+
+* **Both are compared in simplified characters**, what's typed and what it's looked for in, one character for one, so
+  what was found can be marked where it is. A character that's a word of its own in both (面 and 麵) counts as one: it
+  finds a little more, never less.
+* **Other names** (`NAMES`): what the mainland, Hong Kong and Taiwan each call it, one line a thing, food nearly all.
+  The longest name in what's typed counts (牛油果 is no butter), and what has the typed name itself comes first. A name
+  that's missing is one more line there.
+* **On the server** (`findGoods` in `src/server/store.ts`): the database puts the simplified character in place of each
+  traditional one that matters to this search (`comparedWith`), 28 at most, as an expression may be a hundred deep. A
+  shop's own search (`catalogPage` in `worker.ts`) reads its goods and compares them in the Worker (`seeker`).
+* **On the phone** (`src/client/alike.ts`): home's shops and group buys, and a merchant's orders, customers and words (陈
+  finds 陳小姐). The table is 16 KB, so it's a script of its own, fetched once somebody types Chinese in a search.
+* The table was made once, from Open Chinese Convert's dictionaries (`STCharacters.txt`, `TSCharacters.txt` of
+  opencc-data 1.4.2, Apache License 2.0: `src/engine/alike-licence.txt`, and `licences.txt` on the site).
+
+What a phone can't work out by itself, pinyin or a thing described, is still 聪明搜索's (`seeAlso` in `worker.ts`).
 
 ## 集点卡
 
@@ -1212,6 +1276,28 @@ that the kept counts are what counting again gives and that no change goes uncou
 now and then (顾客, 销售报表, 收款对账, 发券, the owner's 增长) still read each order a few times.
 
 Once 0077 is in, the code from before it can't come back: it tests `meta.changes` for exactly 1.
+
+## 一趟问完
+
+The database is one place, a way off from wherever the Worker answers: some tens of milliseconds there
+and back, each time it's asked. Home asked it fourteen things one after another and a shop's page
+seventeen, so half a second went by before a phone heard anything (measured live, 2026-12-24). Since T125
+(`src/server/together.ts`) what reads asks for as much as it can at once:
+
+* **What's asked for at the same moment goes in one trip.** A page, a GET and the looks that are sent
+  as a POST (`LOOKS` in `worker.ts`) get a database of their own for the request, `together(env.DB)`:
+  the `SELECT`s asked before anything else happens are put in one `batch`, a question asked twice is
+  asked once, and a statement that writes goes by itself, after which everything is asked anew. The
+  functions that read are written as ever; what matters is that they don't wait for each other.
+* **So nothing waits that doesn't have to.** `Promise.all` for what belongs to the same step; a
+  parameter that's a promise where only the last line needs it (`homeBook`'s `when`); a shop's role,
+  plan or shelf looked up by its address along with the shop, not by its id after it (`atShop`,
+  `memberBySlug`, `planAt`, `storeAt`).
+* **A Worker just started looks at its tables along the way** (`reading` in `schema.ts`), in the first
+  trip and not before it. Right after a release with a migration, it's put in and the page read again.
+
+Home and a shop take four trips, a group buy and a good three, a merchant's home two.
+`tests/together.test.ts` counts them and fails when a page takes more.
 
 ## 商家发券
 

@@ -95,7 +95,17 @@ export type Outfit =
   | "mummy"
   | "witch"
   | "santa"
-  | "kid";
+  | "kid"
+  // (the famous scenes', Dec 24: a kind of clothes each, nobody's in particular)
+  | "army"
+  | "qipao"
+  | "gownman"
+  | "hanfu"
+  | "jacket"
+  | "monk"
+  | "space"
+  | "robot"
+  | "onesie";
 
 export type Top =
   | "short"
@@ -129,9 +139,22 @@ export type Top =
   | "headset"
   | "ballcap"
   | "party"
-  | "star";
+  | "star"
+  | "fieldcap"
+  | "peaked"
+  | "updo"
+  | "scholar"
+  | "melon"
+  | "straw"
+  | "fedora"
+  | "flatcap"
+  | "monk"
+  | "crown"
+  | "ears"
+  | "robot"
+  | "antennae";
 
-export type Extra = "glasses" | "mustache" | "mic" | "camera" | "badge" | "flower" | "pearls" | "scarf" | "tray" | "clipboard" | "lolly" | "fan" | "phone" | "box";
+export type Extra = "glasses" | "mustache" | "mic" | "camera" | "badge" | "flower" | "pearls" | "scarf" | "tray" | "clipboard" | "lolly" | "fan" | "phone" | "box" | "sword" | "umbrella" | "crutch" | "bags" | "card";
 
 export type Look = {
   outfit: Outfit;
@@ -228,6 +251,33 @@ function cloth(l: Look): Cloth {
       return { body: join(legs(RED, "#17131f"), path("M66 142 C74 127 126 127 134 142 L144 196 C144 206 56 206 56 196 Z", RED), path("M92 128 L108 128 L108 204 L92 204 Z", WHITE, false), path("M56 176 L144 176 L145 188 L55 188 Z", "#17131f", false), path("M90 173 L110 173 L110 191 L90 191 Z", GOLD, false), path("M56 194 C74 204 126 204 144 194 L144 200 C144 210 56 210 56 200 Z", WHITE), shade(SHADE_T)), arm: sleeve(RED, WHITE, WHITE, 22) };
     case "kid":
       return { body: join(legs("#4f7fd0", RED), path(TORSO, "#ffe08a"), line("M68 150 L132 150 M66 162 L134 162", c, 5), path("M78 166 L122 166 L130 200 C130 204 70 204 70 200 Z", "#4f7fd0"), line("M82 168 L78 134 M118 168 L122 134", "#4f7fd0", 7), circ(82, 170, 3, GOLD, false), circ(118, 170, 3, GOLD, false), path("M90 178 L110 178 L110 192 L90 192 Z", "#3f68b0", false), shade(SHADE_T)), arm: join(HAND(skin), limb("M70 146 L55 184", skin, 14), limb("M71 145 L64 162", "#ffe08a", 21)) };
+    // a soldier's, of no army in particular: buttoned up, belted, strapped across, the legs wound to the knee
+    case "army":
+      return { body: join(legs("#66735a", "#4a3324"), line("M77 214 L97 219 M77 224 L97 229 M103 219 L123 214 M103 229 L123 224", "#8b987a", 4), path(TORSO, "#7f8d68"), path("M86 128 L114 128 L112 142 L100 148 L88 142 Z", c, false), path("M82 129 L100 150 L92 154 L74 138 Z", "#6a7757", false), path("M118 129 L100 150 L108 154 L126 138 Z", "#6a7757", false), line("M100 152 L100 184", "#5c684a", 2.5), circ(100, 160, 2.8, GOLD, false), circ(100, 173, 2.8, GOLD, false), path("M75 157 L92 157 L92 172 L75 172 Z", "#6f7c5a", false), line("M75 161 L92 161", "#5c684a", 2.4), path("M108 157 L125 157 L125 172 L108 172 Z", "#6f7c5a", false), line("M108 161 L125 161", "#5c684a", 2.4), line("M122 134 L70 184", "#5b3b22", 5.5), path("M62 181 L138 181 L139 193 L61 193 Z", "#5b3b22", false), path("M92 179 L108 179 L108 195 L92 195 Z", GOLD, false), shade(SHADE_T)), arm: join(sleeve("#7f8d68", skin, "#6a7757", 21), line("M57 156 L72 163", c, 6)) };
+    // a fitted dress with a high collar, fastened slantwise, a sprig on it
+    case "qipao":
+      return { body: join(bareLegs(skin, d), path("M71 139 C78 127 122 127 129 139 L125 166 C126 182 136 204 135 224 C135 231 65 231 65 224 C64 204 74 182 75 166 Z", c), path("M84 127 L116 127 L114 143 C106 148 94 148 86 143 Z", c, false), line("M85 129 L87 143 C95 148 105 148 113 143 L115 129", GOLD, 3), line("M100 147 C108 152 120 152 127 160", GOLD, 3), circ(106, 150.5, 3.2, GOLD, false), circ(118, 154, 3.2, GOLD, false), path("M124 196 L135 224 C135 229 126 230 119 230 Z", skin, false), line("M124 196 L119 230", GOLD, 2.6), line("M66 224 C76 229 108 231 118 230", GOLD, 3), line("M80 214 C82 198 92 192 92 176 M86 200 C92 200 96 196 98 190", mix(c, "#2b1030", 0.35), 2.8), ...[[92, 174], [99, 188], [81, 212], [88, 199]].map(([x, y]) => join(circ(x, y, 4.6, lt, false), circ(x, y, 1.8, GOLD, false))), shade("M118 128 C125 130 128 134 129 139 L125 166 C126 182 136 204 135 224 C135 228 122 230 110 230 C120 196 122 156 118 128 Z")), arm: join(HAND(skin), limb("M71 147 L55 184", skin, 13.5), limb("M73 143 L67 153", c, 19)) };
+    // a man's long gown under a short dark jacket, knots down the front
+    case "gownman":
+      return { wide: true, body: join(oval(84, 249, 14, 6, "#17131f"), oval(116, 249, 14, 6, "#17131f"), path("M70 138 C78 126 122 126 130 138 L146 238 C147 248 53 248 54 238 Z", mix(c, "#2a3355", 0.42)), line("M100 190 L104 246", mix(c, "#141a33", 0.62), 3), path("M68 141 C76 127 124 127 132 141 L141 190 C141 198 59 198 59 190 Z", "#2f2a45"), path("M86 128 L114 128 L112 141 C106 145 94 145 88 141 Z", c, false), ...[153, 167, 181].flatMap((y) => [line(`M89 ${y} L111 ${y}`, GOLD, 2.8), circ(100, y, 3.4, GOLD, false)]), circ(76, 172, 7.5, "#3d3757", false), circ(124, 172, 7.5, "#3d3757", false), shade("M118 128 C126 130 130 135 132 141 L141 190 L146 238 C147 245 126 246 108 246 C124 214 126 166 118 128 Z")), arm: join(HAND(skin), limb("M71 146 L56 183", "#2f2a45", 24), line("M44 178 L66 187", WHITE, 5)) };
+    // silks of long ago: a crossed collar, a high sash with its ribbons, a shawl off one arm
+    case "hanfu":
+      return { wide: true, body: join(limb("M136 164 C160 184 162 212 150 238", lt, 8), path("M74 162 C88 158 112 158 126 162 L154 238 C154 251 46 251 46 238 Z", mix(c, "#ffffff", 0.3)), line("M82 184 L70 242 M94 184 L90 246 M108 184 L114 246 M119 182 L134 241", mix(c, "#ffffff", 0.62), 3), path("M70 139 C78 126 122 126 130 139 L131 172 C120 178 80 178 69 172 Z", mix(c, "#ffffff", 0.78)), path("M116 128 L78 172 L88 175 L125 132 Z", mix(c, "#2b1030", 0.12), false), path("M84 128 L114 168 L122 162 L75 132 Z", c, false), path("M67 164 L133 164 L135 181 L65 181 Z", d, false), line("M67 167 L133 167", GOLD, 2.4), path("M96 178 L105 178 L112 224 L101 227 Z", d, false), path("M94 178 L103 178 L96 216 L86 213 Z", c, false), circ(99, 173, 6, GOLD, false), circ(99, 173, 3, "#58d6a8", false), line("M50 232 C70 241 130 241 150 232", GOLD, 3), shade("M118 128 C126 130 129 134 130 139 L131 172 L154 238 C154 247 128 249 108 249 C124 214 126 166 118 128 Z")), arm: bigSleeve(mix(c, "#ffffff", 0.78), c, skin) };
+    // a short jacket, open over a tee
+    case "jacket":
+      return { body: join(legs("#3f4c7a", "#2a2230"), path(TORSO, c), path("M84 130 C88 142 112 142 116 130 C110 127 90 127 84 130 Z", skin, false), path("M69 140 C73 130 82 128 88 128 L93 198 C84 201 63 200 63 194 Z", "#5a3a34"), path("M131 140 C127 130 118 128 112 128 L107 198 C116 201 137 200 137 194 Z", "#5a3a34"), path("M88 128 L92 158 L78 152 L74 134 Z", "#6e4a42", false), path("M112 128 L108 158 L122 152 L126 134 Z", "#6e4a42", false), line("M92 160 L93 196 M108 160 L107 196", STEEL, 2.6), line("M70 176 L82 172 M130 176 L118 172", "#3d2622", 3.4), path("M63 190 L93 192 L93 200 C82 202 63 200 63 194 Z", "#452c27", false), path("M137 190 L107 192 L107 200 C118 202 137 200 137 194 Z", "#452c27", false), shade(SHADE_T)), arm: sleeve("#5a3a34", skin, "#452c27", 22) };
+    // a monk's robe, the patched mantle over one shoulder, beads
+    case "monk":
+      return { wide: true, body: join(path(ROBE, "#f3c069"), path("M50 232 C70 242 130 242 150 232 L152 238 C153 252 47 252 48 238 Z", "#d99a3e", false), path("M112 127 C124 128 129 134 130 138 L150 230 C132 240 96 240 78 232 C104 206 110 166 112 127 Z", c, false), line("M118 150 L134 146 M114 176 L140 170 M106 202 L146 194 M94 224 L150 216 M126 130 L142 234", GOLD, 2.8), path("M84 128 L100 150 L116 128 L122 130 L100 160 L78 131 Z", "#fff1d6", false), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => circ(76 + i * 6, 146 + 24 * Math.sin((i / 8) * Math.PI), 4, "#7a3b22", false)), shade(SHADE_R)), arm: bigSleeve("#f3c069", "#fff1d6", skin) };
+    // for the cold out there: a padded white suit, a ring for the helmet, lights on the chest
+    case "space":
+      return { body: join(path("M70 186 L99 186 L99 238 L73 238 Z", "#e9edf6"), path("M130 186 L101 186 L101 238 L127 238 Z", "#e9edf6"), line("M72 212 L98 212 M102 212 L128 212", c, 6), path("M66 250 C64 236 78 233 89 234 C98 235 99 242 99 250 Z", STEEL_D), path("M134 250 C136 236 122 233 111 234 C102 235 101 242 101 250 Z", STEEL_D), path("M64 143 C72 125 128 125 136 143 L142 192 C142 204 58 204 58 192 Z", "#f6f8fd"), oval(100, 134, 29, 10, STEEL, false), oval(100, 132, 23, 7, "#3a4460", false), path("M80 154 L120 154 C122 154 123 156 123 158 L123 176 C123 178 122 180 120 180 L80 180 C78 180 77 178 77 176 L77 158 C77 156 78 154 80 154 Z", "#33406b", false), circ(87, 162, 4, RED, false), circ(100, 162, 4, GOLD, false), circ(113, 162, 4, "#58d6a8", false), line("M84 172 L116 172", "#8fe3ff", 4), path("M59 186 L141 186 L142 196 L58 196 Z", c, false), shade("M118 129 C128 131 134 137 136 143 L142 192 C142 200 126 201 112 201 C122 180 124 154 118 129 Z")), arm: join(circ(52, 193, 11, c), limb("M70 147 L55 183", "#f6f8fd", 24), line("M53 158 L74 167", c, 6), line("M44 180 L65 189", STEEL, 4)) };
+    // a robot made out of boxes
+    case "robot":
+      return { body: join(path("M76 200 L95 200 L95 236 L76 236 Z", STEEL_D), path("M105 200 L124 200 L124 236 L105 236 Z", STEEL_D), line("M76 210 L95 210 M76 220 L95 220 M105 210 L124 210 M105 220 L124 220", "#8e99ad", 3), path("M66 234 L98 234 L98 250 L66 250 Z", STEEL), path("M102 234 L134 234 L134 250 L102 250 Z", STEEL), path("M60 136 L140 136 C143 136 145 138 145 141 L145 199 C145 202 143 204 140 204 L60 204 C57 204 55 202 55 199 L55 141 C55 138 57 136 60 136 Z", STEEL), path("M66 144 L134 144 L134 176 L66 176 Z", c, false), path("M72 150 L100 150 L100 170 L72 170 Z", "#1d2744", false), line("M76 164 L82 164 L86 154 L90 167 L93 160 L97 160", "#58d6a8", 2.8), circ(114, 160, 9, WHITE, false), line("M114 160 L119 154", RED, 3), circ(70, 190, 4.4, RED, false), circ(84, 190, 4.4, GOLD, false), circ(98, 190, 4.4, "#58d6a8", false), line("M112 186 L134 186 M112 194 L134 194", STEEL_D, 3.4), shade("M122 136 L140 136 C143 136 145 138 145 141 L145 199 C145 202 143 204 140 204 L118 204 Z")), arm: join(path("M42 188 L64 194 L62 206 L55 203 L53 197 L48 196 L44 200 L37 197 Z", STEEL_D), limb("M71 148 L55 185", "#8e99ad", 17), line("M58 154 L74 161 M54 163 L70 170 M50 172 L66 179", STEEL_D, 3)) };
+    // animal pyjamas: all in one, a pale tummy, a tail
+    case "onesie":
+      return { body: join(limb("M132 190 C154 196 166 182 160 164", c, 9), circ(160, 160, 8, d), legs(c, d), path("M67 142 C75 126 125 126 133 142 L141 196 C141 210 59 210 59 196 Z", c), oval(100, 180, 25, 26, lt, false), line("M100 132 L100 202", d, 2.8), circ(100, 146, 3, WHITE, false), circ(100, 160, 3, WHITE, false), shade("M118 130 C127 131 131 136 133 142 L141 196 C141 205 126 207 112 207 C124 182 126 156 118 130 Z")), arm: join(circ(52, 193, 11.5, c), line("M46 198 L47 203 M52 200 L52 205 M58 198 L57 203", d, 2.6), limb("M71 146 L56 184", c, 23)) };
   }
 }
 
@@ -237,6 +287,7 @@ const FACE = "M100 34 C133 34 151 57 151 85 C151 113 130 131 100 131 C70 131 49 
 const FACE_SHADE = "M128 42 C143 51 151 67 151 85 C151 113 130 131 100 131 C92 131 84 130 77 127 C112 128 136 104 128 42 Z";
 
 const BANGS = "M48 84 C45 48 69 28 101 28 C133 28 155 50 152 84 C147 70 139 61 127 55 C114 66 92 66 78 56 C64 61 53 71 48 84 Z";
+const lighter = (c: string) => mix(c, "#ffffff", 0.45);
 /** hair laid over the cream edge between the fringe and the hair behind it (it would read as a headband) */
 const crown = (h: string) => line("M52 66 C57 38 76 22 100 22 C124 22 143 38 148 66", h, 11);
 const PARTED = "M48 86 C44 46 70 27 100 27 C130 27 156 46 152 86 C148 66 130 54 100 42 C70 54 52 66 48 86 Z";
@@ -317,6 +368,32 @@ function top(l: Look): Hat {
       return { front: join(cropped, path("M66 46 L98 -30 C101 -35 106 -34 108 -29 L134 44 C114 52 86 53 66 46 Z", c), line("M76 28 L128 24 M85 8 L120 4", WHITE, 6), circ(103, -30, 9, GOLD), line("M66 46 C86 53 114 52 134 44", GOLD, 5)) };
     case "star":
       return { front: join(path("M46 86 C36 50 56 20 92 20 C104 8 146 10 154 40 C160 56 158 72 153 86 C150 72 142 62 128 58 C108 54 86 58 72 66 C60 68 51 76 46 86 Z", h), line("M80 34 C98 22 124 24 138 40 M92 44 C106 36 122 38 132 48", mix(h, c, 0.6), 5)) };
+    case "fieldcap":
+      return { front: join(path("M48 88 C44 68 56 58 62 56 L138 56 C144 58 156 68 152 88 C146 73 54 73 48 88 Z", h), path("M52 52 C46 26 66 10 100 10 C134 10 154 26 148 52 C128 45 72 45 52 52 Z", "#7f8d68"), path("M50 50 C70 42 130 42 150 50 L149 63 C128 54 72 54 51 63 Z", "#6a7757"), path("M56 60 C76 52 124 52 144 60 C150 66 146 75 138 76 C116 68 84 68 62 76 C54 75 50 66 56 60 Z", "#5c684a"), circ(100, 34, 6.5, c, false), circ(100, 34, 2.8, GOLD, false)) };
+    case "peaked":
+      return { front: join(path("M48 88 C44 68 56 58 62 56 L138 56 C144 58 156 68 152 88 C146 73 54 73 48 88 Z", h), path("M36 38 C44 10 74 2 100 2 C126 2 156 10 164 38 C140 32 60 32 36 38 Z", "#7f8d68"), path("M48 36 L152 36 L150 56 L50 56 Z", c), line("M50 53 L150 53", GOLD, 3), path("M50 56 C72 48 128 48 150 56 C147 76 53 76 50 56 Z", "#2a2230"), circ(100, 30, 8, GOLD, false), circ(100, 30, 4, "#7f8d68", false)) };
+    case "updo":
+      return { back: join(circ(100, 14, 22, h), circ(128, 26, 13, h), circ(72, 26, 13, h)), front: join(path("M47 90 C42 48 66 26 100 26 C134 26 158 48 153 90 C149 70 138 58 118 46 C100 60 68 60 58 66 C52 74 49 80 47 90 Z", h), crown(h), line("M90 6 C96 0 106 0 112 6 M84 18 C94 10 108 10 118 18", hl, 3), line("M128 12 L164 0", GOLD, 4), circ(164, 0, 5.5, c), line("M158 4 L158 22", GOLD, 2), circ(158, 25, 3.6, "#58d6a8"), ...[0, 72, 144, 216, 288].map((a) => circ(66 + 7 * Math.cos((a * Math.PI) / 180), 34 + 7 * Math.sin((a * Math.PI) / 180), 6, lighter(c))), circ(66, 34, 4, GOLD, false)) };
+    case "scholar":
+      return { back: both(join(path("M58 40 L46 118 L36 114 L46 36 Z", mix(c, "#2b1030", 0.2)))), front: join(path("M50 86 C46 62 56 54 62 52 L138 52 C144 54 154 62 150 86 C146 70 54 70 50 86 Z", h), path("M58 56 L64 6 C80 0 120 0 136 6 L142 56 C124 48 76 48 58 56 Z", "#2f3a63"), path("M64 6 L100 18 L136 6 L132 0 C116 -5 84 -5 68 0 Z", "#46548a"), path("M52 62 C70 49 130 49 148 62 L146 71 C130 59 70 59 54 71 Z", c), circ(100, 57, 5.5, "#58d6a8", false)) };
+    case "melon":
+      return { front: join(path("M48 88 C44 66 56 56 62 54 L138 54 C144 56 156 66 152 88 C146 72 54 72 48 88 Z", h), path("M52 56 C46 22 72 6 100 6 C128 6 154 22 148 56 C126 47 74 47 52 56 Z", "#2f2a45"), line("M100 7 L100 46 M78 12 C68 24 66 38 67 50 M122 12 C132 24 134 38 133 50", "#4a4468", 3), path("M50 52 C70 43 130 43 150 52 L149 63 C128 53 72 53 51 63 Z", "#1d1930"), circ(100, 3, 7, RED), circ(100, 53, 5, "#58d6a8", false)) };
+    case "straw":
+      return { front: join(path("M48 88 C44 66 56 54 62 52 L138 52 C144 54 156 66 152 88 C146 72 54 72 48 88 Z", h), path("M100 -22 C116 -14 158 28 190 56 C160 70 40 70 10 56 C42 28 84 -14 100 -22 Z", "#e2b566"), line("M100 -18 L100 62 M92 -10 C76 18 56 42 40 60 M108 -10 C124 18 144 42 160 60", "#b98739", 2.8), line("M62 18 C84 28 116 28 138 18 M36 42 C70 56 130 56 164 42", "#c99a49", 2.8), line("M58 66 C56 90 66 118 84 132 M142 66 C144 90 134 118 116 132", c, 4)) };
+    case "fedora":
+      return { front: join(cropped, path("M58 46 C56 14 68 0 84 0 C92 0 96 6 100 6 C104 6 108 0 116 0 C132 0 144 14 142 46 Z", "#6b5747"), path("M58 34 C80 28 120 28 142 34 L142 48 L58 48 Z", c, false), path("M24 54 C44 40 156 40 176 54 C166 66 130 58 100 58 C70 58 34 66 24 54 Z", "#5b483a")) };
+    case "flatcap":
+      return { front: join(cropped, path("M44 58 C36 28 66 10 104 12 C144 14 168 34 158 58 C132 46 76 46 44 58 Z", "#8a7355"), path("M52 58 C76 46 126 46 150 58 C156 66 150 72 142 72 C118 62 84 62 60 72 C50 72 46 66 52 58 Z", "#6d5940"), line("M70 26 L86 46 M104 13 L104 45 M138 24 L124 46", "#77624a", 2.6), circ(104, 12, 4.5, c)) };
+    case "monk":
+      return { front: join(line("M80 44 C92 36 110 36 122 42", mix(l.skin, "#ffffff", 0.55), 5), ...[88, 100, 112].map((x) => circ(x, 54, 2.2, mix(l.skin, "#7a4326", 0.45), false))) };
+    case "crown":
+      return { front: join(cropped, path("M54 52 L46 4 L72 24 L100 -8 L128 24 L154 4 L146 52 C128 44 72 44 54 52 Z", GOLD), path("M53 44 C74 36 126 36 147 44 L146 54 C126 46 74 46 54 54 Z", GOLD_D, false), circ(46, 3, 5.5, c), circ(100, -9, 6.5, c), circ(154, 3, 5.5, c), circ(100, 28, 6, RED, false), circ(74, 34, 4, "#58d6a8", false), circ(126, 34, 4, "#58d6a8", false)) };
+    case "ears":
+      return { back: both(join(circ(56, 26, 21, c), circ(56, 26, 11, lighter(c), false))), front: join(path("M42 100 C32 44 62 14 100 14 C138 14 168 44 158 100 L142 96 C148 68 130 55 100 55 C70 55 52 68 58 96 Z", c), line("M62 44 C72 32 86 26 98 26", lighter(c), 5), circ(88, 36, 3.6, INK, false), circ(112, 36, 3.6, INK, false), oval(100, 45, 6, 4.4, INK, false)) };
+    case "robot":
+      return { back: both(path("M34 72 L44 72 L44 104 L34 104 Z", STEEL_D)), front: join(limb("M100 16 L100 -8", STEEL_D, 5), circ(100, -14, 8, RED), path("M46 16 L154 16 C158 16 160 18 160 22 L160 112 L143 112 L143 60 L57 60 L57 112 L40 112 L40 22 C40 18 42 16 46 16 Z", STEEL), path("M40 46 L160 46 L160 60 L40 60 Z", "#8e99ad", false), circ(72, 32, 6, "#58d6a8", false), circ(88, 32, 6, GOLD, false), path("M102 26 L146 26 L146 38 L102 38 Z", "#1d2744", false), line("M107 32 L122 32 M128 32 L140 32", "#8fe3ff", 3.4), circ(49, 98, 4, STEEL_D, false), circ(151, 98, 4, STEEL_D, false)) };
+    case "antennae":
+      return { back: join(limb("M76 28 C70 8 62 -2 50 -8", "#3f8f7a", 5), limb("M124 28 C130 8 138 -2 150 -8", "#3f8f7a", 5), circ(48, -10, 9, c), circ(152, -10, 9, c)), front: join(path("M46 92 C36 46 66 20 100 20 C134 20 164 46 154 92 C148 66 130 54 100 54 C70 54 52 66 46 92 Z", "#58d6a8"), line("M66 44 C76 34 90 30 102 30", "#b8f3dd", 5), circ(120, 40, 5, "#3fae8b", false), circ(134, 54, 3.6, "#3fae8b", false)) };
   }
 }
 
@@ -386,6 +463,12 @@ function extrasOn(l: Look, on: "head" | "hand" | "body"): Piece {
       if (x === "lolly") out.push(limb("M50 192 L40 164", WHITE, 4), circ(38, 156, 13, c), line("M38 156 C42 150 48 156 42 161 C34 167 27 158 31 150", WHITE, 3));
       if (x === "fan") out.push(path("M52 196 L16 172 C22 148 52 140 72 152 Z", "#ffe9c2"), line("M52 196 L24 164 M52 196 L38 154 M52 196 L55 150", RED, 2.4), line("M17 172 C24 149 52 141 71 152", c, 4));
       if (x === "phone") out.push(path("M36 170 C36 166 60 163 61 167 L65 200 C65 204 42 207 41 203 Z", "#2a2440"), path("M40 172 L57 170 L61 197 L45 199 Z", "#8fe3ff", false));
+// (these two point down, so that an arm thrown up holds them up)
+      if (x === "sword") out.push(limb("M49 199 L25 249", STEEL, 6.5), line("M47 206 L27 246", "#eef2f8", 2), limb("M36 193 L61 204", GOLD, 5.5), limb("M51 195 L58 180", "#5b3b22", 7));
+      if (x === "umbrella") out.push(limb("M51 200 L59 175", "#8d6430", 5.5), path("M39 199 C44 193 60 199 62 207 L43 252 C41 256 36 254 36 250 Z", c), line("M47 200 L39 249 M55 203 L41 249", mix(c, "#2b1030", 0.34), 2.4), path("M40 212 L58 219 L56 224 L39 217 Z", GOLD, false));
+      if (x === "crutch") out.push(limb("M50 232 L46 140", "#c98f4a", 7), limb("M30 138 L62 136", "#a9713c", 9), limb("M38 188 L58 187", "#a9713c", 6));
+      if (x === "bags") out.push(path("M22 206 L48 206 L51 240 L19 240 Z", c), line("M28 206 C28 192 42 192 42 206", WHITE, 3), path("M46 210 L72 210 L74 238 L44 238 Z", WHITE), line("M52 210 C52 198 66 198 66 210", RED, 3), path("M59 220 C62 216 67 219 65 223 L59 229 L53 223 C51 219 56 216 59 220 Z", RED, false));
+      if (x === "card") out.push(path("M14 156 L64 148 L70 190 L20 198 Z", WHITE), path("M43 166 C47 159 56 163 53 171 L44 183 L33 174 C28 167 37 160 43 166 Z", RED, false));
       if (x === "box") out.push(path("M18 178 L62 178 L62 212 L18 212 Z", "#d29a55"), path("M34 178 L46 178 L46 212 L34 212 Z", "#b07a38", false), line("M18 178 L62 178", "#8d6430", 3));
     }
   }
@@ -542,6 +625,125 @@ const RULES: Rule[] = [
   [/柳飘飘|佟湘玉|郭芙蓉|雪姨|依萍|傅文佩|韩朵朵|露丝|瑞秋|珍妮|沙拉碧|蕾吉娜|格雷琴|凯蒂|凯伦|朱丽叶|格蒂|莫伊拉|艾莉|林品如|苏丽珍|黄小仙|马冬梅|秋雅|罗子君|凌玲|顾佳|林有有|翠平|太太|亚历克斯|汉娜|唐娜|苏菲|凯莉|布里吉特|薇薇安|玛格丽特/, "dress", "long"],
 ];
 
+/**
+ * The people of the famous scenes, by name: the kind of clothes their story is in (a soldier's, a scholar's, a qipao),
+ * never the film's own. Before the rules, which would have dressed half of the men for a party: a name says nothing
+ * about who has it (tests/drama-stage.test.ts: nobody in a famous scene is left to chance).
+ */
+const FAMOUS: Record<string, [Outfit, Top, Extra[]?, "grey"?]> = {
+  至尊宝: ["servant", "band"],
+  紫霞仙子: ["hanfu", "updo", ["sword"]],
+  尹天仇: ["jacket", "messy"],
+  柳飘飘: ["dress", "long"],
+  "陈永仁（卧底）": ["jacket", "messy"],
+  "刘建明（内鬼）": ["suit", "slick"],
+  佟湘玉: ["hanfu", "updo"],
+  白展堂: ["servant", "band", ["tray"]],
+  郭芙蓉: ["hanfu", "buns"],
+  吕秀才: ["servant", "scholar"],
+  大忽悠: ["trench", "short", ["crutch"]],
+  张麻子: ["gownman", "fedora"],
+  "老二（弟兄）": ["servant", "straw"],
+  师爷: ["gownman", "melon", ["glasses"]],
+  女儿国国王: ["hanfu", "updo", ["fan"]],
+  唐僧: ["monk", "monk"],
+  孙悟空: ["servant", "band"],
+  猪八戒: ["monk", "ears"],
+  白素贞: ["hanfu", "updo"],
+  许仙: ["servant", "scholar", ["umbrella"]],
+  小青: ["hanfu", "buns"],
+  李云龙: ["army", "fieldcap"],
+  二营长: ["army", "messy"],
+  政委: ["army", "fieldcap", ["glasses"]],
+  警卫员: ["army", "fieldcap"],
+  唐伯虎: ["servant", "scholar", ["fan"]],
+  对穿肠: ["servant", "scholar", ["mustache"]],
+  宁王: ["robe", "wusha"],
+  温实初: ["official", "wusha", ["box"]],
+  雪姨: ["qipao", "perm", ["pearls"]],
+  依萍: ["qipao", "bob"],
+  傅文佩: ["cardigan", "updo"],
+  陆振华: ["army", "peaked", ["mustache"]],
+  书桓: ["suit", "slick", ["camera"]],
+  车载语音: ["robot", "robot"],
+  刘启: ["space", "short"],
+  韩朵朵: ["space", "pony"],
+  苏丽珍: ["qipao", "updo"],
+  周慕云: ["suit", "slick"],
+  艾莉: ["dress", "long"],
+  洪世贤: ["suit", "slick"],
+  林品如: ["dress", "bob"],
+  黄小仙: ["jacket", "bob"],
+  陆然: ["trench", "short"],
+  夏洛: ["suit", "messy"],
+  马冬梅: ["apron", "pony"],
+  秋雅: ["bride", "veil"],
+  罗子君: ["dress", "long", ["bags"]],
+  陈俊生: ["suit", "short", ["glasses"]],
+  凌玲: ["office", "bob"],
+  顾佳: ["dress", "bob", ["pearls"]],
+  林有有: ["hoodie", "pony"],
+  许幻山: ["jacket", "short"],
+  余则成: ["suit", "fedora", ["glasses"]],
+  翠平: ["apron", "pony"],
+  "站长（上司）": ["army", "peaked"],
+  杰克: ["vest", "flatcap"],
+  露丝: ["dress", "long", ["scarf"]],
+  黑武士: ["armor", "helmet"],
+  卢克: ["servant", "messy", ["sword"]],
+  罗斯: ["vest", "slick"],
+  钱德勒: ["office", "short"],
+  瑞秋: ["dress", "long"],
+  偷听的朋友: ["hoodie", "short"],
+  杰塞普上校: ["army", "peaked"],
+  卡菲中尉: ["captain", "short"],
+  罗德: ["sport", "short"],
+  杰瑞: ["suit", "slick", ["phone"]],
+  阿甘: ["kid", "short"],
+  珍妮: ["dress", "pony"],
+  坏孩子: ["jacket", "ballcap"],
+  凯文: ["kid", "messy"],
+  拉飞奇: ["onesie", "ears"],
+  "木法沙（国王）": ["onesie", "crown"],
+  "沙拉碧（王后）": ["onesie", "crown", ["pearls"]],
+  动物们: ["onesie", "ears"],
+  蕾吉娜: ["dress", "long"],
+  格雷琴: ["dress", "bob"],
+  凯蒂: ["jacket", "pony"],
+  凯伦: ["dress", "pony"],
+  海格: ["trench", "messy", ["mustache"]],
+  哈利: ["hoodie", "messy"],
+  弗农姨父: ["vest", "short", ["mustache"]],
+  达力: ["kid", "ballcap", ["lolly"]],
+  马克: ["trench", "messy", ["card"]],
+  朱丽叶: ["cardigan", "long"],
+  布朗博士: ["coat", "grandpa", ["glasses"], "grey"],
+  马蒂: ["hoodie", "ballcap"],
+  "E.T.": ["space", "antennae"],
+  艾略特: ["hoodie", "messy"],
+  格蒂: ["kid", "pony"],
+  莫伊拉: ["dress", "bob", ["pearls"]],
+  大卫: ["apron", "slick"],
+  伊尼戈: ["vest", "messy", ["sword"]],
+  鲁根伯爵: ["captain", "slick", ["mustache"]],
+  本杰明: ["suit", "short"],
+  罗宾逊太太: ["dress", "perm", ["pearls"]],
+  亚历克斯: ["trench", "perm"],
+  丹: ["suit", "short"],
+  汉娜: ["dress", "long"],
+  雅各布: ["suit", "slick"],
+  唐娜: ["dress", "perm"],
+  苏菲: ["dress", "long", ["flower"]],
+  凯莉: ["bride", "veil"],
+  "马克·达西": ["trench", "slick", ["scarf"]],
+  丹尼尔: ["suit", "messy"],
+  布里吉特: ["cardigan", "bob"],
+  诺亚: ["vest", "messy"],
+  薇薇安: ["dress", "long", ["bags"]],
+  玛格丽特: ["suit", "long"],
+  安德鲁: ["office", "short", ["clipboard"]],
+};
+
 /** Everyone the rules don't name: today's clothes, a different mix for each role. */
 const EVERYDAY: [Outfit, Top, Extra[]][] = [
   ["tee", "messy", []],
@@ -558,6 +760,8 @@ const EVERYDAY: [Outfit, Top, Extra[]][] = [
 
 /** Which clothes a role wears by name alone (null: nothing in it says). */
 export function costumeOf(name: { zh: string; en: string }): { outfit: Outfit; top: Top; extras: Extra[]; grey: boolean } | null {
+  const known = FAMOUS[name.zh];
+  if (Array.isArray(known)) return { outfit: known[0], top: known[1], extras: known[2] ?? [], grey: known[3] === "grey" };
   for (const [re, outfit, topName, extras = [], tone] of RULES) if (re.test(name.zh) || (/[a-z]/i.test(name.zh) || !name.zh ? re.test(name.en) : false)) return { outfit, top: topName, extras, grey: tone === "grey" };
   return null;
 }

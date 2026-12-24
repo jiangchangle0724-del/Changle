@@ -94,3 +94,11 @@ test("removing a near copy counts it as a duplicate of its import, and undo puts
   assert.ok(s.get(b));
   assert.equal(imports(s).find((r) => r.id === J)!.duplicates, 0);
 });
+
+test("two payments read off pictures: of different minutes never copies, of the same minute one and the same", async () => {
+  const s = await store();
+  line(s, I, "地铁出行", -240, { ref: "@2026-11-09 08:12 240" }); line(s, J, "地铁出行", -240, { ref: "@2026-11-09 18:40 240" });
+  assert.deepEqual(pairs(s), []);
+  const a = line(s, I, "云朵咖啡", -2550, { ref: "@2026-11-09 16:48 2550" }), b = line(s, J, "云朵珈琲", -2550, { ref: "@2026-11-09 16:48 2550" });
+  assert.deepEqual(pairs(s), [[b, a]]);
+});

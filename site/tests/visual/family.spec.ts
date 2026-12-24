@@ -3,8 +3,8 @@ import { FRAMES } from '../../src/games/rules/frames';
 import { expect, players, test } from './fixtures';
 
 const allAges = [
-  'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
-  'orderup', 'postit', 'prompts', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
+  'crack', 'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
+  'passphrase', 'postit', 'prompts', 'saynext', 'spill', 'straightface', 'superlatives', 'topoff', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);
 // (我从来没有 is a drinking game with an edition for the family: it's there, in another colour)

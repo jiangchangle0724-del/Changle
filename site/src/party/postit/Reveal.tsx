@@ -34,7 +34,7 @@ function ends(w: number, h: number) {
  * They got it: their own note, on their own forehead, for them to take off. It comes with the finger,
  * turning over on the way, and lands in front of them with the word on it.
  */
-export function Reveal({ from, color, paper, note: said, ink, by, zh, onDone }: { /** where they stand on the page behind */ from?: RefObject<DOMRect | null>; color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; zh: boolean; onDone: () => void }) {
+export function Reveal({ from, color, paper, note: said, ink, by, title, zh, onDone, onNotYet }: { /** where they stand on the page behind */ from?: RefObject<DOMRect | null>; color: number; paper: PaperColor; note: T | null | undefined; ink?: string; /** who wrote it */ by?: string; /** what it says over them, when it isn't their own phone */ title?: string; zh: boolean; onDone: () => void; /** they hadn't said it: offered until the note is off */ onNotYet?: () => void }) {
   // (the same words come anew with everything anybody at the table does: only other words start it over)
   const [zhSaid, enSaid] = [said?.zh, said?.en];
   const note = useMemo<T | null>(() => (zhSaid === undefined || enSaid === undefined ? null : { zh: zhSaid, en: enSaid }), [zhSaid, enSaid]);
@@ -291,7 +291,7 @@ export function Reveal({ from, color, paper, note: said, ink, by, zh, onDone }: 
         if (!open) run(0);
       }}
     >
-      <p className="pi-reveal-title">{open ? (zh ? "你是……" : "You are…") : zh ? "猜对了！" : "You got it!"}</p>
+      <p className="pi-reveal-title">{open ? (zh ? "你是……" : "You are…") : (title ?? (zh ? "猜对了！" : "You got it!"))}</p>
       <div className="pi-reveal-who" ref={who}>
         {open ? (
           <img src={seatArt(color, "cheer")} alt="" width={280} height={280} draggable={false} />
@@ -320,9 +320,18 @@ export function Reveal({ from, color, paper, note: said, ink, by, zh, onDone }: 
             </Button>
           </>
         ) : (
-          <button type="button" className="pi-reveal-pull" ref={press} onClick={() => run(1)}>
-            {zh ? "把额头上的便利贴撕下来" : "Peel the note off your forehead"}
-          </button>
+          <>
+            <button type="button" className="pi-reveal-pull" ref={press} onClick={() => run(1)}>
+              {zh ? "把额头上的便利贴撕下来" : "Peel the note off your forehead"}
+            </button>
+            {onNotYet && (
+              // (a tap beside it: the note is still on, so nothing has been given away. The screen itself hears nothing of this finger)
+              <button type="button" className="pi-reveal-not" onPointerDown={(e) => e.stopPropagation()} onClick={() => (tick(), afterTap(onNotYet))}>
+                {zh ? "点错了，还没猜中" : "Not yet, that was a slip"}
+                <Tick />
+              </button>
+            )}
+          </>
         )}
       </div>
       <p className="ui-visually-hidden" role="status">

@@ -8,7 +8,7 @@ import { BUZZ, buzz, paper as sound } from "./feel";
 import { NoteCard, Written } from "./notes";
 import "./haul.css";
 
-export type Answer = { word: T; ok: boolean };
+export type Answer = { word: T; ok: boolean; /** somebody talked: it doesn't count */ foul?: boolean };
 
 /**
  * What a turn brought home: every note it went through, landing on the wall one by one, each right one a
@@ -69,10 +69,12 @@ export function Haul({ who, turn, paper, zh, onFlip, film }: { who: string; turn
                   <NoteCard paper={paper}>
                     <Written word={x.word} zh={zh} />
                   </NoteCard>
-                  {x.ok && (
+                  {x.ok ? (
                     <i className="pi-haul-tick" aria-hidden="true">
                       <Check strokeWidth={3.6} />
                     </i>
+                  ) : (
+                    x.foul && <b className="pi-haul-foul">{zh ? "说话了" : "Talked"}</b>
                   )}
                   <Tick />
                 </button>

@@ -9,7 +9,7 @@ import { freeze } from "./freeze";
 import { king } from "./king";
 import { lastcard } from "./lastcard";
 import { limbo } from "./limbo";
-import { orderup } from "./orderup";
+import { passphrase } from "./passphrase";
 import { postit } from "./postit";
 import { prompts } from "./prompts";
 import { punchline } from "./punchline";
@@ -20,9 +20,13 @@ import { truth } from "./truth";
 import { trip } from "./trip";
 import { hide } from "./hide";
 import { dance, hangon } from "./stage";
+import { spillGame as spill } from "./spill";
+import { saynextGame as saynext } from "./saynext";
+import { topoffGame as topoff } from "./topoff";
+import { crackGame as crack } from "./crack";
 import { tune } from "./tune";
 import { undercover } from "./undercover";
 import { wheel } from "./wheel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const GAMES: Record<GameId, GameDef<any>> = { truth, drama, rogue, trip, superlatives, king, postit, limbo, prompts, euchre, dice, freeze, wheel, undercover, tune, punchline, draw, dj, hide, lastcard, straightface, dance, hangon, orderup };
+export const GAMES: Record<GameId, GameDef<any>> = { truth, drama, rogue, trip, superlatives, king, postit, limbo, prompts, euchre, dice, freeze, wheel, undercover, tune, punchline, draw, dj, hide, lastcard, straightface, dance, hangon, passphrase, spill, crack, topoff, saynext };

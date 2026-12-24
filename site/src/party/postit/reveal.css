@@ -118,6 +118,15 @@
   font: 700 var(--text-lg) / 1.4 var(--font-text);
   animation: pi-reveal-pull 1.8s var(--ease-out) infinite;
 }
+.pi-reveal-not {
+  position: relative;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-2);
+  font: 600 var(--text-md) / 1.4 var(--font-text);
+}
 @keyframes pi-reveal-pull {
   0%,
   60%,

@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
+import { Tick } from "../lib/tick";
 import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
@@ -140,6 +141,8 @@ export function PromptPeople({
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const sits = p.id === named;
+        // (online: nobody points at themself, so their own face steps back while there's pointing to do)
+        const self = !!onTap && p.id === me;
         // (online: their finger folds as their face turns over; before that it would give them away)
         const left = fingersLeft(fingers, lost, p.id) + (fingers && i >= turned && cups.includes(p.id) ? 1 : 0);
         const sips = drinks[p.id] ?? 0;
@@ -153,12 +156,12 @@ export function PromptPeople({
           <button
             key={p.id}
             type="button"
-            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}${bag ? " is-bagged" : ""}`}
+            className={`pd-one${on ? " is-on" : ""}${sits || self ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}${bag ? " is-bagged" : ""}`}
             style={{ "--i": i } as CSSProperties}
-            aria-pressed={onTap && !sits ? on : undefined}
-            aria-disabled={!onTap || sits || undefined}
+            aria-pressed={onTap && !sits && !self ? on : undefined}
+            aria-disabled={!onTap || sits || self || undefined}
             onClick={() => {
-              if (onTap && !sits) onTap(p.id);
+              if (onTap && !sits && !self) onTap(p.id);
             }}
           >
             <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
@@ -216,6 +219,7 @@ export function PromptPeople({
                 {from.length > most && <b className="tabular">+{from.length - most + 1}</b>}
               </span>
             )}
+            {onTap && !sits && !self && <Tick key="tick" />}
           </button>
         );
       })}

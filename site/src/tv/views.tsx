@@ -17,7 +17,11 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
   punchline: () => import("../party/punchline/TvPunch"),
   superlatives: () => import("../party/superlatives/TvSuper"),
   undercover: () => import("../online/games/TvUndercover"),
-  orderup: () => import("../online/games/TvOrderUp"),
+  passphrase: () => import("../online/games/TvPassphrase"),
+  spill: () => import("../online/games/TvSpill"),
+  saynext: () => import("../online/games/TvSayNext"),
+  topoff: () => import("../online/games/TvTopOff"),
+  crack: () => import("../online/games/TvCrack"),
   tune: () => import("../party/tune/TvTune"),
   drama: () => import("../party/drama/TvDrama"),
   truth: () => import("../online/games/TvTruth"),
@@ -105,8 +109,8 @@ export function publicView(v: GameView): GameView {
     case "lastcard":
       // nobody's hand, not even the card just drawn: only how many each holds and what's face up
       return { ...v, hand: [], legal: [], drawn: null };
-    case "orderup":
-      // what is under the lids stays with the two callers
+    case "passphrase":
+      // who is behind the words stays with the two captains
       return { ...v, key: null };
     case "straightface":
       // nobody's part: not the judge's tag, not the honest one's meaning, not a bluffer's seeds

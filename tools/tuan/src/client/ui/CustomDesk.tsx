@@ -26,6 +26,7 @@ import { Known, NoteForm, SaveNote } from "./CustomerNote";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
 import { Calendar } from "./Calendar";
 import { CopyButton, IconCheck, IconDown, IconNext, IconPin, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { StubDay } from "./Ticket";
 import { ding } from "./ding";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
@@ -498,7 +499,6 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
   const [noting, setNoting] = useState(false);
   const lang = getLang();
   const { title, line } = stageOf(one, now);
-  const { top, date } = slotDayWords(one.day, vancouverDay(now));
   const image = imageOf(one.code);
   const over = customOver(status);
   const going = status === "agreed" || status === "making" || status === "ready";
@@ -538,10 +538,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
           {t("csWanted")}
         </h2>
         <div class="made-head">
-          <span class="ticket-day">
-            <strong>{top}</strong>
-            <span>{date}</span>
-          </span>
+          <StubDay day={one.day} now={now} />
           <span class="made-head-what">
             <strong>{one.what}</strong>
             <span class="hint">{t(one.how)}</span>

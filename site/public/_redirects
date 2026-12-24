@@ -26,6 +26,10 @@
 /party /party/ 302
 /hang-on /hang-on/ 302
 
+# 暗号上菜 was 接头暗号's first version, for some hours on 2026-12-24: its address goes on to the new game
+/g/order-up /g/passphrase 301
+/g/order-up/* /g/passphrase/:splat 301
+
 # An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
 # (dist/t.html, scripts/postbuild.ts), so a chat app's link preview says 来坐 and not the home page.
 /t/* /t 200

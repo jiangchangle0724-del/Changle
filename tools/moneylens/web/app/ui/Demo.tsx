@@ -15,7 +15,7 @@ import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
-import { AskEntry, Dashboard } from "./Dashboard";
+import { Dashboard, HomeWays } from "./Dashboard";
 import { Worth } from "./WorthDetails";
 import { Coming } from "./Coming";
 import { netWorth } from "../../../src/app/balances";
@@ -120,7 +120,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
           <div class="home-head">
             <Title quiet home>{homeHeading()}</Title>
             <p class="hint">{homeDay()}</p>
-            <AskEntry store={store} vault={vault} spent={spent} small />
+            <HomeWays store={store} vault={vault} spent={spent} changed={() => { redraw((n) => n + 1); void store.flush(); }} />
           </div>
           <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} />
         </section>}

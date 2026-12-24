@@ -2,7 +2,7 @@
  * 许愿罐's jar (src/home/wish): the heap of stars comes to rest and stays in the glass whatever is done to
  * it, at any speed the phone draws, and is drawn as sharp as the phone can; a wish for something the site
  * has already is met with it (every game goes by its own names); the words on the paper get the size they
- * fit in.
+ * fit in; and a wish passed on arrives with its link.
  *   npx tsx tests/wish-jar.test.ts
  */
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ import { PAPERS } from "../src/home/wish/jar/papers";
 import { anyTurn, MOST, Pile, sizeFor } from "../src/home/wish/jar/pile";
 import { FLOOR, MOUTH, offPicture, onPicture, widthAt } from "../src/home/wish/jar/shape";
 import { STARTS, W } from "../src/home/wish/words";
+import { passOn } from "../src/lib/passOn";
 import { WISH_PAPERS, wishProblem } from "../src/shared/wish";
 import { madeAt } from "../worker/wishes";
 
@@ -196,5 +197,34 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
   // (a start, sent as it is, is a wish)
   for (const { put } of STARTS) for (const t of [put.zh, put.en]) assert.equal(wishProblem(t), null, t);
   ok("every word on the page is in both languages, and every start makes a wish");
+}
+
+{
+  const given: ShareData[] = [];
+  let kept = "";
+  const phone = (finger: boolean, ua: string, share?: (d: ShareData) => Promise<void>) => {
+    given.length = 0;
+    kept = "";
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: ua, share, clipboard: { writeText: async (t: string) => void (kept = t) } } });
+    Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: () => ({ matches: finger }) });
+  };
+  const takes = async (d: ShareData) => void given.push(d);
+  const [words, url] = ["「掼蛋」，你想要吗？", "https://changle.ca/wish/7?from=friend"];
+  phone(true, "iPhone", takes);
+  assert.equal(await passOn(words, url, true), "shared");
+  assert.deepEqual(given, [{ title: words, url }], "an iPhone gets the link alone: Copy would take the words and leave it");
+  phone(true, "Android", takes);
+  assert.equal(await passOn(words, url, false), "shared");
+  assert.deepEqual(given, [{ title: words, text: words, url }]);
+  phone(true, "iPhone", async () => Promise.reject(Object.assign(new Error("closed"), { name: "AbortError" })));
+  assert.equal(await passOn(words, url, true), "no", "closing the share sheet copies nothing");
+  assert.equal(kept, "");
+  for (const [finger, ua, share] of [[false, "Windows", takes], [true, "iPhone MicroMessenger/8", takes], [true, "an old phone", undefined]] as const) {
+    phone(finger, ua, share);
+    assert.equal(await passOn(words, url, false), "copied", ua);
+    assert.equal(kept, `${words}\n${url}`);
+    assert.equal(given.length, 0);
+  }
+  ok("a wish passed on: an iPhone's share sheet gets the link alone, a computer and WeChat have it copied");
 }
 console.log(`${n} passed`);

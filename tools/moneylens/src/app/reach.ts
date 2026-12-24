@@ -30,13 +30,16 @@ export function toldTo(i: ImportRecord): Day | null {
   return day > i.to ? day : i.to;
 }
 
-/** How far each open account with a line is known (chequing accounts and cards are the `spending` ones). `lines`: read already. */
+/**
+ * How far each open account with a line is known (chequing accounts and cards are the `spending` ones). `lines`: read
+ * already. Cash and payment apps have no statement that could be late: what is in them never holds the rest back.
+ */
 export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(store)): Map<string, Reach> {
   const held = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
   const out = new Map<string, Reach>(), filed = new Set<string>();
   const put = (a: Account, from: Day, to: Day): void => {
     const was = out.get(a.id);
-    if (!was) out.set(a.id, { currency: a.currency, to, since: from, seen: today, spending: a.kind !== "savings", excluded: a.excluded === true });
+    if (!was) out.set(a.id, { currency: a.currency, to, since: from, seen: today, spending: a.kind !== "savings" && !a.wallet, excluded: a.excluded === true });
     else {
       if (to > was.to) was.to = to;
       if (from < was.since) was.since = from;
@@ -44,7 +47,8 @@ export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(s
   };
   for (const l of lines) {
     const a = held.get(l.account);
-    if (a && l.posted <= today) put(a, l.posted, l.posted);
+    // (cash: what has not been written down has not been spent, as far as anybody knows)
+    if (a && l.posted <= today) put(a, l.posted, a.wallet === "cash" ? today : l.posted);
   }
   for (const i of imports(store)) {
     // (one that has `today` in it, seen from a day gone by, is known to that day)

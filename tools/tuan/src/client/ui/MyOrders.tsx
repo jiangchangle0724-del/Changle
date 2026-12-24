@@ -14,6 +14,7 @@ import { waitingHere } from "../../engine/here";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
+import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { said, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
@@ -124,6 +125,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
     return isView(asked) ? asked : "do";
   });
   const [typed, setTyped] = useState("");
+  const alike = useAlike(typed);
   const [busy, setBusy] = useState<string | null>(null);
   // cards done with, as they were: they keep their place, ticked, until they've folded away
   const [settling, setSettling] = useState<ReadonlyMap<string, DeskOrder>>(() => new Map());
@@ -157,7 +159,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   // (a card settling stands where it was)
   const standing = useMemo(() => orders.map((order) => settling.get(order.code) ?? order), [orders, settling]);
   const looked = typed.trim() ? "all" : view;
-  const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed)) : standing, looked, now), [standing, looked, typed, now]);
+  const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed, plainOf)) : standing, looked, now), [standing, looked, typed, now, alike]);
   const counts = deskCounts(orders, now);
 
   // the last of the list done with, by hand: a little paper for it

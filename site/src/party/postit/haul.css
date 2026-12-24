@@ -97,6 +97,21 @@
   width: 15px;
   height: 15px;
 }
+.pi-haul-foul {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  padding: 1px var(--space-2);
+  border-radius: 3px;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -5deg;
+}
 @keyframes pi-haul-tick {
   from {
     scale: 0.4;

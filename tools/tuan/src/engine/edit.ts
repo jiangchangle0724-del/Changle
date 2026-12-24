@@ -94,6 +94,7 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
     // what's in orders was counted in the old unit
     if (used.items.has(old.id) && item.unit !== old.unit) return { ok: false, error: "item", at };
     if (item.stock !== null && item.stock < old.sold) return { ok: false, error: "sold", at };
+    if (item.stock !== null && item.stock % item.step !== 0 && (item.stock - old.sold) % item.step !== 0) return { ok: false, error: "item", at };
   }
 
   return {

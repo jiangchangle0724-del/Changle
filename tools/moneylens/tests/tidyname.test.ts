@@ -24,6 +24,7 @@ test("fallback titles remove statement clutter and case uppercase wording", () =
     ["MOON VANCOUVERISH", "Moon Vancouverish"], ["VANCOUVER MOON", "Vancouver Moon"],
     ["Moon HOUSE BC", "Moon HOUSE"], ["MOON 123", "Moon 123"],
     [" --* MOON, / . ", "Moon"], ["\t #1234\n", "#1234"], ["SQ *X #1234", "SQ *X #1234"],
+    ["ALIPAY *INVENTED CAFE", "Alipay *Invented Cafe"], ["MOON (EAST) 1ST AVE", "Moon (East) 1st Ave"],
     ["", ""], ["心里有数", "心里有数"],
   ];
   for (const [wording, expected] of examples) assert.equal(tidyName(wording!), expected, wording);
@@ -62,4 +63,8 @@ test("a place that belongs to the name stays (Claude's review)", () => {
     ["KFC SURREY", "KFC"],
     ["A&W #55 BURNABY", "A&W"],
   ] as const) assert.equal(tidyName(wording), name, wording);
+});
+
+test("letters in a Chinese name: a few are the shop's own way of writing itself, more are a name", () => {
+  for (const [wording, title] of [["KTV欢唱", "KTV欢唱"], ["A店", "A店"], ["CC奶茶", "CC奶茶"], ["自动贩卖机A-0375", "自动贩卖机A"], ["FAMILY CORNER便利", "Family Corner便利"], ["枫叶STARLIGHT", "枫叶Starlight"], ["CoCo茶铺", "CoCo茶铺"]] as const) assert.equal(tidyName(wording), title);
 });

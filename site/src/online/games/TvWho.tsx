@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isFamily } from "../../data/prompts";
 import { PromptDeck, Stamp } from "../../games/PromptCard";
+import { PromptSay } from "../../games/PromptSay";
 import { Bag, ClosedCard, WhoCard, WhoCover, type Bagged } from "../../games/WhoCard";
 import { reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
@@ -125,8 +126,8 @@ export function TvWho({ v, h, sound }: { v: PromptsView; h: HuntView; sound: boo
   );
   const says = (head: ReactNode, small?: ReactNode, key?: string) => (
     <div className="tvpr-says" key={key}>
-      <h1 className="tvpr-verdict tabular">{head}</h1>
-      {small && <p className="tvpr-line">{small}</p>}
+      <h1 className="tvpr-verdict tabular"><PromptSay lang={lang}>{head}</PromptSay></h1>
+      {small && <p className="tvpr-line"><PromptSay lang={lang}>{small}</PromptSay></p>}
     </div>
   );
   const room = "tvpr has-hands is-votes is-who";

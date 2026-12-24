@@ -32,6 +32,9 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `ofx.ts` | The OFX/QFX parser, one for every bank (IMP-3) |
 | `anycsv.ts` | A CSV file from any bank: the layout is worked out from the file, what the file leaves open is said, and the layout is kept with the account (IN-2 as amended) |
 | `read.ts` | The front door for a file: sniff, hand it to the reader for its format, or refuse with a reason |
+| `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
+| `xlsx.ts` | An Excel workbook's first sheet as CSV text |
+| `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
@@ -257,11 +260,14 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
 | `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts` |
 | `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
+| `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
+| `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/art.tsx` | The home as a picture, for the signed-out page and an empty vault |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
+| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
@@ -273,7 +279,8 @@ Rules for whoever adds a screen, each held by `tests/design.test.ts`:
   element, no markup made from a string, no script or style from anywhere but this origin.
 - Every word goes in `i18n.ts`, in both languages. No screen says anything of its own.
 - Colors, type sizes, corners, shadows and timings come from `tokens.css`.
-- The page keeps two things in the browser: the language (`localStorage`), and the cache of
+- The page keeps four things in the browser: the language, how the offer to install the app stands, public
+  exchange rates for accounts in more than one currency (all `localStorage`), and the cache of
   sealed chunks. Anything more has to be written into the assessment first.
 - What may be said about the encryption is VAULT-6's wording and nothing stronger.
 
@@ -397,6 +404,32 @@ await store.sync(remote);
 - **What comes out of the store is checked.** A record that is not what its kind says (written
   by another version, or merged from two devices) is left out, not trusted.
 - A CSV layout the person confirmed is kept with the account (`layout`), for the next file.
+
+## Several currencies, told in one
+
+A line, a balance and a budget are kept in their own currency, always. For a sum each is told in the currency the person
+lives in, at the Bank of Canada's rate of its own day (Steve, 24 December 2026):
+
+- `src/app/onemoney.ts`: `inOne(store)` is the same book with every amount told so. **Whatever adds up lines reads the
+  store through it**, at its own entry (`homeOf`, `overviewOf`, `reportOf`, `ask`…), and needs to know of nothing else.
+  With one currency, no rates at hand, or when the person wants them apart, it is the store itself. Whatever writes, or
+  shows one line, uses the store as it is (`rawOf`).
+- A result kept for later (`onceFor`) that depends on it has `tellingOf(store)` in its key: rates can come while a
+  screen is up (`useRates` in `web/app/ui/room.ts` draws it again).
+- `src/core/rates.ts` is the table (a weekend goes by the last rate before it), `src/server/rates.ts` asks the Bank and
+  `GET /rates/2026` hands a year out. `moneyOf` and `setMoney` say which currency, and whether at all.
+
+**Cash** is an account like any other with `wallet: "cash"` on it (older versions read a chequing account), made when
+the first line is paid with it (`src/app/entry.ts`). It has no statement, so it is known to today, never late, and never
+holds back what is left to spend; until the person says how much is in the wallet it is left out of what they have. Once
+there is one, a withdrawal from a machine is a move to it (`takesCash` in `src/core/classify.ts`), not spent twice.
+
+**A payment app** out of a bank card is on two bills: the app's says the shop, the card's says "ALIPAY *…". `src/app/funds.ts`
+finds the pairs (the app named in the card's own words, about the same amount, days apart), and the card's line is a move.
+It goes by the rates, so it is worked out again when they come (`turnAll` in `src/app/once.ts`).
+
+**Chinese names and words** (`src/core/han.ts`) are filed by the longest word found anywhere in them, after the kind a
+statement gives; what people file apart (理发, 宠物, 转账) is left out on purpose.
 
 ## How far each account is known
 
@@ -682,6 +715,52 @@ that PDF.js cannot open at all ("InvalidPDFException") is called damaged; any ot
 reader's is said to be the reader's, since another program may open the same file without
 complaint. Shown inside another page, the page says so before a file is chosen.
 
+## A payment app's bill, from pictures of it
+
+Screenshots of Alipay's or WeChat Pay's list of bills, or of one payment's page, chosen together on the import page
+(Steve, 24 December 2026). Nothing of a picture leaves the device (assessment 1.35).
+
+1. **What is written, and where**: `src/ocr/reader.ts`, with two small networks (`models/find.onnx` finds the lines,
+   `models/read.onnx` reads each; PaddleOCR's PP-OCRv4 mobile, how they were made is in `scripts/ocr/halve.py`). It
+   knows nothing of what runs them, so the tests hand it stand-ins. A long picture goes in parts; a line with a digit
+   it is not sure of is looked at twice more.
+2. **The worker**: `web/app/ocr.ts`, started by `src/web/ocrload.ts` when a picture is first chosen. It is the only
+   script that runs WebAssembly (ONNX Runtime 1.18.0: the last version that has a build for one thread, without memory
+   shared between threads, which a page can only have under headers this one does not send), by a policy of its own
+   (`ocrPolicy` in `src/server/worker.ts`). About eleven megabytes are fetched the first time, and kept by the browser.
+3. **What it means**: `src/core/shots.ts`, from pieces of text at places to payments. A row is a time, with the name and
+   the amount across from it over that. The two apps are told apart by the words and the way of writing a day only one of
+   them has. A payment is known by its minute and its amount, so a list scrolled past in several pictures gives each once;
+   the same goes for `ref` (`@2026-12-22 16:48 2550`), by which the next picture's lines are known to be here already
+   (`dedupe.ts`). What an edge cuts is said and left out; what was paid back whole is left out with its refund.
+4. **The check**: the app prints what each month came to (`months`), and `missingOf` compares the account's lines with
+   it. There is no balance to go by.
+
+Kinds the apps file under become categories through `src/core/han.ts`; money that only moves (零钱提现, 花呗还款) is a move.
+
+To try it on more than the two pictures in `tests/pictures/` (drawn by `scripts/ocr/pictures.mjs`): draw your own. **Never
+a real one**, yours or anyone's, in the repository, an issue or a chat (SEC-12): try those in the app itself.
+
+## The payment apps' own files, Excel and zips
+
+For months at once the two apps email a file for "用于个人对账": Alipay a CSV in GB 18030, WeChat Pay an .xlsx (a CSV
+before 2025), each in a zip with a password that the app sends the person in a message. The zip is chosen as it is.
+
+1. **The zip** (`src/core/zip.ts`; `web/app/ui/Unzip.tsx` asks for the password): the statements in it take its place
+   among the files chosen, so everything after goes as if they had been chosen themselves. `.csv`, `.xlsx`, `.ofx`,
+   `.qfx`, `.pdf` and `.txt` are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
+2. **A workbook** (`src/core/xlsx.ts`) becomes the CSV text of its first sheet, days and times written out, and is then
+   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls` is not read.
+3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
+   money went is a word in a column, some rows only move money, and what was paid back whole is left out with its
+   refund. The totals at the top of the file are what the lines are checked against (`off`: 0 when they agree).
+4. **The same payment in a picture and in the file is one**, by its minute and amount (`ref`). The two can differ by a few
+   minutes, or by whole hours where the phone is not on Beijing's clock: such a pair is shown as a likely repeat and the
+   person says (`mayBeOne` in `dedupe.ts`).
+
+`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows.
+Their columns are as public descriptions of the files have them; no real one was seen here (SEC-12).
+
 ## Run it
 
 Node 22, in this folder:
@@ -707,7 +786,8 @@ The random run of the store's tests (three devices on a bad network) runs eight 
 More: `MONEYLENS_SEEDS=500 npx tsx --test tests/sync.test.ts`. One of them again:
 `MONEYLENS_SEED=37 npx tsx --test tests/sync.test.ts`.
 
-What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the statement check, and
+What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the statement check and the app,
+ONNX Runtime (`onnxruntime-web`, MIT) with PaddleOCR's two networks (Apache 2.0) for pictures, and
 Preact (MIT) in the app's pages. The others (`esbuild`, `playwright-core`,
 `@axe-core/playwright`, `tsx`, `typescript`, `wrangler`) build and test.
 

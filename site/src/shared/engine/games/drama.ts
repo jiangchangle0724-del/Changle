@@ -15,9 +15,11 @@ import { isDress } from "../../../data/dramaSets";
 import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { CLIPS } from "../../../data/dramaClips";
+import { CLIPS, clipsBriefly, type Clip } from "../../../data/dramaClips";
+import { NG_WHYS } from "../../../data/dramaNg";
 import { TWIST_S } from "../../../data/dramaTwistTimes";
-import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, NG_CAP, NG_REHEARSE, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
+import { castTeam, dealTeams, mostTeams, moveTo, newNg, NG_MIN, ngBegin, ngCall, ngCount, ngDone, ngEnd, ngOk, ngRoll, ngRow, ngTimer, ngView, ngWhy, teamOn, teamsNow, type Ng } from "./dramaNg";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -38,7 +40,8 @@ import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SA
  * three secrets), the host reveals the answer, and nobody scores (`quietReveal`).
  *
  * 名场面 (`classic`): famous film and TV moments, from a Chinese set or an English one (the host
- * picks); no culprit, the audience gives stars, like the duel.
+ * picks); no culprit, the audience gives stars, like the duel. Or, `way` "ng", 不 NG 挑战 (Dec 24): in
+ * teams, over again exactly as it was, against the clock (dramaNg.ts).
  *
  * 朗读 (`read`): one person reads a piece out loud, the way it asks (through tears, with a straight
  * face, as a breakup, a royal memorial...), from the Chinese internet, the English internet or a set
@@ -103,7 +106,12 @@ type Written = {
  * far in it was, and since when it has been going from there; `say`: what the big screen says about it (it wants a tap
  * first, or it won't play); `left`: what was left of the time to read the cards.
  */
-type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number };
+type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number; /** times it has been moved on or back */ hops?: number };
+/** 不 NG 挑战: a scene whose original is under this long (seconds) comes before a longer one; and the least of it that makes a scene */
+const NG_CLIP_S = 180;
+const NG_LEAST_S = 4;
+/** when the teams can be changed */
+const BETWEEN = new Set<DramaView["phase"]>(["setup", "reveal", "end"]);
 type S = {
   phase: DramaView["phase"];
   mode: Mode;
@@ -120,6 +128,12 @@ type S = {
   turnedAt?: number;
   /** 看原片: the original is on, on the big screen (null: it isn't) */
   film?: Film | null;
+  /** 名场面: for stars, or 不 NG 挑战; its teams, kept all night; how many the host wants; how many of its acts so far; the one on now */
+  way?: "stars" | "ng";
+  teams?: string[][];
+  sides?: number;
+  ngs?: number;
+  ng?: Ng | null;
   /** when the act on now was dealt */
   dealtAt?: number;
   total: number;
@@ -232,6 +246,9 @@ const FILM_MS = 15 * 60_000;
 const AFTER_FILM_MS = 40_000;
 /** how loud it starts, of 100 (there's room to turn it up) */
 const FILM_VOL = 70;
+/** 退 10 秒, 进 10 秒: a line once more, or past the titles; never so far on that it's over at once, seconds */
+const FILM_HOP_S = 10;
+const FILM_TAIL_S = 2;
 /**
  * 台下送花、扔番茄、飘弹幕 (how often: dramaTimes.ts): one person's roses (or tomatoes) at one actor count
  * TOSS_COUNTS times an act; more still fly. The act keeps its latest SAY_KEEP lines.
@@ -401,6 +418,8 @@ function nextWritten(s: S, api: Api, turns = true): { w: Written; order: string[
  */
 function upNext(s: S, api: Api): { lo: number; hi: number; ok: boolean; auto: boolean } {
   const { ids, vol, free } = lineup(s, api);
+  // everybody's in a team: only a matter of how many there are
+  if (inTeams(s)) return { lo: 2, hi: 2, ok: ids.length >= NG_MIN, auto: false };
   if (s.mode === "pk") return { lo: 2, hi: 2, ok: vol.length + free.length >= 2, auto: !vol.length };
   // one reader at a time
   if (s.mode === "read") return { lo: 1, hi: 1, ok: vol.length + free.length >= 1, auto: !vol.length };
@@ -428,6 +447,9 @@ function upNext(s: S, api: Api): { lo: number; hi: number; ok: boolean; auto: bo
   return { lo: Math.min(2, hi), hi, ok: hi > 0, auto: true };
 }
 
+/** 不 NG 挑战 is what's on. */
+const inTeams = (s: S) => s.mode === "classic" && s.way === "ng";
+
 /** The famous scenes this table can draw: the host's set, at its spice level. */
 function classicPool(s: S): ClassicScene[] {
   const set = s.cset ?? "zh";
@@ -452,6 +474,45 @@ function pickClassic(s: S, lo: number, hi: number, api: Api): { i: number; k: nu
   s.used.push(pick.c.id);
   return { i: pick.i, k: Math.max(1, Math.min(pick.c.roles.length, hi)) };
 }
+
+/**
+ * One for teams of `size` (the smallest of them) to do over again: a part for two at least and for as many of them as
+ * there can be, and an original short enough to learn. `k`: how many parts.
+ */
+function pickNg(s: S, size: number, api: Api): { i: number; k: number } {
+  const parts = (c: ClassicScene) => Math.min(c.roles.length, size);
+  const pool = classicPool(s).filter((c) => parts(c) >= Math.max(2, c.min ?? c.roles.length));
+  const brief = (c: ClassicScene) => (clipsBriefly(c.id)[0]?.[1] ?? 999) <= NG_CLIP_S;
+  const fresh = (list: ClassicScene[]) => list.filter((c) => !s.used.includes(c.id));
+  let list = fresh(pool.filter(brief));
+  if (!list.length) list = fresh(pool);
+  if (!list.length) {
+    s.used = s.used.filter((id) => !pool.some((c) => c.id === id));
+    list = pool.filter(brief);
+  }
+  // a spicy table plays the spicy ones first
+  const hot = list.filter((c) => s.level === "spicy" && c.level === "spicy");
+  if (hot.length) list = hot;
+  const most = Math.max(...list.map(parts));
+  list = list.filter((c) => parts(c) === most);
+  const pick = list[api.int(list.length)];
+  s.used.push(pick.id);
+  return { i: CLASSICS.indexOf(pick), k: most };
+}
+
+/** The famous scene's original: in 不 NG 挑战 the shortest there is first. */
+const clipsOf = (s: S): Clip[] => (s.classic === null ? [] : ((s.ng ? clipsBriefly(CLASSICS[s.classic].id) : CLIPS[CLASSICS[s.classic].id]) ?? []));
+
+/** 不 NG 挑战: the team whose go it is, on stage. */
+function takeStage(s: S) {
+  const ng = s.ng;
+  const cast = ng ? (ng.casts[teamOn(ng)] ?? []) : [];
+  s.cast = cast.filter((p): p is string => !!p);
+  s.roles = cast.flatMap((p, j) => (p ? [ng!.roles[j]] : []));
+}
+
+/** The teams still to say they're ready have nobody left in them. */
+const allReady = (s: S, api: Api) => !!s.ng && (s.teams ?? []).every((t, k) => s.ng!.ready.includes(k) || !t.some((p) => api.has(p)));
 
 /** The pieces this table can draw: the host's set and kinds, at its spice level (too few: the whole set). */
 function readPool(s: S): ReadPiece[] {
@@ -493,7 +554,8 @@ function rolesForClassic(c: ClassicScene, k: number, api: Api): number[] {
   return all.slice(0, k);
 }
 
-function newRound(s: S, api: Api) {
+/** `tv`: there's a big screen (不 NG 挑战 begins with the original, on it). */
+function newRound(s: S, api: Api, tv = false) {
   closeAct(s);
   s.votes = {};
   s.calls = [];
@@ -519,6 +581,7 @@ function newRound(s: S, api: Api) {
   s.order = [];
   s.classic = null;
   s.read = null;
+  s.ng = null;
   // (a scene that has been played keeps its name for the list, not its script: it's the bulk of the table)
   for (const w of s.mine) if (s.used.includes(w.id)) delete w.scene.lines;
   const { ids, vol, free } = lineup(s, api);
@@ -526,6 +589,14 @@ function newRound(s: S, api: Api) {
     // one reader: a volunteer, else one of those who don't mind; whoever has read least first
     s.cast = byTurns(s, vol.length ? vol : free, api).slice(0, 1);
     s.read = pickReading(s, api);
+  } else if (inTeams(s)) {
+    // every team does the same one, with as many of its parts as the smallest has people for
+    const teams = (s.teams = teamsNow(s.teams ?? [], ids, s.sides));
+    const pick = pickNg(s, Math.min(...teams.map((x) => x.length)), api);
+    s.classic = pick.i;
+    s.ng = newNg(teams.map((x) => castTeam(x, pick.k, s.acted, api)), rolesForClassic(CLASSICS[pick.i], pick.k, api), s.ngs ?? 0, api.now);
+    s.ngs = (s.ngs ?? 0) + 1;
+    takeStage(s);
   } else if (s.mode === "classic") {
     // a famous scene for the volunteers (as many as it takes), else a few of those who don't mind
     const most = Math.max(...classicPool(s).map((c) => c.roles.length));
@@ -586,15 +657,32 @@ function newRound(s: S, api: Api) {
     }
     s.twistPick = api.int(ANY_TWISTS.length);
   }
-  for (const pid of s.cast) s.acted[pid] = (s.acted[pid] ?? 0) + 1;
+  for (const pid of onIt(s)) s.acted[pid] = (s.acted[pid] ?? 0) + 1;
   s.phase = "brief";
   s.dealtAt = api.now;
   s.film = null;
   api.clear("film");
-  s.endsAt = api.now + BRIEF_MS;
+  s.endsAt = api.now + (s.ng ? NG_REHEARSE : BRIEF_MS);
   api.timer("brief", s.endsAt);
   api.fx("card");
+  if (s.ng && tv) openFilm(s, api);
 }
+
+/** 不 NG 挑战: someone in the team that's on, whether they have a part or not. */
+const onNow = (s: S, pid: string) => !!s.ng && (s.teams?.[teamOn(s.ng)] ?? []).includes(pid);
+
+/** Everybody with a part in the act on now (不 NG 挑战: in any of the teams). */
+const onIt = (s: S): string[] => (s.ng ? s.ng.casts.flat().filter((p): p is string => !!p) : s.cast);
+
+/** 看原片: up it goes, on the big screen, and whoever is reading a card has all the time they had. */
+function openFilm(s: S, api: Api) {
+  if (s.film || !clipsOf(s).length) return;
+  s.film = { n: 0, paused: false, vol: FILM_VOL, from: 0, at: api.now, say: null, left: s.phase === "brief" ? s.endsAt - api.now : 0 };
+  if (s.phase === "brief") api.clear("brief");
+  api.timer("film", api.now + FILM_MS);
+}
+/** How far in it is, seconds. */
+const filmAt = (f: Film, now: number) => f.from + (f.paused ? 0 : Math.max(0, now - f.at) / 1000);
 
 /** 看原片 is over: whoever was reading a card has a while more, and if they've all read theirs, up goes the curtain. */
 function closeFilm(s: S, api: Api) {
@@ -603,7 +691,7 @@ function closeFilm(s: S, api: Api) {
   s.film = null;
   api.clear("film");
   if (s.phase !== "brief") return;
-  if (s.cast.every((c) => s.ready.includes(c) || !api.has(c))) return startAct(s, api);
+  if (s.ng ? allReady(s, api) : s.cast.every((c) => s.ready.includes(c) || !api.has(c))) return startAct(s, api);
   s.endsAt = api.now + Math.max(f.left, AFTER_FILM_MS);
   api.timer("brief", s.endsAt);
 }
@@ -631,6 +719,7 @@ function plan(s: S): CuePlan {
  * scripted one, time for every turn and the free minute after them.
  */
 function actLength(s: S): number {
+  if (s.ng) return NG_CAP;
   if (s.mode === "pk") return PK_MS;
   if (s.mode === "read") return READ_MS;
   if (s.mode === "classic") return CLASSIC_MS + Math.max(0, s.cast.length - 2) * PER_ACTOR_MS;
@@ -692,6 +781,13 @@ function startAct(s: S, api: Api) {
   s.cue = 0;
   s.cueSince = api.now;
   s.turnedAt = 0;
+  // 不 NG 挑战 has clocks of its own: the first team gets into place
+  if (s.ng) {
+    if (!ngBegin(s.ng, api)) return ngReveal(s, api);
+    takeStage(s);
+    api.fx("start");
+    return;
+  }
   api.timer("act", s.endsAt);
   if (s.mode === "show") {
     s.twistAt = api.now + Math.round(s.actMs / 2);
@@ -807,7 +903,7 @@ function parts(s: S): { pid: string; role: T; dress?: string }[] {
 }
 
 /** The act just revealed goes into the night's log, for the curtain call. */
-function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" | "culprit" | "cheer" | "by" | "credit">) {
+function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" | "culprit" | "cheer" | "by" | "credit"> & { cast?: ActLog["cast"] }) {
   const sc = s.mode === "show" ? current(s) : null;
   const cl = s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic] : null;
   const rd = s.mode === "read" && s.read !== null ? READINGS[s.read] : null;
@@ -952,6 +1048,64 @@ function quietReveal(s: S, api: Api, left = false) {
   logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true, paper });
   s.phase = "reveal";
   api.fx("reveal");
+}
+
+/** 不 NG 挑战: every team has been. The quickest get three points each, the others who finished one; the slowest pay. */
+function ngReveal(s: S, api: Api) {
+  for (const k of ["brief", "act", "ng", "cap"]) api.clear(k);
+  const ng = s.ng!;
+  const teams = s.teams ?? [];
+  const { end, won, lost, made } = ngEnd(ng, teams);
+  const people = (rows: { team: number }[]) => rows.flatMap((r) => teams[r.team] ?? []).filter((p) => api.has(p));
+  const best = people(won);
+  const losers = people(lost);
+  const gained: Record<string, number> = {};
+  for (const pid of people(made)) {
+    gained[pid] = best.includes(pid) ? 3 : 1;
+    s.scores[pid] = (s.scores[pid] ?? 0) + gained[pid];
+  }
+  for (const pid of best) s.awards[pid] = (s.awards[pid] ?? 0) + 1;
+  // the bows are the winners' (nobody finished: whoever was on last)
+  ng.turn = end.win === null ? Math.min(ng.turn, ng.order.length - 1) : ng.order.indexOf(end.win);
+  takeStage(s);
+  const say = losers.length ? penaltyText(s, api) : null;
+  const paper = nextPaper(s, api);
+  const thrown = Object.fromEntries(Object.entries(s.cheer).map(([pid, [roses, tomatoes]]) => [pid, [roses, tomatoes] as [number, number]]));
+  s.result = { culprit: null, caught: false, counts: {}, stars: {}, cards: {}, best, losers, right: [], penalty: say, gained, thrown, paper, ng: end };
+  // (everybody who was on, the quickest team first: the credits, and what they come to the curtain call in)
+  const names = CLASSICS[s.classic!].roles;
+  const cast = [...new Set([...end.rows.map((r) => r.team), ...ng.order])].flatMap((k) => (ng.casts[k] ?? []).flatMap((pid, j) => (pid ? [{ pid, role: names[ng.roles[j]].name }] : [])));
+  logAct(s, { caught: false, fooled: 0, best, stars: {}, right: [], early: [], thrown, paper, ng: end, cast });
+  s.phase = "reveal";
+  api.fx("reveal");
+  if (best.length) api.fx("award", best[0]);
+  if (losers.length) stampLater(s, api, losers, "sip", CLASSICS[s.classic!].title, say, STAMP_AFTER);
+}
+
+/** 不 NG 挑战: somebody has left the table in the middle of it. */
+function ngLeft(s: S, pid: string, api: Api) {
+  const ng = s.ng!;
+  const k = (s.teams ?? []).findIndex((x) => x.includes(pid));
+  if (k >= 0) {
+    // someone who was helping from the side takes the part, or it goes without
+    const cast = ng.casts[k];
+    const j = cast.indexOf(pid);
+    if (j >= 0) cast[j] = s.teams![k].find((p) => p !== pid && api.has(p) && !cast.includes(p)) ?? null;
+    s.teams = s.teams!.map((x) => x.filter((p) => p !== pid));
+    if (k === teamOn(ng)) {
+      takeStage(s);
+      // nobody left in the team that's on: the next one's go
+      if (s.phase === "act" && ng.stage !== "out" && !s.cast.length) {
+        api.clear("cap");
+        api.clear("ng");
+        if (ngBegin(ng, api)) takeStage(s);
+        else ngReveal(s, api);
+        return;
+      }
+    }
+  }
+  if (s.phase === "act") ngCount(ng, s.teams ?? [], api);
+  else if (!s.film && allReady(s, api)) startAct(s, api);
 }
 
 /** The one language every phone at the table reads, if they've all said so (a phone that's gone dark doesn't count). */
@@ -1120,6 +1274,11 @@ export const drama: GameDef<S> = {
         if (typeof g.voice === "boolean") s.voice = g.voice;
         if (typeof g.steps === "boolean") s.steps = g.steps;
         if (typeof g.scape === "boolean") s.scape = g.scape;
+        // 名场面, which way; and 不 NG 挑战's teams, dealt as soon as it's picked
+        if (g.way === "stars" || g.way === "ng") s.way = g.way;
+        const sides = intIn(g.sides, 2, 4);
+        if (sides !== null && g.sides !== undefined) s.sides = sides;
+        if (inTeams(s)) s.teams = s.teams?.length ? teamsNow(s.teams, api.ids(), s.sides) : dealTeams(api.ids(), api, s.sides);
         if (typeof g.own === "boolean") {
           s.own = g.own;
           if (g.own) s.mode = "show";
@@ -1136,13 +1295,83 @@ export const drama: GameDef<S> = {
         else delete s.want[who];
         return;
       }
+      case "team": {
+        // 不 NG 挑战, between acts: to another team (`to`; none, the next one along). For yourself; the host, for anyone
+        const who = typeof g.who === "string" ? g.who : pid;
+        if (!inTeams(s) || !BETWEEN.has(s.phase) || !api.ids().includes(who) || (who !== pid && !host)) return;
+        s.teams = moveTo(teamsNow(s.teams ?? [], api.ids(), s.sides), who, typeof g.to === "number" ? g.to : undefined);
+        return;
+      }
+      case "teams": {
+        // and the host has them all dealt again
+        if (!inTeams(s) || !BETWEEN.has(s.phase) || !host) return;
+        s.teams = dealTeams(api.ids(), api, s.sides ?? s.teams?.length);
+        return;
+      }
+      case "part": {
+        // 不 NG 挑战, before the curtain: someone in a team takes one of its parts, and whoever had it takes theirs
+        const who = typeof g.who === "string" ? g.who : pid;
+        if (!s.ng || s.phase !== "brief" || (who !== pid && !host)) return;
+        const cast = s.ng.casts[(s.teams ?? []).findIndex((x) => x.includes(who))];
+        const to = intIn(g.to, 0, 7);
+        if (!cast || to === null || to >= cast.length || cast[to] === who) return;
+        const mine = cast.indexOf(who);
+        if (mine >= 0) cast[mine] = cast[to];
+        cast[to] = who;
+        takeStage(s);
+        return;
+      }
+      case "spin": {
+        // 换角色, on one phone: a team's parts go round by one (and whoever was helping from the side is in)
+        const k = intIn(g.team, 0, 3);
+        const cast = k === null || g.team === undefined ? undefined : s.ng?.casts[k];
+        if (!cast || s.phase !== "brief" || (!host && !(s.teams?.[k!] ?? []).includes(pid))) return;
+        const line = [...cast, ...s.teams![k!].filter((p) => !cast.includes(p))];
+        line.unshift(line.pop()!);
+        s.ng!.casts[k!] = line.slice(0, cast.length);
+        takeStage(s);
+        return;
+      }
+      case "roll": {
+        // 开拍！: the team that's on, or the host
+        if (s.phase !== "act" || !s.ng || (!host && !onNow(s, pid))) return;
+        ngRoll(s.ng, api);
+        return;
+      }
+      case "ng": {
+        if (s.phase !== "act" || !s.ng || !ngCall(s.ng, s.teams ?? [], pid, api)) return api.quiet();
+        return;
+      }
+      case "why": {
+        const k = intIn(g.k, 0, NG_WHYS.length - 1);
+        if (s.phase !== "act" || !s.ng || k === null || !ngWhy(s.ng, s.teams ?? [], pid, k, api)) return api.quiet();
+        return api.light();
+      }
+      case "done": {
+        // 演完了: whoever has a phone in the team that's on, or the host
+        if (s.phase !== "act" || !s.ng || (!host && !onNow(s, pid))) return;
+        ngDone(s.ng, s.teams ?? [], api);
+        return;
+      }
+      case "ok": {
+        if (s.phase !== "act" || !s.ng || !ngOk(s.ng, s.teams ?? [], pid, api)) return api.quiet();
+        return;
+      }
       case "start": {
         if (!host || s.phase !== "setup" || !upNext(s, api).ok) return;
         s.round = 1;
-        newRound(s, api);
+        newRound(s, api, g.tv === true);
         return;
       }
       case "ready": {
+        if (s.ng) {
+          // 不 NG 挑战: any one of them speaks for the team
+          const k = (s.teams ?? []).findIndex((x) => x.includes(pid));
+          if (s.phase !== "brief" || k < 0 || s.ng.ready.includes(k)) return;
+          s.ng.ready = [...s.ng.ready, k];
+          if (!s.film && allReady(s, api)) startAct(s, api);
+          return;
+        }
         if (s.phase !== "brief" || !s.cast.includes(pid) || s.ready.includes(pid)) return;
         s.ready.push(pid);
         // (while the original is on, the curtain waits for it)
@@ -1166,10 +1395,18 @@ export const drama: GameDef<S> = {
         if (!api.ids().includes(pid) || s.mode !== "classic" || s.classic === null || (s.phase !== "brief" && s.phase !== "reveal")) return;
         const f = s.film;
         if (g.do === "open") {
-          if (f || !CLIPS[CLASSICS[s.classic].id]) return;
-          s.film = { n: 0, paused: false, vol: FILM_VOL, from: 0, at: api.now, say: null, left: s.phase === "brief" ? s.endsAt - api.now : 0 };
-          if (s.phase === "brief") api.clear("brief");
-          api.timer("film", api.now + FILM_MS);
+          if (!f) openFilm(s, api);
+        } else if (g.do === "whole") {
+          // 重新定: all of it again, to say afresh where the scene ends
+          if (!s.ng || s.phase !== "brief") return api.quiet();
+          s.ng.to = null;
+        } else if (g.do === "here") {
+          // 就演到这里: what they have just seen is the scene (`secs`: a phone that has it in its own hands says how far)
+          if (!s.ng || s.phase !== "brief") return api.quiet();
+          const secs = f ? filmAt(f, api.now) : (intIn(g.secs, 0, FILM_MS / 1000) ?? 0);
+          if (secs < NG_LEAST_S) return api.quiet();
+          s.ng.to = Math.round(secs);
+          closeFilm(s, api);
         } else if (g.do === "mine") {
           // no big screen: someone is watching it on their own phone, and the curtain waits for them
           const secs = intIn(g.secs, 1, FILM_MS / 1000);
@@ -1179,11 +1416,15 @@ export const drama: GameDef<S> = {
         } else if (!f) return api.quiet();
         else if (g.do === "close") closeFilm(s, api);
         else if (g.do === "pause" && !f.paused) {
-          f.from += (api.now - f.at) / 1000;
+          f.from = filmAt(f, api.now);
           f.paused = true;
         } else if (g.do === "play" && f.paused) {
           f.at = api.now;
           f.paused = false;
+        } else if ((g.do === "back" || g.do === "on") && f.say !== "bad") {
+          const was = filmAt(f, api.now);
+          const end = (s.ng?.to ?? clipsOf(s)[f.n]?.[1] ?? FILM_MS / 1000) - FILM_TAIL_S;
+          Object.assign(f, { from: g.do === "back" ? Math.max(0, was - FILM_HOP_S) : Math.max(was, Math.min(end, was + FILM_HOP_S)), at: api.now, hops: (f.hops ?? 0) + 1 } satisfies Partial<Film>);
         } else if (g.do === "vol") f.vol = intIn(g.vol, 0, 100) ?? f.vol;
         return;
       }
@@ -1195,7 +1436,7 @@ export const drama: GameDef<S> = {
       case "cue": {
         // 跟读: the next cue (or, `back`, the one before), from anyone on stage or the host. `at` is the
         // one the phone was showing: two people tapping at once move it on once
-        if (s.phase !== "act" || (!host && !s.cast.includes(pid))) return;
+        if (s.phase !== "act" || s.ng || (!host && !s.cast.includes(pid))) return;
         // 朗读 goes by itself: the reader's phone says which line they've got to (`to`; past the last, it's over)
         if (s.mode === "read" && g.to !== undefined) {
           const { n } = plan(s);
@@ -1217,8 +1458,9 @@ export const drama: GameDef<S> = {
         return;
       }
       case "cut": {
-        // the scene's done before the clock: on to the vote
-        if (s.phase !== "act" || (!host && !s.cast.includes(pid))) return;
+        // the scene's done before the clock: on to the vote (不 NG 挑战: they give up, and the next team is on)
+        if (s.phase !== "act" || (!host && !(s.ng ? onNow(s, pid) : s.cast.includes(pid)))) return;
+        if (s.ng) return ngRow(s.ng, true, api);
         startVote(s, api);
         return;
       }
@@ -1331,11 +1573,9 @@ export const drama: GameDef<S> = {
       case "skip": {
         // a new scene with a new cast (someone left, or nobody likes this one)
         if (!host || (s.phase !== "brief" && s.phase !== "act") || !upNext(s, api).ok) return;
-        for (const c of s.cast) s.acted[c] = Math.max(0, (s.acted[c] ?? 1) - 1);
-        api.clear("brief");
-        api.clear("act");
-        api.clear("twist");
-        newRound(s, api);
+        for (const c of onIt(s)) s.acted[c] = Math.max(0, (s.acted[c] ?? 1) - 1);
+        for (const k of ["brief", "act", "twist", "ng", "cap"]) api.clear(k);
+        newRound(s, api, g.tv === true);
         return;
       }
       case "next": {
@@ -1346,14 +1586,14 @@ export const drama: GameDef<S> = {
         }
         if (!upNext(s, api).ok) return;
         s.round += 1;
-        newRound(s, api);
+        newRound(s, api, g.tv === true);
         return;
       }
       case "more": {
         if (!host || s.phase !== "end" || !upNext(s, api).ok || !stampSettled(s, api)) return;
         s.total += 3;
         s.round += 1;
-        newRound(s, api);
+        newRound(s, api, g.tv === true);
         return;
       }
       case "setup": {
@@ -1364,7 +1604,7 @@ export const drama: GameDef<S> = {
         for (const k of ["brief", "act", "twist", "vote"]) api.clear(k);
         closeAct(s);
         api.clear("film");
-        Object.assign(s, { film: null, phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
+        Object.assign(s, { film: null, ng: null, phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
       case "idea": {
@@ -1463,9 +1703,14 @@ export const drama: GameDef<S> = {
     const f = s.film;
     if (g.x !== "film" || !f || s.classic === null || g.n !== f.n) return false;
     if (g.is === "over") closeFilm(s, api);
-    else if (g.is === "bad") {
+    else if (g.is === "at") {
+      // (an advert first, or a slow line: how far in it really is)
+      const secs = typeof g.secs === "number" && Number.isFinite(g.secs) ? Math.max(0, Math.min(FILM_MS / 1000, g.secs)) : null;
+      if (secs === null || f.paused) return false;
+      Object.assign(f, { from: secs, at: api.now } satisfies Partial<Film>);
+    } else if (g.is === "bad") {
       if (f.say === "bad") return false;
-      if (f.n + 1 < CLIPS[CLASSICS[s.classic].id].length) Object.assign(f, { n: f.n + 1, from: 0, at: api.now, paused: false, say: null } satisfies Partial<Film>);
+      if (f.n + 1 < clipsOf(s).length) Object.assign(f, { n: f.n + 1, from: 0, at: api.now, paused: false, say: null } satisfies Partial<Film>);
       else f.say = "bad";
     } else if (g.is === "tap" && f.say === null) f.say = "tap";
     else if (g.is === "on" && f.say !== null) f.say = null;
@@ -1481,6 +1726,11 @@ export const drama: GameDef<S> = {
     // (a table that goes cue by cue gets it on its cue: never in the middle of the second step)
     else if (key === "twist" && s.phase === "act" && !s.cue) twist(s, api);
     else if (key === "act" && s.phase === "act") startVote(s, api);
+    else if (key === "ng" && s.phase === "act" && s.ng) {
+      const then = ngTimer(s.ng, api);
+      if (then === "over") ngReveal(s, api);
+      else if (then === "next") takeStage(s);
+    } else if (key === "cap" && s.phase === "act" && s.ng) ngRow(s.ng, true, api);
     else if (key === "vote" && s.phase === "vote") {
       if (Object.keys(s.votes).length) reveal(s, api);
       // nobody voted: the scene still ends, without points
@@ -1494,6 +1744,7 @@ export const drama: GameDef<S> = {
       delete s.locks[pid];
       for (const [k, l] of Object.entries(s.locks)) if (l.guess === pid) delete s.locks[k];
     }
+    if (s.ng && (s.phase === "brief" || s.phase === "act")) return ngLeft(s, pid, api);
     // an actor walked out mid-act: with the culprit, a duelist or the whole cast gone the act can't
     // be judged, so the cards turn over and nothing counts; otherwise the rest play on, and nobody
     // has to star the one who left
@@ -1533,7 +1784,16 @@ export const drama: GameDef<S> = {
       voice: s.voice ?? true,
       steps: s.steps ?? true,
       scape: s.scape ?? true,
-      film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say } : null,
+      film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say, hops: s.film.hops ?? 0, ...(s.ng ? { to: s.ng.to } : {}) } : null,
+      way: s.way ?? "stars",
+      ng: inTeams(s)
+        ? {
+            // (between acts, as they'd be with whoever is here now)
+            teams: BETWEEN.has(s.phase) ? teamsNow(s.teams ?? [], ids, s.sides) : (s.teams ?? []),
+            most: mostTeams(ids.length),
+            act: live && cl && s.ng && s.phase !== "reveal" ? ngView(s.ng, s.teams ?? [], s.ng.roles.map((i) => ({ role: cl.roles[i].name, play: cl.roles[i].play, first: cl.roles[i].first })), api) : null,
+          }
+        : null,
       ...(live && s.dealtAt ? { dealtAt: s.dealtAt } : {}),
       round: s.round,
       total: s.total,
@@ -1569,7 +1829,7 @@ export const drama: GameDef<S> = {
         : [],
       cset: s.cset ?? "zh",
       groups: s.groups ?? [],
-      classic: cl ? { id: cl.id, set: cl.set, show: cl.show, year: cl.year, title: cl.title, setup: cl.setup, beats: cl.beats, see: cl.see, clips: CLIPS[cl.id] } : null,
+      classic: cl ? { id: cl.id, set: cl.set, show: cl.show, year: cl.year, title: cl.title, setup: cl.setup, beats: cl.beats, see: cl.see, clips: clipsOf(s) } : null,
       rset: s.rset ?? "zh",
       rkinds: s.rkinds ?? [],
       read: rd ? { id: rd.id, set: rd.set, kind: rd.kind, art: readSets().get(rd.id)?.set, title: rd.title, how: rd.how, lines: words ? rd.lines : [] } : null,
@@ -1581,7 +1841,7 @@ export const drama: GameDef<S> = {
       actMs: s.actMs,
       twistAt: s.twistAt,
       // 跟读: which cue the act is on, of how many
-      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(s.turnedAt ? { turned: s.turnedAt } : {}), ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
+      cue: s.phase === "act" && !s.ng ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(s.turnedAt ? { turned: s.turnedAt } : {}), ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
       twist: scene && (s.twisted || s.phase === "vote" || s.phase === "reveal") ? twistOf(s, scene) : null,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,

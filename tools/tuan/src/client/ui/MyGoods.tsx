@@ -1,13 +1,16 @@
 // 商品 (T81), of 商家后台's places (Desk.tsx): what the shop sells. The ways to sell, first (Lists.tsx SellWays): its own
 // goods, ordered any day, and a group buy that closes at a time; 定制 and 预约 for one that hasn't tried them. Then every list it has, by how it
 // stands (taking orders, to open, drafts, over), each the way to its orders and to its goods; and
-// what's running low and what sells best.
+// what's running low (库存, T126: a tap puts more of it there) and what sells best.
 import type { MyOffer } from "../../api";
 import { can } from "../../engine/helpers";
-import { amountOf, t, type Key } from "../i18n";
+import { t, type Key } from "../i18n";
+import { IconNext } from "./common";
+import { IconBox } from "./icons-my";
 import { Columns, Desk, useWide, type DeskAt } from "./Desk";
 import { offerState } from "./My";
 import { OfferRow, SellWays, TopWay } from "./Lists";
+import { LowRows, useStock } from "./StockBar";
 
 /** Those that are over are folded away once there are more than this many. */
 const OVER_SHOWN = 2;
@@ -20,8 +23,9 @@ export function MyGoods() {
   );
 }
 
-function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
+function GoodsAt({ desk: { shop, now, came, looking, say, load } }: { desk: DeskAt }) {
   const wide = useWide();
+  const stock = useStock({ shop, looking, say, load });
   const shelf = shop.offers.find((offer) => offer.kind === "store");
   const groups = shop.offers.filter((offer) => offer !== shelf);
   const by = (state: ReturnType<typeof offerState>) => groups.filter((offer) => offerState(offer, now) === state);
@@ -38,7 +42,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
     { word: "stateSoon", offers: by("soon") },
     { word: "stateDraft", offers: by("draft") },
   ];
-  const { low, best } = can(shop.rights, "numbers") ? shop.pulse : { low: [], best: [] };
+  const { low, best } = shop.pulse;
   const lists = (
     <>
       {!looking && <SellWays shop={shop} />}
@@ -50,6 +54,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
             {t("firstShelf")}
           </h2>
           {list([shelf])}
+          {stock.may && shelf.goods > 0 && <StockWay onClick={() => stock.show(shelf.id)} busy={stock.coming} />}
         </section>
       )}
       {parts.map(
@@ -87,14 +92,9 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
           <h2 class="wb-part-title" id="wb-low">
             {t("pulseLow")}
           </h2>
-          <ul class="wb-facts">
-            {low.map((good) => (
-              <li key={good.name}>
-                <span>{good.name}</span>
-                <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
-              </li>
-            ))}
-          </ul>
+          <div class="wb-rows">
+            <LowRows low={low} stock={stock} />
+          </div>
         </section>
       )}
       {best.length > 0 && (
@@ -114,5 +114,24 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
       )}
     </>
   );
-  return <>{wide && (low.length > 0 || best.length > 0) ? <Columns main={lists} side={numbers} /> : [lists, numbers]}</>;
+  return (
+    <>
+      {wide && (low.length > 0 || best.length > 0) ? <Columns main={lists} side={numbers} /> : [lists, numbers]}
+      {stock.sheet}
+    </>
+  );
+}
+
+/** 库存: what's there now of all the shop sells any day, counted in one place. */
+function StockWay({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <button type="button" class="wb-row wb-stock" aria-busy={busy ? "true" : undefined} onClick={onClick}>
+      <IconBox />
+      <span>
+        {t("stockTitle")}
+        <span class="hint">{t("stockWay")}</span>
+      </span>
+      <IconNext size={16} />
+    </button>
+  );
 }

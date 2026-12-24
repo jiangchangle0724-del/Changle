@@ -119,6 +119,8 @@ export interface AvatarView {
   vx: number;
   vy: number;
   p: Pose;
+  /** stunned by a wrong punch of its own (a passer-by's as well as a player's): dizzy, but on its feet, and anyone can hit it (engine isDown) */
+  z?: 1;
   me?: 1;
   /** once the round is over: the player in this body (no body has one while the round is on) */
   n?: string;
