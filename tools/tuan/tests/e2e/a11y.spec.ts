@@ -120,6 +120,8 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   // the app's other two places: 我的, the carts
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".mine-ticket, .me-past .me-order").first()).toBeVisible();
+  // (its medals come a moment later, and rise in one after another)
+  await expect(buyer.locator(".badge-cell").last()).toBeVisible();
   await scan("我的");
   await buyer.goto("/tuan/cart");
   await expect(buyer.locator(".me-cart, .me-none").first()).toBeVisible();
