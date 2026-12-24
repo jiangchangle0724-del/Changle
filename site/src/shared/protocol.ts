@@ -556,6 +556,10 @@ export type SuperView = {
   /** at the ceremony: every vote each of them got all night, and how many things each threw at the stage (`{ x: "throw", kind }`, fx "throw") */
   nods: Record<string, number>;
   threw: Record<string, number>;
+  /** at a reveal: 来真的 (a 特辣 title). Whether the winners will prove it instead of drinking (`{ x: "real", yes }`): "asked", "on" while they are at it, then "done" (everybody else drinks) or "no" (two sips) */
+  real?: "" | "asked" | "on" | "done" | "no";
+  /** at the ceremony: how often each of them did */
+  proved?: Record<string, number>;
   /** at the reveal: how many awards in a row this winner has taken (0 at a tie) */
   streak: number;
 };

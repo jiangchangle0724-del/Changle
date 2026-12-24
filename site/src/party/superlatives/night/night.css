@@ -1661,6 +1661,102 @@ button.aw-star:disabled {
   aspect-ratio: 1;
 }
 
+/* ------------------------------------------------------------------ 来真的: prove it, or drink (Prove.tsx) */
+/* asked: under the ribbon, what it would take */
+.aw-said > .aw-prove-offer {
+  max-width: min(100%, 34em);
+  margin: 2px auto 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 70%, transparent);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 74%, transparent);
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+  text-wrap: balance;
+}
+.aw-prove-offer > b {
+  color: var(--aw-lamp);
+}
+/* at it: whoever it is, small, and the dare as large as there is room for */
+.aw-prove {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-bottom: var(--space-3);
+  text-align: center;
+}
+.aw-prove-who {
+  display: flex;
+  justify-content: center;
+}
+.aw-prove-who > .aw-doll {
+  --d: calc(min(calc(var(--vh) * 21), 172px) * var(--fit, 1));
+  margin: calc(var(--space-2) + var(--d) * 1.9 * var(--hat, 0)) calc(var(--d) * -0.1) 0;
+  animation: aw-dared 2.2s ease-in-out infinite;
+}
+@keyframes aw-dared {
+  50% {
+    transform: translateY(-3%) rotate(2deg);
+  }
+}
+.aw-prove-name {
+  margin: 0;
+  color: var(--color-text);
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+}
+.aw-prove-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: min(100%, 460px);
+  margin-top: var(--space-6);
+  padding: var(--space-8) var(--space-4) var(--space-4);
+  border: 2px solid var(--aw-hot, var(--aw-gold));
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 86%, var(--aw-hot, var(--aw-gold)));
+  box-shadow:
+    0 0 26px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 62%, transparent),
+    inset 0 0 22px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 26%, transparent);
+}
+.aw-prove-tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -54%;
+  padding: 5px var(--space-4) 6px;
+  border-radius: var(--r-pill);
+  background: var(--aw-hot, var(--aw-gold));
+  box-shadow: 0 0 18px color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 70%, transparent);
+  color: var(--aw-ink);
+  font: 800 var(--text-md) / 1.2 var(--font-display);
+  white-space: nowrap;
+}
+.aw-prove-do {
+  margin: 0;
+  color: var(--color-text);
+  font: 800 clamp(1.25rem, calc(var(--vw) * 5.9), 1.625rem) / 1.38 var(--font-text);
+  text-wrap: balance;
+}
+.aw-prove-no {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.45 var(--font-text);
+  text-wrap: balance;
+}
+.aw-prove .dare-timer {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg);
+  box-shadow: none;
+}
+.aw-prove[data-tight] .aw-prove-name {
+  display: none;
+}
+
 /* 偷偷问: whose name was said */
 .aw-named {
   position: relative;
@@ -1854,6 +1950,7 @@ button.aw-star:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .aw[data-heat="3"] .aw-heat,
+  .aw-prove-who > .aw-doll,
   .aw-sign-lit,
   .aw-ring > img,
   .aw-doll > img,
@@ -2205,6 +2302,24 @@ button.aw-last:active .aw-last-doll {
   }
   :where(.aw:not(.is-tv)) .aw-named {
     align-self: center;
+  }
+  /* 来真的, sideways: whoever it is on the left, what they are to do on the right, over the house */
+  .aw:where(:not(.is-tv)) > .aw-prove {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 34% minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    column-gap: var(--space-4);
+  }
+  :where(.aw:not(.is-tv)) .aw-prove-card {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: var(--space-4);
+  }
+  .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) .aw-said:has(.aw-prove-offer) {
+    display: flex;
   }
   :where(.aw:not(.is-tv)) .aw-named > .aw-doll {
     --d: calc(var(--vh) * 24 * var(--fit, 1));

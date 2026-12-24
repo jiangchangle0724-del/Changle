@@ -13,6 +13,8 @@ export type NightSoFar = {
   nods: Record<string, number>;
   /** what each of them threw at the stage */
   threw: Record<string, number>;
+  /** how often each of them proved it on the spot (来真的) */
+  proved?: Record<string, number>;
   /** awards given so far */
   rounds: number;
 };
@@ -64,7 +66,8 @@ export function lastTitles(s: NightSoFar): Record<string, LastTitle> {
     const own = mine.filter((a) => !taken.has(a.zh));
     const best = (own.length ? own : mine).reduce((a, b) => ((b.n ?? 0) >= (a.n ?? 0) ? b : a));
     taken.add(best.zh);
-    const why = mine.length > 1 ? t(`拿了 ${mine.length} 个奖`, `${mine.length} awards`) : best.n ? t(`${best.n} 票当选`, `${best.n} vote${best.n > 1 ? "s" : ""}`) : best.by ? t(`${best.by} 说的`, `Says ${best.by}`) : t("全场公认", "By popular demand");
+    const real = s.proved?.[id] ?? 0;
+    const why = real ? t(real > 1 ? `当场证明过 ${real} 次` : "当场证明过", real > 1 ? `Proved it on the spot, ${real} times` : "Proved it on the spot") : mine.length > 1 ? t(`拿了 ${mine.length} 个奖`, `${mine.length} awards`) : best.n ? t(`${best.n} 票当选`, `${best.n} vote${best.n > 1 ? "s" : ""}`) : best.by ? t(`${best.by} 说的`, `Says ${best.by}`) : t("全场公认", "By popular demand");
     out[id] = { title: { zh: best.zh, en: best.en }, why, won: true };
   }
   /** the one with the most of something, first in seat order when they tie; nobody under `least` */

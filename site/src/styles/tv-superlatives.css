@@ -346,3 +346,53 @@
   translate: -50% 0;
   white-space: nowrap;
 }
+
+/* ---------- 来真的: whoever it is on the left, what they are to do beside them, over the house ---------- */
+.aw.is-tv .aw-said > .aw-prove-offer {
+  max-width: 1000px;
+  font-size: 34px;
+}
+.aw.is-tv .aw-prove {
+  display: grid;
+  grid-template-columns: 440px minmax(0, 920px);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  column-gap: 48px;
+  padding: 0 40px 150px;
+}
+.aw.is-tv .aw-prove-who {
+  align-self: end;
+}
+.aw.is-tv .aw-prove-who > .aw-doll {
+  --d: 270px;
+}
+.aw.is-tv .aw-prove-who > .aw-doll:not(:only-child) {
+  --d: 170px;
+}
+.aw.is-tv .aw-prove-name {
+  align-self: start;
+  margin-top: 12px;
+  font-size: 58px;
+}
+.aw.is-tv .aw-prove-card {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  gap: 22px;
+  width: 100%;
+  margin: 0;
+  padding: 74px 56px 54px;
+  border-width: 5px;
+  border-radius: 40px;
+}
+.aw.is-tv .aw-prove-tag {
+  padding: 10px 36px 14px;
+  font-size: 44px;
+}
+.aw.is-tv .aw-prove-do {
+  font-size: 60px;
+}
+.aw.is-tv .aw-prove-no {
+  font-size: 29px;
+}
