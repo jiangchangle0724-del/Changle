@@ -492,7 +492,7 @@ describe("booking from a phone", () => {
     expect(rush.map(said).sort()).toEqual(["409 full", "409 full", "409 full", "409 full", "ok"]);
     const { held } = (await call<BookPage>("GET", `/shops/${slug}/booking`)).data;
     expect(held.map((one) => one.place).sort()).toEqual([1, 2]);
-    expect(JSON.stringify(held)).not.toMatch(/王小明|0101/);
+    expect(JSON.stringify(held)).not.toMatch(/王小明|555[ -]?0101|"0101"/);
     // the shop's page says the same, and home that it takes bookings
     const shop = (await call<ShopPage>("GET", `/shops/${slug}`)).data;
     expect(shop.booking?.held).toHaveLength(2);

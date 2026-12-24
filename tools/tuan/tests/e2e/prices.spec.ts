@@ -111,11 +111,12 @@ test("a hall says what weekday afternoons cost and how time is charged; whoever 
 });
 
 test("a table that ran over two prices is billed for each, by the half hour; what was really taken is written in its place", async ({ browser, request }) => {
-  // (the price changes some twenty minutes from now, whatever the hour; today's alone, so that late in the evening the
-  // next day, which comes into the time played, isn't a third price)
-  const [hour, minute] = vancouverClock(Date.now()).slice(11).split(":").map(Number);
-  const turns = Math.ceil((hour * 60 + minute + 20) / 15) * 15;
-  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], rates: [{ days: [weekdayOf(vancouverDay(Date.now()))], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
+  // (the price changes some twenty minutes from now, whatever the hour: today's alone, at midnight at the latest, so one that runs past midnight has no third)
+  const clock = vancouverClock(Date.now());
+  const [hour, minute] = clock.slice(11).split(":").map(Number);
+  const turns = Math.min(1440, Math.ceil((hour * 60 + minute + 20) / 15) * 15);
+  const today = new Date(`${clock.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], rates: [{ days: [today], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
   const page = await phone(browser);
   // (an example hall is played with on this phone; its clock, and the server's as it hears of it, go on by hand)
   let ahead = 0;
@@ -128,11 +129,16 @@ test("a table that ran over two prices is billed for each, by the half hour; wha
   await page.goto(`/tuan/my/s/${slug}/bookings?look=${slug}`);
   const tiles = page.locator(".board-tile");
   await expect(tiles.first()).toBeVisible();
-  const states = await tiles.evaluateAll((all) => all.map((one) => one.getAttribute("data-state")));
-  const mine = tiles.nth(states.indexOf("free"));
-  await mine.click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet).toContainText("走的时候分时段算，现在是 $12 / 小时");
+  // (a free one with nobody due: one that's free now may be somebody's by the minute it's tapped)
+  let mine = tiles.first();
+  await expect(async () => {
+    if (await sheet.count()) await page.keyboard.press("Escape");
+    const free = await tiles.evaluateAll((all) => all.map((one) => (one.getAttribute("data-state") === "free" ? (one.textContent ?? "").length : Infinity)));
+    mine = tiles.nth(free.indexOf(Math.min(...free)));
+    await mine.click();
+    await expect(sheet).toContainText("走的时候分时段算，现在是 $12 / 小时", { timeout: 1000 });
+  }).toPass();
   await sheet.getByRole("button", { name: "开台", exact: true }).click();
   await expect(mine).toHaveAttribute("data-state", "busy");
   ahead = 80 * 60_000;

@@ -27,6 +27,12 @@ export const SESSION = {
   /** helpers at someone else's shop who ask for a shop of their own (T29 B25): one for each browser */
   helpAskChromium: "test-session-helpask-chromium",
   helpAskWebkit: "test-session-helpask-webkit0",
+  /** ask for a hall, and set it up while they wait (T106): one for each browser */
+  hallAskChromium: "test-session-hallask-chromium",
+  hallAskWebkit: "test-session-hallask-webkit0",
+  /** ask for a cake shop, and get it ready while they wait (T108): one for each browser */
+  cakeAskChromium: "test-session-cakeask-chromium",
+  cakeAskWebkit: "test-session-cakeask-webkit0",
   /** 卖出第一单: each runs one shop of its own, made by the phone-in-a-browser test of each browser */
   firstChromium: "test-session-first-chromium",
   firstWebkit: "test-session-first-webkit00",
@@ -47,7 +53,7 @@ export const ACCOUNTS: Record<string, { id: string; name: string; email: string;
   [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },
   [SESSION.helper2]: { id: "uhelper2", name: "小周", email: "helper2@example.com", master: false },
   ...Object.fromEntries(
-    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit", "helpAskChromium", "helpAskWebkit", "firstChromium", "firstWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
+    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit", "helpAskChromium", "helpAskWebkit", "hallAskChromium", "hallAskWebkit", "cakeAskChromium", "cakeAskWebkit", "firstChromium", "firstWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
   ),
   [SESSION.down]: "down",
 };

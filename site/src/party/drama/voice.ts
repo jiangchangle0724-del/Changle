@@ -14,7 +14,7 @@ import type { DramaView } from "../../shared/protocol";
  */
 export type Lang = "zh" | "en";
 /** One of the narrator's own lines, or a scene's opening or twist, with its words as they are on the screen. */
-export type Line = { show: ShowLine } | { gala: GalaLine } | { scene: string; part: "open" | "twist"; words: T };
+export type Line = { show: ShowLine } | { gala: GalaLine } | { scene: string; part: "open" | "twist" | "step"; /** which of a famous scene's steps, from 0 */ k?: number; words: T };
 
 type Table = typeof import("../../data/dramaVoice");
 let table: Table | null = null;
@@ -75,7 +75,9 @@ function spot(l: Line, lang: Lang): [number, number] | null {
   if ("show" in l) return t.show[l.show] ?? null;
   if ("gala" in l) return t.gala[l.gala] ?? null;
   const s = t.scenes[l.scene];
-  const [mark, at, long] = l.part === "open" ? [s?.[0], table!.LEAD, s?.[1]] : [s?.[2], s?.[3], s?.[4]];
+  // (after the opening, three to a line: its fingerprint, where it starts, how long it is)
+  const i = 2 + 3 * (l.k ?? 0);
+  const [mark, at, long] = l.part === "open" ? [s?.[0], table!.LEAD, s?.[1]] : [s?.[i], s?.[i + 1], s?.[i + 2]];
   return s && mark === stamp(l.words[lang]) && long ? [Number(at), Number(long)] : null;
 }
 
@@ -158,6 +160,9 @@ export async function tell(lang: Lang, lines: Line[], { queue = false, wait = 12
   if (import.meta.env.DEV) ((window as unknown as { __dmSaid?: unknown[] }).__dmSaid ??= []).push({ lines: ready.map((r) => r.l), lang, at: Math.round(performance.now() + (start - c.currentTime) * 1000), long });
   return true;
 }
+
+/** A famous scene's step `k` (from 0). */
+export const stepLine = (v: Pick<DramaView, "classic">, k: number): Line | null => (v.classic?.beats[k] ? { scene: `classic-${v.classic.id}`, part: "step", k, words: v.classic.beats[k] } : null);
 
 /** The scene or the famous scene on now, as the recordings know it. */
 export function sceneLine(v: Pick<DramaView, "scene" | "classic">, part: "open" | "twist"): Extract<Line, { scene: string }> | null {

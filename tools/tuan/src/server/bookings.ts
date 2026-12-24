@@ -5,6 +5,7 @@
 import { rowsOf, type FloorExtras, type FloorRow } from "../engine/floor";
 import { codesIn, linesIn, type At, type TableCodes } from "../engine/table";
 import { vancouverDay } from "../engine/time";
+import { awayIn, shutWith } from "../engine/away";
 import { BOOKING_LENGTH_MAX, bookingPlanIn, dayNow, heldBy, MISSED_MS, PAST_MS, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Past, type Room } from "../engine/booking";
 
 type Row = Record<string, unknown>;
@@ -47,12 +48,23 @@ const bookingOf = (r: Row): Booking => ({
 });
 
 /** A shop's plan, on or off; null where it never made one. */
-export async function planOf(db: D1Database, shopId: string): Promise<BookingPlan | null> {
+export async function planOf(db: D1Database, shopId: string, now = Date.now()): Promise<BookingPlan | null> {
+  const row = await db.prepare("SELECT booking, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>();
+  return row ? planIn(row, now) : null;
+}
+/** …the days its shop is away among its days off (休息几天, T112). */
+function planIn(row: Row, now: number): BookingPlan | null {
+  const plan = bookingPlanIn(row.booking);
+  return plan && { ...plan, shut: shutWith(plan.shut, awayIn(row.away_from, row.away_until, ""), now) };
+}
+/** …and as it was set, its own days off alone: for its settings. */
+export async function ownPlanOf(db: D1Database, shopId: string): Promise<BookingPlan | null> {
   return bookingPlanIn((await db.prepare("SELECT booking FROM shops WHERE id = ?").bind(shopId).first<Row>())?.booking);
 }
 
-export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan): Promise<void> {
-  await db.prepare("UPDATE shops SET booking = ? WHERE id = ?").bind(JSON.stringify(plan), shopId).run();
+/** (`door`: 门牌, T111, kept beside the plan; the plan says only that there's one.) */
+export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan, door: string): Promise<void> {
+  await db.prepare("UPDATE shops SET booking = ?, booking_door = ? WHERE id = ?").bind(JSON.stringify({ ...plan, exact: door ? true : undefined }), door, shopId).run();
 }
 
 /** Every booking at a shop whose time touches this stretch, or that's in use now however long ago it began; `asking`: and those that wait for the shop's word and end after it. The soonest first. */
@@ -222,7 +234,7 @@ export async function countsOf(db: D1Database, shopId: string, days: readonly { 
 }
 
 /** An evening goes on till six: what's before that counts to the day before. */
-export const EVENING = 6 * 60 * 60_000;
+const EVENING = 6 * 60 * 60_000;
 /** What a shop's tables came to since a moment, an evening and a kind at a time (src/engine/floor.ts): the ones closed, as they were settled (or to the minute, from before that was kept), and the ones in use up to now, by the plan's rule. */
 export async function floorRowsOf(db: D1Database, shopId: string, since: number, now: number, plan: BookingPlan): Promise<FloorRow[]> {
   const [closed, open] = await db.batch<Row>([
@@ -269,29 +281,49 @@ export interface BoardToday {
   demo: boolean;
   bookings: Booking[];
   first: boolean;
+  /** the few that come soonest after today (T106): a salon's next one is often tomorrow's */
+  later: Booking[];
   /** 桌码 (T91): what its tables may ask for */
   codes: TableCodes | null;
 }
+const LATER = 3;
 export async function boardsToday(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, BoardToday>> {
   const out = new Map<string, BoardToday>();
   if (!slugs.length) return out;
-  const { results } = await db.prepare(`SELECT id, slug, booking, codes, demo FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).all<Row>();
-  for (const row of results) {
-    const plan = bookingPlanIn(row.booking);
-    if (!plan) continue;
-    const shopId = text(row.id);
-    const { from, until } = stretchOf(plan, dayNow(plan, now));
-    const [bookings, first] = await Promise.all([bookingsBetween(db, shopId, from, until, now), db.prepare("SELECT 1 FROM bookings INDEXED BY bookings_booked WHERE shop_id = ?1 AND source != 'walkin' AND source = 'online' UNION ALL SELECT 1 FROM line WHERE shop_id = ?1 AND phone != '' LIMIT 1").bind(shopId).first<Row>()]);
-    out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings, first: first !== null, codes: codesIn(row.codes) });
-  }
+  const { results } = await db
+    .prepare(
+      `SELECT id, slug, booking, away_from, away_until, codes, demo,
+         EXISTS (SELECT 1 FROM bookings INDEXED BY bookings_booked WHERE shop_id = shops.id AND source != 'walkin' AND source = 'online') OR EXISTS (SELECT 1 FROM line WHERE shop_id = shops.id AND phone != '') AS first
+       FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`,
+    )
+    .bind(...slugs)
+    .all<Row>();
+  const halls = results.flatMap((row) => {
+    const plan = planIn(row, now);
+    return plan ? [{ row, plan, shopId: text(row.id), ...stretchOf(plan, dayNow(plan, now)) }] : [];
+  });
+  if (!halls.length) return out;
+  // (one question for all of them, a few rows each: the site's owner has every hall on his home)
+  const [later, ...days] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${COLS} FROM json_each(?1) AS hall JOIN bookings ON bookings.rowid IN
+           (SELECT rowid FROM bookings INDEXED BY bookings_standing WHERE shop_id = hall.value->>'id' AND status IN ${STANDING} AND end_at > hall.value->>'until' AND at >= hall.value->>'until' ORDER BY end_at LIMIT ${LATER})`,
+      )
+      .bind(JSON.stringify(halls.map(({ shopId, until }) => ({ id: shopId, until }))))
+      .all<Row>(),
+    ...halls.map(({ shopId, from, until }) => bookingsBetween(db, shopId, from, until, now)),
+  ]);
+  const next = later.results.map(bookingOf);
+  halls.forEach(({ row, plan, shopId }, n) => out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings: days[n], first: num(row.first) === 1, later: next.filter((one) => one.shopId === shopId), codes: codesIn(row.codes) }));
   return out;
 }
 
 /** Home: every listed shop that takes bookings, with what's taken there now or within `soon` (nobody's name). */
 export async function takenAtShops(db: D1Database, now: number, soon: number): Promise<{ slug: string; shopId: string; demo: boolean; plan: BookingPlan; taken: Pick<Booking, "status" | "kind" | "place" | "at" | "end">[] }[]> {
-  const { results } = await db.prepare("SELECT id, slug, booking, demo FROM shops WHERE booking != '' AND status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60").all<Row>();
+  const { results } = await db.prepare("SELECT id, slug, booking, away_from, away_until, demo FROM shops WHERE booking != '' AND status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60").all<Row>();
   const shops = results.flatMap((row) => {
-    const plan = bookingPlanIn(row.booking);
+    const plan = planIn(row, now);
     return plan?.on ? [{ slug: text(row.slug), shopId: text(row.id), demo: num(row.demo) === 1, plan, taken: [] as Pick<Booking, "status" | "kind" | "place" | "at" | "end">[] }] : [];
   });
   // (only the ones that say how many are free are counted)

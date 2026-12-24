@@ -23,7 +23,7 @@ import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
-import { Allergens, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, KindIcon, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -141,8 +141,8 @@ export function GoodPage(props: GoodPageProps) {
             ))}
           </div>
         ) : (
-          <div class="detail-slide detail-initial" aria-hidden="true">
-            {initial(item.name)}
+          <div class="detail-slide detail-plain" style={brandStyle(page.shop.look.color)} aria-hidden="true">
+            <KindIcon kind={page.shop.kind} size={80} />
           </div>
         )}
         {pictures.length > 1 && (
@@ -299,7 +299,7 @@ export function GoodPage(props: GoodPageProps) {
               <ReviewItem key={`${review.at}:${review.name}`} review={review} />
             ))}
           </ul>
-        ) : <p class="hint">{t("goodNoReviews")}</p>}
+        ) : <p class="hint">{t(talk.count ? "goodReviewOthers" : "goodReviewFirst")}</p>}
         {talk && talk.count > talk.reviews.length && (
           <a class="btn btn-quiet btn-block" href={`${shopHref}#reviews`}>
             {t("goodShopReviews", { n: talk.count })}

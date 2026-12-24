@@ -25,10 +25,12 @@ import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { address, inMy, navigate, partsOf } from "./nav";
 import { merchantDrawable, warmMerchant } from "./nav-my";
-import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown } from "./api";
+import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
 import { getBoard } from "./api-book";
+import { scriptMy } from "./came-my";
+import { hasPages } from "./has";
 import { clearPacking, forget } from "./kept";
-import { ownWords, t, type Key } from "./i18n";
+import { knows, ownWords, t, type Key } from "./i18n";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
@@ -45,110 +47,75 @@ if (!lookingAt()) ownWords();
 const TABS: ReadonlySet<MerchantRoute> = new Set(["home", "list", "goods", "mine", "site"]);
 const TITLES: Partial<Record<MerchantRoute, Key>> = { home: "wbToday", list: "wbOrders", goods: "wbGoods", mine: "wbShop", site: "wbSite" };
 
-async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams, last = "") {
-  switch (route) {
-    case "home": {
-      const { Today } = await import("./ui/Today");
-      return <Today />;
-    }
-    case "list": {
-      const { MyOrders } = await import("./ui/MyOrders");
-      return <MyOrders />;
-    }
-    case "goods": {
-      const { MyGoods } = await import("./ui/MyGoods");
-      return <MyGoods />;
-    }
-    case "mine": {
-      const { MyShopTab } = await import("./ui/MyShopTab");
-      return <MyShopTab />;
-    }
-    case "site": {
-      const { SiteTab } = await import("./ui/SiteTab");
-      return <SiteTab />;
-    }
-    case "apply": {
-      const { ApplyPage } = await import("./ui/Apply");
-      return <ApplyPage />;
-    }
-    case "growth": {
-      const { Growth } = await import("./ui/Growth");
-      return <Growth />;
-    }
-    case "weekly": {
-      const { Weekly } = await import("./ui/Weekly");
-      return <Weekly />;
-    }
-    case "orders": {
-      const { MyOfferView } = await import("./ui/MyOffer");
-      // MyOffer now owns this listener for the rest of this document.
-      removeEventListener("storage", packingChanged);
-      return <MyOfferView offerId={id} />;
-    }
-    case "edit":
-    case "create": {
-      const { Editor } = await import("./ui/Editor");
-      const from = query.get("from") ?? "";
-      return route === "edit" ? <Editor slug={null} from={null} offerId={id} />
-        : <Editor slug={id} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
-    }
-    case "shop": {
-      const { ShopEdit } = await import("./ui/ShopEdit");
-      return <ShopEdit slug={id} />;
-    }
-    case "customers": {
-      const { Customers } = await import("./ui/Customers");
-      return <Customers slug={id} />;
-    }
-    case "report": {
-      const { Report } = await import("./ui/Report");
-      return <Report slug={id} />;
-    }
-    case "payments": {
-      const { Payments } = await import("./ui/Payments");
-      return <Payments slug={id} />;
-    }
-    case "bookings": {
-      const { Board } = await import("./ui/Board");
-      return <Board slug={id} query={query} />;
-    }
-    case "booking": {
-      const { BookSetup } = await import("./ui/BookSetup");
-      return <BookSetup slug={id} />;
-    }
-    case "screen": {
-      const { Screen } = await import("./ui/Screen");
-      return <Screen slug={id} query={query} />;
-    }
-    case "codes": {
-      const { TableSetup } = await import("./ui/TableSetup");
-      return <TableSetup slug={id} />;
-    }
-    case "customs": {
-      const { Customs } = await import("./ui/CustomDesk");
-      return <Customs slug={id} />;
-    }
-    case "custom": {
-      const { CustomOne } = await import("./ui/CustomDesk");
-      return <CustomOne key={last} slug={id} code={last} query={query} />;
-    }
-    case "makes": {
-      const { CustomSetup } = await import("./ui/CustomSetup");
-      return <CustomSetup slug={id} />;
-    }
-    case "words": {
-      const { Words } = await import("./ui/Words");
-      return <Words slug={id} />;
-    }
-    case "top": {
-      const { MyTop } = await import("./ui/MyTop");
-      return <MyTop slug={id} />;
-    }
-    default: {
-      const { NotFound } = await import("./ui/NotFound");
-      return <NotFound />;
-    }
-  }
+interface At {
+  id: string;
+  query: URLSearchParams;
+  /** a request's code (定制) */
+  last: string;
+}
+/** A page of the merchant's: drawn at once where its script is here (it comes with the page that's opened, scripts/build.mjs), asked for where it isn't. `file`: ui/<file>.tsx. */
+function view<M>(file: string, load: () => Promise<M>, draw: (page: M, at: At) => VNode) {
+  return {
+    here: (): boolean => scriptMy(file) !== undefined,
+    now: (at: At): VNode | null => {
+      const page = scriptMy<M>(file);
+      return page ? draw(page, at) : null;
+    },
+    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await load()), at),
+  };
+}
+const editor = () => import("./ui/Editor");
+const from = (query: URLSearchParams): string | null => {
+  const id = query.get("from") ?? "";
+  return OFFER_RE.test(id) ? id : null;
+};
+const VIEWS: Record<MerchantRoute, ReturnType<typeof view>> = {
+  home: view("Today", () => import("./ui/Today"), ({ Today }) => <Today />),
+  list: view("MyOrders", () => import("./ui/MyOrders"), ({ MyOrders }) => <MyOrders />),
+  goods: view("MyGoods", () => import("./ui/MyGoods"), ({ MyGoods }) => <MyGoods />),
+  mine: view("MyShopTab", () => import("./ui/MyShopTab"), ({ MyShopTab }) => <MyShopTab />),
+  site: view("SiteTab", () => import("./ui/SiteTab"), ({ SiteTab }) => <SiteTab />),
+  apply: view("Apply", () => import("./ui/Apply"), ({ ApplyPage }) => <ApplyPage />),
+  growth: view("Growth", () => import("./ui/Growth"), ({ Growth }) => <Growth />),
+  weekly: view("Weekly", () => import("./ui/Weekly"), ({ Weekly }) => <Weekly />),
+  orders: view("MyOffer", () => import("./ui/MyOffer"), ({ MyOfferView }, { id }) => {
+    // MyOffer now owns this listener for the rest of this document.
+    removeEventListener("storage", packingChanged);
+    return <MyOfferView offerId={id} />;
+  }),
+  edit: view("Editor", editor, ({ Editor }, { id }) => <Editor slug={null} from={null} offerId={id} />),
+  create: view("Editor", editor, ({ Editor }, { id, query }) => <Editor slug={id} from={from(query)} offerId={null} />),
+  shop: view("ShopEdit", () => import("./ui/ShopEdit"), ({ ShopEdit }, { id }) => <ShopEdit slug={id} />),
+  customers: view("Customers", () => import("./ui/Customers"), ({ Customers }, { id }) => <Customers slug={id} />),
+  report: view("Report", () => import("./ui/Report"), ({ Report }, { id }) => <Report slug={id} />),
+  payments: view("Payments", () => import("./ui/Payments"), ({ Payments }, { id }) => <Payments slug={id} />),
+  bookings: view("Board", () => import("./ui/Board"), ({ Board }, { id, query }) => <Board slug={id} query={query} />),
+  booking: view("BookSetup", () => import("./ui/BookSetup"), ({ BookSetup }, { id }) => <BookSetup slug={id} />),
+  screen: view("Screen", () => import("./ui/Screen"), ({ Screen }, { id, query }) => <Screen slug={id} query={query} />),
+  codes: view("TableSetup", () => import("./ui/TableSetup"), ({ TableSetup }, { id }) => <TableSetup slug={id} />),
+  customs: view("CustomDesk", () => import("./ui/CustomDesk"), ({ Customs }, { id }) => <Customs slug={id} />),
+  custom: view("CustomDesk", () => import("./ui/CustomDesk"), ({ CustomOne }, { id, query, last }) => <CustomOne key={last} slug={id} code={last} query={query} />),
+  makes: view("CustomSetup", () => import("./ui/CustomSetup"), ({ CustomSetup }, { id }) => <CustomSetup slug={id} />),
+  words: view("Words", () => import("./ui/Words"), ({ Words }, { id }) => <Words slug={id} />),
+  top: view("MyTop", () => import("./ui/MyTop"), ({ MyTop }, { id }) => <MyTop slug={id} />),
+};
+/** (two pages in one script are both here once one is) */
+const TWINS: Partial<Record<MerchantRoute, MerchantRoute[]>> = { edit: ["edit", "create"], create: ["edit", "create"], customs: ["customs", "custom"], custom: ["customs", "custom"] };
+const atOf = (path: string): { route: MerchantRoute | null; at: At } => {
+  const url = new URL(path, location.origin);
+  const parts = partsOf(url.pathname);
+  return { route: merchantRoute(parts), at: { id: parts[2], query: url.searchParams, last: parts[4] ?? "" } };
+};
+
+/** A page's script is here from now on, and the words with it: the server hears so (src/client/has.ts). */
+const isHere = (route: MerchantRoute): void => void dictionary.then(() => hasPages(TWINS[route] ?? [route]), () => {});
+/** The page at an address, once its script is here. */
+async function openPage(path: string): Promise<VNode> {
+  const { route, at } = atOf(path);
+  if (!route) return import("./ui/NotFound").then(({ NotFound }) => <NotFound />);
+  const page = await VIEWS[route].open(at);
+  isHere(route);
+  return page;
 }
 
 // A previous version, or a storage quota failure, can leave answers without an index.
@@ -166,23 +133,29 @@ async function signIn() {
   return token;
 }
 
+const opened = atOf(address());
+/** MyOffer consumes a one-shot query before a sheet pushes its own history entry: an already-filled order list would open the sheet on the query URL. */
+const oneShot = opened.route === "orders" && ["new", "pick", "issue"].some(key => opened.at.query.has(key));
+/** Signed in as this tab was (or it kept nothing yet): a page may be drawn before that's settled. (The orders' packing ticks are found by the sign-in: a new tab's wait for it.) */
+const before = signedAsBefore();
+const atOnce = before !== null && (before === "same" || opened.route !== "orders");
+let signed = atOnce;
+if (atOnce && oneShot) forget(`/my/offers/${opened.at.id}`);
+
 // Start the current route’s read while its code loads. The API shares pending
 // requests with useMerchant, and only keeps an answer for the same sign-in.
 const ready = signIn().then(token => {
+  signed = true;
   if (token && token === session()) {
-    const parts = partsOf(location.pathname);
-    const route = merchantRoute(parts);
-    // MyOffer consumes a one-shot query before a sheet pushes its own history
-    // entry. An already-filled order list would open the sheet on the query URL.
-    const query = new URLSearchParams(location.search);
+    const { route, at: { id, query } } = opened;
     const tab = route !== null && TABS.has(route);
-    if (route === "orders" && ["new", "pick", "issue"].some(key => query.has(key))) {
-      forget(`/my/offers/${parts[2]}`);
+    if (oneShot) {
+      if (!atOnce) forget(`/my/offers/${id}`);
       return token;
     }
-    const read = route === "orders" ? getMyOffer(parts[2])
-      : route === "edit" ? getMyDoc(parts[2])
-      : route === "bookings" ? (query.has("see") ? null : getBoard(parts[2], query.get("day") ?? ""))
+    const read = route === "orders" ? getMyOffer(id)
+      : route === "edit" ? getMyDoc(id)
+      : route === "bookings" ? (query.has("see") ? null : getBoard(id, query.get("day") ?? ""))
       : route === "list" ? getMy().then(home => { const shop = shopShown(home.shops, query.get("shop") ?? ""); return shop && getDesk(shop.slug); })
       : tab || route === "create" || route === "weekly" ? getMy() : null;
     void read?.catch(() => {}); // the mounted page owns the error and retry
@@ -190,28 +163,34 @@ const ready = signIn().then(token => {
   return token;
 });
 const dictionary = import("./i18n-my");
+const worded = () => knows("wbToday");
+/** The page at an address where nothing has to be waited for: its script and the words are here (they came with the page, scripts/build.mjs), and so is who's signed in. It's drawn with the first frame then (T107). */
+function pageNow(path: string): VNode | null {
+  if (!signed || !session() || !worded()) return null;
+  const { route, at } = atOf(path);
+  return route && VIEWS[route].now(at);
+}
 // Start resolving the first route before mounting the shell. Later navigations
 // use the same imports, with the browser reusing modules it already loaded.
-const initial = partsOf(location.pathname);
-let firstPage: Promise<VNode> | undefined = openPage(merchantRoute(initial), initial[2], new URLSearchParams(location.search), initial[4]);
+let firstPage: Promise<VNode> | undefined = opened.route && VIEWS[opened.route].here() && worded() ? undefined : openPage(address());
 
 function MyPage({ path }: { path: string }) {
   useLang();
-  const url = new URL(path, location.origin);
-  const parts = partsOf(url.pathname);
-  const route = merchantRoute(parts);
-  const [translated, setTranslated] = useState(false);
-  const [page, setPage] = useState<VNode | null>(null);
+  const { route } = atOf(path);
+  const [now] = useState(() => pageNow(path));
+  const [translated, setTranslated] = useState(worded);
+  const [page, setPage] = useState<VNode | null>(now);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => {
     let gone = false;
-    void dictionary.then(() => { if (!gone) setTranslated(true); }, () => {});
-    const view = firstPage ?? openPage(route, parts[2], url.searchParams, parts[4]);
+    if (!translated) void dictionary.then(() => { if (!gone) setTranslated(true); }, () => {});
+    if (now && route) isHere(route);
+    const view = now ?? firstPage ?? openPage(path);
     firstPage = undefined;
     void Promise.all([ready, view, dictionary]).then(([token, view]) => {
       if (gone) return;
       if (token !== session()) return location.reload();
-      setPage(view);
+      if (!now) setPage(view);
       if (token && route !== null && TABS.has(route)) fetchPlaces();
     }, () => { if (!gone) setFailed(true); });
     return () => { gone = true; };
@@ -241,7 +220,11 @@ let near = false;
 function fetchPlaces() {
   if (near) return;
   near = true;
-  setTimeout(() => void Promise.all([import("./ui/Today"), import("./ui/MyOrders"), import("./ui/MyGoods"), import("./ui/MyShopTab"), import("./ui/MyOffer")]).catch(() => { near = false; }), 2500);
+  setTimeout(() => void Promise.all([import("./ui/Today"), import("./ui/MyOrders"), import("./ui/MyGoods"), import("./ui/MyShopTab"), import("./ui/MyOffer")]).then(() => {
+    hasPages(["home", "list", "goods", "mine", "orders"]);
+    // (their shop as its buyers see it is a tap away: that side's pages too, src/client/ahead.ts)
+    setTimeout(() => void import("./ahead").then(({ bringOther }) => bringOther(), () => {}), 1500);
+  }, () => { near = false; }), 2500);
 }
 
 function MyApp() {
@@ -249,8 +232,8 @@ function MyApp() {
   useLayoutEffect(() => navigate(show, inMy, warmMerchant, merchantDrawable), []);
   // (示例店的商家后台: said above every page, once the merchant's words have come)
   const looking = lookingAt();
-  const [words, setWords] = useState(false);
-  useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
+  const [words, setWords] = useState(worded);
+  useLayoutEffect(() => { if (looking && !words) void dictionary.then(() => setWords(true), () => {}); }, []);
   const parts = partsOf(path.split("?")[0]);
   const route = merchantRoute(parts);
   // on a computer the places stay at the side of every page (ui/Rail.tsx, T96); on a phone it's never fetched

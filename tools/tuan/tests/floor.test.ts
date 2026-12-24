@@ -7,6 +7,7 @@ import { momentOf, type Booking, type BookingPlan } from "../src/engine/booking"
 import { due, floorCsv, floorNow, floorOf, rowsOf, sampleFloor, spotsOf, stateOf, type FloorRow } from "../src/engine/floor";
 import { makeCode } from "../src/engine/ids";
 import { stretchesOf } from "../src/engine/report";
+import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
 
@@ -183,6 +184,23 @@ describe("a hall's home", () => {
     expect(all.amount).toBeLessThan(1000 + 2500);
   });
 
+  it("names whoever comes next whatever their day, three at most, the soonest first (T106)", async () => {
+    const slug = await hall();
+    const noon = (days: number) => momentOf(vancouverDay(Date.now() + days * 86_400_000), 12 * 60);
+    const codes: string[] = [];
+    for (const days of [4, 1, 3, 2]) {
+      const booked = await call<BookingPage>("POST", `/shops/${slug}/bookings`, { key: key(), kind: "pool", at: noon(days), minutes: 60, people: 2, name: `第${days}天`, phone: `604-555-011${days}` });
+      expect(said(booked)).toBe("ok");
+      codes[days] = booked.data.booking.code;
+    }
+    const { today, coming } = (await home(slug)).booking!;
+    expect(today).toBe(0);
+    expect(coming.map((one) => [one.code, one.at])).toEqual([1, 2, 3].map((days) => [codes[days], noon(days)]));
+    // one called off isn't coming, and the next takes its place
+    expect(said(await call("POST", `/my/bookings/${codes[1]}`, { do: "cancel" }, SESSION.leader))).toBe("ok");
+    expect((await home(slug)).booking!.coming.map((one) => one.code)).toEqual([codes[2], codes[3], codes[4]]);
+  });
+
   it("counts a number taken as the first one; and someone who may not see the sales sees none", async () => {
     const slug = await hall({ line: true, kinds: HALL.kinds.slice(1, 2) });
     await open(slug, "snooker", 1);
@@ -222,17 +240,26 @@ describe("a hall's report", () => {
     expect((await home(slug)).booking!.days!.reduce((sum, day) => sum + day.amount, 0)).toBe(24500);
   });
 
-  it("in the small hours has the evening that's being played last, not a new day with nothing in it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: momentOf("2026-12-26", 46) });
-    try {
-      const slug = await hall();
-      await lasted(await open(slug, "party", 1), 90, 60); // from 23:16 till 0:16
-      const { periods } = (await report(slug)).data.floor!;
-      expect(periods.at(-1)).toMatchObject({ day: "2026-12-25", n: 1, amount: 20000 });
-      vi.setSystemTime(momentOf("2026-12-26", 6 * 60 + 1));
-      expect((await report(slug)).data.floor!.periods.slice(-2)).toMatchObject([{ day: "2026-12-25", n: 1 }, { day: "2026-12-26", n: 0 }]);
-    } finally {
-      vi.useRealTimers();
+  it("past midnight still ends with the evening that's on, and so does its home's 今天", async () => {
+    // (one open till two in the morning, and one right through)
+    for (const week of [HALL.week, HALL.week.map(() => ({ from: 0, to: 1440 }))]) {
+      const slug = await hall({ week });
+      const tonight = vancouverDay(Date.now());
+      vi.useFakeTimers({ toFake: ["Date"], now: momentOf(tonight, 1440 + 32) });
+      try {
+        const code = await open(slug, "party", 1);
+        expect(said(await call("POST", `/my/bookings/${code}`, { do: "done" }, SESSION.leader))).toBe("ok");
+        expect((await home(slug)).booking!.days!.at(-1)).toEqual({ day: tonight, n: 1, amount: 20000 });
+        expect((await report(slug)).data.floor!.periods.at(-1)).toMatchObject({ day: tonight, n: 1, amount: 20000 });
+        // the night goes on till six, whoever counts the till after closing: then the next day is on
+        vi.setSystemTime(momentOf(tonight, 1440 + 5 * 60));
+        expect((await home(slug)).booking!.days!.at(-1)).toMatchObject({ day: tonight, n: 1 });
+        vi.setSystemTime(momentOf(tonight, 1440 + 6 * 60 + 1));
+        expect((await home(slug)).booking!.days!.slice(-2)).toMatchObject([{ day: tonight, n: 1 }, { n: 0 }]);
+        expect((await report(slug)).data.floor!.periods.slice(-2)).toMatchObject([{ day: tonight, n: 1 }, { n: 0 }]);
+      } finally {
+        vi.useRealTimers();
+      }
     }
   });
 

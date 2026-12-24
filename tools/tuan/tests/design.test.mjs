@@ -151,7 +151,7 @@ const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.ts
 const tableFiles = ["ui/TableTop.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["main.tsx", "came.ts", "api.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
@@ -164,6 +164,17 @@ test("every word a person reads is there in both languages", () => {
   const all = Object.values(words).flatMap(({ keys }) => keys);
   const twice = all.filter((key, at) => all.indexOf(key) !== at);
   assert.deepEqual(twice, [], "a word is in one of the lists, not two");
+});
+
+test("what a shop starts from is kept whole, in both languages: no ready-made name is longer than its field", () => {
+  // (the fields' own lengths: src/engine/custom.ts and booking.ts, kinds 24; a question and a choice of one, 30)
+  const setups = client("ui/CustomSetup.tsx") + client("ui/BookSetup.tsx");
+  const kinds = [...setups.matchAll(/\bkinds?: (?:\[([^\]]*)\]|"(\w+)")/g)].flatMap(([, many, one]) => (one ? [one] : [...many.matchAll(/"(\w+)"/g)].map(([, key]) => key))).filter((key) => /^(?:cz|bs)(?!Err)[A-Z]/.test(key));
+  const asks = [...setups.matchAll(/\{ name: "(\w+)", kind: "\w+", must: \w+(?:, choices: "(\w+)")? \}/g)].flatMap(([, name, choices]) => [name, choices].filter(Boolean));
+  assert.ok(kinds.length > 10 && asks.length > 15, `${kinds.length} kinds, ${asks.length} questions`);
+  const said = new Map(Object.values(words).flatMap(({ lines }) => lines.map((line) => /^\s+(\w+): \{ zh: "([^"]*)", en: "([^"]*)" \}/.exec(line)).filter(Boolean).map(([, key, zh, en]) => [key, { zh, en }])));
+  const long = [[kinds, 24], [asks, 30]].flatMap(([keys, most]) => keys.flatMap((key) => ["zh", "en"].flatMap((lang) => said.get(key)[lang].split(",").map((one) => one.trim()).filter((one) => [...one].length > most).map((one) => `${key} (${lang}): ${one}`))));
+  assert.deepEqual(long, []);
 });
 
 test("no line is left over: every one is asked for by a page", () => {

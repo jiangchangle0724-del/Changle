@@ -10,10 +10,10 @@
 // the evening before. Pure rules: the server keeps the plan with its shop and the bookings in their own
 // table (migrations/0070_bookings.sql, src/server/bookings.ts).
 import { cleanLine, cleanLines } from "./text";
-import { icsFold, icsText, icsTime } from "./opens";
+import { icsOf } from "./ics";
 import { phoneDigits, phoneKey } from "./phone";
 import { clockOf, slotText, weekdayOf } from "./slots";
-import { vancouverDay, vancouverTime } from "./time";
+import { dayAfter, vancouverDay, vancouverTime } from "./time";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60;
@@ -94,6 +94,8 @@ export interface BookingPlan {
   billLeast?: number;
   /** where to come: a street address, or "" */
   address: string;
+  /** 门牌 (T111): where exactly is told on the ticket, once the booking is confirmed */
+  exact?: true;
   /** what people should know before they come */
   note: string;
 }
@@ -178,7 +180,7 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
   if (raw.line !== undefined && typeof raw.line !== "boolean") return "bad";
   const [billStep, billLeast] = [raw.billStep ?? 1, raw.billLeast ?? 0];
   if (!(BILL_STEPS as readonly unknown[]).includes(billStep) || !(BILL_LEASTS as readonly unknown[]).includes(billLeast)) return "bad";
-  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", ...(raw.exact === true ? { exact: true as const } : {}), note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
 }
 
 /** 分时段价格 (T90) as they're sent, or kept; null where they don't hold. */
@@ -274,7 +276,6 @@ export function presetPlan(preset: BookingPreset, names: readonly string[], addr
 
 // ---------- days and hours ----------
 
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 /** The moment so many minutes into a Vancouver day (past 1440: the next one). */
 export const momentOf = (day: string, minutes: number): number => vancouverTime(day, 0, 0) + minutes * MINUTE;
 
@@ -824,30 +825,18 @@ export const bookingWhen = (one: { at: number; end: number }, lang: "zh" | "en")
 
 /** 加到日历: a booking as a calendar file (RFC 5545), an alert an hour before. It holds nobody's name: what, when, where. */
 export function bookingIcs(event: { slug: string; shop: string; what: string; at: number; end: number; address: string; url: string }, lang: "zh" | "en", now: number): string {
-  const title = `${event.shop} · ${event.what}`;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//changle.ca//Van Finds//EN",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:booking-${event.slug}-${event.at}-${event.end}@changle.ca`,
-    `DTSTAMP:${icsTime(now)}`,
-    `DTSTART:${icsTime(event.at)}`,
-    `DTEND:${icsTime(event.end)}`,
-    `SUMMARY:${icsText(title)}`,
-    ...(event.address ? [`LOCATION:${icsText(event.address)}`] : []),
-    `DESCRIPTION:${icsText(lang === "zh" ? `预约票在「我的」里：${event.url}` : `Your booking is under Me: ${event.url}`)}`,
-    `URL:${event.url}`,
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${icsText(title)}`,
-    "TRIGGER:-PT60M",
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  return `${lines.map(icsFold).join("\r\n")}\r\n`;
+  return icsOf(
+    {
+      uid: `booking-${event.slug}-${event.at}-${event.end}`,
+      title: `${event.shop} · ${event.what}`,
+      when: event,
+      place: event.address,
+      about: lang === "zh" ? `预约票在「我的」里：${event.url}` : `Your booking is under Me: ${event.url}`,
+      url: event.url,
+      alert: 60,
+    },
+    now,
+  );
 }
 
 /** The stretch of time a day's bookings start in: from its start, or the evening before's close, to its own close (or midnight). */
