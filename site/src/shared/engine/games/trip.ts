@@ -12,6 +12,7 @@ type S = { code: string | null; at: number };
 export const trip: GameDef<S> = {
   id: "trip",
   min: 1,
+  out: true,
   init() {
     return { code: null, at: 0 };
   },

@@ -10,8 +10,8 @@ import { useSecondsLeft } from "../common";
 import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
 import { EASE_MARK, onSharedBar } from "./ease";
-import { barAsk, barTag, holdLine, modeName, spotLine, variantLine } from "./guide";
-import { useLimboMusic } from "./music";
+import { barAsk, barTag, holdLine, modeName, spotLine, stepsOf, variantLine } from "./guide";
+import { clank, footstep, useLimboMusic } from "./music";
 import { reduced } from "../../lib/motion";
 import { blindLine, useLinger, useMoment } from "./parts";
 import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
@@ -41,6 +41,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const bar = v.bar ?? classicBar();
   const kind: LimboKind = blind ? "classic" : bar.kind;
   const moving = kind === "moving";
+  const walking = kind === "walk";
   const live = v.phase === "go";
   const open = useReached(live ? v.startAt : null);
   // a moving bar stops before the round ends: then the phones say who kept up
@@ -70,7 +71,15 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (sound) sfx.gong("small", 0.7);
   });
   useArrivals(v.passed, sound, () => sfx.correct());
-  useArrivals(v.failed, sound, () => sfx.sadTrombone(0.7));
+  // (walking under, who came up half way hit the bar)
+  useArrivals(v.failed, sound, () => (walking && v.steps?.[v.failed[v.failed.length - 1]] ? clank() : sfx.sadTrombone(0.7)));
+  // ...and everybody's steps, as their phones count them
+  const steps = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const now = v.steps ?? {};
+    if (sound && live) for (const [id, n] of Object.entries(now)) if (n > (steps.current[id] ?? 0)) footstep(n);
+    steps.current = now;
+  }, [v.steps, sound, live]);
   useArrivals(v.locked, sound);
   useArrivals(blind ? v.out : [], sound, () => sfx.sadTrombone(0.7));
 
@@ -107,7 +116,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
     const missed = blind ? afterBar && lost.includes(s.id) : v.failed.includes(s.id);
     const made = blind ? afterBar && !lost.includes(s.id) : v.passed.includes(s.id);
-    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind && v.leans?.[s.id] !== undefined ? onSharedBar(v.leans[s.id], angleFor(v.level, v.mode, eased(s.id)), v.angle) : undefined };
+    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind && v.leans?.[s.id] !== undefined ? onSharedBar(v.leans[s.id], angleFor(v.level, v.mode, eased(s.id)), v.angle) : undefined, go: live && open && walking ? (v.steps?.[s.id] ?? 0) / stepsOf(bar) : undefined };
   });
   const shot: ShotName = take ? (take.stage === "lean" ? "lean" : take.clip.how) : lobby || (ended && !winner) ? "photo" : ended ? "top" : "table";
 
@@ -148,7 +157,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
           ? tx(`凭感觉往后仰 ${v.angle}°，停住就锁定`, `Lean back ${v.angle}° by feel, and hold still`)
           : moving && stopped
             ? tx("横杆停了，谁跟住了？", "The bar has stopped. Who kept up?")
-            : ((open ? null : spotLine(v.angle, false, zh)) ?? barAsk(bar, v.angle, zh))
+            : ((open ? null : spotLine(v.angle, false, zh, kind)) ?? barAsk(bar, v.angle, zh))
         : !how
           ? blind ? "" : atFloor(v.level, v.mode) ? tx("杆子到底了：都过的话，最慢的出局", "The bar's on the floor: if everyone gets under, the slowest is out") : ""
           : "";

@@ -889,6 +889,7 @@ export class RoomEngine {
     const d = this.d;
     const hostSeat = d.seats.find((s) => s.id === d.host);
     // `table`: who is there as they look, without their names, for the place card of someone who only has the code
+    // `out`: they are in a game with a page of its own, so nobody's line here is open: how long since anything happened (ms)
     return {
       exists: this.exists,
       seated: d.seats.length,
@@ -897,6 +898,7 @@ export class RoomEngine {
       game: d.game?.id ?? null,
       full: d.seats.length >= MAX_SEATS,
       screens: d.screens ?? 0,
+      ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
     };
   }

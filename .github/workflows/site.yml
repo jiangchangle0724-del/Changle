@@ -146,6 +146,7 @@ jobs:
       - run: npx tsx tests/split-late.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
+      - run: npx tsx tests/limbo-steps.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
