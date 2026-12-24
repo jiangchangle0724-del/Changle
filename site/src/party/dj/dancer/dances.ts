@@ -63,7 +63,7 @@ export const FIG_DIR = `${DANCER_DIR}/fig`;
  * Which making of her files this is, in their addresses: a browser keeps them four hours, and an old figure on a new page
  * comes apart. tests/dancer.test.ts works it out from the files and says what to write here when they've changed.
  */
-export const MADE = "7ae9e5ca";
+export const MADE = "b8d6bae6";
 export const figFile = (outfit: string) => `${FIG_DIR}/${cutOf(outfit)}.fig.gz?v=${MADE}`;
 export const danceFile = (id: string) => `${DANCER_DIR}/dance/${id}.bin.gz?v=${MADE}`;
 

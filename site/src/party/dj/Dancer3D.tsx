@@ -83,7 +83,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
     let stop = () => {};
     void (async () => {
       try {
-        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage")]);
+        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }, { makeGlow }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage"), import("./dancer/glow")]);
         if (gone) return;
         // her outfits, each loaded the first time it's wanted (with the dances she's on at the time)
         const outfits = new Map<string, Her>();
@@ -204,8 +204,13 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const still = matchMedia("(prefers-reduced-motion: reduce)");
         // her stage: the floor she's mirrored in, the follow spot on her (dancer/stage.ts)
         const lit = makeStage(scene, renderer, camera, [shadow, flash, lamps.floor], () => still.matches);
+        // (what's brightest on her spills a little light: dancer/glow.ts)
+        const spill = makeGlow(renderer);
         // (an iPhone or iPad as the speaker: her once, not twice, a frame)
-        if (light) lit.plain();
+        if (light) {
+          lit.plain();
+          spill.plain();
+        }
         const pxPerM = () => el.clientWidth / (2 * camera.position.z * tan * camera.aspect);
         let x = 0;
         let goal = 0;
@@ -266,8 +271,12 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             if (t - watchFrom >= WATCH_MS && gaps.length >= WATCH_FRAMES) {
               const mid = gaps.sort((x, y) => x - y)[gaps.length >> 1];
               // (a TV that's only just keeping up: less to draw, watched again)
-              if (mid > EASE_MS && (lit.mirrored() || renderer.shadowMap.enabled)) {
-                if (lit.mirrored()) lit.plain();
+              if (mid > EASE_MS && (spill.on() || lit.mirrored() || renderer.shadowMap.enabled)) {
+                if (spill.on() && lit.mirrored()) {
+                  spill.plain();
+                  lit.plain();
+                } else if (lit.mirrored()) lit.plain();
+                else if (spill.on()) spill.plain();
                 else {
                   lamps.plain();
                   easy = true;
@@ -509,8 +518,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           const lift = lit.update(0, on ? b : null, gel, beamK, flashK);
           lamps.lift(lift);
           renderer.render(scene, camera);
+          const drawn = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+          spill.draw();
           // (the checks read what she dances and wears, and what drawing her costs: dj_dancer_check.py)
-          if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length };
+          if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), ...drawn, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length };
         };
         tell(watch ? "watching" : "on");
         frame();
@@ -519,6 +530,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           for (const o of outfits.values()) o.dispose();
           outfits.clear();
           lit.dispose();
+          spill.dispose();
           shadow.geometry.dispose();
           (shadow.material as import("three").Material).dispose();
           shadowTex.dispose();

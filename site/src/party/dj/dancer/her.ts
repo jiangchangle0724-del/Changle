@@ -80,6 +80,8 @@ export type Her = {
   shapes?: Shape[];
   /** her skirt's points where they are now, in the dance's own place (x y z; for the tests) */
   skirt?: ArrayLike<number> & { slice(): ArrayLike<number> };
+  /** the same of her sleeves, left then right */
+  cloths?: ArrayLike<number>[];
   /** less work a frame (a machine too slow for all of it) */
   easy?(): void;
   /** her hair and skirt back at rest (she was away a while) */

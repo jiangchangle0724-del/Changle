@@ -307,7 +307,7 @@ const silk = (color: number, to = color, len = 0.6, bloom = false) => {
     `
   diffuseColor.rgb *= mix( ${glsl(color)}, ${glsl(to)}, ${bloom ? "smoothstep( -.17, -.02, vCu.y )" : `smoothstep( .1, 1., vCu.y / ${len.toFixed(2)} )`} );
   { vec2 w = vCu * vec2( 34., 7. ); float e = .35, a0 = n2( w ), ax = n2( w + vec2( e, 0. ) ), ay = n2( w + vec2( 0., e ) ); normal = normalize( normal - ( cT * ( ax - a0 ) + cB * ( ay - a0 ) ) * .24 ); }
-  ${bloom ? `vec3 st = stitch( vCu, .030, .12 + .84 * smoothstep( -.10, -.21, vCu.y ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${glsl(to)}, vec3( .35, .50, .82 ), .45 ) * st.y, st.x * .9 ); metalnessFactor = mix( metalnessFactor, .22, st.x ); roughnessFactor = mix( roughnessFactor, .30, st.x );` : ""}`,
+  ${bloom ? `float up_ = smoothstep( -.08, -.22, vCu.y ); vec3 st = stitch( vCu, .034, .08 + .72 * up_ ), s2_ = stitch( vCu + 3.13, .019, .10 + .62 * up_ ); st = mix( s2_, st, st.x ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${glsl(to)}, vec3( .46, .60, .90 ), .30 ) * st.y, st.x * .88 ); metalnessFactor = mix( metalnessFactor, .25, st.x ); roughnessFactor = mix( roughnessFactor, .28, st.x );` : ""}`,
     bloom ? STITCH : "",
     bloom ? "" : `diffuseColor.a = 1. - smoothstep( ${(len * 0.66).toFixed(3)}, ${(len * 0.98).toFixed(3)}, vCu.y );`,
   );

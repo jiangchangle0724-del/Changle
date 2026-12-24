@@ -17,7 +17,7 @@ def _petals(c,n,up,size,k=5,cup=.35,wide=.95,turn=0.,nr=5,na=5):
     return np.concatenate(P),np.concatenate(I)
 class Jewels:
     def __init__(s,w):
-        s.w=w; hm,B=read(W/'web/hair.json',W/'web/hair.bin'); s.hair=B(hm['position']).reshape(-1,3)*HS+HO; m,A=read(HW/'head.json',HW/'head.bin'); x=m['face']; s.face=A(x['pos']).reshape(-1,3).astype(float)*HS+HO; s.fn=A(x['nor']).reshape(-1,3).astype(float); s.ft=A(x['idx']).reshape(-1,3); s.chains=json.load(open(W/'web/person.json'))['hair']['chains']; s.nb=len(BONES)+sum(len(c) for c in s.chains); s.got={}
+        s.w=w; hm,B=read(W/'web/hair.json',W/'web/hair.bin'); s.hair=B(hm['position']).reshape(-1,3)*HS+HO; m,A=read(HW/'head.json',HW/'head.bin'); R=lambda k,n: A(m[k][n]).reshape(-1,3); s.face=np.concatenate([R('face','pos'),R('back','pos')]).astype(float)*HS+HO; s.fn=np.concatenate([R('face','nor'),R('back','nor')]).astype(float); s.ft=np.concatenate([R('face','idx').astype(int),R('back','idx').astype(int)+len(R('face','pos'))]); s.chains=json.load(open(W/'web/person.json'))['hair']['chains']; s.nb=len(BONES)+sum(len(c) for c in s.chains); s.got={}
     def out(s,d,c=(0,3.4,-.6),wide=7.,q=99.):
         """how far out her hair goes from the middle of her head, one way"""
         c=np.asarray(c)*HS+HO; d=np.asarray(d,float); d/=np.linalg.norm(d); v=s.hair-c; r=np.linalg.norm(v,axis=1); k=(v@d)/np.maximum(r,1e-9)>np.cos(np.radians(wide)); return c+d*np.percentile(r[k],q),d

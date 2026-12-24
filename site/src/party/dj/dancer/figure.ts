@@ -450,6 +450,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     eyes: eyeFile ? eyeFile.L[1] : 1.6,
     shapes: file.shapes,
     skirt: cloth?.x,
+    cloths: hung.filter((h) => h.cloth !== cloth).map((h) => h.cloth.x),
     ...moves,
     swing: (dt) => {
       rolls();
