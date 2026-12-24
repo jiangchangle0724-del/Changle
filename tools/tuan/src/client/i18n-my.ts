@@ -241,6 +241,7 @@ export const MY_STRINGS = {
   signInTitle: { zh: "商家请先登录", en: "Merchants sign in first" },
   signInStale: { zh: "登录过期了，请重新登录。", en: "Your sign-in has expired. Please sign in again." },
   signInHere: { zh: "用 changle.ca 的账号登录：填邮箱，收一个验证码。", en: "Sign in with your changle.ca account: your email, then a code we send to it." },
+  signInApp: { zh: "从桌面第一次打开，要再登录一次，以后就不用了。填邮箱，收一个验证码。", en: "Just this once, now that you open it from your home screen: your email, then a code we send to it." },
   signInEmail: { zh: "邮箱", en: "Email" },
   signInSend: { zh: "发验证码", en: "Send me a code" },
   signInSent: { zh: "验证码发到 {email} 了，看一下邮箱（也看看垃圾邮件）。", en: "A code is on its way to {email}. Check your inbox (and spam)." },

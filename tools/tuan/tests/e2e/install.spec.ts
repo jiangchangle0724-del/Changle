@@ -106,7 +106,14 @@ test("今天 asks a merchant for the bell, once: taught on an iPhone in Safari a
   await card(inWeChat).getByRole("button", { name: "教我" }).click();
   await expect(taps(inWeChat)).toHaveText(["点右上角的三个点", "选「在浏览器打开」", "在那边登录，再点一次「通知」，那里接着教你"]);
 
-  // opened from the home screen: a phone that can be told
+  // opened from the home screen the first time: nothing of Safari's came along, so it signs in once more, and says why
+  const bare = await phone(browser, { userAgent: safari("27.0") });
+  await bare.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await bare.goto("/tuan/my");
+  await expect(bare.getByText("从桌面第一次打开，要再登录一次")).toBeVisible();
+  await expect(bare.locator(".signin")).toBeVisible();
+
+  // …and signed in: a phone that can be told
   const app = await phone(browser, { session: SESSION.leader, userAgent: safari("27.0") });
   await app.addInitScript(() => {
     const sub = { options: { applicationServerKey: new Uint8Array([1]).buffer }, toJSON: () => ({ endpoint: "https://push.test/t116", keys: { auth: "a", p256dh: "b" } }) };
