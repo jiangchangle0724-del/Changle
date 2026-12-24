@@ -10,6 +10,7 @@ export const SESSIONS: Record<string, { id: string; name: string; email: string;
   // (the owner on a phone his key hasn't opened)
   "test-session-owner-locked0": { id: "uowner01", name: "Steve", email: "owner@example.com", master: false, owner: true },
   "test-session-visitor-00000": { id: "uvisit01", name: "Visitor", email: "visitor@example.com", master: false },
+  "test-session-friend-000000": { id: "ufriend1", name: "Friend", email: "friend@example.com", master: false },
 };
 
 let mails: unknown[] = [];

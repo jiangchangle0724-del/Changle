@@ -7097,6 +7097,51 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--stop);
   color: var(--color-on-danger);
 }
+/* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it; 推广 and 示例, small, at
+   the picture's other end */
+.good-tag-said {
+  background: var(--color-paper);
+  color: var(--color-text);
+}
+.good-tag-far {
+  right: var(--space-2);
+  left: auto;
+}
+.medal-place {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  background: var(--type-tool);
+  box-shadow: var(--shadow-flat);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.medal-place[data-place="2"] {
+  background: color-mix(in oklab, var(--night) 14%, var(--color-paper));
+}
+.medal-place[data-place="3"] {
+  background: color-mix(in oklab, var(--type-tool) 45%, var(--stop) 30%);
+}
+/* (what's off it, beside a medal: at the other end) */
+.good:has(.medal-place) :is(.good-tag-sale, .good-note) {
+  right: var(--space-2);
+  left: auto;
+}
+/* (the row's last tile: the way there for a merchant) */
+.good-yours .good-pic {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--color-line);
+  background: none;
+  color: var(--color-text-2);
+}
 
 /* ---------- a good's own page (GoodPage.tsx), as a shop's product page is on Shopify or Taobao ---------- */
 /* its pictures, square, edge to edge under the bar: all of each, on a blur of itself */
@@ -7470,6 +7515,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--stop);
   color: var(--color-on-danger);
 }
@@ -7904,6 +7953,11 @@ html:has(.page-grouped) {
 /* nothing here yet: a bag with the sun over its water, drawn in lines */
 .empty-art {
   align-self: center;
+}
+/* (what stands under a picture stands in the middle, as it does) */
+.empty:has(> .empty-art) {
+  align-items: center;
+  text-align: center;
 }
 .empty-art-ground {
   fill: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
@@ -9363,7 +9417,10 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text);
   font-size: var(--text-md);
 }
-.rests-say {
+/* (its people's own words: as large as the rest, on a group buy's page too, whose lines are larger) */
+.rests .rests-say {
+  margin: 0;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 /* a sentence that breaks at its commas, where it has to */
@@ -15235,6 +15292,9 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 .wb-way[data-way="book"] {
   --tile: var(--gel-cyan);
 }
+.wb-way[data-way="top"] {
+  --tile: var(--gel-coral);
+}
 /* (an odd one out has the row to itself, its picture beside its words) */
 .wb-way:last-child:nth-child(odd) {
   display: grid;
@@ -15272,6 +15332,92 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
+}
+/* (推上首页: across both, its words beside its picture) */
+.wb-way-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+.wb-way-wide .wb-way-icon {
+  flex: none;
+  margin: 0;
+}
+.wb-way-said {
+  flex: 1 1 0;
+  display: grid;
+  gap: 2px;
+}
+/* 推上首页 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
+.up-goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+  gap: var(--space-3);
+}
+.up-good {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.up-good[aria-pressed="true"] .good-pic {
+  outline: 3px solid var(--press);
+  outline-offset: 2px;
+}
+.up-tick {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+}
+.up-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.slot-day .up-left {
+  font-size: var(--text-xs);
+}
+.up-list {
+  display: grid;
+  gap: var(--space-4);
+}
+.up-one {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.up-one .good-pic {
+  margin: 0;
+}
+.up-said {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.up-said .link-btn {
+  padding-left: 0;
+}
+.up-acts {
+  gap: 0 var(--space-4);
+}
+.up-numbers {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .wb-way-icon {
   display: grid;

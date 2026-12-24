@@ -144,6 +144,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-words.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-gloss.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts
