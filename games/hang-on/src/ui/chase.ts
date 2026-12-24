@@ -33,7 +33,7 @@ export function chaseCard(v: ChaseView, pic: HTMLElement, level: string): Node[]
       { class: 'tx' },
       h('span', { class: 'what', text: chaseHead(v) }),
       // （窄的手机上只写几秒，chase.css）
-      h('span', { class: 'nm', id: 'chaseTime' }, icon('timer'), h('b', { text: chaseClock(v.t) }), h('i', { text: tr('到顶', ' to the top') })),
+      h('span', { class: 'nm', id: 'chaseTime' }, icon('timer'), h('b', { text: chaseClock(v.t) }), h('i', { text: tr('到顶', '') })),
       h('span', { class: 'sub', id: 'levelName', text: n ? `${level} · ${n}` : level }),
     ),
     icon('right'),
@@ -83,7 +83,7 @@ export function chaseRows(v: ChaseView, me: { name: string; look: Look; color: s
 }
 /** 别人是什么颜色不知道：照名字挑一个，同一个人每次都一样。 */
 const TINTS = ['#4fb0f5', '#ffa53c', '#8fd06a', '#b48cf0', '#f7d048', '#f28ca6'];
-function tint(name: string): string {
+export function tint(name: string): string {
   let n = 7;
   for (const c of name) n = (n * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
   return TINTS[n % TINTS.length] as string;

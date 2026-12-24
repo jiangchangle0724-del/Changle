@@ -23,7 +23,7 @@
 import { existsSync } from "node:fs";
 import { onSharedBar } from "../src/party/limbo/ease";
 import { HYPE_LINES, hypeUrl } from "../src/party/limbo/hype";
-import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch, chestWatch, handover, heldAt } from "../src/party/limbo/measure";
+import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, hitAfter, holdAfter, HYST_DEG, leanFrom, nearFall, nearHit, pastAfter, riseFor, STAND_FREE, STAND_MOST, standingOf, standingWatch, chestWatch, handover, heldAt, underBar, WALK_GIVE, WALK_HIT_MS, WALK_WARN } from "../src/party/limbo/measure";
 import { outEarly } from "../src/party/limbo/tally";
 import { LINES, lineUrl, RECORDED, type Line } from "../src/party/limbo/voice";
 import { EASE_FIRST, easedAngle, limboAngle } from "../src/shared/engine/games/limbo";
@@ -391,7 +391,24 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(outEarly(["d", "e"], scores, 9).length === 0, "nor the champion, nor anyone who wasn't in it");
 }
 
-// ---- 10. the recordings
+// ---- 10. walking under it
+{
+  ok(!underBar(false, 29, 30) && underBar(false, 30, 30), "low enough to walk is the bar's own angle, as at any bar");
+  ok(underBar(true, 30 - WALK_GIVE, 30) && !underBar(true, 29.9 - WALK_GIVE, 30), `and from there ${WALK_GIVE}° up still is: a body bobs as it walks`);
+  // a body bobbing 5° either way round the bar, twice a second, never knocks it; standing up does, in time to feel it was that
+  let up = 0;
+  let most = 0;
+  for (let t = 0; t < 8000; t += 50) most = Math.max(most, (up = hitAfter(up, 27 + 5 * Math.sin((t / 1000) * Math.PI * 4), 30, 50)));
+  ok(most === 0, "bobbing as they walk is no hit");
+  up = 0;
+  let at = 0;
+  for (let t = 0; t < 2000 && !at; t += 50) if ((up = hitAfter(up, 30 - t * 0.06, 30, 50)) >= WALK_HIT_MS) at = t;
+  ok(at > 300 && at < 700, `standing up from under it is one, ${at} ms after they began to`);
+  ok(nearHit(30, 30) === 0 && nearHit(30 - WALK_WARN, 30) === 0 && nearHit(30 - WALK_GIVE, 30) === 1 && nearHit(0, 30) === 1, "the coach calls them down before that, the nearer the harder");
+  ok(riseFor(0.5, 0) === 0.5 && riseFor(0.5, 2400) === 0.5 && riseFor(0.5, 60_000) > 0.25 && riseFor(0.5, 60_000) < 0.3, "somebody who walks softly gets through as well: the longer nothing is felt, the less will do");
+}
+
+// ---- 11. the recordings
 {
   const asked = [...RECORDED.flatMap((lang) => (Object.keys(LINES) as Line[]).map((line) => lineUrl(lang, line))), ...(["zh", "en"] as const).flatMap((lang) => HYPE_LINES.map((l) => hypeUrl(l.id, lang)))];
   const none = asked.filter((url) => !existsSync(new URL(`../public${url}`, import.meta.url)));

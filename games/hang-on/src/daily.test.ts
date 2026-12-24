@@ -6,8 +6,10 @@ import { cleanName, clock, dailyIndex, dayNumber, sideOf, vancouverDay } from '.
 import { DAILY_LEVELS, dailyLevel, tierOfLevel } from './levels';
 
 describe('每日一关', () => {
-  test('按温哥华的日期换（时区表说了算：卑诗省 2026 年起不再拨回冬令时，UTC 晚 7 小时）', () => {
-    // UTC 早上 6 点温哥华还是前一天晚上（不管晚 7 小时还是 8 小时），9 点已经是当天
+  test('按温哥华的日期换：卑诗省 2026 年起一年到头 UTC 晚 7 小时，不问手机（老手机以为冬天是 8 小时，半夜第一个钟头还停在昨天）', () => {
+    expect(vancouverDay(Date.UTC(2026, 11, 25, 6, 59, 59))).toBe('2026-12-24');
+    expect(vancouverDay(Date.UTC(2026, 11, 25, 7, 0))).toBe('2026-12-25');
+    // UTC 早上 6 点温哥华还是前一天晚上，9 点已经是当天
     expect(vancouverDay(Date.UTC(2026, 10, 26, 6, 0))).toBe('2026-11-25');
     expect(vancouverDay(Date.UTC(2026, 10, 26, 9, 0))).toBe('2026-11-26');
     expect(vancouverDay(Date.UTC(2026, 6, 1, 6, 0))).toBe('2026-06-30');

@@ -7,7 +7,7 @@ import { cleanAnswers, slotsOf } from "../engine/slots";
 import { cleanSpot, isNamed, type Named } from "../engine/spot";
 import type { Answers, Day, EventState, Grain, Times } from "../engine/types";
 import type { HostAction } from "../room/event";
-import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { KEY_HEADER, type ApiError, type Came, type Claimed, type ComeBody, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -193,6 +193,8 @@ export const api = {
   host: (code: string, action: HostAction) => call<Hosted>(`/e/${code}/host`, keyFor(code), action),
   /** the start times asked about that suit this phone's person (几点开始) */
   vote: (code: string, starts: number[]) => call<Voted>(`/e/${code}/start`, keyFor(code), { starts }),
+  /** whether this phone's person comes to one of those that are every week */
+  come: (code: string, body: ComeBody) => call<Came>(`/e/${code}/come`, keyFor(code), body),
   /** what opens the ledger on its ticket (算账), for the people in it */
   ledger: (code: string) => call<LedgerWay>(`/e/${code}/ledger`, keyFor(code)),
   claim: (code: string, adminCode: string) => call<Claimed>(`/e/${code}/claim`, keyFor(code), { adminCode }),
