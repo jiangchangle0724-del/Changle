@@ -107,7 +107,7 @@ class Table:
         self.watcher.on("requestfailed", lambda r: print(f"  (watcher: request failed {r.url[:120]} {r.failure})", flush=True))
         self.watcher.locator(".table-btn").click()
         self.watcher.wait_for_timeout(500)
-        self.watcher.locator(".ts-tv").last.click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+        self.watcher.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(self.watcher) and s.get("watch") for s in room(self.host)["seats"])), "Lu just watches")
         self.watcher.keyboard.press("Escape")
         self.watcher.wait_for_timeout(400)
@@ -684,7 +684,7 @@ def t_punchline(t):
     host = t.host
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".ts-tv").last.click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    host.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
@@ -730,7 +730,7 @@ def t_dj(browser):
     ok(room(g)["host"] != me(g), "dj: Steve hosts, Lu doesn't")
     g.locator(".table-btn").click()
     g.wait_for_timeout(500)
-    g.locator(".ts-tv").last.click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    g.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(g) and s.get("watch") for s in room(g)["seats"])), "dj: Lu just watches")
     ok(until(lambda: tv.locator(".dj-floor .dj-dancer").count() == 1, 5000), "dj: one dancer on the big screen's floor: watching, Lu doesn't dance")
     ok("Steve" in tv.locator(".dj-floor").inner_text() and "Lu" not in tv.locator(".dj-floor").inner_text(), "dj: ...it's Steve")
@@ -766,7 +766,7 @@ def small_table(browser, tag):
     w._name = f"{tag}-watcher"
     w.locator(".table-btn").click()
     w.wait_for_timeout(500)
-    w.locator(".ts-tv").last.click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    w.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(w) and s.get("watch") for s in room(host)["seats"])), f"{tag}: Lu just watches")
     w.keyboard.press("Escape")
     w.wait_for_timeout(400)
@@ -939,7 +939,7 @@ def t_ways(browser):
     ok(at(pad, rf"/t/{code}$") and until(lambda: seat(lone, "Zoe") and seat(lone, "Zoe")["on"]), "ways: ...then Zoe is at the table")
 
     # a phone that is mirrored: it has a seat, so 退出 leaves the table
-    act = lambda pg, on: (pg.locator(".table-btn:visible").last.click(), pg.wait_for_timeout(500), pg.locator(".ts-tv").last.click(), pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click())
+    act = lambda pg, on: (pg.locator(".table-btn:visible").last.click(), pg.wait_for_timeout(500), pg.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(), pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click())
     act(new, True)
     ok(until(lambda: (seat(lone, "Ivy") or {}).get("watch") and new.locator(".watch .watch-bar").count() == 1), "ways: Ivy's phone is mirrored")
     new.keyboard.press("Escape")
@@ -1876,7 +1876,7 @@ def t_limbo(t):
     ok(sensing() == 1, "limbo: a player has the motion sensing button")
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".ts-tv").last.click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    host.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
