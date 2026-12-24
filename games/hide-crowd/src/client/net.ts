@@ -21,6 +21,10 @@ const PING_EVERY_MS = 2_000;
 const PINGS_KEPT = 6;
 /** an open line that has brought nothing for this long, not even a pong, is dead: three pings' worth */
 const SILENT_MS = 6_500;
+/** knocking this long without an answer is no use (a network that's there but leads nowhere): it's begun again */
+const OPEN_WITHIN_MS = 5_000;
+/** a phone that slept, or found its network again, often has a line that only looks open: it has this long to bring something */
+const PROVE_WITHIN_MS = 2_500;
 const PING = JSON.stringify({ t: "ping" } satisfies ClientMsg);
 /** time on this page that only goes forward: a device clock put forward or back changes nothing here */
 const clock = () => performance.now();
@@ -54,6 +58,8 @@ export function openRoomClient(
   let refused = false;
   let socket: WebSocket | null = null;
   let retry: number | undefined;
+  let opening: number | undefined;
+  let proving: number | undefined;
   let tries = 0;
   let pinger: number | undefined;
   /**
@@ -82,6 +88,16 @@ export function openRoomClient(
     }
   };
 
+  /** The line that looks open isn't: a new one. */
+  const renew = (dead: WebSocket) => {
+    drop(dead);
+    socket = null;
+    window.clearInterval(pinger);
+    pingAt = null;
+    onStatus("offline");
+    connect();
+  };
+
   const beat = () => {
     const live = socket;
     if (live?.readyState !== WebSocket.OPEN) return;
@@ -89,15 +105,7 @@ export function openRoomClient(
     // a line that looks open but brings nothing, not even its pongs (a phone that changed network,
     // or slept): given up on and opened again, where before it hung until the phone itself noticed,
     // half a minute or more. Not while the page is hidden: a sleeping page's timers say nothing.
-    if (document.visibilityState === "visible" && now - heardAt > SILENT_MS) {
-      drop(live);
-      socket = null;
-      window.clearInterval(pinger);
-      pingAt = null;
-      onStatus("offline");
-      connect();
-      return;
-    }
+    if (document.visibilityState === "visible" && now - heardAt > SILENT_MS) return renew(live);
     // (a ping whose pong is late isn't followed by another: a late pong would be taken for the new one's)
     if (pingAt !== null) return;
     pingAt = now;
@@ -111,7 +119,18 @@ export function openRoomClient(
     const query = new URLSearchParams({ cid: id, key: seatKey(), role, name, lang });
     const next = new WebSocket(`${scheme}//${location.host}${BASE}/api/rooms/${encodeURIComponent(code)}/ws?${query}`);
     socket = next;
+    window.clearTimeout(opening);
+    // (nobody says when an attempt has come to nothing: a phone that changed network in the middle of one waited for
+    // a minute and more)
+    opening = window.setTimeout(() => {
+      if (socket !== next) return;
+      drop(next);
+      socket = null;
+      onStatus("offline");
+      again();
+    }, OPEN_WITHIN_MS);
     next.onopen = () => {
+      window.clearTimeout(opening);
       tries = 0;
       // (a new line: the old one's round trips say nothing about it, Wi-Fi to mobile data say)
       trips.length = 0;
@@ -141,6 +160,7 @@ export function openRoomClient(
     };
     next.onerror = () => onStatus("offline");
     next.onclose = (event) => {
+      window.clearTimeout(opening);
       window.clearInterval(pinger);
       pingAt = null;
       onStatus("offline");
@@ -150,17 +170,28 @@ export function openRoomClient(
     };
   };
 
-  // back from the background (a locked phone): reconnect at once rather than wait for the timer
+  // back from the background (a locked phone), or the network's back: not a moment is waited for a timer
   const wake = () => {
     if (document.visibilityState !== "visible" || stopped || refused) return;
     // (the time asleep isn't silence: the line gets a fresh count before it's judged)
-    heardAt = clock();
-    if (socket && socket.readyState === WebSocket.CLOSED) {
-      if (retry !== undefined) window.clearTimeout(retry);
-      connect();
+    const woke = (heardAt = clock());
+    const live = socket;
+    window.clearTimeout(proving);
+    if (live?.readyState === WebSocket.OPEN) {
+      // it's asked at once, and anything it brings will do
+      beat();
+      proving = window.setTimeout(() => {
+        if (socket === live && live.readyState === WebSocket.OPEN && heardAt === woke && document.visibilityState === "visible") renew(live);
+      }, PROVE_WITHIN_MS);
+      return;
     }
+    // (closed, or an attempt from before it slept)
+    if (retry !== undefined) window.clearTimeout(retry);
+    drop(live);
+    connect();
   };
   document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
 
   connect();
   return {
@@ -174,7 +205,8 @@ export function openRoomClient(
       // on whatever connection had taken its place)
       stopped = true;
       document.removeEventListener("visibilitychange", wake);
-      if (retry !== undefined) window.clearTimeout(retry);
+      window.removeEventListener("online", wake);
+      for (const timer of [retry, opening, proving]) window.clearTimeout(timer);
       window.clearInterval(pinger);
       drop(socket);
       socket = null;
