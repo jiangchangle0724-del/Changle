@@ -65,6 +65,10 @@ export type HostAction =
 /** 转发的目标：某个座位、主机；观众（11-26）：某个观众、所有观众（只有主机能发给观众）。 */
 export type RelayTo = { seat: string } | 'host' | { watch: string } | 'audience';
 
+/** 页面问房间「这条还通吗」、房间自动回的（12-24，src/net/socket.ts）：不叫醒房间，也不算一条消息。 */
+export const LINE_ASK = '?';
+export const LINE_OK = '!';
+
 export type ClientMsg =
   | { t: 'ping'; id: number }
   | { t: 'act'; action: HostAction }
