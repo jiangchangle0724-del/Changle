@@ -325,6 +325,9 @@ const scenes = [
   // (a simulator that has just started takes a minute and a half over its first page: a film alone goes after this one)
   { name: "serious-wait", path: SERIOUS, players: 4, seconds: 100, asked: true },
   { name: "serious-film", path: SERIOUS, players: 4, drive: "serious", seconds: 105, film: true },
+  // 一个人当裁判, as somebody finds it who comes by a link; then all five words and the entry at the end
+  { name: "serious-hello", path: `${SERIOUS}?c=solo`, players: 0, seconds: 45, asked: true },
+  { name: "serious-solo", path: `${SERIOUS}?c=solo`, players: 0, drive: "serious", seconds: 80, film: true },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
   {

@@ -311,13 +311,14 @@ export const GAMES: GameMeta[] = [
     slug: "in-all-seriousness",
     name: t("一本正经", "In All Seriousness"),
     blurb: t("一个冷门词，只有一个人知道真意思", "One obscure word. Only one of you knows what it means."),
-    minPlayers: 3,
+    // (one: 一个人当裁判, party/straightface/SoloStraightFace.tsx)
+    minPlayers: 1,
     maxPlayers: 9,
     gel: "#9d7bff",
     category: "brain",
     minutes: 15,
     ready: true,
-    newUntil: "2026-12-15",
+    newUntil: "2027-01-15",
     solo: { min: 3, hint: t("4 到 9 人最好玩，手机传着看身份", "Best with 4 to 9. The phone goes round for a private peek") },
   },
   {
