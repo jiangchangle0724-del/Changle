@@ -1,6 +1,7 @@
 import { GAME_BY_ID, GAMES, type GameId } from "../../games/registry";
 import type { Lang } from "../../i18n";
 import { TOOLS as PAGES } from "../../tools/ids";
+import { JIAN } from "../../tools/jianDoor";
 
 /**
  * What the site has already, by the names people call it: someone writing "大富翁" or "分账" should
@@ -40,10 +41,11 @@ const TOOLS: [string, Thing][] = [
   ["世界时间|时差|time zone|world clock", tool("clock", PAGES.clock.zh, PAGES.clock.en, "/tools/clock")],
   ["单价|划算|单位换算|换单位|unit price|price per|better buy|unit converter", tool("price", PAGES.price.zh, PAGES.price.en, "/tools/price")],
   ["记账|存钱|看账单|budgeting|track spending", tool("finance", "心里有数", "MoneyLens", "/tools/finance")],
+  ["八字|算命|性格测试|测性格|worth the climb|bazi|birth chart|personality test|personality quiz", tool("jian", "见山", "Worth the Climb", `${JIAN}/`)],
 ];
 
-/** everything here that isn't a game, for the owner to say what a wish became (Owner.tsx) */
-export const TOOLS_HERE = TOOLS.map(([, t]) => ({ to: t.href, name: t.name }));
+/** everything here that isn't a game, for the owner to say what a wish became (Owner.tsx): an address on this site, as the server has it (madeAt in worker/wishes.ts) */
+export const TOOLS_HERE = TOOLS.filter(([, t]) => t.href.startsWith("/")).map(([, t]) => ({ to: t.href, name: t.name }));
 
 const plain = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'");
 /** is this name in it? (English ones as whole words: "dj" isn't in "adjust") */

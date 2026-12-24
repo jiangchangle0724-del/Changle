@@ -1,6 +1,11 @@
 /**
  * 手机上的操作：左边按住拖动是摇杆，右边两只大手套按住就是抓，旁边一个道具键（A9）、一个召唤键。
- * 手柄页和手机局的房主页共用（房主那部手机也要能玩）：在 root 里放一套同样的键，把 pointer 事件接上。
+ * 手柄页和手机局的房主页共用（房主那部手机也要能玩）：在 root 里放一套同样的键，把手指接上。
+ *
+ * 手指看 touch 事件，鼠标和笔看 pointer 事件（12-23）。以前都看 pointer 事件：浏览器把一根手指当成滑动接过去以后
+ * （暂停那张纸里滑一下），有时候这一页再也不发 pointer 事件了，摇杆和两只手套一起死掉，别的键照样点得到
+ * （Chromium 里三根手指乱按一百来轮就碰得到）。touch 事件一直在，而且每一下都带着「现在屏幕上有哪几根手指」：
+ * 就算漏了哪根手指抬起来，下一次碰屏幕就对上了，手不会一直抓着、摇杆不会一直推着。
  *
  * 3.0（12-22）重做的手感：
  * - 摇杆跟着拇指走：推过头了，圆心被拖着跟过来，往回一推马上反向，不用先挪回中间；推到七成多就是满的。
@@ -25,6 +30,8 @@ export interface Controls {
   takeSummon(): boolean;
   /** 摇杆回中、两只手松开：摇杆和抓键被藏起来（菜单、结算）或者页面切到后台时调。 */
   reset(): void;
+  /** 菜单关上了：手指要是一直没离开手套（或者摇杆），接着算。 */
+  resume(): void;
 }
 
 /** 摇杆圈的半径（量得出圈的大小就照圈的：电视局的手柄圈大一号）；推到七成半就是满的，不到 STICK_DEAD 不算（手指按下去会抖一点）。 */
@@ -44,6 +51,14 @@ function capture(el: HTMLElement, id: number): void {
 }
 
 type Hand = 'l' | 'r';
+/** 一根手指，或者鼠标、笔：touch 的号前面带 t，pointer 的带 p，不会混。 */
+interface Finger {
+  id: string;
+  clientX: number;
+  clientY: number;
+}
+const ofTouch = (t: Touch): Finger => ({ id: `t${t.identifier}`, clientX: t.clientX, clientY: t.clientY });
+const ofPointer = (e: PointerEvent): Finger => ({ id: `p${e.pointerId}`, clientX: e.clientX, clientY: e.clientY });
 
 export function bindControls(root: HTMLElement): Controls {
   const q = <T extends HTMLElement>(sel: string): T => {
@@ -68,11 +83,31 @@ export function bindControls(root: HTMLElement): Controls {
   }
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  const win = typeof window === 'undefined' ? undefined : window;
+  const touchy = !!win && 'ontouchstart' in win;
+  /** 这一下归 touch 事件管，pointer 事件这边不算，免得一根手指算两遍。 */
+  const twice = (e: PointerEvent): boolean => touchy && e.pointerType === 'touch';
+  /** 在 el 上按下、挪：touch 和 pointer 两条路接到同一处。抬起来的看下面的 lost、heal。 */
+  const onFinger = (el: HTMLElement, down: (f: Finger) => void, moved: (f: Finger) => void): void => {
+    // 一次来的几根手指全在 changedTouches 里，按在别处的也在：只要按在这个键上的
+    const mine = (e: TouchEvent): Finger[] => Array.from(e.changedTouches).filter((t) => el.contains(t.target as Node)).map(ofTouch);
+    el.addEventListener('touchstart', (e) => mine(e).forEach(down), { passive: true });
+    el.addEventListener('touchmove', (e) => mine(e).forEach(moved), { passive: true });
+    el.addEventListener('pointerdown', (e) => {
+      if (twice(e)) return;
+      capture(el, e.pointerId);
+      down(ofPointer(e));
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!twice(e)) moved(ofPointer(e));
+    });
+  };
+
   // 摇杆：按下的地方就是中心。
   // 12-13 Steve「人完全动不了，摇杆完全卡死，手可以动」：拇指按着摇杆时摇杆区被藏起来（结算、菜单把 .zones、#touch 收掉），
   // 抬手的 pointerup 到不了摇杆区，stickId 一直留着，下一关新按下去全被挡掉，aim 停在最后的方向，小圆点也冻在那。
   // 所以：新按下去总是接管；丢了 pointer capture、手指在别处抬起来、藏起来、切到后台，都回中。
-  let stickId: number | null = null;
+  let stickId: string | null = null;
   let R = STICK_R;
   /** 圆心，屏幕上的位置。 */
   const center = { x: 0, y: 0 };
@@ -81,7 +116,7 @@ export function bindControls(root: HTMLElement): Controls {
     stick.style.left = `${x}px`;
     stick.style.top = `${y}px`;
   };
-  const move = (e: PointerEvent): void => {
+  const move = (e: Finger): void => {
     let dx = e.clientX - center.x;
     let dy = e.clientY - center.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -110,32 +145,21 @@ export function bindControls(root: HTMLElement): Controls {
     stick.style.top = '';
     knob.style.transform = '';
   };
-  zone.addEventListener('pointerdown', (e) => {
-    stickId = e.pointerId;
-    capture(zone, e.pointerId);
+  const stickDown = (f: Finger): void => {
+    stickId = f.id;
     R = stick.offsetWidth ? stick.offsetWidth / 2 - 12 : STICK_R;
-    center.x = e.clientX;
-    center.y = e.clientY;
+    center.x = f.clientX;
+    center.y = f.clientY;
     stick.classList.add('on');
     place();
-    move(e);
-  });
-  zone.addEventListener('pointermove', (e) => {
-    if (e.pointerId === stickId) move(e);
-  });
-  const endStick = (e: PointerEvent): void => {
-    if (e.pointerId === stickId) centre();
+    move(f);
   };
-  zone.addEventListener('pointerup', endStick);
-  zone.addEventListener('pointercancel', endStick);
-  zone.addEventListener('lostpointercapture', endStick);
-  // 手指在摇杆区外面抬起来（没抓到 capture 的时候）也算松手
-  const win = typeof window === 'undefined' ? undefined : window;
-  win?.addEventListener('pointerup', endStick, true);
-  win?.addEventListener('pointercancel', endStick, true);
+  onFinger(zone, stickDown, (f) => {
+    if (f.id === stickId) move(f);
+  });
 
   // 抓键：按住就是抓。每根手指各记各的按着哪几只，两只手的状态是所有手指加起来。
-  const fingers = new Map<number, { l: boolean; r: boolean }>();
+  const fingers = new Map<string, { l: boolean; r: boolean }>();
   const sum = (): void => {
     for (const k of ['l', 'r'] as const) {
       grab[k] = [...fingers.values()].some((f) => f[k]);
@@ -144,7 +168,7 @@ export function bindControls(root: HTMLElement): Controls {
     }
   };
   /** 手指离两只手套各多少个半径（量不出大小时是 null：测试、还没显示出来）。 */
-  const near = (e: PointerEvent): Record<Hand, number> | null => {
+  const near = (e: Finger): Record<Hand, number> | null => {
     const at = (k: Hand): number => {
       const r = keys[k].getBoundingClientRect();
       return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / (r.width / 2);
@@ -153,39 +177,57 @@ export function bindControls(root: HTMLElement): Controls {
     const r = at('r');
     return Number.isFinite(l) && Number.isFinite(r) ? { l, r } : null;
   };
-  const roll = (e: PointerEvent, first: Hand): void => {
+  const roll = (e: Finger, first: Hand): void => {
     const n = near(e);
     // 两只都离得远（手指滑出去了）：还算近的那只
     const f = !n ? { l: first === 'l', r: first === 'r' } : { l: n.l <= KEY_NEAR || (n.r > KEY_NEAR && n.l <= n.r), r: n.r <= KEY_NEAR || (n.l > KEY_NEAR && n.r < n.l) };
-    fingers.set(e.pointerId, f);
+    fingers.set(e.id, f);
     sum();
-  };
-  const lift = (e: PointerEvent): void => {
-    if (fingers.delete(e.pointerId)) sum();
   };
   for (const k of ['l', 'r'] as const) {
     const el = keys[k];
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      capture(el, e.pointerId);
-      roll(e, k);
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (fingers.has(e.pointerId)) roll(e, k);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(type, lift);
+    onFinger(
+      el,
+      (f) => roll(f, k),
+      (f) => {
+        if (fingers.has(f.id)) roll(f, k);
+      },
+    );
+    el.addEventListener('pointerdown', (e) => e.preventDefault());
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  win?.addEventListener('pointerup', lift, true);
-  win?.addEventListener('pointercancel', lift, true);
+
+  /** 这根手指抬起来了（在哪儿抬的都算）。 */
+  const lift = (id: string): void => {
+    if (id === stickId) centre();
+    if (fingers.delete(id)) sum();
+  };
+  // 鼠标、笔：抬起来、丢了 capture；在外面抬起来的（没抓到 capture）也算
+  const lost = (e: PointerEvent): void => lift(`p${e.pointerId}`);
+  for (const el of [zone, keys.l, keys.r]) for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(type, lost);
+  win?.addEventListener('pointerup', lost, true);
+  win?.addEventListener('pointercancel', lost, true);
+  // 手指：每一下都和屏幕上真有的对一遍，没有了的就是抬起来了
+  let onScreen: Touch[] = [];
+  const heal = (e: TouchEvent): void => {
+    onScreen = Array.from(e.touches);
+    const here = new Set(onScreen.map((t) => `t${t.identifier}`));
+    const gone = [...fingers.keys(), ...(stickId ? [stickId] : [])].filter((id) => id.startsWith('t') && !here.has(id));
+    gone.forEach(lift);
+  };
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) win?.addEventListener(type, heal, { capture: true, passive: true });
 
   // 道具、召唤：手指按下去就用（掐了 touchend 浏览器不发 click，所以不靠 click；键盘、读屏点的 click 也算）
   const tapped = { item: false, summon: false };
   const tap = (btn: HTMLButtonElement | null, key: keyof typeof tapped): void => {
     if (!btn) return;
+    const press = (): void => {
+      if (!btn.disabled) tapped[key] = true;
+    };
+    btn.addEventListener('touchstart', press, { passive: true });
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (!btn.disabled) tapped[key] = true;
+      if (!twice(e)) press();
     });
     btn.addEventListener('click', (e) => {
       if (e.detail === 0 && !btn.disabled) tapped[key] = true;
@@ -217,5 +259,14 @@ export function bindControls(root: HTMLElement): Controls {
     }).observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
   }
 
-  return { aim, grab, takeItem: () => take('item'), takeSummon: () => take('summon'), reset };
+  const resume = (): void => {
+    for (const t of onScreen) {
+      const f = ofTouch(t);
+      const on = t.target as Node;
+      if (zone.contains(on)) stickDown(f);
+      for (const k of ['l', 'r'] as const) if (keys[k].contains(on)) roll(f, k);
+    }
+  };
+
+  return { aim, grab, takeItem: () => take('item'), takeSummon: () => take('summon'), reset, resume };
 }

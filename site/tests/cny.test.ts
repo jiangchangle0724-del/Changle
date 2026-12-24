@@ -31,7 +31,8 @@ async function open(lang: Lang, tv = false) {
     isMobile: !tv, hasTouch: !tv, serviceWorkers: "block",
   });
   page.setDefaultNavigationTimeout(180_000);
-  page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
+  // (the browser gives up its own turn between two pages when the next one comes first, and says so: nothing broke)
+  page.on("pageerror", error => { if (/Transition was (aborted|skipped)/.test(error.message)) return; errors.push(error.message); console.error(error.message); });
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith("/api/")) return route.fulfill({ json: url.pathname === "/api/copy" ? { zh: {}, en: {} } : {} });
@@ -222,6 +223,8 @@ async function tv(lang: Lang) {
   await expect(page.locator(".tv-fit .nye-qr svg")).toBeVisible();
   await expect(game).toHaveText(lang === "zh" ? "你画我猜" : "Draw & Guess");
   await expect(page.locator(".nye-hms")).toHaveText("00:00:42");
+  // (each of them in its own gold: Safari leaves a colon that can be seen through, or a digit on its way in, out of a gold they share)
+  for (const one of [".nye-digit", "i"]) await expect(page.locator(".nye-hms " + one).last()).toHaveCSS("background-clip", "text");
   assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth));
   // the clock, the QR code and the name each have a place of their own
   const boxes = await Promise.all([".nye-clock .nye-hms", ".cny-scan", ".tv-wordmark"].map((at) => page.locator(at).boundingBox()));
@@ -258,11 +261,12 @@ async function tv(lang: Lang) {
 }
 
 try {
-  for (const lang of ["zh", "en"] as const) {
+  // (side by side: half the time)
+  await Promise.all((["zh", "en"] as const).map(async lang => {
     await phone(lang);
     await dates(lang);
     await tv(lang);
-  }
+  }));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

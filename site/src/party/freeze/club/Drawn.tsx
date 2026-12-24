@@ -8,12 +8,12 @@ import { DumplingArt } from "../../dj/crowd/Dumpling";
 import { PosePic } from "../poses";
 import type { Guest, Show, Tag } from "./club";
 import { insetsOf } from "./insets";
+import { bonesOf, crownRig, rigOf, seedOf, THICK, type At, type Limb } from "./statue";
 import type { Sign } from "./screen";
-import { statueOf } from "./statue";
 import { viewOf, type Box, type On } from "./view";
 
-/** The grain over a 团子's body, its blank face, or two crosses once it's been pushed over. */
-function Wood({ down }: { down: boolean }) {
+/** The grain over a 团子's body, its blank face (or a glad one), or two crosses once it's been pushed over. */
+function Wood({ down, glad }: { down: boolean; glad: boolean }) {
   return (
     <svg className="fzd-wood" viewBox="0 -16 120 152" aria-hidden="true">
       <g fill="none" stroke="#6a3712" strokeLinecap="round">
@@ -28,8 +28,47 @@ function Wood({ down }: { down: boolean }) {
           <ellipse cx="78" cy="77" rx="6.6" ry="8" />
         </g>
       )}
-      <path d="M54 92h12" stroke="#2a130a" strokeWidth="3.6" strokeLinecap="round" />
+      <path d={glad && !down ? "M50 88q10 10 20 0" : "M54 92h12"} fill="none" stroke="#2a130a" strokeWidth="3.6" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** one 团子 in the drawing's own units, and where its feet are */
+const UNIT = 100;
+const FLOOR = 134;
+const put = ([x, y]: At): [number, number] => [60 + x * UNIT, FLOOR - y * UNIT];
+
+/** An arm or a leg of a statue, bone by bone (statue.ts), growing out of where it's fixed. */
+function Stick({ limb, arm, right, phone }: { limb: Limb; arm: boolean; right: boolean; phone?: boolean }) {
+  const [a, b, c] = limb.map(put);
+  const n = (v: number) => v.toFixed(1);
+  const fat = THICK * UNIT;
+  // the shoe turns with a leg that's off the floor
+  const up = arm ? 0 : Math.min(1, Math.max(0, (FLOOR - c[1] - 9) / 11));
+  const tip = up * ((Math.atan2(c[0] - b[0], c[1] - b[1]) * -180) / Math.PI) * 0.8;
+  const line = `M${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}L${n(c[0])} ${n(c[1])}`;
+  return (
+    <g className="fzd-stick" style={{ transformOrigin: `${n(a[0])}px ${n(a[1])}px` }}>
+      {/* (an edge, so an arm in front of its own body still shows) */}
+      <g className="fzd-edge">
+        <path d={line} style={{ strokeWidth: fat * 2 + 4 }} />
+        {arm && <circle cx={n(c[0])} cy={n(c[1])} r="9.4" />}
+      </g>
+      <path d={line} fill="none" stroke="var(--tc)" strokeWidth={n(fat * 2)} strokeLinecap="round" strokeLinejoin="round" />
+      <g className="fzd-joint">
+        <circle cx={n(a[0])} cy={n(a[1])} r={n(fat * 1.3)} />
+        <circle cx={n(b[0])} cy={n(b[1])} r={n(fat * 1.2)} />
+      </g>
+      {arm ? (
+        <>
+          {phone && <rect x={n(c[0] - 5)} y={n(c[1] - 25)} width="15" height="26" rx="3" fill="#1b1024" />}
+          <circle cx={n(c[0] + (right ? -7 : 7))} cy={n(c[1] - 4)} r="4.4" fill="var(--tc)" />
+          <circle cx={n(c[0])} cy={n(c[1])} r="9.4" fill="var(--tc)" />
+        </>
+      ) : (
+        <ellipse className="fzd-shoe" cx={n(c[0])} cy={n(c[1] + 1.4)} rx="13" ry="7.6" transform={`rotate(${n(tip)} ${n(c[0])} ${n(c[1])})`} />
+      )}
+    </g>
   );
 }
 
@@ -94,7 +133,6 @@ export function Drawn({
   const beat = 60 / (tempo?.bpm ?? 100);
   const style = { ["--beat" as string]: `${beat}s`, ["--beat-delay" as string]: `${tempo ? Math.round(tempo.start - mount) : 0}ms`, ["--line" as string]: `${at?.line ?? 0}px` } as CSSProperties;
   const sign = wood ? cut : lit;
-  const statue = wood ? show.pose : -1;
   return (
     <div className={`fzd is-${show.kind} ${wood ? "is-wood" : ""}`} style={style} aria-hidden="true">
       <span className="fzd-wall" />
@@ -113,14 +151,15 @@ export function Drawn({
         .slice()
         .sort((a, b) => a.on.y - b.on.y)
         .map(({ g, on, bench: back }) => {
-          const s = statueOf(statue, 0.5);
           const h = on.px * 1.36;
           const down = !!g.moved;
           const gold = winner === g.id;
+          const rig = back ? null : gold ? crownRig() : show.kind === "freeze" ? rigOf(show.pose, seedOf(g.id), show.round) : null;
+          const bones = rig && bonesOf(rig, 1);
           return (
             <span
               key={g.id}
-              className={`fzd-one ${down ? "is-down" : ""} ${back ? "is-bench" : ""} ${g.asleep ? "is-asleep" : ""} ${gold ? "is-gold" : ""}`}
+              className={`fzd-one ${bones ? "is-statue" : ""} ${down ? "is-down" : ""} ${back ? "is-bench" : ""} ${g.asleep ? "is-asleep" : ""} ${gold ? "is-gold" : ""}`}
               style={
                 {
                   left: on.x,
@@ -128,15 +167,31 @@ export function Drawn({
                   height: h,
                   width: h * (120 / 152),
                   ["--tc" as string]: g.color,
-                  ["--la" as string]: s ? s.left : gold ? 1 : 0.1,
-                  ["--ra" as string]: s ? s.right : gold ? 1 : 0.1,
-                  ["--tilt" as string]: `${((s?.lean ?? 0) * 57).toFixed(0)}deg`,
+                  ["--tilt" as string]: `${(((rig?.lean ?? 0) * 180) / Math.PI).toFixed(1)}deg`,
+                  ["--up" as string]: `${((-(bones?.lift ?? 0) * UNIT * 100) / 152).toFixed(1)}%`,
+                  ["--big" as string]: bones?.body ?? 1,
                 } as CSSProperties
               }
             >
               <span className="fzd-toy">
-                <DumplingArt prop={g.prop} awake={!g.asleep} />
-                {(wood || gold) && !back && <Wood down={down} />}
+                {bones && (
+                  <svg className="fzd-limbs" viewBox="0 -16 120 152" aria-hidden="true">
+                    {bones.legs.map((l, i) => (
+                      <Stick key={i} limb={l} arm={false} right={i > 0} />
+                    ))}
+                  </svg>
+                )}
+                <span className="fzd-body">
+                  <DumplingArt prop={g.prop} awake={!g.asleep} />
+                  {rig && <Wood down={down} glad={rig.open > 0.4} />}
+                </span>
+                {bones && (
+                  <svg className="fzd-limbs" viewBox="0 -16 120 152" aria-hidden="true">
+                    {bones.arms.map((l, i) => (
+                      <Stick key={i} limb={l} arm right={i > 0} phone={i > 0 && rig?.phone} />
+                    ))}
+                  </svg>
+                )}
               </span>
             </span>
           );

@@ -40,7 +40,7 @@ const MORE: { title: T; lines: T[] }[] = [
       { zh: "揪出坏人：演一出狗血剧，猜谁在撒谎。一个人上台就是独角戏，大家猜 TA 藏着哪个秘密。", en: "Find the culprit: act out a soap opera and guess who's lying. With one on stage it's a monologue: guess which secret they're hiding." },
       { zh: "演技 PK：两个人用不同的状态说同一句台词，比谁更会演。", en: "Acting duel: two people say the same line in two different states." },
       { zh: "名场面：重演有名的电影和电视剧片段，可以先看原片。", en: "Famous scenes: replay a moment from a film or a show. You can watch the original first." },
-      { zh: "朗读：哭着读、憋着笑读、用大臣腔读。平均不到 3 星要受罚。", en: "Read aloud: in tears, with a straight face, as a courtier. Under three stars on average pays." },
+      { zh: "朗读：哭着读、憋着笑读、用大臣腔读。手机听着你读，读到哪亮到哪。平均不到 3 星要受罚。", en: "Read aloud: in tears, with a straight face, as a courtier. The phone listens and lights up the words as you say them. Under three stars on average pays." },
     ],
   },
   {

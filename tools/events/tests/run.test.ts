@@ -12,17 +12,23 @@ import { useArrival } from "../src/arrival";
 import { keepHandoff } from "../src/handoff";
 import { LIVE_KEY, publish } from "../src/publish";
 import { fetchStep, morningTurn, runDay as trigger, type RunOptions, type StepRunner } from "../src/run";
+import { MEETUP_GROUPS } from "../src/follows";
+import { SITE_LISTS } from "../src/lists";
 import { SOURCES } from "../src/sources";
 import { vanParts } from "../src/time";
 import worker from "../src/worker";
 import type { Published } from "../src/types";
 
+/** The fake morning's steps, in order: one a source, more of the ones with more to read (Meetup's groups are read five a step). */
+const PARTS: Record<string, number> = { vpl: 2, rpl: 2, ubc: 2, langara: 2, meetup: Math.ceil(MEETUP_GROUPS.length / 5) };
+const MORNING = SOURCES.flatMap((s) => Array.from({ length: PARTS[s.id] ?? 1 }, (_, part) => `${s.id}:${part}`));
+
 const steps: StepRunner = { fetchSource: (a) => fetchStep(env, a), publish: (a) => publish(env, a.runId, a.note ?? null) };
 /**
  * One trigger of a morning's run; unless a test says how many steps it takes, enough for the whole
- * fake morning (35 steps; a real trigger takes up to 30, src/run.ts MAX_STEPS).
+ * fake morning (a real trigger takes up to 30, src/run.ts MAX_STEPS).
  */
-const runDay = (s: StepRunner, db: D1Database, runId: string, opts: RunOptions = {}) => trigger(s, db, runId, { maxSteps: 100, ...opts });
+const runDay = (s: StepRunner, db: D1Database, runId: string, opts: RunOptions = {}) => trigger(s, db, runId, { maxSteps: 200, ...opts });
 
 /** A library's next page once the events run out: the first page with no events on it. */
 function emptyAfter(page: string): string {
@@ -116,16 +122,14 @@ describe("a morning run", () => {
   it("fetches every source part by part, keeps the raw answers, stores and publishes the next 14 days", async () => {
     const calls = sources();
     const r = await runDay(steps, env.DB, "2026-10-31");
-    // Luma, Vancouver's two pages, Richmond's two, Burnaby's feed, UBC's two, SFU's one, the two teams'
-    // calendars, Capilano's page, Langara's two lists, Douglas's page, VCC's list (nothing coming
-    // up), the 11 Meetup groups followed from the start, the three venues' calendars and
-    // Coquitlam's, the newcomers' organizations', Harbour's, the PNE's, the clubs', the Civic Theatres' and VIFF's, the four tourism boards', Capilano Suspension Bridge's and Vancouver Opera's posts (none: nothing for the AI to read), Showpass's two
-    // answers, one each, Eventbrite and Ticketmaster (skipped: no key)
-    expect(r).toEqual({ steps: 50, done: true, published: true });
+    // (the sites read by a recipe answer 404 here: their own test is tests/lists.test.ts; the posts the
+    // AI reads are none; Eventbrite and Ticketmaster are skipped: no key)
+    expect(r).toEqual({ steps: MORNING.length, done: true, published: true });
     expect(calls.some((u) => u.includes("ticketmaster"))).toBe(false);
     const log = await logOf("2026-10-31");
     // (nothing was handed over for the libraries, and they answer: they're fetched as they always were)
     const direct = { via: "fetch", note: "nothing handed over for this page today: fetched directly" };
+    const empty = (source: string) => ({ source, part: 0, via: "fetch", http_status: 200, found: 0, error: null });
     expect(log).toMatchObject([
       { source: "luma-vancouver", part: 0, via: "fetch", http_status: 200, found: 15, error: null, note: null },
       { source: "vpl", part: 0, ...direct, http_status: 200, found: 40, in_window: 40, added: 40, error: null },
@@ -145,8 +149,10 @@ describe("a morning run", () => {
       { source: "langara", part: 1, http_status: 200, found: 0, error: null },
       { source: "douglas", part: 0, http_status: 200, found: 0, error: null },
       { source: "vcc", part: 0, found: 0, error: null, note: "nothing coming up" },
-      ...Array.from({ length: 11 }, (_, part) => ({ source: "meetup", part, via: "fetch", http_status: 200, found: 0, error: null })),
-      ...["roundhouse", "dance-centre", "evergreen", "coquitlam", "mosaic", "issofbc", "success", "harbour", "pne", "fortune", "celebrities", "civic-theatres", "viff", "north-shore-tourism", "new-west-tourism", "langley-tourism", "richmond-tourism", "capilano-bridge", "vancouver-opera"].map((source) => ({ source, part: 0, via: "fetch", http_status: 200, found: 0, error: null })),
+      ...Array.from({ length: PARTS.meetup }, (_, part) => ({ source: "meetup", part, via: "fetch", http_status: 200, found: 0, error: null })),
+      ...["roundhouse", "dance-centre", "evergreen", "lonsdale-quay", "visit-coquitlam", "west-end", "coquitlam", "mosaic", "issofbc", "success", "harbour", "pne", "fortune", "celebrities", "civic-theatres", "viff"].map(empty),
+      ...SITE_LISTS.map((s) => ({ source: s.id, part: 0, via: "fetch", http_status: 404, error: expect.stringContaining("HTTP 404: not found") })),
+      ...["north-shore-tourism", "new-west-tourism", "langley-tourism", "richmond-tourism", "capilano-bridge", "convention-centre", "chinese-canadian-museum", "push-festival", "gateway-theatre", "music-on-main", "vancouver-opera"].map(empty),
       { source: "showpass", part: 0, http_status: 200, found: 0, error: null },
       { source: "showpass-season", part: 0, http_status: 200, found: 0, error: null },
       { source: "eventbrite", error: "skipped: EVENTBRITE_TOKEN is not set" },
@@ -181,13 +187,15 @@ describe("a morning run", () => {
     expect(counts.filter((c) => c.source === "vpl").map((c) => c.run).sort()).toEqual(["2026-10-31", "2026-11-01"]);
   });
 
-  it("takes turns at 06:xx and 07:xx in Vancouver; the last, 07:40 (14:40 UTC), publishes what it has", () => {
+  it("takes turns at 06:xx and 07:xx in Vancouver; from 07:40 (14:40 UTC) on, they publish what it has", () => {
     const turn = (utc: string) => morningTurn(Date.parse(`2026-12-02T${utc}:00Z`));
     expect(turn("12:40")).toEqual({ runs: false, last: false }); // 05:40
     expect(turn("13:00")).toEqual({ runs: true, last: false }); // 06:00
     expect(turn("13:40")).toEqual({ runs: true, last: false }); // 06:40: no longer the last (2 December)
     expect(turn("14:00")).toEqual({ runs: true, last: false }); // 07:00
+    expect(turn("14:35")).toEqual({ runs: true, last: false }); // 07:35
     expect(turn("14:40")).toEqual({ runs: true, last: true }); // 07:40
+    expect(turn("14:55")).toEqual({ runs: true, last: true }); // 07:55: nothing left to do, once published
     expect(turn("15:00")).toEqual({ runs: false, last: false }); // 08:00
   });
 
@@ -196,15 +204,16 @@ describe("a morning run", () => {
     const morning = (o: { final?: boolean } = {}) => runDay(steps, env.DB, "2026-10-31", { maxSteps: 2, ...o });
     expect(await morning()).toEqual({ steps: 2, done: false, published: false });
     expect(await env.CACHE.get(LIVE_KEY)).toBeNull();
-    // fifty steps, two a trigger: twenty-three more triggers of two, then one with the last two, which publishes
-    for (let i = 0; i < 23; i++) expect(await morning()).toEqual({ steps: 2, done: false, published: false });
-    expect(await morning()).toEqual({ steps: 2, done: true, published: true });
+    // two a trigger until the last one or two are left; that trigger publishes
+    const triggers = Math.ceil(MORNING.length / 2);
+    for (let i = 0; i < triggers - 2; i++) expect(await morning()).toEqual({ steps: 2, done: false, published: false });
+    expect(await morning()).toEqual({ steps: MORNING.length - 2 * (triggers - 1), done: true, published: true });
     expect(await morning({ final: true })).toEqual({ steps: 0, done: true, published: false });
     // each step once, in order, then one publish
     const log = await logOf("2026-10-31");
-    expect(log.map((l) => `${l.source}:${l.part}`)).toEqual(["luma-vancouver:0", "vpl:0", "vpl:1", "rpl:0", "rpl:1", "bpl:0", "ubc:0", "ubc:1", "sfu:0", "ubc-thunderbirds:0", "sfu-red-leafs:0", "capu:0", "langara:0", "langara:1", "douglas:0", "vcc:0", ...Array.from({ length: 11 }, (_, i) => `meetup:${i}`), "roundhouse:0", "dance-centre:0", "evergreen:0", "coquitlam:0", "mosaic:0", "issofbc:0", "success:0", "harbour:0", "pne:0", "fortune:0", "celebrities:0", "civic-theatres:0", "viff:0", "north-shore-tourism:0", "new-west-tourism:0", "langley-tourism:0", "richmond-tourism:0", "capilano-bridge:0", "vancouver-opera:0", "showpass:0", "showpass-season:0", "eventbrite:0", "ticketmaster:0", "publish:0"]);
+    expect(log.map((l) => `${l.source}:${l.part}`)).toEqual([...MORNING, "publish:0"]);
     const run = (await env.DB.prepare("SELECT next_source, steps, triggers, published_at FROM runs WHERE run_id = '2026-10-31'").first())!;
-    expect(run).toMatchObject({ next_source: null, steps: 50, triggers: 26 });
+    expect(run).toMatchObject({ next_source: null, steps: MORNING.length, triggers: triggers + 1 }); // (and the one with nothing left to do)
     expect(run.published_at).toBeTruthy();
     expect((await env.CACHE.get<Published>(LIVE_KEY, "json"))!.count).toBe(103);
   });
@@ -291,7 +300,7 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
     // Since 2 November the libraries refuse the Worker; at 05:50 the job handed their pages over.
     const calls = sources({ librariesRefuse: true });
     await handedOver("2026-10-31", [["vpl", vpl], ["rpl", rpl]]);
-    expect(await runDay(steps, env.DB, "2026-10-31")).toEqual({ steps: 50, done: true, published: true });
+    expect(await runDay(steps, env.DB, "2026-10-31")).toEqual({ steps: MORNING.length, done: true, published: true });
     expect(calls.filter((u) => u.includes("bibliocommons"))).toEqual([]);
     const log = await logOf("2026-10-31");
     const handed = { via: "handoff", http_status: null, error: null };
@@ -310,46 +319,11 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
     // /go/api/status says how each step got its answer
     const status = await api("/go/api/status");
     expect((status.body.steps as { source: string; via: string | null }[]).map((s) => `${s.source}:${s.via}`)).toEqual([
-      "luma-vancouver:fetch",
-      "vpl:handoff",
-      "vpl:handoff",
-      "rpl:handoff",
-      "rpl:handoff",
-      "bpl:fetch",
-      "ubc:fetch",
-      "ubc:fetch",
-      "sfu:fetch",
-      "ubc-thunderbirds:fetch",
-      "sfu-red-leafs:fetch",
-      "capu:fetch",
-      "langara:fetch",
-      "langara:fetch",
-      "douglas:fetch",
-      "vcc:null",
-      ...Array.from({ length: 11 }, () => "meetup:fetch"),
-      "roundhouse:fetch",
-      "dance-centre:fetch",
-      "evergreen:fetch",
-      "coquitlam:fetch",
-      "mosaic:fetch",
-      "issofbc:fetch",
-      "success:fetch",
-      "harbour:fetch",
-      "pne:fetch",
-      "fortune:fetch",
-      "celebrities:fetch",
-      "civic-theatres:fetch",
-      "viff:fetch",
-      "north-shore-tourism:fetch",
-      "new-west-tourism:fetch",
-      "langley-tourism:fetch",
-      "richmond-tourism:fetch",
-      "capilano-bridge:fetch",
-      "vancouver-opera:fetch",
-      "showpass:fetch",
-      "showpass-season:fetch",
-      "eventbrite:null",
-      "ticketmaster:null",
+      ...MORNING.map((step) => {
+        const source = step.split(":")[0];
+        // (VCC has nothing coming up, two have no key: they asked for nothing, nor did the publish)
+        return `${source}:${source === "vpl" || source === "rpl" ? "handoff" : ["vcc", "eventbrite", "ticketmaster"].includes(source) ? null : "fetch"}`;
+      }),
       "publish:null",
     ]);
   });
@@ -490,8 +464,8 @@ describe("the API", () => {
     expect(onDay.some((e) => e.title === "Cambie Scavenger Hunt")).toBe(true);
     const status = await api("/go/api/status");
     expect(status.body.run).toBe("2026-10-31");
-    expect((status.body.steps as unknown[]).length).toBe(51);
-    expect(status.body.progress).toMatchObject({ nextSource: null, steps: 50, triggers: 1 });
+    expect((status.body.steps as unknown[]).length).toBe(MORNING.length + 1); // and the publish
+    expect(status.body.progress).toMatchObject({ nextSource: null, steps: MORNING.length, triggers: 1 });
     // for the daily health check (src/health.ts): how each source last went, and what the runs published
     const ids = (status.body.sources as { id: string }[]).map((s) => s.id);
     expect(ids).toEqual(SOURCES.map((s) => s.id).sort());

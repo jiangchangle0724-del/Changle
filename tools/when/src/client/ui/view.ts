@@ -1,18 +1,20 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, clock, counted, dateLabel, everyoneIn, hoursLabel, leftOf, parseSlot, partLabel, partRange, partsOf, slotKey, slotOver, spanLabel, tally, vancouverDay, weatherAt, weekdayLabel } from "../../engine";
+import { activityOf, atTime, best, counted, everyoneIn, leftOf, offClock, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
 import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
 import type { Guest } from "./Table";
 import { inReach } from "./Weather";
 
-export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number) {
+/** `zone`: whose clock a call between places is read by; every other gathering is in Vancouver's time. */
+export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number, zone: string) {
   const state = g.state!;
-  const { days, grain, settled } = state;
+  const { days, grain, settled, hours } = state;
+  const say = readerOf(state, zone, lang, offClock(days));
   const people = g.everyone;
-  const over = (day: Day, part: Part) => slotOver(day, part, grain, now);
-  const tallies = tally({ days, grain, people, minPeople: state.minPeople });
+  const over = (day: Day, part: Part) => slotOver(day, part, grain, now, hours);
+  const tallies = tally({ days, grain, hours, people, minPeople: state.minPeople });
   const ahead = tallies.filter((x) => !over(x.day, x.part));
   // someone who hasn't said who they are yet isn't counted among those who answered
   const named = people.filter((p) => p.id !== UNNAMED);
@@ -20,7 +22,8 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
   const settledSlot = settled ? slotKey(settled.day, settled.part) : null;
   const setOne = settledSlot ? tallies.find((x) => x.slot === settledSlot) : undefined;
   // the time that was set, counting who is free for all of it (by the period, to the minute)
-  const settledTally = setOne && settled ? atTime(setOne, people, grain, settled.from, settled.to) : null;
+  const settledTally = setOne && settled ? atTime(setOne, people, grain, settled.from, settled.to, hours) : null;
+  const whoComes = settledTally && counted(settledTally);
   const tones = new Map(state.people.map((p, i) => [p.id, i] as const));
   tones.set(UNNAMED, state.people.length);
   const left = leftOf(state, named);
@@ -44,8 +47,10 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
   return {
     state,
     people,
-    parts: partsOf(grain),
-    today: vancouverDay(now),
+    /** how its times are said to whoever holds the phone */
+    say,
+    parts: partsOf(grain, hours),
+    today: say.today(now),
     over,
     /** every time asked about has gone by */
     done: ahead.length === 0,
@@ -71,29 +76,20 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     activity: activityOf(state.title),
     settledSlot,
     settledTally,
+    /** who the ticket counts: free then, or trying to be */
+    coming: whoComes ? people.filter((p) => whoComes.yes.includes(p.id) || whoComes.maybe.includes(p.id)) : [],
+    /** the time that was set has come */
+    begun: !!settled && now >= slotBegins(settled, grain, hours),
     tallyOf: (slot: SlotKey) => tallies.find((x) => x.slot === slot)!,
     /** The minutes a slot stands for, by the period; null otherwise. */
     rangeOf: (slot: SlotKey): Span | null => {
       const at = parseSlot(slot);
-      return at && partRange(grain, at.part);
+      return at && partRange(grain, at.part, hours);
     },
-    /** The weather at a time, where the forecast reaches it. */
-    weatherOf: (day: Day, part: Part, from?: number, to?: number): Weather | null => weatherAt(forecast, { day, grain, part, from, to }, now),
+    /** The weather at a time, where the forecast reaches it. (In a call nobody goes anywhere.) */
+    weatherOf: (day: Day, part: Part, from?: number, to?: number): Weather | null => (say.call ? null : weatherAt(forecast, { day, grain, part, from, to }, now)),
     /** The forecast is on its way, and will reach this day. */
-    weatherSoon: (day: Day): boolean => asking && inReach(vancouverDay(now), day),
+    weatherSoon: (day: Day): boolean => !say.call && asking && inReach(vancouverDay(now), day),
   };
 }
 export type View = ReturnType<typeof viewOf>;
-
-/** "周六晚上", "Sat evening"; a whole day is just the day. */
-export const shortWhen = (day: Day, part: Part, lang: Lang): string => (part === "day" ? weekdayLabel(day, lang) : lang === "zh" ? `${weekdayLabel(day, lang)}${partLabel(part, lang)}` : `${weekdayLabel(day, lang)} ${partLabel(part, lang)}`);
-
-/** The hours of it: the minutes when it has them ("19:30–22:00", "19:30 开始"), a period's own otherwise ("18–24 点", "6 pm–midnight"), nothing for a half or a whole day. */
-export function hoursOf(grain: View["state"]["grain"], part: Part, lang: Lang, from?: number, to?: number): string {
-  if (from !== undefined && to !== undefined) return spanLabel([from, to], lang);
-  if (from !== undefined) return t("startsAt", { time: clock(from, lang) });
-  const range = partRange(grain, part);
-  return range ? (lang === "zh" ? `${hoursLabel(range, lang)} 点` : spanLabel(range, lang)) : "";
-}
-/** "12月26日 · 18–24 点". */
-export const dateAndHours = (view: View, day: Day, part: Part, lang: Lang, from?: number, to?: number): string => [dateLabel(day, lang), hoursOf(view.state.grain, part, lang, from, to)].filter(Boolean).join(" · ");

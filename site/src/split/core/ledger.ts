@@ -141,6 +141,31 @@ export function balances(l: Ledger): Record<string, number> {
   return Object.fromEntries(l.members.map((m, i) => [m.id, nets[i]]));
 }
 
+/**
+ * The transfers made since everyone was last square, in the order they were recorded: this round's. (A ledger that
+ * is kept for months has squared up before, and what was paid then is history. Square now: the round that just ended.)
+ */
+export function sinceSquare(l: Ledger): Transfer[] {
+  const made = transfersOf(l);
+  if (!made.length) return [];
+  const nets = new Map(rosterOf(l).map((id) => [id, 0]));
+  const add = (id: string, n: number) => nets.set(id, nets.get(id)! + n);
+  const all = [...expensesOf(l), ...made].sort((a, b) => a.at - b.at);
+  let from = 0;
+  all.slice(0, -1).forEach((e, i) => {
+    if (e.kind === "transfer") {
+      add(e.from, e.amount);
+      add(e.to, -e.amount);
+    } else {
+      const way = e.refund ? -1 : 1;
+      for (const [id, n] of Object.entries(paidBy(e))) add(id, way * n);
+      for (const [id, part] of Object.entries(portionsOf(e, l))) add(id, -way * part);
+    }
+    if ([...nets.values()].every((n) => n === 0)) from = i + 1;
+  });
+  return all.slice(from).filter((e): e is Transfer => e.kind === "transfer");
+}
+
 /** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done. */
 export type Step = { from: string; to: string; amount: number; paid?: string };
 
@@ -152,6 +177,13 @@ export type Settlement = {
   /** nobody owes anybody */
   clear: boolean;
 };
+
+/** What has been paid this round that isn't one of the plan's own steps (settlement, `others`), in the order it was: it stays in the pictures of the plan beside them. */
+export function alongside(l: Ledger, plan: Settlement): Transfer[] {
+  if (!plan.others.length) return [];
+  const others = new Set(plan.others.map((t) => t.id));
+  return sinceSquare(l).filter((t) => others.has(t.id));
+}
 
 /**
  * The plan to settle up, and how far along it is.

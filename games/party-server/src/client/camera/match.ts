@@ -14,8 +14,8 @@ import { coachBody, likeness, moveWeights, offParts, type Body } from "./body";
 export const ALIKE: Record<Difficulty, number> = { easy: 0.55, medium: 0.62, hard: 0.7 };
 /** A moment nearer the beat wins over a slightly more alike one: this much likeness per window. */
 const NEAR = 0.08;
-/** The frames kept (ms): a beat's window and then some. */
-const KEEP_MS = 3000;
+/** The frames kept (ms): the four beats before a beat, at the slowest tempo there is, and its window. */
+const KEEP_MS = 5000;
 
 export interface Frame {
   /** speaker time */
@@ -156,6 +156,50 @@ const NEAR_FRAME = 70;
 /** A moment not seen (a frame missing) counts as this alike, so every fit has all its moments */
 const UNSEEN = 0.3;
 
+/** How far back it looks for whether they're dancing at all: this many quarter beats (four beats). */
+const BACK = 16;
+/** The coach moving this much over those (weighted radians) says enough about it */
+const DANCED_FROM = 0.9;
+/** ... and the player has to do at least this share of it, the same way */
+const DANCED_SHARE = 0.22;
+
+/**
+ * Dancing at all, over the four beats up to this one: how much of the coach's moving the player did too,
+ * each part the way it went (so a shaky picture, going every way, comes to nothing), as a share of what
+ * it takes: 1 when it's enough, or when there was too little to tell. Around a beat where the coach only
+ * holds a pose, someone standing there looks just like it; over four beats they don't.
+ */
+function dancing(frames: readonly Frame[], run: readonly RunBeat[], b: RunBeat, lag: number, weight: Float32Array): number {
+  const step = b.ms / 4;
+  let mine = 0, theirs = 0, seen = 0;
+  let p0: Body | null = null, c0: Body | null = null;
+  for (let j = -BACK; j <= 1; j++) {
+    const c1 = coachAt(run, b.t + j * step);
+    const p1 = c1 && frameAt(frames, b.t + lag + j * step, 0);
+    if (c0 && c1 && p0 && p1) {
+      seen++;
+      for (let k = 0; k < weight.length; k++) {
+        const sure = Math.min(p0.sure[k]!, p1.sure[k]!);
+        if (sure <= 0) continue;
+        let tc = 0, along = 0;
+        for (let a = 3 * k; a < 3 * k + 3; a++) {
+          const dc = c1.dir[a]! - c0.dir[a]!;
+          tc += dc * dc;
+          along += dc * (p1.dir[a]! - p0.dir[a]!);
+        }
+        if (tc < 1e-9) continue;
+        tc = Math.sqrt(tc);
+        theirs += weight[k]! * sure * tc;
+        mine += (weight[k]! * sure * along) / tc;
+      }
+    }
+    p0 = p1;
+    c0 = c1;
+  }
+  if (seen < 4 || theirs < DANCED_FROM) return 1;
+  return Math.min(1, Math.max(0, mine / (DANCED_SHARE * theirs)));
+}
+
 /** How long after a beat the camera has seen enough to judge it (ms). */
 export const decidedAfter = (d: Difficulty, beatMs: number) => movedWindowMs(d) + beatMs / 4 + NEAR_FRAME;
 
@@ -184,9 +228,10 @@ export function bestMoment(frames: readonly Frame[], run: readonly RunBeat[], i:
     const score = alike - (NEAR * Math.abs(lag)) / win;
     if (!best || score > best.score) best = { t: f.t, alike, score, body: f.body };
   }
+  if (!best) return null;
   // (and which parts were wrong then, against the coach on the beat)
   const onBeat = coach[STEPS.indexOf(0)];
-  return best && { t: best.t, alike: best.alike, off: onBeat ? offParts(best.body, onBeat, weight) : 0 };
+  return { t: best.t, alike: best.alike * dancing(frames, run, b, best.t - b.t, weight), off: onBeat ? offParts(best.body, onBeat, weight) : 0 };
 }
 
 export class CameraJudge {

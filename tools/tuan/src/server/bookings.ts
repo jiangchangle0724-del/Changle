@@ -222,7 +222,7 @@ export async function countsOf(db: D1Database, shopId: string, days: readonly { 
 }
 
 /** An evening goes on till six: what's before that counts to the day before. */
-const EVENING = 6 * 60 * 60_000;
+export const EVENING = 6 * 60 * 60_000;
 /** What a shop's tables came to since a moment, an evening and a kind at a time (src/engine/floor.ts): the ones closed, as they were settled (or to the minute, from before that was kept), and the ones in use up to now, by the plan's rule. */
 export async function floorRowsOf(db: D1Database, shopId: string, since: number, now: number, plan: BookingPlan): Promise<FloorRow[]> {
   const [closed, open] = await db.batch<Row>([

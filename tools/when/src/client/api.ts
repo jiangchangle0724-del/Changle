@@ -6,7 +6,7 @@ import { cleanTimes } from "../engine/minutes";
 import { cleanAnswers, slotsOf } from "../engine/slots";
 import type { Answers, Day, EventState, Grain, Times } from "../engine/types";
 import type { HostAction } from "../room/event";
-import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -76,11 +76,11 @@ export const keepDraft = (code: string, row: { answers: Answers; times: Times })
   Object.keys(row.answers).length > 0 ? write(`when.draft.${code}`, JSON.stringify(row)) : drop(`when.draft.${code}`);
 export const dropDraft = (code: string): void => drop(`when.draft.${code}`);
 /** That draft, as far as it still fits the gathering; null when there is none. */
-export function keptDraft(code: string, state: Pick<EventState, "days" | "grain">): { answers: Answers; times: Times } | null {
+export function keptDraft(code: string, state: Pick<EventState, "days" | "grain" | "hours">): { answers: Answers; times: Times } | null {
   try {
     const kept = JSON.parse(read(`when.draft.${code}`) ?? "null") as { answers?: unknown; times?: unknown } | null;
-    const answers = cleanAnswers(kept?.answers, new Set(slotsOf(state.days, state.grain)));
-    return Object.keys(answers).length > 0 ? { answers, times: cleanTimes(kept?.times, answers, state.grain) } : null;
+    const answers = cleanAnswers(kept?.answers, new Set(slotsOf(state.days, state.grain, state.hours)));
+    return Object.keys(answers).length > 0 ? { answers, times: cleanTimes(kept?.times, answers, state.grain, state.hours) } : null;
   } catch {
     return null;
   }
@@ -93,8 +93,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. `places` (since 2026-12-23): a call between these. `bill` (since 2026-12-23): the ledger it has seen on the ticket, by when that was put there. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number; places?: string[]; bill?: number };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -120,6 +120,10 @@ function note(code: string, more: Partial<Recent>): void {
 export const seated = (code: string, me: string): void => note(code, { seat: true, me });
 /** What this phone has seen of it, so the first page can say what's new: how many have answered, and the day it was set for. */
 export const looked = (code: string, n: number, settled: Day | undefined): void => note(code, { n, settled });
+/** This phone has been shown the ledger on its ticket (算账). Kept beside the list too: the first time it opens a gathering, that isn't in the list yet. */
+const bills = new Map<string, number>();
+export const billSeen = (code: string, at: number): void => (bills.set(code, at), note(code, { bill: at }));
+export const seenBill = (code: string): number | undefined => bills.get(code) ?? recents().find((r) => r.code === code)?.bill;
 const tidy = (code: string): void => (drop(`when.draft.${code}`), drop(`when.admin.${code}`));
 export const forget = (code: string): void => (tidy(code), write("when.recent", JSON.stringify(recents().filter((r) => r.code !== code))));
 
@@ -177,6 +181,8 @@ export const api = {
   host: (code: string, action: HostAction) => call<Hosted>(`/e/${code}/host`, keyFor(code), action),
   /** the start times asked about that suit this phone's person (几点开始) */
   vote: (code: string, starts: number[]) => call<Voted>(`/e/${code}/start`, keyFor(code), { starts }),
+  /** what opens the ledger on its ticket (算账), for the people in it */
+  ledger: (code: string) => call<LedgerWay>(`/e/${code}/ledger`, keyFor(code)),
   claim: (code: string, adminCode: string) => call<Claimed>(`/e/${code}/claim`, keyFor(code), { adminCode }),
 };
 

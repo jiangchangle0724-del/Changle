@@ -117,7 +117,7 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
 write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", path: "/tools", image: picture("default") }));
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
-  clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake.",
+  clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间，定不下来就让大家投票。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake and let them vote on it.",
   price: "两样东西哪个更划算：照着价签打数字，马上知道买哪个、省多少。常买的记一次价，下次看到特价就知道是不是真便宜。斤、磅、公斤、毫升的单价也能换。Type two price tags and see which is the better buy; note what you usually pay, and know a real sale when you see one. Any price per kg, lb, jin or litre too.",
 };
 const toolIds = Object.keys(TOOLS) as ToolId[];
@@ -199,6 +199,8 @@ write(
 );
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default"), head: early("screens", "Finance") }));
+// 见山's (/tools/jian: only the way in from jian.changle.ca, for a member who wants Claude to write; nothing for a search engine)
+write("tools/jian.html", page({ title: `见山 Worth the Climb · ${NAME}`, description: "六道题，画出一座你自己的山。Six questions, and a mountain of your own.", path: null, image: picture("default"), head: [`<meta name="robots" content="noindex" />`, ...early("screens", "Jian")] }));
 write(
   "nye.html",
   page({

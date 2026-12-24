@@ -219,15 +219,23 @@ const REACH = 0.55;
 /**
  * A pose pushed further than its key frames (`k` 1.3: a third bigger): the body's bounce, sway and
  * tilt, the hands' reach from where they hang, the feet's steps and kicks. Hands that keep to their
- * own side stay there (a clap still meets in the middle); an arm can't reach past straight.
+ * own side stay there (a clap still meets in the middle); an arm can't reach past straight; and a hand
+ * that's on the body (at the chin, behind the head, on a hip) stays where it's laid.
  */
 export function exaggerate(p: Pose, k: number): Pose {
   if (k === 1) return p;
   const o: Pose = { ...p };
   for (const a of ANGLES) o[a] = BASE[a] + (p[a] - BASE[a]) * k;
+  const over01 = (v: number, a: number, b: number) => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   const arm = (h: V3, rest: V3, side: 1 | -1): V3 => {
-    const x = rest[0] + (h[0] - rest[0]) * k;
-    const out: V3 = [side > 0 ? (h[0] >= 0 ? Math.max(0, x) : x) : h[0] <= 0 ? Math.min(0, x) : x, rest[1] + (h[1] - rest[1]) * k, rest[2] + (h[2] - rest[2]) * k];
+    // how much it's out in the air: away from the spine, or over the head
+    const air = Math.max(over01(Math.hypot(h[0], h[2]), 0.25, 0.38), over01(h[1], 0.30, 0.42));
+    const kk = 1 + (k - 1) * air;
+    const x = rest[0] + (h[0] - rest[0]) * kk;
+    const out: V3 = [side > 0 ? (h[0] >= 0 ? Math.max(0, x) : x) : h[0] <= 0 ? Math.min(0, x) : x, rest[1] + (h[1] - rest[1]) * kk, rest[2] + (h[2] - rest[2]) * kk];
     // no further from the shoulder than the arm reaches
     const dx = out[0] - side * 0.19;
     const d = Math.hypot(dx, out[1], out[2]);
@@ -241,7 +249,9 @@ export function exaggerate(p: Pose, k: number): Pose {
   };
   o.hR = arm(p.hR, BASE.hR, 1);
   o.hL = arm(p.hL, BASE.hL, -1);
-  const leg = (f: Foot, rest: Foot): Foot => ({ ...f, x: rest.x + (f.x - rest.x) * k, z: f.z * k, lift: f.lift * k });
+  // (from where they stand at rest, on the floor: it doesn't go round with a body that turns)
+  const c = Math.cos(p.turn), s = Math.sin(p.turn);
+  const leg = (f: Foot, rest: Foot): Foot => ({ ...f, x: f.x * k + rest.x * (1 - k) * c, z: f.z * k + rest.x * (1 - k) * s, lift: f.lift * k });
   o.fR = leg(p.fR, BASE.fR);
   o.fL = leg(p.fL, BASE.fL);
   return o;

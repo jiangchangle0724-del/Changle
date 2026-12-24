@@ -84,6 +84,8 @@ const pages: Route[] = [
   { kind: "tool", id: "clock", q: "t=20261223T0130Z&c=vancouver,china" },
   { kind: "finance" },
   { kind: "finance", handoff: "n0nce_made-up_for-a-test-0123456789ABCDEFGH" },
+  { kind: "jian" },
+  { kind: "jian", handoff: "n0nce_made-up_for-a-test-0123456789ABCDEFGH" },
 ];
 for (const r of pages) ok(same(at(pathOf(r)), r), `${pathOf(r)} round-trips`);
 // a game's own link (猜歌名's challenges) keeps its ?c=, and only one that could be one
@@ -105,6 +107,9 @@ for (const bad of ["%3Cscript%3E", "short", "n".repeat(65), "has space in it and
 ok(same(at(`/tools/finance?handoff=${"n".repeat(20)}`), { kind: "finance", handoff: "n".repeat(20) }) && same(at(`/tools/finance?handoff=${"n".repeat(64)}&to=https://elsewhere.example`), { kind: "finance", handoff: "n".repeat(64) }), "a nonce is 20 to 64 of the letters a nonce has, and nothing else in the address is kept");
 ok(pathOf(at(`/tools/finance?handoff=${"n".repeat(43)}&to=https://elsewhere.example`)) === `/tools/finance?handoff=${"n".repeat(43)}`, "the address is written back with the nonce alone");
 ok(titleOf({ kind: "finance" }, "zh") === "心里有数 · 开席 Lazy Susan" && titleOf({ kind: "finance", handoff: "n".repeat(43) }, "en") === "MoneyLens · 开席 Lazy Susan", "心里有数's page is titled with its name");
+// 见山's page here keeps its nonce by the same rule
+ok(same(at(`/tools/jian/?handoff=${"n".repeat(43)}&to=https://elsewhere.example`), { kind: "jian", handoff: "n".repeat(43) }) && same(at("/tools/jian?handoff=short"), { kind: "jian" }), "/tools/jian is 见山's page, with its nonce and nothing else");
+ok(titleOf({ kind: "jian" }, "zh") === "见山 · 开席 Lazy Susan" && titleOf({ kind: "jian", handoff: "n".repeat(43) }, "en") === "Worth the Climb · 开席 Lazy Susan", "见山's page is titled with its name");
 ok(at("/tools/financeX").kind === "home" && at("/tools/finance/more").kind === "home", "an address near it is no page");
 
 // addresses written another way land on the site's own spelling

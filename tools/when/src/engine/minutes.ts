@@ -3,7 +3,7 @@
 // suits the most people, and that stretch is the time that gets set. Only gatherings asked by the
 // period have this: a half day and a whole day have no stated hours.
 import { clock, dayLabel, parseSlot, partRange, slotLabel } from "./slots";
-import type { Answers, Day, Grain, Lang, Part, Person, SlotKey, Times } from "./types";
+import type { Answers, Day, Grain, Hours, Lang, Part, Person, SlotKey, Times } from "./types";
 
 /** The shortest stretch someone can give, and the shortest the best three count as a time to meet. */
 export const MIN_SPAN = 30;
@@ -31,13 +31,13 @@ export function spanOf(person: Pick<Person, "times">, slot: SlotKey, range: Span
  * the period, whole minutes inside the period, half an hour or more. The whole period is left out:
  * it's what an answer without a time already means.
  */
-export function cleanTimes(input: unknown, answers: Answers, grain: Grain): Times {
+export function cleanTimes(input: unknown, answers: Answers, grain: Grain, hours?: Hours): Times {
   const out: Times = {};
   if (grain !== "periods" || !input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
     if (!Object.hasOwn(answers, key)) continue;
     const slot = parseSlot(key);
-    const range = slot && partRange(grain, slot.part);
+    const range = slot && partRange(grain, slot.part, hours);
     if (!range || !Array.isArray(value) || value.length !== 2) continue;
     const [from, to] = value as unknown[];
     if (!Number.isInteger(from) || !Number.isInteger(to)) continue;

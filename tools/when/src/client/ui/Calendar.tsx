@@ -20,7 +20,7 @@ export function AddToCalendar({ state, second = false }: { state: EventState; se
   if (!state.settled) return null;
   const { day, part, at, from, to } = state.settled;
   const file = `${BASE}/api/e/${state.code}/calendar.ics`;
-  const google = googleCalendarUrl({ code: state.code, title: state.title, day, part, setAt: at, from, to });
+  const google = googleCalendarUrl({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part] });
 
   if (inWeChat())
     return (

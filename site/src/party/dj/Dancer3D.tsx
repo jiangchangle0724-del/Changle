@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Mood } from "../../shared/dj/dance";
-import { DANCE_BEATS, danceAt, danceNext, danceRate, IDLES, idleAt, stepsPerBeat, WALKS, type Look } from "./dancer/dances";
+import { DANCE_BEATS, danceAt, danceNext, danceRate, IDLES, idleAt, OUTFITS, stepsPerBeat, WALKS, type Look } from "./dancer/dances";
 import type { Her } from "./dancer/her";
 import { anyGl, glOf, ratioFor, SLOW_MS, WATCH_FRAMES, WATCH_MS, watchFrames } from "./robot3d";
 
@@ -29,6 +29,9 @@ const WALK_MIN_PX = 300;
 const TURN_RAD_S = 4.5;
 const RIGHT_PX = 180;
 const CARD_PX = 90;
+/** A TV that can't keep up is given less to draw, a step at a time, before she's let go: the floor without her mirrored in it;
+ * then no cast shadows, and a pixel per point. */
+const EASE_MS = SLOW_MS * 0.6;
 /** How far her middle keeps from a floor dancer's edge when she picks a spot (not stood behind one). */
 const BODY_PX = 70;
 
@@ -37,8 +40,9 @@ const BODY_PX = 70;
  * 包括动作这些方面都需要去深度优化"; a bar's dancer lifting the room, standing): since Nov 18 the design he
  * chose (a TRELLIS.2 model with the design's photos on it, dancer/her.ts) dancing real dancers' motion
  * capture (dancer/dances.ts): the dance set from the speaker's beat every frame, a beat of the song a
- * beat of the dance; with no song, standing easy. Her hair and skirt swing as she moves (springs);
- * she blinks.
+ * beat of the dance; with no song, standing easy. Since Dec 22 she's made over (Steve: "还是像一张纸一样，
+ * 转身扭动，脸就会扭曲不像是3D捏出来的…模特还是要全面大改造"): a head, a body, hair, clothes and a skirt of real
+ * cloth (dancer/figure.ts), in light that casts shadows; she looks at the room, and blinks.
  * Her look follows the music (Nov 18): its outfit fetched when it's first wanted, changed in a flash
  * of light; its dances. Her rim lights take the room's colour. No graphics chip, her frames too slow,
  * or her files can't load: `onFail` (the robot, then the drawn dancer). `light` (an iPhone or iPad as
@@ -59,7 +63,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
   fail.current = onFail;
   moodNow.current = mood;
   lookNow.current = look;
-  outfitNow.current = outfit;
+  // (checking her, on a page of the developer's own: one outfit all the time)
+  outfitNow.current = import.meta.env.DEV ? () => (window as unknown as { __djOutfit?: string }).__djOutfit ?? outfit() : outfit;
   const roamNow = useRef(roam);
   roamNow.current = roam;
   useEffect(() => {
@@ -78,25 +83,34 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
     let stop = () => {};
     void (async () => {
       try {
-        const [T, { RoomEnvironment }, { loadHer }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyOf, keepHands }, { makeStage }] = await Promise.all([import("three"), import("three/examples/jsm/environments/RoomEnvironment.js"), import("./dancer/her"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage")]);
+        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage")]);
         if (gone) return;
         // her outfits, each loaded the first time it's wanted (with the dances she's on at the time)
         const outfits = new Map<string, Her>();
-        const bodyOfHer = new WeakMap<Her, ReturnType<typeof bodyOf>>();
+        const bodyOfHer = new WeakMap<Her, ReturnType<typeof bodyFrom>>();
+        // (each one's stuffs made ready to draw as it comes, not in the middle of a dance)
+        let warm: ((h: Her) => Promise<unknown>) | null = null;
+        let easy = false;
         const loading = new Map<string, Promise<Her | null>>();
         const firstIdle = idleAt(0).id;
         const fetchOutfit = (outfit: string, dances: string[]) => {
           let p = loading.get(outfit);
           if (!p) {
             p = (async () => {
-              const h = await loadHer(outfit);
+              const h = await loadFigure(outfit);
               await Promise.all(dances.map((d) => h.learn(d).catch(() => {})));
               if (gone) {
                 h.dispose();
                 return null;
               }
               // (her shape for her hands, read now, while she loads, not the first time she dances)
-              bodyOfHer.set(h, bodyOf(h.root));
+              bodyOfHer.set(h, h.shapes ? bodyFrom(h.root, h.shapes) : null);
+              if (easy) h.easy?.();
+              await warm?.(h).catch(() => {});
+              if (gone) {
+                h.dispose();
+                return null;
+              }
               outfits.set(outfit, h);
               return h;
             })().catch(() => null);
@@ -107,9 +121,9 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         // standing easy before she's shown at all, in the look the music has now
         let her = await fetchOutfit(outfitNow.current(), [firstIdle]);
         // (that outfit's file didn't come: her first one)
-        if (!her && outfitNow.current() !== "club") {
-          loading.delete("club");
-          her = await fetchOutfit("club", [firstIdle]);
+        if (!her && outfitNow.current() !== OUTFITS.party[0]) {
+          loading.delete(OUTFITS.party[0]);
+          her = await fetchOutfit(OUTFITS.party[0], [firstIdle]);
         }
         if (!her) throw new Error("no outfit");
         if (!her.knows(firstIdle)) await her.learn(firstIdle);
@@ -125,21 +139,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         renderer.toneMappingExposure = 1.0;
         el.appendChild(renderer.domElement);
         const scene = new T.Scene();
-        // soft reflections, from a room made here (nothing downloaded)
-        const pmrem = new T.PMREMGenerator(renderer);
-        const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        pmrem.dispose();
-        scene.environment = env;
-        scene.environmentIntensity = 0.35;
-        // her colours are a photo's (its studio light in them): mostly an even light, a soft key from the
-        // front, and the room's colour from behind on her edges
-        scene.add(new T.HemisphereLight(0xfff4f8, 0x2a1d3a, 1.25));
-        const key = new T.DirectionalLight(0xfff2e8, 0.9);
-        key.position.set(1.6, 3.2, 5);
-        scene.add(key);
-        const fill = new T.DirectionalLight(0xffeef4, 0.3);
-        fill.position.set(-3, 1.5, 4);
-        scene.add(fill);
+        // (her skin, her hair and her clothes are lit as they'd be: a key from the front that casts her shadows on her,
+        // a soft fill, the room's colour from behind on both her edges: dancer/stage.ts)
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = T.PCFShadowMap;
         // the room's light from behind, both sides (the stage's --gel), looked at again now and then
         const stage = el.closest(".dj-stage") ?? document.documentElement;
         const gelNow = () => getComputedStyle(stage).getPropertyValue("--gel").trim() || "#b072ff";
@@ -151,11 +154,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         };
         let beamK = kOf("--beam-k", 0.9);
         let flashK = kOf("--flash-k", 0.7);
-        const rim = new T.DirectionalLight(gel, 2.2);
-        rim.position.set(-3, 3, -4);
-        const rim2 = new T.DirectionalLight(gel, 1.4);
-        rim2.position.set(3, 2, -3);
-        scene.add(rim, rim2);
+        const lamps = stageLight(scene, renderer, light);
+        lamps.gel(gel);
         scene.add(her.root);
         // a soft shadow under her, so she stands on something; and the flash she changes outfits in
         const glow = (inner: string, outer: string) => {
@@ -196,13 +196,14 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         camera.position.set(0, mid + 0.1, Math.max(((top - bottom) / 2 / tan) * 1.04, 0.6 / tan / camera.aspect));
         camera.lookAt(0, mid, 0);
         if (h > frameH) camera.setViewOffset(w, frameH, 0, 0, w, h);
+        warm = (next) => renderer.compileAsync(next.root, camera, scene);
         her.root.rotation.y = FACE;
         // walking the stage: her canvas's place (stage pixels from her own), where it's going, which
         // way she faces; a metre where she stands, in the stage's pixels
         const coach = el.closest(".dj-coach") as HTMLElement | null;
         const still = matchMedia("(prefers-reduced-motion: reduce)");
         // her stage: the floor she's mirrored in, the follow spot on her (dancer/stage.ts)
-        const lit = makeStage(scene, renderer, camera, [shadow, flash], () => still.matches);
+        const lit = makeStage(scene, renderer, camera, [shadow, flash, lamps.floor], () => still.matches);
         // (an iPhone or iPad as the speaker: her once, not twice, a frame)
         if (light) lit.plain();
         const pxPerM = () => el.clientWidth / (2 * camera.position.z * tan * camera.aspect);
@@ -264,9 +265,15 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             else if (gap < 1000) gaps.push(gap);
             if (t - watchFrom >= WATCH_MS && gaps.length >= WATCH_FRAMES) {
               const mid = gaps.sort((x, y) => x - y)[gaps.length >> 1];
-              // (a TV that's only just keeping up: the floor without her mirrored in it, watched again)
-              if (mid > SLOW_MS * 0.6 && lit.mirrored()) {
-                lit.plain();
+              // (a TV that's only just keeping up: less to draw, watched again)
+              if (mid > EASE_MS && (lit.mirrored() || renderer.shadowMap.enabled)) {
+                if (lit.mirrored()) lit.plain();
+                else {
+                  lamps.plain();
+                  easy = true;
+                  for (const o of outfits.values()) o.easy?.();
+                  renderer.setPixelRatio(Math.min(1, renderer.getPixelRatio()));
+                }
                 watchFrom = 0;
                 gaps.length = 0;
                 return void (raf = requestAnimationFrame(frame));
@@ -286,8 +293,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             const g = gelNow();
             if (g !== gel) {
               gel = g;
-              rim.color.set(gel);
-              rim2.color.set(gel);
+              lamps.gel(gel);
             }
             beamK = kOf("--beam-k", beamK);
             flashK = kOf("--flash-k", flashK);
@@ -438,7 +444,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           // (Nov 25; Steve: "帮我查这个舞蹈，手会穿身体") her hands kept out of her: an arm whose hand or forearm
           // the dance puts in her hips, waist, thighs or skirt turned out until it rests on her (dancer/hands.ts)
           let body = bodyOfHer.get(her!);
-          if (body === undefined) bodyOfHer.set(her!, (body = bodyOf(her!.root)));
+          if (body === undefined) bodyOfHer.set(her!, (body = her!.shapes ? bodyFrom(her!.root, her!.shapes) : null));
           if (body) {
             her!.root.updateMatrixWorld(true);
             keepHands(body);
@@ -472,8 +478,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             turn(head.neck, 0.4, nod * 0.4);
             turn(head.head, 0.6, nod * 0.6);
           }
-          // her hair and skirt follow
-          her!.swing(dt);
+          // her hair and skirt follow (by the time that really went by: on a slow screen they'd fall behind her)
+          // (the page was away a while: her clothes put on her again as she is now)
+          if (gap > 400) her!.still();
+          her!.swing(Math.min(0.2, gap / 1000));
           // her face (Nov 21; Steve: "表情可以做但要很细致"): a soft smile while she dances, a little more
           // and less over a phrase, fainter standing easy; her brows lift a moment as each new dance
           // starts; every change eased over a good part of a second (dancer/her.ts face, expressions.py)
@@ -493,11 +501,12 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             blinkAt = t + (twice ? 160 : 2000 + Math.random() * 4000);
             twice = !twice && Math.random() < 0.2;
           }
+          // (her eyes on the room, wherever the dance has her head)
+          her!.look?.(camera.position);
           her!.root.updateMatrixWorld(true);
           // the stage's lights on the beat, her rim lights with them
           const lift = lit.update(0, on ? b : null, gel, beamK, flashK);
-          rim.intensity = 2.2 * (1 + 0.35 * lift);
-          rim2.intensity = 1.4 * (1 + 0.35 * lift);
+          lamps.lift(lift);
           renderer.render(scene, camera);
           // (the checks read what she dances and wears, and what drawing her costs: dj_dancer_check.py)
           if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
@@ -514,7 +523,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           shadowTex.dispose();
           flash.material.dispose();
           flashTex.dispose();
-          env.dispose();
+          lamps.dispose();
           renderer.dispose();
           // the graphics context back at once (a phone keeps few)
           renderer.forceContextLoss();

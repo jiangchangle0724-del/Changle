@@ -23,14 +23,11 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   question, the city names on the arrival postcard, the big screen's departure board, the
   touchdown and the finale's stamps.
 
-* **The board** is a round turntable around an air-age route map (a polar projection). Since issue
-  #44 the world in the middle is real: NASA's satellite pictures, daylight where the sun is up right now
-  and the city lights where it has set (below, "The real world in the middle"). The ring round it stays
-  printed, each city's space washed in its region's colour. The 3D table has a toy sea in its middle
-  instead, an island for each region (below, "The islands in the middle"); where the table isn't up, the
-  big screen has a 3D globe under the drawn board, wearing the same pictures.
-  A team crossing to another region flies there along the great circle, its own token flying it. On a
-  phone the player picks how big the board is drawn (below, "The map's size").
+* **The board** is a round turntable with a toy sea in its middle, an island for each region (below, "The
+  islands in the middle"); the ring round it is printed, each city's space washed in its region's
+  colour. A screen that can't have the 3D table shows the same toys on the same islands, as pictures
+  (below, "The board without 3D"). A team crossing to another region flies there, from island to island.
+  On a phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
   degrees on a phone or a laptop, at every size of its map, and 38 on the big screen (`boardLean` in
   `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). With the 3D
@@ -76,20 +73,28 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   bounce while there's no hotel yet). One at a time, so a phone draws only that small part again; never
   during a move, with the page hidden, or with reduced motion.
 * **Life on the map** (`art/MapLife.tsx`): now and then (every 13 to 19 s, 7.6 s a flight) a little
-  airliner flies over the map between two cities the teams have been to, in different regions, along
-  the great circle as a token flies it, its contrail behind it; and each city with buildings on the
-  ring glows on the map, a hotel's brighter and wider. It lies between the satellite map and the board
-  (the city dots and the tokens stand over it) and turns with the table. A plane is a small box the
+  airliner flies over the map between two cities the teams have been to, in different regions, the way
+  a token flies it, its contrail behind it; and each city with buildings on the ring glows on the map, a
+  hotel's brighter and wider. It lies between the picture of the islands and the board (the landmarks
+  and the tokens stand over it) and turns with the table. A plane is a small box the
   browser moves by itself, so nothing of the board is drawn again for it; the glows stand still (a
   light that never stops would keep a phone drawing frames all the time). One plane at a time, none
-  while a move plays, with the page hidden or with reduced motion; not over the big screen's globe.
+  while a move plays, with the page hidden or with reduced motion.
 * **Six characters**, one per team colour, each with six moods (idle, happy, shock, sad, curious,
-  smug): 咔嚓 Click, 呼呼 Snooze, 小旗 Flaggy, 背背 Packy, 箱箱 Trunky, 球球 Globey. On the board they
-  stand at 0.88 of their drawing on a phone or a laptop and 0.62 on the big screen (`TOKEN_SCALE` in
-  `art/RoundBoard.tsx`; it was 0.57 everywhere, then 0.8 on the flat board: the lean draws the ring a
-  little smaller, its far side most). Several on one space stand in pairs, each pair further
-  in toward the middle, a little smaller the more there are (`slots`), each whole and wearing its
-  team's letter like the owner's mark on a city; the one whose turn it is hops.
+  smug): 咔嚓 Click, 呼呼 Snooze, 小旗 Flaggy, 背背 Packy, 箱箱 Trunky, 球球 Globey. They are vinyl toys
+  (below, "The board in 3D: toy travelers"), or their pictures. On the board they
+  stand at 0.88 of their drawing on a phone or a laptop and 0.78 on the big screen (`TOKEN_SCALE` in
+  `art/RoundBoard.tsx`). The one whose turn it is hops.
+* **Everybody shows their face.** Every game begins with all the teams on one space. Two on a space stand
+  one behind the other, both in line with it; more in two rows, as for a photograph, a little smaller the
+  more there are (`slots`); teams on spaces next to one another step aside for each other, along
+  the ring no further than the edge of their own space, and inward (`standing`). It's worked out in the
+  board's plane and doesn't mind which way the table is turned, so nobody moves because it turns. The
+  nearer to the viewer is drawn in front, and those sharing a space wear their team's letter, like the
+  owner's mark on a city. The 3D board's toys stand on the same spots, worked out for their own size
+  (`TOY_SCALE`). (Until 12-22 they stood in pairs, each pair further in, made for small drawings: of six
+  toys on Departure the big screen showed two, the others behind them. `tests/slots.test.ts` turns the
+  table all the way round and measures each face.)
 * **Each city** has a poster built around its rule (Venice floods, Tokyo's trains are packed) and a
   passport stamp whose outline is its region's shape.
 * **Moments are animated**: dice landing, banknotes changing hands, cards coming off their deck, the first-person
@@ -112,7 +117,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   inside itself.
 * **The printed things are drawn in code** (SVG, CSS, a canvas for the paper grain) and the sounds are
   synthesised in the browser. What's real comes as files, each credited: the cities' photos and
-  recordings (below), the songs (streamed from Apple), the satellite pictures of the world, and the
+  recordings (below), the songs (streamed from Apple), and the
   game's own music (written for it in code, played with sampled instruments: "The music", below).
 
 ## The screens
@@ -181,12 +186,11 @@ each has to keep doing:
 | `src/client/art/art.css` | The printed things' inks (paper, ink, map, dice, coins, banknotes, weather), their three fonts, and the board, posters and stamps. |
 | `src/client/hud.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), and the big screen's. They come after `styles.css`. |
 | `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, buttons, panels and sheets, the board's place in the page, and the scenes (a move, the touchdown, cards, the quiz). |
-| `src/client/art/characters.tsx` | The six characters and their moods. |
+| `src/client/art/characters.tsx`, `flat.ts`, `flat.json`, `src/client/media/flat/`, `scripts/toys/flat.*` | The six characters and their moods; the pictures of the toys, the islands and the landmarks for the board without 3D, where each goes, and what makes them. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
-| `src/client/art/RoundBoard.tsx`, `RouteMap.tsx` | The round board, and the route map over the world: cities, lamps, flights (and the drawn map that stands in until the pictures are in). |
-| `src/client/art/satellite.ts`, `SatMap.ts`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world in the middle: where the sun is, the pictures (made by the script from NASA's), and their painting under the board. |
+| `src/client/art/RoundBoard.tsx`, `RouteMap.tsx` | The round board, and its middle: whose the cities are (plates, landmarks, flags), flights (and the drawn world a page without the game's files has there). |
+| `src/client/art/SatMap.ts`, `src/client/globe/`, `ui/GlobeLayer.tsx`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world that was in the middle until 12-22. Nothing uses it now; kept until Steve says it can go. (`art/satellite.ts` also has where the sun is and `lightDevice`, which are used.) |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
-| `src/client/globe/` | The big screen's 3D globe where the 3D table isn't up (three.js): the real world day and night, city lights, flights. |
 | `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/toys/` | The board in 3D: the travelers (vinyl toys, their moves, their faces, their things: `toy.ts`), the toy sea and its islands in the middle (`isles.ts`), the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
 | `src/client/ui/` | The screens: `Game.tsx` and `Hud.tsx` (a player's), `Screen.tsx` (big screen), `frame.ts` and `floats.ts` (where the board stands among what floats), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
 | `src/client/sound.ts`, `controls.ts`, `fullscreen.ts`, `keyboard.ts` | Sounds; vibration and shake to roll; full screen; sheets above a phone's keyboard. |
@@ -386,7 +390,8 @@ fills the screen). The big screen always fits the whole board.
 
 ## Being there: the local hit, the arrival's local part, local money
 
-Issue #44's parts 2 and 3 (its part 1, the satellite map: "The real world in the middle", below).
+Issue #44's parts 2 and 3 (its part 1 was the real world in the middle of the board, from NASA's
+satellite pictures; it gave way to the islands on 12-22).
 
 * **The arrival card says where you are, right now**: the city's hello in its own script, how to say
   it (谐音 for a Chinese reader, a respelling with the stressed part in capitals for an English one;
@@ -467,80 +472,50 @@ The game's own music, written for it: **"Boarding Call" (登机广播)**, a medi
 * **Cheap.** Fetched when it's about to play, never in the first load; scheduled on the audio clock; no
   work on any frame.
 
-## The real world in the middle
+## The board without 3D
 
-Issue #44's part 1: the world inside the printed ring is real.
+Not every screen can have the 3D table: many televisions' browsers and old phones have little memory or
+draw it too slowly (`ui/want3d.ts`), and a phone set to less motion doesn't want it. Until 12-22 they had
+another game's look: ink characters from the thirties on a satellite map in the dark. They have the same
+one now, as pictures.
 
-* **The pictures.** By day NASA's Blue Marble: Next Generation (July 2004, with the sea floor's relief:
-  the greenest month for the north, which fills most of the map); after dark NASA's Black Marble 2016,
-  the lights of the cities. Both public domain; the credits page names them with their pages and NASA's
-  terms, as NASA asks ("NASA Earth Observatory"), and says that using them doesn't mean NASA endorses
-  the game. `npm run satellite` (scripts/satellite.mjs, needs ImageMagick with WebP) fetches NASA's own
-  files once and makes them ready; the WebP files it writes are kept in the repo
-  (`src/client/media/map`), so nothing comes from NASA while the game runs and no key is needed:
-
-  | file | size | what for |
-  | --- | --- | --- |
-  | `day-1024.webp`, `night-1024.webp` | 1024 x 1024, 52 + 21 KB | a phone's or a laptop's board: the world from above the North Pole, as `art/geo.ts` `polar` draws it |
-  | `day-512.webp`, `night-512.webp` | 512 x 512, 18 + 6 KB | a phone short of memory or saving data |
-  | `globe-day-4096.webp`, `globe-night-4096.webp` | 4096 x 2048, 415 + 185 KB | the big screen's globe (the whole world) |
-  | `globe-day-2048.webp`, `globe-night-2048.webp` | 2048 x 1024, 132 + 64 KB | a globe whose graphics card can't take 4096 |
-
-  893 KB in all; a phone downloads 73 KB of it, the big screen 600 KB. `tests/satellite.test.ts` holds
-  every file to its size and its share of that.
-* **Day and night are the real ones right now** (`art/satellite.ts`): where the sun is overhead
-  (`globe/sun.ts`), and so how high it stands over each place. Daylight shows the day picture, night the
-  lights, and dusk is soft, from the sun 7 degrees under the horizon to 5 over (`DUSK`), the warm edge of
-  it on the big screen's globe. Each city glows after dark. It moves on every minute.
-* **Never in the way of the first paint.** The board is drawn at once with its old drawn map in the
-  middle (sea, land, the night side). The pictures are fetched when the page next has a quiet moment,
-  decoded off the page's thread and painted into a canvas under the board (`art/SatMap.ts`): the day
-  picture, cut by a small picture of the daylight (160 x 160, stretched smooth: that's the soft dusk),
-  the night picture under it, a little shade toward the edge. Then the drawn map fades out over it.
-  Pictures that can't load (offline, the one-page demo opened from a file) leave the drawn map.
-* **Cheap frames.** The canvas is a layer of its own: the ring over it is drawn again without the world.
-  It turns with the table and moves with a move's camera (it's inside `.board-view`), is painted again
-  only once a minute, and never while a move plays; the drawn map, faded out, isn't painted at all. A
-  phone short of memory or saving data gets the 512 pictures, painted every five minutes. Measured on a
-  390x844 page with the CPU slowed 4x (before and after, in turns): the drag holds 60 frames a second;
-  the first-person ride went from 51 to 46. An earlier set gave 45 before and 41.5 after; measured
-  straight after it, the new page with the picture hidden during the ride gave 47.5, faster than before
-  (the drawn land isn't painted any more). So the cost is headless Chromium blending one more layer with
-  no graphics chip; a phone blends it on its GPU. Check on a real phone with the menu's 测速.
-* **Cities on top, readable.** Each sits at its real latitude and longitude in its region's colour, ringed
-  in ink with a dark halo; the equator and the tropics are printed faintly over the world.
-* **Flights** (`RouteMap.tsx` `FlightPath`; on the big screen `globe/main.ts`). When a team lands in
-  another region, its own token (its character, happy) takes off from the last city once its token is down
-  on the ring (nothing tells the landing before the stamp), climbs and comes down on the new city along
-  the great circle in 2.6 s, its shadow keeping to the ground, the trail drawn behind it, then steps off
-  the map, leaving the route. On the flat map a route that would dip off its southern edge (Sydney to
-  Buenos Aires passes Antarctica) goes the other way round the same circle. Every phone takes off at the
-  same moment, a quarter of a second after the stamp (the thrower's as its camera pulls back out),
-  timed from the stamp as that phone itself plans it (`noteStamp` in `ui/ridePlan.ts`): worked out
-  afresh from the server's clock, a better reading of it arriving mid-move once had the plane leave
-  half a second before the token was down. With reduced motion the route is simply drawn. On the big screen the globe flies the same token, a picture
-  of it facing the room, along the arc while the camera leans in, once the move has played.
-* **The big screen's globe** wears the same pictures in a shader (day, night, dusk, a little light for
-  roundness, the air at its rim): the 4096 ones, or the 2048 ones where a graphics card can't take them,
-  on a light device, or where the drawing is done in software with no graphics card. They go on between
-  moves, never during one or during a flight (the first time takes the page a moment), and the globe
-  comes up once they're on, or after 6 s as painted paper that gives way to them when they are. With
-  reduced motion or without WebGL there's no globe, and the board shows the real world flat, as a
-  phone's does. It comes up without holding the page, as the board's 3D layer does (below, "Coming up
-  without holding the page"; `globe/main.ts`): everything it's ever drawn with is asked for as it's
-  made, the real world's shader too, and `ready` waits for the browser to have built it (3 s at the
-  most); and each picture is fetched and decoded off the page's thread into the very pixels the
-  graphics card takes (`createImageBitmap` on the file's bytes), sent a task each, and let go of
-  once sent. A bitmap's top row is the card's first, where an image's is its last, so the shader
-  reads these the other way up (`turned`); the browser isn't asked to turn them, which it does on
-  the page's thread. Where a browser can't, images as before. On a computer with nothing cached
-  the globe's first frame held the page a fifth of a second, and its two 4096x2048 pictures a
-  quarter between them, sent as images (the browser decoded, turned and copied each on the page's
-  thread as it was sent). Made into bitmaps from the images, the same work came a moment earlier,
-  a tenth each; from the files' bytes, about 10 ms each (three times that if the browser is asked
-  to turn them). Sending them is what's left, the page copying 33 MB each to the graphics process:
-  0.04 to 0.07 s the first (0.15 s once, nothing cached) and 0.02 to 0.03 s the second (measured
-  on the live big screen, 12-04).
+* **The same things, photographed.** `node scripts/toys/flat.cjs` (10 s) stands the 3D board's own toys and
+  islands (`media/3d/*.toy`) under the room's light and takes their pictures into `media/flat`: each of the
+  six from head to base in each of the six moods, at its most telling moment (36 pictures, 6 to 10 KB); the
+  islands from right above (640 px, 86 KB); each city's landmark, and the bank's chest, standing up (23,
+  2 to 4 KB). Each is cut to what's in it. Where it goes, from the foot of what it shows, and where each
+  city's plate is on the map, it writes into `art/flat.json`. After a change to a toy or an island, run it
+  again: `tests/flat.test.ts` fails until then.
+* **On a table too.** Behind the board is a photograph of the 3D one's table with nothing on it, out of
+  focus: 320 pixels across, 2 KB (`BARE=1 npx tsx scripts/photo.cjs`), so where the board is dragged to or
+  leaned to never shows as wrong. On a move the room beyond goes dark, for what's written there.
+* **What stands up.** A toy stands on a base in its team's colour with a pale rim. A city somebody has gets
+  a plate in the owner's colour on its island, its landmark on it and a flag, half down with a mortgage;
+  one just bought springs up after its stamp (`Sights` in `RouteMap.tsx`). They stay upright as the table
+  turns, and the ones nearer the viewer stand in front.
+* **Never a hole.** The board is there before any picture is: the sea's blue in the middle, the bases in the
+  teams' colours. A toy keeps the face it has till the next one's picture is in (`Figure` in
+  `characters.tsx`). Once the islands are in and it's quiet, the faces these teams may pull and all the
+  landmarks are brought in one after another (`bringAll` in `flat.ts`, some 240 KB for four teams), so
+  nothing is asked for in the middle of a move (not on a phone set to save data: there each comes as it's
+  wanted). A phone with the 3D board asks for none of it (`Seen`).
+* **Cheap frames.** The islands are a picture on a layer of its own under the board (`.islesmap`), turned by
+  the browser; the ring over it is drawn again without them. A move on a slowed-down phone page
+  (`scripts/ride-perf.mjs`, 12-22) takes the page about 15 ms a frame where it took 23 with the satellite
+  map and the mask over it, and shows 60 % more frames.
+* **Flights** (`RouteMap.tsx` `FlightPath`; the 3D islands' airliner goes the same way). When a team lands
+  in another region, its own toy, happy, takes off from the last city once its token is down on the ring
+  (nothing tells the landing before the stamp), climbs and comes down on the new city in 2.6 s, its shadow
+  keeping to the ground, the trail drawn behind it, then steps off the map, leaving the route. Where the
+  straight way would pass over the bank's island it goes round it, on the side it would pass it. Every
+  screen takes off at the same moment, a quarter of a second after the stamp (the thrower's as its camera
+  pulls back out), timed from the stamp as that screen itself plans it (`noteStamp` in `ui/ridePlan.ts`):
+  worked out afresh from the server's clock, a better reading of it arriving mid-move once had the plane
+  leave half a second before the token was down. The big screen's sound goes with it, and a first visit's
+  touchdown there waits for it to land. With reduced motion the route is simply drawn.
+* **A page without the game's files** (`dist/demo.html`, opened from a folder: `served` in `base.ts`) still
+  draws everything itself: the ink characters, and the world from above the North Pole with its night side
+  and the flights along the great circles (`art/geo.ts`).
 * **The ring's colours.** Each city's space is washed in its region's colour, mixed into the navy as light
   mixes (20%, `tint` in `RoundBoard.tsx`), so the ring reads as the regions' posters round the world; the
   names stay at 4.4:1 or more against it.
@@ -597,23 +572,22 @@ about 8 s. The waiting teams' question never comes sooner than 6 s after a throw
   that follows the team on turn never still either (12-04; `tests/turn.test.ts`, and a phone at ten
   frames a second in `tests/e2e/phone.spec.ts`).
 * **Three ways to play it** (`ui/Ride.tsx`). "fp": the thrower's phone, first-person, the board
-  leaning back into the night with the departures board flipping up each city passed in the corner
-  of the sky. "flat": the same beats on the board as it rests (leaning back as on a table, and no
+  leaning back with the departures board flipping up each city passed in the corner, over the dark
+  room beyond the table. "flat": the same beats on the board as it rests (leaning back as on a table, and no
   further), for reduced motion, the menu's 第一视角走棋 off, or a throw that stays put. "tv": the big screen pushes in 1.4× and pans 55% of the way to the
   token, leaning as its board rests (with the 3D board in its room, from lower down and closer: the
   3D layer's section), with its own departures board beside the board
   (`ui/Departures.tsx`). Every other phone walks the token on its board as it rests, in step, and
   stamps the landing with the thrower's.
-* **The board stays sharp under the camera.** The far side of an "fp" ride fades into the night by a
-  mask on the board's flat frame (`.board-pan`, `FOG` in `ui/Ride.tsx`), the far part of the view
-  going into the haze, never on the leaning board itself: a mask on a picture in perspective makes
+* **The board stays sharp under the camera.** No mask goes on it: a mask on a picture in perspective makes
   Chromium paint it at one pixel to each of its own whatever the zoom, and the camera's 2.4× push-in
-  blew the names, icons and lines up soft and stepped (11-29). For the same reason a phone's or a
-  laptop's board is drawn twice as big as it shows and shrunk back last in its own transform
-  (`DRAW` in `ui/Board.tsx`, `data-draw` read by `viewBoard`): leaning back at rest under a map made
-  bigger, the satellite map had come out in blocks. On the big screen the board runs past
-  its square as the camera pushes in, and its outermost 4% goes soft into the night there instead of
-  ending at a cut; the dice parked in its corner stay clear of its rounded corner.
+  blew the names, icons and lines up soft and stepped (11-29). (The far side of the drawn board used to
+  fade into a night sky by a mask on its flat frame. Once the table filled the screen, on 12-21, that also
+  cut the board off in a straight line where the frame ended; gone on 12-22, the board ends at its rim on
+  the table.) For the same reason a phone's or a laptop's board is drawn twice as big as it shows and
+  shrunk back last in its own transform (`DRAW` in `ui/Board.tsx`, `data-draw` read by `viewBoard`):
+  leaning back at rest under a map made bigger, the map had come out in blocks. The dice parked in the
+  big screen's corner stay clear of its rounded corner.
 * **Dice are thrown like dice** (`die-throw`, `die-spin`, `die-shadow` in `styles.css`): up from the
   thrower's side, then three hits on the table, each lower, the spin dropping at each (28% of the
   turns left at the first, 7% at the second), and a last rock a hair past the face before it settles.
@@ -660,7 +634,7 @@ about 8 s. The waiting teams' question never comes sooner than 6 s after a throw
   page at 4× CPU slowdown; the menu's 测速 shows the same numbers on a real phone.
 * **What waits for it.** The question, the cash in the top bar and its coins come back with the
   stamp; a first visit's touchdown once the camera is back up (on the big screen, once the plane
-  has flown there on the globe, which it does after the move). Nothing tells the landing before
+  has landed on its island too). Nothing tells the landing before
   the stamp, on any screen (`moveInPlay`): the dice under the board show when they settle, the
   log's lines from the throw on and what the table is waiting for when the token lands, the
   standings and every team's cash with the question. The waiting teams' quiz question about the
@@ -797,15 +771,14 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   the Eiffel Tower, Big Ben and a red bus, N Seoul Tower among cherry trees, the Bank of China tower and a
   junk. Each route's space has an airliner parked nose-first along the ring. Small on purpose: the names
   and set signs stay clear.
-* **Faces.** While the 3D board is on, a team's face everywhere off the board (the chips, the lobby,
-  the reactions, the big screen's lists, the winner's medal) is its traveler's portrait, not the
-  drawn character (`TeamFace` in `ui/common.tsx`, asking `ui/want3d.ts`): chest up, a little from the
+* **Faces.** A team's face everywhere off the board (the chips, the lobby, the reactions, the big
+  screen's lists, the winner's medal) is its traveler's portrait, on every screen, with the 3D board or
+  without (`TeamFace` in `ui/common.tsx`): chest up, a little from the
   side, in a round of the night lit by its team's colour with a ring of it. Each mood is
   its gesture at its most telling moment (happy: arms up; shock: hands out; sad: crying; curious:
   a hand to the chin; smug: hands on the hips), six to a strip (`media/3d/portrait-<key>.webp`, 160 px
   each); a big happy face (over 56 px: the medal) has its own 384 px picture (`-hero`). Made from the
-  shipped travelers (`scripts/toys/portraits.cjs`); the 3D board off, the drawn characters
-  are back, as the tokens are.
+  shipped travelers (`scripts/toys/portraits.cjs`).
 * **The islands in the middle** (`world3d/isles.ts`; every screen's 3D board; Steve picked toys over
   photographs on 12-22: the real-world globe that was here looked out of place among them, and its
   dome hid the far side of the table). A toy sea in a pale tray with a line of gold, an island for each
@@ -823,7 +796,7 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   * **Money.** The bank is the open treasure chest: coins fly out of it and into it, and its lid jumps.
   * **Flights.** A team landing in another region: a little airliner (its tail in the team's colour)
     flies over the sea from the one city's plate to the other's in `FLY_MS`, puffs of the team's colour
-    behind it. On the drawn board the route map flies it, as before.
+    behind it; round the bank's island where it would pass over it. On the board without 3D the toy flies.
   * **A new game**: the islands come up out of the sea one after another, the bank's first, as the board
     shows (0.9 s after, 0.16 s apart), in the opening shot on a phone. Once a game; not with reduced motion.
   Everything with a front (the landmarks, the flags, the chest, its palms) turns to the viewer, a little
@@ -847,8 +820,7 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
   `stage3d.ts`; `cameraFor` works the same lean, turn, zoom and the phone's map zoom out as a view
   and a projection, so a traveler's feet are on its space at rest, while the map is dragged, pinched,
-  turned or leaned by two fingers (above, "The map's size"), and on every frame of a ride. The canvas
-  wears the ride's far-side fade too.
+  turned or leaned by two fingers (above, "The map's size"), and on every frame of a ride.
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
   shows, `.boardwrap.w3d`; the layer fades in over them once its travelers are all there, and they
   step aside when it has: `--dur-emphasis`): the layer reads each one's spot, size and mood, and the ride's token from
@@ -882,8 +854,7 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   panes thrown across it. All painted in code where a move's camera looks (from a little under the
   table's top to some way over it, left of straight ahead). A move's camera comes down lower with
   the room there (`CAM.low`, 62 degrees from overhead, to the drawn board's 52) and looks across
-  the table into it: the tea cup, a chair, the wall. The board's far side isn't faded out there
-  (`stage.room.walls`): it ends at its rim on the table. Behind the canvas `.ride-sky` still wears
+  the table into it: the tea cup, a chair, the wall. Behind the canvas `.ride-sky` still wears
   the wall and the window's glow (`--room-wall`, `--room-glow`, as they are when the move begins:
   `stage.room` in `ui/stage3d.ts`), and the board's middle is its own dark base, not a hole to the
   map under it.

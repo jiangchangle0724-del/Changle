@@ -93,10 +93,14 @@ final class Finger: XCTestCase {
 
   // ---------- the one who starts it ----------
 
-  func test1Start() throws {
+  func test2Start() throws {
     let start = page.buttons["开一个账本"].firstMatch
     try open(URL(string: site)!, until: start)
-    look("1 the first page", [("start a ledger", start), ("the example", button("先看看示例")), ("sign in", button("登录找回账本"))])
+    // (after the friend's walk the phone has a ledger, so its first page is the list; alone, it is the welcome)
+    let friends = saying("惠斯勒周末")
+    var first: [(String, XCUIElement)] = [("start a ledger", start)]
+    if friends.exists { first.append(("the friend's ledger", friends)) } else { first += [("the example", button("先看看示例")), ("sign in", button("登录找回账本"))] }
+    look("1 the first page", first)
 
     let name = field("账本叫什么"), me = field("你的名字"), others = field("有谁")
     tap(start, for: name, "2 the sheet to start one")
@@ -105,16 +109,22 @@ final class Finger: XCTestCase {
     let begin = page.buttons["开账本"].firstMatch
     look("2 the sheet to start one", [("its name", name), ("begin", begin)])
     type(in: name, "周末露营")
-    look("3 its name, typed", [("its name", name), ("your name", me), ("begin", begin)])
+    // (your own name is asked for only by a phone that hasn't heard it)
+    let asked = me.exists
+    var typed: [(String, XCUIElement)] = [("its name", name), ("begin", begin)]
+    if asked { typed.append(("your name", me)) }
+    look("3 its name, typed", typed)
     // (the keyboard's own next key goes from field to field)
     safari.typeText("\n")
     sleep(2)
-    safari.typeText("小北")
-    sleep(2)
-    look("4 the next key, and your name", [("your name", me), ("who else", others), ("begin", begin)])
-    say("4 the next key, and your name", "typed into", text(me), text(me) == "小北")
-    safari.typeText("\n")
-    sleep(2)
+    if asked {
+      safari.typeText("小北")
+      sleep(2)
+      look("4 the next key, and your name", [("your name", me), ("who else", others), ("begin", begin)])
+      say("4 the next key, and your name", "typed into", text(me), text(me) == "小北")
+      safari.typeText("\n")
+      sleep(2)
+    }
     safari.typeText("小美、大伟")
     sleep(2)
     look("5 who else, typed", [("who else", others), ("add them", page.buttons["加上"].firstMatch), ("begin", begin)])
@@ -192,8 +202,9 @@ final class Finger: XCTestCase {
     sleep(4)
     look("18 upright again", [("record", record), ("its row", row)])
 
-    // a finger from the screen's edge goes back, as anywhere in Safari
-    drag(safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0)), 330, 0)
+    // a finger from the screen's edge goes back, as anywhere in Safari (thrown: carried across and let go of, the page slides back under it)
+    let side = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
+    side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 380, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
     sleep(4)
     say("19 back from the edge", "my ledgers", saying("周末露营").exists ? "there" : "not there", saying("周末露营").exists && !record.exists)
     picture("19 back from the edge")
@@ -225,8 +236,9 @@ final class Finger: XCTestCase {
   }
 
   // ---------- a friend who was sent the link ----------
+  // (the first of the two, by its name: what was made last is in it, and a slow Mac may not get to a second)
 
-  func test2Friend() throws {
+  func test1Friend() throws {
     let who = saying("你是哪一位")
     try open(invitation, until: who)
     let me = button("小北")
@@ -302,5 +314,23 @@ final class Finger: XCTestCase {
     say("11 pushed across", "it counts as paid", undo.waitForExistence(timeout: 6) ? "yes" : "no", undo.exists)
     sleep(3)
     picture("11 pushed across")
+
+    // marked by mistake: its row in 账目 opens it, and takes it back
+    called("账目").tap()
+    let row = button("转给 小李")
+    if row.waitForExistence(timeout: 10) {
+      sleep(2)
+      row.tap()
+      let back = page.buttons["撤销已转"].firstMatch
+      _ = back.waitForExistence(timeout: 10)
+      sleep(2)
+      look("12 a payment opened", [("take it back", back)])
+      if back.exists { back.tap() }
+      sleep(2)
+      say("13 taken back", "still to pay", saying("撤销了").exists ? "yes" : "no", saying("撤销了").exists && !row.exists)
+      picture("13 taken back")
+    } else {
+      say("12 a payment opened", "its row", "not there", false)
+    }
   }
 }

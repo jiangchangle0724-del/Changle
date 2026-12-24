@@ -63,7 +63,7 @@ marks["app.css"] = markOf(css);
 // (scripts/satellite.mjs, credited on the credits page) and the game's music (scripts/music.mjs).
 // Pages fetch them when they're needed, so they ship as files beside the game and stay out of the
 // single-file pages.
-for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
+for (const kind of ["photos", "sounds", "map", "music", "3d", "flat"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
   const names = (await readdir(`src/client/media/${kind}`)).filter((f) => !f.startsWith(".")).sort();
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
@@ -149,7 +149,7 @@ async function headers() {
   await writeFile(
     "dist/client/_headers",
     [
-      ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+      ...["3d", "flat", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
       ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
       pageHeaders("/trip/*", { pages, more, may: ["gyroscope", "accelerometer"] }),
     ].join("\n"),

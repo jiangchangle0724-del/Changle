@@ -40,10 +40,11 @@ import { Highlights, momentOf, SNAP_EVERY, type Clip } from './highlights';
 import { CrowdBook, FX, fxBanner, SLOW_SCALE, type CheerId, type CrowdIn, type FxId } from '../crowd';
 import { betText, cheersAbove, floatCheer, floatLine, fxName, setFxLayer } from '../crowd-ui';
 import { bindControls } from '../pad/controls';
+import { Keep } from '../pad/keep';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
-import { alongOf, hitCount, hudOf, mountHud } from '../ui/hud';
+import { alongOf, fallen, hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
 import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
@@ -55,6 +56,7 @@ import { qrSvg } from '../ui/invite';
 import { mountResults, type ResultsModel } from '../ui/results';
 import { withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
+import { secondFinger } from '../ui/second-finger';
 import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
@@ -72,6 +74,7 @@ import type { Results } from '../net/protocol';
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
 // 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
 addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
@@ -308,9 +311,13 @@ const thumb = mountThumb($('touch'));
 let pauseSheet: Sheet | null = null;
 const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
 const paused = (): boolean => !!pauseSheet && phase === 'playing' && alone();
+/** 菜单开着的时候，抓着的手不松；关上以后再多抓一会儿，好把拇指放回去。 */
+const keep = new Keep();
+const myGrips = (): boolean[] => sim.players[localIndex()]?.arms.map((a) => !!a.grip) ?? [];
 function openMenu(): void {
   if (pauseSheet || (phase !== 'playing' && phase !== 'countdown')) return;
   emotes.close();
+  keep.start(myGrips());
   touch.reset();
   sfx.tick();
   pauseSheet = openPause({
@@ -318,6 +325,8 @@ function openMenu(): void {
     touch: phoneMode,
     onClose: () => {
       pauseSheet = null;
+      keep.end(performance.now());
+      touch.resume();
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
@@ -337,6 +346,7 @@ function openMenu(): void {
   if (paused()) music.setPhase('results');
 }
 hud.pause.addEventListener('click', openMenu);
+hud.back.addEventListener('click', () => void sim.back(localIndex()));
 // 返回键：玩着就打开菜单，不会一下子离开这一局
 onBack(() => {
   if (phase !== 'playing' && phase !== 'countdown') return false;
@@ -1862,7 +1872,9 @@ function touchInput(): PadInput {
   return input;
 }
 function localInput(): PadInput {
-  return phoneMode ? touchInput() : keyboardInput();
+  const input = phoneMode ? touchInput() : keyboardInput();
+  [input.gl, input.gr] = keep.apply(input.gl, input.gr, myGrips(), performance.now());
+  return input;
 }
 
 async function phoneScreen(): Promise<void> {
@@ -1939,6 +1951,7 @@ function showThumb(): void {
     hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
     ...(sim.itemsOn ? { item: { id, ready: sim.itemReady(me), on: !!p.itemOn, can: phase === 'playing' && sim.itemReady(me) >= 1 && !p.itemOn && !p.dead } } : {}),
     summon: phase === 'playing' && !p.dead && teamDead(me) > 0,
+    keep: keep.hands,
   });
 }
 /** 顶上那一条。 */
@@ -1953,9 +1966,11 @@ function showHud(): void {
   const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name });
   // 影子走到哪儿了
   if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
+  const mine = localOn() && sim.canBack ? sim.players[localIndex()] : undefined;
   hud.set({
     ...bar,
     ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
+    ...(mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled) ? { back: { start: sim.checkpoint < 0 } } : {}),
   });
 }
 function sendStatus(): void {

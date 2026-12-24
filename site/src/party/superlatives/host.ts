@@ -180,7 +180,11 @@ export function useNightHost(v: Pick<SuperView, "phase" | "round" | "total" | "p
   useEffect(() => {
     if (phase === "setup") mc.ready([year ? "year" : "welcome"]);
     if (phase === "reveal") mc.say([winners.length > 1 ? "tie" : "won"], LANDED);
-    if (phase === "ceremony") mc.say(["photo"]);
+    if (phase === "ceremony") {
+      // (收场 in the middle of a vote: the award that never was has its number taken by the next one)
+      read.current = 0;
+      mc.say(["photo"]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mc, phase, round]);
   useEffect(() => {

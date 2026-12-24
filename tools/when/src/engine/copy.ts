@@ -1,20 +1,24 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
+import { callSaid } from "./call";
 import type { Left } from "./invited";
 import { whenLabel } from "./minutes";
 import { reason, type Tally } from "./rank";
 import { clock, daysRange } from "./slots";
-import type { Day, Lang, Part, Person } from "./types";
+import { spaced } from "./text";
+import type { Day, EventState, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
 export type Tone = "plain" | "easy" | "funny";
+/** `call`, in all of these: the gathering, where it is a call between places (call.ts). A time is then said for every one of them. */
+type Call = Pick<EventState, "grain" | "hours" | "places">;
 /** `auto`, with a deadline: the time sets itself then (到点就自动定). */
-export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean };
+export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean; call?: Call };
 export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string; auto?: boolean };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number };
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call };
 
 /**
  * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
@@ -23,7 +27,12 @@ export type ResultWords = { title: string; url: string; day: Day; part: Part; fr
  * is still to fill in, or the host, once nobody who was asked is missing; no one, where the host is
  * the one passing that on. `auto`: the time sets itself once everyone's in, or at the deadline.
  */
-export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string };
+export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string; call?: Call };
+
+/** What it came to (算账), after the total. The amounts are written out by the page; names are as the ledger has them. */
+export type BillSaid = { n: number; payers: readonly string[]; each: { amount: string; of: number } | null };
+/** `left`: how many still have to pay, from when the first of them has. */
+export type BillWords = BillSaid & { title: string; url: string; total: string; left?: number };
 
 type Variants<Words, Said = string> = Record<Lang, Record<Tone, readonly ((words: Words) => Said)[]>>;
 
@@ -86,7 +95,8 @@ const INVITES: Variants<{ dates: string }> = {
 /** The first and last dates are already ordered by the page; deadlines are its own words. */
 export function inviteText(words: InviteWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(INVITES, { dates: dateRange(words.days, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
+  const own = words.call ? (lang === "zh" ? "点开看到的，都是自己那边的时间。" : " You'll see it all in your own time.") : "";
+  return message(words.title, body + own + answerBy(words.deadline, lang, words.auto), words.url, lang);
 }
 
 function missingPeople(names: string[], lang: Lang): string {
@@ -227,7 +237,7 @@ function rollNames(names: readonly string[], lang: Lang): string {
 }
 
 /** Who has filled in, the time that suits the most of them, and what the group does next. */
-export function rollText({ title, url, people, left, best, ask, auto = false, deadline }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
+export function rollText({ title, url, people, left, best, ask, auto = false, deadline, call }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
   const zh = lang === "zh";
   const [over, after] = choose(ask === "rest" ? ROLLS : ROLLS_DONE, people.length, tone, lang, pick);
   const lines = [over, rollNames(people.map((p) => p.name), lang)];
@@ -237,10 +247,12 @@ export function rollText({ title, url, people, left, best, ask, auto = false, de
     else lines.push(`${named ? `Still to answer: ${left.names.join(", ")}` : `${left.n} still to answer`}${auto ? ". The time sets itself once everyone's in" : ""}`);
   }
   if (best) {
-    const when = whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
+    const said = call ? callSaid(call, lang, best.day, best.part, best.meet?.from, best.meet?.to) : null;
+    const when = said?.when ?? whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
     const who = reason(best, people, lang);
     if (zh) lines.push(`${ask === "rest" ? "现在最合适" : "最合适"}：${when}，${who}。`);
     else lines.push(`${ask === "rest" ? "Best so far" : "Best time"}: ${when}. ${who}.`);
+    lines.push(...(said?.others ?? []));
   } else if (ask !== "rest") lines.push(zh ? "这几天还没凑上，得换几天。" : "No time suits enough of us. Other days, then?");
   // the host is asked for a time only where there's one to set
   if (ask === "rest") lines.push(after + answerBy(deadline, lang, auto));
@@ -294,7 +306,9 @@ const RESULTS: Variants<{ when: string; who: string }> = {
   },
 };
 
-function startLine(starts: readonly number[], lang: Lang): string {
+function startLine(starts: readonly number[], lang: Lang, call: boolean): string {
+  // (each of them sees those times by their own clock, on the page)
+  if (call) return lang === "zh" ? "几点开始？点链接，选你可以的。" : "What time to start? Tap the ones that suit you at the link.";
   const times = starts.map((at) => clock(at, lang)).join(lang === "zh" ? "、" : ", ");
   return lang === "zh" ? `几点开始：${times}？点你可以的。` : `What time to start: ${times}? Tap what suits you.`;
 }
@@ -308,10 +322,70 @@ function lateLine(missing: readonly string[], lang: Lang): string {
 
 /** Maybes are separate from the free count, just as on the gathering's page. */
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
-  const body = choose(RESULTS, { when: whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
-  const lines = [body];
+  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to) : null;
+  const body = choose(RESULTS, { when: said?.when ?? whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
+  const lines = [body, ...(said?.others ?? [])];
   if (words.weather) lines.push(forecastLine(words.weather, lang));
-  if (words.starts?.length) lines.push(startLine(words.starts, lang));
+  if (words.starts?.length) lines.push(startLine(words.starts, lang, !!said));
   if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));
+  return message(words.title, lines.join("\n"), words.url, lang);
+}
+
+/**
+ * Who paid, and what it is for each: "小美付的，6 个人每人 $35.40", "3 expenses, paid by May and Jo".
+ * It stands on the slip under the ticket, and in the words for the group. More than three who paid are only counted.
+ */
+export function billSaid({ n, payers, each }: BillSaid, lang: Lang): string {
+  const zh = lang === "zh";
+  const many = n > 1 && (zh ? `${n} 笔` : `${n} expenses`);
+  const [last, ...before] = [...payers].reverse();
+  const names = zh || !before.length ? payers.join("、") : `${before.reverse().join(", ")} and ${last}`;
+  const paid = payers.length > 0 && (payers.length > 3 ? (zh ? `${payers.length} 个人付的` : `paid by ${payers.length} people`) : zh ? `${spaced(names, "", "付")}付的` : `paid by ${names}`);
+  const share = each && (zh ? `${each.of} 个人每人 ${each.amount}` : `${each.amount} each for ${each.of}`);
+  return [many, paid, share].filter(Boolean).join(zh ? "，" : ", ");
+}
+
+const BILLS: Variants<string> = {
+  zh: {
+    plain: [
+      (sum) => `账算好了：${sum}。点链接看你该转多少。`,
+      (sum) => `账单在这里：${sum}。各人的数在链接里。`,
+      (sum) => `${sum}。该转给谁、转多少，点链接看。`,
+    ],
+    easy: [
+      (sum) => `账单出来啦：${sum}。点链接看看你的那份。`,
+      (sum) => `算好啦，${sum}。有空点链接转一下。`,
+      (sum) => `聚得开心，账也算好了：${sum}。点链接看你的那份。`,
+    ],
+    funny: [
+      (sum) => `开心是真的，账单也是真的：${sum}。点链接看你那份。`,
+      (sum) => `友情无价，账单有价：${sum}。点链接看你那份。`,
+      (sum) => `计算器已经尽力了：${sum}。点链接认领你那份。`,
+    ],
+  },
+  en: {
+    plain: [
+      (sum) => `The bill is split: ${sum}. See what you owe at the link.`,
+      (sum) => `Here's what it came to: ${sum}. Your share is at the link.`,
+      (sum) => `The total: ${sum}. The link shows who pays whom.`,
+    ],
+    easy: [
+      (sum) => `The bill's in: ${sum}. Tap below for your share.`,
+      (sum) => `All worked out: ${sum}. Have a look at yours when you get a moment.`,
+      (sum) => `That was fun! Here's what it came to: ${sum}. Your part's at the link.`,
+    ],
+    funny: [
+      (sum) => `The fun was real, and so is the bill: ${sum}. Claim your share below.`,
+      (sum) => `Friendship is free. The rest came to this: ${sum}. Your part's below.`,
+      (sum) => `The calculator did its best: ${sum}. Tap below to meet your share.`,
+    ],
+  },
+};
+
+/** 算账: what it came to, for the group. The link is the gathering's own: its ticket tells each of them their part, and lets them in. */
+export function billText(words: BillWords, tone: Tone, lang: Lang, pick = 0): string {
+  const zh = lang === "zh";
+  const lines = [choose(BILLS, `${zh ? `一共 ${words.total}` : `${words.total} in total`}${zh ? "，" : ", "}${billSaid(words, lang)}`, tone, lang, pick)];
+  if (words.left) lines.push(zh ? `还有 ${words.left} 个人没转。` : `${words.left} still to pay.`);
   return message(words.title, lines.join("\n"), words.url, lang);
 }

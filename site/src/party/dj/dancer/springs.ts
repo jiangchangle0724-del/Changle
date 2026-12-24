@@ -1,168 +1,228 @@
 /**
- * Her hair and her skirt swinging as she moves (Steve on Nov 18: "头发，看起来还有点僵硬…跳动时裙子和衣服的
- * 物理逻辑惯性"): the bones site/scripts/dj-dancer/real/springs.py gave them, swung by springs the way
- * three-vrm's spring bones are (each bone's tip carried on by how it was moving, pulled back towards
- * where it rests on her, pulled down a little, kept its length, and pushed out of the round shapes on
- * her bones: her head, neck, back and shoulders for the hair, her thighs and hips for a skirt). The
- * dance sets her other bones first; these follow, a sixtieth of a second at a time.
+ * Her hair, hanging and swinging as she moves (Steve on Nov 18: "头发，看起来还有点僵硬…跳动时裙子和衣服的物理逻辑惯性").
+ *
+ * scripts/dj-dancer gathers it into sixteen locks, six joints each. A lock hangs: each joint is drawn to where it hung
+ * when the hair was made, upright, however she leans, turned as her head is turned at its top and as her chest is lower
+ * down; what it was doing carries it on; its length is kept; and it's kept off her head, neck, shoulders, arms, chest and
+ * back. The dance sets her other bones first; these follow, a sixtieth of a second at a time.
+ *
+ * (Until Dec 23 each joint went on the way the one above it pointed: a lock pushed off a lifted shoulder stuck out from
+ * there like a wing, or folded up on itself.)
  */
 import * as THREE from "three";
+import type { Field } from "./solid";
 
 type V3 = [number, number, number];
-/** What the model's file says (its scene's extras): build_glb.mjs writes it. */
-export type SpringData = {
-  /** each group's bones (`k`: its own stiffness, times the group's), how they swing, at most how far
-   *  from rest (`max`, radians), and the shapes they're kept off */
-  groups: { name: string; bones: { name: string; tail: V3; k?: number }[]; stiffness: number; gravity: number; drag: number; hit: number; max?: number; colliders: string[] }[];
-  colliders: Record<string, { bone: string; a: V3; b?: V3; r: number }>;
+/** The round shapes on her bones that hair is kept off (metres, from the bone). */
+export type Round = { bone: string; a: V3; b?: V3; r: number };
+/** One joint: where it starts and where its tip is from there, as she stands at rest; how near her own shape its tip may come. */
+export type HairJoint = { name: string; at: V3; tail: V3; near: number };
+
+export type Springs = {
+  /** after the dance has posed her: her hair moves on `dt` seconds (her world matrices are worked out here) */
+  update(root: THREE.Object3D, dt: number): void;
+  /** hanging still again (a new model, or she was away) */
+  reset(): void;
+  /** everything it remembers moved by this much (she was put somewhere else, her hair with her) */
+  shift(by: THREE.Vector3): void;
 };
 
-type Collider = { bone: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3 | null; r: number; wa: THREE.Vector3; wb: THREE.Vector3 };
 type Joint = {
   bone: THREE.Object3D;
-  /** where it starts, from its parent (its rest: never turned) */
-  at: THREE.Vector3;
-  /** its tip, from where it starts, at rest */
-  tail: THREE.Vector3;
+  /** its tip from its start at rest: which way, and how far */
+  way: THREE.Vector3;
   len: number;
+  /** its tip at rest, from her chest's bone */
+  lay: THREE.Vector3;
   cur: THREE.Vector3;
   prev: THREE.Vector3;
-  stiffness: number;
-  gravity: number;
-  drag: number;
-  hit: number;
-  /** the cosine of the most it swings from rest */
-  maxCos: number;
-  colliders: Collider[];
+  near: number;
+  /** how near each round shape its tip may come: its skin, or where it lay at rest if that was nearer */
+  off: number[];
 };
 
 const STEP = 1 / 60;
-const DOWN = new THREE.Vector3(0, -1, 0);
-const _pw = new THREE.Matrix4();
-const _pq = new THREE.Quaternion();
-const _pqi = new THREE.Quaternion();
-const _head = new THREE.Vector3();
-const _rest = new THREE.Vector3();
-const _next = new THREE.Vector3();
-const _v = new THREE.Vector3();
+/** down a lock, joint by joint: how strongly it's drawn to where it hangs (a part of the way, each step), how much of its
+ *  going is lost, how far its rest goes upright however her head leans, and how far it turns with her chest, not her head */
+const PULL = [0.17, 0.12, 0.088, 0.068, 0.055, 0.047];
+const DRAG = [0.34, 0.31, 0.29, 0.27, 0.255, 0.245];
+const UPRIGHT = [0.4, 0.8, 1, 1, 1, 1];
+const CHEST = [0, 0.12, 0.35, 0.65, 0.85, 0.95];
+/** and how far it stays where it lay on her chest or her back, as she turns her head: hair lies on her, and doesn't slide freely */
+const LIES = [0, 0.05, 0.18, 0.34, 0.45, 0.5];
+/** no joint bends more than this from the one above it, nor swings further than this from how it hangs (their cosines), nor
+ *  goes further than this in a step (metres); and how much of its going it loses lying on her */
+const BEND = Math.cos(0.5);
+const SWING = Math.cos(1.1);
+const FASTEST = 0.05;
+const RUB = 0.4;
+
+const UP = new THREE.Vector3(0, 1, 0);
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _o = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
+const _head = new THREE.Quaternion();
+const _headUp = new THREE.Quaternion();
+const _chestUp = new THREE.Quaternion();
+const _hang = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _up = new THREE.Quaternion();
 
-/** The nearest point to `p` on the segment a-b. */
-function closest(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, out: THREE.Vector3) {
+/** where on the line a-b (or at a) a place is nearest */
+function nearest(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3 | null, out: THREE.Vector3) {
+  if (!b) return out.copy(a);
   out.subVectors(b, a);
-  const l2 = out.lengthSq();
-  const t = l2 > 1e-12 ? Math.min(1, Math.max(0, _v.subVectors(p, a).dot(out) / l2)) : 0;
+  const l = out.lengthSq();
+  const t = l > 1e-12 ? Math.min(1, Math.max(0, ((p.x - a.x) * out.x + (p.y - a.y) * out.y + (p.z - a.z) * out.z) / l)) : 0;
   return out.multiplyScalar(t).add(a);
 }
+/** a way (a unit vector) no further from another than `c` (the most's cosine) */
+function within(way: THREE.Vector3, from: THREE.Vector3, c: number) {
+  const x = way.dot(from);
+  if (x >= c) return;
+  way.addScaledVector(from, -x);
+  const side = way.length();
+  if (side > 1e-6) way.multiplyScalar(Math.sqrt(1 - c * c) / side);
+  way.addScaledVector(from, c);
+}
+/** a turn, with only what of it turns her about the upright (from which way her right side points: nodding doesn't change it) */
+function upright(q: THREE.Quaternion, out: THREE.Quaternion) {
+  _a.set(1, 0, 0).applyQuaternion(q);
+  return out.setFromAxisAngle(UP, Math.atan2(-_a.z, _a.x));
+}
 
-export type Springs = {
-  /** after the dance has posed her: the springs move on `dt` seconds (her world matrices are worked out here) */
-  update(root: THREE.Object3D, dt: number): void;
-  /** the swinging bones back where they rest (a new model, or she was away) */
-  reset(): void;
-};
-
-export function makeSprings(data: SpringData | undefined, bones: Map<string, THREE.Object3D>): Springs | null {
-  if (!data?.groups?.length) return null;
-  const cols = new Map<string, Collider>();
-  for (const [k, c] of Object.entries(data.colliders)) {
-    const bone = bones.get(c.bone);
-    if (!bone) continue;
-    cols.set(k, { bone, a: new THREE.Vector3(...c.a), b: c.b ? new THREE.Vector3(...c.b) : null, r: c.r, wa: new THREE.Vector3(), wb: new THREE.Vector3() });
-  }
-  const joints: Joint[] = [];
-  for (const g of data.groups)
-    for (const b of g.bones) {
-      const bone = bones.get(b.name);
-      if (!bone || !bone.parent) continue;
-      const tail = new THREE.Vector3(...b.tail);
-      joints.push({
-        bone,
-        at: bone.position.clone(),
-        tail,
-        len: tail.length(),
+export function makeSprings(chains: HairJoint[][], round: Record<string, Round>, bones: Map<string, THREE.Object3D>, rest: Record<string, V3>, her: Field): Springs | null {
+  const head = bones.get("Head");
+  const chest = bones.get("Spine2");
+  if (!head || !chest || !chains.length) return null;
+  const shapes = Object.values(round)
+    .filter((c) => bones.has(c.bone) && rest[c.bone])
+    .map((c) => ({ bone: bones.get(c.bone)!, at: rest[c.bone], a: new THREE.Vector3(...c.a), b: c.b ? new THREE.Vector3(...c.b) : null, r: c.r, wa: new THREE.Vector3(), wb: new THREE.Vector3() }));
+  const locks = chains.map((c) => ({
+    root: new THREE.Vector3(...c[0].at).sub(new THREE.Vector3(...rest.Head)),
+    joints: c.map((j): Joint => {
+      const way = new THREE.Vector3(...j.tail);
+      const len = way.length();
+      const tip = new THREE.Vector3(...j.at).add(way);
+      return {
+        bone: bones.get(j.name)!,
+        way: way.normalize(),
+        len,
+        lay: tip.clone().sub(new THREE.Vector3(...rest.Spine2)),
         cur: new THREE.Vector3(),
         prev: new THREE.Vector3(),
-        stiffness: g.stiffness * (b.k ?? 1),
-        gravity: g.gravity,
-        drag: g.drag,
-        hit: g.hit,
-        maxCos: Math.cos(g.max ?? Math.PI),
-        colliders: g.colliders.map((k) => cols.get(k)).filter((c): c is Collider => !!c),
-      });
-    }
-  if (!joints.length) return null;
-  const used = [...new Set(joints.flatMap((j) => j.colliders))];
+        near: j.near,
+        off: shapes.map((s) => {
+          const at = _o.set(...s.at);
+          const d = nearest(tip, _a.copy(s.a).add(at), s.b ? _b.copy(s.b).add(at) : null, _p).distanceTo(tip);
+          return Math.min(s.r, d - 0.001);
+        }),
+      };
+    }),
+  }));
   let fresh = true;
   let left = 0;
 
-  /** one joint's rest, now: where it starts and where its tip would be, in the world */
-  const rest = (j: Joint) => {
-    _pw.copy(j.bone.parent!.matrixWorld);
-    _head.copy(j.at).applyMatrix4(_pw);
-    _pw.decompose(_v, _pq, _s);
-    _rest.copy(j.tail).applyQuaternion(_pq).add(_head);
-  };
-  /** the joint turned so its tip points at `cur` (its parent's turn, then the swing) */
-  const aim = (j: Joint) => {
-    const from = _v.subVectors(_rest, _head).normalize();
-    const to = _next.subVectors(j.cur, _head).normalize();
-    _q.setFromUnitVectors(from, to);
-    _pqi.copy(_pq).invert();
-    j.bone.quaternion.copy(_pqi).multiply(_q).multiply(_pq);
-    j.bone.position.copy(j.at);
-    j.bone.updateMatrix();
-    j.bone.matrixWorld.multiplyMatrices(j.bone.parent!.matrixWorld, j.bone.matrix);
-  };
-
-  const step = (h: number) => {
-    for (const c of used) {
-      c.wa.copy(c.a).applyMatrix4(c.bone.matrixWorld);
-      if (c.b) c.wb.copy(c.b).applyMatrix4(c.bone.matrixWorld);
+  /** which way joint `k` hangs now, from which way it hung at rest */
+  const hangs = (k: number) => _hang.copy(_head).slerp(_headUp, UPRIGHT[k] ?? 1).slerp(_chestUp, CHEST[k] ?? 1);
+  /** a tip out of her, if it's in her; whether it was */
+  const clear = (at: THREE.Vector3, j: Joint) => {
+    let pushed = false;
+    shapes.forEach((s, i) => {
+      nearest(at, s.wa, s.b ? s.wb : null, _o);
+      const d = _s.subVectors(at, _o).length();
+      if (d >= j.off[i]) return;
+      at.addScaledVector(d > 1e-6 ? _s.divideScalar(d) : _s.set(0, 0, 1), j.off[i] - d);
+      pushed = true;
+    });
+    const deep = her.depth(at.x, at.y, at.z, j.near);
+    if (deep > 0) {
+      at.x += her.out[0] * deep;
+      at.y += her.out[1] * deep;
+      at.z += her.out[2] * deep;
+      pushed = true;
     }
-    for (const j of joints) {
-      rest(j);
-      if (fresh) {
-        j.cur.copy(_rest);
-        j.prev.copy(_rest);
-      }
-      // carried on, pulled back towards its rest, and down
-      _next.copy(j.cur).sub(j.prev).multiplyScalar(1 - j.drag).add(j.cur);
-      _next.addScaledVector(_v.subVectors(_rest, _head).normalize(), j.stiffness * h);
-      _next.addScaledVector(DOWN, j.gravity * h);
-      // its length kept, and never further from rest than it may swing
-      _next.sub(_head).setLength(j.len);
-      const restDir = _v.subVectors(_rest, _head).normalize();
-      const c = _next.dot(restDir) / j.len;
-      if (c < j.maxCos) {
-        // (back along the arc to the limit: what's left of it across the rest direction, shortened)
-        const side = _s.copy(_next).addScaledVector(restDir, -_next.dot(restDir));
-        const sl = side.length();
-        const sin = Math.sqrt(1 - j.maxCos * j.maxCos);
-        _next.copy(restDir).multiplyScalar(j.maxCos * j.len);
-        if (sl > 1e-9) _next.addScaledVector(side, (sin * j.len) / sl);
-      }
-      _next.add(_head);
-      // out of her (pushed out of one shape into another next to it: again, a few times)
-      for (let pass = 0; pass < 3; pass++) {
-        let pushed = false;
-        for (const c of j.colliders) {
-          const at = c.b ? closest(_next, c.wa, c.wb, _s) : _s.copy(c.wa);
-          const d = _v.subVectors(_next, at);
-          const min = c.r + j.hit;
-          const l = d.length();
-          if (l < min) {
-            _next.copy(at).addScaledVector(l > 1e-6 ? d.divideScalar(l) : DOWN, min);
-            pushed = true;
-          }
+    return pushed;
+  };
+  /** the joints' bones set: each turned from how it hangs to where its tip is, and a little as its neighbours are (hair curves, it has no corners) */
+  const turns = Array.from({ length: Math.max(...chains.map((c) => c.length)) }, () => new THREE.Quaternion());
+  const pose = () => {
+    for (const l of locks) {
+      _p.copy(l.root).applyMatrix4(head.matrixWorld);
+      l.joints.forEach((j, k) => {
+        hangs(k);
+        turns[k].setFromUnitVectors(_a.copy(j.way).applyQuaternion(_hang), _b.subVectors(j.cur, _p).normalize()).multiply(_hang);
+        _p.copy(j.cur);
+      });
+      const n = l.joints.length;
+      _p.copy(l.root).applyMatrix4(head.matrixWorld);
+      _up.copy(_head);
+      l.joints.forEach((j, k) => {
+        _turn.copy(turns[k]);
+        if (k + 1 < n) _turn.slerp(turns[k + 1], 0.25);
+        _turn.slerp(_up, k ? 0.3 : 0.12);
+        // (still out of her)
+        _a.copy(j.way).applyQuaternion(_turn);
+        _n.copy(_p).addScaledVector(_a, j.len);
+        if (clear(_n, j)) {
+          _turn.premultiply(_q.setFromUnitVectors(_a, _b.subVectors(_n, _p).normalize()));
+          _n.copy(_p).addScaledVector(_b, j.len);
         }
-        if (!pushed) break;
-        _next.sub(_head).setLength(j.len).add(_head);
-      }
-      j.prev.copy(j.cur);
-      j.cur.copy(_next);
-      aim(j);
+        j.bone.quaternion.copy(_q.copy(_up).invert()).multiply(_turn).normalize();
+        _up.copy(_turn);
+        _p.copy(_n);
+      });
+    }
+  };
+  const step = () => {
+    for (const s of shapes) {
+      s.wa.copy(s.a).applyMatrix4(s.bone.matrixWorld);
+      if (s.b) s.wb.copy(s.b).applyMatrix4(s.bone.matrixWorld);
+    }
+    for (const l of locks) {
+      _p.copy(l.root).applyMatrix4(head.matrixWorld);
+      // (how the joint above is turned from how it hangs: the next bends no more than so far from that)
+      _turn.identity();
+      l.joints.forEach((j, k) => {
+        _d.copy(j.way).applyQuaternion(hangs(k));
+        _n.copy(_d).multiplyScalar(j.len).add(_p).lerp(_o.copy(j.lay).applyMatrix4(chest.matrixWorld), LIES[k] ?? 0.5);
+        _d.subVectors(_n, _p).normalize();
+        _n.copy(_d).multiplyScalar(j.len).add(_p);
+        if (!fresh) {
+          // carried on, and drawn to where it hangs
+          _w.subVectors(j.cur, j.prev).multiplyScalar(1 - (DRAG[k] ?? 0.11)).clampLength(0, FASTEST);
+          _n.sub(j.cur).multiplyScalar(PULL[k] ?? 0.023).add(_w).add(j.cur);
+        }
+        _n.sub(_p).setLength(j.len).add(_p);
+        _w.copy(_n);
+        _b.copy(_d).applyQuaternion(_turn);
+        let on = false;
+        for (let pass = 0; pass < 4; pass++) {
+          const pushed = clear(_n, j);
+          // its length, and no sharper a bend than hair lies in
+          _s.subVectors(_n, _p).normalize();
+          within(_s, _d, SWING);
+          within(_s, _b, BEND);
+          _n.copy(_p).addScaledVector(_s, j.len);
+          on ||= pushed;
+          if (!pushed) break;
+        }
+        // (where it was goes with what pushed it: being pushed isn't being thrown)
+        if (fresh) j.prev.copy(_n);
+        else {
+          j.prev.copy(j.cur).add(_n).sub(_w);
+          if (on) j.prev.lerp(_n, RUB);
+        }
+        j.cur.copy(_n);
+        _turn.setFromUnitVectors(_d, _s.subVectors(_n, _p).normalize());
+        _p.copy(_n);
+      });
     }
     fresh = false;
   };
@@ -170,28 +230,33 @@ export function makeSprings(data: SpringData | undefined, bones: Map<string, THR
   return {
     update(root, dt) {
       root.updateMatrixWorld(true);
-      // (a long gap, a tab put away: she starts again from rest rather than flinging her hair)
+      her.bone(chest.matrixWorld.elements);
+      head.matrixWorld.decompose(_s, _head, _w);
+      chest.matrixWorld.decompose(_s, _q, _w);
+      upright(_head, _headUp);
+      upright(_q, _chestUp);
+      // (a long gap, a tab put away: hanging again, rather than flung)
       if (!(dt > 0) || dt > 0.25) {
         fresh = true;
         left = 0;
       }
-      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 4);
-      if (fresh) {
-        step(STEP);
-        return;
-      }
+      left = Math.min(left + Math.max(0, Math.min(dt, 0.25)), STEP * 10);
+      if (fresh) step();
       while (left >= STEP) {
-        step(STEP);
+        step();
         left -= STEP;
       }
-      // (between steps: the joints as the last step left them)
-      for (const j of joints) {
-        rest(j);
-        aim(j);
-      }
+      pose();
     },
     reset() {
       fresh = true;
+    },
+    shift(by) {
+      for (const l of locks)
+        for (const j of l.joints) {
+          j.cur.add(by);
+          j.prev.add(by);
+        }
     },
   };
 }

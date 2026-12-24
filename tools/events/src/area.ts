@@ -1,7 +1,7 @@
 // Coordinates first, then Canadian postal code, then city. Can't tell: Vancouver, flagged "待确认".
 // Boundaries © OpenStreetMap contributors, ODbL 1.0; attribution is kept in boundaries.json.
 import boundaries from "./data/boundaries.json";
-import type { Area, Place } from "./types";
+import type { Area, NormalizedEvent, Place } from "./types";
 
 const POSTAL_PREFIXES: [Area, string][] = [
   ["vancouver", "V5K V5L V5M V5N V5P V5R V5S V5T V5V V5W V5X V5Y V5Z V6A V6B V6C V6E V6G V6H V6J V6K V6L V6M V6N V6P V6R V6S V6T V6Z V7X V7Y"],
@@ -82,4 +82,16 @@ export function resolveArea(place: Place | null): { area: Area | null; check: bo
 export function areaOf(place: Place | null): { area: Area | null; check: boolean } {
   const { area, check } = resolveArea(place);
   return { area, check };
+}
+
+/**
+ * At a real place in Greater Vancouver: not online, and not somewhere the area can't be told (a
+ * game in Victoria, a talk with no place). Most sources keep only these.
+ */
+export function here(events: NormalizedEvent[]): NormalizedEvent[] {
+  return events.filter((e) => {
+    if (e.online || !e.place) return false;
+    const where = resolveArea(e.place);
+    return !!where.area && !where.check && !where.outside;
+  });
 }

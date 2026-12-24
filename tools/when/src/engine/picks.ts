@@ -3,8 +3,8 @@
 import { addDays, weekday } from "./time";
 import type { Day } from "./types";
 
-/** A quick choice of days. On a Sunday this weekend is nearly over: the first is the next one. */
-export type DayPick = { kind: "weekend" | "nextWeekend" | "weekendAfter" | "twoWeeks"; days: Day[] };
+/** A quick choice of days. On a Sunday this weekend is nearly over: the first is the next one. `days`: a call's (callDays in call.ts). */
+export type DayPick = { kind: "days" | "weekend" | "nextWeekend" | "weekendAfter" | "twoWeeks"; days: Day[] };
 
 /** The quick choices, the default first. */
 export function dayPicks(today: Day): DayPick[] {
