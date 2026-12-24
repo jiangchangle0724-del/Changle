@@ -15,8 +15,9 @@ import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
 import { inTwo, textEms } from "../src/party/straightface/fit";
 import { wrap } from "../src/party/straightface/lines";
-import { fiveMore, hearing, soloCards, todays } from "../src/party/straightface/soloDeal";
-import { dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { fiveMore, hearing, printOf, soloCards, todays } from "../src/party/straightface/soloDeal";
+import { addressFor, askedFor, dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { parse } from "../src/router";
 import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
 import { soloFile, soloPath } from "../scripts/serious_words";
 import { S as WORDS } from "../src/party/straightface/text";
@@ -1343,6 +1344,46 @@ await test("for one: five more are new ones; a link's word comes first", async (
   const asked = fiveMore(cards, [], rng, ["pineapple-express", "no-such-word"]);
   ok(asked.length === FIVE && asked[0].card.id === "pineapple-express", "the word a link names is the first");
   ok(SELVES.length === FIVE + 1 && SELVES.every((x) => [x.kind, x.means, x.use].every((y) => y.zh && y.en)), "an entry for every score, none right to all five");
+});
+
+await test("for one: a link brings a friend's five, whenever it is opened", async () => {
+  // (as Cloudflare does: the first line of _redirects that fits, :five put in where it goes)
+  const lines = readFileSync(new URL("../public/_redirects", import.meta.url), "utf8").split("\n").map((l) => l.split(" ")).filter(([from]) => from.startsWith("/cidian"));
+  const leads = (address: string) => {
+    const path = new URL(address).pathname;
+    for (const [from, to] of lines) {
+      const m = new RegExp(`^${from.replace(":five", "([^/]+)")}$`).exec(path);
+      if (m) return new URL(to.replace(":five", m[1] ?? ""), "https://changle.ca");
+    }
+    throw new Error(`${address} leads nowhere`);
+  };
+  for (const lang of ["zh", "en"] as const) {
+    const cards = await soloCards(lang);
+    const prints = new Set<string>();
+    const sets = new Set<string>();
+    for (const local of [false, true])
+      for (let day = 20811; day < 20841; day++) {
+        const five = todays(cards, lang, day, local ? "vancouver" : undefined);
+        const dare = { day, lang, right: day % 6, print: printOf(five) };
+        for (const [where, from] of [["link", "friend"], ["picture", "poster"]] as const) {
+          const address = addressFor(where, local, dare);
+          const to = leads(address);
+          const route = parse(to.pathname, to.search);
+          const c = route.kind === "game" && route.id === "straightface" ? (route.c ?? "") : "";
+          ok(address.length <= 50 && to.searchParams.get("from") === from, `${address}: short, and counted as ${from}`);
+          ok(c.startsWith("solo_") && JSON.stringify(askedFor(c.slice(5))) === JSON.stringify({ local, ids: [], dare }), `${address}: read as it was written`);
+        }
+        prints.add(dare.print);
+        sets.add(five.map((h) => h.card.id).join());
+      }
+    ok(sets.size > 40 && prints.size > sets.size - 2, `${lang}: other words, another print (${prints.size} for ${sets.size})`);
+    ok(cards.every((c) => !askedFor(c.id).dare && askedFor(c.id).ids[0] === c.id), `${lang}: no card is taken for a friend's five`);
+  }
+  ok(leads("https://changle.ca/cidian").searchParams.get("c") === "solo_vancouver", "changle.ca/cidian: the day's own, of Vancouver's");
+  ok(JSON.stringify(askedFor("")) === JSON.stringify({ local: false, ids: [], dare: null }), "nothing asked: the day's own");
+  ok(askedFor("vancouver").local && !askedFor("vancouver").ids.length, "Vancouver's");
+  ok(askedFor("pineapple-express_gong-show").ids.join() === "pineapple-express,gong-show", "words to begin with");
+  for (const odd of ["d20811zh7abc", "d2081zh3abc", "d20811fr3abc", "d20811zh3ab"]) ok(!askedFor(odd).dare, `${odd}: nobody's five`);
 });
 
 await test("for one: a line that doesn't fit goes in two where it breaks best", async () => {

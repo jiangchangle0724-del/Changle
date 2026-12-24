@@ -2,7 +2,7 @@
  * 一个人当裁判 (SoloStraightFace.tsx), without a screen: how many words, whose day it is, and what five verdicts make
  * of somebody. Which words, and who says what about them, is soloDeal.ts.
  */
-import type { T } from "../../i18n";
+import type { Lang, T } from "../../i18n";
 import type { Level } from "../../shared/straightface/types";
 
 export const WORDS = 5;
@@ -15,6 +15,24 @@ export type Hearing = { card: SoloCard; claims: readonly [Claim, Claim, Claim] }
 
 /** The day as a number, in this phone's own time: one more every midnight. */
 export const dayOf = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+
+/** A link may ask for the day's five out of this pack (?c=solo_vancouver, where changle.ca/cidian leads) */
+export const LOCAL = "vancouver";
+
+/** A friend's five, as a link or the code on a picture has them: the day they were dealt for and in which language, how many the friend got right, and which five they are (soloDeal.ts printOf). */
+export type Dare = { day: number; lang: Lang; right: number; print: string };
+
+/** What a link asks for, by what stands after its ?c=solo_: words to begin with, by their cards' ids; or Vancouver's; and a friend's five. */
+export function askedFor(first: string): { local: boolean; ids: string[]; dare: Dare | null } {
+  const ids = first.split("_").filter(Boolean);
+  const m = /^d(\d{5})(zh|en)([0-5])([0-9a-z]{3})$/.exec(ids.at(-1) ?? "");
+  if (m) ids.pop();
+  const local = ids[0] === LOCAL;
+  return { local, ids: local || m ? [] : ids, dare: m ? { day: Number(m[1]), lang: m[2] as Lang, right: Number(m[3]), print: m[4] } : null };
+}
+
+/** The address of somebody's five: in a link to a friend, or in the code on a picture. (public/_redirects sends it on to ?c=solo_…: this one is half as long.) */
+export const addressFor = (where: "link" | "picture", local: boolean, { day, lang, right, print }: Dare) => `https://changle.ca/cidian/${where === "picture" ? "p/" : ""}${local ? `${LOCAL}_` : ""}d${day}${lang}${right}${print}`;
 
 /** What somebody is who believed the right one this often out of five: their entry in the dictionary. */
 export type Self = { kind: T; means: T; use: T };
