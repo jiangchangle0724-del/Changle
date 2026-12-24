@@ -51,6 +51,14 @@ test("a city is found by its own name, its country's or its province's, however 
   for (const city of CITIES) for (const name of [city.zh, city.en]) assert.equal(findCities(name)[0].id, city.id, name);
 });
 
+const finder = new URL("../../../site/src/tools/clock/find.ts", import.meta.url);
+test("the world clock finds the same cities by the same names", { skip: !existsSync(finder) && "the site isn't beside this tool" }, async () => {
+  const theirs = (await import(finder.href)) as { findCities: (words: string) => { id: string }[]; NAMES: string[] };
+  assert.ok(theirs.NAMES.length > 150);
+  for (const words of [...theirs.NAMES, "c", "ch", "新", "广", "加", "溫哥華", "馬來西亞", "灣區", "tai", "united", "火星"])
+    assert.deepEqual(findCities(words).map((city) => city.id), theirs.findCities(words).map((city) => city.id), words);
+});
+
 test("the city this phone is in", () => {
   const at = (tz: string, picked: string[] = []) => homeCity(WINTER, picked, tz);
   assert.equal(at("America/Vancouver"), "vancouver");

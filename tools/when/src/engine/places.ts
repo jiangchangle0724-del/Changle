@@ -1,7 +1,7 @@
 // Picking the places of a call (大家都在哪？): which cities there are and under which heading, finding
 // one by its own name, its country's or its province's, which one this phone is in, and the hours of
-// the day they share. The headings are the world clock's (site/src/tools/clock/list.ts), and a test
-// holds the two together, as with the cities themselves.
+// the day they share. The headings and the names to find them by are the world clock's
+// (site/src/tools/clock/list.ts, find.ts), and tests hold them together, as with the cities themselves.
 import { awakeHours, everMeet, readerZone, thereAt, type There } from "./call";
 import { CITIES, CITY_BY_ID, type City } from "./cities";
 import { instant } from "./time";
