@@ -17188,7 +17188,8 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   flex-shrink: 0;
 }
 /* (its words begin where the others do) */
-.run-owing {
+.run-owing,
+.run-made {
   align-self: flex-start;
   margin-left: calc(var(--space-2) * -1);
 }

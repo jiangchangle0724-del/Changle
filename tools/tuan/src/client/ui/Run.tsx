@@ -9,6 +9,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { RunOrder, RunPage } from "../../api";
 import { BASE } from "../../base";
+import { refCustom } from "../../engine/custom";
 import { phoneDigits, tailOf } from "../../engine/phone";
 import { wayUrl } from "../../engine/place";
 import { placeOf, routeOf, sketchOf, type Place, type Spot } from "../../engine/route";
@@ -43,6 +44,8 @@ const IconWay = () => svg(20, <path d="M20.500 3.500L3.500 10.500l7.500 2.500 2.
 
 const whoOf = (order: RunOrder): string => order.name || `···· ${tailOf(order.phone)}`;
 const owes = (order: RunOrder): boolean => order.paidAt === null && !order.weigh && order.due > 0;
+/** The day it's wanted: its time's, or the one something made to order was promised for (T118); "" for no day in particular. */
+const dayOf = (order: RunOrder): string => order.made?.day ?? (order.slotAt === null ? "" : vancouverDay(order.slotAt));
 const span = (order: RunOrder): string => (order.slotAt === null ? "" : `${clockOf(order.slotAt)}–${clockOf(order.slotEnd ?? order.slotAt)}`);
 
 /** A postal code stays in one piece where its line turns. */
@@ -54,7 +57,7 @@ const played = (page: RunPage): RunPage => ({
   ...page,
   others: [],
   fresh: 0,
-  orders: sampleDrops(page.goods ?? [], [{ name: t("rnWho1"), note: t("rnNote1") }, { name: t("rnWho2") }, { name: t("rnWho3"), note: t("rnNote3") }, { name: t("rnWho4") }, { name: t("rnWho5") }, { name: t("rnWho6") }], page.now),
+  orders: sampleDrops(page.goods ?? [], [{ name: t("rnWho1"), note: t("rnNote1") }, { name: t("rnWho2") }, { name: t("rnWho3"), note: t("rnNote3") }, { name: t("rnWho4") }, { name: t("rnWho5") }, { name: t("rnWho6") }], page.now, page.kinds),
 });
 
 export function Run({ slug }: { slug: string }) {
@@ -156,7 +159,7 @@ function Plan({ slug, page, play, onPage, onSay, reload }: { slug: string; page:
   // what goes by itself: its goods are in, and it's for today (or for no day in particular)
   const ready = new Set(
     free
-      .filter((order) => order.here && (order.slotAt === null || vancouverDay(order.slotAt) <= today))
+      .filter((order) => order.here && dayOf(order) <= today)
       .slice(0, RUN_MAX)
       .map((order) => order.code),
   );
@@ -197,11 +200,12 @@ function Plan({ slug, page, play, onPage, onSay, reload }: { slug: string; page:
     }
   }
   const more = (order: RunOrder): string => {
-    const day = order.slotAt === null ? "" : vancouverDay(order.slotAt);
+    const day = dayOf(order);
     return [
-      elsewhere.has(order.code) ? t("rnWith", { who: elsewhere.get(order.code)! }) : order.here ? "" : t("rnNotIn"),
+      elsewhere.has(order.code) ? t("rnWith", { who: elsewhere.get(order.code)! }) : order.here ? "" : t(order.made ? "rnNotMade" : "rnNotIn"),
       day && day !== today ? slotDayWords(day, today).date : "",
       span(order),
+      order.made ? t("rnMade") : "",
       goodsSaid(order.lines),
     ].filter(Boolean).join(" · ");
   };
@@ -484,7 +488,7 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
         )}
       </section>
       <section class="panel run-door" key={at.code} aria-labelledby="run-who">
-        <Door order={at} shop={page.name} id="run-who" />
+        <Door order={at} shop={page.name} slug={play ? "" : slug} id="run-who" />
         {owes(at) && (
           <button type="button" class="link-btn run-owing" onClick={() => done(false)}>
             {t("rnDoneOwed")}
@@ -503,7 +507,7 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
                   <span class="run-n run-n-to">
                     <span>{gone.length + n + 2}</span>
                   </span>
-                  <Said order={order} more={span(order)} />
+                  <Said order={order} more={[span(order), order.made ? t("rnMade") : ""].filter(Boolean).join(" · ")} />
                 </button>
                 {left.length > 2 && (
                   <button type="button" class="run-grip" aria-label={t("rnMoveIt", { name: whoOf(order), n: gone.length + n + 2 })} {...grip}>
@@ -555,7 +559,7 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
       )}
       {opened && (
         <Sheet title={whoOf(opened)} onClose={() => setOpen(null)}>
-          <Door order={opened} shop={page.name} />
+          <Door order={opened} shop={page.name} slug={play ? "" : slug} />
           <div class="run-ways">
             <button
               type="button"
@@ -613,8 +617,9 @@ const Way = ({ words, line, onPick }: { words: string; line: string; onPick: () 
 );
 
 /** A door, as whoever stands before it needs it: whose, where, what to say, the way there, what's handed over and what's paid. */
-function Door({ order, shop, id }: { order: RunOrder; shop: string; /** its name is a heading here (a sheet says it itself) */ id?: string }) {
+function Door({ order, shop, slug, id }: { order: RunOrder; shop: string; /** its address, for what's written on something made to order; "" where it's only played */ slug: string; /** its name is a heading here (a sheet says it itself) */ id?: string }) {
   const digits = phoneDigits(order.phone);
+  const made = order.made && slug && refCustom(order.code);
   const text = t("rnTextSay", { shop });
   return (
     <>
@@ -659,6 +664,12 @@ function Door({ order, shop, id }: { order: RunOrder; shop: string; /** its name
           </li>
         ))}
       </ul>
+      {made && (
+        <a class="link-btn run-made" href={`${BASE}/my/s/${slug}/customs/${made}`}>
+          {t("rnMadeSee")}
+          <IconNext size={16} />
+        </a>
+      )}
       <p class="run-pay" data-owed={owes(order) ? "" : undefined}>
         {order.weigh ? t("rnWeigh") : owes(order) ? t("rnCollect", { m: money(order.due) }) : t("rnPaid")}
       </p>

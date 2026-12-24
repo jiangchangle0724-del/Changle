@@ -106,7 +106,7 @@ import { readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
-import { dollars, finalGoods, WEIGHT_MAX } from "../engine/money";
+import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
@@ -152,14 +152,14 @@ import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
-import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
+import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
 import { callsOf, sampleCalls, waitingNos } from "../engine/screen";
 import { changeWaiter, clearDemoLine, lineOf, lineSums, takeNumber, toldNext, waiterByCode, waiterByKey } from "./line";
 import { MARK_LENGTH, moveWant, readCodes, readWant, readWantMove, sampleBrought, sampleWants, spotIn, spotRef, stayAt, WANT_MS, type At, type TableCodes, type TableWant } from "../engine/table";
 import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantById, wantsAt, wantsOf, wantSums } from "./table";
-import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
+import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
 import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
@@ -193,6 +193,7 @@ import {
   orderByKey,
   ordersOf,
   ordersOfAccount,
+  ordersBring,
   toBring,
   ownersSince,
   replaceOrder,
@@ -313,7 +314,7 @@ import {
   shopDoorOf,
   shopFactsOf,
 } from "./store";
-import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, saveRun, someGoods } from "./runs";
+import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 
@@ -892,7 +893,7 @@ async function myDesk(req: Request, db: D1Database, who: Who, slug: string, now:
   return who.look ? deskOf(db, shop, who, member, now) : onlyNew(req, await revOf(db, shop.id), () => deskOf(db, shop, who, member, now));
 }
 async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: NonNullable<Awaited<ReturnType<typeof roleAt>>>, now: number): Promise<Response> {
-  const [{ orders, more, offers, issues, places }, runs] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now)]);
+  const [{ orders, more, offers, issues, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
   return json({
     name: shop.name,
     offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
@@ -902,6 +903,7 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place);
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
+    ...(made ? { made } : {}),
     more, rights, now,
   } satisfies DeskPage);
 }
@@ -921,13 +923,27 @@ async function runShop(db: D1Database, who: Who, slug: string): Promise<{ shop: 
   const member = await roleAt(db, who, shop.id);
   return member && can(member.rights, "handle") ? { shop, member } : refuse("forbidden");
 }
+/** What a round may hold: goods, and what was made to order (T118), those of `codes` too whatever became of them; and where it's likely to start. (An example shop's are made up by the page that plays them.) */
+async function runLoad(db: D1Database, shop: Shop, who: Who, codes: readonly string[], now: number) {
+  const refs = codes.flatMap((code) => refCustom(code) ?? []);
+  const [load, customs, plan] = await Promise.all([
+    toBring(db, shop.id, codes.filter((code) => refCustom(code) === null), pulseSince(now), RUN_SHOWN),
+    who.look ? [] : customsToBring(db, shop.id, vancouverDay(now), refs, RUN_SHOWN),
+    customPlanOf(db, shop.id, now),
+  ]);
+  const door = plan?.exact ? await shopDoorOf(db, shop.id, "custom") : "";
+  return { ...load, customs, kinds: plan?.on ? plan.kinds.map((kind) => kind.name) : [], from: [...load.from, ...(plan?.pickup && plan.address ? [door, plan.address].filter(Boolean).map((address) => ({ name: plan.address, address })) : [])] };
+}
 /** What's to be brought and the rounds that are on; `id`: the one this phone has open, over or not. */
 async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: Member, now: number, id = ""): Promise<Response> {
   const on = await runsOn(db, shop.id, now, id);
   const mine = who.look ? undefined : (on.find((run) => run.id === id && run.account === who.id) ?? on.find((run) => run.account === who.id));
-  const { orders, offers, from, fresh } = await toBring(db, shop.id, mine?.stops.map((stop) => stop.code) ?? [], pulseSince(now), RUN_SHOWN);
+  const { orders, offers, from, fresh, customs, kinds } = await runLoad(db, shop, who, mine?.stops.map((stop) => stop.code) ?? [], now);
   // (what was handed over or called off elsewhere meanwhile isn't gone to)
-  const settled = mine && settledRun(mine, new Map(orders.map((order) => [order.code, { pickedAt: order.pickedAt, gone: order.status === "cancelled" }])), now);
+  const settled = mine && settledRun(mine, new Map([
+    ...orders.map((order) => [order.code, { pickedAt: order.pickedAt, gone: order.status === "cancelled" }] as const),
+    ...customs.map((one) => [customRef(one.code), { pickedAt: one.status === "done" ? one.updatedAt : null, gone: one.status === "cancelled" }] as const),
+  ]), now);
   if (mine && settled !== mine) await saveRun(db, settled!, mine.rev);
   // (each by the first of what's said of it that says where: its door, its address, its name)
   const starts = new Map<string, RunPage["from"][number]>();
@@ -937,7 +953,12 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
   }
   return json({
     name: shop.name,
-    orders: orders.map((order: BookedOrder): RunOrder => {
+    orders: [...customs.map((one): RunOrder => ({
+      // 定制 (T118): the day is what was promised, no hours; what's left of its price is taken at the door
+      code: customRef(one.code), made: { day: one.day }, offerId: "", seq: 0, rev: one.rev, name: role === "full" || can(rights, "customers") ? one.name : "", phone: one.phone, address: one.address, note: "", area: "",
+      slotAt: null, slotEnd: null, due: customOwed(one), weigh: false, paidAt: one.paidAt, pickedAt: one.status === "done" ? one.updatedAt : null, gone: one.status === "cancelled",
+      here: one.status === "ready" || one.status === "done", lines: [{ name: customSaid(one), unit: "each", qty: MILLI }],
+    })), ...orders.map((order: BookedOrder): RunOrder => {
       const kind = order.rule?.kind ?? "area";
       const seen = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
       return {
@@ -945,12 +966,12 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
         slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, due: dueOf(order), weigh: order.final === null, paidAt: order.paidAt, pickedAt: order.pickedAt, gone: order.status === "cancelled",
         here: offers.get(order.offerId)?.here ?? true, lines: order.lines.map(({ name, unit, qty, actual }) => ({ name, unit, qty: actual ?? qty })),
       };
-    }),
+    })],
     offers: Object.fromEntries([...offers].map(([offerId, { title }]) => [offerId, title])),
     from: [...starts.values()],
     run: settled ? { id: settled.id, who: settled.who, startedAt: settled.startedAt, endedAt: settled.endedAt, stops: settled.stops } : null,
     others: on.filter((run) => run !== mine && !runOver(run, now)).map((run) => ({ ...howFar(run), codes: toGo(run).map((stop) => stop.code) })),
-    ...(who.look ? { goods: await someGoods(db, shop.id) } : {}),
+    ...(who.look ? { goods: await someGoods(db, shop.id), kinds } : {}),
     fresh, rights, now,
   } satisfies RunPage);
 }
@@ -973,14 +994,14 @@ async function tellRun(env: Env, shop: string, told: readonly { event: "out" | "
 async function startMyRun(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
-  const codes = Array.isArray(input?.codes) ? (input.codes as unknown[]).filter((code): code is string => typeof code === "string" && ORDER_RE.test(code)) : [];
+  const codes = Array.isArray(input?.codes) ? (input.codes as unknown[]).filter((code): code is string => typeof code === "string" && ORDER_RE.test(refCustom(code) ?? code)) : [];
   if (!codes.length || codes.length > RUN_MAX || codes.length !== (input!.codes as unknown[]).length || new Set(codes).size !== codes.length) return refuse("bad");
   const at = await runShop(db, who, slug);
   if (at instanceof Response) return at;
   const { shop, member } = at;
-  const [on, { orders }] = await Promise.all([runsOn(db, shop.id, now), toBring(db, shop.id, [], pulseSince(now), RUN_SHOWN)]);
+  const [on, { orders, customs }] = await Promise.all([runsOn(db, shop.id, now), runLoad(db, shop, who, [], now)]);
   // (one round at a time each; and nobody's door twice: it's read again as it stands)
-  const free = new Set(orders.map((order) => order.code));
+  const free = new Set([...orders.map((order) => order.code), ...customs.map((one) => customRef(one.code))]);
   for (const run of on) for (const stop of toGo(run)) free.delete(stop.code);
   if (on.some((run) => run.account === who.id) || !codes.every((code) => free.has(code))) return refuse("busy");
   const run = startRun(makeCode(rand, 12, true), nameOf(who), codes, now);
@@ -1005,7 +1026,19 @@ async function moveMyRun(req: Request, env: Env, ctx: ExecutionContext | undefin
     // (sent again, as a phone back from where there's no signal does: it's done already)
     if (next === run) return runPage(db, shop, who, member, now, id);
     const was = "code" in move ? run.stops.find((stop) => stop.code === move.code)! : null;
-    if (was && (move.do === "done" || (move.do === "undo" && was.state === "done"))) {
+    const made = was && refCustom(was.code);
+    if (made && (move.do === "done" || (move.do === "undo" && was.state === "done"))) {
+      // 定制 (T118): theirs, with what was left of its price; or both taken back
+      const one = await customByCode(db, made);
+      if (!one || one.shopId !== shop.id) return refuse("notfound");
+      const on = move.do === "done";
+      const paid = move.do === "done" ? move.paid !== undefined : was.paid === true;
+      if (move.do === "done" && move.paid !== undefined && one.paidAt === null && move.paid !== customOwed(one)) return refuse("price");
+      const handed = on === (one.status === "done") ? {} : moveCustom(one, { do: on ? "done" : "back" }, "shop", now);
+      if (typeof handed === "string") return refuse(handed);
+      const change: CustomChange = { ...handed, ...(paid && (one.paidAt === null) === on ? { paidAt: on ? now : null } : {}) };
+      if (Object.keys(change).length && !(await changeCustom(db, one, change, "shop", now))) continue;
+    } else if (was && (move.do === "done" || (move.do === "undo" && was.state === "done"))) {
       const order = await orderByCode(db, was.code);
       const book = order && (await loadBook(db, order.offerId));
       if (!order || !book || book.shop.id !== shop.id) return refuse("notfound");
@@ -1433,8 +1466,6 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     // 送货路线 (T115): on its way, and how many doors before theirs
     mayBeOut(order) ? runsWith(db, [order.code], now) : null,
   ]);
-  const run = runs?.get(order.code);
-  const stands = run && standsAt(run, order.code, now);
   const page = orderPage(book, order, now);
   return {
     ...page,
@@ -1449,7 +1480,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     asked,
     issue,
     mayIssue: !issue && issueShut(order, now) === null,
-    ...(stands ? { run: stands } : {}),
+    ...outNow(runs, order.code, now),
     ...door,
   };
 }
@@ -1483,11 +1514,7 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
   });
   // 送货路线 (T115): the ones on their way, and how many doors before theirs
   const runs = await runsWith(db, held.filter((card) => card.how === "delivery" && card.status === "confirmed" && !card.picked).map((card) => card.code), now);
-  const orders = held.map(({ phone: _phone, ...card }): MineCard => {
-    const run = runs.get(card.code);
-    const stands = run && standsAt(run, card.code, now);
-    return stands ? { ...card, run: stands } : card;
-  }).sort((a, b) => b.createdAt - a.createdAt);
+  const orders = held.map(({ phone: _phone, ...card }): MineCard => ({ ...card, ...outNow(runs, card.code, now) })).sort((a, b) => b.createdAt - a.createdAt);
   // 我的勋章: what these numbers have done at real shops
   const badges = buyerBadges(await buyerFactsOf(db, held.map((card) => phoneKey(card.phone))));
   return json({ orders, stamps, gifts, badges } satisfies MinePage);
@@ -3398,6 +3425,12 @@ async function seeCustomOffer(db: D1Database, slug: string, now: number): Promis
   return data instanceof Response ? data : json(data satisfies CustomOffer);
 }
 
+/** 送货路线 (T115, T118): where a round of these stands before this door, for whoever waits there; nothing where none is on its way. */
+function outNow(runs: ReadonlyMap<string, Run> | null, code: string, now: number): { run?: { gone: number; ahead: number } } {
+  const run = runs?.get(code);
+  const stands = run && standsAt(run, code, now);
+  return stands ? { run: stands } : {};
+}
 /** One as whoever asked for it sees it, with all that's written on it. */
 async function customPage(db: D1Database, shop: Shop, one: KeptCustom, now: number): Promise<CustomPage> {
   const [plan, photos] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? [])]);
@@ -3414,6 +3447,8 @@ async function customPage(db: D1Database, shop: Shop, one: KeptCustom, now: numb
     ...(await doorSaid(toCome && (status === "agreed" || status === "making" || status === "ready"), toCome && (status === "new" || status === "quoted"), () => shopDoorOf(db, shop.id, "custom"))),
     words: plan?.note ?? "",
     ...(await saidOf(db, shop, "custom", one)),
+    // 送货路线 (T118): on its way, and how many doors before theirs
+    ...outNow(customToBring(one) ? await runsWithMade(db, [one.code], now) : null, customRef(one.code), now),
     now,
   };
 }
@@ -3566,6 +3601,7 @@ async function seeMyCustoms(req: Request, db: D1Database, now: number): Promise<
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
   const rows = new Map((await customsByCodes(db, [...wanted.keys()])).map((one) => [one.code, one]));
+  const out = await runsWithMade(db, [...rows.values()].filter(customToBring).map((one) => one.code), now);
   const shops = new Map<string, Shop | null>();
   const customs: CustomCard[] = [];
   for (const [code, tail] of wanted) {
@@ -3573,7 +3609,7 @@ async function seeMyCustoms(req: Request, db: D1Database, now: number): Promise<
     if ((await checkTail(db, network, code, tail, one?.phone, now)) || !one) continue;
     if (!shops.has(one.shopId)) shops.set(one.shopId, await shopById(db, one.shopId));
     const shop = shops.get(one.shopId);
-    if (shop) customs.push({ code, what: one.what, day: one.day, status: one.status, price: one.quote?.price ?? null, fresh: one.forBuyer, ...sayable(shop, one), shop: { slug: shop.slug, name: shop.name, color: shop.look.color, logo: shop.look.logo } });
+    if (shop) customs.push({ code, what: one.what, day: one.day, status: one.status, price: one.quote?.price ?? null, fresh: one.forBuyer, ...outNow(out, customRef(code), now), ...sayable(shop, one), shop: { slug: shop.slug, name: shop.name, color: shop.look.color, logo: shop.look.logo } });
   }
   return json({ customs: await unsaid(db, "custom", customs), now } satisfies MyCustomsPage);
 }
@@ -3651,12 +3687,13 @@ async function myCustoms(req: Request, db: D1Database, who: Who, slug: string, n
   if (!shop) return refuse("notfound");
   const member = await customsFor(db, who, shop);
   if (!member) return refuse("forbidden");
-  const read = () => customsFrom(db, shop, member, now);
+  const read = () => customsFrom(db, who, shop, member, now);
   return shop.demo ? read() : onlyNew(req, await revOf(db, shop.id), read);
 }
-async function customsFrom(db: D1Database, shop: Shop, member: NonNullable<Awaited<ReturnType<typeof customsFor>>>, now: number): Promise<Response> {
-  const [plan, customs] = await Promise.all([customPlanOf(db, shop.id), customsOf(db, shop.id, now - CUSTOM_SHOWN_MS)]);
-  return json({ name: shop.name, look: shop.look, demo: !!shop.demo, plan, customs: customs.map(member.see), rights: member.rights, now } satisfies CustomsPage);
+async function customsFrom(db: D1Database, who: Who, shop: Shop, member: NonNullable<Awaited<ReturnType<typeof customsFor>>>, now: number): Promise<Response> {
+  const [plan, customs, goods, made, on] = await Promise.all([customPlanOf(db, shop.id), customsOf(db, shop.id, now - CUSTOM_SHOWN_MS), ordersBring(db, shop.id), customsBring(db, shop.id, vancouverDay(now)), runsOn(db, shop.id, now)]);
+  const bring = shop.demo ? {} : goods + made || on.length ? { bring: { n: goods + made, ...(on.length ? { runs: on.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}) } } : {};
+  return json({ name: shop.name, look: shop.look, demo: !!shop.demo, plan, customs: customs.map(member.see), ...bring, rights: member.rights, now } satisfies CustomsPage);
 }
 
 /** 记一单 (T84): one the shop agreed on somewhere else, written down by itself. */
@@ -4492,7 +4529,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
         const makes = await customSums(db, home.shops.map((shop) => shop.slug), vancouverDay(now + 86_400_000), now);
         for (const shop of home.shops) {
           const at = makes.get(shop.slug);
-          if (at && can(shop.rights, "handle")) shop.custom = at;
+          if (!at || !can(shop.rights, "handle")) continue;
+          const { bring, ...sums } = at;
+          shop.custom = sums;
+          // (T118: what was made to order goes on the round too)
+          if (bring) shop.bring = { ...shop.bring, n: (shop.bring?.n ?? 0) + bring };
         }
         // 送货路线 (T115): who's on the road with some of what's to be brought
         const out = await roundsAt(db, home.shops.filter((shop) => shop.bring).map((shop) => shop.slug), now);

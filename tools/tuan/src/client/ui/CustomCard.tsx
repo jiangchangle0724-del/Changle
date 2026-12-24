@@ -99,7 +99,7 @@ function MadeTicket({ card, now }: { card: Card; now: number }) {
         </span>
         <span class="mine-ticket-what">{card.what}</span>
         <span class="mine-ticket-end">
-          <span class={yours ? "chip chip-new" : card.status === "ready" || card.status === "agreed" ? "chip chip-good" : "chip"}>{t(STATUS_WORDS[card.status])}</span>
+          <span class={yours ? "chip chip-new" : card.run || card.status === "ready" || card.status === "agreed" ? "chip chip-good" : "chip"}>{card.run ? (card.run.ahead ? t("cardOut", { n: card.run.ahead }) : t("stageNext")) : t(STATUS_WORDS[card.status])}</span>
           {card.fresh && !yours && <span class="chip chip-new">{t("cuFresh")}</span>}
           <span class="code">{card.code}</span>
         </span>
@@ -123,7 +123,7 @@ export function MyCustoms() {
       () => undefined,
     );
   }, []);
-  const going = cards.filter(customGoing).sort((a, b) => Number(b.status === "quoted") - Number(a.status === "quoted") || a.day.localeCompare(b.day));
+  const going = cards.filter(customGoing).sort((a, b) => Number(!!b.run) - Number(!!a.run) || Number(b.status === "quoted") - Number(a.status === "quoted") || a.day.localeCompare(b.day));
   if (!going.length) return null;
   const now = Date.now();
   return (

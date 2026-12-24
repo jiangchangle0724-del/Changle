@@ -4,7 +4,7 @@
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
 import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
-import type { CustomRequest } from "./custom";
+import { refCustom, type CustomRequest } from "./custom";
 import type { Issue } from "./issue";
 import { visitKind } from "./review";
 import type { Waiter } from "./line";
@@ -185,7 +185,9 @@ export function runMessage(event: "out" | "next" | "there", lang: PushLang, one:
   const zh = lang === "zh";
   const t = event === "there" ? (zh ? "送到了" : "Delivered") : event === "next" || !one.ahead ? (zh ? "出发了，下一家就是你" : "On its way: you're next") : zh ? "出发送货了" : "Out for delivery";
   const b = event === "out" && one.ahead ? (zh ? `前面还有 ${one.ahead} 家` : one.ahead === 1 ? "1 stop before you" : `${one.ahead} stops before you`) : "";
-  return { t, b: [one.shop, b].filter(Boolean).join(" · "), u: `/tuan/o/${one.code}`, g: `order-${one.code}` };
+  // (T118: something made to order has a page and a word of its own)
+  const made = refCustom(one.code);
+  return { t, b: [one.shop, b].filter(Boolean).join(" · "), u: made ? `/tuan/c/${made}` : `/tuan/o/${one.code}`, g: made ? `custom-${made}` : `order-${one.code}` };
 }
 
 /** 评价提醒: an order in their hands a few hours: "这一单怎么样？", the shop and the group buy; a tap opens its review. */

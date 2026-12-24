@@ -291,7 +291,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       </label>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
-      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length} runs={page.runs} looking={looking && sellsGoods(shop)} />}
+      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length + (page.made ?? 0)} runs={page.runs} looking={looking && sellsGoods(shop)} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>

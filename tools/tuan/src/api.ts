@@ -618,10 +618,14 @@ export interface CustomPage extends VisitSaid {
   /** 门牌 (T111): where exactly, once it's agreed and until they have it; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   words: string;
+  /** 送货路线 (T118): it's on its way: how many doors the driver has been to, and how many are before theirs */
+  run?: { gone: number; ahead: number };
   now: number;
 }
 /** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
 export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** on its way (T118) */
+  run?: { gone: number; ahead: number };
   /** they have it, and haven't said how it was */
   mayReview?: boolean;
   /** its price, once the shop has named one (cents) */
@@ -665,6 +669,8 @@ export interface CustomsPage {
   demo: boolean;
   plan: CustomPlan | null;
   customs: ShopCustom[];
+  /** 送货路线 (T118): how much is to be brought to people's doors, goods and what was made to order; none: absent */
+  bring?: { n: number; runs?: RoundSaid[] };
   rights: readonly Right[];
   now: number;
 }
@@ -816,8 +822,9 @@ export interface DeskPage {
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
   orders: DeskOrder[];
-  /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it */
+  /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it; `made`: how many made to order are to be brought too (T118) */
   runs?: RoundSaid[];
+  made?: number;
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
   rights: readonly Right[];
@@ -826,7 +833,10 @@ export interface DeskPage {
 
 /** 送货路线 (T115): something to bring to somebody's door, as whoever drives needs it. */
 export interface RunOrder {
+  /** an order's; something made to order goes by customRef (src/engine/custom.ts) */
   code: string;
+  /** 定制 (T118): the day it was promised for ("2026-12-24") */
+  made?: { day: string };
   offerId: string;
   seq: number;
   rev: number;
@@ -845,7 +855,7 @@ export interface RunOrder {
   paidAt: number | null;
   pickedAt: number | null;
   gone: boolean;
-  /** its group buy's goods are in (the shop's own always are) */
+  /** its group buy's goods are in (the shop's own always are); what was made to order is ready */
   here: boolean;
   lines: { name: string; unit: Unit; qty: number }[];
 }
@@ -863,8 +873,9 @@ export interface RunPage {
   others: { who: string; gone: number; of: number; codes: string[] }[];
   /** deliveries nobody has confirmed yet: not among them */
   fresh: number;
-  /** 示例店: what its made-up deliveries have in them (src/engine/run.ts sampleDrops) */
+  /** 示例店: what its made-up deliveries have in them, and what it makes to order (src/engine/run.ts sampleDrops) */
   goods?: string[];
+  kinds?: string[];
   rights: readonly Right[];
   now: number;
 }

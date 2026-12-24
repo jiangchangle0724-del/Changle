@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { RunPage } from "../../src/api.ts";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { as, fits, offerOf, order, phone, putAway, shopOnly, still, storeOf, word } from "./help.ts";
 
@@ -183,6 +184,55 @@ test("driven: handed over with the money taken, taken back, nobody in, another f
   expect((await at.page()).orders.map((one) => one.code)).toEqual([at.codes.get(third)]);
   await over.getByRole("link", { name: "回到订单" }).click();
   await expect(page.locator(".wb-run")).toContainText("1 单要送");
+});
+
+test("定制 goes along (T118): ticked once it's ready, its pictures a tap away; and whoever asked for it sees the van coming", async ({ browser, request }) => {
+  const at = await shop(request, DOORS.slice(0, 1));
+  const plan = { on: true, kinds: [{ id: "cake", name: "定制蛋糕", note: "", from: 6800, photos: [], asks: [] }], lead: 1, ahead: 60, week: Array.from({ length: 7 }, () => true), shut: [], most: 0, deposit: 50, pickup: true, delivery: true, address: "本拿比", note: "" };
+  const headers = as(SESSION.leader);
+  expect((await request.post(`/tuan/api/my/shops/${at.slug}/custom`, { headers, data: plan })).ok()).toBe(true);
+  const cake = async (name: string, phone: string) => {
+    const made = await request.post(`/tuan/api/my/shops/${at.slug}/customs`, { headers, data: { key: word() + word(), kind: "cake", name, phone, day: vancouverDay(Date.now()), price: 16800, deposit: 5000, got: "deposit", how: "delivery", address: "77 Example Ave\nRichmond, BC V6Y 1A1", words: "" } });
+    expect(made.ok(), await made.text()).toBe(true);
+    return ((await made.json()) as { custom: { code: string } }).custom.code;
+  };
+  const [ready, baking] = [await cake("妮妮妈妈", "604 555 0151"), await cake("周先生", "604 555 0152")];
+  expect((await request.post(`/tuan/api/my/customs/${ready}`, { headers, data: { do: "ready" } })).ok()).toBe(true);
+
+  const page = await phone(browser, { session: SESSION.leader });
+  // (the way there is over the 定制 too, with the goods in the same count)
+  await page.goto(`/tuan/my/orders?shop=${at.slug}&of=made`);
+  await page.locator(".wb-run", { hasText: "3 单要送" }).click();
+  await expect(page.getByRole("heading", { name: "这趟送 2 家" })).toBeVisible();
+  const row = page.locator("ol.run-rows .run-row", { hasText: "妮妮妈妈" });
+  await expect(row).toContainText("定制 · 定制蛋糕");
+  await expect(row.locator(".run-due")).toHaveText("$118.00");
+  // one that's still in the oven isn't ticked, and says so
+  await expect(page.locator("ul.run-rows .run-row", { hasText: "周先生" })).toContainText("还没做好");
+  await fits(page, "a round with a cake in it");
+  await serious(page, "a round with a cake in it");
+  await page.getByRole("button", { name: "出发，送 2 家" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("第 1 家，共 2 家");
+
+  // its customer's page, wherever its door is on the way
+  const first = (await page.locator(".run-who").textContent()) === "妮妮妈妈";
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/c/${ready}`);
+  await buyer.fill('input[name="tail"]', "0151");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".stage-title")).toHaveText(first ? "下一家就是你" : "正在给你送来");
+  await expect(buyer.locator(".road .road-door")).toHaveCount(first ? 0 : 1);
+  await fits(buyer, "a cake on its way");
+  await serious(buyer, "a cake on its way");
+
+  // at its door: what's left of its price, and its own page for the pictures
+  if (!first) await page.locator(".run-dock .btn-primary").click();
+  await expect(page.locator(".run-who")).toHaveText("妮妮妈妈");
+  await expect(page.locator(".run-goods li")).toHaveText(["定制蛋糕×1"]);
+  await expect(page.getByRole("link", { name: "看图和要求" })).toHaveAttribute("href", `/tuan/my/s/${at.slug}/customs/${ready}`);
+  await page.getByRole("button", { name: "送到了，收了 $118.00" }).click();
+  await expect.poll(async () => ((await (await request.get(`/tuan/api/my/customs/${ready}`, { headers })).json()) as { custom: { status: string; paidAt: number | null } }).custom).toMatchObject({ status: "done", paidAt: expect.any(Number) });
+  expect(baking).not.toBe(ready);
 });
 
 test("no signal: a door done with stays done on the phone, over a page opened again, and is sent once there is", async ({ browser, request }) => {
