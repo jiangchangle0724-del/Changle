@@ -19,19 +19,23 @@
   - `rogueCards.tsx` 牌面牌背，`rogueArt.ts` 哪张牌用哪张图、颜色，`roguePlaces.ts` 图的位置（`rogue.py` 生成，别手改）
   - `rogueRound.tsx` 单机的三个小游戏（逛三园、抢数字、逢七过）和圆盘上的钟，`rogueParts.tsx` 选园子、选起点、点脸
   - `rogueDrinkers.tsx` 罚单上在喝的团子
+  - `rogueLady.tsx` 罚单上的小姐（按钮、动作、台词气泡、亲一下），`rogueLadyVoice.ts` 她的声音，`rogueLadyLines.ts` 台词（`scripts/rogue_lady.py` 生成，别手改）；大屏的是 `tv/TvLady.tsx`，样式 `rogue-lady.css`
+  - `rogueTape.ts` 放录音的（主持人和小姐共用：一个文件里存很多句，谁说话另一个就停）
   - `rogueCup.tsx` 国王杯：桌上的金杯（倒、满、倒扣）和牌上那句话；规则在 `rogue13.ts` 的 `CUP`、`cupNow`
   - `rogueHouse.tsx` 玩法单子，`rogueLog.tsx` 牌谱和结算，`rogueTitles.ts` 结算的称号，`rogueReport.ts` 战报图，`rogueCamera.tsx` 真拍照（开镜头、快门、红圈、存成拍立得），`rogueEye.ts` 定格那几秒盯着看哪里动了，`rogueShake.tsx` 摇一摇，`rogueSounds.ts` 音效，`rogueWarm.ts` 提前下载图和声音
 - 样式 `site/src/styles/`：`rogue-card.css` 牌，`rogue-table.css` 桌子和人，`rogue-play.css` 单机页和共用的，`rogue-sheets.css` 几张单子，`rogue-net.css` 联机，`rogue-drinkers.css`，`rogue-cup.css` 国王杯，`rogue.css` 只剩照片，`tv-rogue.css` 大屏
 - 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`，国王杯的 `goblet-0` 到 `-3`、`-over`、`pour`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样；杯子是 `rogue_table.py goblet`，位置跟桌子用同一只眼睛算的，`CUP_AT`、`CUP_W` 和 `rogue-cup.css` 要一起改）
+- 小姐的图：`site/public/art/v2/rogue/lady/`（六套动作，每套 24 帧一张大图，一套 0.4 MB，要用哪套才下哪套），2 的新牌面在 `v2/rogue/card/buddy.webp`；`site/scripts/art/rogue_lady.py` 画的（`strip` 先看小样，`move` 出成品，六套要半小时）。旧的 `v1/rogue/card/buddy.webp` 还留着，没人用了
 - 主持人的声音：`site/src/games/rogueHost.ts`（什么时候说、谁的手机说），`rogueHostLines.ts` 和 `site/public/sounds/rogue/host-*.mp3` 是 `site/scripts/rogue_voice.py` 生成的，别手改
 - 录音：`site/public/sounds/rogue/`（来源和处理写在那里的 README）
 - 首页那张卡上的三张照片：`site/public/art/v1/how/rogue-*.webp`，`site/scripts/art/rogue_how.py` 从真游戏里拍的（`site/src/games/rules/frames.ts` 里 `rogue` 那一段）；分享链接带的图 `site/public/og/rogue-thirteen.png` 也是它拍的
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `rogue` 的那一项（共用文件，只改这一项）
+- 小姐在共用文件里的几行：`PenaltyStamp.tsx` 的 `company`（谁能请上来、她站的地方，字和按钮让位的动画），`GameShell.tsx` 传过去，`online/Overlays.tsx`（联机的按钮），`online/useTableSounds.ts`、`tv/moments.tsx`、`tv/penalty.tsx` 各一两行
 - 共用文件里为它加的几行：`store.tsx` 的 `swapPlayers`，`GameShell.tsx` 的 roster `hidden` 和 `figure`，`PenaltyStamp.tsx` 的 `figure`，`online/Overlays.tsx`、`tv/moments.tsx`（罚单上换成喝酒的团子；下一张牌一抽，别人的罚单让开）
 
 ## 测试
 
-- `site/tests/engine.test.ts` 里名字以 `rogue` 开头的；`site/tests/rogue-eye.test.ts`（照相机看不看得出谁动了）
+- `site/tests/engine.test.ts` 里名字以 `rogue` 开头的和「小姐」那条；`site/tests/rogue-lady.test.ts`（每句台词都有录音和动作，不喝酒的桌子听不到酒字）；`site/tests/rogue-eye.test.ts`（照相机看不看得出谁动了）
 - `python3 site/scripts/rogue_eye_sim.py 130 <种子>`：几百段假的定格（假人、聚会房间、手抖、噪点），数一数圈对多少。要改 `rogueEye.ts` 开头的门槛，先跑它
 - `site/scripts/local_check.py`（单机）、`net_test.py http://127.0.0.1:5173/ rogue`（联机）、`watch_test.py http://127.0.0.1:5173/ zh rogue`（大屏）。后两个要开发服务器（`npm run dev`，它们读 `window.__room`），网址末尾要有斜杠；2026-12-22 两个都全过
 
@@ -70,7 +74,7 @@
 - 存下来的照片是一张拍立得：白边、红圈、底下一句「说了别动。」（没人动是「一个都没动。」）。
 - 牌还亮着、小游戏进行中，技能按不了。
 - 陪酒：被罚的人喊一声，持牌人一起喝（单机写在罚单上，联机是按钮）。
-- 每个技能一个音效（2026-11-11 第二版，Steve 定的）。陪酒那声「hello」是真人录音（2026-11-25，freesound CC0）。不用手机自带的语音：iPhone 上会把页面的音乐掐掉还不一定回来（WebKit 218815、273511）。
+- 每个技能一个音效（2026-11-11 第二版，Steve 定的）。陪酒是小姐在说话（见下面「小姐」）；她的录音还没下好时，用以前那声真人的「hello」顶一下（2026-11-25，freesound CC0）。不用手机自带的语音：iPhone 上会把页面的音乐掐掉还不一定回来（WebKit 218815、273511）。
 
 主持人报牌（2026-12-22）：
 
@@ -80,6 +84,15 @@
 - 说清楚的牌等他说完才落罚单；手点快进他就闭嘴。
 - 跟着顶栏的声音开关走，「玩法」单子最底下还能单独关（`changle.rogue.host`，每部手机自己记）。
 - 声音是 Kokoro（开源，Apache-2.0）说的，和木头人蹦迪一个做法，音调往上提了一点，像团子。改词、换人见 `public/sounds/rogue/README.md`。
+
+小姐（2026-12-24，Steve：「陪酒的声音还不够性感，多设几句台词；别人在喝的时候有一个叫小姐的选项，点了之后小姐会说一些助兴、让喝酒的人开心的话，可以搔首弄姿一些」）：
+
+- 2（陪酒）的牌面换成她：旗袍、牡丹、红唇、举杯眨眼。翻出来她先打招呼（五句轮着来），主持人等她说完才念牌。有人喊陪酒时她应一声（三句）。
+- **每张要喝的罚单上都有「小姐」**，不管 2 抽没抽出来，在「继续」左边。点一下她从旁边扭着走上来，说一句、换一个姿势（眨眼勾手指、摇扇子、撩头发、飞吻、跳舞、举杯），在喝的团子跟着开心；飞吻会落在脸上，印子留到罚单收起。按钮变成「再来一句」，十六句说完一轮才重复。「继续」随时能点，她话说一半也停。
+- 联机：在喝的人和旁边看的人都能点，全桌手机和大屏一起看到同一句（房间动作 `lady`，事件 `lady`）。只有一处出声：有大屏是大屏，没有就是点的那部手机。喊陪酒时，应声从被喊的那个人手机上出来。
+- 桌上有自定义惩罚时，她不说「喝」「酒」，也不举杯。全家模式没有她。
+- 按钮写「小姐」，没写「叫小姐」：这三个字在微信里容易被当成违规内容，封的是整个域名。字能在网站上长按改（改字）。
+- 声音是 Kokoro 的中文女声 `zf_046`、英文 `af_nicole` 加 `af_bella` 各一半（五十五个声音量过，挑最低、最带气的），再用脚本「演」：一句拆开说，中间停一下、换口气，尾音拖长往上挑或往下沉。
 
 国王杯（2026-12-22，Steve 答应做的）：
 
@@ -112,6 +125,7 @@
 ## 还剩什么
 
 - Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限、红圈圈得准不准（假人的模拟里动一只手那么远的 97% 圈对，真人没试过；门槛在 `rogueEye.ts` 开头，`SOMEBODY` 大一点就不那么爱圈）；主持人的声音喜不喜欢（机器听写核对过每一句，人耳还没听过；换声音改 `rogue_voice.py` 的 `HOST`，中文一百种可选）。
+- 小姐的声音：免费的模型能做到的就是这样。Steve 的 MiniMax 账号里有现成的「妩媚御姐」（`wumei_yujie`），中英文全录一遍大约 0.2 美元，要他点头（2026-12-24 问了）。录音照 `scripts/drama_voices.ts` 和它的 workflow 的做法，换掉 `lady-*.mp3` 四个文件和 `rogueLadyLines.ts` 里的秒数就行，画面不用动。
 - 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`）戴到桌边的团子头上。国王杯要不要改成默认，看 Steve 玩过之后怎么说。
 
 ## 交给别的对话
@@ -122,6 +136,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Rogue Thirteen: 小姐, whom anyone can have over to whoever is drinking: a voice of her own, twenty-four lines, six moves; the 2 is her
 - 2026-12-22 Rogue Thirteen: the king's cup, a golden goblet on the table that every king pours into and the last one drinks; one line above the first card to choose it
 - 2026-12-22 Rogue Thirteen: a host who calls the cards out loud and referees the rounds, in Chinese and English; its card shows the real table
 - 2026-12-22 Rogue Thirteen made over: thirteen cards that act out their rule, a round table everyone sits at, one phone that referees the rounds, the same table online and on the TV, a deck's end with a title for everyone
@@ -185,3 +200,4 @@
 - 2026-12-22 照相机的检查：假镜头（Chromium 的 `--use-file-for-fake-video-capture`）在单机、联机（三部手机加大屏）和真的构建里都走过；手机还在问权限、点了不允许、「先不拍」「不用摄像头」、省动效、320×568 到 768×1024、横屏、15 个人都看过；axe 没有 serious。横屏时照相机那层以前没盖满、照片切掉一截，顺手修了。红笔那声比快门轻一半；三句新词机器听写核对过（「动了」老被听成「懂了」，所以改说「抓到了」）。
 - 2026-12-22 照相机的裁判 #2116 17:18 上线，在正式网站上用假镜头走过一遍。当时别的对话正好又发布了几次，碰上「存这张照片」点了没反应：存图的弹窗也是用到才下载的。和战报的代码一起提前下好了（模拟发布前后各跑一遍，之前弹不出来，之后照常）。
 - 2026-12-22 晚上 Steve 说「可以」，做了快局。规则里多 `cardsOf(quick)`、`perRank(quick)`，房间多一个动作 `quick`（只有主人、只在第一张牌之前），三个画面的灯、牌谱、杯子都按 `per` 数。开局那行字从「经典玩法 · 主持人报牌」改成「52 张 · 经典玩法」：一眼看得出能换张数，主持人一开口就知道有他，不用再写。
+- 2026-12-24 小姐：Steve 发来两张截图（2 的牌面和罚单）要的。先量了 55 个声音（音高、起伏、气声），再写台词，再在 Blender 里照着站台的团子做了一个人：大头、小腰、旗袍开衩，每一帧重新算衣服，头和首饰只做一次。踩到的：Blender 的 `use_persistent_data` 会让换掉的部件（腿、手）时有时无，关掉就好；`bpy.ops` 每加一个小球都要刷新整个场景，八十个球一帧要五秒，改成直接建网格后不到两秒；样式里 `.rgl` 是小游戏的钟，她的前缀是 `.xj`。检查：单机 320×568 到 768×1024、横屏、中英文、自定义惩罚、一个到六个人喝都放得下；联机四部手机，有大屏和没大屏各走一遍，每次只有一处出声；省动效时是一张静止的姿势；axe 没有问题；`net_test`、`watch_test` 都过。

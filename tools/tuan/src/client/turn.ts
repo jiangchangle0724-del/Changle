@@ -2,7 +2,7 @@ import { BASE } from "../base";
 
 const path = (address: string) => address.split(/[?#]/, 1)[0];
 /** The places along the bottom: a buyer's, and a merchant's (商家后台, T81). */
-const tabs = new Set(["/", "/cart", "/me", "/my", "/my/orders", "/my/goods", "/my/shop", "/my/owner"].map((at) => BASE + at));
+const tabs = new Set(["/", "/shops", "/cart", "/me", "/my", "/my/orders", "/my/goods", "/my/shop", "/my/owner"].map((at) => BASE + at));
 export const isTab = (address: string) => tabs.has(path(address));
 
 type Options = { back?: boolean; uaDidIt?: boolean; reduced?: boolean };
