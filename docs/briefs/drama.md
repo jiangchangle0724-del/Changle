@@ -2,10 +2,10 @@
 
 对话名「游戏 · 戏精大赏」。网址 changle.ca/g/drama-queens。档案建于 2026-11-02，以后由这个对话维护。
 
-**先看这一节就够开工（2026-12-22 更新）。** 从「以前的档案」起是 12-21 大改以前写的，来历和旧决定都在里面，
+**先看这一节就够开工（2026-12-24 更新）。** 从「以前的档案」起是 12-21 大改以前写的，来历和旧决定都在里面，
 和这一节对不上的以这一节为准。
 
-## 现在（2026-12-22）
+## 现在（2026-12-24）
 
 ### 方向
 
@@ -39,6 +39,9 @@
 | #2226 与「听着我读」 | 12-22 Steve：「这一页不需要一个一个点下一句，并且我还得左右滑动才能看全屏……可不可以开启录音选项，可以识别我读到哪里了，读到哪就 highlight 到哪」。#2226 先让句子换行。然后朗读这一页整个重写（`Reader.tsx`）：读的人不用点了。手机自己的语音识别听着他读（`ear.ts`），`follow.ts` 把听到的字和稿子对齐，念过的字变红，正念的这句一直停在上三分之一；大屏和别的手机跟着换句。没有语音识别的（微信）只听有没有声音，不给麦克风就按速度自己走，三档；点哪个字就从哪个字接着读；念完最后一个字两秒自己去打星。朗读的卡上有开关，默认开。听的时候这台手机不放配乐也不出旁白（iPhone 上一出声就听不见了，WebKit 321436）。引擎里 `cue` 多认一个 `to`，朗读一幕最长 5 分钟。检查：`tests/drama-follow.test.ts`（141 篇、两种语言，故意听错一成）、`scripts/drama_read_check.py`（假的语音识别）。**没有在真 iPhone 上试过** |
 | 旁白换了声音 | 12-22 Steve：「你的配音没有最佳称号的配音好，用最佳称号的其他配音选项」，听了几个以后选「中 5 英 3」：中文 `Humorous_Elder`（爱讲故事的老爷爷），英文 `Jovialman`（乐呵呵的主持人），都是 MiniMax 的。全部 607 句中文、392 句英文重录，花了约 US$9.5；名场面的四步引导词也录了。**余额用完了**：43 段名场面的英文还是旧声音（`OLD_VOICE`，约 US$1.9，Steve 充值以后跑「drama voices」补上，再把那张单子清空）；中文报童的「号外」新声音念糊了，也留着旧的。每个反转在台上停多久现在照着录音来（`dramaTwistTimes.ts`），颁奖每个奖多停一点，念完才开 |
 | 名场面大改 | 12-22 Steve：引导词「会自动播放，但在开始前，和开始后都可以选择关闭」；「能不能也找到 youtube 的链接可以给所有人看……联机模式有连接电视的话 youtube 或 bilibili 的视频就只在电视显示，但是手机这边可以控制关闭增大音量或者暂停」；「电视的背景也是要和剧情的每一幕进行匹配」。三件事：一，48 段各有一张自己的布景（豆包画的，`classic-<id>.webp`）。二，每一步到了就念（`useStepsAloud`），今晚怎么演、剧情页、身份牌、台上的卡都能关，能再念一遍。三，看原片（`film.tsx`、`FilmPlayer.tsx`、`dramaClips.ts`）：48 段都找好了，43 段 YouTube，5 段 B 站，各有一段备用；有电视就只在电视上放，每个人的手机都是遥控器（暂停、音量、关掉），没电视就在自己手机上放；幕布等它放完；演完还能再看看原版。B 站的播放器不听外面的话：调不了音量，暂停是先收起来、再从那一秒接着放。检查：`scripts/drama_famous_check.py`（假的 YouTube）。**没在真电视上试过** |
+| #2325 现场声和活的布景 | 12-22 Steve：「如果有下雨的剧情，你就要有雨的音效，有动物就有动物的叫声，结婚的就有结婚现场的声音，每个剧情的现场氛围音，音效以及配乐都必须到位，给观众最强的沉浸感。包括表演时电视的背景也是要和剧情的每一幕进行匹配。我要做惊艳的效果」。每个故事在 `data/dramaStaging.ts` 里有一行：在哪儿（环境音）、什么配乐（反转以后换一首）、四步各自的音效、反转的音效、隔一阵来一声什么、四步的灯和天气。155 个剧本、48 段名场面、11 种朗读、演技 PK，还有玩家和 AI 写的六类，一个不缺（测试查）。**听的**：48 种地方、230 个音效、92 首配乐；台词括号里的动作（举杯、打哈欠、噗——）念到那儿就响。**看的**：22 种灯、18 种天气（人前人后都飘）、镜头每一步换个角度、打雷有闪电、摔门墙会抖、听见电话响就从上面吊一个纸电话下来；舞台外面的房间也染上那一步的光。声音只从一块屏幕出来（有电视就是电视，没有就是主人的手机，配乐每部手机一起放），给旁白和念词的人让路。设置里和台上左上角都能关「现场声」（关了配乐回到以前作曲程序写的，灯和天气还在） |
+
+| #MMMM 朗读能自己滑 | 12-24 Steve（主屏幕打开的 iPhone 截图）：「到这里开了麦克风之后直接卡住了，你要也设置一个不用麦克风的选项玩家可以手动滑着自己读，也设计与情景相关的背景音乐和音效（这个可以选择关闭）」。原因：从主屏幕打开的网页里，苹果的语音识别叫得到却永远不启动（WebKit 225298），页面一直等它。现在卡上先选「翻页方式」：**自己滑**（默认，三分之一高的那一句就是正在读的，电视和别的手机跟着换句）、听着走、自动走；这台手机记住选了哪个。选了听着走，麦克风没开之前字也能自己滑，3.5 秒没动静就说一声，20 秒没动静就放弃，不会再停在那儿。主屏幕里不再叫语音识别，只听有没有声音。卡上和页面上都能开关「配乐和音效」（就是现场声）；听着走的时候这台手机不出声，自己滑和自动走时才放。联机时环境音和音效从一台没在读的手机出来 |
 
 ### 一晚上怎么走
 
@@ -56,6 +59,8 @@
   - 客厅日报（揭晓时才下载，`press.tsx` 管几时出）：写什么 `frontPage.ts`（纯函数，每块屏幕算出来一样），所有的字 `data/dramaPaper.ts`，台上那张 `Paper.tsx`（样式 `paper.css`）；
     整版 `bigPage.ts` 说有什么、`pagePicture.ts` 在画布上画；谢幕时今晚的几张 `nightPapers.ts`、`Papers.tsx`。能存能发的图都从 `PictureSheet.tsx` 出来（战报也是）
   - 旁白：什么时候说什么 `narrator.ts`，怎么放（一个接一个、音乐让路、没录到的才用浏览器的声音）`voice.ts`；旁白自己的词 `data/dramaVoiceWords.ts`，每句在录音里的位置 `data/dramaVoice.ts`（机器写的，别手改），录音 `public/sounds/drama/{zh,en}/`（一个剧本一个文件，发到哪一出才下载哪一出，80 KB 上下）
+  - 现场声：放什么、几时放 `scape.ts`，配乐 `score.ts`，台词括号里的动作 `directions.ts`。每个故事怎么布置只看 `data/dramaStaging.ts`（一个故事一行，表头写了每一格是什么）；录音在 `public/sounds/drama/{place,fx,tune}/`，单子 `data/dramaFoley.ts`（机器写的，别手改）
+  - 活的布景：`living.tsx` 和 `living.css`（灯、镜头、吊着的道具），天气 `sky.ts`，一个声音让布景怎么动 `blows.ts`，剪纸道具 `flyIns.ts`
   - 剧本的台词和引导一出一页：打包时 `scripts/postbuild.ts` 把每出写成 `/drama/lines/<id>.json`（内容 `data/dramaPages.ts`），`book.ts` 发到哪出拿哪出；拿不到（本地开发、没信号）才下载整本 `dramaBook`
 - 内容 `site/src/data/`：剧本 `drama.ts`（155 个，全有台词）加 `dramaCasts`、`dramaGroups`、`dramaHot`；台词 `dramaScripts.ts`、第二本 `dramaScripts2.ts`、第三本（辣的）`dramaScripts3.ts`；引导 `dramaGuide*.ts`；名场面 `dramaClassics.ts`；朗读 `dramaReadings*.ts`；戏服和背景的名字 `dramaSets.ts`
   - **画面只许从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿东西**，不碰上面几个大文件，不然每部联机的手机又要多下载 280 KB（`tests/drama-stage.test.ts` 顺着 import 查）
@@ -81,6 +86,8 @@
 - 旁白不念任何人的名字（录好的念不了）：念到「获奖的是」就停，鼓一响、灯一照，全屋的人自己喊。
 - **改了剧本的开场白、反转或者名场面的四步，要重录那一句**（不重录，那一句退回浏览器自带的声音，不会没声）：GitHub 上跑「drama voices」（花 Steve 的 MiniMax 余额，一出一两分钱，先问他），下载录音，再跑 `scripts/drama_voice.py <录音的文件夹>` 做成游戏用的文件。
 - 战报上只画木偶的脸，不放任何人的照片：战报是要发出去的。
+- **新剧本、新名场面要在 `dramaStaging.ts` 加一行**（测试查）。先用现成的声音；真要新的，在 `scripts/drama_foley.py` 加一条配方再跑一遍，只用 CC0、公有领域或者能署名的（CC BY）录音，从哪来的写进 LICENSES.md 和 `docs/drama-foley-sources.md`。
+- 环境音里不能有听得清的说话声；动物、摔门这类要响的声音放在念完那一步之后，不压旁白。
 - 名场面的角色穿一般的戏服，不画认得出的影视人物。
 - 给 iPhone 写动画：同一个东西上不能同时有 `filter` 和 `transform` 两个动画（会崩）；藏秘密不能只靠 `backface-visibility`（会反着露出来），
   背面朝着人的那一面要用 `visibility` 整个拿掉。
@@ -89,7 +96,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--6` 只跑带大屏的那段）；名场面 `drama_famous_check.py`（可加 en）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--1` 到 `--8` 只跑一段；7 是自己滑，8 是麦克风永远不回话的手机）；名场面 `drama_famous_check.py`（可加 en）；现场声和灯光 `drama_scape_check.py`（可加 en，`--1` 到 `--3` 只跑一段）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，
@@ -102,6 +109,8 @@
 2. 单机要下载整套规则、剧本库、朗读和名场面（压缩后 410 KB），发牌要用。现在卡片打开时就先下（`party/drama/ahead.ts`），直接开 /play 链接的人在慢网上还是要等 8 秒。想再快，把朗读和名场面改成选了那张海报才下载。
 3. 李云龙、二营长这类名场面角色还没有自己的一般戏服（现在穿便装）。
 4. 旁白是用电脑一句句核对过的，**没有人从头听过**；玩的时候听到念错的字，记下是哪一出，重录那一句就行。
+5. 现场声也是电脑听的（一个认声音的模型逐个认过，录下整幕量过响度）：哪个音效不像、哪首配乐不合适，记下故事的名字，改那一行就行。没在真电视上看过，灯和天气在旧电视的浏览器里会不会卡也不知道（跟不上时天气自己变粗、再不行就不画，`sky.ts`）。
+6. Steve 给 MiniMax 充值以后（约 US$1.9）：补 43 段名场面的英文旁白和中文报童，见上面「旁白换了声音」。
 
 ### 交给别的对话（新的）
 

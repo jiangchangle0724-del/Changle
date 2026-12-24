@@ -34,7 +34,7 @@ export function App() {
   };
 
   if (route.kind === "room") return <RoomPage {...pageProps} code={route.code} role={route.role} />;
-  if (route.kind === "practice") return <PracticePage {...pageProps} />;
+  if (route.kind === "practice") return <PracticePage {...pageProps} today={route.today} />;
   if (route.kind === "credits") return <CreditsPage />;
   return <HomePage />;
 }

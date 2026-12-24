@@ -16,6 +16,7 @@ import type { AchvId } from '../achievements';
 import type { Goal } from '../goals';
 import type { ItemId } from '../items';
 import type { GachaId, Look } from '../look';
+import type { PartyView } from '../party';
 import type { GameMode, PadInput, SimEvent } from '../physics/world';
 import type { Side, Tier } from '../sides';
 
@@ -223,6 +224,8 @@ export interface Results {
   escort?: boolean;
   /** 红包雨（11-26）：每个人接到几个（下标和玩家一样）；接到的一共放进扭蛋机几个。 */
   caught?: number[];
+  /** 派对夜（12-23）：这一局是时间到了停下的。 */
+  late?: boolean;
 }
 
 /**
@@ -255,7 +258,9 @@ export type PadCmd =
   /** 精彩回放（11-26）：结算页上「▶ 精彩回放」，在电视上慢放。 */
   | { do: 'replay' }
   /** 慢一点（11-26，长辈小孩模式）：大厅里全场慢到 0.8 倍 / 照常。 */
-  | { do: 'slow'; on: boolean };
+  | { do: 'slow'; on: boolean }
+  /** 派对夜（12-23）：大厅里选上（打到一半回来的接着打）/ 不玩了（这一晚的分不要了）。 */
+  | { do: 'party'; on: boolean };
 
 /** 主机发给每个手柄的菜单：现在哪一步、玩法、关卡、人够不够、结算。变了就发、每 2 秒补一次（走房间）。 */
 export interface Menu {
@@ -303,6 +308,11 @@ export interface Menu {
   daily?: { on: boolean; day: string; id: string; world: string; name: { zh: string; en: string } };
   fest?: { on: boolean; id: FestId; name: { zh: string; en: string } };
   custom?: { on: boolean; name: { zh: string; en: string } };
+  /**
+   * 派对夜（12-23，src/party.ts）：大厅里一直带着（on 是选没选着；老主机没有这一项，手机上就不出那个键），
+   * 选着、正在打的时候每一步都带：今晚的五局、打到第几局、每个人的分。
+   */
+  party?: PartyView;
 }
 
 /** 关卡地图上的一关：名字、哪个世界、拿到过的星（「★★☆」，没有星的玩法不写）、是不是长关、哪个节日。 */
@@ -331,7 +341,8 @@ export interface MenuPerson {
 export interface Cast {
   /** 收的这部手机是第几个人。 */
   me: number;
-  players: { name: string; color: string; look: Look }[];
+  /** off：走开了（手机断了、切出去了好几秒），头顶的名字后面写着（12-24）。 */
+  players: { name: string; color: string; look: Look; off?: true }[];
   /** 到了结算页才有。 */
   results?: Results;
   /** 这一局的玩法（A7）和比谁先的分队，横幅、结算页、画面（坐不住时手抓久了要抖）用。 */
@@ -341,6 +352,8 @@ export interface Cast {
   gold?: { round: number; wins: number[] };
   /** 自制关（11-26，关卡编辑器）：在玩自制关的时候带上它的码，手机自己解开（快照里只有 id）。 */
   custom?: string;
+  /** 派对夜（12-23）：这一局最多几秒，顶上写还剩多久。 */
+  limit?: number;
 }
 
 /**

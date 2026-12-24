@@ -1,11 +1,12 @@
-"""朗读: the reader's page goes by itself (Reader.tsx, along.ts, ear.ts, follow.ts).
+"""朗读: the reader's page, by hand, listening, or by itself (Reader.tsx, along.ts, ear.ts, follow.ts).
 
 A pretend listener stands in for the phone's speech recognition: it "hears" the lines on the page at a
 reader's pace, a moment late and with wrong characters now and then, and ends its session every so often
-as a phone's does. Then a phone that only hears that there's a voice, one that's refused, one that
-doesn't listen, and a table with a TV.
+as a phone's does. Then a phone that only hears that there's a voice, one that's refused, a table with a TV,
+a reader who scrolls it themselves, and a phone that never answers when it's asked for its microphone (an
+iPhone's home screen: Steve on Dec 24, 「开了麦克风之后直接卡住了」).
 
-    python3 scripts/drama_read_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--6]
+    python3 scripts/drama_read_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --8: one part]
 """
 import os, sys, time
 
@@ -14,7 +15,7 @@ from drama_table import LANG, fails, ok, one_phone, past_lots, phase, pick_show,
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = next((a for a in sys.argv[1:] if a.startswith("/")), None)
-ONLY = next((a[2:] for a in sys.argv[1:] if a.startswith("--")), "")  # --1 to --6: one part of it
+ONLY = next((a[2:] for a in sys.argv[1:] if a.startswith("--")), "")  # one part of it
 zh = LANG == "zh"
 
 # hears what is on the page: `__hear(perSecond, wrong)` starts reading it out
@@ -56,6 +57,10 @@ EAR = """
 })();
 """
 NO_WORDS = "delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined}); Object.defineProperty(window,'SpeechRecognition',{value:undefined});"
+# asked, and never a word back: not a start, not an error
+SILENT = "(() => { class R { start() { window.__opens = (window.__opens || 0) + 1; } abort() {} stop() {} } window.SpeechRecognition = window.webkitSpeechRecognition = R; navigator.mediaDevices.getUserMedia = () => new Promise(() => {}); })();"
+HOME = "Object.defineProperty(navigator, 'standalone', { value: true });"
+SOUND = "(() => { const k = 'lazysusan.settings.v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.sound = true; localStorage.setItem(k, JSON.stringify(s)); })();"
 NO_MIC = "navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'));"
 
 
@@ -88,7 +93,30 @@ def row(pg):
     )
 
 
-def to_reading(b, init=None, ear=True, w=390, h=664, name="solo", calm=False, perms=None):
+WAYS = {"hand": 0, "listen": 1, "glide": -1}
+
+
+def choose(pg, way):
+    """自己滑, 听着走, 自动走: on the card, or under the words."""
+    pg.locator(".dm-ra-ways button").nth(WAYS[way]).click()
+    pg.wait_for_timeout(200)
+
+
+def note(pg):
+    n = pg.locator(".dm-ra-way p")
+    return n.first.inner_text() if n.count() else ""
+
+
+def on_row(pg):
+    return pg.evaluate("[...document.querySelectorAll('.dm-ra-words p')].findIndex((p) => p.classList.contains('is-on'))")
+
+
+def scroll(pg, by):
+    pg.evaluate("(y) => { const b = document.querySelector('.dm-ra-words'); b.dispatchEvent(new WheelEvent('wheel')); b.scrollTop += y; }", by)
+    pg.wait_for_timeout(120)
+
+
+def to_reading(b, init=None, way="listen", w=390, h=664, name="solo", calm=False):
     pg = one_phone(b, 4, w=w, h=h, name=name, calm=calm)
     if init:
         pg.add_init_script(init)
@@ -101,10 +129,8 @@ def to_reading(b, init=None, ear=True, w=390, h=664, name="solo", calm=False, pe
     press(pg, 1200)
     until(lambda: pg.locator(".dm-readcard").count() == 1, 6000)
     pg.wait_for_timeout(400)
-    sw = pg.locator(".dm-ra-ask .ui-switch, .dm-ra-ask button, .dm-ra-ask [role=switch]").first
-    if not ear and sw.count():
-        sw.click()
-        pg.wait_for_timeout(200)
+    if way:
+        choose(pg, way)
     return pg
 
 
@@ -120,7 +146,7 @@ with sync_playwright() as p:
     # 1. it listens, and keeps up
     if ONLY in ("", "1"):
         pg = to_reading(b, EAR)
-        ok(pg.locator(".dm-ra-ask").count() == 1, "the card says it will listen, and lets them say no")
+        ok(pg.locator(".dm-ra-ask .dm-ra-ways button").count() == 3, "the card has three ways to read it")
         shoot(pg, "0card")
         press(pg)
         ok(until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000), "one tap, and the words are up")
@@ -178,8 +204,8 @@ with sync_playwright() as p:
         third.locator("i[data-k]").first.click()
         pg.wait_for_timeout(250)
         ok(abs(lit(pg) - first) <= 2, "a tap on a word: from there")
-        pg.locator(".dm-ra-way .dm-act-link").click()
-        pg.wait_for_timeout(300)
+        choose(pg, "glide")
+        pg.wait_for_timeout(200)
         ok(pg.locator(".dm-ra-pace").count() == 1 and pg.evaluate("window.__ear.state") == "off", "not listening: it goes at a pace, and the ear is shut")
         a1 = lit(pg)
         pg.wait_for_timeout(3000)
@@ -214,9 +240,9 @@ with sync_playwright() as p:
         pg = to_reading(b, NO_WORDS + NO_MIC, name="solo4")
         press(pg)
         until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
-        ok(until(lambda: pg.locator(".dm-ra-pace").count() == 1, 5000), "refused: it goes at a pace, and says so")
-        pg.wait_for_timeout(6500)
-        ok(lit(pg) > 4, "by itself")
+        ok(until(lambda: pg.evaluate("window.__ear.state") == "refused" and pg.locator(".dm-ra-hold").count() == 0, 5000), f"refused: they go on by hand, and it says so ({note(pg)})")
+        scroll(pg, 220)
+        ok(on_row(pg) >= 1, "and the words are theirs to move")
         shoot(pg, "8refused")
         pg.close()
 
@@ -244,6 +270,7 @@ with sync_playwright() as p:
         ok(until(lambda: phase(host) == "brief", 9000), "the table is on")
         until(lambda: any(x.locator(".dm-readcard").count() for x in ph), 15000)
         reader = next(x for x in ph if x.locator(".dm-readcard").count())
+        choose(reader, "listen")
         press(reader)
         ok(until(lambda: reader.locator(".dm-ra-words").count() == 1, 6000), "the reader's phone has the words")
         other = next(x for x in ph if x is not reader)
@@ -267,6 +294,66 @@ with sync_playwright() as p:
         ok(until(lambda: phase(other) in ("vote", "reveal"), 9000), "and after the last word, everyone gives stars")
         for x in [tv, *ph]:
             ok(not x._errs, f"no errors {x._errs[:2]}")
+
+    # 7. by hand, as it comes: no microphone, the line that has come to the top is the one they're on, with its music
+    if ONLY in ("", "7"):
+        pg = to_reading(b, EAR + SOUND, way=None, name="hand")
+        ok(pg.locator(".dm-ra-ask .dm-ra-ways button").first.get_attribute("aria-pressed") == "true", "by hand unless they choose otherwise")
+        ok(pg.locator(".dm-ra-ask .ui-switch").get_attribute("aria-pressed") == "true", "with music and effects")
+        shoot(pg, "h0card")
+        press(pg)
+        ok(until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000), "one tap, and the words are up")
+        pg.wait_for_timeout(700)
+        ok(not pg.evaluate("window.__opens") and pg.evaluate("window.__ear.state") == "off", "the microphone isn't asked for")
+        ok(on_row(pg) == 0, "on the first line before anything has moved")
+        shoot(pg, "h1start")
+        rows = pg.locator(".dm-ra-words p").count()
+        seen = [on_row(pg)]
+        for _ in range(80):
+            scroll(pg, 46)
+            r = on_row(pg)
+            if r != seen[-1]:
+                seen.append(r)
+            if len(seen) == rows // 2:
+                shoot(pg, "h2middle")
+            if pg.locator(".dm-ra-done.btn-primary").count():
+                break
+        ok(seen == list(range(rows)), f"every line in its turn as it's scrolled ({seen} of {rows})")
+        ok(pg.locator(".dm-ra-done.btn-primary").count() == 1 and pg.locator(".dm-ra-hold").count() == 0, "at the end the way to the stars lights up, and nothing goes by itself")
+        shoot(pg, "h3end")
+        pg.locator(".dm-ra-words p").nth(rows - 4).click()
+        ok(until(lambda: on_row(pg) == rows - 4, 3000), f"a tap on a line goes back to it ({on_row(pg)})")
+        ok(until(lambda: pg.evaluate("(window.__dmTune || []).length") > 0, 6000), "its music is on")
+        pg.locator(".dm-ra-sound").click()
+        ok(until(lambda: pg.locator(".dm-ra-sound").get_attribute("aria-pressed") == "false", 2000), "and off with a tap")
+        pg.locator(".dm-ra-done").click()
+        ok(until(lambda: pg.locator(".dm-ra-words").count() == 0 and pg.locator(".dm.is-acting").count() == 0, 4000), "done: the stars")
+        ok(not pg._errs, f"no errors {pg._errs[:2]}")
+        pg.close()
+
+    # 8. a phone that never answers: nothing on the page waits for it
+    if ONLY in ("", "8"):
+        pg = to_reading(b, SILENT, name="silent")
+        press(pg)
+        until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
+        pg.wait_for_timeout(600)
+        first = note(pg)
+        scroll(pg, 240)
+        ok(pg.evaluate("window.__ear.state") == "asking" and on_row(pg) >= 1, f"asked, and no answer: the words can be moved all the same (line {on_row(pg)})")
+        pg.wait_for_timeout(3600)
+        ok(note(pg) != first, f"it says so ({note(pg)})")
+        shoot(pg, "s1late")
+        at = on_row(pg)
+        ok(until(lambda: pg.evaluate("window.__ear.state") == "refused", 18000), "and gives up on it")
+        pg.wait_for_timeout(300)
+        ok(on_row(pg) == at and pg.locator(".dm-ra-hold").count() == 0, f"where they were, by hand ({note(pg)})")
+        shoot(pg, "s2given")
+        pg.close()
+        pg = to_reading(b, EAR + HOME, name="home")
+        press(pg)
+        until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
+        ok(until(lambda: pg.evaluate("window.__ear.state") == "voice", 5000) and not pg.evaluate("window.__opens"), "from the home screen: its recogniser, which never starts there, isn't asked")
+        pg.close()
     b.close()
 
 print("\nall good" if not fails else f"\n{len(fails)} FAILED:\n" + "\n".join(fails))

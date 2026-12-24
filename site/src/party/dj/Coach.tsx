@@ -28,7 +28,7 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
   const svg = useRef<SVGSVGElement>(null);
   // the dancer in 3D once she's loaded; the robot where she can't be (her files didn't come, her
   // frames too slow); the drawn one till then, and on a screen without WebGL
-  // (local runs: a check of something else can leave her drawn, dj_floor3d_check.py: in software she's heavy)
+  // (local runs: a check of something else can leave her drawn: in software she's heavy)
   const [three, setThree] = useState<"try" | "on" | "robot" | "robot-on" | "off">(() => (import.meta.env.DEV && (window as unknown as { __djDancerOff?: boolean }).__djDancerOff === true ? "off" : "try"));
   // (while she loads, where she can be shown: an empty spot of light, not the drawn one for a few seconds and then her;
   // the drawn one comes if she's still not here after a while)

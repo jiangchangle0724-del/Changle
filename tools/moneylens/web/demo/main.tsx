@@ -15,6 +15,11 @@ document.documentElement.toggleAttribute("data-standalone", standalone());
 followLetters();
 document.documentElement.addEventListener("click", () => {});
 
+const place = (): HTMLElement => {
+  const app = document.getElementById("app")!;
+  app.textContent = "";
+  return app;
+};
 async function start(): Promise<void> {
   const today = todayHere();
   const vault = { id: newId(), key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
@@ -24,6 +29,6 @@ async function start(): Promise<void> {
   setDemoRoom({ vault, store, remote, sample: () => new File([
     `Date,Description,Debit,Credit\n${today},灯籽示例店 LANTERNSEED SAMPLE,12.50,\n${today},灯籽示例退款 LANTERNSEED SAMPLE REFUND,,2.00\n`,
   ], "demo-statement.csv", { type: "text/csv" }) });
-  render(<Demo vault={vault} store={store} />, document.getElementById("app")!);
+  render(<Demo vault={vault} store={store} />, place());
 }
-void start().catch(() => render(<main><Note tone="error">{t("roomBroken")}</Note><p>{t("demoNotice")}</p></main>, document.getElementById("app")!));
+void start().catch(() => render(<main><Note tone="error">{t("roomBroken")}</Note><p>{t("demoNotice")}</p></main>, place()));

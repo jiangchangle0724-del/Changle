@@ -16,6 +16,7 @@
 - 画板（2026-11-05 起归这个对话）：`site/src/components/DrawingPlate.tsx`（画的人用的，单机联机同一块，只管手指；画面是霓虹墙的）和 `site/src/online/NetPlate.tsx`（只看的：猜的人的手机和大屏，别人的笔画一到就流出来）；笔刷粗细和读屏名字：`site/src/components/plateLabels.ts`。单机和联机共用的零件都在 `site/src/party/draw/`：`Pens.tsx`（笔架和三个工具）、`People.tsx`（那排人，联机时猜的话冒在头像上面）、`useFuse.ts`（烧着的计时灯管）、`useLights.ts`（猜中和没人猜中的灯光、声音、火花）、`tune.ts` 和 `sound.ts`（每幅画自己的曲子和所有声音）。联机才用的：`Slots.tsx`（词有几个字，一个字一个格）、`Tiles.tsx`（点字猜）、`useTyping.ts`（键盘弹出来时，画、提示、输入框缩进剩下的那块屏幕）、`site/src/online/useDrawWire.ts`（画的人的每一笔怎么发给大家，断线、刷新以后怎么补齐）。样式都在 `site/src/styles/draw-wall.css`，大屏的在 `tv-draw.css`
 - 一圈的结尾是一条霓虹街（2026-12-22）：`site/src/party/draw/LapEnd.tsx` 选街还是普通的页（手机没有显卡时），`Street.tsx` 是手机上的（走、划、停），`Cinema.tsx` 是街头的电影院（领奖台和奖），`TvStreet.tsx` 是电视上自己走的，`signs.ts` 把画摆上招牌，`awards.ts` 是奖的文字。画面在 `neon/street.ts`（街、雨、倒影）、`neon/streetGlsl.ts`（着色器）、`neon/plan.ts`（每种屏幕上房子站哪，测试管着）、`neon/card.ts` 和 `neon/pieces.ts`（和墙共用的）、`neon/works.ts`（画街要用的显卡程序，做一次留着用）、`neon/ahead.ts`（趁大家还在玩、墙上没东西在动，一步一步先做好它们）和 `neon/pace.ts`（手机跟不上时画面调小一点，墙和街共用，测试管着）。存成图片：`PictureSheet.tsx`、`keep.ts`（每张只做一次，整条街的趁大家看街的时候先做好）、`card.ts`（海报，右下角二维码）。这一圈的画留在手机里：`pack.ts`、`site/src/online/useLapArt.ts`。样式 `site/src/styles/draw-street.css`
 - 画给团子猜（2026-12-22，一个人玩）：`site/src/party/draw/Solo.tsx` 是画面，`soloRules.ts` 是出哪六个词、团子什么时候开口（纯规则，测试管着），`eye.ts` 和 `eye.bin` 是团子的眼睛（一个 150 KB 的小模型，在手机上跑，画不出手机，不花 AI 的钱），`voice.ts` 是团子的声音（手机自己的朗读，调高调快；没有的手机用叽叽声），`site/src/data/drawEye.ts` 是它认识的 263 样东西和难度。`members.ts` 里一个词定它只给会员还是谁都能玩。样式 `site/src/styles/draw-solo.css`。模型怎么训练：`site/scripts/draweye/`（`fetch.py` 开头写了四步），用的是 Google 的 Quick, Draw! 数据集（CC BY 4.0，规则里写了出处）
+- 画给朋友猜（2026-12-23，一幅画就是一条链接，changle.ca/g/draw-and-guess/guess）：`site/src/party/draw/friend/`。`Friend.tsx` 是画面（八步写在文件开头：open、watch、show、answer 是猜的人，pick、draw、ready 是画的人，bad 是链接断了），`link.ts` 把整幅画写进网址里（格式写在文件开头，一幅画一两百个字母，测试管着），`rules.ts` 是一笔一笔亮的节奏、点字和提示、第几笔猜中，`Light.tsx` 让画自己一笔一笔亮起来，`kept.ts` 是这台手机记得的（发过哪几幅、开过哪几幅、没画完的那幅），`send.ts` 是怎么发出去。样式 `site/src/styles/draw-friend.css`。链接的预览图 `site/public/og/guess-my-drawing.jpg`（`draw_how.py ask`）。网页自己带的第一张图（还没通电的问号）：`site/scripts/openingGuess.ts`
 - 游戏卡片上「看图就会」的三张和分享链接的大图：都是霓虹墙和霓虹街自己拍的，`site/scripts/art/draw_how.py`（`docs/ART.md`）
 - 联机画面：`site/src/online/games/NetDraw.tsx`；提示怎么显示（英文的空格、中文的字数，手机和大屏共用）：`site/src/online/games/drawHint.ts`；点字猜的那排字从哪来（房间服务器发的）：`site/src/shared/engine/games/drawBank.ts`；三个词的卡片、领奖台和画展的样式：`site/src/styles/draw.css`
 - 内容：`site/src/data/drawGuess.ts`（445 个词：简单 161、中等 158、困难 126），分类 `site/src/data/drawKinds.ts`
@@ -34,11 +35,13 @@
 - `site/tests/drawboard.test.ts`：线的形状、停住变成什么形状、曲子、灯光（一秒里不闪三下以上）、倒数的数字
 - `site/tests/drawstreet.test.ts`：街在每种屏幕上怎么排、画怎么打包和摆上招牌
 - `site/tests/draweye.test.ts`：团子的眼睛在这里说的和训练时说的一样、什么时候开口、每天的六个词。换了模型，`export.py` 会一起换掉测试用的 32 幅画
+- `site/tests/drawfriend.test.ts`：画写进链接再读出来是不是同一幅、断了的链接认不认得出、已经发出去的链接（`fixtures/drawfriend.json`，永远不要改）还开不开得了、点字和提示、每个词都有一类。`site/tests/visual/guess-opening.spec.ts`：第一张图和程序画的在不在同一个地方
 - `site/scripts/local_check.py`（单机）
 - `site/scripts/net_test.py draw`（联机，四台手机）
 - `site/scripts/watch_test.py zh draw`、`watch_test.py en draw`（大屏）。查泄密只看页面的 `<body>` 和标题（`<head>` 里网站简介写着「手机」），也不查屏幕在出词之前就写着的字（只看的手机上声音按钮写「这台手机」），所以抽到「手机 / Phone」也不再误报
 - `site/scripts/watch_players_check.py draw`（只看的座位）
 - 苹果手机：`site/scripts/ios_scenes.mjs` 里 `draw-` 开头的三个场景（盖子、整整一圈到街和海报、画给团子猜），画画的脚本是 `site/scripts/ios_look/draw.js`。PR 正文写一行 `ios-look: draw`，贴上标签 `ios-look`，苹果的模拟器就录下来；录像左下角是每秒几张图，最后列出每一步最久等了多少毫秒、街是在哪一步做好的。同样的场景在云端也能用 Safari 的引擎跑：`python3 -m playwright install webkit`，再用 WebKit 打开 `/ios-draw-film.html`，不用排队等苹果的机器
+- 苹果手机，真的用手指点：`site/scripts/ios_touch/guess.mjs` 在苹果的模拟器里从外面点 Safari，把画给朋友猜从头走到尾（点开、听见声音、猜错、提示、猜中、用手指画一幅、发出去的那张单子、英文、断了的链接）。PR 正文写一行 `ios-touch: guess`，贴标签 `ios-touch`；已经上线的用 `gh workflow run ios-touch.yml -f only=guess`。在云端先试一遍：`PLAYWRIGHT=file:///opt/npm-tools/node_modules/playwright/index.js node scripts/ios_touch.mjs guess`（它会改 `dist`，试完重新 `npm run build`）
 - 这四个脚本 2026-12-22 跟着新的按钮改过。画面是 WebGL 的，没有显卡的机器上很慢；`window.__neon.lines` 是墙上画完的几笔，`window.__neon.live` 是正在画的那一笔（只有本地开发时有；别人手机上最后一笔一直算正在画）
 - 2026-11-18 起 `net_test.py`、`watch_test.py`（还有 `party_test.py`）在 main 上都进不了联机大厅选游戏这一步：大厅换成首页的方块以后，`data-tile` 挂在外面那层 `.board-cell` 上。戏精的档案（`drama.md`）11-12 已经交给房间与联机了。在那之前，测这个游戏时先在本地把这几个脚本里的 `.lobby .tile[data-tile="N"]` 换成 `.lobby [data-tile="N"] .ui-tile`，`party_test.py` 的 `ORDER` 里去掉 `limbo-coach`、`limbo-band`，测完再还原
 
@@ -81,6 +84,15 @@
   8. （#2075）长词写得下了。小手机上英文长词以前在卡片里一个字母一行往下掉（Remote control 就会），答案两头被切掉，左上角的词打省略号。现在每个词按自己有多宽算字号，太长就分成差不多长的两行（`party/draw/Word.tsx`，445 个词的中英文测试都过一遍），卡片、答案、词条、大屏都用它。卡片换了排法：词自己一行，另一种语言和分数在下一行。手机横过来时三张卡片以前只占画板上面一半，现在占满。320 像素宽的手机上，秒数旁边的箭头不再压着工具。英文的一圈结尾也跟着改了：电影院里每个奖在手机上分两行写（以前「Steve got "Shark" i…」，几秒被切掉），「Go again」不再折成两行。
   9. （#2106）存图点开就有，省电的手机也清楚。整条街的海报以前点了「存图」才开始做，苹果的模拟器里要等 3 到 5 秒；现在大家还在看街的时候趁空做好，一小步一小步，雨不停。墙和街的上下两头慢慢暗到网站的底色，苹果手机的状态栏下面不再有一条硬边。手机开了省电模式（一秒最多 30 张图）以前会被当成慢手机，街越来越糊；现在先看屏幕自己有多快，省电的照样清楚，真慢的才调小，只是忙了一下的会调回来，下一轮、下一圈不用从头再试。街放着一分钟没人碰，雨停下来，手机歇着，手指一碰又下。
   10. （#2246）存图的新取法要是哪台手机做不了，就用老办法取，图照样是霓虹的；墙、街、霓虹图真的画不出来，后台「数据 · 出错」会收到一条（`oops`）。苹果的模拟器里又看了一遍：选词、画、画给团子猜都正常，钟下面没有硬边。整圈和存图没录到，那晚的 Mac 太慢，`ios-look: draw` 现在把整圈排在最后录。
+- 2026-12-23 Steve：「继续开开放」。两件事：
+  1. （#2274）画给团子猜对所有人开放，卡片上的会员标记和会员页的那一条拿掉了，游戏卡片写「1 到 15 人」，标「新」。
+  2. 画给朋友猜：挑一个词，画下来（不限时），画好就是一条链接，发给朋友。朋友点开，看它一笔一笔亮起来，每一笔都有音，下面一排字从头就在，按顺序点就是猜；猜错了，对的字留着。看不出来有灯泡：先说是哪一类，再给一个字，再看答案。猜完说第几笔猜中的，然后「画一幅发回去」；回来的那幅会告诉你，你画的被第几笔看出来。
+     - 整幅画就在网址里，不进服务器，不花钱，也不写谁画的。所以边框的灯管就是墨水：画得越多越短，用完了要撤销几笔（一般一幅只用一两成）。
+     - 放在 `?c=` 里，不放在 `#` 后面：微信转发会把 `#` 后面的丢掉。微信里画好以后整页重新打开那条链接，这样它右上角的 ··· 发出去的才是这一幅；画面上有箭头指着那里。
+     - 入口三个：游戏卡片上「画给团子猜」旁边；一圈画完的街上，点一幅的分享，多了「让朋友猜」（不带答案）；猜完别人的一幅。
+     - 后台「数据」里有「画给朋友猜，走到哪一步」：朋友点开、猜完了、画好一幅、发出去。
+     - 发出去的时候，iPhone 的分享面板只给链接，那句话当标题；安卓的话和链接一起给（`send.ts`）。iPhone 上带着话一起给，有人报告过面板里的「拷贝」只拷走话、丢下链接，微信那一格也只认链接。
+     - 网慢的手机上，第一张图（没通电的问号）一直留到画板真的来了才拿走，等的时候点「开始猜」不会白点（`openingGuess.ts`，2026-12-24 上线前自动检查抓到的）。
 
 ## 现在
 
@@ -91,19 +103,22 @@
 - 2026-11-11 #315（分支 `claude/draw-leftovers`，合并后上线，房间服务器跟着自动部署）：单机点错「猜中了」能回去、联机难度写「N 分起」、没人可猜不罚、深夜emo 的提示、联机横着画的画板变大，大屏的提示、倒计时圈和「X 不画了」。
 - 2026-11-18 #608（分支 `claude/draw-tools-ids`，合并后上线，房间服务器跟着自动部署）：单机画板锁住时工具也锁住，每条猜词有编号（大屏超过 40 条也不乱），单机横着拿的宽手机上工具挪到画板旁边。
 - 2026-12-02 Steve 要「大胆一点，做成最好的」，分五步上线（每步一个 PR，合并后自动部署）：#1131 三选一挑词、词库 445 个、单机猜中亮答案；#1149 画板六色、橡皮、顺滑的线；#1160 联机提示随时间增加（分类、字、字母）、差一点、猜中庆祝；#1173 联机一圈、每轮重放、领奖台、奖项、画展、存图；#1180 单机也有一圈和画展。顺手修了 main 上转盘的类型错误（#1178）。
+- 2026-12-23：#2274（画给团子猜开放）；12-24：#2310（画给朋友猜），合并后自动部署。
 - 2026-12-22 大升级：#1923（霓虹墙，单机、联机、大屏）、#2000（停住再接着画）、#1996（霓虹街、画给团子猜、新的规则图和分享图）、#2060（苹果手机上的卡顿和黑屏）、#2075、#2094（长词写得下）、#2106（存图不用等，省电也清楚），合并后自动部署。
 
 ## 还剩什么
 
-没有已知的问题。没测过的：真的 iPhone 和安卓手机（霓虹墙和街在旧手机上流不流畅、震动、声音），在微信里打开，存图在 iPhone 分享面板上的样子。都是在模拟的手机上测的，苹果的模拟器也看过。
+没有已知的问题。没测过的：真的 iPhone 和安卓手机（霓虹墙和街在旧手机上流不流畅、震动、声音），在真的微信里打开和转发（画给朋友猜最要紧的一步，只在假装成微信的浏览器里试过），存图在 iPhone 分享面板上的样子。都是在模拟的手机上测的，苹果的模拟器也看过。
 
 可以再做的，按值不值排：
-1. 「猜猜我画的是什么」：把一幅画发成链接，朋友在微信里点开，看它一笔一笔亮起来，点字猜，猜完轮到他画一幅发回来。画本身就能装进链接里（`pack.ts` 已经会打包），不用存到服务器，也不花钱。每一局都能带新的人来，所以排第一。
-2. 传画：每人同时画，画完传给下一个人猜，再传给下一个人画，最后看一幅画怎么走样。没有人干等，三个人以上最好笑。要改房间服务器，活比较大。
+1. 传画：每人同时画，画完传给下一个人猜，再传给下一个人画，最后看一幅画怎么走样。没有人干等，三个人以上最好笑。要改房间服务器，活比较大。
+2. 看画给朋友猜一两个星期的数字（点开的有几成猜完，猜完的有几成画回来），再定要不要加：群里一起猜的排名（要服务器），自己写词（要管内容）。
 3. 奖再多几个（一圈里画得最快的人）。
 
 ## 交给别的对话
 
+- 每个网页自己带第一张图的（`scripts/openings.ts`、`openingWish.ts`、`openingGuess.ts`）：Safari 在整页下载完以前不走任何动画，带 `backwards` 的入场动画会让字和按钮一直看不见，网越慢等得越久（2026-12-23 在 Safari 的引擎里看到的）。第一张图里的东西要 `animation: none`，像 `draw-friend.css` 的 `.is-glass`。
+- 每个把链接交给手机分享面板的（2026-12-24）：`navigator.share` 里 `text` 和 `url` 一起给，iPhone 面板里的「拷贝」可能只拷走话、丢下链接（adactio.com/journal/15972），微信那一格也只认链接（约时间的 `Share.tsx` 早就分开给了）。没在真手机上试过，分开给最稳：iPhone 只给 `title` 和 `url`，安卓三样都给，照 `site/src/party/draw/friend/send.ts`。现在还一起给的：`site/src/online/share.ts`（叫人来坐这桌，每个联机游戏都用它）、`home/wish/send.ts`、`home/Tip.tsx`、`party/tune/Share.tsx`、`party/postit/OwnSheet.tsx`、`split/Join.tsx`、`split/ViewLink.tsx`，和 `tools/events`、`tools/suibian`、`tools/tuan`、`games/been-there`、`games/hang-on`、`games/hide-crowd` 里发链接的地方。
 - 每个全屏的画面（2026-12-22，在苹果的模拟器里试出来的，Safari 26）：状态栏和工具栏的颜色是网页 `html`、`body` 的底色，`position: fixed` 的东西不会画到它们下面，所以画面顶上容易有一条硬边。上下各压一道渐变到 `var(--night)` 就没有了，照 `site/src/styles/draw-wall.css` 的 `.dg-edges`。点了才用到的文件（`import()`）在模拟器里要等 3 到 4 秒，大家还在看别的时候先拿好。
 - 平台 · 房间与联机（2026-12-22，#2128）：`NetGame.tsx` 里游戏的文件要是在不巧的那一刻到，手机会一直停在「网有点慢」，修好了，写在你们的档案里。
 - 2026-12-22 大升级以后：

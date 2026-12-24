@@ -410,6 +410,16 @@
 }
 
 /* ---------- the picture to keep ---------- */
+/* the picture itself, or only the question */
+.st-ways {
+  display: flex;
+  gap: var(--space-3);
+}
+.st-ways > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
 .st-picture {
   display: grid;
   justify-items: center;

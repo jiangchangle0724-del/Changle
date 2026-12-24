@@ -117,7 +117,7 @@ const SAID: readonly [Word, RegExp][] = [
 ];
 
 // (a word that stops in the middle of a longer one is no match of it: the next that would do is tried)
-const GRAMMAR = SAID.map(([word, pattern]) => [word, new RegExp(`(?:${pattern.source})(?!(?<=[a-z0-9])[a-z0-9])`)] as const);
+const GRAMMAR = SAID.map(([word, pattern]) => [word, new RegExp(`(?:${pattern.source})(?:\\b|(?!\\w))`)] as const);
 
 // ---- kinds of spending as people say them, beside the names on the category picker (query.ts)
 const EVERYDAY: readonly [string[], RegExp][] = [

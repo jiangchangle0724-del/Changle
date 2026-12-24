@@ -256,7 +256,43 @@ async function phoneSays(words) {
   return null;
 }
 
-for (const part of [friend, host, place])
+/** 视频聊天 from the turntable: where everybody is, a city typed on the phone's own keyboard, and off it goes. */
+async function call() {
+  await page.goto(`${SITE}/`);
+  const dish = page.locator(".wheel").getByRole("button", { name: "视频聊天", exact: true });
+  await dish.waitFor();
+  await wait(2500);
+  await atRest(dish);
+  await touch(dish);
+  await sheet.waitFor();
+  const chips = sheet.locator(".city-list:not([data-away]) .chip");
+  await look("30 the phone tapped", { "the field to find one": field, "the first city": chips.nth(1), button: go });
+  await touch(sheet.getByRole("button", { name: "中国", exact: true }));
+  await wait(1200);
+  const says = sheet.locator(".city-day .hint");
+  say("31 China tapped", "when everyone is awake", await says.innerText(), /大家都醒着/.test(await says.innerText()));
+  await touch(field);
+  await keysUp("32 looking for a city");
+  shell("input text harbin");
+  await wait(1200);
+  await look("32 looking for a city", { field, "what's found": chips.first() });
+  await touch(chips.first());
+  await wait(2500);
+  await look("33 found and tapped", { "the city, first now": chips.nth(1), "what it says": says, button: go });
+  // (its own city comes before these: the emulator's clock is nobody's in particular)
+  say("33 found and tapped", "the cities", await sheet.locator("h2 small").innerText(), (await sheet.locator("h2 small").innerText()).endsWith("、中国、哈尔滨"));
+  await touch(go);
+  await wait(1500);
+  const line = page.locator(".home-places");
+  await look("34 back on the page", { "where everybody is": line, button: page.locator(".home-go .btn") });
+  await touch(page.locator(".home-go .btn"));
+  await page.waitForURL(/\/when\/[a-z0-9]{8}/);
+  await sheet.waitFor();
+  const { state } = await (await fetch(`${SITE}/api/e/${/\/when\/([a-z0-9]{8})/.exec(page.url())[1]}`)).json();
+  say("35 sent", "between", state.places?.join(", "), !!state.places?.join().endsWith(",china,harbin"));
+}
+
+for (const part of [friend, host, place, call])
   try {
     await part();
   } catch (e) {

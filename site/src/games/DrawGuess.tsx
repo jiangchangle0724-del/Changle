@@ -67,9 +67,11 @@ type Kept = {
 };
 
 const Solo = lazy(() => import("../party/draw/Solo").then((m) => ({ default: m.Solo })));
+const Friend = lazy(() => import("../party/draw/friend/Friend").then((m) => ({ default: m.Friend })));
 
-/** `alone`: 画给团子猜, for one (party/draw/Solo.tsx). */
-export function DrawGuess({ onBack, alone }: { onBack: () => void; alone?: boolean }) {
+/** `alone`: 画给团子猜, for one (party/draw/Solo.tsx). `friend`: 画给朋友猜, a drawing somebody sent as a link, or one to send (party/draw/friend). */
+export function DrawGuess({ onBack, alone, friend }: { onBack: () => void; alone?: boolean; friend?: { code?: string } }) {
+  if (friend) return <Friend key={friend.code ?? ""} code={friend.code} onBack={onBack} />;
   if (alone) return <Solo onBack={onBack} onMore={() => go({ kind: "home", tab: "party", game: "draw" })} />;
   return (
     <Resume<Kept> game="draw" version={2}>

@@ -14,4 +14,7 @@ followLetters();
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
 
-render(<App />, document.getElementById("app")!);
+const place = document.getElementById("app")!;
+// (what it says until the app starts: index.html)
+place.textContent = "";
+render(<App />, place);

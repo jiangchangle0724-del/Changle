@@ -17,7 +17,8 @@ export type DrawBank = {
 
 type Dice = { int(n: number): number; shuffle<T>(a: T[]): T[] };
 
-const zhPieces = (zh: string) => [...zh].filter((c) => /[\p{L}\p{N}]/u.test(c));
+/** A Chinese word in pieces: its characters (and letters, 深夜emo). */
+export const zhPieces = (zh: string) => [...zh].filter((c) => /[\p{L}\p{N}]/u.test(c));
 
 /** An English word or phrase in pieces: its letters while there are eight or fewer, then chunks. */
 export function enPieces(en: string): string[] {
