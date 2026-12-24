@@ -1,22 +1,19 @@
-import { Check, ChevronLeft, ChevronRight, Copy, Crown, Pencil, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Check, ChevronLeft, ChevronRight, Crown, Image as Picture, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import type { Heat } from "../../data/truthDare";
 import { DEFAULT_SLICES, labelRoom, sliceLabel, WIDTHS, widthOf, type Slice } from "../../data/wheel";
 import type { T } from "../../i18n";
-import { copyText } from "./copyText";
-import { track } from "../../lib/track";
 import { MembersAi } from "../../member/MembersAi";
 import { usePenaltyText, useStore } from "../../store";
 import { useGameRun } from "../GameRun";
 import { GAME_BY_ID } from "../registry";
-import { restingLook, type Painter } from "./engine";
-import { createFlat } from "./flat";
 import { slicesOf, toyOf, type Toy } from "./looks";
-import { hostPic, picture, here, toyPic, type StageSlice } from "./pictures";
-import { IDEAS, isSame, loadMine, MAX_SAVED, NAME_MAX, ownSlice, PRESETS, presetOf, seasonWheels, SLICES_MAX, storeMine, wheelLink, wheelName, type SavedWheel } from "./presets";
-import { mod, near, ringOf, under } from "../../shared/wheelSpin";
-import { faceOf, fontReady } from "./Stage";
+import { toyPic } from "./pictures";
+import { IDEAS, isSame, loadMine, MAX_SAVED, NAME_MAX, ownSlice, PRESETS, presetOf, seasonWheels, SLICES_MAX, storeMine, wheelName, type SavedWheel } from "./presets";
+import { mod } from "../../shared/wheelSpin";
+import { SendWheel, type Tonight } from "./Send";
+import { SmallWheel } from "./SmallWheel";
 import { useWheelAi, type WheelAiOff } from "./wheelAi";
 import "./shop.css";
 import "./write.css";
@@ -25,128 +22,9 @@ import "./write.css";
  * 命运转盘 · where a table changes its wheel. First a shelf of little wheels: tap one and it's on. The
  * pencil on any of them opens it up: tap a slice on the wheel itself, then tap what it should be, or
  * write it. A wheel changed that way is kept on this phone by itself, and any wheel can be sent to a
- * friend as a link or a code to scan. Over the shelf stand the two ways to a wheel nobody has seen yet:
+ * friend as a picture, a link or a code to scan (Send.tsx). Over the shelf stand the two ways to a wheel nobody has seen yet:
  * everyone puts a slice in (大家来写, Write.tsx), or an AI makes one from a single line (wheelAi.ts).
  */
-
-/** Little wheels are painted one a frame, so the sheet still comes up smoothly. */
-const line: (() => void)[] = [];
-let walking = false;
-function inLine(f: () => void) {
-  line.push(f);
-  if (walking) return;
-  walking = true;
-  const step = () => {
-    line.shift()?.();
-    if (line.length) requestAnimationFrame(step);
-    else walking = false;
-  };
-  requestAnimationFrame(step);
-}
-
-/** How fast it goes round while it's waited for (deg/s), and how fast it gets there (deg/s²). */
-const ROUND = 560;
-const GATHER = 1400;
-
-/**
- * A wheel drawn small. `front`: the slice under its flapper; it turns there when that changes. `busy`:
- * round and round for as long as there's nothing to stop on yet, and then to a stop on `front`.
- */
-export function SmallWheel({ slices, sizes, front = 0, busy = false, onPick, className = "" }: { slices: StageSlice[]; sizes: number[]; front?: number; busy?: boolean; onPick?: (i: number) => void; className?: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const painter = useRef<Painter | null>(null);
-  const turned = useRef(0);
-  const speed = useRef(0);
-  const ring = useMemo(() => ringOf(sizes), [sizes]);
-  const key = JSON.stringify([slices, sizes]);
-  const draw = () => painter.current?.render({ ...restingLook(turned.current), speed: speed.current }, 0);
-
-  useEffect(() => {
-    const cv = canvas.current;
-    if (!cv) return;
-    let gone = false;
-    const paint = () => {
-      if (gone) return;
-      const w = cv.clientWidth || 140;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const p = (painter.current ??= createFlat(cv, true));
-      p.resize(w, w, dpr);
-      p.place(w / 2, w / 2 + w * 0.006, w / 2 - 3);
-      const f = faceOf(slices, sizes, Math.min(1024, Math.round(w * dpr)));
-      p.setFace(f.canvas, f.ring, f.colors, f.spots);
-      p.setHost(here.get(hostPic("idle")) ?? null, null);
-      if (!turning.current && !speed.current) turned.current = -near(f.ring.mid[Math.min(front, slices.length - 1)] ?? 0);
-      draw();
-    };
-    inLine(paint);
-    void Promise.all([fontReady(), picture(hostPic("idle")), ...slices.map((s) => (s.pic ? picture(s.pic) : null))]).then(() => !gone && inLine(paint));
-    const ro = new ResizeObserver(() => inLine(paint));
-    ro.observe(cv);
-    return () => {
-      gone = true;
-      ro.disconnect();
-    };
-    // (compared by what they say)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  // another slice comes under the flapper the short way round; a wheel that is going round slows down
-  // evenly till it's there
-  const turning = useRef(0);
-  useEffect(() => {
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (busy) {
-      if (still) return;
-      let was = performance.now();
-      const round = () => {
-        const now = performance.now();
-        const s = Math.min(50, now - was) / 1000;
-        was = now;
-        speed.current = Math.min(ROUND, speed.current + GATHER * s);
-        turned.current += speed.current * s;
-        draw();
-        turning.current = requestAnimationFrame(round);
-      };
-      turning.current = requestAnimationFrame(round);
-      return () => {
-        cancelAnimationFrame(turning.current);
-        turning.current = 0;
-      };
-    }
-    const to = -(ring.mid[Math.min(front, ring.mid.length - 1)] ?? 0);
-    const from = turned.current;
-    const v = speed.current;
-    const by = v ? mod(to - from - 100, 360) + 100 : near(to - from);
-    if (Math.abs(by) < 0.01) return;
-    const ms = v ? (2000 * by) / v : 340;
-    const t0 = performance.now();
-    const step = () => {
-      const k = still ? 1 : Math.min(1, (performance.now() - t0) / ms);
-      turned.current = from + by * (1 - (1 - k) ** (v ? 2 : 3));
-      speed.current = v * (1 - k);
-      draw();
-      turning.current = k < 1 ? requestAnimationFrame(step) : 0;
-    };
-    turning.current = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(turning.current);
-      turning.current = 0;
-      speed.current = 0;
-      turned.current = to;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [front, key, busy]);
-
-  const pick = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!onPick) return;
-    const b = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - b.left - b.width / 2;
-    const y = e.clientY - b.top - b.height / 2;
-    const r = Math.hypot(x, y) / (b.width / 2);
-    if (r > 0.14 && r < 0.96) onPick(under(ring, turned.current - (Math.atan2(x, -y) * 180) / Math.PI));
-  };
-  return <canvas ref={canvas} className={`ws-wheel ${className}`} aria-hidden="true" onPointerUp={pick} />;
-}
 
 export type ShopProps = {
   open: boolean;
@@ -162,15 +40,29 @@ export type ShopProps = {
   /** who does what it says: the one who spun, or someone a second spin picks. Left out where the table can't choose */
   doer?: "self" | "fate";
   onDoer?: (d: "self" | "fate") => void;
+  /** for the picture of the wheel that's on: who is here, whether they wrote it, how it has gone */
+  tonight: Tonight;
 };
 
-export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "each", heat, onHeat, doer, onDoer }: ShopProps) {
+export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "each", heat, onHeat, doer, onDoer, tonight }: ShopProps) {
   const { tr, ui, lang, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const label = (s: Slice) => tr(sliceLabel(s, custom));
   const gel = useGameRun()?.gel ?? GAME_BY_ID.wheel.gel;
-  const [page, setPage] = useState<"shelf" | "make" | "send" | "ai">("shelf");
+  const [page, setPageNow] = useState<"shelf" | "make" | "send" | "ai">("shelf");
+  // each page starts at its top, and the shelf is where it was left
+  const inside = useRef<HTMLDivElement>(null);
+  const left = useRef(0);
+  const box = () => inside.current?.closest(".sheet-body");
+  const setPage = (to: typeof page) => {
+    if (page === "shelf") left.current = box()?.scrollTop ?? 0;
+    setPageNow(to);
+  };
+  useLayoutEffect(() => {
+    const b = box();
+    if (b) b.scrollTop = page === "shelf" ? left.current : 0;
+  }, [page]);
   const ai = useWheelAi(open);
   const [mine, setMine] = useState<SavedWheel[]>([]);
   const [draft, setDraft] = useState<{ id: string | null; name: string; slices: Slice[] }>({ id: null, name: "", slices: [] });
@@ -178,7 +70,8 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
   const [sure, setSure] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setPage("shelf");
+    setPageNow("shelf");
+    left.current = 0;
     setMine(loadMine());
     setSure(false);
   }, [open]);
@@ -251,7 +144,7 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
         </div>
       )}
       <div className="ws-grid">
-        {now === null && tile("now", tr(wheelName(slices)), zh ? "正在用的" : "On the table now", slices, null)}
+        {now === null && tile("now", tr(wheelName(slices, tonight.wrote)), zh ? "正在用的" : "On the table now", slices, null)}
         {mine.map((w) => tile(w.id, w.name, "", w.slices, w))}
         {ready.map((p) => tile(p.id, tr(p.name), tr((custom && p.dry) || p.blurb), p.slices, null))}
         <button type="button" className="ws-new" onClick={() => make([DEFAULT_SLICES[0], ownSlice("sing", IDEAS[0].label), DEFAULT_SLICES[6], ownSlice("star", IDEAS[10].label), DEFAULT_SLICES[5], ownSlice("joke", IDEAS[2].label)].map((x) => ({ ...x })), null)}>
@@ -283,7 +176,7 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
           />
         )}
         <button type="button" className="btn btn-ghost btn-lg" onClick={() => setPage("send")}>
-          <Share2 size={18} aria-hidden="true" /> {zh ? "把这个转盘发给朋友" : "Send this wheel to a friend"}
+          <Picture size={18} aria-hidden="true" /> {zh ? "把这个转盘发给朋友" : "Send this wheel to a friend"}
         </button>
       </div>
     </div>
@@ -401,6 +294,7 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
 
   return (
     <Sheet open={open} onClose={onClose} gel={gel} title={page === "make" ? (zh ? "改转盘" : "Change the wheel") : page === "send" ? (zh ? "发给朋友" : "Send it") : page === "ai" ? (zh ? "说一句，AI 来做" : "Say it, AI makes it") : zh ? "换个转盘" : "Pick a wheel"}>
+      <div ref={inside} className="ws-page">
       {page === "make" ? (
         maker
       ) : page === "ai" ? (
@@ -429,11 +323,12 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
       ) : page === "send" ? (
         <div className="ws-make">
           {back}
-          <SendWheel name={tr(wheelName(slices))} slices={slices} label={label} dry={custom} />
+          <SendWheel slices={slices} tonight={tonight} />
         </div>
       ) : (
         shelf
       )}
+      </div>
     </Sheet>
   );
 }
@@ -553,64 +448,6 @@ function AskAi({ ai, label, dry, family, onUse, onChange }: { ai: ReturnType<typ
   );
 }
 
-/** A wheel to give away: a code to scan across the table, or a link. */
-function SendWheel({ name, slices, label, dry }: { name: string; slices: Slice[]; label: (s: Slice) => string; dry: boolean }) {
-  const { ui, lang } = useStore();
-  const zh = lang === "zh";
-  const [qr, setQr] = useState("");
-  const [copied, setCopied] = useState(false);
-  const link = wheelLink(name, slices, "friend");
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  useEffect(() => {
-    let live = true;
-    import("qrcode")
-      .then((q) => q.default.toString(wheelLink(name, slices, "qr"), { type: "svg", margin: 0, errorCorrectionLevel: "L", color: { dark: "#0e0c22", light: "#00000000" } }))
-      .then((svg) => live && setQr(svg))
-      .catch(() => live && setQr(""));
-    return () => {
-      live = false;
-    };
-  }, [name, slices]);
-  return (
-    <div className="ws-send">
-      <SmallWheel slices={slicesOf(slices, label, dry)} sizes={slices.map(widthOf)} />
-      <p className="ws-send-name">{name}</p>
-      {qr && <div className="ws-qr" role="img" aria-label={zh ? "扫一下，这个转盘就到那部手机上" : "Scan it and the wheel is on that phone too"} dangerouslySetInnerHTML={{ __html: qr }} />}
-      <p className="hint">{zh ? "扫一下，这个转盘就到那部手机上" : "Scan it and the wheel is on that phone too"}</p>
-      <div className="ws-send-ways">
-        <button
-          type="button"
-          className="btn btn-ghost btn-lg"
-          onClick={async () => {
-            if (!(await copyText(link))) return;
-            track("share", "wheel", "one");
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1800);
-          }}
-        >
-          {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {copied ? ui("copied") : ui("copyLink")}
-        </button>
-        {canShare && (
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={async () => {
-              try {
-                await navigator.share({ title: name, text: zh ? `${name}：转到什么做什么` : `${name}: do what it says`, url: link });
-                track("share", "wheel", "one");
-              } catch {
-                /* closed the share sheet */
-              }
-            }}
-          >
-            <Share2 size={18} aria-hidden="true" /> {ui("share")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** Someone sent this phone a wheel: what it is, and whether to put it on. */
 export function GiftSheet({ gift, onUse, onClose }: { gift: { name: string; slices: Slice[] } | null; onUse: (list: Slice[], name: string) => void; onClose: () => void }) {
   const { tr, lang } = useStore();
@@ -622,7 +459,7 @@ export function GiftSheet({ gift, onUse, onClose }: { gift: { name: string; slic
       {gift && (
         <div className="ws-send">
           <SmallWheel className="ws-big" slices={slicesOf(gift.slices, (s) => tr(sliceLabel(s, custom)), custom)} sizes={gift.slices.map(widthOf)} />
-          <p className="ws-send-name">{gift.name || (zh ? "没起名的转盘" : "A wheel with no name")}</p>
+          <p className="ws-send-name">{gift.name || (presetOf(gift.slices) ? tr(wheelName(gift.slices)) : zh ? "没起名的转盘" : "A wheel with no name")}</p>
           <div className="ws-send-ways">
             <button type="button" className="btn btn-ghost btn-lg" onClick={onClose}>
               {zh ? "不用了" : "Not now"}

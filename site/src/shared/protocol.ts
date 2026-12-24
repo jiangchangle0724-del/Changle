@@ -506,6 +506,8 @@ export type WheelView = {
   by?: string | null;
   /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
   due?: "hit" | "late" | null;
+  /** tonight so far, for the picture of this wheel: how many spins, which slice came up most, how often, and who put it there */
+  night?: { spins: number; top: { i: number; n: number; by?: string } | null };
 };
 
 /** A title someone won: with how many votes, or (paranoia) the player who said it was them. */
