@@ -28,14 +28,16 @@ const KEEP = 4;
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
  * page (Dancer3D) goes on from there.
  */
-export function DancerFilm({ clock, look, light = false, onReady, onFail }: { clock: Clock; look: () => Look; light?: boolean; onReady: () => void; onFail: () => void }) {
+export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; light?: boolean; onReady: () => void; onFail: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
   const lookNow = useRef(look);
+  const outfitNow = useRef(outfit);
   ready.current = onReady;
   fail.current = onFail;
   lookNow.current = look;
+  outfitNow.current = outfit;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -127,13 +129,13 @@ export function DancerFilm({ clock, look, light = false, onReady, onFail }: { cl
       const on = Number.isFinite(b) && b >= 0;
       const bpm = clock.bpm() || 120;
       const only = import.meta.env.DEV ? (window as unknown as { __djFilm?: string }).__djFilm : undefined;
-      const want = (only && FILMS.find((f) => f.id === only)) || (on ? filmAt(Math.floor(b), lookNow.current(), bpm) : idleFilm());
+      const want = (only && FILMS.find((f) => f.id === only)) || (on ? filmAt(Math.floor(b), lookNow.current(), bpm, outfitNow.current()) : idleFilm());
       if (!want && !cur) return stop("failed");
       if (want) {
         void load(want).catch(() => {
           if (!cur) stop("failed");
         });
-        const then = on ? filmAt(Math.floor(b) + DANCE_BEATS, lookNow.current(), bpm) : null;
+        const then = on ? filmAt(Math.floor(b) + DANCE_BEATS, lookNow.current(), bpm, outfitNow.current()) : null;
         if (then && cur) void load(then).catch(() => {});
       }
       /** where a film is now: on the song's beat (half-time to one too fast for it), or slowly at its own tempo */
@@ -146,7 +148,7 @@ export function DancerFilm({ clock, look, light = false, onReady, onFail }: { cl
             shown = t;
             tell("on");
             ready.current();
-          } else next = { film: want, reel: r, at: t, flash: r.film.head.outfit !== cur.reel.film.head.outfit, swapped: false };
+          } else next = { film: want, reel: r, at: t, flash: want.wears !== cur.film.wears, swapped: false };
         }
       }
       if (!cur) return;

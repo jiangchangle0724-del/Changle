@@ -2,7 +2,9 @@
 
 On a TV with no graphics chip (this machine draws WebGL in software) the drawn dancer stays, on the left,
 only her, and three.js isn't even downloaded; the host's switch takes her off the TV and back. On a TV told
-to take any WebGL she's there in 3D (since Dec 22 made over: src/party/dj/dancer/figure.ts): the drawn one
+to take any WebGL she's there as her film (since Dec 24: src/party/dj/film/): on the speaker's beat, a film
+of the night's look, the next one coming in after eight bars; no film to be had, and she's drawn on the page,
+where she's there in 3D (since Dec 22 made over: src/party/dj/dancer/figure.ts): the drawn one
 never shows while she loads; she dances one of her look's dances on the speaker's beat, in one of its
 outfits, and changes both when the night's look does; told to,
 she walks across the stage and stops there facing the room; what drawing her costs.
@@ -34,11 +36,18 @@ def tell(pg, x, **kw):
     pg.evaluate("(m) => window.__ws.send(JSON.stringify(m))", {"t": "act", "a": {"a": "g", "g": {"x": x, **kw}}})
 
 
-def night(br, any_gl):
+# her films (src/party/dj/film/films.ts): which looks each is for
+_FT = open(os.path.join(os.path.dirname(__file__), "../src/party/dj/film/films.ts"), encoding="utf-8").read()
+FILMS = {i: re.findall(r'"(\w+)"', m) for i, m in re.findall(r'\{ id: "([\w-]+)", dance: "\w+", wears: "[\w-]+", looks: \[([^\]]*)\]', _FT)}
+
+
+def night(br, any_gl, films=False):
     tv = br.new_context(viewport={"width": 1600, "height": 900}).new_page()
     tv.on("pageerror", lambda e: errs.append(str(e)))
     tv.on("console", lambda m: errs.append(m.text) if m.type == "error" and "WebSocket" not in m.text else None)
     tv.on("request", lambda r: three.append(r.url) if not any_gl and "/deps/three.js" in r.url else None)
+    if not films:
+        tv.add_init_script("window.__djFilms = false")
     if any_gl:
         tv.add_init_script("window.__djAnyGl = true; window.__drawn = 0; new MutationObserver(() => { const s = document.querySelector('.dj-coach-svg'); if (s && !s.classList.contains('is-off')) window.__drawn++; }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })")
     tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps({"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": []})))
@@ -82,7 +91,44 @@ with sync_playwright() as p:
     ok(until(lambda: tv.locator(".dj-coach").count() == 1, 5000), "on again: she's back")
     tv.context.close()
 
-    print("== a TV that takes any WebGL")
+    print("== a TV that takes any WebGL: her film")
+    tv, ben = night(br, True, True)
+    film = lambda: tv.evaluate("() => window.__film") or {}
+    ok(until(lambda: film().get("is") == "on", 60000), f"her film's on ({film()})")
+    ok(tv.evaluate("() => window.__drawn") == 0 and not tv.evaluate("() => window.__coach3dIs"), "the drawn one never shown while it came, nor the one in 3D made")
+    f = until(lambda: (lambda f: f if f.get("film") in FILMS else None)(film()), 30000, 200) or {}
+    ok(f, f"one of her films ({f or film()})")
+    seen, late = set(), []
+    for _ in range(24):
+        f = film()
+        seen.add((f.get("film"), f.get("frame")))
+        late.append(f.get("late", 9))
+        tv.wait_for_timeout(120)
+    ok(len(seen) > 8 and sorted(late)[len(late) // 2] <= 2, f"moving, and its frames ready in time ({len(seen)} different of 24, late {late})")
+    tv.screenshot(path=os.path.join(OUT, "dancer-0-film.png"))
+    for phase, look in (("cool", "sweet"), ("warm", "party"), ("peak", "club")):
+        tell(ben, "phase", phase=phase)
+        f = until(lambda: (lambda f: f if look in FILMS.get(f.get("film"), []) and not f.get("next") else None)(film()), 90000, 300)
+        ok(f, f"{phase}: a film of her {look} look ({f or film()})")
+        tv.wait_for_timeout(1200)
+        tv.screenshot(path=os.path.join(OUT, f"dancer-0-film-{look}.png"))
+    one = film().get("film")
+    ok(until(lambda: film().get("film") not in (None, one), 60000, 300), f"after eight bars another ({one}, then {film().get('film')})")
+    tell(ben, "dancer", on=False)
+    ok(until(lambda: tv.locator(".dj-coach").count() == 0, 5000), "the host's switch off: she leaves the TV")
+    tell(ben, "dancer", on=True)
+    ok(until(lambda: tv.locator(".dj-coach-3d.is-film canvas").count() == 1, 20000), "on again: she's back")
+    tv.context.close()
+    print("== her films not to be had: she's drawn on the page")
+    pg = br.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    pg.add_init_script("window.__djAnyGl = true")
+    pg.route("**/dancer/film/**", lambda r: r.abort())
+    pg.goto(BASE + "dj", wait_until="domcontentloaded")
+    pg.locator(".tvx-start").click(timeout=30000)
+    ok(until(lambda: pg.evaluate("() => window.__coach3dIs") == "on", 90000), f"in 3D ({pg.evaluate('() => [window.__film, window.__coach3dIs]')})")
+    pg.context.close()
+
+    print("== the figure drawn on the page")
     tv, ben = night(br, True)
     ok(until(lambda: tv.locator(".dj-coach-3d canvas").count() == 1 and tv.evaluate("() => window.__coach3dIs") == "on", 60000), f"she's there in 3D ({tv.evaluate('() => window.__coach3dIs')})")
     ok(tv.evaluate("() => window.__drawn") == 0, "the drawn one never shown while she loaded")

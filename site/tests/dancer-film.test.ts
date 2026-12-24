@@ -3,17 +3,17 @@
  *  1. Every film the page may ask for is there, reads, and is what it says: its dance one of hers at that dance's own tempo,
  *     whole bars, its frames as many as its length at some twenty-odd a second, each a WebP as big as the page expects; not
  *     too heavy to send to a TV; and nothing in the folder the page doesn't use.
- *  2. Which film when: every look has one at every tempo, eight bars each, the same on every screen, danced no faster and no
- *     slower than looks natural (dances.ts), but for very slow songs.
+ *  2. Which film when: every look has two dances or more at every tempo, eight bars each, the same on every screen, near how
+ *     they were danced but for very slow songs; and a song's outfit stays on all song.
  *  3. The reel: the frame for a beat, round and round the loop; the next few kept ready and no more; a frame that isn't
- *     ready yet stands in the last one that is; every other one when it's told to.
+ *     ready yet stands in the last one that is; every other one when it's told to; and between two, how far she is.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DANCES, LOOKS } from "../src/party/dj/dancer/dances";
-import { filmAt, filmFile, filmRate, FILMS, FILMS_MADE, idleFilm } from "../src/party/dj/film/films";
+import { DANCE_BEATS, DANCES, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
+import { filmAt, filmFile, type FilmId, filmRate, FILMS, FILMS_MADE, idleFilm } from "../src/party/dj/film/films";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
 let failed = 0;
@@ -51,7 +51,7 @@ for (const f of FILMS) {
   const fps = h.frames / secs;
   const sizes = h.sizes.map((s, i) => webp(film.bytes.subarray(film.at[i], film.at[i] + s)));
   const right = sizes.every((s) => s && s[0] === h.w && s[1] === (h.h / 4) * 7);
-  ok(h.id === f.id && h.dance === f.dance && !!d && Math.abs(d.bpm - h.bpm) < 0.5 && h.beats % 4 === 0 && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
+  ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && !!d && Math.abs(d.bpm - h.bpm) < 0.5 && h.beats % 4 === 0 && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
 }
 ok(heaviest < 9e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
@@ -64,21 +64,30 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
 
 /* ---- 2 ---- */
 {
-  const bad: string[] = [];
+  const bad = new Set<string>();
   const seen = new Set<string>();
   for (const look of LOOKS)
-    for (let bpm = 60; bpm <= 180; bpm += 2)
-      for (const b of [0, 31, 32, 64, 100, 640]) {
-        const f = filmAt(b, look, bpm);
-        if (!f) bad.push(`${look} ${bpm}`);
-        else {
-          seen.add(f.id);
-          // (natural from 72 up; a slower song than that has the nearest there is)
-          if (bpm >= 72 && filmRate(f, bpm).off) bad.push(`${f.id} at ${bpm}`);
-          if (filmAt(b - (b % 32), look, bpm)?.id !== f.id) bad.push(`${f.id} changes inside its eight bars`);
+    for (const outfit of OUTFITS[look])
+      for (let bpm = 60; bpm <= 180; bpm += 2) {
+        const song = Array.from({ length: 12 }, (_, k) => filmAt(k * DANCE_BEATS, look, bpm, outfit));
+        if (song.some((f) => !f)) {
+          bad.add(`${look} ${bpm}: none`);
+          continue;
         }
+        const on = song as FilmId[];
+        for (const f of on) {
+          seen.add(f.id);
+          // (as good as natural from 72 up; a slower song than that has the nearest there is)
+          if (bpm >= 72 && filmRate(f, bpm).off > 0.37) bad.add(`${f.id} at ${bpm}`);
+        }
+        if (new Set(on.map((f) => f.dance)).size < 2) bad.add(`${look} ${bpm}: one dance all song`);
+        if (on.some((f, k) => k && f.dance === on[k - 1].dance)) bad.add(`${look} ${bpm}: ${on[0].dance} twice running`);
+        // (what she wears stays, but for a dance that's only been filmed in something else)
+        const wears = [...new Set(on.map((f) => f.wears))];
+        if (wears.length > 1 && wears.some((w) => on.every((f) => FILMS.some((x) => x.dance === f.dance && x.wears === w)))) bad.add(`${look} ${bpm} ${outfit}: changes into ${wears.join(", ")}`);
+        for (const b of [1, 31, 33, 100, 640.5]) if (filmAt(b, look, bpm, outfit)?.id !== filmAt(b - (b % DANCE_BEATS), look, bpm, outfit)?.id) bad.add(`${look} ${bpm}: changes inside eight bars`);
       }
-  ok(!bad.length, `every look has a film at every tempo from 60 to 180, danced as it's natural (${[...new Set(bad)].slice(0, 6).join(", ") || "all"})`);
+  ok(!bad.size, `every song from 60 to 180 in every look has films: two dances or more, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
   ok(FILMS.every((f) => seen.has(f.id)), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
   ok(idleFilm(), "one for when no song plays");
 }
@@ -119,8 +128,12 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
     r.at(6);
   }
   ok(r.at(6)?.frame === 6 && !open.has(46) && open.size === 7, "and what's gone by is let go");
+  const p = r.place(1.25);
+  const last = r.place(7.95);
+  ok(p.frame === 7 && Math.abs(p.on - 0.5) < 1e-9 && p.then === 8 && last.frame === 47 && last.then === 0 && r.get(8) && !r.get(40), "between two frames: how far, and which comes next, over the join too");
   r.step = 2;
-  ok(r.frameAt(1.2) === 6 && r.frameAt(1.4) === 8, "every other one, when the TV can't read them all");
+  const q = r.place(1.25);
+  ok(r.frameAt(1.2) === 6 && r.frameAt(1.4) === 8 && q.frame === 6 && Math.abs(q.on - 0.75) < 1e-9 && q.then === 8, "every other one, when the TV can't read them all");
   r.dispose();
   await flush();
   ok(open.size === 0, "all of it let go at the end");

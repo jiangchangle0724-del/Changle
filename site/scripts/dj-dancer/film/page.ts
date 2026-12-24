@@ -4,15 +4,15 @@
  * handed over. The films are the same figure in the same dances, only drawn by a renderer with all the time it wants.
  */
 import * as T from "three";
-import { figFile } from "../../../src/party/dj/dancer/dances";
+import { danceFile, figFile, readDance } from "../../../src/party/dj/dancer/dances";
 import { loadFigure, readFig, type Fig } from "../../../src/party/dj/dancer/figure";
 import { bodyFrom, keepHands } from "../../../src/party/dj/dancer/hands";
 import { heed, heedOf } from "../../../src/party/dj/dancer/heed";
 import { fetchZipped, type Her } from "../../../src/party/dj/dancer/her";
 import { feetOf, standFeet } from "../../../src/party/dj/dancer/plant";
 
-/** `secs`: the loop's length (a whole number of frames); `warm`: how many times round first, till hair and skirt have found their own loop; `blinks`: when, in seconds; `wide`: her eyes this much wider open than the page has them */
-type Take = { outfit: string; dance: string; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number };
+/** `from`, `beats`: only this stretch of the dance, in its beats; `secs`: the loop's length (a whole number of frames); `warm`: how many times round first, till hair and skirt have found their own loop; `blinks`: when, in seconds; `wide`: her eyes this much wider open than the page has them */
+type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number };
 const scene = new T.Scene();
 const EYE = new T.Vector3(0, 1.08, 5.1);
 const b64 = (a: ArrayBufferView) => {
@@ -53,10 +53,53 @@ const bones = () => {
   return b64(M);
 };
 
+/**
+ * A stretch of a dance as a dance of its own (where it comes back to how it stood), its last half beat easing into what came
+ * just before its first, as mocap/loop.ts closes a loop; her page learns it like any other.
+ */
+async function cut(id: string, from: number, beats: number): Promise<string> {
+  const { head, q, hips } = readDance(await fetchZipped(danceFile(id)));
+  const B = head.bones.length;
+  const per = head.frames / head.beats;
+  const n = Math.round(beats * per);
+  const s = Math.round(from * per);
+  const fade = Math.round(per / 2);
+  if (s < fade || s + n >= head.frames) throw new Error(`${id}: no room for ${beats} beats from ${from}`);
+  const Q = new Int16Array(n * B * 4);
+  const H = new Int16Array(n * 3);
+  const x = new T.Quaternion();
+  const y = new T.Quaternion();
+  const drift = [0, 1, 2].map((c) => (c === 1 ? 0 : hips[(s + n) * 3 + c] - hips[s * 3 + c]));
+  const hip = (j: number, c: number) => hips[(s + j) * 3 + c] - (drift[c] * j) / n;
+  for (let j = 0; j < n; j++) {
+    const w = j >= n - fade ? (j - (n - fade) + 1) / fade : 0;
+    const e = w * w * (3 - 2 * w);
+    for (let i = 0; i < B; i++) {
+      x.fromArray(q, ((s + j) * B + i) * 4).normalize();
+      if (e) x.slerp(y.fromArray(q, ((s + j - n) * B + i) * 4).normalize(), e);
+      if (x.w < 0) x.set(-x.x, -x.y, -x.z, -x.w);
+      x.toArray().forEach((v, k) => (Q[(j * B + i) * 4 + k] = Math.round(v * 32767)));
+    }
+    for (let c = 0; c < 3; c++) H[j * 3 + c] = Math.round(e ? hip(j, c) + (hip(j - n, c) - hip(j, c)) * e : hip(j, c));
+  }
+  const name = `${id}-${from}-${beats}`;
+  let h = new TextEncoder().encode(JSON.stringify({ ...head, id: name, frames: n, beats }));
+  while ((4 + h.length) % 4) h = new Uint8Array([...h, 32]);
+  const file = new Uint8Array(4 + h.length + Q.byteLength + H.byteLength);
+  new DataView(file.buffer).setUint32(0, h.length, true);
+  file.set(h, 4);
+  file.set(new Uint8Array(Q.buffer), 4 + h.length);
+  file.set(new Uint8Array(H.buffer), 4 + h.length + Q.byteLength);
+  const real = window.fetch.bind(window);
+  window.fetch = (u, o) => (String(u).includes(`/dance/${name}.bin`) ? Promise.resolve(new Response(file)) : real(u, o));
+  return name;
+}
+
 /** Dressed, and ready to dance `a`: what never changes, part by part. */
 async function start(a: Take) {
   [me, wear] = await Promise.all([fetchZipped(figFile("person")).then(readFig), fetchZipped(figFile(a.outfit)).then(readFig)]);
   her = await loadFigure(a.outfit);
+  if (a.beats) a = { ...a, dance: await cut(a.dance, a.from ?? 0, a.beats) };
   await her.learn(a.dance);
   scene.add(her.root);
   her.still();

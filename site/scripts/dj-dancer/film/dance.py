@@ -7,5 +7,6 @@ if __name__ == '__main__':
     name, out, w, h, spp, fr = sys.argv[1:7]; O = json.loads(sys.argv[7]) if len(sys.argv) > 7 else {}; g = WORK/f'{name}.gown.npz'; t0 = time.time(); f = Film(WORK/f'{name}.take.npz', g if g.exists() else None, int(w), int(h), int(spp), O); os.makedirs(out, exist_ok=True); print('built', round(time.time()-t0, 1), 's', flush=True)
     for t in which(fr, f.n):
         o = f'{out}/{t:03d}'
-        if os.path.exists(o+'.rim.exr'): continue
+        if os.path.exists(o+'.vec.exr'): continue
+        if (WORK/'stop').exists(): sys.exit(3)     # (one of these at a time fills the memory: `touch WORK/stop` to have it to yourself for a while)
         t1 = time.time(); f.frame(t); f.shoot(o); print('frame', t, round(time.time()-t1, 1), 's', flush=True)

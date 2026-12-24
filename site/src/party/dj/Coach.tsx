@@ -97,7 +97,7 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
     <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
         <svg className={`dj-coach-svg ${threeOn.current || ((three === "try" || three === "film") && waiting) ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
-        {(three === "film" || three === "film-on") && <DancerFilm clock={clock} look={getLook} light={light} onReady={() => setThree("film-on")} onFail={() => setThree("try")} />}
+        {(three === "film" || three === "film-on") && <DancerFilm clock={clock} look={getLook} outfit={getOutfit} light={light} onReady={() => setThree("film-on")} onFail={() => setThree("try")} />}
         {(three === "try" || three === "on") && <Dancer3D clock={clock} mood={getMood} look={getLook} outfit={getOutfit} roam={getRoam} light={light} onReady={() => setThree("on")} onFail={() => setThree("robot")} />}
         {(three === "robot" || three === "robot-on") && <Coach3D clock={clock} mood={getMood} onReady={() => setThree("robot-on")} onFail={() => setThree("off")} />}
       </div>

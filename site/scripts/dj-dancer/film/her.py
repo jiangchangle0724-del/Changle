@@ -154,7 +154,7 @@ class Film:
         elif k == 'leather': m = s.leather(O.get('dress') or r or '0b0a0c')
         elif k in ('silkbloom', 'silk'): m = s.silk(r, k == 'silkbloom')
         elif k in ('tulle', 'chiffon', 'veil'): m = s.net(k, r)
-        elif k == 'brocade': m = s.satin(O.get('dress') or r)
+        elif k == 'brocade': m = s.brocade(O.get('dress') or r)
         elif k in ('pearl', 'beads'): m = plain(**{'Base Color': lin(r if len(r) == 6 else 'f4eee6'), 'Roughness': .16, 'Coat Weight': 1., 'Coat Roughness': .05, 'Sheen Weight': .4, 'Subsurface Weight': .3, 'Subsurface Scale': .001})
         elif k == 'gem': m = plain(**{'Base Color': lin(r if len(r) == 6 else '9cc6ff'), 'Roughness': .02, 'Transmission Weight': .8, 'IOR': 1.8, 'Coat Weight': 1.})
         elif k in ('cotton', 'sole', 'white'): m = plain(**{'Base Color': lin(r if len(r) == 6 else 'e9dfd6'), 'Roughness': .7, 'Sheen Weight': .3})
@@ -215,6 +215,14 @@ class Film:
         uv = lambda t: add(t, 'UVMap', uv_map='UVMap').outputs[0]; c_ = lin(col)
         def bump(t): u = uv(t); gr = add(t, 'TexVoronoi', feature='DISTANCE_TO_EDGE', i={'Vector': u, 'Scale': 620.}); cr = add(t, 'TexNoise', i={'Vector': add(t, 'Mapping', i={'Vector': u, 'Scale': (46., 90., 1.)}).outputs[0], 'Scale': 1., 'Detail': 3., 'Distortion': .8}); b1 = add(t, 'Bump', i={'Strength': .45, 'Distance': .003, 'Height': cr.outputs['Fac']}); return add(t, 'Bump', i={'Strength': .25, 'Distance': .0003, 'Height': gr.outputs[0], 'Normal': b1.outputs[0]}).outputs[0]
         return s.cloth('leather', lambda t: {'Base Color': c_, 'Roughness': .36, 'Specular IOR Level': .6, 'Coat Weight': .35, 'Coat Roughness': .22}, bump)
+    def brocade(s, col):
+        """a qipao's silk: plum blossoms woven in it in gold thread"""
+        c_ = lin(col); gold, deep = (.86, .60, .24, 1), (.42, .24, .07, 1); uv = lambda t: add(t, 'UVMap', uv_map='UVMap').outputs[0]
+        def body(t):
+            sh, on = s.sewn(t, .125); th = add(t, 'Mix', data_type='RGBA'); t.links.new(sh, th.inputs[0]); th.inputs[6].default_value, th.inputs[7].default_value = deep, gold; y = add(t, 'Mix', data_type='RGBA'); t.links.new(on, y.inputs[0]); y.inputs[6].default_value = c_; t.links.new(th.outputs[2], y.inputs[7])
+            return {'Base Color': y.outputs[2], 'Metallic': add(t, 'Math', operation='MULTIPLY', i={0: on, 1: .85}).outputs[0], 'Roughness': add(t, 'MapRange', i={0: on, 1: 0., 2: 1., 3: .40, 4: .30}).outputs[0], 'Specular IOR Level': .55, 'Specular Tint': tuple(min(1., v*2+.05) for v in c_[:3])+(1,), 'Sheen Weight': .5, 'Sheen Roughness': .3, 'Sheen Tint': tuple(min(1., v*2.4+.05) for v in c_[:3])+(1,)}
+        def bump(t): cr = add(t, 'TexNoise', i={'Vector': add(t, 'Mapping', i={'Vector': uv(t), 'Scale': (22., 9., 1.)}).outputs[0], 'Scale': 1., 'Detail': 2., 'Distortion': .5}); b1 = add(t, 'Bump', i={'Strength': .25, 'Distance': .0035, 'Height': cr.outputs['Fac']}); return add(t, 'Bump', i={'Strength': .7, 'Distance': .0008, 'Height': s.sewn(t, .125)[1], 'Normal': b1.outputs[0]}).outputs[0]
+        return s.cloth('brocade', body, bump)
     def gathers(s, t, k=.55, more=None):
         """the soft upright folds of cloth gathered at a waist"""
         u = add(t, 'UVMap', uv_map='UVMap').outputs[0]; n1 = add(t, 'TexNoise', i={'Vector': add(t, 'Mapping', i={'Vector': u, 'Scale': (30., 1.1, 1.)}).outputs[0], 'Scale': 1., 'Detail': 2.}); n2 = add(t, 'TexNoise', i={'Vector': add(t, 'Mapping', i={'Vector': u, 'Scale': (95., 2.2, 1.)}).outputs[0], 'Scale': 1., 'Detail': 1.}); h_ = add(t, 'Math', operation='MULTIPLY_ADD', i={0: n2.outputs['Fac'], 1: .30, 2: n1.outputs['Fac']}); return add(t, 'Bump', i={'Strength': k, 'Distance': .020, 'Height': h_.outputs[0], **({'Normal': more} if more is not None else {})}).outputs[0]
