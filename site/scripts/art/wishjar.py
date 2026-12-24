@@ -168,9 +168,14 @@ def shoot(png, samples):
 
 
 def room():
-    """the studio's softbox and gels, a lamp behind for the sheen on the lacquer, and two tall strips only the glass sees: a jar without them looks like a drawing of one"""
+    """the studio's softbox and gels, and a lamp behind for the sheen on the lacquer"""
     studio(key=210, rim=330)
     light("AREA", (0, 3.6, 4.4), (0, 0.2, 0), 55, "#cfc2ff", 4.5, 2.2)
+    strips()
+
+
+def strips():
+    """two tall lamps only the glass sees: a jar without them looks like a drawing of one"""
     for at, power, w, h, col in (((-3.9, -1.7, 1.05), 150, 0.50, 3.1, "#ffffff"), ((4.0, 0.2, 1.0), 26, 0.30, 2.6, "#cfe6ff")):
         o = light("AREA", at, (0, 0, 0.62), power, col, w, h); o.visible_diffuse = False; o.visible_transmission = False; o.visible_volume_scatter = False
 

@@ -8,6 +8,8 @@ export type T = Record<Lang, string>;
 const t = (zh: string, en: string): T => ({ zh, en });
 
 export const W = {
+  /** the page's name while the site wears its Christmas skin (lib/skin.ts) */
+  xmas: t("圣诞想玩什么？", "A Christmas wish?"),
   sub: t("写一句就行。想要的人多，就先做。", "One line is enough. The most wanted gets built first."),
   shake: t("摇一颗", "Shake"),
   next: t("换一颗", "Another"),

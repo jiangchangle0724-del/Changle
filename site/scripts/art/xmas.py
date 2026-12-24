@@ -2,6 +2,7 @@
 on the edges of things, and what the big screen's room puts up. site/src/styles/xmas.css hangs it all.
 
     python xmas.py table garland snow        these; `all`: every one
+    python xmas.py jar                       the wish page's jar on that table (wishjar.py; its stars' places first: draw.py's head says how); jar:scene: one of its three
     python xmas.py room room-dusk room-day   the big screen's room (tv_room.py), dressed; balls: what hangs before its window
     python xmas.py --draft table             half the size and quick, into scripts/art/out only
 
@@ -98,6 +99,30 @@ def ribbon(pts, half, m, thick=0.012):
 
 
 # ---------------------------------------------------------------- the table
+def fir_disc(RD, green="#007f56"):
+    """table.py's disc, in fir-green lacquer with a gold lip"""
+    lac = mat("lacquer", green, rough=0.44, coat=1.0, sss=0, spec=0.35); lac.node_tree.nodes["Principled BSDF"].inputs["Coat Roughness"].default_value = 0.34
+    side = mat("side", "#0a3a2a", rough=0.25, coat=1.0, sss=0); gold = mat("lip", "gold", rough=0.2, metal=0.9, coat=0.5, sss=0)
+    lathe(round_profile([(0, -0.02), (RD - 0.03, -0.02), (RD - 0.03, 0.0), (0, 0.0)], 0.005), lac, 256)
+    lathe(round_profile([(RD - 0.04, 0.0), (RD + 0.0, 0.03), (RD + 0.055, 0.0), (RD + 0.05, -0.06), (RD - 0.02, -0.07)], 0.02), gold, 256)
+    lathe(round_profile([(RD + 0.03, -0.05), (RD + 0.05, -0.08), (RD + 0.01, -0.135), (RD - 0.2, -0.17), (0, -0.17), (0, -0.05)], 0.04), side, 256)
+    return gold
+
+
+def edging(RD, twigs, n):
+    """fir round the disc's edge, under the lip, with glass balls and small lights in it, `n` of them; gives where the lights are"""
+    g = greens(); R = RD + 0.045
+    rope(lambda t: (R * math.sin(2 * math.pi * t), -R * math.cos(2 * math.pi * t), -0.085), g, twigs, 0.44, fan=0.72, seed=11, lift=lambda o: Vector((o.x, o.y, max(-0.55, min(o.z, 0.25)))))
+    cols = ["#e01a35", "#ffc24a", "#e01a35", "#f4f6ff", "#ffc24a"]
+    bulb = mat("bulb", "#ffc46a", rough=0.3, coat=0.6, sss=0, emit=3.2); lit = []
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5) / n; r = R + 0.050 + 0.010 * math.sin(i * 2.4); z = -0.075 - 0.018 * (i % 3)
+        p = (r * math.sin(a), -r * math.cos(a), z)
+        if i % 2: lit.append((p, ball(0.017, p, m=bulb, seg=16)))
+        else: bauble(p, 0.040 if i % 4 else 0.034, cols[(i // 2) % 5], cap=False, metal=0.35 if cols[(i // 2) % 5] == "#ffc24a" else 0)
+    return lit
+
+
 def table_top(png, px, samples):
     """table.py's disc in fir-green lacquer, greenery and lights hung round its edge; the same eye, the same frame"""
     import table as T
@@ -105,25 +130,11 @@ def table_top(png, px, samples):
     studio(rimA="#ff4a3a", rimB="#ffcf86", key=58, rim=120)
     light("AREA", (0, 3.4, 4.6), (0, 0.2, 0), 34, "#ffe9c4", 4.5, 2.2)
     light("AREA", (0, -5.2, 0.5), (0, -1.4, -0.1), 60, "#fff0d8", 5.0, 1.0)      # on the greenery at the front
-    lac = mat("lacquer", "#007f56", rough=0.44, coat=1.0, sss=0, spec=0.35); lac.node_tree.nodes["Principled BSDF"].inputs["Coat Roughness"].default_value = 0.34
-    side = mat("side", "#0a3a2a", rough=0.25, coat=1.0, sss=0); gold = mat("lip", "gold", rough=0.2, metal=0.9, coat=0.5, sss=0)
-    lathe(round_profile([(0, -0.02), (RD - 0.03, -0.02), (RD - 0.03, 0.0), (0, 0.0)], 0.005), lac, 256)
-    lathe(round_profile([(RD - 0.04, 0.0), (RD + 0.0, 0.03), (RD + 0.055, 0.0), (RD + 0.05, -0.06), (RD - 0.02, -0.07)], 0.02), gold, 256)
-    lathe(round_profile([(RD + 0.03, -0.05), (RD + 0.05, -0.08), (RD + 0.01, -0.135), (RD - 0.2, -0.17), (0, -0.17), (0, -0.05)], 0.04), side, 256)
+    gold = fir_disc(RD)
     # the step the mascot stands on: a round box, wrapped
     red = mat("wrap", "#c41230", rough=0.3, coat=1, sss=0.05); lathe(round_profile([(0, 0), (0.30, 0), (0.305, 0.03), (0.295, 0.085), (0, 0.09)], 0.02), red, 128)
     torus(0.300, 0.017, (0, 0, 0.066), m=gold)
-    # fir round the edge, under the lip
-    g = greens(); R = RD + 0.045
-    rope(lambda t: (R * math.sin(2 * math.pi * t), -R * math.cos(2 * math.pi * t), -0.085), g, 330 if px > 700 else 170, 0.44, fan=0.72, seed=11, lift=lambda o: Vector((o.x, o.y, max(-0.55, min(o.z, 0.25)))))
-    cols = ["#e01a35", "#ffc24a", "#e01a35", "#f4f6ff", "#ffc24a"]
-    bulb = mat("bulb", "#ffc46a", rough=0.3, coat=0.6, sss=0, emit=3.2)
-    n = 44
-    for i in range(n):
-        a = 2 * math.pi * (i + 0.5) / n; r = R + 0.050 + 0.010 * math.sin(i * 2.4); z = -0.075 - 0.018 * (i % 3)
-        p = (r * math.sin(a), -r * math.cos(a), z)
-        if i % 2: ball(0.017, p, m=bulb, seg=16)
-        else: bauble(p, 0.040 if i % 4 else 0.034, cols[(i // 2) % 5], cap=False, metal=0.35 if cols[(i // 2) % 5] == "#ffc24a" else 0)
+    edging(RD, 330 if px > 700 else 170, 44)
     P, W, H = 2.8, 3.64, 2.72      # (table.py's eye and middle, a wider picture: room for what hangs round the edge)
     c = bpy.data.cameras.new("c"); o = bpy.data.objects.new("c", c); bpy.context.collection.objects.link(o)
     p = math.radians(35); d = Vector((0, -math.cos(p), math.sin(p))); o.location = d * P; o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
@@ -131,6 +142,121 @@ def table_top(png, px, samples):
     c.shift_y = -mid / W; s.camera = o
     s.render.resolution_x = px; s.render.resolution_y = round(px * H / W); s.render.resolution_percentage = 100
     s.cycles.samples = samples; s.cycles.use_adaptive_sampling = True; s.render.filepath = png; bpy.ops.render.render(write_still=True)
+
+
+# ---------------------------------------------------------------- the wish jar (wishjar.py), on the same table
+#: its table, a little smaller than the everyday one's 1.30: what hangs round the edge stays on a phone's screen
+JAR_TABLE = 1.25
+
+
+def swirled(rows, mats, arms, twist, steps):
+    """a surface given as rows of points, each a function of an angle, in stripes that wind round it: `twist` says how
+    far each row is turned, and the mesh turns with it, so a stripe has a clean edge"""
+    me = bpy.data.meshes.new("swirl"); vs, fs, mi = [], [], []; n = len(rows)
+    for s in range(steps):
+        for j, row in enumerate(rows): vs.append(tuple(row(2 * math.pi * s / steps + twist[j])))
+    for s in range(steps):
+        t = (s + 1) % steps
+        for j in range(n - 1): fs.append((s * n + j, t * n + j, t * n + j + 1, s * n + j + 1)); mi.append(int(s * arms * 2 / steps) % 2)
+    me.from_pydata(vs, [], fs)
+    for m in mats: me.materials.append(m)
+    for p, k in zip(me.polygons, mi): p.material_index = k; p.use_smooth = True
+    me.update(); o = bpy.data.objects.new("swirl", me); bpy.context.collection.objects.link(o)
+    w = o.modifiers.new("weld", "WELD"); w.merge_threshold = 0.0004; return o
+
+
+def sugar(): return mat("sugar", "#fff3ec", rough=0.2, coat=1, sss=0.12), mat("syrup", RED, rough=0.18, coat=1, sss=0.05)
+
+
+def mint(loc, rot):
+    """the jar's lid, as a peppermint (wishjar.lid's outline)"""
+    import wishjar as W
+    with Collect() as c:
+        line = [(max(r, 0.0002), z) for r, z in round_profile([(0, 0.20), (0.16, 0.199), (0.32, 0.194), (0.46, 0.185), (0.515, 0.13), (0.515, 0.03), (0.47, 0.0), (0, 0.0)], 0.05)]
+        swirled([(lambda a, r=r, z=z: (r * math.cos(a), r * math.sin(a), z)) for r, z in line], sugar(), 7, [1.5 * (1 - min(1, r / 0.5)) if z > 0.1 else 0 for r, z in line], 7 * 2 * 20)
+        torus(0.515, 0.014, (0, 0, 0.045), m=mat("lidg", "gold", rough=0.2, metal=0.85, coat=0.5, sss=0))
+        o = W.paper_star(0.22, 0.12, mat("lids", "#ffd93b", rough=0.22, coat=1, emit=0.12)); o.location = (0, 0, 0.195)
+    return group(c.objs, loc, rot)
+
+
+def cane(loc, rot, k=1.0, r=0.034):
+    """a candy cane, lying down"""
+    path = [Vector((0, -0.25 + 0.36 * i / 24, 0)) for i in range(25)] + [Vector((0.095 - 0.095 * math.cos(math.radians(q)), 0.11 + 0.095 * math.sin(math.radians(q)), 0)) for q in range(9, 200, 9)]
+    far, along = 0.0, []
+    for i, p in enumerate(path): far += (p - path[i - 1]).length if i else 0; along.append(far)
+    rows, twist = [], []
+    def ring(p, d, w): side = Vector((d.y, -d.x, 0)); return lambda a: p + side * (w * math.cos(a)) + Vector((0, 0, w * math.sin(a)))
+    for i, p in enumerate(path):
+        d = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        if i == 0:      # (round ends)
+            for q in (88, 65, 40, 18): rows.append(ring(p - d * r * math.sin(math.radians(q)), d, r * math.cos(math.radians(q)))); twist.append(0)
+        rows.append(ring(p, d, r)); twist.append(along[i] * 26)
+        if i == len(path) - 1:
+            for q in (18, 40, 65, 88): rows.append(ring(p + d * r * math.sin(math.radians(q)), d, r * math.cos(math.radians(q)))); twist.append(along[i] * 26)
+    with Collect() as c: swirled(rows, sugar(), 2, twist, 48)
+    return group(c.objs, loc, rot, k)
+
+
+def flakes(r, n, size, gold, but=(), w=0.0042):
+    """gold snowflakes let into the lacquer, `n` places on a ring, `but` those where something lies"""
+    for i in set(range(n)) - set(but):
+        a = 2 * math.pi * (i + 0.5) / n; mid = Vector((r * math.sin(a), -r * math.cos(a), 0.0015))
+        for j in range(6):
+            b = a + math.pi / 3 * j; d = Vector((math.sin(b), -math.cos(b), 0)); capsule(tuple(mid), tuple(mid + d * size), w, gold)
+            for at, l in ((0.45, 0.34), (0.74, 0.24)):
+                for q in (-1, 1): e = b + q * math.radians(56); capsule(tuple(mid + d * size * at), tuple(mid + d * size * at + Vector((math.sin(e), -math.cos(e), 0)) * size * l), w * 0.85, gold)
+
+
+def necktie(front):
+    """a red velvet ribbon round the jar's neck, the half of it that is behind the stars or the half before them, with its bow"""
+    import wishjar as W
+    v = mat("velvet", RED, rough=0.45, coat=0.25, sss=0.05, spec=0.4); v.node_tree.nodes["Principled BSDF"].inputs["Sheen Weight"].default_value = 0.6
+    a = 0.44 + W.WALL + 0.004
+    W.half(round_profile([(a, 1.200), (a + 0.016, 1.200), (a + 0.016, 1.285), (a, 1.285)], 0.006), v, front)
+    if not front: return
+    bow((0, -a - 0.045, 1.245), 0.66, RED)
+    ball(0.050, (0, -a - 0.112, 1.240), m=mat("bell", "gold", rough=0.16, metal=0.9, coat=0.6, sss=0), seg=40)
+
+
+def jar_table(px):
+    """the wish jar's table, and what lies on it round the jar; gives its lights"""
+    import wishjar as W
+    gold = fir_disc(JAR_TABLE, "#00694a"); lit = edging(JAR_TABLE, 290 if px > 700 else 160, 38)
+    torus(0.79, 0.005, (0, 0, 0.002), m=gold); torus(1.115, 0.0045, (0, 0, 0.002), m=gold); flakes(0.952, 11, 0.105, gold, but=(0, 10))
+    for i in range(44):
+        a = 2 * math.pi * (i + 0.5) / 44; ball(0.0105 if i % 4 else 0.0155, (1.165 * math.cos(a), 1.165 * math.sin(a), 0.005), (1, 1, 0.7), mat("dot" + str(i % 4), "#ffd27a", rough=0.3, coat=0.4, emit=2.2), 14)
+    lamp = light("POINT", (0, 0, 0.42), (0, 0, 0), 8, "#ffe0a8"); lamp.data.shadow_soft_size = 0.42; lamp.visible_glossy = False; lamp.visible_transmission = False
+    mint((-0.78, 0.26, 0.02), (0, 3, 24))
+    cane((-0.37, -0.86, 0.039), (0, 0, 62), 1.15)
+    bauble((0.27, -0.95, 0.078), 0.078, "#ffc24a", up=(0.75, -0.35, 0.45), metal=0.45); bauble((0.49, -0.85, 0.092), 0.092, "#e01a35", up=(-0.35, 0.5, 0.75))
+    return lit
+
+
+def aglow(png, lit, far=0.085, much=0.62):
+    """the lights nothing stands in front of, each in a glow of its own (light added, as in bloom)"""
+    from bpy_extras.object_utils import world_to_camera_view as seen
+    s = bpy.context.scene; deps = bpy.context.evaluated_depsgraph_get(); eye = s.camera.matrix_world.translation
+    im = Image.open(png).convert("RGBA"); a = np.asarray(im).astype(np.float32) / 255; w, h = im.size; Y, X = np.mgrid[0:h, 0:w]; warm = np.array(srgb("#ffcf86")[:3]) ** (1 / 2.2)
+    black, al = a[..., :3] * a[..., 3:], a[..., 3]
+    for p, o in lit:
+        d = (Vector(p) - eye).normalized(); hit = s.ray_cast(deps, eye, d)
+        if not hit[0] or hit[4].name != o.name: continue
+        q = seen(s, s.camera, Vector(p)); r = np.hypot(X - q.x * w, Y - (1 - q.y) * h) / (far * w / 3.74); g = (much * np.clip(1 - r, 0, 1) ** 2.4)[..., None] * warm
+        black = 1 - (1 - black) * (1 - g); al = np.maximum(al, g.max(-1))
+    keep = np.where(al[..., None] > 1e-4, black / np.maximum(al[..., None], 1e-4), 0); Image.fromarray((np.dstack([np.clip(keep, 0, 1), al]) * 255).round().astype("uint8"), "RGBA").save(png)
+
+
+def wish_jar(part, png, px, samples):
+    """`scene`, `front`, `pile`: what each of them is, wishjar.py says"""
+    import json, wishjar as W
+    reset(); room("#0a1d18", "#96967c"); studio(rimA="#ff4a3a", rimB="#ffcf86", key=165, rim=250); W.strips(); lit = []
+    light("AREA", (0, 3.6, 4.4), (0, 0.2, 0), 36, "#ffe9c4", 4.5, 2.2); light("AREA", (0, -5.2, 0.5), (0, -1.2, -0.1), 55, "#fff0d8", 5.0, 1.0)
+    if part != "front": lit = jar_table(px); necktie(False); W.half(W.walls(), W.glass(), False)
+    f = W.half(W.walls(), W.glass("glassf"), True); f.visible_camera = part != "scene"
+    if part != "scene": necktie(True)
+    if part == "pile": W.heap(json.load(open(f"{OUT}/wishpile.json")))
+    W.eye(px); W.shoot(png, samples)
+    if lit: aglow(png, lit)
 
 
 # ---------------------------------------------------------------- the garland along the top of the page
@@ -337,7 +463,7 @@ def webp(im, name, width, quality=80, alpha=84):
 
 if __name__ == "__main__":
     args = sys.argv[1:]; draft = "--draft" in args; names = [a for a in args if not a.startswith("--")]
-    if "all" in names: names = ["table", "inlay", "garland", "snow", "balls", "room", "room-dusk", "room-day"]
+    if "all" in names: names = ["table", "jar", "inlay", "garland", "snow", "balls", "room", "room-dusk", "room-day"]
     os.makedirs(OUT, exist_ok=True); half = 2 if draft else 1; q = 24 if draft else 56
     for name in names:
         t0 = time.time()
@@ -351,6 +477,10 @@ if __name__ == "__main__":
             png = f"{OUT}/xmas-snow.png"; snow_strip(png, 1800 // half, q)
             if not draft: webp(Image.open(png), "snow", 900, 86, 90)
         elif name == "inlay": inlay()
+        elif name.startswith("jar"):
+            for part in [name[4:]] if name[4:] else ["scene", "front", "pile"]:
+                png = f"{OUT}/xmas-jar-{part}.png"; wish_jar(part, png, 1296 // half, q * 2)
+                if not draft: webp(Image.open(png), f"jar/{part}", 1296, 80)
         elif name.startswith("room"): hour = name[5:] or "night"; tv_room_fest(hour, draft); pack_room(hour) if not draft else None
         elif name == "balls":
             for k, col in (("red", "#c4122c"), ("gold", "#e9a92c"), ("green", "#0c7a4c")): png = f"{OUT}/xmas-ball-{k}.png"; ball_on_ribbon(png, col, 420 // half, q); webp(Image.open(png), f"ball-{k}", 420, 82, 88) if not draft else None
