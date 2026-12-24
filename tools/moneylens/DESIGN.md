@@ -210,7 +210,7 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Accent Rule.** Cobalt is the only accent. Buttons are ink or quiet grey, not cobalt; the filled place in the tab bar (import) is ink.
 
-**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it).
+**The Mixed-From-Tokens Rule.** No colour is written out in `styles.css`: a new role is a `color-mix(in oklab, …)` of two tokens from `tokens.css`, added to the palette block at the top (`tests/design.test.ts` enforces it). The build works the fixed ones out, so an older phone has them too (`scripts/mix.mjs`).
 
 ## Typography
 

@@ -4258,8 +4258,10 @@ try {
     aged.on("pageerror", (error) => agedErrors.push(String(error)));
     await aged.goto(`${ORIGIN}/demo`);
     await homeTitle(aged).waitFor();
-    const colours = await aged.evaluate(`[...document.querySelectorAll(".wallet-card")].slice(0, 2).map((card) => getComputedStyle(card).backgroundColor).concat([...document.querySelectorAll(".months-bar [class*=category-]")].map((bar) => getComputedStyle(bar).color))`) as string[];
-    assert.ok(colours.length > 4 && !colours.includes("rgba(0, 0, 0, 0)") && new Set(colours).size > 4, `an account's card and the months have their colours: ${colours}`);
+    const cards = await aged.evaluate(`[...document.querySelectorAll(".wallet-card-face")].map((card) => getComputedStyle(card).backgroundImage)`) as string[];
+    assert.ok(cards.length > 1 && cards.every((card) => /^linear-gradient\(135deg, rgb\(/.test(card)) && new Set(cards).size > 1, `each account's card has its colour: ${cards}`);
+    const months = await aged.evaluate(`[...document.querySelectorAll(".months-bar [class*=category-]")].map((part) => getComputedStyle(part).color)`) as string[];
+    assert.ok(new Set(months).size > 3, `the months are in their categories' colours: ${months}`);
     await screen(aged, "older-phone-home-zh");
     await aged.getByRole("button", { name: "导入账单", exact: true }).click();
     await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
