@@ -56,6 +56,10 @@ def alone(browser, n, w, h, lang="zh", reduced=False):
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=True, is_mobile=True, reduced_motion="reduce" if reduced else "no-preference")
     settings = {"lang": lang, "sound": False, "music": False, "family": FAMILY, "customPenalty": "", "players": [{"id": f"p{i}", "name": NAMES[i]} for i in range(n)]}
     ctx.add_init_script("localStorage.setItem('lazysusan.settings.v1',%s);sessionStorage.setItem('changle.entered','1');" % json.dumps(json.dumps(settings)))
+    # (as a phone nobody's script drives has it: a browser that says it's driven gets none of the site's hints, and nobody
+    # here saw the one that lay over the button. The one about the toolbar, on a phone on its side, is meant to come)
+    ctx.add_init_script("Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false});localStorage.setItem('changle.hint.toolbar.off','1');")
+    ctx.route("**/api/ev", lambda r: r.abort())
     pg = ctx.new_page()
     pg._errs = []
     pg.on("pageerror", lambda e: pg._errs.append(str(e)[:300]))
@@ -63,6 +67,20 @@ def alone(browser, n, w, h, lang="zh", reduced=False):
     pg.wait_for_selector(".pd-table", timeout=30000)
     pg.wait_for_timeout(900)
     return pg
+
+
+def bare(pg):
+    """nothing lies over the button, or cuts a piece off the three tabs (a hint waits a second and a half before it comes)"""
+    pg.wait_for_timeout(2000)
+    over = pg.evaluate("""() => {
+      const b = document.querySelector('.pd-main'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), out = [];
+      if (!b.contains(t)) out.push('over the button: ' + (t?.className || t?.tagName));
+      const body = document.querySelector('.game-body').getBoundingClientRect(), badge = document.querySelector('.pd-ways em')?.getBoundingClientRect();
+      if (badge && (badge.top < body.top || badge.right > body.right)) out.push('新 is cut off');
+      return out;
+    }""")
+    for what in over:
+        wrong("on the cover,", what)
 
 
 STATE = """() => {
@@ -77,6 +95,7 @@ STATE = """() => {
 def play(browser):
     w, h = map(int, next((a for a in ARGS if "x" in a and a[0].isdigit()), "390x664").split("x"))
     pg = alone(browser, rnd.choice([2, 2, 3, 5, 8, 12]), w, h, reduced="reduced" in ARGS)
+    bare(pg)
     cdp = pg.context.new_cdp_session(pg)
 
     def touch(kind, x=0, y=0):
@@ -370,6 +389,8 @@ def fit(browser):
         for lang in ("zh", "en"):
             size = n if isinstance(n, list) else None
             pg = alone(browser, 4 if size else n, w, h, lang)
+            if not size:
+                bare(pg)
             # (with a card up: the three ways over the cover are gone, and the card has their room)
             pg.locator(".pd-main").tap()
             pg.wait_for_timeout(900)
@@ -391,6 +412,7 @@ def who(browser):
     w, h = map(int, next((a for a in ARGS if "x" in a and a[0].isdigit()), "390x664").split("x"))
     n = rnd.choice([3, 3, 4, 6, 9, 15])
     pg = alone(browser, n, w, h, reduced="reduced" in ARGS)
+    bare(pg)
     pg.locator(".pd-ways button").last.tap()
     pg.wait_for_timeout(900)
     cdp = pg.context.new_cdp_session(pg)
