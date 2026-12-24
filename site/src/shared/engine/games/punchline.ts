@@ -95,7 +95,7 @@ type S = {
   log?: Played[];
   /** what this game's answers say in the other language, by their words */
   gloss?: Record<string, string>;
-  /** whose phone brings that: a member's, who may ask the site's AI (docs/membership.md). Without one no answer has it, the stock ones neither: that would give them away */
+  /** whose phone brings that, from the site's AI: one does it for the table. Without one no answer has it, the stock ones neither: that would give them away */
   glosser?: string | null;
   /** a stamp that waits for the show to get to it, `after` ms into this phase (missing in a game saved before 2.0) */
   owed?: { who: string[]; kind: PenaltyKind; note: T; after: number } | null;
@@ -514,8 +514,8 @@ export const punchline: GameDef<S> = {
         return;
       }
       case "gloss": {
-        // what the answers on the stage say in the other language: from a member's phone, which had the site's
-        // AI put them into it (party/punchline/gloss.ts). It says first that it is here for that (no lines yet);
+        // what the answers on the stage say in the other language: from the phone that had the site's AI put them
+        // into it, one for the table (party/punchline/gloss.ts). It says first that it is here for that (no lines yet);
         // then only for what everyone can read already, and the first one counts
         let any = false;
         if (s.glosser !== pid && (!s.glosser || !api.has(s.glosser) || !api.online(s.glosser))) {
