@@ -850,7 +850,8 @@ function lessonView(run: readonly RunBeat[], i: number): LessonView {
   const v: LessonView = {
     key: `${b.n}${part}`,
     part,
-    title: fresh ? tr(`${praise(b.n!)}第 ${b.n} 个：${moveName(b.move!)}`, `${praise(b.n!)} Move ${b.n}: ${moveName(b.move!)}`) : partTitle(part, parts.includes("feet") || parts.includes("hands")),
+    praise: fresh ? praise(b.n!) : null,
+    title: fresh ? tr(`第 ${b.n} 个：${moveName(b.move!)}`, `Move ${b.n}: ${moveName(b.move!)}`) : partTitle(part, parts.includes("feet") || parts.includes("hands")),
     hint: part === "link" && run[from + 12]?.move ? `${moveName(run[from]!.move!)} → ${moveName(run[from + 12]!.move!)}` : partHint(part, !!sheetOf(id)),
     n: b.n!,
     of: b.of!,

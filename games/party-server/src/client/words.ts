@@ -457,8 +457,13 @@ export function calls(m: Move, part?: Part): string[] {
 /** A step in whole clauses: too long for one line, it breaks after a comma, not in the middle of 点一下地. */
 function clauses(text: string): HTMLElement {
   const box = el("span");
-  for (const c of text.match(/[^，。；：]+[，。；：]*/g) ?? [text]) box.append(el("span", "clause", c));
+  for (const c of text.match(/[^，。；：？！]+[，。；：？！]*/g) ?? [text]) box.append(el("span", "clause", c));
   return box;
+}
+function noted(cls: string, text: string): HTMLElement {
+  const p = el("p", cls);
+  p.append(clauses(text));
+  return p;
 }
 
 /** The list of a move's steps, the count being danced lit up by litCount; `whole`: what a teacher calls and the usual mistake too; `part`: in a lesson, only what that part of it needs. Null for a move without them. */
@@ -475,10 +480,12 @@ export function stepsList(m: Move, whole = false, part?: Part): HTMLElement | nu
     li.append(el("b", "", l.counts), clauses(l.text));
     list.append(li);
   }
-  box.append(el("p", "steps-ready", `${tr("准备：", "Ready: ")}${s.ready}`), list);
-  if (whole && s.call) box.append(el("p", "steps-tip", `${tr("口诀：", "Say it: ")}${s.call}`));
-  if (s.tip) box.append(el("p", "steps-tip", s.tip));
-  if (whole && s.slip) box.append(el("p", "steps-tip", `${tr("容易错：", "Watch out: ")}${s.slip}`));
+  // (a phone's page has room for whole paragraphs: only the TV's narrow list breaks them by the clause)
+  const note = (cls: string, text: string) => (whole ? el("p", cls, text) : noted(cls, text));
+  box.append(note("steps-ready", `${tr("准备：", "Ready: ")}${s.ready}`), list);
+  if (whole && s.call) box.append(note("steps-tip", `${tr("口诀：", "Say it: ")}${s.call}`));
+  if (s.tip) box.append(note("steps-tip", s.tip));
+  if (whole && s.slip) box.append(note("steps-tip", `${tr("容易错：", "Watch out: ")}${s.slip}`));
   return box;
 }
 
@@ -496,8 +503,8 @@ function partList(m: Move, part: Part, s: NonNullable<ReturnType<typeof moveStep
     list.append(li);
   }
   box.append(list);
-  if (part === "slow" && s.slip) box.append(el("p", "steps-slip", s.slip));
-  else if ((part === "full" || part === "slow") && s.tip) box.append(el("p", "steps-tip", s.tip));
+  if (part === "slow" && s.slip) box.append(noted("steps-slip", s.slip));
+  else if ((part === "full" || part === "slow") && s.tip) box.append(noted("steps-tip", s.tip));
   return box;
 }
 
