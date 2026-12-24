@@ -2,6 +2,7 @@
  * What the night's host says (host.ts plays it; scripts/superlatives_voices.ts records it, and every title,
  * once), and what each recording is called. Nothing of the page in here: a script reads it too.
  */
+import { isHotTitle, TITLES } from "../../data/superlatives";
 import type { T } from "../../i18n";
 
 export type Tongue = "zh" | "en";
@@ -30,6 +31,14 @@ export const HOST = {
   photo: [t("来，全场大合照！", "Group photo, everybody!")],
 } satisfies Record<string, T[]>;
 export type Cue = keyof typeof HOST;
+
+/** The titles are recorded up to here, by place: the 18+ ones of 2026-12-24 after it are not (tests/superlatives-host.test.ts looks). */
+export const RECORDED = 232;
+/** How the host puts a title: read out; or (an 18+ one without a recording) bleeped, as television would; or nothing. */
+export function saidHow(t: T): "read" | "bleep" | null {
+  const at = TITLES.findIndex((x) => x.zh === t.zh);
+  return at >= 0 && at < RECORDED ? "read" : isHotTitle(t) ? "bleep" : null;
+}
 
 /** A recording's name: its words, as a number in letters (the script names what it makes by this too). */
 export function nameOf(line: string): string {

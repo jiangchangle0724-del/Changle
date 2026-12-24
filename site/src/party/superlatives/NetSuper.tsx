@@ -1,7 +1,7 @@
 import { Crown, Eye, EyeOff, ImageDown, Layers, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { seatColor } from "../../account/Avatar";
-import { packsFor, type Pack } from "../../data/superlatives";
+import { heatOf, packsFor, type Pack } from "../../data/superlatives";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
@@ -31,7 +31,7 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
-import { Packs } from "./Packs";
+import { Packs, packsSay } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
 import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules } from "./Rules";
@@ -317,7 +317,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
     }
   })();
 
-  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, zh ? `${v.packs.length || packsFor(!!v.family).length} 个题库` : `${v.packs.length || packsFor(!!v.family).length} packs`].join(" · ");
+  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, packsSay(v.packs, !!v.family, zh)].join(" · ");
   const status =
     v.phase === "setup" ? null : zh ? (
       `第 ${v.round} / ${v.total} 个奖`
@@ -355,7 +355,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
       follow={false}
       parting={wrapping ? (close) => <Parting {...wrapping} go={() => (close(), wrap())} /> : undefined}
     >
-      <Theatre scene={scene} shut={shut} inner={body} quiet={tv}>
+      <Theatre scene={scene} heat={heatOf(v.packs)} shut={shut} inner={body} quiet={tv}>
         {v.phase === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">{v.mode === "whisper" ? modeNote("whisper", zh, pen.isCustom) : zh ? "在自己手机上偷偷投票，再轮流上台拆信封颁奖" : "Vote in secret on your own phone, then take turns opening the envelopes"}</GameToy>

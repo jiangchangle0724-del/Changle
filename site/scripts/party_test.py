@@ -608,7 +608,8 @@ def sup_only(pg, packs, sheet=".ui-sheet[open]"):
     for want in (True, False):
         for i in range(chips.count()):
             c = chips.nth(i)
-            if any(p in c.inner_text() for p in packs) == want and (c.get_attribute("aria-pressed") == "true") != want:
+            # (from the start: 特辣 has 辣 in it)
+            if any(c.inner_text().startswith(p) for p in packs) == want and (c.get_attribute("aria-pressed") == "true") != want:
                 c.click()
     pg.wait_for_timeout(150)
 
@@ -632,7 +633,7 @@ def t_superlatives_switch(browser):
     ok(until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 1, 2000) and "马上生效" in pg.locator(".ui-sheet[open]").inner_text(), "switch: a chip under the sign, and it says it takes over at once")
     pg.wait_for_timeout(500)
     shot(pg, "sup-switch")
-    sup_only(pg, ["辣一点"])
+    sup_only(pg, ["辣 18+"])
     ok(sup_title(pg) == before, "switch: nothing changes behind the sheet while it is picked")
     sup_done(pg)
     ok(until(lambda: sup_title(pg) != before, 3000) and sup_packs(pg) == ["spicy"], f"switch: the sign brings down one of the pack just picked ({sup_title(pg)})")
@@ -747,7 +748,7 @@ def t_superlatives_switch(browser):
     ok(guests[0].locator(".aw-tags").count() == 0 and host.locator(".aw-tags").get_by_role("button", name="换题库").count() == 1, "switch, a table: the host's phone has the chip")
     host.locator(".aw-tags").get_by_role("button", name="换题库").click()
     host.wait_for_timeout(700)
-    sup_only(host, ["辣一点"])
+    sup_only(host, ["辣 18+"])
     sup_done(host)
     ok(until(lambda: view(guests[0])["packs"] == ["spicy"], 3000) and until(lambda: sup_packs(guests[0]) == ["spicy"], 3000), f"switch, a table: a new title on every phone ({sup_title(guests[0])})")
     # somebody has voted: from the next award (a ballot that has only just come up takes no tap)
@@ -1235,6 +1236,85 @@ def t_superlatives_people(browser):
     pg.context.close()
 
 
+def t_superlatives_hot(browser):
+    """辣 and 特辣 (Steve: 还是不够狂野): they take the stage alone, the room goes red, the host is bleeped, and the photo goes out pixelated."""
+    pg = phone(browser, "solo-hot", players=PLAYERS[:4], sound=True)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pg.wait_for_timeout(600)
+    says = lambda: pg.locator(".game-setup-says").inner_text()
+    on = lambda sheet=".sheet": pg.locator(f'{sheet} .picker .chip[aria-pressed="true"]').all_inner_texts()
+    chip = lambda name: pg.locator(".sheet .picker").get_by_role("button", name=name, exact=True)
+    usual = says()
+    pg.locator(".game-setup").click()
+    pg.wait_for_timeout(600)
+    were = on()
+    ok(len(were) == 3 and not any("18+" in t for t in were), f"hot: nobody starts with them {were}")
+    chip("特辣 18+").click()
+    pg.wait_for_timeout(200)
+    ok(on() == ["特辣 18+"] and "都满 18 岁" in pg.locator(".sheet").inner_text(), "hot: 特辣 puts the others away, and says who it is for")
+    chip("特辣 18+").click()
+    pg.wait_for_timeout(200)
+    ok(on() == were, "hot: off again, and they are back")
+    chip("辣 18+").click()
+    chip("日常").click()
+    pg.wait_for_timeout(200)
+    ok(on() == ["日常", "辣 18+"], f"hot: any of them can come back beside it {on()}")
+    chip("日常").click()
+    chip("特辣 18+").click()
+    chip("辣 18+").click()
+    pg.locator("button", has_text="好了").last.click()
+    pg.wait_for_timeout(600)
+    ok(says().endswith("特辣 18+") and says() != usual, f"hot: the line says so by name ({says()})")
+    ok(pg.locator(".aw[data-heat='3'] .aw-heat").count() == 1, "hot: the room is red")
+    sup_btn(pg, "开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(1200)
+    ok(until(lambda: any(x.get("bleep") for x in pg.evaluate("() => window.__hostSaid || []")), 9000), "hot: the host is bleeped")
+    seen = []
+    for k in range(6):
+        seen += sup_packs(pg)
+        if k < 5:
+            before = sup_title(pg)
+            pg.locator(".aw-tags").get_by_role("button", name="换一个").click()
+            until(lambda: sup_title(pg) != before, 2500)
+            pg.wait_for_timeout(350)
+    ok(set(seen) == {"extreme"}, f"hot: nothing tame among them {seen}")
+    title = sup_title(pg)
+    sup_btn(pg, "三、二、一，指！").click()
+    until(lambda: pg.locator(".aw-ask").count() == 1 and pg.locator(".aw-count").count() == 0, 9000)
+    pg.wait_for_timeout(400)
+    pg.locator(".aw-star", has_text="Mia").click()
+    pg.wait_for_selector(".aw-winner")
+    pg.wait_for_timeout(1500)
+    shot(pg, "sup-hot-win")
+    pg.locator(".game-foot .btn-primary").click()
+    pg.wait_for_selector(".stamp-layer")
+    pg.wait_for_timeout(900)
+    pg.locator(".stamp-layer .btn", has_text="收场").click()
+    pg.wait_for_timeout(500)
+    pg.locator(".stamp-layer .btn", has_text="拍大合照").click()
+    ok(until(lambda: pg.locator(".aw-finale").count() == 1, 5000) and title in re.sub(r"\s+", "", pg.locator(".aw-finale").inner_text()), "hot: on the stage, among themselves, it is there to read")
+    pg.wait_for_timeout(1200)
+    sup_btn(pg, "存合照").click()
+    pic = lambda: pg.locator(".sup-poster-frame img").get_attribute("src", timeout=500) if pg.locator(".sup-poster-frame img").count() else None
+    ok(until(lambda: pic(), 9000) and pg.locator(".ui-sheet[open] .ui-switch").get_attribute("aria-pressed") == "true", "hot: the picture to send is covered up to begin with")
+    covered = pic()
+    shot(pg, "sup-hot-photo")
+    pg.locator(".ui-sheet[open] .ui-switch").click()
+    ok(until(lambda: pic() and pic() != covered, 9000), "hot: and shows all when the table says so")
+    errors([pg])
+    pg.context.close()
+
+    # a night without them has nothing to cover
+    pg = phone(browser, "solo-tame", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    ok(pg.locator(".aw[data-heat]").count() == 0 and pg.locator(".aw-heat").count() == 0, "hot: any other night is lit as ever")
+    errors([pg])
+    pg.context.close()
+
+
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""
     eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
@@ -1280,8 +1360,8 @@ def t_superlatives_online(browser):
     shot(host, "sup-net-setup")
     host.locator(".game-setup").click()
     host.wait_for_timeout(600)
-    host.locator(".ui-sheet").get_by_role("button", name=re.compile("辣一点")).click()
-    ok(until(lambda: "spicy" in (view(guests[0]) or {}).get("packs", []), 3000), "online: a pack the host turns on shows on every phone")
+    host.locator(".ui-sheet").get_by_role("button", name="辣 18+", exact=True).click()
+    ok(until(lambda: (view(guests[0]) or {}).get("packs") == ["spicy"], 3000) and "辣 18+" in guests[0].locator(".aw-foot").inner_text(), "online: an 18+ pack the host turns on takes the stage alone, and every phone says so by name")
     host.locator(".ui-sheet").get_by_role("button", name="8", exact=True).click()
     ok(until(lambda: (view(guests[0]) or {}).get("total") == 8, 3000), "online: eight awards")
     host.locator(".ui-sheet").get_by_role("button", name="5", exact=True).click()
@@ -4296,7 +4376,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
