@@ -466,7 +466,7 @@ main.two .right .wrap{max-width:640px;margin:0}
 .shelf,.deck ol{scrollbar-width:thin;scrollbar-color:var(--hair) transparent}.shelf::-webkit-scrollbar{display:block;height:8px}
 }
 @media (prefers-reduced-motion:reduce){
-*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
+*,*::before,*::after{animation:none!important;transition-duration:0s!important}
 }
 @media (prefers-reduced-transparency:reduce){:root{--glass:var(--surface)}}
 @media print{.dock,.top,.stage{display:none}}
