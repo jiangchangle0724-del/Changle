@@ -31,7 +31,7 @@ import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, saved
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { IconBell, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
@@ -39,6 +39,7 @@ import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { OpenedWhat } from "./Opened";
+import { Step as StepRow } from "./Step";
 
 // Like checkout, remember only a digest and a random key across remounts.
 // No customer numbers or imported documents go into the retry record.
@@ -436,7 +437,7 @@ function SheetFoot({ canRemove, onRemove, onDone, onNext }: { canRemove: boolean
  * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
  */
 /** What went wrong sending a picture, in words. */
-function photoProblem(e: unknown): string {
+export function photoProblem(e: unknown): string {
   const code = e instanceof ApiFail ? e.code : e instanceof Error && e.message === "big" ? "big" : "failed";
   return t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr");
 }
@@ -1505,7 +1506,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [fault, setFault] = useState<Part | null>(null);
   const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
-  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "paste" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
   // how many orders that stand have each code (as the server read them)
   const [uses, setUses] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<"copy" | "open" | "save" | null>(null);
@@ -1848,8 +1849,20 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       </Field>
     </Fold>
   );
+  /** 把接龙搬过来 (T120, PasteSheet.tsx): it comes when it's asked for. */
+  const [pasting, setPasting] = useState<typeof import("./PasteSheet") | null>(null);
+  const openPaste = () =>
+    void import("./PasteSheet").then(
+      (mod) => {
+        setPasting(mod);
+        setSheet({ kind: "paste", at: null });
+      },
+      () => setToast(t("netDown")),
+    );
   const goods = draft && (
     <>
+      {/* a list that's in a group chat already comes over whole: the quickest way to a first shelf */}
+      {draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: "pasteOpenLine", icon: <IconCopy />, onClick: openPaste }} />}
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
@@ -1864,6 +1877,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       {draft.items.length >= 2 && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
           {t("bulkOpen")}
+        </button>
+      )}
+      {draft.items.length > 0 && draft.items.length < ITEMS_MAX && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={openPaste}>
+          <IconCopy />
+          {t("pasteMore")}
         </button>
       )}
     </>
@@ -2278,6 +2297,32 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               onNext={sheet.at === null && draft.items.length + 1 < ITEMS_MAX ? (item) => keepAndAgain(item, "good") : undefined}
               onRemove={() => put("items", null)}
               onMove={(by) => put("items", null, by)}
+              onClose={() => setSheet(null)}
+            />
+          )}
+          {sheet?.kind === "paste" && pasting && shop && (
+            <pasting.PasteSheet
+              slug={shop.slug}
+              kind={shop.kind ?? mine?.kind ?? "other"}
+              had={draft.items}
+              room={ITEMS_MAX - draft.items.length}
+              onAdd={(items, prices, said) => {
+                const now = [...draft.items];
+                // (a good that's there keeps everything but its price: a sale or a price before it that no longer holds goes, as in 一起改)
+                for (const { at, price, compareAt } of prices) {
+                  const one = now[at];
+                  now[at] = { ...one, price, compareAt: compareAt ?? (one.compareAt != null && one.compareAt > price ? one.compareAt : null), sale: one.sale && one.sale.price < price ? one.sale : null };
+                }
+                for (const item of items) {
+                  // (another size of a good that's there stands by the ones it has)
+                  const by = now.map((one) => one.name).lastIndexOf(item.name);
+                  now.splice(by < 0 ? now.length : by + 1, 0, item);
+                }
+                setDraft({ ...draft, items: now });
+                setSheet(null);
+                setSaid(null);
+                setToast(said);
+              }}
               onClose={() => setSheet(null)}
             />
           )}

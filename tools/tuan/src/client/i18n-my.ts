@@ -643,6 +643,10 @@ export const MY_STRINGS = {
   gdDeals: { zh: "优惠", en: "Deals" },
   gdDealsNone: { zh: "原价、限时特价、买几送几", en: "A price before, a timed sale, buy more" },
   gdMeal: { zh: "套餐", en: "Set" },
+  // 把接龙搬过来 (T120): the way to it, in the editor (its own words are in i18n-paste.ts)
+  pasteOpen: { zh: "群里有现成的接龙？贴进来", en: "Got a list already? Paste it" },
+  pasteOpenLine: { zh: "接龙、菜单、表格整段贴，一次加好所有商品", en: "A group-chat list, a menu or spreadsheet rows, all at once" },
+  pasteMore: { zh: "贴一段接龙，一次加好几样", en: "Paste a list to add several" },
   gdMealNone: { zh: "几样东西一起卖", en: "Several things sold as one" },
   gdMealOf: { zh: "一份里有 {n} 样", en: "{n} item(s) in it" },
   gdLimits: { zh: "限购、整箱、税", en: "Limits, cases, taxes" },

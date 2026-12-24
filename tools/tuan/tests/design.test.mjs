@@ -110,8 +110,8 @@ test("every class a page uses has its styles, and no styles are left over", () =
 // use in src/client/i18n-my.ts (they come with the merchant's own script), the 开店 page's in
 // src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they
 // come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, 店里的大屏's in src/client/i18n-screen.ts, and
-// 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, and 送货路线's in
-// src/client/i18n-run.ts.
+// 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, 送货路线's in
+// src/client/i18n-run.ts, and 把接龙搬过来's in src/client/i18n-paste.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -125,6 +125,7 @@ const wordFiles = {
   hall: ["../src/client/i18n-hall.ts", "HALL_STRINGS"],
   run: ["../src/client/i18n-run.ts", "RUN_STRINGS"],
   install: ["../src/client/i18n-install.ts", "INSTALL_STRINGS"],
+  paste: ["../src/client/i18n-paste.ts", "PASTE_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -220,6 +221,7 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
   assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
   assert.deepEqual(asked(words.install.keys, but("ui/InstallSheet.tsx")), [], "move these: they come with the sheet that says them");
+  assert.deepEqual(asked(words.paste.keys, but("ui/PasteSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "table").flatMap(([, { keys }]) => keys), table), [], "a table's page asks for a word it never downloads");
 });
 

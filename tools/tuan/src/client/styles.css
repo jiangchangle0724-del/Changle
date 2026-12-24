@@ -5344,6 +5344,227 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
+/* 把接龙搬过来 (T120, PasteSheet.tsx): the list as it was pasted; then every good in it a row: its photo, its name, its
+   price and how it's sold, each to change where it stands */
+.field textarea.paste-text {
+  min-height: 208px;
+}
+.paste-found {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-success) 26%, var(--color-paper));
+  color: var(--success-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: pop-in var(--dur-enter) var(--ease-out);
+}
+.paste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.paste-head .link-btn {
+  flex-shrink: 0;
+  margin-inline-end: calc(var(--space-2) * -1);
+}
+.paste-pics {
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.paste-pics[aria-busy] {
+  cursor: default;
+}
+.paste-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paste-row {
+  --at: 0; /* its place in the list: PasteSheet.tsx sets it */
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line-soft);
+  animation: rise var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(var(--at) * var(--dur-exit) / 3);
+}
+.paste-row:last-child {
+  border-bottom: 0;
+}
+.paste-row[data-off] {
+  align-items: center;
+  justify-content: space-between;
+  animation: none;
+}
+.paste-gone {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--color-text-2);
+}
+.paste-gone s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paste-pic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.paste-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.paste-pic-none {
+  border: 2px dashed var(--color-line);
+}
+.paste-pic[aria-busy] {
+  border-style: solid;
+  cursor: default;
+}
+.paste-pic[aria-busy] img {
+  animation: breathe-photo calc(var(--dur-emphasis) * 3) ease-in-out infinite alternate;
+}
+@keyframes breathe-photo {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+/* its photo was tapped: it lifts, waiting for the one it changes places with */
+.paste-pic[aria-pressed="true"] {
+  transform: scale(1.06);
+  outline: 3px solid var(--night);
+  outline-offset: 2px;
+}
+.paste-what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.paste-sell {
+  display: flex;
+  gap: var(--space-2);
+}
+.paste-what :is(input, select) {
+  min-width: 0;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--r-small);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.paste-what .paste-name,
+.paste-what .paste-option {
+  width: 100%;
+  padding: 0 var(--space-3);
+  font-weight: 700;
+}
+.paste-what .paste-option {
+  flex: 1;
+  font-weight: 400;
+}
+.paste-what .paste-option:read-only {
+  background: none;
+  box-shadow: none;
+}
+.paste-known {
+  min-height: var(--tap);
+  padding-top: var(--space-2);
+}
+.paste-price {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.paste-price > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-3);
+  display: grid;
+  place-items: center;
+  color: var(--color-text-2);
+  pointer-events: none;
+}
+.paste-what .paste-price input {
+  width: 100%;
+  padding: 0 var(--space-2) 0 calc(var(--space-3) + var(--space-3));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.paste-what input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-danger);
+}
+.paste-what select {
+  flex: 1;
+  padding: 0 calc(var(--space-4) + var(--space-3)) 0 var(--space-3);
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text-2) 50%), linear-gradient(135deg, var(--color-text-2) 50%, transparent 50%);
+  background-position: right 17px center, right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+.paste-had {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.paste-out {
+  flex-shrink: 0;
+  margin-inline: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-2);
+}
+.paste-move {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+.paste-left summary {
+  min-height: var(--tap);
+  align-content: center;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.paste-left ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .how-chip .rating {
   flex: 0 0 auto;
