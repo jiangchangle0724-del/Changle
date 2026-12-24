@@ -227,13 +227,20 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     if (!hit) throw new Error("the finger presses, and the page feels nothing");
     off = { x: x - hit[0], y: y - hit[1] };
     say("the page on the glass:", JSON.stringify({ screen: [w, h], off }));
+    // (a phone just switched on is busy with itself for minutes: an empty page tells when it has time for one of ours)
+    const pictures = "new Promise((ok) => { let n = 0; const t = performance.now(), f = () => (performance.now() - t < 1000 ? (n++, requestAnimationFrame(f)) : ok(n)); f(); })";
+    let fps = 0;
+    for (const end = Date.now() + 40_000 * patience; Date.now() < end && fps < 40; await wait(1000)) fps = await js(pictures, 60_000).catch(() => 0);
+    say("an empty page:", fps, "pictures a second");
   };
   /** the middle of something (or a place beside it), on the glass, once nothing lies over it */
   const spot = async (css, i = 0, [ox, oy] = [0, 0]) => {
     let last;
     let was = null; // (where it was a moment ago: something still on its way somewhere is waited for)
     let moving = 0;
-    for (const end = Date.now() + 5000 * patience; Date.now() < end; await wait(120)) {
+    const at = () => ({ ...last, x: last.cx + off.x - last.at[0], y: last.cy + off.y - last.at[1] });
+    // (three looks at least: on a Mac that has just started one may take ten seconds)
+    for (let k = 0, end = Date.now() + 5000 * patience; k < 3 || Date.now() < end; k++, await wait(120)) {
       last = await js(`(() => {
         const all = [...document.querySelectorAll(${JSON.stringify(css)})], el = all.at(${i}), v = window.visualViewport;
         if (!el) return { none: all.length };
@@ -253,7 +260,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       moving ||= Date.now();
       if (!still && Date.now() - moving < 1500 * patience) continue;
       const [ox2, oy2, , high] = last.at;
-      if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return { ...last, x: last.cx + off.x - ox2, y: last.cy + off.y - oy2 };
+      if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return at();
       const state = last.at.join();
       if (pushed.at !== state) {
         const [x, y] = [Math.round(last.cx - ox2 + off.x), Math.round(off.y + high * 0.45)];
@@ -264,6 +271,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       }
       return { ...last, x: last.cx + pushed.x, y: last.cy + pushed.y };
     }
+    if (last.on) return at();
     throw new Error("none" in last ? `nothing at ${css} [${i}] (${last.none} of them)` : `${css} [${i}] can't be pressed: ${last.over} is there`);
   };
   const felt = async (was, what) => {

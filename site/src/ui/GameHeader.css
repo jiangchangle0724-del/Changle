@@ -26,6 +26,13 @@
 .ui-game-header h1 span:lang(zh-CN) {
   letter-spacing: 0;
 }
+/* (most Android phones are 360 wide: Never Have I Ever, Seven Eight Nine, In All Seriousness and Name That Tune were a
+   letter too long there) */
+@media (max-width: 374px) {
+  :lang(en) .ui-game-header h1 {
+    font-size: var(--text-md);
+  }
+}
 .ui-game-header h1 span,
 .ui-game-header h1 small {
   overflow: hidden;

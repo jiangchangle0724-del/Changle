@@ -250,6 +250,8 @@ const scenes = [
   },
   // 戏精大赏: a whole night on one phone, to the awards and the poster (ios_look/drama.js)
   { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
+  // ...and 朗读: one piece read with a finger on the words, one with a microphone nobody lets it have
+  { name: "drama-read", path: "/g/drama-queens/play", players: 4, drive: "drama-read", seconds: 130, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },

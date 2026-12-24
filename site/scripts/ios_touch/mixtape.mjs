@@ -21,6 +21,8 @@ const WATCH = `(() => {
   return 1;
 })()`;
 const SAW = `((pkWatch.on = false), pkWatch.rows.length > 30 ? [...pkWatch.rows.slice(0, 16), ["…"], ...pkWatch.rows.slice(-13)] : pkWatch.rows).map((r) => r.join(" ")).join(" / ")`;
+/** how often the phone has ticked in the hand (lib/tick.tsx: a finger flips a switch) */
+const TICKS = `(document.addEventListener("change", (e) => e.target.matches?.("input[switch]") && window.ticks++, true), (window.ticks = 0), 1)`;
 /** a song fetched and opened by hand, when the game's own doesn't come: is it the line, or the phone? */
 const BY_HAND = `((window.pkSong = {}), (async () => {
   const p = window.pkSong, t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
@@ -35,7 +37,8 @@ const BY_HAND = `((window.pkSong = {}), (async () => {
 export default async (h) => {
   await h.open("/g/name-that-tune/play", { players: 4, store: { "changle.tune.how": { level: "easy", total: 5 } } });
   h.check(await h.seen(".shf-crowd .guest", 15000), "the shelf");
-  await h.wait(1500);
+  await h.calm(8000);
+  await h.wait(800);
   // the sleeve that looks out at the left edge, where the post tells people to press: in three places, and back by the one on the right
   const isIt = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
   let there = false;
@@ -44,10 +47,12 @@ export default async (h) => {
     await h.tap(".crate-pick", 0, [over, 0]);
     there = h.check(await h.until(isIt, 3000), `the sleeve at the left edge comes over, pressed ${Math.round(l + (r - l) * (0.5 + over))} from the side (it looks out as far as ${Math.round(r)})`);
     await h.wait(900);
+    await h.calm(2000);
     if (!there || n === 2) continue;
     await h.tap(".crate-pick", 1);
     h.check(await h.until(`!(${isIt})`, 3000), "and goes back by the one on the right");
     await h.wait(900);
+    await h.calm(2000);
   }
   if (!there) {
     // (then by the sheet of all of them, or there's nothing more to learn here)
@@ -112,8 +117,11 @@ export default async (h) => {
     h.check(l > 0.002, `song ${n}: and it can be heard (${l})`);
     const { right, from, t } = await h.js(now);
     const who = [0, 1, 2, 3].find((i) => !from.includes(i));
+    if (n === 1) await h.js(TICKS);
     await h.tap(".bz-pad", who);
     h.check(await h.seen(step("answer"), 2500), `song ${n}: a finger on a pad has it`);
+    // (the browser that stands in for an iPhone has nothing to tick with)
+    if (n === 1 && process.platform === "darwin") h.check((await h.js("window.ticks")) === 1, `and the hand feels it: ${await h.js("(window.touchStory?.() ?? []).at(-1) ?? ''")}`);
     // (the titles take nothing in the first half second: the hand that slapped may still be there. Then ten seconds to
     // pick one, and on a slow Mac the finger may need them all: the record has gone on by then)
     await h.wait(600);

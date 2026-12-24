@@ -234,6 +234,8 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
+    // (the card is at its biggest held upright: nothing over 开始 that says to turn the phone)
+    upright: true,
   },
   {
     id: "euchre",

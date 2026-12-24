@@ -113,6 +113,8 @@ describe("reading a tourism board's posts with the AI (src/aiRead.ts)", () => {
     expect(splitTitle("Shipyards Christmas Market: The Shipyards")).toEqual({ name: "Shipyards Christmas Market", place: "The Shipyards" });
     expect(splitTitle("Seymour Dance Presents: The Nutcracker : Centennial Theatre")).toEqual({ name: "Seymour Dance Presents: The Nutcracker", place: "Centennial Theatre" });
     expect(splitTitle("Holiday Lights")).toEqual({ name: "Holiday Lights", place: null });
+    const zoo = "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!";
+    expect(splitTitle(zoo)).toEqual({ name: zoo, place: null });
   });
 
   it("reads the AI's answer: a list, each post by its id; anything else is an error", () => {
