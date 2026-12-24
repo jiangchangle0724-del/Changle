@@ -253,7 +253,16 @@ const HOST_COLOR = 0;
 /** 红包扭蛋机（11-25）：花了几个红包、扭到了哪些（记在这台设备上）；扭到的（锁样子用）。放在前面，画大厅的时候就要用。 */
 let gacha = loadGacha();
 let gachaSet: ReadonlySet<string> = new Set(gacha.got);
-let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? randomLook(Math.random, gachaSet);
+/** 头一回来的人随便给一身，记住它：下回打开还是这个样子，和自己发出去的影子对得上（12-24；以前没换过装的人每次打开都换一身）。 */
+let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? keepLook(randomLook(Math.random, gachaSet));
+function keepLook(l: Look): Look {
+  try {
+    if (phoneMode) localStorage.setItem('hang-on:look', JSON.stringify(l));
+  } catch {
+    // 记不住就记不住
+  }
+  return l;
+}
 /** 没起过名字、又要给外人看（来追我）：不能叫「房主」，先随便叫一样吃的，在榜上点一下就能改。 */
 const guest = randomName(chased?.name);
 const hostName = (): string => stored('hang-on:name', (v) => v.trim().slice(0, 12)) || (chased ? guest : tr('房主', 'Host'));
@@ -2111,12 +2120,7 @@ function gachaPull(): GachaId | null {
 
 function setLocalLook(l: Look): void {
   if (!phoneMode) return;
-  hostLook = l;
-  try {
-    localStorage.setItem('hang-on:look', JSON.stringify(hostLook));
-  } catch {
-    // 记不住就记不住
-  }
+  hostLook = keepLook(l);
   syncPlayers();
   renderLobby();
 }

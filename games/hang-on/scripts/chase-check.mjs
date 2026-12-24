@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8787';
 assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname), 'Use the local npm run dev server.');
@@ -226,6 +227,7 @@ try {
   const a2 = await A.open('/hang-on/?render=0&fest=none&phone=1');
   await a2.locator('#chaseNews').waitFor({ state: 'visible', timeout: 15000 });
   check('发的人回到大厅：有一条说谁追上他了', /^阿花 追上你了！快 \d\.\d 秒$/.test(await text(a2, '#chaseNews .tx')), await text(a2, '#chaseNews .tx'));
+  check('没换过装的人，下回打开还是发出去的那一身', isDeepStrictEqual(await a2.evaluate(() => JSON.parse(localStorage.getItem('hang-on:look'))), (await api(`/${id}`)).body.look));
   await everySize(a2, '有人追过的大厅', '#home');
   await shot(a2, 'news');
   await a2.locator('#chaseNews').click();
