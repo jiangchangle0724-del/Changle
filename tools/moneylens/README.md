@@ -35,6 +35,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
+| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
@@ -394,6 +395,23 @@ is and which way it went, and which column is the balance after each line. A bal
 from the amounts is the strongest evidence a file gives. Nothing is saved before the person has
 seen the preview (IMP-6) and the import has been reconciled (ACC-2).
 
+**Which kind of account a CSV is of** (`kindOfCsv`, `src/app/whose.ts`) goes by the best evidence
+there is. A balance after each line comes first: a bank account's goes down with most of its lines,
+what is owed on a card goes up. Then the words the two have to themselves ("payroll", "e-transfer",
+"ATM"; "payment - thank you", "cash advance"). Then a column of card numbers, or a bare "payment".
+Counting how many lines go each way comes last: a chequing account has mostly money out too, and by
+that alone its pay became spending and its shopping income.
+
+**How a line's money moved is told apart from whom it went to** (`said`, `src/core/how.ts`). Many
+banks begin with the first: "Contactless Interac purchase - 4821 PEARBELL GROCER", or "Point of sale
+purchase" with the name under it or in the next column. `whoOf(line)` gives the part that names
+somebody, and everything that groups, names, searches, teaches or guesses by merchant goes through
+it; `lineTitle(line)` is what a screen calls the line. A move between people keeps its word
+("e-Transfer to Mira"), pay goes by its employer, and a line that names nobody is called by how it
+moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. The
+bank's words are always kept, and shown under the name (The One Name Rule, DESIGN.md). What is
+worked out hangs on the line itself, never on its text, so it goes when the vault locks.
+
 What a screen that imports a file has to do:
 
 - Pass the account's `kind` whenever it is known. A card's file reads the other way round. Without
@@ -423,8 +441,11 @@ Limits, known and left for now:
 - A card's file with no balances and no line that names a payment has its signs guessed
   (`sign-guessed`), and the person is asked.
 
-Each of these shows in the preview or refuses the file. Checking against real exports is Phase 2,
-with the operator's own statements, through the fixture tool (IMP-9). The first one came on
+Each of these shows in the preview or refuses the file. `tests/statement-layouts.test.ts` sets one
+invented month out in 14 ways chequing exports and 11 ways card exports are publicly known to be laid
+out, and reads each, also as another program would save it (other line ends, letters, quotes, signs, a
+sum under the lines): a new way of laying a file out belongs there. Checking against real exports is
+Phase 2, with the operator's own statements, through the fixture tool (IMP-9). The first one came on
 25 November 2026, a card's, and was read the wrong way round: with no balances in the file, the
 reader takes a card's signs from its payments (a payment is money in), and it looked for the word
 in every column of text. That export gives each merchant's trade in a column of its own, and a
@@ -505,27 +526,44 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
 `pdftext.ts`):
 
 - The table of transactions is found by its row of column names ("DATE", "DESCRIPTION", "AMOUNT
-  ($)", "Withdrawals", "Deposits", "Balance", and the French and Chinese for them). A second row
-  above it may finish the names ("POSTING" over "DATE"). A statement whose table has no such row
-  is refused (`layout-unclear`); it is not guessed at.
+  ($)", "Withdrawals", "Deposits", "Funds out", "Balance", and the French and Chinese for them). A
+  second row above it may finish the names ("POSTING" over "DATE"). A statement whose table has no
+  such row is refused (`layout-unclear`); it is not guessed at.
 - A line of the table starts with a date where the date column is, and ends with an amount where a
   column of money is (an amount has its cents). What stands between is its description. Up to
   three lines right under it, starting where descriptions start and ending with no amount, are
   more of its wording (`memo`): a town that did not fit, a purchase's foreign currency.
+- A column that numbers the lines may stand before the dates, and the dates may stand after the
+  amounts. A column beside the wording (what kind of shop it is) and any after the amounts are left
+  out, also where a long name runs up to one.
+- A bank account's table may print a day once, for all that is on it: a line there with an amount
+  and no date has the day of the line above it. Its wording may take two lines, with the amounts on
+  the first (the name comes under them) or on the last (the name comes with them): the statement's
+  own lines show which. The line of the closing balance ends the table.
 - Money: a column of withdrawals or debits is money out, one of deposits or credits money in.
   With one column for both, "CR" is money in and "DR" money out; a plain number is money out on a
   card's statement and money in on a bank account's; a minus or brackets turn it round. Whether
   the statement is a card's is what the person said, or else what its first page says
-  ("Mastercard", "credit limit").
+  ("Mastercard", "credit limit"); a table with money out and money in apart is never a card's. A
+  card's payments under a heading of their own are money in though they are plain numbers. Where a
+  balance stands after each line, a single column of amounts takes its signs from the balances.
 - The balances are read where the statement names them, a label and the amount beside it
   ("Previous balance", "New balance", "Total balance", "Opening balance"; a label, not a sentence
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
-  unless it says "CR". With no such labels, a balance after every line says both.
+  unless it says "CR". With no such labels, a balance after every line says both; where only the
+  opening one has a label, the last balance printed is the closing one.
 - A date without a year takes the statement's: the latest year that does not put the line more
   than a week past the statement's date or the end of its period. A statement that gives neither
   has those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
   `lines-left-out`), never dropped silently.
+- What only stands beside the table is none of it: a mark or a code in the margin, a panel to its
+  right, the foot of the page. Text that does not read the way most of its page does (a code up the
+  margin, a stamp across) is left out as the text is taken from the file (`src/web/pdf.ts`), and a page
+  set on its side is turned upright. Before that, a code in the margin beside a line, or a stamp over
+  two, lost them.
+- How the file sets the words makes no difference: letter by letter, in pieces, in any order, or
+  twice a hair apart for what is bold; nor which dash, space or joined letter it prints.
 
 What comes back is a `ReadResult` like any other reader's, and goes through the same check:
 opening balance plus lines against closing balance (ACC-2). That check matters more here than for
@@ -536,12 +574,16 @@ Built from the operator's own statements, passed on as invented copies (IMP-9). 
 credit card's (25 November 2026): a summary page with the balances and the period, and a table
 with two dates, a description, and one column of amounts. `tests/pdfsamples.ts` is a made-up
 statement in that layout, through PDF.js in the tests and through the built page in
-`scripts/check-page.ts`. Known limits, left for when a real statement shows them:
+`scripts/check-page.ts`. `tests/pdflayouts.ts` (23 December 2026) sets one invented month out in six
+more ways bank statements and three more ways card statements are publicly known to be laid out;
+`tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
+random months broken over pages anywhere. A new layout belongs there. Known limits, left for when a real statement shows them:
 
-- A bank account's statement (money out, money in, balance) is read by the same rules and has not
-  met a real one yet. Nor has a statement in French, or one with dates in numbers only.
-- One statement comes back for the file. A card with a second cardholder is one account and reads
-  as one; a PDF with two accounts in it will not reconcile.
+- A statement in French, or one with dates in numbers only, is read by the same rules and has not
+  met a real one yet.
+- Accounts in one file are told apart by a heading with the number of each; without one they come
+  back as one statement, which will not reconcile. A card with a second cardholder is one account
+  and reads as one.
 - Interest and fees that a statement states only in its summary, and not as lines of the table,
   are not made into lines: the sums will differ by them, and the page says by how much.
 - A scan has no text at all and is refused (IN-1). Text set in a font the PDF does not map to

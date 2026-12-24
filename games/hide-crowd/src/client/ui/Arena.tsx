@@ -3,6 +3,7 @@
 // they arrive (or without WebGL) the flat arena shows the same crowd.
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentProps } from "preact";
+import { part } from "../parts";
 import type { Arena3D as Arena3DType } from "./Arena3D";
 
 type Module = typeof import("./Arena3D");
@@ -11,10 +12,19 @@ let loading: Promise<Module> | null = null;
 
 /** Start fetching the 3D arena and its people (the lobby calls this, so a round starts at once). */
 export function preloadArena(): Promise<Module> {
-  loading ??= import("./Arena3D").then((module) => {
-    module.preloadPeople();
-    return (loaded = module);
-  });
+  loading ??= part(() => import("./Arena3D"), true).then(
+    (module) => {
+      module.preloadPeople();
+      // (the poster's drawing too, a small one: by the end of the night an update may have taken it away)
+      void import("../poster").catch(() => undefined);
+      return (loaded = module);
+    },
+    (error) => {
+      // (the next round asks again)
+      loading = null;
+      throw error;
+    }
+  );
   return loading;
 }
 
@@ -36,7 +46,7 @@ export function Arena(props: ComponentProps<typeof Arena3DType>) {
     preloadArena()
       .then((next) => live && setModule(next))
       .catch(() => {
-        // offline: the flat arena stays
+        // no signal: the flat arena stays for this round
       });
     return () => {
       live = false;

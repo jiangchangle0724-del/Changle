@@ -25,7 +25,9 @@
   // (worker/goneNotices.ts: told until each has heard)
   "services": [
     { "binding": "SPLIT", "service": "split", "entrypoint": "Internal" },
-    { "binding": "MONEY", "service": "moneylens", "entrypoint": "Internal" }
+    { "binding": "MONEY", "service": "moneylens", "entrypoint": "Internal" },
+    { "binding": "TUAN", "service": "tuan", "entrypoint": "Internal" },
+    { "binding": "GO", "service": "changle-events", "entrypoint": "Internal" }
   ],
   // How fast one network may ask, counted where its requests come in (worker/guard.ts): the API, signing
   // in, and the tables' doors. Thirty phones on one Wi-Fi stay far below; a script doesn't.

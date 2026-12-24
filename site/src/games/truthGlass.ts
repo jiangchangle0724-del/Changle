@@ -13,6 +13,7 @@
  */
 import type { Heat } from "../data/truthDare";
 import { ART } from "../lib/art";
+import type { Season } from "../shared/season";
 import { prop, TABLE_LIP } from "../ui/props";
 
 /** half the canvas, in plate radii: the plate, its glow and the light that leaves the mouth */
@@ -44,6 +45,8 @@ vec3 neonAt(vec2 d){ return mix(uGel, uGel2, smoothstep(.15, .85, .5 + .5*sin(at
 
 /** the ring of bulbs, as in public/art/v1/table/bulbs.svg: how many, and how far out */
 const BULBS = `
+uniform vec3 uBulb0, uBulb1, uBulb2;
+uniform float uFest;
 const float NB = 35.;
 const float RBULB = .8915;
 // the bulb nearest p: its place on the ring, how near its middle, its color
@@ -51,7 +54,7 @@ vec3 bulbAt(vec2 p, out float k, out float d){
   k = floor(atan(p.x, p.y)/(2.*PI)*NB + .5);
   float a = k*2.*PI/NB; d = length(p - RBULB*vec2(sin(a), cos(a)));
   float m = mod(mod(k + NB, NB), 3.);
-  return m < .5 ? vec3(1., .27, .52) : m < 1.5 ? vec3(1., .88, .58) : vec3(.21, .72, 1.);
+  return m < .5 ? uBulb0 : m < 1.5 ? uBulb1 : uBulb2;
 }
 `;
 
@@ -65,7 +68,9 @@ void main(){
   // the lamp over it in the game's color, brighter as the questions get hotter
   c += pow(uGel, vec3(.8))*(.16*exp(-dot(p - vec2(-.10, .14), p - vec2(-.10, .14))*3.2) + .03)*top.a*smoothstep(.96, .90, r);
   float k, d; vec3 bc = bulbAt(p, k, d);
-  c += top.a*(mix(bc, vec3(1.), .55)*smoothstep(.0165 + uPx, .0165 - uPx, d)*.62 + bc*exp(-sq(d/.026))*.20);
+  // (a feast's own are lit all evening, in their colors)
+  float bulb = .0165 + .0045*uFest;
+  c += top.a*(mix(bc, vec3(1.), mix(.55, .16, uFest))*smoothstep(bulb + uPx, bulb - uPx, d)*mix(.62, 1., uFest) + bc*exp(-sq(d/mix(.026, .040, uFest)))*mix(.20, .62, uFest));
   vec3 nc = neonAt(p);
   float out1 = 1. - top.a;
   float halo = exp(-max(r - 1., 0.)*30.)*.55 + exp(-max(r - 1., 0.)*8.)*.20;
@@ -269,6 +274,14 @@ const rgb = (hex: string): [number, number, number] => {
   return [1, 2, 3].map((i) => (parseInt(m[i], 16) / 255) ** 2.2) as [number, number, number];
 };
 
+/** The bulbs round the table's edge, three colors in turn: every night's, and each feast's (the pictures of them are scripts/art/inlay.py's). */
+const BULB_COLORS: Record<Season | "any", [string, string, string]> = {
+  any: ["#ff8dbf", "#fff1c9", "#7fdcff"],
+  xmas: ["#ff5a4a", "#fff1c9", "#4fe08a"],
+  nye: ["#ffc65a", "#fff6e0", "#b9ccff"],
+  cny: ["#ff4d3d", "#ffc95a", "#ff7a4a"],
+};
+
 /** The bottle and its table on one canvas. `create` gives null where the browser has no WebGL. */
 export class TruthGlass {
   private plate: Target | null = null;
@@ -279,7 +292,7 @@ export class TruthGlass {
   private pending: { p: WebGLProgram; shaders: WebGLShader[] }[] = [];
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private stale = true;
-  private look = { gel: rgb("#ff5fa2"), gel2: rgb("#8c86ff"), hot: rgb("#ffedda") };
+  private look = { gel: rgb("#ff5fa2"), gel2: rgb("#8c86ff"), hot: rgb("#ffedda"), bulbs: BULB_COLORS.any.map(rgb), fest: 0 };
   private size = 0;
 
   static create(canvas: HTMLCanvasElement): TruthGlass | null {
@@ -360,9 +373,9 @@ export class TruthGlass {
     this.stale = true;
   }
 
-  /** The colors in the room: the neon, its partner across the table, the lamp's tint. */
-  room(gel: string, gel2: string, hot: string) {
-    this.look = { gel: rgb(gel), gel2: rgb(gel2), hot: rgb(hot) };
+  /** The colors in the room: the neon, its partner across the table, the lamp's tint, and the bulbs of a feast. */
+  room(gel: string, gel2: string, hot: string, feast?: Season) {
+    this.look = { gel: rgb(gel), gel2: rgb(gel2), hot: rgb(hot), bulbs: BULB_COLORS[feast ?? "any"].map(rgb), fest: feast ? 1 : 0 };
     this.stale = true;
   }
 
@@ -426,6 +439,8 @@ export class TruthGlass {
     gl.uniform3fv(program.at.uGel, look.gel);
     gl.uniform3fv(program.at.uGel2, look.gel2);
     gl.uniform3fv(program.at.uHot, look.hot);
+    look.bulbs.forEach((c, i) => gl.uniform3fv(program.at[`uBulb${i}`], c));
+    gl.uniform1f(program.at.uFest, look.fest);
   }
 
   private use(program: Program, name: string, unit: number, tex: WebGLTexture) {
@@ -530,8 +545,102 @@ export const GLASS_ROOMS: Record<Heat, { gel: string; gel2: string; hot: string 
 /** How strong it says it is, for the heat it deals: a joke on the label (nothing in it for a family table). */
 const PROOF: Record<Heat, string> = { 1: "5%", 2: "38%", 3: "66%" };
 
+/** What the star on the label wears on a feast: a Santa hat, a party hat, a gold ingot. Drawn round its top point, (128, 52). */
+const HATS: Record<Season, (x: CanvasRenderingContext2D) => void> = {
+  xmas(x) {
+    // the red falls over to the right, its bobble with it
+    x.fillStyle = "#e5342b";
+    x.beginPath();
+    x.moveTo(82, 86);
+    x.quadraticCurveTo(92, 22, 138, 13);
+    x.quadraticCurveTo(182, 8, 194, 52);
+    x.quadraticCurveTo(170, 36, 160, 46);
+    x.quadraticCurveTo(168, 66, 174, 86);
+    x.closePath();
+    x.fill();
+    x.stroke();
+    x.fillStyle = "#fffdf6";
+    x.beginPath();
+    x.rect(72, 76, 112, 24);
+    x.fill();
+    x.stroke();
+    x.beginPath();
+    x.arc(195, 58, 16, 0, 7);
+    x.fill();
+    x.stroke();
+  },
+  nye(x) {
+    x.save();
+    x.translate(128, 90);
+    x.rotate(0.16);
+    x.beginPath();
+    x.moveTo(-36, 0);
+    x.quadraticCurveTo(0, 12, 36, 0);
+    x.lineTo(0, -78);
+    x.closePath();
+    x.fillStyle = "#3a5bff";
+    x.stroke();
+    x.fill();
+    x.save();
+    x.clip();
+    // stripes round the cone
+    x.strokeStyle = "#ffd257";
+    x.lineWidth = 11;
+    for (const y of [-8, -36, -62]) {
+      x.beginPath();
+      x.moveTo(-40, y + 8);
+      x.quadraticCurveTo(0, y + 18, 40, y - 8);
+      x.stroke();
+    }
+    x.restore();
+    x.fillStyle = "#ffd257";
+    x.beginPath();
+    x.arc(0, -78, 12, 0, 7);
+    x.fill();
+    x.stroke();
+    x.restore();
+  },
+  cny(x) {
+    // 元宝: a boat with its ends turned up and a dome in the middle
+    x.fillStyle = "#ffc22e";
+    x.beginPath();
+    x.ellipse(128, 58, 27, 22, 0, Math.PI, 0);
+    x.closePath();
+    x.fill();
+    x.stroke();
+    x.beginPath();
+    x.moveTo(66, 38);
+    x.quadraticCurveTo(80, 62, 128, 62);
+    x.quadraticCurveTo(176, 62, 190, 38);
+    x.quadraticCurveTo(194, 92, 160, 96);
+    x.quadraticCurveTo(128, 102, 96, 96);
+    x.quadraticCurveTo(62, 92, 66, 38);
+    x.closePath();
+    x.fill();
+    x.stroke();
+  },
+};
+
+function putOn(x: CanvasRenderingContext2D, feast: Season, ink: string) {
+  x.save();
+  x.strokeStyle = ink;
+  x.lineWidth = 5;
+  x.lineJoin = "round";
+  HATS[feast](x);
+  x.restore();
+}
+/** The hat by itself, the upper third of a label, for the picture of the bottle (TruthBottle.tsx). */
+export function hatPicture(feast: Season): string {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 110;
+  const x = c.getContext("2d");
+  if (x) putOn(x, feast, getComputedStyle(document.documentElement).getPropertyValue("--night"));
+  return c.toDataURL();
+}
+
 /** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. */
-export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) => string }): HTMLCanvasElement {
+export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) => string; feast?: Season }): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 320;
@@ -571,6 +680,7 @@ export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) 
   x.moveTo(117, 140);
   x.quadraticCurveTo(128, 151, 139, 140);
   x.stroke();
+  if (o.feast) putOn(x, o.feast, ink);
   x.textAlign = "center";
   const face = getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif";
   x.font = `900 30px ${face}`;

@@ -61,6 +61,7 @@
 - `src/data/tunes.ts` 猜歌名的旋律
 - `src/data/straightface.ts` 一本正经的词卡（规则见 `src/shared/straightface/cards.ts`，扩库的任务卡在 `docs/codex-tasks/straightface/`）
 - `src/i18n.ts` 界面上的按钮和提示文字
+- `scripts/found.ts` 搜索引擎里看到的标题和介绍，以及 `/zh/…`、`/en/…` 网页上的「一局怎么玩」「大家常问」（中英文各写各的，不是翻译）。游戏改了规则，这里跟着改；几道题、几个人由 `tests/found.test.ts` 对着游戏自己的数查
 - 公仔（/me/toy）：有哪些零件在 `src/shared/toy.ts`，动作在 `src/account/toy/moves.ts`，零件怎么做、怎么加见 `scripts/toy/README.md`
 - 以前的写实小人（/me/figure，没有入口了）：动作在 `src/account/figure/pose/keys.ts` 里编（页面现解，`pose/rig.ts`，手臂不穿身体；`tests/figure.test.ts` 查），页面上的名字、道具、特效、表情在 `src/account/figure/moves.ts`；捏脸的滑杆、肤色、发型在 `src/account/figure/look.ts`（滑杆也要在 `scripts/figure/human.mjs` 里有）；怎么重做模型见 `scripts/figure/README.md`
 

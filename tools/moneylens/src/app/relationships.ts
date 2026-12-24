@@ -1,7 +1,7 @@
 import type { CsvLayout } from "../core/model";
 import type { Json, Value } from "../vault/records";
 import { Store } from "../vault/sync";
-import { sameLayout } from "./whose";
+import { sameLayout } from "./layouts";
 
 /**
  * Is `id`'s link to `partner` a pair: named back, and neither line naming the other in `notWith`? A "no" on either line
