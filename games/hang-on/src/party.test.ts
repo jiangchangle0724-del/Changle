@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOOK } from './look';
-import { addRecent, bestOf, heightOf, leaders, Party, planParty, pointsOf, reached, remembered, standings, STATS, totalOf, type PartyKind, type PartyPools, type PartyRound } from './party';
+import { addRecent, bestOf, heightOf, leaders, Party, planParty, pointsOf, reached, remembered, standings, STATS, totalOf, went, type PartyKind, type PartyPools, type PartyRound } from './party';
 import { awardName, awardNote, kindHow, kindName, kindRules, roundTitle } from './party-text';
 
 const lv = (id: string, world: string): { id: string; world: string; name: { zh: string; en: string } } => ({ id, world, name: { zh: id, en: id } });
@@ -105,6 +105,14 @@ describe('比谁先时间到了，没到顶的爬到了几成', () => {
   it('过了灯就不往回算；没有灯的关直着量到终点', () => {
     expect(reached(two, { x: 900, y: 600 }, 0)).toBeCloseTo(1000 / 2200);
     expect(reached({ spawn: { x: 0, y: 0 }, goal: { x: 950, y: -50, w: 100, h: 100 } }, { x: 250, y: 0 }, -1)).toBeCloseTo(0.25);
+  });
+  it('都没离开起点的打平：出生的地方一个比一个靠前，不能白捡一分', () => {
+    // 三个人隔 44 像素站着，都没动；第四个人往前走了一截
+    const at = [0, 44, 88, 132].map((x) => reached(two, { x, y: 600 }, -1));
+    const along = [...at.slice(0, 3).map((a) => went(a, a + 0.003)), went(at[3]!, at[3]! + 0.05)];
+    expect(along.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(pointsOf('race', 4, { along })).toEqual([1, 1, 1, 4]);
+    expect(went(0.06, 0.5), '走开了就照走到哪儿算').toBe(0.5);
   });
 });
 

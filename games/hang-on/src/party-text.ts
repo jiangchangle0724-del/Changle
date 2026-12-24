@@ -16,7 +16,7 @@ export const kindName = (k: PartyKind): Words => NAMES[k];
 const HOW: Record<PartyKind, Words> = {
   rain: { zh: '红包从天上掉，碰到就算接到，接得多的赢', en: 'Red envelopes fall from the sky. Touch to catch. Most catches wins' },
   last: { zh: '台子会塌，手抓久了会滑，最后还挂着的赢', en: 'Platforms crumble and hands slip. The last one hanging wins' },
-  climb: { zh: '大家一起到顶。路上三个红包，谁捡到归谁', en: 'Climb to the top together. Three envelopes on the way, finders keepers' },
+  climb: { zh: '大家一起到顶。路上三个红包，谁捡到归谁', en: 'Reach the top together. Envelopes go to whoever grabs them' },
   gold: { zh: `抢中间的金元宝，先自己一个人抱满 ${PARTY_HOLD} 秒的赢`, en: `Grab the gold. First to hold it alone for ${PARTY_HOLD} seconds wins` },
   race: { zh: '各跑各的，先到顶的赢，拽别人也算', en: 'First to the top wins, and grabbing others is fair game' },
 };
@@ -27,8 +27,8 @@ export function kindRules(k: PartyKind, finale: boolean): Words[] {
   if (finale) return [{ zh: `压轴局，分数 ×${FINALE}`, en: `Finale: points ×${FINALE}` }];
   return k === 'climb'
     ? [
-        { zh: `全员到顶，每人 +${TOP_POINTS} 分`, en: `All at the top: +${TOP_POINTS} each` },
-        { zh: `一个红包 +${ENVELOPE_POINTS} 分`, en: `+${ENVELOPE_POINTS} an envelope` },
+        { zh: `全员到顶，每人 +${TOP_POINTS} 分`, en: `All make it: +${TOP_POINTS}` },
+        { zh: `一个红包 +${ENVELOPE_POINTS} 分`, en: `Envelope: +${ENVELOPE_POINTS}` },
       ]
     : [{ zh: '上场 +1 分，每赢一个人再 +1 分', en: '+1 for playing, +1 per player you beat' }];
 }

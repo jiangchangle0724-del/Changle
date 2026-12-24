@@ -176,6 +176,37 @@ try {
   await phase(host, 'countdown');
   check('「再来一晚」：从第一局、零分重新开始', (await host.evaluate(() => hangOnParty().at === 0 && hangOnParty().rows.every((r) => !r.got.length))) && (await host.locator('#countLevel').textContent()) === '第 1 局 · 接红包');
 
+  // 下一局是哪一种，卡片上的话长短不一样：都摆一遍，中英文、五种大小（12-24：英文的「一起闯关」在 667×375 上把底下的键挤出去过）
+  for (const lang of ['zh', 'en']) {
+    const h = await open(lang === 'zh' ? '小糯米' : 'Dumpling', `/hang-on/?render=0&lang=${lang}&phone=1&fest=none`, 844, 390);
+    await ready(h);
+    await open('大汤圆', `/hang-on/pad/?render=0&lang=${lang}&code=${await h.evaluate(() => hangOn.link.code)}`, 844, 390);
+    await h.locator('#partyBtn').waitFor({ state: 'visible', timeout: 15000 });
+    await h.locator('#partyBtn').tap();
+    await h.waitForFunction(() => hangOn.home()?.menu.party?.on && hangOn.home().menu.canStart, null, { timeout: 10000 });
+    await h.locator('#startBtn').tap();
+    await phase(h, 'playing');
+    await hurry(h, 1);
+    await phase(h, 'results', 30000);
+    await h.waitForFunction(() => document.querySelector('#nextBtn') && !document.querySelector('#nextBtn').disabled, null, { timeout: 9000 });
+    const bad = [];
+    for (const kind of ['last', 'gold', 'climb', 'race', 'finale']) {
+      await h.evaluate((kind) => {
+        const { rounds } = hangOn.party;
+        rounds[1].kind = kind === 'finale' ? 'race' : kind;
+        if (kind === 'finale') rounds.length = 2;
+        // 名单对一遍，记分板就照新的再画一次
+        hangOn.setKeyboard();
+      }, kind);
+      for (const [width, height] of SIZES) {
+        await resize(h, { width, height });
+        await sleep(200);
+        for (const b of await fits(h)) bad.push(`${kind} ${width}×${height} ${b}`);
+      }
+    }
+    check(`${lang === 'zh' ? '' : '英文的'}记分板：下一局是哪一种都放得下`, bad.length === 0, bad.slice(0, 12).join('；'));
+  }
+
   // 电视当大屏：记分板放得下，手柄上也有一份
   const tv = await open('电视', '/hang-on/?render=0&lang=zh&fest=none&phone=0', 1280, 720, false);
   await ready(tv);

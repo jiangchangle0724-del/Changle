@@ -174,6 +174,9 @@ export function reached(level: { spawn: At; checkpoints?: readonly At[] | undefi
   return (long.slice(0, k).reduce((x, y) => x + y, 0) + t * len) / total;
 }
 
+/** 从 from 出发、最远到过 far：没怎么动的是 0。出生的地方一个比一个靠前，都没动的人算打平，不按站在哪儿排。 */
+export const went = (from: number, far: number): number => (far - from < 0.01 ? 0 : far);
+
 /** 这一局谁最好（可能打平好几个）；一起闯关没有输赢：全员到顶是大家，没到顶没有人。 */
 export function bestOf(kind: PartyKind, n: number, f: RoundFacts): number[] {
   if (kind === 'climb') return f.made ? Array.from({ length: n }, (_, i) => i) : [];

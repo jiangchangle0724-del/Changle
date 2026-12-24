@@ -24,7 +24,7 @@ import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
 import { festNow, type FestId } from '../fest';
 import { keyBanner, modeHintText, modeName, tideBanner, tierName } from '../mode-text';
-import { addRecent, bestOf, leaders, NIGHT_GIFT, Party, PARTY_HOLD, PARTY_LIMIT, PARTY_MIN, planParty, pointsOf, reached, RECENT_KEY, remembered, type PartyKind, type PartyView, type RoundFacts } from '../party';
+import { addRecent, bestOf, leaders, NIGHT_GIFT, Party, PARTY_HOLD, PARTY_LIMIT, PARTY_MIN, planParty, pointsOf, reached, RECENT_KEY, remembered, went, type PartyKind, type PartyView, type RoundFacts } from '../party';
 import { kindHow, roundTitle } from '../party-text';
 import { cleanSide, cleanTier, maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered, type Side, type Tier } from '../sides';
 import { cleanLook, DEFAULT_LOOK, lockLook, randomLook, type GachaId, type Look } from '../look';
@@ -191,8 +191,8 @@ let party: Party | null = null;
 let partyFrom: { mode: GameMode; side: Side; tier: Tier; levelIndex: number; dailyOn: boolean; customOn: boolean; holidayOn: boolean } | null = null;
 /** 这一局开打的时候谁领先：画面里戴皇冠。 */
 let partyLead: string[] = [];
-/** 这一局里记着的：谁捡了几个红包，比谁先各爬到过几成（最远的那一下）。 */
-const partyNow = { env: new Map<string, number>(), far: new Map<string, number>() };
+/** 这一局里记着的：谁捡了几个红包，比谁先各从几成的地方出发、爬到过几成（最远的那一下）。 */
+const partyNow = { env: new Map<string, number>(), from: new Map<string, number>(), far: new Map<string, number>() };
 /** 一个玩法、一档难度的那一串关。 */
 const levelsOf = (m: GameMode, s: Side, t: Tier, holiday: boolean): Level[] => levelsFor(m, holiday ? 'holiday' : tiered(m) ? t : undefined, s, fest, FEST_LEVELS, lobbyPlayers);
 /** 现在这个玩法、这档难度的那一串关（每日一关只有那一关；派对夜就是正要打的那一关）。 */
@@ -941,7 +941,7 @@ function partyFacts(): RoundFacts {
     ...(sim.gold ? { held: sim.gold.holdT } : {}),
     winner: sim.won && !sim.late ? sim.winners[0] : undefined,
     finish: sim.finishOrder,
-    along: keys.map((k) => partyNow.far.get(k) ?? 0),
+    along: keys.map((k) => went(partyNow.from.get(k) ?? 0, partyNow.far.get(k) ?? 0)),
     made: sim.won && !sim.late,
     envelopes: keys.map((k) => partyNow.env.get(k) ?? 0),
   };
@@ -953,8 +953,11 @@ function partyStep(): void {
   if (!kind) return;
   if (kind === 'race')
     sim.players.forEach((p, i) => {
+      if (p.dead) return;
       const k = playerKey(i);
-      if (!p.dead) partyNow.far.set(k, p.done ? 1 : Math.max(partyNow.far.get(k) ?? 0, reached(sim.level, p.body, sim.passedBy(i))));
+      const at = p.done ? 1 : reached(sim.level, p.body, sim.passedBy(i));
+      if (!partyNow.from.has(k)) partyNow.from.set(k, at);
+      partyNow.far.set(k, Math.max(partyNow.far.get(k) ?? 0, at));
     });
   if (limit && sim.time >= limit) sim.callTime(bestOf(kind, sim.players.length, partyFacts()));
 }
@@ -1320,6 +1323,7 @@ function onPhase(next: Phase): void {
   } else nightAward?.();
   if (next === 'countdown') {
     partyNow.env.clear();
+    partyNow.from.clear();
     partyNow.far.clear();
   }
   // 大厅里大家站在这一关的场景里动来动去（lobbyStep），开局、再来、下一关都从头摆一局新的
