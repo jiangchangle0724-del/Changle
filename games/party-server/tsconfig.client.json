@@ -14,5 +14,5 @@
     "jsxImportSource": "preact",
     "types": []
   },
-  "include": ["src/client", "src/shared"]
+  "include": ["src/client", "src/shared", "scripts/voice-lines.ts", "scripts/page-stub.ts"]
 }

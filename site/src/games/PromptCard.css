@@ -55,6 +55,10 @@
 .pd-card.is-cover {
   --c: var(--gel-mint);
 }
+/* 谁干的: brown paper on blue */
+.pd-card.is-who {
+  --c: var(--gel-blue);
+}
 .pd-card.is-titles {
   --c: var(--gel-honey);
 }
@@ -435,6 +439,17 @@
   font-weight: 700;
   line-height: 1.45;
   text-wrap: pretty;
+}
+/* (a card as low as that has room for the name in one language) */
+@container (max-height: 125px) {
+  .pd-title-2 {
+    display: none;
+  }
+}
+/* (a line that runs on breaks at its comma) */
+.pd-how:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- the gold card: 中场战报, and the end of a game of 数手指 ---------- */
