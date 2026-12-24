@@ -10,6 +10,7 @@
  *   npx tsx scripts/superlatives_voices.ts --try              a few lines in each voice on the short list, into voices-try/
  *   npx tsx scripts/superlatives_voices.ts                    records what is missing
  *   npx tsx scripts/superlatives_voices.ts --all              records everything again (another voice)
+ *   npx tsx scripts/superlatives_voices.ts --unread           writes src/party/superlatives/unread.ts from the files that are here (after unpacking a run's)
  *   ... --only zh|en   --zh-voice ID   --en-voice ID   --names a,b,c (these recordings again)
  *
  * ffmpeg takes the silence off both ends and brings every line to the same loudness.
@@ -151,7 +152,29 @@ function finish(mp3: Buffer, to: string) {
   }
 }
 
+/** The titles that have no recording, for the host to know (he bleeps an 18+ one, and leaves the others to the table). */
+function writeUnread() {
+  const none = (lang: Tongue) =>
+    everyLine()
+      .filter((l) => l.lang === lang && !existsSync(l.file))
+      .map((l) => JSON.stringify(l.name))
+      .join(", ");
+  writeFileSync(
+    join(SITE, "src", "party", "superlatives", "unread.ts"),
+    `/**
+ * Written by scripts/superlatives_voices.ts --unread: the titles nobody has recorded, or that MiniMax wouldn't
+ * say, by what the recording would be called (nameOf in lines.ts). tests/superlatives-host.test.ts keeps it true.
+ */
+export const UNREAD: Record<"zh" | "en", readonly string[]> = {
+  zh: [${none("zh")}],
+  en: [${none("en")}],
+};
+`,
+  );
+}
+
 async function main() {
+  if (has("--unread")) return writeUnread();
   const only = arg("--only") as Tongue | undefined;
   const langs = only ? [only] : (["zh", "en"] as const);
   if (has("--try")) {
