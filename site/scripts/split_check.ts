@@ -5069,6 +5069,18 @@ async function sayingIt() {
   await pa.keyboard.press("Escape");
   await onLedger();
 
+  // several in one breath, as the line under the field shows with their own names: who got what
+  await way.click();
+  ok((await notes())[1]?.includes("火鸡 180 阿甲买的，红酒 60 阿乙带的"), `how to, with the people in it: ${(await notes())[1]}`);
+  await field.fill("火鸡 180 阿甲买的，红酒 60 阿乙带的，打车 25 我付的，大家平分");
+  const breath = await rows();
+  ok(breath.length === 3 && breath[0].startsWith("火鸡 阿甲付 · 3 人平分") && breath[1].startsWith("红酒 阿乙付 · 3 人平分") && breath[2].startsWith("打车 你付 · 3 人平分") && (await save.innerText()).trim() === say("zh", "sayDoneMany", { n: 3 }), `three in one breath, a row each: ${breath.join(" | ")}`);
+  await pa.screenshot({ path: join(out, "say-breath-zh-390x664.png") });
+  await field.fill("小费 30 帮阿甲付的");
+  ok((await rows()).join().startsWith("小费 你付 · 阿甲一个人的"), `one paid for somebody else: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
@@ -5892,10 +5904,12 @@ async function graphing() {
 
 // ---------- hub: 都转给一个人 ----------
 /**
- * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人; the second asks who
- * collects (everyone, you first, each with where they stand, rows of 48px or more); then every
- * transfer is theirs, the picture puts them in the middle, the line says who everyone pays, with 换人;
- * the record says it; a reload keeps it; 换人; back to the fewest; axe; in English at 320 it fits.
+ * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人. One tap on the second and
+ * everyone pays whoever is owed the most (2026-12-24: only who it makes sense to pay); 换人 asks who
+ * collects, of those who are owed and nobody else, the best first and saying so (rows of 48px or more).
+ * Then every transfer is theirs, the picture puts them in the middle, the line says who everyone pays;
+ * the record says it; a reload keeps it; back to the fewest; axe; in English at 320 it fits. A tick made
+ * one way doesn't stay in the picture of another (his screenshot of 12-24: amounts over faces).
  */
 async function hubbing() {
   if (!local) {
@@ -5921,17 +5935,22 @@ async function hubbing() {
   const rows = async () => (await pa.locator(".split-rows").first().locator(".split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
   const fewest = await rows();
   ok((await way.getByRole("radio", { name: t("wayFewest") }).getAttribute("aria-checked")) === "true" && fewest.length === 3 && (await pa.locator(".split-hub-line").count()) === 0, `结清: 最少几笔 to begin with, ${fewest.length} transfers (${fewest.join(" | ")})`);
-  // 都转给一个人: who collects?
+  // 都转给一个人: one tap, and it is you, who are owed the most
   await way.getByRole("radio", { name: t("wayHub") }).click();
+  await pa.locator(".split-hub-line").waitFor();
+  const best = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
+  ok(!(await pa.getByRole("dialog").count()) && best.includes(say("zh", "hubOnYou", { why: t("hubMost") })) && (await rows()).every((x) => x.includes("你")), `都转给一个人: nothing asked, everyone pays whoever is owed the most (${best})`);
+  // 换人: whoever else is owed, and nobody who isn't
+  await pa.locator(".split-hub-change").click();
   const sheet = pa.getByRole("dialog");
   await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
-  const people = await sheet.locator(".split-hub-person").evaluateAll((list) => list.map((r) => ({ name: r.querySelector(".split-hub-name")?.textContent, stands: r.querySelector(".split-hub-stands")?.textContent, tall: Math.round(r.getBoundingClientRect().height) })));
-  ok(people.length === 4 && people[0].name === "你" && people.every((p) => p.tall >= 48 && !!p.stands), `谁来收钱？ everyone, you first, each with where they stand, 48px or more (${people.map((p) => `${p.name} ${p.stands} ${p.tall}px`).join(", ")})`);
+  const people = await sheet.locator(".split-hub-person").evaluateAll((list) => list.map((r) => ({ name: r.querySelector(".split-hub-name")?.textContent, stands: r.querySelector(".split-hub-stands")?.textContent, best: !!r.querySelector(".split-hub-best"), on: r.classList.contains("is-on"), tall: Math.round(r.getBoundingClientRect().height) })));
+  ok(people.map((p) => p.name).join() === "你,阿甲" && people[0].best && people[0].on && !people[1].best && people.every((p) => p.tall >= 48 && p.stands?.startsWith(t("personGets"))), `谁来收钱？ only those who are owed, the one owed the most first and recommended, 48px or more (${people.map((p) => `${p.name} ${p.stands}${p.best ? " 推荐" : ""} ${p.tall}px`).join(", ")})`);
   await pa.waitForTimeout(300);
   await pa.screenshot({ path: join(out, "hub-pick-zh-390x664.png") });
   await sheet.locator(".split-hub-person", { hasText: "阿甲" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给阿甲")`);
   const through = await rows();
   ok(through.length === 3 && through.every((x) => x.includes("阿甲")) && (await way.getByRole("radio", { name: t("wayHub") }).getAttribute("aria-checked")) === "true", `都转给阿甲: every transfer is 阿甲's (${through.join(" | ")})`);
   // 转入、转出 (Steve, 2026-12-20): each amount's way (to you, from you, neither) and the colour it is drawn in
@@ -5947,7 +5966,7 @@ async function hubbing() {
   const plain = toned.find((x) => x.way === "-")?.color;
   ok(toned.length === 3 && toned.every((x) => (x.line === say("zh", "paysYou", { from: "阿甲" }) ? x.way === "in" : x.way === "-")) && !!comes && !!plain && comes !== plain, `转入: what comes to you in the colour of what you are owed, the others' as they were (${toned.map((x) => `${x.line} ${x.way} ${x.color}`).join(" | ")})`);
   const line = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
-  ok(line.includes(say("zh", "hubOn", { who: "阿甲" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
+  ok(line.includes(say("zh", "hubOn", { who: "阿甲", why: "" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
   const graph = pa.locator("svg.split-graph");
   await graph.waitFor();
   await pa.waitForTimeout(400);
@@ -5990,7 +6009,7 @@ async function hubbing() {
   const seen = await pb.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts();
   const viewLine = (await pb.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
   const choices = (await pb.getByRole("radiogroup").count()) + (await pb.locator(".split-hub-change").count());
-  ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
+  ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲", why: "" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
   const coloured = await pb.locator("#split-settle .split-rows").first().locator(".split-row-amount.is-owed, .split-row-amount.is-owing").count();
   ok(coloured === 0, `on a view link no one is 你, so no amount takes the colour of coming or going (${coloured})`);
   await pb.screenshot({ path: join(out, "hub-view-zh-390x664.png") });
@@ -6017,11 +6036,30 @@ async function hubbing() {
   await pa.locator(".split-hub-line").waitFor({ state: "detached" });
   const again = await rows();
   ok(JSON.stringify(again) === JSON.stringify(fewest), `最少几笔 again: the same ${again.length} transfers as before`);
-  // in English, on the narrowest phone, through 阿乙
+  // through you, one of them ticked as paid; then through 阿甲 on the same visit: the tick goes to 已经转了 under the plan
+  // (in the picture it goes, faint, while there is room), and no amount sits on another or on a face
   await way.getByRole("radio", { name: t("wayHub") }).click();
-  await sheet.locator(".split-hub-person", { hasText: "阿乙" }).click();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给你")`);
+  await pa.locator(".split-due", { hasText: "阿乙 给 你" }).locator("button.split-due-ring:not(.is-paid)").click();
+  await pa.locator(".split-hub-change").click();
+  await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
+  const has = (await sheet.locator(".split-hub-person").first().innerText()).replace(/\s+/g, " ");
+  ok(has.includes("你") && has.includes(say("zh", "hubHas", { n: 1 })) && has.includes(t("hubBest")), `谁来收钱？ whoever has been collecting stays first (${has})`);
+  await sheet.locator(".split-hub-person", { hasText: "阿甲" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给阿甲")`);
+  await pa.waitForTimeout(1200);
+  const turned = await graph.evaluate((svg) => {
+    const boxes = [...svg.querySelectorAll(".split-graph-label > rect:first-child")].map((r) => r.getBoundingClientRect());
+    const faces = [...svg.querySelectorAll(".split-graph-dot")].map((r) => r.getBoundingClientRect());
+    let bad = 0;
+    for (const [i, p] of boxes.entries()) for (const [j, q] of [...boxes, ...faces].entries()) if (i !== j && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad++;
+    return { bad, amounts: boxes.length };
+  });
+  const plan = (await pa.locator(".split-plan .split-rows .split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  ok(turned.bad === 0 && plan.every((x) => x.includes("阿甲")) && (await pa.locator("#split-settle .split-subhead", { hasText: t("alreadyPaid") }).count()) === 1, `换人 with one already ticked: ${turned.amounts} amounts, each clear of the rest (${turned.bad}); the plan is 阿甲's alone, the tick is under 已经转了 (${plan.join(" | ")})`);
+  await pa.screenshot({ path: join(out, "hub-turned-zh-390x664.png") });
+  // in English, on the narrowest phone
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
     const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
@@ -6034,7 +6072,7 @@ async function hubbing() {
   await pa.screenshot({ path: join(out, "hub-en-320x568.png") });
   const fits = await pa.evaluate(() => [...document.querySelectorAll(".split-hub, .split-hub *, svg.split-graph *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5 && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1));
   const en = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
-  ok(fits && en.includes(say("en", "hubOn", { who: "阿乙" })), `in English on a 320 phone it fits (${en})`);
+  ok(fits && en.includes("Everyone pays 阿甲") && en.includes(say("en", "hubChange")), `in English on a 320 phone it fits (${en})`);
   await a.close();
 }
 
@@ -6095,7 +6133,7 @@ async function worsting() {
   await start(pa, ledgerName, people);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "99999999.99");
-  for (const line of [`滑雪票 1234.56 ${people[1]}付的 大家平分`, `咖啡 0.01 ${people[0]}付的 大家平分`, `油费 88.88 ${people[2]}付的 大家平分`]) {
+  for (const line of [`滑雪票 99999999.98 ${people[1]}付的 大家平分`, `咖啡 0.01 ${people[0]}付的 大家平分`, `油费 88.88 ${people[2]}付的 大家平分`]) {
     await button(pa, "addExpense").click();
     await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
     await pa.getByRole("dialog").locator("textarea").fill(line);
@@ -6135,6 +6173,7 @@ async function worsting() {
     await pa.locator("ul.split-rows.split-people").first().scrollIntoViewIfNeeded();
     await look(pa, "settle-people", lang, size);
     await pa.getByRole("radiogroup", { name: T("settleWay") }).getByRole("radio", { name: T("wayHub") }).click();
+    await pa.locator(".split-hub-change").click();
     await pa.getByRole("dialog").getByRole("heading", { name: T("hubPick") }).waitFor();
     await look(pa, "hub-pick", lang, size);
     await pa.getByRole("dialog").locator(".split-hub-person", { hasText: people[1] }).click();
@@ -6165,7 +6204,7 @@ async function worsting() {
   await spend(pb, "99999999.99");
   await button(pb, "addExpense").click();
   await pb.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
-  await pb.getByRole("dialog").locator("textarea").fill("油费 12345.67 W付的 大家平分");
+  await pb.getByRole("dialog").locator("textarea").fill("油费 99999999.98 W付的 大家平分");
   await pb.getByRole("dialog").locator("textarea").press("Enter");
   await closed(pb);
   await button(pb, "done").click();
@@ -6178,8 +6217,6 @@ async function worsting() {
     await look(pb, "graph", "zh", `${w}x${h}`);
   }
   await pb.getByRole("radiogroup", { name: t("settleWay") }).getByRole("radio", { name: t("wayHub") }).click();
-  await pb.getByRole("dialog").locator(".split-hub-person", { hasText: people[0] }).click();
-  await closed(pb);
   await pb.locator(".split-hub-line").waitFor();
   for (const [w, h] of [[390, 664], [320, 568]]) {
     await pb.setViewportSize({ width: w, height: h });
@@ -8622,9 +8659,12 @@ async function undoing() {
   await nap(300);
   // then everyone through you, and another of them pays you
   await pa.getByRole("radio", { name: t("wayHub") }).click();
-  await pa.getByRole("dialog").locator(".split-hub-person").first().click();
+  await pa.locator(".split-hub-line", { hasText: "都转给阿甲" }).waitFor();
+  ok(true, "都转给一个人: 阿甲, whom one of them has paid already and who is owed the most");
+  await pa.locator(".split-hub-change").click();
+  await pa.getByRole("dialog").locator(".split-hub-person", { hasText: "你" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.locator(".split-hub-line", { hasText: "都转给你" }).waitFor();
   await pa.evaluate(() => window.scrollTo(0, 0));
   await nap(300);
   const before = await scene();

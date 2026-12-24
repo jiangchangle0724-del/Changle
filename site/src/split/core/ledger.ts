@@ -214,3 +214,26 @@ export function settlement(l: Ledger): Settlement {
   const now = plan(netsOf(l, true));
   return { steps: now, others: made, clear: now.length === 0 };
 }
+
+/** Someone everyone could pay (collectors), and how many have paid them already. */
+export type Collector = { id: string; has: number };
+
+/**
+ * 都转给一个人: whom it makes sense to pay, the best first (Steve, 2026-12-24: 只能选最 make sense 的那个人). Those who are
+ * owed, the most first. Anyone else would only pass the money on: one transfer more, and a picture that goes back and
+ * forth. Before them all, whoever has been collecting: everyone who has paid this round paid them what the plan
+ * through them says, so the rest go on as they were told, even once what came in is more than they are owed (not once
+ * it is just what they are owed: they are done).
+ */
+export function collectors(l: Ledger): Collector[] {
+  const nets = netsOf(l, true);
+  return rosterOf(l)
+    .map((id, i) => {
+      const plan = settlement({ ...l, hub: id });
+      const paid = plan.steps.filter((s) => s.paid);
+      return { id, net: nets[i], left: plan.steps.length - paid.length, has: plan.others.length || !nets[i] ? 0 : paid.filter((s) => s.to === id).length };
+    })
+    .filter((c) => c.left && (c.net > 0 || c.has))
+    .sort((a, b) => Number(!!b.has) - Number(!!a.has) || a.left - b.left || b.net - a.net)
+    .map(({ id, has }) => ({ id, has }));
+}

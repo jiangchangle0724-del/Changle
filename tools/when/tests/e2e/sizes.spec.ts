@@ -2,7 +2,7 @@
 // and half as large again: nothing wider than the phone, every button a thumb's size, no word
 // running out of its column. And WeChat's old browser, which won't let a page copy.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { placesAt } from "../../src/engine";
+import { ACTIVITIES, placesAt } from "../../src/engine";
 import { WECHAT, act, ahead, closePhones, closeSheet, day, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
@@ -194,20 +194,99 @@ for (const locale of ["zh-CN", "en-CA"])
   });
 
 for (const locale of ["zh-CN", "en-CA"])
+  for (const larger of [false, true])
+    test(`a call from the turntable, and the cities it asks for, fit every size, ${locale.slice(0, 2)}${larger ? ", text at 150%" : ""}`, async ({ browser, browserName }) => {
+      const zh = locale === "zh-CN";
+      for (const viewport of [
+        { width: 320, height: 568 },
+        { width: 375, height: 553 },
+        { width: 390, height: 664 },
+        { width: 430, height: 932 },
+        { width: 844, height: 390 },
+        { width: 1024, height: 700 },
+      ]) {
+        const page = await (await browser.newContext({ viewport, locale, timezoneId: "America/Vancouver", reducedMotion: "reduce" })).newPage();
+        // the size of letters set in the browser (Chromium can be told it), which its media queries go by too; elsewhere the page's own
+        if (larger && browserName === "chromium") await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 24, fixed: 20 } });
+        else if (larger) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "150%")));
+        await page.goto("/when/");
+        await page.locator(".wheel").getByRole("button", { name: zh ? "视频聊天" : "Video call" }).click();
+        const chip = (name: string) => sheet(page).getByRole("button", { name, exact: true }).first();
+        await look(page);
+        const button = sheet(page).locator(".sheet-foot .btn");
+        await expect(button).toBeInViewport({ ratio: 1 });
+        for (const name of zh ? ["中国", "多伦多", "伦敦", "悉尼"] : ["China", "Toronto", "London", "Sydney"]) await chip(name).click();
+        await sheet(page).getByRole("button", { name: zh ? "全部城市" : "All cities" }).click();
+        await look(page);
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await sheet(page).locator("input").fill(zh ? "中国" : "canada");
+        await look(page);
+        await sheet(page).locator("input").fill("");
+        // five places in the line, which is beside the button or over it
+        await sheet(page).locator("input").blur();
+        await button.click();
+        await expect(page.locator(".home-places")).toBeVisible();
+        await look(page);
+        // (a phone on its side scrolls down to it)
+        if (viewport.height > 500) await expect(page.locator(".home-go .btn")).toBeInViewport({ ratio: 1 });
+        await page.context().close();
+      }
+    });
+
+test("on a wide screen the whole table is in sight, and no dish lies on another or on the days", async ({ browser }) => {
+  for (const viewport of [
+    { width: 900, height: 620 },
+    { width: 1024, height: 700 },
+    { width: 1280, height: 640 },
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+  ]) {
+    const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
+    await page.goto("/when/");
+    await expect(page.locator(".wheel-dish")).toHaveCount(ACTIVITIES.length);
+    const { gap, left, bottom, right } = await page.evaluate(() => {
+      // (each is drawn turned: its middle and its size say where its rim is)
+      const dishes = [...document.querySelectorAll<HTMLElement>(".wheel-dish")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: (el.offsetWidth / 2) * (el.getAttribute("aria-pressed") === "true" ? 1.2 : 1) };
+      });
+      const gaps = dishes.flatMap((a, i) => dishes.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r));
+      return {
+        gap: Math.min(...gaps),
+        left: Math.min(...dishes.map((d) => d.x - d.r)),
+        bottom: innerHeight - Math.max(...dishes.map((d) => d.y + d.r)),
+        right: document.querySelector(".cal")!.getBoundingClientRect().left - Math.max(...dishes.map((d) => d.x + d.r)),
+      };
+    });
+    const size = `${viewport.width} × ${viewport.height}`;
+    expect(gap, size).toBeGreaterThan(2);
+    for (const room of [left, bottom, right]) expect(room, size).toBeGreaterThan(8);
+    await page.context().close();
+  }
+});
+
+for (const locale of ["zh-CN", "en-CA"])
   test(`which days are asked about is over the button at once, on a small phone too, ${locale.slice(0, 2)}`, async ({ browser }) => {
-    for (const who of ["new", "been here", "from the world clock"])
+    for (const who of ["new", "been here", "from the world clock", "with the phone", "with the phone, been here"])
       for (const viewport of [
         { width: 375, height: 553 },
         { width: 320, height: 568 },
       ]) {
-        const been = who === "been here";
+        const been = who.endsWith("been here");
+        const call = who.startsWith("with the phone");
         // (someone new is told how it goes in one line, and at 320 wide that has the place)
         if (who === "new" && viewport.width === 320) continue;
-        const page = await (await browser.newContext({ viewport, locale })).newPage();
+        // (the table doesn't come in turning: the key below is for the dish that ends up in front)
+        const page = await (await browser.newContext({ viewport, locale, reducedMotion: "reduce" })).newPage();
         if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
         await page.goto(who === "from the world clock" ? "/when/?c=vancouver,china,toronto" : "/when");
         await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
-        const button = (await page.locator(who === "from the world clock" ? ".home-places" : ".home-go .btn").boundingBox())!.y;
+        if (call) {
+          await page.locator('.wheel-dish[aria-pressed="true"]').focus();
+          await page.keyboard.press("ArrowLeft");
+          await expect(page.locator(".home-places")).toBeVisible();
+        }
+        const button = (await page.locator(call || who === "from the world clock" ? ".home-places" : ".home-go .btn").boundingBox())!.y;
         for (const pick of await page.locator(".pick").all()) {
           const box = (await pick.boundingBox())!;
           expect(box.y + box.height, `${viewport.width} × ${viewport.height}, ${who}`).toBeLessThanOrEqual(button);

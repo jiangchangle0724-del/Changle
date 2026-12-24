@@ -70,11 +70,17 @@ function canvasPen(ctx: CanvasRenderingContext2D): Pen {
 const INK = '#2a1f3a';
 const OUTLINE = '#3a2a2a';
 
-/** 手放哪儿：stand 两手垂在两边；peek 两手往下扒着一道边（加入那页，人扒在卡片上沿）；cheer 两手举过头顶、张着嘴乐（到顶了）。中心是身子的中心，身子半径 24。 */
-export type Pose = 'stand' | 'peek' | 'cheer';
-export const HAND_AT: Record<Pose, readonly [number, number]> = { stand: [44, -4], peek: [39, 17], cheer: [36, -47] };
+/**
+ * 手放哪儿：stand 两手垂在两边；peek 两手往下扒着一道边（加入那页，人扒在卡片上沿）；cheer 两手举过头顶、张着嘴乐（到顶了）；
+ * climbL、climbR 两手一上一下抓着头顶的一根面条（派对夜的记分板），左手在上、右手在上，换着画就是在往上爬。
+ * 中心是身子的中心，身子半径 24。
+ */
+export type Pose = 'stand' | 'peek' | 'cheer' | 'climbL' | 'climbR';
+export const HAND_AT: Record<Pose, readonly [number, number]> = { stand: [44, -4], peek: [39, 17], cheer: [36, -47], climbL: [2, -45], climbR: [2, -45] };
 /** 胳膊弯的那一下在哪。 */
-const ELBOW: Record<Pose, readonly [number, number]> = { stand: [38, -30], peek: [38, -18], cheer: [47, -12] };
+const ELBOW: Record<Pose, readonly [number, number]> = { stand: [38, -30], peek: [38, -18], cheer: [47, -12], climbL: [36, -26], climbR: [36, -26] };
+/** 一上一下抓着的时候，上面那只手比下面那只高多少（一半）。 */
+const REACH = 8;
 
 export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, pose: Pose = 'stand'): void {
   const ctx = canvas.getContext('2d');
@@ -94,13 +100,15 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, p
     ctx.fill();
   };
   // 手套和短胳膊
-  const [hx, hy] = HAND_AT[pose];
+  const [hx, hy0] = HAND_AT[pose];
   const [ex0, ey0] = ELBOW[pose];
+  const up = pose === 'climbL' ? -1 : pose === 'climbR' ? 1 : 0;
   ctx.lineCap = 'round';
   for (const [side, glove] of [
     [-1, GLOVES[0]],
     [1, GLOVES[1]],
   ] as const) {
+    const hy = up ? hy0 - side * up * REACH : hy0;
     ctx.strokeStyle = OUTLINE;
     ctx.lineWidth = 15;
     ctx.beginPath();

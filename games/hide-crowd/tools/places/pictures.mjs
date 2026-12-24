@@ -1,9 +1,10 @@
 // The game's own pictures, taken in the game itself. The lobby's four (src/client/art/thumb-*.webp): each
-// place in the evening, its lamps lit, a crowd on its floor. And `share`, what a link to the game looks
+// place in the evening, its lamps lit, a crowd on its floor; and with `day` the same large, for 今日一关's
+// page (day-*.webp). And `share`, what a link to the game looks
 // like in a chat: src/client/art/share.jpg (a room's page), site/public/og/hide-in-the-crowd.png (the
 // game's page on changle.ca). Run the game first (npx wrangler dev --port 8790 --var STANDALONE:1 --var
 // ALLOW_TEST_SETTINGS:1), then, in games/hide-crowd:
-//   node tools/places/pictures.mjs http://127.0.0.1:8790 [plaza metro gallery market share]
+//   node tools/places/pictures.mjs http://127.0.0.1:8790 [plaza metro gallery market share day]
 // Needs Playwright (the game's own) and sharp beside it (npm install --no-save sharp); PW_CHROMIUM: a browser to use.
 import { chromium } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
@@ -19,13 +20,15 @@ const SHOTS = {
 };
 const WIDE = 520;
 const TALL = 390;
+/** 今日一关's: twice that, near enough a phone's own dots across */
+const DAY = { wide: 1080, tall: 810 };
 /** a link's picture: 1200 x 630, its words inside the middle square (WeChat shows only that) */
 const SHARE = { wide: 1200, tall: 630, hour: 0.8, look: [-1.6, 4.6, 11.4, -0.2, 2.7, -7] };
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
-async function open(arena, hour, look, viewport, more = "") {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: more ? 1.5 : 1 });
+async function open(arena, hour, look, viewport, more = "", dots = more ? 1.5 : 1) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: dots });
   await page.route("**/{cdn-cgi/rum,beacon.min.js}*", (route) => route.abort());
   await page.goto(`${base}/hide/practice?arena=${arena}&hour=${hour}&look=${look.join()}${more}`);
   await page.addStyleTag({ content: ".play > :not(.play-arena, .share) { visibility: hidden !important } .play-arena { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; border-radius: 0 !important }" });
@@ -49,7 +52,21 @@ async function calm(page, wait = 7_000, looks = 8) {
     .catch(() => console.warn("someone is always up to something: taken all the same"));
 }
 
-for (const arena of asked.length ? asked.filter((name) => name in SHOTS) : Object.keys(SHOTS)) {
+const days = asked.includes("day");
+const places = asked.filter((name) => name in SHOTS);
+if (!asked.length || days) {
+  for (const arena of places.length ? places : Object.keys(SHOTS)) {
+    const { hour, look } = SHOTS[arena];
+    const page = await open(arena, hour, look, { width: DAY.wide, height: DAY.tall }, "", 2);
+    await calm(page);
+    const shot = await page.locator(".arena__canvas").screenshot({ type: "png", timeout: 120_000 });
+    const { size } = await sharp(shot).resize(DAY.wide, DAY.tall, { fit: "cover", kernel: "lanczos3" }).webp({ quality: 66, effort: 6 }).toFile(`src/client/art/day-${arena}.webp`);
+    console.log(`day-${arena}.webp ${(size / 1024).toFixed(0)} KB`);
+    await page.close();
+  }
+}
+
+for (const arena of days ? [] : asked.length ? places : Object.keys(SHOTS)) {
   const { hour, look } = SHOTS[arena];
   const page = await open(arena, hour, look, { width: 1080, height: 810 });
   await calm(page);

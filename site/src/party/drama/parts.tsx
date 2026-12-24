@@ -20,11 +20,13 @@ import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
+import { Living } from "./living";
 import { useWhole } from "./oneLook";
-import { EarSwitch } from "./Reader";
+import { ReadSetup } from "./Reader";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
+import type { Look } from "./scape";
 import type { Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
 import "../../styles/party.css";
@@ -86,22 +88,32 @@ export const setsOf = ({ scene, kind, pk, classic, famous, group }: Set): string
  * set (`classic`), each once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the
  * community's, the scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late, look }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean; /** 活的布景: how the step on now is lit, while it plays (living.tsx) */ look?: Look | null }) {
   const names = setsOf({ scene, kind, pk, classic, famous, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);
   const src = tries < names.length ? art(names[tries]) : null;
+  const near = useRef<HTMLCanvasElement>(null);
+  const lit = live && look ? look : null;
   return (
-    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"}>
-      {src && <img className="dm-backdrop-img" src={src} alt="" draggable={false} onError={() => setTries((n) => n + 1)} />}
+    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""} ${lit ? "has-look" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"} data-lit={lit?.light}>
+      {src && (
+        <div className="dm-shake">
+          <div className="dm-cam" data-step={lit ? lit.step : undefined}>
+            <img className="dm-backdrop-img" src={src} alt="" draggable={false} onError={() => setTries((n) => n + 1)} />
+          </div>
+        </div>
+      )}
       <div className="dm-backdrop-light" aria-hidden="true" />
       <div className="dm-backdrop-shade" aria-hidden="true" />
+      {lit && <Living look={lit} near={near} />}
       {/* 舞台灯光: the twist turns the set's light cold (with a flash as it lands); the last half minute pulses red */}
-      {twist && <div className="dm-cue-tint" aria-hidden="true" />}
+      {twist && !lit && <div className="dm-cue-tint" aria-hidden="true" />}
       {twist && <div className="dm-cue-flash" aria-hidden="true" />}
       {late && <div className="dm-cue-late" aria-hidden="true" />}
       {children}
+      {lit && <canvas ref={near} className="dm-sky is-near" aria-hidden="true" />}
     </div>
   );
 }
@@ -476,7 +488,7 @@ function ReadingText({ r }: { r: NonNullable<DramaView["read"]> }) {
  * The reader's own card while they read it over: the title, how to read it and the words, then
  * the button that says they're ready.
  */
-export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean }) {
+export function ReadingCard({ r, onDone, doneLabel, inShell, scape = true, onScape }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean; /** the music and effects, and how to switch them */ scape?: boolean; onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
@@ -486,7 +498,7 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
       {/* (above the words: they should have seen it before the phone asks about its microphone) */}
-      {onDone && <EarSwitch />}
+      {onDone && <ReadSetup scape={scape} onScape={onScape} />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>
@@ -1198,7 +1210,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "own">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "scape" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1281,6 +1293,10 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: "prank", label: zh ? "整蛊" : "Forfeit" },
       ])}
       {seg("voice", zh ? "旁白念剧情和颁奖" : "A narrator for the story and the awards", [
+        { value: true, label: zh ? "要" : "On" },
+        { value: false, label: zh ? "不要" : "Off" },
+      ])}
+      {seg("scape", zh ? "现场声：环境音、音效和配乐" : "Live sound: the place, effects and music", [
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}

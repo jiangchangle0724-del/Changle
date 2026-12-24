@@ -8,6 +8,7 @@
 //   GET  /api/rooms/:code/ws   → WebSocket       play (cid, key, name, lang, role in the query)
 //   /r/:code, /tv/:code        → the game's page (a phone, the big screen)
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
+//   /today                     → practice, open on 今日一关, with words of its own for a chat (today.ts)
 //   anything else              → the game's files (dist/client/hide)
 //
 // Each room is one Durable Object, the nearest of a dozen (nearest.ts). While a round is on it moves the crowd 20 times
@@ -22,6 +23,7 @@ import { SIMULATION_STEP_MS } from "../engine";
 import type { ClientMsg, Lang, Role } from "../room/protocol";
 import { Room, type Opening, type RoomState, type TestSettings } from "../room/room";
 import { nearest, type Found } from "./nearest";
+import { withCard } from "./today";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<HideRoom>;
@@ -91,11 +93,15 @@ export default {
     }
     // The page itself, for every address that is the game (served directly: older iPhones don't send
     // Sec-Fetch-Mode, and a scanned link must always open).
-    if (path === "/" || /^\/(r\/\d{4}|tv\/\d{4}|practice|credits)\/?$/.test(path)) {
-      const page = await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+    if (path === "/" || /^\/(r\/\d{4}|tv\/\d{4}|practice|today|credits)\/?$/.test(path)) {
+      const today = /^\/today/.test(path);
+      // (今日一关's page isn't quite the file: always the whole of it, never "the same as you have")
+      const page = await env.ASSETS.fetch(today ? new URL(`${BASE}/app`, url) : new Request(new URL(`${BASE}/app`, url), req));
       const headers = new Headers(page.headers);
       headers.set("cache-control", "no-cache");
-      return pageFor(req, new Response(page.body, { status: page.status, headers }));
+      if (today) headers.delete("etag");
+      const sent = pageFor(req, new Response(page.body, { status: page.status, headers }));
+      return today ? withCard(sent, url.searchParams.get("c"), Date.now()) : sent;
     }
     const parts = path.split("/").filter(Boolean);
     // (one of the game's files; one that isn't there is never remembered as missing: site/worker/files.ts)
