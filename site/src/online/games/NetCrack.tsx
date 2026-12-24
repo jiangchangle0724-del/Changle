@@ -125,15 +125,17 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
 
   // locked, off in another app, or the camera is gone: the table starts counting
   const counted = !!v.away[me];
+  // (a camera on its way, after a reload, isn't gone: on a slow phone that takes longer than the five seconds)
+  const blind = how === "cam" && !on && cam.status !== "loading";
   useEffect(() => {
     if (!holding) return;
-    const see = () => g("away", { on: document.visibilityState === "hidden" || (how === "cam" && !on) });
-    if (document.visibilityState === "hidden" || (how === "cam" && !on) || counted) see();
+    const see = () => g("away", { on: document.visibilityState === "hidden" || blind });
+    if (document.visibilityState === "hidden" || blind || counted) see();
     // (first in line: once the socket has heard it too, whatever is sent waits until the page is back)
     document.addEventListener("visibilitychange", see, true);
     return () => document.removeEventListener("visibilitychange", see, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holding, v.round, on, how, counted]);
+  }, [holding, v.round, blind, counted]);
 
   // someone else's 噗 is heard on the phones still holding
   const heard = useRef(v.fell.length);
