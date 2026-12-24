@@ -13,8 +13,9 @@ const CODE = /^[A-HJ-NP-Z2-9]{4}$/;
  * that only watches) opens the game's own stage. When it's over, the host ends it here and everyone
  * is back in the table's lobby.
  */
-const stage: Pick<GameDef<S>, "min" | "init" | "act"> = {
+const stage: Pick<GameDef<S>, "min" | "out" | "init" | "act"> = {
   min: 1,
+  out: true,
   init() {
     return { code: null, phone: false, at: 0 };
   },
