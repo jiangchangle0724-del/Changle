@@ -681,7 +681,7 @@ export const MY_STRINGS = {
   editDetail: { zh: "说明（选填）", en: "Details (optional)" },
   editStock: { zh: "现在有多少（{unit}）", en: "How much now ({unit})" },
   editStockHint: { zh: "不填就是不限量", en: "Empty: no limit" },
-  editStockSold: { zh: "卖出的 {sold} 不用算。不填就是不限量", en: "Leave out the {sold} ordered. Empty: no limit" },
+  editStockSold: { zh: "已经卖出 {sold}，不用算进来。不填就是不限量", en: "Leave out the {sold} ordered. Empty: no limit" },
   // 库存 (T126, ui/StockSheet.tsx, StockBar.tsx)
   stockTitle: { zh: "库存", en: "Stock" },
   stockWay: { zh: "现在还有多少，一张单子上改完", en: "What's there now, all on one sheet" },

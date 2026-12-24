@@ -187,7 +187,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await field(page, "item-allergens").fill("无");
   await done(page).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
-  await expect(row(page, "五常大米 10kg")).toContainText("$38.00 / 袋 · 米面 · 共 40");
+  await expect(row(page, "五常大米 10kg")).toContainText("$38.00 / 袋 · 米面 · 还有 40 袋");
 
   // one sold by weight: by the half pound, no less than a pound; amounts go in its steps
   await page.getByRole("button", { name: "加商品" }).click();
@@ -408,7 +408,7 @@ test("changing one that has orders: what an order names can change but not go, a
   await expect(field(page, "item-unit"), "nothing to choose there").toHaveCount(0);
   await expect(page.locator(".sheet").getByRole("button", { name: "删掉" })).toHaveCount(0);
   await expect(field(page, "item-stock")).toHaveValue("38");
-  await expect(page.locator(".sheet")).toContainText("卖出的 2 袋不用算");
+  await expect(page.locator(".sheet")).toContainText("已经卖出 2 袋，不用算进来");
   await field(page, "item-stock").fill("1.5");
   await expect(page.locator(".sheet .problem")).toHaveText("要写整数。");
   await done(page).click();
@@ -2087,7 +2087,7 @@ test.describe("T43 first listing", () => {
       const now = Date.now();
       const book = sampleBook(now);
       const offer = { ...book.offer, kind: "store", orderable: state === "ready", status: state === "draft" ? "draft" : "open", orders: 0, fresh: 0, total: 0 };
-      const shop = { ...book.shop, slug: "shelf-test", rights: ["page", "goods"], role: "full", offers: [offer], firstAt: null };
+      const shop = { ...book.shop, slug: "shelf-test", rights: ["page", "goods"], role: "full", offers: [offer], firstAt: null, pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 0, pay: 0, hand: 0 }, best: [], low: [], next: [] } };
       const me = { name: "小米", email: "shelf@example.test", owner: false };
       await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [shop] } }));
       await page.goto("/tuan/my");
@@ -2133,7 +2133,7 @@ test.describe("T29 B2 bulk units", () => {
     await page.getByRole("button", { name: "Change prices and stock together" }).click();
     for (const [i, { unit }] of items.entries()) {
       await expect(field(page, `bulk-price-${i}`)).toHaveAccessibleName(`Price (per ${unit === "g" ? "100 g" : unit})`);
-      await expect(field(page, `bulk-stock-${i}`)).toHaveAccessibleName(`Stock (${unit})`);
+      await expect(field(page, `bulk-stock-${i}`)).toHaveAccessibleName(`There now (${unit})`);
     }
   });
 });
