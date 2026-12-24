@@ -54,8 +54,8 @@ type Round = { startPerf: number; slowAtPerf?: number; slowEndPerf?: number; fak
 /** one way of playing the round, from a moment on the context's clock to another */
 type Playing = { end: (t: number, fade: number) => void };
 
-/** the recordings are mastered louder than the live music: this brings them to it */
-const TAPE_GAIN = 0.76;
+/** what makes the recordings as loud as the live music, out of the phone's speaker */
+const TAPE_GAIN = 1.05;
 
 /**
  * Play a song from `startPerf` (its first beat, performance.now ms), slowing between `slowAtPerf` and

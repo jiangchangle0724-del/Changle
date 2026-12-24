@@ -137,7 +137,7 @@ def cancan(s: Session):
 def king(s: Session):
     """Grieg, Peer Gynt (1875): tiptoe, then run"""
     s.track("tiptoe", [("xylo^12", 0), ("nice", -2), ("pizz", -4)], -17, verb=0.3, echo=0.12, cut=120)
-    s.track("lead", [("boss", 0), ("ring", -1)], -17, verb=0.16, cut=240)
+    s.track("lead", [("boss", 0), ("ring", -1)], -15.6, verb=0.16, cut=240)
     s.track("low", [("bass", 0)], -16.5, duck=0.4)
     s.track("stab", [("stab", 0), ("hit", -5)], -18.5, verb=0.22, duck=0.35, cut=180, width=1.3)
     s.track("choir", [("aahs", 0), ("pad", -5)], -20.5, verb=0.35, duck=0.5, cut=240, width=1.4)
@@ -204,7 +204,7 @@ def carmen(s: Session):
 @song("bumblebee", "野蜂飞舞", "Flight of the Bumblebee", 172, "classic")
 def bumblebee(s: Session):
     """Rimsky-Korsakov (1900), chased by drum and bass"""
-    s.track("bee", [("fiddle", 0), ("mega", 0), ("ring", -3)], -17.2, verb=0.14, echo=0.08, cut=300)
+    s.track("bee", [("ring", 0), ("nice", -3)], -18.4, verb=0.14, echo=0.08, cut=300)
     s.track("horn", "mega", -16.4, verb=0.22, cut=220)
     s.track("reese", "reese", -16.5, duck=0.4)
     s.track("pad", [("strings", 0), ("pad", -3)], -22, verb=0.3, duck=0.45, cut=260, width=1.4)
@@ -455,7 +455,7 @@ def tigers(s: Session):
 @song("jingle", "铃儿响叮当", "Jingle Bells", 116, "holiday", season="xmas")
 def jingle(s: Session):
     """Pierpont (1857) in disco shoes"""
-    s.track("lead", [("mega", 0), ("nice", -3), ("glock", -10)], -16.4, verb=0.2, echo=0.1, cut=260)
+    s.track("lead", [("mega", 0), ("nice", -3), ("glock", -10)], -15.6, verb=0.2, echo=0.1, cut=260)
     s.track("verse", "ring", -16.6, verb=0.2, echo=0.12, cut=260)
     s.track("stab", [("stab", 0), ("ep", -3)], -20, verb=0.16, duck=0.45, cut=200, width=1.3)
     s.track("strings", "strings2", -22.5, verb=0.25, duck=0.4, cut=300, width=1.4)
@@ -491,7 +491,7 @@ def jingle(s: Session):
 def bells(s: Session):
     """Leontovych (1916), in threes over a big slow beat"""
     s.track("ring", [("celesta^12", 0), ("glock", -5), ("pluck^12", -1), ("musicbox^12", -4)], -16, verb=0.32, echo=0.1, cut=300, beats=2 / 3)
-    s.track("lead", [("mega", 0), ("strings", -3)], -16.8, verb=0.26, cut=240)
+    s.track("lead", [("mega", 0), ("strings", -3)], -15.8, verb=0.26, cut=240)
     s.track("choir", [("aahs", 0), ("pad", -4)], -20.5, verb=0.4, duck=0.4, cut=240, width=1.4)
     s.track("tubular", "tubular", -21, verb=0.4)
     s.track("bass", [("reese", 0), ("808", -2)], -16.5, duck=0.35)
@@ -638,42 +638,44 @@ def shanty(s: Session):
     s.put("bass", twice(bassline(p, 4, "r-----r-----r-r-", low=28), 16), z)
 
 
-@song("pixel", "像素", "Pixel", 150, "party")
+@song("pixel", "像素", "8-bit", 150, "party")
 def pixel(s: Session):
-    """ours: a game that never came out in 1987"""
-    s.track("lead", [("chip25", 0), ("nice", -5)], -16.8, echo=0.16, verb=0.05)
-    s.track("two", "chip50", -19, echo=0.1, pan=0.3)
-    s.track("arp", "chip12", -21, pan=-0.35, echo=0.08)
-    s.track("bass", "chiptri", -17)
-    s.track("fat", [("super", 0)], -19, verb=0.18, duck=0.5, cut=240, width=1.4)
+    """ours: a game from 1987, played through a club's speakers"""
+    s.track("lead", [("mega", 0), ("chip25", -6), ("nice", -5)], -16, echo=0.14, verb=0.14, cut=260)
+    s.track("two", [("chip50", 0), ("poly", -3)], -21.5, echo=0.1, pan=0.3, cut=260)
+    s.track("arp", [("nice", 0), ("chip12", -7)], -21.5, pan=-0.35, echo=0.1, verb=0.1, duck=0.3, cut=300)
+    s.track("chords", [("stab", 0), ("saws", -3)], -20.5, verb=0.2, duck=0.55, cut=200, width=1.4)
+    s.track("bass", [("bass", 0), ("chiptri", -5)], -16, duck=0.6)
     a = tune("E5/ G5/ C6/ G5/ A5/ G5/ E5 | F5/ A5/ D6/ A5/ B5/ A5/ F5 | E5/ G5/ C6/ E6/ D6/ C6/ B5/ A5/ | G5. E5/ G5- | E5/ G5/ C6/ G5/ A5/ G5/ E5 | F5/ A5/ D6/ A5/ B5/ C6/ D6 | E6/ D6/ C6/ A5/ B5/ G5/ A5/ B5/ | C6. G5/ C6-", 8)
     b = tune("A5/ E5/ A5/ B5/ C6/ B5/ A5 | F5/ C5/ F5/ A5/ C6/ A5/ F5 | G5/ D5/ G5/ B5/ D6/ B5/ G5 | E5/ G#5/ B5/ E6/ D6/ B5/ G#5 | A5/ E5/ A5/ B5/ C6/ D6/ E6 | F6/ E6/ D6/ C6/ A5/ C6/ F5 | E5/ A5/ C6/ E6/ D6/ C6/ B5/ G#5/ | A5. E5/ A5-", 8)
     pa = changes("C | Dm | C Am | G | C | Dm | F G | C")
     pb = changes("Am | F | G | E | Am | F | Am E | Am")
-    kit = {"kick": (-2, "x...x...x...x..."), "snare": (-8, BACK), "hat_tight": (-15, "x.xxx.xxx.xxx.xx"), "ohat": (-19, OFF)}
-    x = part(s, kit, 8)
+    kit = house("kick_hard", hat_tight=(-20, "x.xxx.xxx.xxx.xx"))
+    x = part(s, kit, 8, fill(kit, roll="x...x...x.x.xxxx"))
     s.put("lead", a, x)
-    s.put("two", moved(a, -12), x, 0.7)
-    s.put("arp", arp(pa, 8, "0123012301230123", low=72), x)
-    s.put("bass", bassline(pa, 8, "r.r.o.r.r.r.o.o.", low=36, gate=0.7), x)
-    y = part(s, kit, 8)
+    s.put("arp", arp(pa, 8, "0123012301230123", low=60), x, 0.8)
+    s.put("chords", comp(pa, 8, "..x...x...x...x.", low=60), x, 0.8)
+    s.put("bass", bassline(pa, 8, "..r...r...r...ro", low=36, gate=0.9), x)
+    y = part(s, {**kit, "ride": (-21, OFF)}, 8, fill(kit, roll="........o.o.oxxx"))
     s.put("lead", b, y)
     s.put("two", moved(b, -12), y, 0.7)
-    s.put("arp", arp(pb, 8, "0213021302130213", low=72), y)
+    s.put("arp", arp(pb, 8, "0213021302130213", low=60), y, 0.8)
+    s.put("chords", comp(pb, 8, "x..x..x.x..x..x.", low=60), y)
     s.put("bass", bassline(pb, 8, "r.rrr.rrr.rrr.rr", low=33, gate=0.7), y)
     s.rise(y + 8, 4)
-    # level two: the same console through a club's speakers
-    z = part(s, house("kick_hard", ride=(-20, OFF)), 8, fill(house("kick_hard"), roll="x.x.x.x.xxxxxxxx"))
-    s.put("lead", a, z)
-    s.put("fat", a + moved(a, 12), z)
-    s.put("arp", arp(pa, 8, "0123012301230123", low=72), z)
-    s.put("bass", bassline(pa, 8, "..r...r...r...ro", low=36, gate=0.9), z)
+    # level two: an octave more of everything
+    z = part(s, {**kit, "ride": (-20, OFF), "claps": (-11, BACK)}, 8, fill(kit, roll="x.x.x.x.xxxxxxxx"))
+    s.put("lead", a + moved(a, 12), z, 0.9)
+    s.put("two", moved(a, -12), z, 0.6)
+    s.put("arp", arp(pa, 8, "0123012301230123", low=60), z)
+    s.put("chords", comp(pa, 8, "x..x..x.x..x..x.", low=60), z)
+    s.put("bass", bassline(pa, 8, "r.rrr.rrr.rrr.ro", low=36, gate=0.7), z)
 
 
 @song("phonk", "漂移", "Phonk", 130, "party")
 def phonk(s: Session):
     """ours: a car park at two in the morning"""
-    s.track("bell", "cowbells", -16.2, verb=0.12, echo=0.08, cut=300)
+    s.track("bell", "cowbells", -19, verb=0.12, echo=0.08, cut=300)
     s.track("bell2", [("cowbells^12", 0)], -20, verb=0.2, echo=0.2, pan=0.3, cut=500)
     s.track("low", "808", -14.5, duck=0.25)
     s.track("choir", [("oohs", 0), ("pad", -3)], -22, verb=0.4, duck=0.5, cut=240, width=1.4)
@@ -714,19 +716,19 @@ def bhangra(s: Session):
     a = tune("A4/ C5/ D5/ E5/ E5. D5/ | E5/ G5/ E5/ D5/ C5 D5 | E5/ E5/ A5/ G5/ E5. D5/ | C5/ D5/ C5/ B4/ A4- | A4/ C5/ D5/ E5/ E5. G5/ | A5/ B5/ A5/ G5/ E5 G5 | A5/ A5/ G5/ E5/ D5/ E5/ G5/ E5/ | D5/ C5/ B4/ C5/ A4-", 8)
     p = changes("Am | Am | G | Am")
     pa = changes("Am | C G | Am | G Am | Am | F C | Am G | Em Am")
-    dhol = {"kick": (-2, "x.....x.x......."), "dhol_lo": (-5, "x.....x.x.....x."), "dhol_hi": (-9, "..x.xx..x.x.xx.x", 0.2), "claps": (-10, BACK), "tamb": (-17, "x.x.x.x.x.x.x.x."), "hat": (-20, "xoxoxoxoxoxoxoxo")}
-    x = part(s, dhol, 8, {**dhol, "dhol_hi": (-8, "x.xxx.xxxxxxxxxx", 0.2)})
+    dhol = {"kick": (0, "x.....x.x......."), "dhol_lo": (-7, "x.....x.x.....x."), "dhol_hi": (-12, "..x.xx..x.x.xx.x", 0.2), "claps": (-12, BACK), "tamb": (-20, "x.x.x.x.x.x.x.x."), "hat": (-22, "xoxoxoxoxoxoxoxo")}
+    x = part(s, dhol, 8, {**dhol, "dhol_hi": (-11, "x.xxx.xxxxxxxxxx", 0.2)})
     s.put("tumbi", twice(riff, 16), x)
     s.put("bass", twice(bassline(p, 4, "r-----r-r-----5-", low=33, gate=1), 16), x)
     s.put("drone", twice(comp(p, 4, "x---------------", low=57), 16), x)
-    y = part(s, {**dhol, "snare": (-10, BACK)}, 8, {**dhol, "dhol_hi": (-8, "xxxxxxxxxxxxxxxx", 0.2)})
+    y = part(s, {**dhol, "snare": (-11, BACK)}, 8, {**dhol, "dhol_hi": (-11, "xxxxxxxxxxxxxxxx", 0.2)})
     s.put("lead", a, y)
     s.put("tumbi", twice(riff, 16), y, 0.6)
     s.put("bass", bassline(pa, 8, "r-----r-r-----5-", low=33, gate=1), y)
     s.put("drone", comp(pa, 8, "x-------x-------", low=57), y)
     s.rise(y + 8, 4)
-    big = {**dhol, "kick": (-1, FOUR), "ride": (-21, OFF), "clap": (-9, BACK)}
-    z = part(s, big, 8, {**big, "dhol_hi": (-8, "x.xxx.xxxxxxxxxx", 0.2)})
+    big = {**dhol, "kick": (1, FOUR), "ride": (-21, OFF), "clap": (-9, BACK)}
+    z = part(s, big, 8, {**big, "dhol_hi": (-11, "x.xxx.xxxxxxxxxx", 0.2)})
     s.put("lead", a + moved(a, 12), z, 0.9)
     s.put("tumbi", twice(riff, 16), z, 0.7)
     s.put("bass", bassline(pa, 8, "r-r---r-r-r---ro", low=33, gate=1), z)
