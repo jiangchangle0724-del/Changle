@@ -54,6 +54,13 @@
   所以样式共用（`skin.css`）：`table`（墨蓝漆、香槟金边、底下一圈气球的转桌）、`inlay.svg`（一面停在零点前两分钟的钟，菜和菜之间是烟花）、`garland` 和
   `lights-a` `lights-b`（气球、金星、箔条）、`confetti`（落在按钮上沿的彩纸）、`dock`（「入座」的金色镜面球）、`ball-silver` `ball-gold`（大屏窗前的镜面球）、
   `digit/0`…`digit/9`（铝箔气球数字：年份是网页自己拼的，明年不用重画）、`room` `room-dusk` `room-day`（宝蓝丝绒卡座、窗边一座立钟、沿着卡座的气球）、`jar/`（许愿罐，旁边两杯香槟）。
+- `art/cny/v1/`：春节皮肤（`site/scripts/art/spring.py`；`cny.py` 画的是 /cny 那条街），1 月 21 日到元宵节由 `site/src/styles/cny.css` 换上。跟前两套一张对一张：
+  `table`（红漆、金边、底下一圈橘子、梅花、小灯笼和元宝的转桌）、`inlay.svg`（金纸剪的：回纹、七条鲤鱼、菜和菜之间一枝梅花，剪掉的地方透出红漆）、`garland` 和
+  `lights-a` `lights-b`（开花的梅枝、灯笼、鞭炮；亮着的灯笼轮着暗下去）、`petals`（落在按钮上沿的花瓣）、`drift`（六片飘着的花瓣）、`hat`（站名戴的瓜皮帽）、
+  `dock`（「入座」的灯笼）、`fu`（每天第一次打开落下来、倒过来的福字）、`word/`（大屏窗前的新、春、快、乐）、`lantern-fu` `lantern-chun`（窗前的灯笼）、
+  `room` `room-dusk` `room-day`（红丝绒卡座、窗边一棵金桔树和一瓶梅花、卡座两头的鞭炮）、`jar/`（许愿罐，罐口挂着小福字，旁边红包、橘子、元宝）。
+  没有画生肖，每年都能用（羊角是主人团子自己长的：`online/table/season.ts`）。毛笔字是马善政体（Ma Shan Zheng，OFL），重画之前先做出 `out/ma-shan-zheng.ttf`：
+  `npm pack @fontsource/ma-shan-zheng`，用 fontTools 把里面有「福春吉新快乐」这几个字的几份 `woff2` 合成一份 TTF。桌上的金纸进许愿罐那张画要 `pip install cairosvg`。
 - `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）。窗外的温哥华画了三遍，天空都是透的：`city-night`
   `city-dusk` `city-day`（狮门桥、加拿大广场、Harbour Centre、BC Place、科学世界、北岸的山，`tv_city.py`），天色由网页按太阳的高度上
   （`tv/daylight.ts`）；`city` 是带天空的夜景（放烟花用）。房间也是三种光：`room`（夜里）、`room-dusk`、`room-day`（卡座、落地窗、地板、

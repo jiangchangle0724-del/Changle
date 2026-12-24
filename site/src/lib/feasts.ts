@@ -1,6 +1,6 @@
 /**
  * The station on a feast: for as long as the site wears a skin (shared/season.ts, `skinOf`) the music around it is that
- * feast's (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」, then the New Year's), arranged and recorded for it
+ * feast's (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」, then the New Year's and the Lunar New Year's), arranged and recorded for it
  * (scripts/feast_songs), with one or two that 木头人蹦迪 has. As on every other day it is one programme: the same song at
  * the same moment on every phone and TV, bands in the evening, a harp or a piano at midnight. The programme is worked
  * out here from the time alone; each song is one file, fetched while the one before it plays. Where they can't be had
@@ -10,13 +10,13 @@ import { SONG_FILES } from "../party/freeze/songFiles";
 import { CLICK_S, clickIn } from "../party/freeze/tape";
 import { skinOf, type Skin } from "../shared/season";
 import type { Bus } from "./audio/engine";
-import { NEWYEAR_FILES, XMAS_FILES, type Recorded } from "./feastFiles";
+import { CNY_FILES, NEWYEAR_FILES, XMAS_FILES, type Recorded } from "./feastFiles";
 import { perfOf, runAt, serverNow, shuffled, slew, type Mood } from "./station";
 
 /** `gain`: the quiet ones are mastered quieter; heard one after another they're to sit side by side. `loops`: a round of a dance game's, without an end of its own: it is faded out */
 export type Song = { id: string; name: { zh: string; en: string }; file: string; ms: number; gain: number; loops?: boolean };
 const made = (files: Recorded[]): Song[] => files.map((c) => ({ id: c.id, name: { zh: c.zh, en: c.en }, file: c.file, ms: c.secs * 1000, gain: c.calm ? 1.3 : 1 }));
-const danced = (id: "jingle" | "bells" | "joy" | "cancan", zh: string, en: string): Song => ({ id, name: { zh, en }, file: SONG_FILES[id].file, ms: SONG_FILES[id].secs * 1000, gain: 0.9, loops: true });
+const danced = (id: "jingle" | "bells" | "joy" | "cancan" | "newyear" | "jasmine", zh: string, en: string): Song => ({ id, name: { zh, en }, file: SONG_FILES[id].file, ms: SONG_FILES[id].secs * 1000, gain: 0.9, loops: true });
 
 /** A feast's songs, and which of them suit each of the station's own moods (station.ts WEEK). */
 export const FEASTS: Record<Skin, { songs: Song[]; pools: Record<Mood, string[]> }> = {
@@ -42,6 +42,18 @@ export const FEASTS: Record<Skin, { songs: Song[]; pools: Record<Mood, string[]>
       evening: ["auld", "radetzky", "brindisi", "danube", "saints", "tritsch", "joy"],
       party: ["auld", "cancan", "joy", "radetzky", "saints", "tritsch", "brindisi"],
       night: ["auldslow", "danube", "skaters", "entertainer", "saints", "canon"],
+    },
+  },
+  cny: {
+    songs: [...made(CNY_FILES), danced("newyear", "新年好", "Happy New Year"), danced("jasmine", "茉莉花", "Jasmine Flower")],
+    pools: {
+      late: ["babeats", "bamboo", "jasmineslow", "musicbox"],
+      morning: ["bamboo", "musicbox", "babeats", "jasmineslow", "visit"],
+      brunch: ["visit", "bamboo", "jasmine", "babeats", "musicbox"],
+      day: ["visit", "fengyang", "thunder", "jasmine", "bride", "newyear"],
+      evening: ["goldsnake", "bride", "thunder", "newyear", "fengyang", "visit", "jasmine"],
+      party: ["goldsnake", "newyear", "thunder", "bride", "fengyang", "jasmine"],
+      night: ["fengyang", "jasmineslow", "visit", "bamboo", "jasmine", "babeats"],
     },
   },
 };

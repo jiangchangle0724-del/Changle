@@ -1,9 +1,9 @@
 /*
  * A feast: the programme of the songs made for it (src/lib/feasts.ts) and the days the site wears its skin (index.html).
  * Run with `npx tsx tests/feasts.test.ts`
- * Christmas from December 17 to the 29th, the New Year from the 30th to January 20, B.C. time: every phone and TV works
- * out the same song at the same moment, one after another without a gap; the page's own script puts the skin on for the
- * same days.
+ * Christmas from December 17 to the 29th, the New Year from the 30th to January 20, the Lunar New Year from the 21st to
+ * the lanterns, B.C. time: every phone and TV works out the same song at the same moment, one after another without a
+ * gap; the page's own script puts the skin on for the same days.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -48,20 +48,20 @@ for (const [feast, { songs, pools }] of Object.entries(FEASTS)) {
   );
 }
 
-// from the first day of Christmas to the last of the New Year, song after song
+// from the first day of Christmas to the evening of the lanterns, song after song
 const from = at("2026-12-17T00:00:00-07:00");
-const turn = at("2026-12-30T00:00:00-07:00");
-const to = at("2027-01-21T00:00:00-07:00");
+const turns = [at("2026-12-30T00:00:00-07:00"), at("2027-01-21T00:00:00-07:00")];
+const to = at("2027-02-21T00:00:00-07:00");
 const slots: Slot[] = [];
 for (let t = from; t < to; t = slots[slots.length - 1].end) slots.push(slotAt(t)!);
-ok(slots.length > 44_000, `${slots.length} songs from December 17 to January 20`);
+ok(slots.length > 88_000, `${slots.length} songs from December 17 to February 20`);
 ok(
   slots.every((s, i) => !i || Math.abs(s.start - slots[i - 1].end) < 0.01),
   "each starts the moment the one before it ends",
 );
 ok(slotAt(from - 1) === undefined && slotAt(to) === undefined, "no programme before the first feast or after the last");
-ok(slots.some((s) => s.start === turn) && slots[slots.length - 1].end === to, "one feast's programme gives way to the next at midnight, and the last ends at one");
-const twice = slots.filter((s, i) => i && s.song === slots[i - 1].song && moodAt(s.start) === moodAt(slots[i - 1].start) && s.start !== turn);
+ok(turns.every((t) => slots.some((s) => s.start === t)) && slots[slots.length - 1].end === to, "one feast's programme gives way to the next at midnight, and the last ends at one");
+const twice = slots.filter((s, i) => i && s.song === slots[i - 1].song && moodAt(s.start) === moodAt(slots[i - 1].start) && !turns.includes(s.start));
 ok(!twice.length, "never the same song twice in a row within a mood");
 ok(
   slots.every((s) => s.cut || Math.abs(s.end - s.start - s.song.ms) < 0.01),
@@ -82,6 +82,7 @@ const evening = (day: string, hours: number, least: number) => {
 };
 evening("2026-12-25", 4, 6);
 evening("2026-12-31", 6, 8);
+evening("2027-02-05", 6, 7);
 
 // the days: the page's script and the season the music follows say the same
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -99,13 +100,15 @@ function skinAt(ms: number, search = "", hostname = "changle.ca") {
   ok(!!on === (written.length === 1) && !!on === (bar.content !== "#0e0c22") && (!on || (written[0].includes(`/src/styles/${on}.css`) && written[0].includes(`/art/${on}/v1/table.webp`))), `  ${new Date(ms).toISOString()} ${search}: ${on ? `${on}, its stylesheet, its table and its bar` : "nothing changed"}`);
   return on;
 }
-const days = ["2026-12-16T23:59:59", "2026-12-17T00:00:00", "2026-12-24T20:00:00", "2026-12-27T00:00:00", "2026-12-29T23:59:59", "2026-12-30T00:00:00", "2026-12-31T23:59:59", "2027-01-01T00:00:00", "2027-01-20T23:59:59", "2027-01-21T00:00:00", "2027-07-01T12:00:00", "2027-12-20T09:00:00", "2028-01-05T09:00:00"];
+const days = ["2026-12-16T23:59:59", "2026-12-17T00:00:00", "2026-12-24T20:00:00", "2026-12-27T00:00:00", "2026-12-29T23:59:59", "2026-12-30T00:00:00", "2026-12-31T23:59:59", "2027-01-01T00:00:00", "2027-01-20T23:59:59", "2027-01-21T00:00:00", "2027-02-06T00:00:00", "2027-02-20T23:59:59", "2027-02-21T00:00:00", "2027-07-01T12:00:00", "2027-12-20T09:00:00", "2028-01-05T09:00:00"];
+// (the last evening of every Lunar New Year on the list, and the morning after)
+for (const day of ["2028-02-09", "2029-02-27", "2030-02-17", "2031-02-06", "2032-02-25"]) days.push(`${day}T23:59:59`, new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 19));
 for (const iso of days) ok(skinAt(at(`${iso}-07:00`)) === skinOf(at(`${iso}-07:00`)), `${iso}: ${skinOf(at(`${iso}-07:00`)) ?? "an ordinary day"}, for the skin and for the music`);
-ok(days.map((d) => skinOf(at(`${d}-07:00`))?.[0] ?? "-").join("") === "-xxxxnnnn--xn", "which are Christmas's and which the New Year's");
+ok(days.map((d) => skinOf(at(`${d}-07:00`))?.[0] ?? "-").join("") === "-xxxxnnnnccc--xnc-c-c-c-c-", "which are Christmas's, which the New Year's and which the Lunar New Year's");
 ok(skinOf(at("2026-01-05T12:00:00-07:00")) === undefined, "a clock nobody has set wears nothing");
 const asked = (search: string, day = "2026-07-01", host?: string) => skinAt(at(`${day}T12:00:00-07:00`), search, host);
-ok(asked("?skin=xmas") === "xmas" && asked("?skin=newyear") === "newyear" && !asked("?skin=none", "2026-12-24") && !asked("?skin=constructor", "2026-12-24"), "?skin= puts one on any day, ?skin=none leaves it off");
-ok(asked("?now=2027-01-31T12:00", "2026-12-24", "127.0.0.1") === undefined && asked("?now=2027-01-31T12:00", "2026-12-24") === "xmas", "only a test on this computer moves the date with ?now=");
+ok(asked("?skin=xmas") === "xmas" && asked("?skin=newyear") === "newyear" && asked("?skin=cny") === "cny" && !asked("?skin=none", "2026-12-24") && !asked("?skin=constructor", "2026-12-24"), "?skin= puts one on any day, ?skin=none leaves it off");
+ok(asked("?now=2027-03-31T12:00", "2026-12-24", "127.0.0.1") === undefined && asked("?now=2027-03-31T12:00", "2026-12-24") === "xmas", "only a test on this computer moves the date with ?now=");
 
 if (failed) {
   console.log(`\n${failed} failed`);

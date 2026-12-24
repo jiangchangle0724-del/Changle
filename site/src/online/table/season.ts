@@ -11,7 +11,7 @@ export function hostHat(now: Date): Hat | null {
 export function inSeason(h: Hat, now = new Date()) {
   const day = (now.getMonth() + 1) * 100 + now.getDate();
   if (h === "santa") return day >= 1201 && day <= 1229;
-  // 羊年 (New Year is 6 February 2027): from late January until the lanterns are down
-  if (h === "ram") return now.getFullYear() === 2027 && day >= 125 && day <= 307;
+  // 羊年 (New Year is 6 February 2027): from the day the site puts its Lunar New Year skin on until well after the lanterns
+  if (h === "ram") return now.getFullYear() === 2027 && day >= 121 && day <= 307;
   return null;
 }

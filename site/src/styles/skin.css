@@ -195,6 +195,12 @@
     font-size: var(--text-xs);
   }
 }
+/* (a word there is no room for on a phone) */
+@media (max-width: 559px) {
+  .season-more {
+    display: none;
+  }
+}
 .season-bars {
   display: inline-flex;
   align-items: flex-end;

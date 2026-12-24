@@ -24,3 +24,14 @@ export const NEWYEAR_FILES: Recorded[] = [
   { id: "morning", zh: "清晨", en: "Morning Mood", calm: true, file: "/sounds/newyear/morning-46f8cf2e.mp3", secs: 53.793107 },
   { id: "canon", zh: "卡农", en: "Canon in D", calm: true, file: "/sounds/newyear/canon-543c0fac.mp3", secs: 58.064512 },
 ];
+export const CNY_FILES: Recorded[] = [
+  { id: "goldsnake", zh: "金蛇狂舞", en: "Dance of the Golden Snake", calm: false, file: "/sounds/cny/goldsnake-6d746cb0.mp3", secs: 58.181814 },
+  { id: "thunder", zh: "旱天雷", en: "Thunder in a Dry Season", calm: false, file: "/sounds/cny/thunder-ab0d0776.mp3", secs: 60.869569 },
+  { id: "fengyang", zh: "凤阳花鼓", en: "The Flower Drum of Fengyang", calm: false, file: "/sounds/cny/fengyang-4f23dd81.mp3", secs: 64.918027 },
+  { id: "bride", zh: "迎亲", en: "The Bride Comes by", calm: false, file: "/sounds/cny/bride-ad8d1c20.mp3", secs: 57.857143 },
+  { id: "visit", zh: "拜年", en: "A New Year's Visit", calm: false, file: "/sounds/cny/visit-41f50d5c.mp3", secs: 50.4 },
+  { id: "babeats", zh: "老八板", en: "Eight Beats", calm: true, file: "/sounds/cny/babeats-a14197bc.mp3", secs: 65.714286 },
+  { id: "bamboo", zh: "紫竹调", en: "Purple Bamboo", calm: true, file: "/sounds/cny/bamboo-18fca75e.mp3", secs: 61.621633 },
+  { id: "jasmineslow", zh: "茉莉花（慢）", en: "Jasmine Flower, slowly", calm: true, file: "/sounds/cny/jasmineslow-1cd48c90.mp3", secs: 61.714286 },
+  { id: "musicbox", zh: "新年好（八音盒）", en: "Happy New Year, on a music box", calm: true, file: "/sounds/cny/musicbox-f3090bab.mp3", secs: 46.956531 },
+];

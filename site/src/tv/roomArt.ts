@@ -10,7 +10,7 @@ export const roomArt = (name: Name) => {
   const worn = name.startsWith("room") && skin();
   return worn ? feastRoom(worn, name.slice(5) as Hour) : `${ART}/tv/${name === "room-night" ? "room" : name}.webp`;
 };
-/** The room dressed for a feast: a tree by the window (scripts/art/xmas.py), a tall clock and balloons (newyear.py). */
+/** The room dressed for a feast: a tree by the window (scripts/art/xmas.py), a tall clock and balloons (newyear.py), a kumquat tree and plum blossom (spring.py). */
 export const feastRoom = (worn: Skin, hour: Hour) => `/art/${worn}/v1/room${hour === "night" ? "" : `-${hour}`}.webp`;
 
 /** Paper lanterns in front of the window: the middle of each one's paper on the stage, and how wide its picture is. */
