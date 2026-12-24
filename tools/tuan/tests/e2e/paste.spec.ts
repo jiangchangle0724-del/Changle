@@ -220,3 +220,24 @@ test("先试试: on the 开店 page a pasted list is a shop to look at, before a
   await button(page, "加上这 4 样").click();
   expect(await page.evaluate(() => localStorage.getItem("tuan.list"))).toBeNull();
 });
+
+test("a tap before the sheet's script is here says it's on its way, and opens it when it has come", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, merchant);
+  await page.goto(`/tuan/my/new/${slug}`);
+  const way = page.getByRole("button", { name: /群里有现成的接龙/ });
+  await expect(way).toBeVisible();
+  // (whatever's asked for from now on takes its time)
+  let go = () => {};
+  const held = new Promise<void>((done) => void (go = done));
+  await page.route("**/tuan/assets/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await way.click();
+  await expect(way).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  go();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(way).not.toHaveAttribute("aria-busy");
+});

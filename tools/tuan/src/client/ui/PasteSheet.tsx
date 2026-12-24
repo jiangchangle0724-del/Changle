@@ -556,11 +556,16 @@ function PasteRow({ row, kind, had, tried, moving, at, onSet, onOption, onPick, 
         </label>
       )}
       <div class="paste-what">
-        {all ? (
-          <strong class="paste-known">{name}</strong>
-        ) : (
-          <input type="text" class="paste-name" name={`paste-name-${at}`} maxLength={60} autocomplete="off" aria-label={t("psName")} aria-invalid={tried && !name.trim() ? "true" : undefined} value={name} onInput={(event) => onSet({ name: event.currentTarget.value })} />
-        )}
+        <div class="paste-line">
+          {all ? (
+            <strong class="paste-known">{name}</strong>
+          ) : (
+            <input type="text" class="paste-name" name={`paste-name-${at}`} maxLength={60} autocomplete="off" aria-label={t("psName")} aria-invalid={tried && !name.trim() ? "true" : undefined} value={name} onInput={(event) => onSet({ name: event.currentTarget.value })} />
+          )}
+          <button type="button" class="icon-btn paste-out" aria-label={t("psLeave", { name })} onClick={() => onSet({ on: false })}>
+            <IconClose size={18} />
+          </button>
+        </div>
         {options.length === 1 ? (
           <div class="paste-sell">
             {price(options[0], 0)}
@@ -580,9 +585,6 @@ function PasteRow({ row, kind, had, tried, moving, at, onSet, onOption, onPick, 
         {facts(first).length > 0 && <p class="hint">{facts(first).join(" · ")}</p>}
         {known.length > 0 && <p class="paste-had">{changes.length === 1 ? t("psHaveNew", { was: money(had[changes[0].had!].price), now: money(cents(changes[0].price)!) }) : t("psHave")}</p>}
       </div>
-      <button type="button" class="icon-btn paste-out" aria-label={t("psLeave", { name })} onClick={() => onSet({ on: false })}>
-        <IconClose size={18} />
-      </button>
     </li>
   );
 }

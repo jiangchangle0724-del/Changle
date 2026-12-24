@@ -53,7 +53,7 @@ export const PASTE_STRINGS = {
   psCity: { zh: "温哥华", en: "Vancouver" },
   psMetro: { zh: "大温地区", en: "Metro Vancouver" },
   psRest: { zh: "没放进来的 {n} 行", en: "{n} line(s) not used" },
-  psRestLine: { zh: "取货、送货、付款和截单时间，在开店和开团的页面里另外设。", en: "Pickup, delivery, payment and closing times are set on their own pages." },
+  psRestLine: { zh: "这些不像商品，也没认出要填在哪里，你看一眼。", en: "These don't look like goods, or anything to fill in. Have a look." },
   psNoName: { zh: "有一样没写名字", en: "One of them has no name" },
   psNoPrice: { zh: "有一样的价钱不对", en: "One of the prices isn't right" },
   psFull: { zh: "一家店最多放 {n} 样，放不下了", en: "A shop holds {n} goods at most" },

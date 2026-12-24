@@ -5373,6 +5373,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   margin-inline-end: calc(var(--space-2) * -1);
 }
 .paste-pics {
+  flex-shrink: 0;
   background: var(--color-surface);
   cursor: pointer;
 }
@@ -5464,9 +5465,20 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-2);
   min-width: 0;
 }
-.paste-sell {
+.paste-line {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
+}
+.paste-sell {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+/* (how a good with sizes is sold, on a line of its own under them) */
+.paste-sell > select:only-child {
+  grid-column: 1 / -1;
 }
 .paste-what :is(input, select) {
   min-width: 0;
@@ -5486,7 +5498,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   font-weight: 700;
 }
 .paste-what .paste-option {
-  flex: 1;
   font-weight: 400;
 }
 .paste-what .paste-option:read-only {
@@ -5499,7 +5510,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .paste-price {
   position: relative;
-  flex: 1;
   min-width: 0;
 }
 .paste-price > span {
@@ -5521,7 +5531,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   box-shadow: inset 0 0 0 2px var(--color-danger);
 }
 .paste-what select {
-  flex: 1;
+  width: 100%;
   padding: 0 calc(var(--space-4) + var(--space-3)) 0 var(--space-3);
   -webkit-appearance: none;
   appearance: none;
@@ -5538,7 +5548,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .paste-out {
   flex-shrink: 0;
-  margin-inline: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+  margin-inline-end: calc(var(--space-3) * -1);
   background: none;
   box-shadow: none;
   color: var(--color-text-2);
