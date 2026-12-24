@@ -29,6 +29,22 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
+/**
+ * 拍一张。CI 上的 WebKit 偶尔有一张怎么也拍不成（12-24：等了 30 秒；同一个画面本地连拍 14 次，每次 0.2 秒）：
+ * 页面还活着就再拍，三次都不行才算坏；页面没反应了马上算坏，那是真的卡死。
+ */
+async function snap(p, path) {
+  for (let n = 1; ; n++) {
+    try {
+      return await p.screenshot({ path, timeout: 12000 });
+    } catch (e) {
+      const alive = await Promise.race([p.evaluate(() => true).catch(() => false), new Promise((r) => setTimeout(() => r(false), 6000))]);
+      console.log(`     （第 ${n} 次没拍成，页面${alive ? '还活着，再拍' : '没反应了'}：${path}）`);
+      if (!alive || n === 3) throw e;
+    }
+  }
+}
+
 /** 看得见的键里，出了画面的、被外面的框切掉的、中心点不到的。横着能滑的一排（玩法、帽子）滑得到就不算。 */
 const trouble = () => {
   const top = [...document.querySelectorAll('.sheet')].pop();
@@ -94,7 +110,7 @@ async function walk(device, full, lang = 'zh') {
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   p.on('request', (r) => asked.set(r.url(), (asked.get(r.url()) ?? 0) + 1));
   const see = async (name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-${String(++shot).padStart(2, '0')}.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-${String(++shot).padStart(2, '0')}.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：${name}`, !bad.length, bad.join('；'));
   };
@@ -193,7 +209,7 @@ async function fell(device, lang) {
   check(`${who}：掉到最底下，过几秒问要不要回检查点`, shown && !soon, soon ? '一掉下来就问' : '');
   if (shown) {
     await p.waitForTimeout(500);
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-fell.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-fell.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：问的那个键不压着别的键`, !bad.length, bad.join('；'));
     await p.locator('#fellBtn').tap();
@@ -224,7 +240,7 @@ async function evening(device, lang, rounds) {
   await host.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
   const pad = await page(`/hang-on/pad/?render=0&lang=${lang}&code=${await host.evaluate(() => hangOn.link.code)}`);
   const see = async (p, name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-night-${name}.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-night-${name}.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：${name}`, !bad.length, bad.join('；'));
   };
@@ -294,7 +310,7 @@ async function chase(device, lang) {
   };
   let n = 0;
   const see = async (p, name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-chase-${++n}.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-chase-${++n}.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：${name}`, !bad.length, bad.join('；'));
   };

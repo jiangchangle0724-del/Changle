@@ -143,7 +143,7 @@ type PadInput = {
   ay: number;         // 摇杆 y，-1..1（上为负）
   gl: boolean;        // 左手抓
   gr: boolean;        // 右手抓
-  act?: 'summon' | 'emote' | 'item' | 'back';   // 偶发动作，可省。手柄连发十几帧保证送到，主机 1 秒内同一个动作只算一次（道具按冷却算）。back：自己回检查点
+  act?: 'summon' | 'emote' | 'item' | 'back';   // 偶发动作，可省。手柄连发 0.2 秒保证送到（照时间不照帧，不留到下一局，pad/press.ts），主机 1 秒内同一个动作只算一次（道具按冷却算）。back：自己回检查点
 };
 ```
 
