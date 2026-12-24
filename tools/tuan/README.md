@@ -54,6 +54,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
 | `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. Its 满减 and codes are set here too (below). |
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
+| `/tuan/my/s/<shop>/run` | 送货: which deliveries go out this time and in what order, then a door at a time (送货路线, below). |
 | `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
 | `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
 | `/tuan/my/s/<shop>/codes` | 桌上的码: what the tables may ask for, and their codes to print (桌码, below). |
@@ -1616,6 +1617,34 @@ at the top of the shop's page and of each of its group buys' (`ShopCard.notice`,
 through its last day), amber with a megaphone. Its people still read one whose day has passed
 (`MyShopPage.notice`), unticked, its words kept to hang again. Saved with the rest of the shop
 (`{ notice: { text, until } | null }`; left out, it stays as it is); one that doesn't hold is `notice` (400).
+
+## 送货路线
+
+A round of deliveries (T115, 2026-12-23, after Shopify's Local Delivery): 订单 says how many there are to bring and leads to
+送货 (`ui/Run.tsx`, `i18n-run.ts`), for whoever may handle orders, helpers too.
+
+* **Which, and in what order.** What's agreed to, not mailed, its goods in and for today or for no day in particular is
+  ticked already; the rest is under it, a tap away. The order is worked out here (`src/engine/route.ts`) from about where
+  each door is, which its postal code's first three characters say (`src/engine/fsa.ts`: 174 areas from
+  [GeoNames](https://www.geonames.org), CC BY 4.0, by way of npm's zipcodes-plus, some moved to where people live), or the
+  city it names. No address goes to a map service for it. Times that were booked are kept to; the bridges count (between
+  Richmond, the city, the North Shore and south of the Fraser); it starts from the shop's own pickup points, whichever one
+  is picked. An address that says nothing of where it is comes last, and is marked. By hand: a row is dragged by its
+  handle, or moved with the arrows (`ui/arrange.ts`). The small picture over the list is a sketch, no map (`sketchOf`).
+* **On the road** (`src/engine/run.ts`, `src/server/runs.ts`, `migrations/0083_runs.sql`): one door at a time, with its
+  address, note, goods and what's to be paid; the phone's own map, calling and texting; and one button, 送到了, which hands
+  the order over and marks its money taken in the same tap (a price that changed meanwhile is said first). Nobody in: last
+  of the round, or another day. Any door can be gone to first, and what's done can be taken back. 25 doors at most; over
+  with the last one, when the driver says so, or after 14 hours by itself. Several people may each be on one of their own;
+  nobody's door is in two.
+* **Whoever waits** sees how many doors are before theirs: on the ticket (a road with the van on it, `Ticket.tsx` `Road`),
+  in the cart and in 我的. With alerts on, their phone hears three times at most: off we go, you're next, and a door that
+  was put last is next again. Nobody sees whose the other doors are, or where.
+* **No signal**: what's done is kept on the phone (`api-run.ts`, `localStorage` `tuan.run.<round>`: order codes and cents)
+  and sent, in the order it was done, once there is.
+* **An example shop's** is played on the phone: six made-up deliveries to Burnaby's libraries, city hall and the like
+  (`sampleDrops`), nothing sent. 定制 that's delivered isn't in a round yet.
+* Rounds are deleted after 60 days (`expireRuns`), an account's name with the account.
 
 ## 休息几天
 

@@ -1219,7 +1219,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
-    db.prepare("UPDATE runs SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
   return orders.meta.changes;
 }

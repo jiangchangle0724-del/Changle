@@ -348,7 +348,7 @@ describe("送货路线 at a shop", () => {
       vi.useRealTimers();
     }
     await forgetAccount(env.DB, (ACCOUNTS[LEADER] as { id: string }).id);
-    expect((await env.DB.prepare("SELECT account FROM runs WHERE id = ?").bind(id).first<{ account: string }>())!.account).toBe("");
+    expect(await env.DB.prepare("SELECT account, who, ended_at IS NOT NULL AS ended FROM runs WHERE id = ?").bind(id).first()).toEqual({ account: "", who: "", ended: 1 });
     await expireRuns(env.DB, Date.now() + 61 * 86_400_000);
     expect(await env.DB.prepare("SELECT 1 FROM runs WHERE id = ?").bind(id).first()).toBeNull();
   });
