@@ -4,7 +4,7 @@
  * ios_touch/finger/Finger.swift, which presses where it's told). Neither has to look into the other, which is what makes
  * it quick on a slow Mac: Safari's own driver (`HAND=driver`) needs minutes for a session there, and often gets none.
  */
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
@@ -17,6 +17,11 @@ const page = () => {
   const me = Math.random().toString(36).slice(2);
   window.touchDowns = 0;
   addEventListener("pointerdown", (e) => ((window.touchDowns += 1), (window.touchAt = [e.clientX, e.clientY])), { capture: true, passive: true });
+  // (what became of the last press: a phone too busy to notice the finger lifting takes a tap for a long press, and no click comes)
+  let last = [];
+  for (const what of ["pointerdown", "pointerup", "pointercancel", "contextmenu", "click"])
+    addEventListener(what, (e) => (what === "pointerdown" && (last = []), last.push([what, Math.round(e.timeStamp)])), { capture: true, passive: true });
+  window.touchLast = () => last.map(([what, t]) => `${what} +${t - last[0][1]}`);
   const work = async () => {
     let back = {};
     for (;;) {
@@ -40,7 +45,8 @@ const page = () => {
   void work();
 };
 
-export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.html" }) {
+/** `patience`: how many times longer than on a quick computer anything may take */
+export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.html", patience = 1 }) {
   const base = `http://127.0.0.1:${port}`;
 
   /* ---------------- the page's side */
@@ -94,13 +100,15 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   /* ---------------- the finger's side */
   const wanted = [];
   const pressing = new Map();
+  const looks = new Map(); // the pictures asked for: where each goes
   let fingerSeen = 0;
   const finger = (what, most = 60_000) =>
     new Promise((ok, no) => {
       const id = ++ids;
       const late = setTimeout(() => (pressing.delete(id), no(new Error(`the finger didn't ${what.do} in ${most / 1000} s`))), most);
       pressing.set(id, () => (clearTimeout(late), ok()));
-      wanted.push({ id, ...what });
+      if (what.to) looks.set(id, what.to);
+      wanted.push({ id, ...what, to: undefined });
     });
 
   const answers = {
@@ -108,7 +116,17 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     "/__did": (w) => (pressing.get(w.id)?.(), pressing.delete(w.id), {}),
   };
   const server = createServer((q, s) => {
-    const { pathname } = new URL(q.url, base);
+    const { pathname, searchParams } = new URL(q.url, base);
+    if (pathname === "/__look") {
+      const got = [];
+      q.on("data", (d) => got.push(d));
+      q.on("end", () => {
+        const to = looks.get(Number(searchParams.get("id")));
+        if (to) writeFileSync(to, Buffer.concat(got));
+        s.end("{}");
+      });
+      return;
+    }
     if (pathname === "/__ear" || answers[pathname]) {
       let said = "";
       q.on("data", (d) => (said += d));
@@ -168,7 +186,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   /** the middle of something (or a place beside it), on the glass, once nothing lies over it */
   const spot = async (css, i = 0, [ox, oy] = [0, 0]) => {
     let last;
-    for (const end = Date.now() + 5000; Date.now() < end; await wait(150)) {
+    for (const end = Date.now() + 5000 * patience; Date.now() < end; await wait(150)) {
       last = await js(`(() => {
         const all = [...document.querySelectorAll(${JSON.stringify(css)})], el = all.at(${i}), v = window.visualViewport;
         if (!el) return { none: all.length };
@@ -206,9 +224,18 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       for (let k = 0; k < 2; k++) {
         const p = await spot(css, i, offset);
         await finger({ do: "tap", x: p.x, y: p.y });
-        if (await felt(p.downs, css)) return;
+        if (!(await felt(p.downs, css))) continue;
+        // a tap is a finger that lifts at once (some buttons act as it comes down, and never want a click); a long press,
+        // or one the phone took for something else, is pressed again. (A page that has gone has nothing to say about it)
+        for (const end = Date.now() + 1500 * patience; Date.now() < end; await wait(150)) {
+          const last = await js("window.touchLast?.() ?? ['click +0']", 8000).catch(() => ["click +0"]);
+          const at = (what) => Number(/\+(\d+)/.exec(last.find((x) => x.startsWith(what)) ?? "")?.[1] ?? NaN);
+          if (at("click") >= 0 || at("pointerup") < 450) return;
+          if (at("pointercancel") >= 0 || at("contextmenu") >= 0) break;
+        }
+        say(`no tap on ${css} [${i ?? 0}]:`, (await js("window.touchLast()").catch(() => [])).join(", "));
       }
-      throw new Error(`${css} [${i}]: pressed twice, and the page felt nothing`);
+      throw new Error(`${css} [${i}]: pressed twice, and it was no tap`);
     },
     hold: async (css, ms) => {
       const p = await spot(css);
@@ -223,6 +250,8 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     // (its keyboard is up, from the tap before; the letters themselves are put in, as a finger on its keys would be minutes)
     type: (css, text) =>
       js(`(() => { const el = document.querySelector(${JSON.stringify(css)}); el.focus(); const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set; let s = el.value; for (const c of ${JSON.stringify(text)}) { s += c; set.call(el, s); el.dispatchEvent(new Event("input", { bubbles: true })); } return el.value; })()`),
+    /** a picture of the glass, taken by the finger */
+    look: (to) => finger({ do: "look", to }, 180_000),
     finger,
     wanted,
     did: (id) => answers["/__did"]({ id }),
