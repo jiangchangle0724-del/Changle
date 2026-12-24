@@ -99,6 +99,8 @@ body {
 /* the browser's own surfaces carry the palette too: what is selected in a field, the caret, scrollbars */
 ::selection { background: color-mix(in srgb, var(--color-accent) 24%, transparent); color: var(--color-text); }
 input, textarea { caret-color: var(--color-accent); }
+/* (what a field says while it is empty: Safari's own grey is too light to read) */
+::placeholder { color: color-mix(in oklab, var(--night) 58%, var(--color-paper)); opacity: 1; }
 html { scrollbar-color: color-mix(in srgb, var(--color-text-2) 45%, transparent) transparent; }
 h1,
 p {
@@ -452,7 +454,7 @@ html[data-standalone] .foot,
 /* A line runs as wide as its column, and the last one is never a lone character or a full stop (where the browser
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
-/* (a sentence of a line or two breaks between its parts, not inside a Chinese word) */
+/* (a sentence of a line or two breaks between its parts, not inside a Chinese word; ui/sentence.tsx says where to Safari) */
 :is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
 .insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */

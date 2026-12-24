@@ -1,7 +1,7 @@
 // Whether this screen stands the 3D travelers on the board (ui/World3D.tsx draws them): the setting,
 // WebGL, motion, a light phone, and whether the board was found too slow this visit. On its own so the
 // team faces (ui/common.tsx, the travelers' portraits) can ask without loading the 3D layer's code.
-import { lightDevice } from "../art/satellite";
+import { lightDevice } from "../device";
 import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
 

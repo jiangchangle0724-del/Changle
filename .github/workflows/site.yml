@@ -90,6 +90,7 @@ jobs:
       - run: npx tsx tests/nights.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
+      - run: npx tsx tests/carols.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/found.test.ts
       - run: npx tsx tests/keep.test.ts
@@ -104,6 +105,8 @@ jobs:
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/rogue-eye.test.ts
       - run: npx tsx tests/tune.test.ts
+      - run: npx tsx tests/find.test.ts
+      - run: npx tsx tests/ours.test.ts
       - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts

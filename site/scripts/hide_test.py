@@ -44,8 +44,7 @@ def t_hide_online(browser):
         g.wait_for_url(GAME, timeout=10000)
     num = GAME.search(host.url).group(1)
     ok(num in mia.url, f"both phones went to room {num}")
-    # the game is played sideways: held upright (as at the table), it asks; then the phones turn
-    ok(until(lambda: host.locator(".turn-layer").count() == 1), "held upright, the game asks to turn the phone")
+    # the lobby reads either way up, as at the table (a round lies on its side in an upright page: the game's own tests); then the phones turn
     for g in (host, mia):
         g.set_viewport_size({"width": 844, "height": 390})
     tv.wait_for_url(re.compile(r"/hide/tv/" + num + r"\?table=" + code), timeout=10000)

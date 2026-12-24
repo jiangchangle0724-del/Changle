@@ -18,7 +18,7 @@ import { Spill } from "./living";
 import { lookOf, stepOf, useFoley, useStaging, type Look } from "./scape";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
-import { moodFaces, revealMoods } from "./moods";
+import { moodFaces, revealMoods, twistFaces } from "./moods";
 import { useActCue, useTalking, useTwistHold } from "./Act";
 import { Casting, castingWait, useCasting } from "./Casting";
 import { Slips, Writing } from "./Own";
@@ -207,7 +207,7 @@ function Theatre({ v, cue, holding, actors, sound, filming, look }: { v: DramaVi
       <Spill look={open ? look : null} />
       <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late} look={look}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
-        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
+        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? { ...(holding && v.twist ? twistFaces(v.cast) : {}), ...moodFaces(live) } : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}
         {(acting || reveal) && <TossLayer key={v.phase} v={v} sound={sound} zh={zh} big />}
         <Curtain open={open} sound={sound} />

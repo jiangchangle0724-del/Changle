@@ -172,4 +172,73 @@ final class Finger: XCTestCase {
     say("8 a swipe up the page", "marked by it", "\(times(": 有空").count - before)", times(": 有空").count == before)
     picture("8 a swipe up the page")
   }
+
+  /// The one who asks, once the time is set: where it is, pasted from what a map's 分享 leaves (run.sh put it on the
+  /// phone's clipboard), with the phone's own menu and then with our button. This phone has said its name at the
+  /// friend's table by now.
+  func test3Place() throws {
+    func button(_ words: String) -> XCUIElement { page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+    let send = page.buttons["发给朋友"]
+    try open(gathering.deletingLastPathComponent(), until: send)
+    send.tap()
+    let title = page.staticTexts["桌子摆好了"].firstMatch
+    guard title.waitForExistence(timeout: 60) else { return say("8 another gathering", "the sheet to send it with", "not there", false) }
+    sleep(3)
+    drag(middle(title), 0, 330)
+    sleep(3)
+    let evening = times("晚上: 没空").element(boundBy: 0)
+    guard evening.waitForExistence(timeout: 10) else { return say("8 another gathering", "an evening", "not there", false) }
+    evening.tap()
+    page.buttons["填好了"].tap()
+    let field = page.textFields.firstMatch
+    // (a friend answers too, run.sh sees to it: nobody sets a time alone)
+    guard button("就定").waitForExistence(timeout: 90) else { picture("8 a seat"); return say("8 a seat", "the button that sets the time", "not there", false) }
+    sleep(4)
+    button("就定").tap()
+    let add = page.buttons["加上地点"]
+    guard add.waitForExistence(timeout: 60) else { picture("9 the ticket"); return say("9 the ticket", "the place for a place", "not there", false) }
+    sleep(12)
+    look("9 the ticket", [("the place for a place", add), ("加到日历", page.links["加到日历"]), ("发到群里", page.buttons["发到群里"])])
+
+    add.tap()
+    guard field.waitForExistence(timeout: 20) else { return say("10 where it is, as it opens", "field", "not there", false) }
+    let save = page.buttons["写到票上"]
+    say("10 where it is, as it opens", "the keyboard comes by itself", "", keysUp())
+    look("10 where it is, as it opens", [("field", field)])
+    if !keys.exists { field.tap(); _ = keysUp() }
+
+    /// What came in from the map: the name by itself, and its link kept.
+    func came(_ when: String) {
+      sleep(4)
+      let name = field.value as? String ?? "–"
+      say(when, "the name by itself", name, name == "Science World")
+      say(when, "its link is kept", "", page.staticTexts["地图链接带上了"].exists)
+      look(when, [("field", field), ("button", save)])
+    }
+    // (the phone's own menu over the field, in whichever language it speaks)
+    let menu = safari.menuItems.matching(NSPredicate(format: "label IN {'粘贴', 'Paste'}")).firstMatch
+    field.press(forDuration: 1.2)
+    if !menu.waitForExistence(timeout: 8) { field.tap() }
+    if menu.waitForExistence(timeout: 8) { picture("11 the phone's own menu"); menu.tap() } else { say("11 pasted with the phone's menu", "the menu", "not there", false) }
+    came("11 pasted with the phone's menu")
+
+    if page.buttons["不带"].exists { page.buttons["不带"].tap() }
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14))
+    let button = page.buttons["粘贴"]
+    look("12 the field empty again", [("field", field), ("粘贴", button)])
+    button.tap()
+    // (the phone asks, wherever the finger was)
+    let asks = menu.waitForExistence(timeout: 8)
+    say("13 粘贴, tapped", "the phone asks first", asks ? "yes" : "no", true)
+    picture("13 the phone asks first")
+    if asks { menu.tap() }
+    came("13 粘贴, tapped")
+    if (field.value as? String) != "Science World" { field.tap(); field.typeText("Science World") }
+
+    save.tap()
+    sleep(5)
+    let there = page.links.matching(NSPredicate(format: "label CONTAINS 'Science World'")).firstMatch
+    look("14 on the ticket", [("the place", there)])
+    say("14 on the ticket", "the sheet has gone", save.exists ? "no" : "yes", !save.exists)
+  }
 }

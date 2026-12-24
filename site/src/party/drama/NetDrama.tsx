@@ -37,7 +37,7 @@ import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
-import { moodFaces } from "./moods";
+import { moodFaces, twistFaces } from "./moods";
 import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
@@ -158,7 +158,9 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const staging = useStaging(v);
   const quiet = !sound || screen || listening || famous.watching;
   useDramaMusic(v, !quiet, now, { st: staging, cue });
-  useFoley(v, staging, cue, !quiet && isHost, now);
+  // (朗读: from a phone that isn't being read from, which may be listening, and then can't make a sound)
+  const plays = v.mode === "read" ? players.find((p) => p.on && !v.cast.some((c) => c.pid === p.id))?.id : undefined;
+  useFoley(v, staging, cue, !quiet && (plays ? plays === me : isHost), now);
   // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
   const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
@@ -232,7 +234,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         <Cast
           actors={actors}
           tags={act_ ? moodTags(live, zh) : undefined}
-          moods={act_ ? moodFaces(live) : undefined}
+          moods={act_ ? { ...(hold.holding && v.twist ? twistFaces(v.cast) : {}), ...moodFaces(live) } : undefined}
           speaking={act_ && !hold.holding ? cue?.who : undefined}
           talking={talking}
           dress={dressOf(v)}
@@ -340,7 +342,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {v.phase === "brief" &&
           (acting && !casting.on && !v.ready.includes(me) ? (
             <>
-              {v.mode === "read" && v.read ? <ReadingCard key={`${v.round}-${me}`} r={v.read} inShell onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} /> : myCard(false)}
+              {v.mode === "read" && v.read ? <ReadingCard key={`${v.round}-${me}`} r={v.read} inShell onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} scape={v.scape !== false} onScape={(on) => g("scape", { on })} /> : myCard(false)}
               {hurry}
               <Dock>{actionRow}</Dock>
             </>
@@ -377,7 +379,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             {along ? (
               <>
                 <Reader a={along} v={v} c={cue} />
-                <ReaderWay a={along} />
+                <ReaderWay a={along} scape={v.scape !== false} onScape={(on) => g("scape", { on })} />
               </>
             ) : (
               <CueCard v={v} c={cue} actors={actors} me={me} now={now} culprit={!!v.me?.culprit} mood={asked} hold={hold} />

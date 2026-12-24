@@ -35,8 +35,7 @@ device plays it: the big screen if there is one, otherwise the landing team's ph
 The middle of the board is a toy sea with an island for each region: a city somebody buys gets its
 landmark there and a flag in the team's colour, and a team crossing to another region flies from island to
 island, once its token is down on the ring. On most screens it's all in 3D (`world3d.js`); a screen that
-can't have that shows pictures of the same toys and islands. (NASA's satellite pictures, there until 12-22,
-still ship with the game but nothing uses them.)
+can't have that shows pictures of the same toys and islands.
 
 Rio's samba: a team that lands on Rio may dance for the table's scores. Its phone shows a ready
 card (stand up, leave room for a step), and nothing starts until it presses Start; left alone for a
@@ -94,7 +93,7 @@ How the game looks and moves, and what a design change has to keep: [DESIGN.md](
 | `src/client/art` | The art, all drawn in code (SVG): 22 city posters, passport stamps, characters, the round board, the route map. |
 | `src/client/fonts` | Font subsets made by `npm run fonts` (SIL Open Font License; licences alongside). |
 | `src/local` | The single-device demo (`dist/demo.html`): the same client with the room running in the page. |
-| `scripts` | `build.mjs` builds the pages; `sim.ts` re-runs the step-3 report; `tune.ts` is the step-3 rent tuner; `fonts.mjs` and `gen-world.mjs` remake the fonts and the drawn map; `satellite.mjs` remakes the satellite pictures from NASA's (needs ImageMagick with WebP); `music.mjs` makes the music from the score in `music/` (needs FluidSynth 2.3+ and ffmpeg with LAME; it fetches the GeneralUser GS SoundFont from GitHub once). |
+| `scripts` | `build.mjs` builds the pages; `sim.ts` re-runs the step-3 report; `tune.ts` is the step-3 rent tuner; `fonts.mjs` and `gen-world.mjs` remake the fonts and the drawn map; `music.mjs` makes the music from the score in `music/` (needs FluidSynth 2.3+ and ffmpeg with LAME; it fetches the GeneralUser GS SoundFont from GitHub once). |
 | `src/samples` | The step-5 style sheet (three art directions side by side), built to `dist/styles.html`. |
 | `tests` | Engine and room tests (Node), and phone-in-a-browser tests (`tests/e2e`, Playwright). |
 

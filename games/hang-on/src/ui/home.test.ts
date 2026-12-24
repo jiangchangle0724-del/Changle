@@ -51,6 +51,21 @@ describe('大厅的大键：不会只是灰着，写清楚差什么、一按就�
   });
 });
 
+describe('派对夜（12-23）', () => {
+  const party = (at: number, on = true) => ({ on, at, rounds: [], rows: [] });
+  test('选着它：开始派对；打到一半回来：接着打；人不够照样写差几个', () => {
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, party: party(0) }))).toMatchObject({ text: '开始派对', act: 'start' });
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, party: party(2) }))).toMatchObject({ text: '接着打', act: 'start' });
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, canStart: false, party: party(2) }))).toMatchObject({ act: null });
+    expect(startOf(menu({ side: 'multi', players: 1, min: 2, canStart: false, party: party(0) }))).toMatchObject({ text: '还差 1 个人', act: 'invite' });
+    expect(whatText(menu({ party: party(0) }))).toBe('派对夜');
+  });
+  test('没选着的时候和以前一样', () => {
+    expect(startOf(menu({ side: 'multi', players: 2, min: 2, party: party(0, false) }))).toMatchObject({ text: '开始', act: 'start' });
+    expect(whatText(menu({ party: party(3, false) }))).toBe('单人闯关 · 简单');
+  });
+});
+
 test('关卡卡片上写的是什么局', () => {
   expect(whatText(menu())).toBe('单人闯关 · 简单');
   expect(whatText(menu({ side: 'multi', mode: 'race', teams: true }))).toContain('甜咸两队');

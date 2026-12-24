@@ -56,16 +56,19 @@ type Props = {
   /** at a table of phones: whether it's a race to answer or everyone picks */
   race?: boolean;
   onRace?: (race: boolean) => void;
+  /** 一人一首: how many songs each, in place of how many in all */
+  each?: number;
+  onEach?: (each: number) => void;
 };
 
 /** How it's played, in a few words: 轻松 · 8 首. */
-export const howSays = ({ how, level = true, race }: Pick<Props, "how" | "level" | "race">, zh: boolean) => {
+export const howSays = ({ how, level = true, race, each }: Pick<Props, "how" | "level" | "race" | "each">, zh: boolean) => {
   const answer = ANSWERS.find((a) => a.race === race);
-  return [level && levelName(how.level, zh), answer && (zh ? answer.zh : answer.en), songsWord(how.total, zh)];
+  return [level && levelName(how.level, zh), answer && (zh ? answer.zh : answer.en), each ? (zh ? `每人 ${each} 首` : each === 1 ? "1 song each" : `${each} songs each`) : songsWord(how.total, zh)];
 };
 
 /** What can be chosen, in the same sheet as every game's (GameShell `setup`). */
-export function HowBody({ how, onHow, level = true, race, onRace }: Props) {
+export function HowBody({ how, onHow, level = true, race, onRace, each, onEach }: Props) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const answer = ANSWERS.find((a) => a.race === race);
@@ -91,7 +94,11 @@ export function HowBody({ how, onHow, level = true, race, onRace }: Props) {
           }}
         />
       )}
-      <Choice label={zh ? "放几首" : "How many songs"} value={how.total} options={COUNTS.map((n) => ({ value: n, label: n }))} onPick={(n) => onHow({ ...how, total: n })} />
+      {each ? (
+        <Choice label={zh ? "每人放几首" : "Songs each"} value={each} options={[1, 2, 3].map((n) => ({ value: n, label: n }))} onPick={(n) => onEach?.(n)} />
+      ) : (
+        <Choice label={zh ? "放几首" : "How many songs"} value={how.total} options={COUNTS.map((n) => ({ value: n, label: n }))} onPick={(n) => onHow({ ...how, total: n })} />
+      )}
     </>
   );
 }

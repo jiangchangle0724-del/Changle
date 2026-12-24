@@ -1267,7 +1267,25 @@ html.has-sheet body {
   gap: var(--space-4);
 }
 
-/* where it is: the map's link that came along with what was pasted, and who can see it */
+/* where it is: what was copied in a map comes with one tap, at the end of the field while it's empty */
+.spot-in {
+  position: relative;
+}
+.spot-paste {
+  position: absolute;
+  right: calc((56px - var(--tap)) / 2);
+  bottom: calc((56px - var(--tap)) / 2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: calc(var(--r-field) - var(--space-1));
+  background: var(--color-raised);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* the map's link that came along, and who can see it */
 .spot-says {
   display: flex;
   flex-direction: column;
