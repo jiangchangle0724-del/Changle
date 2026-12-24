@@ -153,6 +153,8 @@ type Hooks = {
   ended(video: string): void;
   /** YouTube won't play it here */
   bad(video: string): void;
+  /** someone at this screen paused YouTube's own player, or played it on (a click on the video, a key): the room does the same */
+  hand(on: boolean, video: string): void;
 };
 
 /** How long a ready video takes to play once asked, at first (then learned: the middle of the last
@@ -167,6 +169,9 @@ const LEAD_MAX = 900;
 const ROLL_MS = 120;
 /** The player says where it is a little late (a few times a second): its start is the earliest of this many ms of its words. */
 const STARTS_MS = 2500;
+/** Stopped this long in the middle of a song, and nobody here asked it to (a jump stops it for a moment): someone paused it at the screen. Said again as often as this till the room has it. */
+const HAND_MS = 700;
+const HAND_AGAIN_MS = 2000;
 
 export class Tube {
   status: TubeStatus = "idle";
@@ -209,6 +214,9 @@ export class Tube {
   private starts: { at: number; start: number }[] = [];
   /** where the player last said it was */
   private lastT = -1;
+  /** since when it's paused though its song plays, and when the room was last told */
+  private handAt = 0;
+  private handSaid = 0;
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
@@ -439,6 +447,8 @@ export class Tube {
     this.mutedAt = 0;
     this.starts = [];
     this.lastT = -1;
+    this.handAt = 0;
+    this.handSaid = 0;
     if (status && status !== this.status) {
       this.status = status;
       this.h.status(status, this.armed);
@@ -478,6 +488,8 @@ export class Tube {
             onReady: () => this.ready(),
             onStateChange: (e) => {
               if (e.data === ENDED) this.look();
+              // (held by the room, and it plays: someone clicked it here)
+              if (e.data === PLAYING && this.step === "paused" && this.wasOn && performance.now() - this.stepAt > 300) this.h.hand(true, this.video);
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
@@ -806,6 +818,15 @@ export class Tube {
           this.h.ended(this.video);
           return;
         }
+        if (st === PAUSED) {
+          if (!this.handAt) this.handAt = now;
+          if (now - this.handAt > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
+            this.handSaid = now;
+            this.h.hand(false, this.video);
+          }
+          return;
+        }
+        this.handAt = 0;
         // where it is, each time it says so anew (an ad in the middle, a stall: it stands still)
         if (st !== PLAYING || t === this.lastT) return;
         this.lastT = t;

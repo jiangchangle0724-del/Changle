@@ -7,12 +7,12 @@ import { CARD_PAYMENT, classify } from "../core/classify";
 import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../core/dates";
 import { add, isMinor, total } from "../core/money";
 import { fold } from "../core/text";
-import { tidyName } from "../core/tidyname";
 import type { Store } from "../vault/sync";
 import { historyOf, netWorth } from "./balances";
 import { accounts, bookOf, imports, storedTxns, txns } from "./ledger";
 import { billDays, knownOf, leftData, seriesOf, throughOf, type Data, type Due, type Line } from "./left";
 import { onceFor } from "./once";
+import { lineTitle } from "./overview";
 import { reachOf } from "./reach";
 import { comingRound } from "./series";
 
@@ -55,7 +55,7 @@ function movesOf(store: Store, main: string, through: Day, data: Data): (from: D
       if (l.account !== main || l.amount >= 0 || l.posted > through) return [];
       const { category } = classify(l, book);
       if (category === null || data.kindOf(category) !== "transfer") return [];
-      return [{ l, kind: category === CARD_PAYMENT ? "card" as const : "move" as const, words: tidyName(l.description), other: l.pair === undefined ? undefined : home.get(l.pair) }];
+      return [{ l, kind: category === CARD_PAYMENT ? "card" as const : "move" as const, words: lineTitle(l), other: l.pair === undefined ? undefined : home.get(l.pair) }];
     });
     // (one whose other side is not in yet goes where the bank's same words have always gone before)
     const goes = new Map<string, Set<string>>();

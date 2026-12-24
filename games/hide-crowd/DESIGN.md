@@ -98,6 +98,19 @@ is the passers-by's 7.4, held): walking like a passer-by used to mean holding a 
 Out past the inner line is a run, its rim and knob turn amber, and a run shows. The keyboard and a gamepad
 drive the same knob.
 
+**A thumb is followed by the browser's touch events, never by pointer events** (`src/client/fingers.ts`,
+2026-12-23): with several fingers on the glass, once Chromium has taken one of them for a swipe it can stop
+sending the page pointer events for good, and the stick and the fist died together until the page was loaded
+again. Every touch also says which fingers there are, so a lift nobody heard is made good at the next one. A
+thumb that never left the glass while the controls went away and came back (the line dropped, the next stage)
+goes on walking, and one already resting there as they come up has the stick. Phones give a click to the first
+finger only, so what the other thumb taps while the first holds the stick (the menu, full screen) is clicked for
+it (`secondFinger`). A button that acts as it's pressed is spread with `onPress`; a new stick uses `holdOn`.
+
+**The phone's back button in a round never leaves the page** (`useBackFromRound`): on many phones a swipe in
+from the edge of the glass is one, and that's where a thumb on the stick starts. By yourself it leads back to the
+map; with friends the menu comes up, where leaving is a button, and the round goes on.
+
 ## The arena: floor, camera, the rules' marks
 
 How a round looks in 3D (`ui/Arena3D.tsx`, `camera.ts`). Steve's report of 2026-11-04 (half the
@@ -1063,6 +1076,8 @@ anybody.
 | `tools/studio/` | The studio the how-to-play films are drawn in, by the game's own people: hiding, walking, punching, and one for each of the other ways to play. |
 | `tools/blender/`, `tools/moves/` | The scripts that trimmed Quaternius's clips, and the one that built the sets the game used until 2026-12-21 (kept, with its files, in `tools/blender/source/`). |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
+| `src/client/fingers.ts` | The thumbs on the glass: a stick's finger, a button pressed as it's touched, a second finger's tap. |
+| `src/client/oops.ts`, `src/client/parts.ts`, `scripts/where.mjs` | What goes wrong on somebody's page, told to changle.ca's back office (数据 · 出错); a split-off part of the page that didn't come; reading a stack back to the source. |
 | `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
 | `src/client/i18n.ts` | Every word, in Chinese and English (`tests/strings.test.ts` checks both exist, no em dashes, no curly quotes). |
 
@@ -1224,7 +1239,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   while the page is shown is given up and opened again (timed on the page's own clock, so a device
   clock put forward drops nothing); the room's no (4004) is final. The stick counts as sent only
   when it went out, and goes out again when the line is back; any tilt of it is resent every 150 ms;
-  the controls come up and go with it let go. `?fps=1` shows the round trip and how late the latest
+  the controls go with it let go, and come up under a thumb that's still there. `?fps=1` shows the round trip and how late the latest
   frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before and on
   the change; the brief has what was taken and what wasn't).
 

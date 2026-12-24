@@ -2,10 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { MerchantName } from "./MerchantName";
-import { overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
+import { lineTitle, overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
-import { tidyName } from "../../../src/core/tidyname";
 import type { Rhythm as Repeat } from "../../../src/core/recurring";
 import { nextOf } from "../../../src/app/series";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -250,7 +249,7 @@ function FlowLines({ band, store, categoryText, open, close }: Pick<FlowProps, "
         <strong>{amountText(spent!, pick.currency)}</strong>
       </button>
       <ul class="list">{lines.map(({ txn, amount }) => <li class="flow-line" key={txn.id}>
-        <span>{dayText(txn.posted, todayHere())} · {tidyName(txn.description)}</span>
+        <span>{dayText(txn.posted, todayHere())} · {lineTitle(txn)}</span>
         <span>{amountText(amount, pick.currency)}</span>
       </li>)}</ul>
     </div>)}

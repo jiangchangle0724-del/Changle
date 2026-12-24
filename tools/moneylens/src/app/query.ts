@@ -1,7 +1,7 @@
 /** Ledger queries. Everything here is derived from the open book and the caller's calendar day.
  * No clock, storage or network. The index lives for one revision of the book, not one keystroke. */
 import { receivedFrom, spentOn } from "../core/analytics";
-import { classify, entryFor, type CategoryKind } from "../core/classify";
+import { classify, entryFor, whoOf, type CategoryKind } from "../core/classify";
 import { monthOf, type Day } from "../core/dates";
 import { historyOf } from "./balances";
 import type { Account, ImportRecord, Txn } from "../core/model";
@@ -64,10 +64,10 @@ function index(store: Store) {
     const classified = classify(txn, book);
     // A guess may drop numbers or trailing words from a name ("Over 100 Club").
     // Keep the full wording recognizable too, even after the person gives it an alias.
-    const names = [lineMerchant(txn, classified), txn.description];
+    const names = [lineMerchant(txn, classified), whoOf(txn), txn.description];
     if (hit) names.push(hit.name, ZH_NAMES[hit.name] ?? "");
     // Keep the bank's words and both dictionary names searchable after a rename too.
-    wording.set(txn.id, [txn.description, classified.merchant, hit?.name, hit && ZH_NAMES[hit.name]].join(" "));
+    wording.set(txn.id, [txn.description, txn.memo, classified.merchant, hit?.name, hit && ZH_NAMES[hit.name]].join(" "));
     for (const name of names) {
       const label = labelOf(name);
       if (!label) continue;

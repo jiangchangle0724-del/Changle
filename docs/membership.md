@@ -6,6 +6,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 ## 定了的事
 
 - **2026-12-22 Steve：「所有AI 做的都是VIP才有的功能」**（命运转盘的对话）：游戏和工具照旧全部免费、不限次；AI 做的事只给会员和站长，不限次（正常使用）。不是会员的人看得见这个功能、知道它做什么、有一个去会员页的入口，旁边照旧有免费的玩法。原来的「每个账号每天送 3 次」作废。正式收款还没开（下面第 3 步），所以现在能用 AI 的只有站长和站长送的会员。
+  - **例外，2026-12-23 Steve：「翻译放开」**：神回复的「回答配翻译」（`/ai/gloss`）所有人都能用，不用登录、不是会员也行。它有自己的上限（`site/worker/aiGloss.ts` 的 `FREE_GLOSS`）：一部手机一天 300 次、一个网络一天 1500 次，不是会员的人一个月合起来最多花 5 美元，到了就没有翻译，游戏照玩；会员和站长不受这几条限制。钱照样算在每月总上限里，另外单独记一行（`ai_spend` 的 `gloss@年-月`）。
 - 2026-12-12 到 12-22 的规则（作废）：每个账号每天送 3 次 AI（所有 AI 功能合起来，温哥华的半夜换一天）。计次的代码留着（`FREE_AI_A_DAY`，现在是 0），哪天想送几次，改这一个数字。
 - 2026-12-20 Steve 把 Claude API 钥匙放进了 Cloudflare `changle-rooms` 的 `ANTHROPIC_API_KEY`（加密的 Secret，他自己粘的），第一个 AI 功能真心话大冒险的「AI 出题」上线。网站自己每月最多花 `AI_MONTHLY_CAP_USD`（默认 20 美元），到了就停。
 - ~~随便、两清、MoneyLens：每个账号每样送 3 次，用完不再送（不是每月送）；会员不限次。~~（12-12 作废）
@@ -31,7 +32,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 0、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。页面上给不是会员的人看的，用 `site/src/member/MembersAi.tsx`：`MembersAi` 代替那个 AI 功能的表单，`MembersAiLine` 是一行字的入口；服务器照旧回 `{ off: "limit" }`，`/ai/status` 的 `left` 是 0（会员是 null）。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。会员专用的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、命运转盘的说一句 AI 来做（`/ai/wheel`，只送那句话、喝不喝酒、是不是全家；没做成不算）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算）、我从来没有的 AI 出题（`/ai/prompts`，只送玩法、辣不辣、今晚都是什么人和几个人；没出成不算）、额头便利贴的 AI 写一本（`/ai/words`，只送主题、是不是全家和它刚写过的词，大家自己写的词不送；没写成不算）、神回复的回答配翻译（`/ai/gloss`，只送题目和大家写的回答，不送是谁写的，题目里的名字换成「某人」；桌上有一位会员，全桌都看得到；没翻成不算）。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 0、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。页面上给不是会员的人看的，用 `site/src/member/MembersAi.tsx`：`MembersAi` 代替那个 AI 功能的表单，`MembersAiLine` 是一行字的入口；服务器照旧回 `{ off: "limit" }`，`/ai/status` 的 `left` 是 0（会员是 null）。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。会员专用的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、命运转盘的说一句 AI 来做（`/ai/wheel`，只送那句话、喝不喝酒、是不是全家；没做成不算）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算）、我从来没有的 AI 出题（`/ai/prompts`，只送玩法、辣不辣、今晚都是什么人和几个人；没出成不算）、额头便利贴的 AI 写一本（`/ai/words`，只送主题、是不是全家和它刚写过的词，大家自己写的词不送；没写成不算）。所有人都能用的 AI 功能：神回复的回答配翻译（`/ai/gloss`，只送题目和大家写的回答，不送是谁写的，题目里的名字换成「某人」；不算谁的次数，有自己的上限）。
 - 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，不会多放一次。`FREE_AI_A_DAY` 是 0 时只有会员和站长能过，`uses` 里不再多记。测试想看计次，把 `membership.ts` 的 `allowance.free` 设成 3。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`

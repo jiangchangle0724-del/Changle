@@ -317,10 +317,15 @@ function useWardrobe({ view, status, send }: Session): Wardrobe {
   return { hat, wear };
 }
 
-/** The phone's back button in a round by yourself: out of the round, not off the page. */
-function useBackOut(on: boolean, out: () => void): void {
-  const leave = useRef(out);
-  leave.current = out;
+/**
+ * The phone's back button while a round is on: never straight off the page. (On many phones a swipe in from the
+ * edge of the glass is one, and that's where a thumb on the stick starts; in WeChat it closed the page.) By
+ * yourself it's the way out of the round; with friends the round goes on, and the menu comes up (`stays`), where
+ * leaving is a button.
+ */
+function useBackFromRound(on: boolean, back: () => void, stays: boolean): void {
+  const act = useRef({ back, stays });
+  act.current = { back, stays };
   useEffect(() => {
     if (!on) return;
     const ours = () => !!(history.state as { hcRound?: boolean } | null)?.hcRound;
@@ -328,8 +333,9 @@ function useBackOut(on: boolean, out: () => void): void {
     const onPop = () => {
       // (a sheet over the round closed: still in it)
       if (ours()) return;
-      popped = true;
-      leave.current();
+      if (act.current.stays) history.pushState({ hcRound: true }, "");
+      else popped = true;
+      act.current.back();
     };
     // (after the sheet that started it has taken its own step back)
     const timer = window.setTimeout(() => {
@@ -444,7 +450,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     if (table) backToTable(table);
     else location.assign(`${BASE}/`);
   };
-  useBackOut(!!solo && playing, leave);
+  useBackFromRound(playing && !view?.ended, solo ? leave : () => setMenu(true), !solo);
   // (held upright too: it waits for you to turn the phone)
   usePause(!!solo && view?.phase === "playing", menu || rules || upright, () => rules || setMenu(true));
   const endForEveryone = () => {

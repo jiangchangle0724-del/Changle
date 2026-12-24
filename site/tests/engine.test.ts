@@ -3185,6 +3185,31 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: what the host's phone met on other nights comes after all the others", ownDice(() => {
+  const t = setup(3);
+  const see = () => t.view<V<"superlatives">>("p1");
+  const all = deckFor(["vancouver"]);
+  const fresh = all.slice(-5);
+  const met = all.slice(0, -5).reverse();
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["vancouver"] });
+  t.g("p1", "start", { met: fresh });
+  ok(see().phase === "setup", "nobody but the host brings them");
+  // (a list from who knows where: what isn't a title is left out)
+  t.g("p0", "start", { met: [...met, met[0], -1, 2.5, "7", null, SUPER_TITLES.length] });
+  const order: number[] = [];
+  for (let k = 0; k < all.length; k++) {
+    order.push(SUPER_TITLES.findIndex((x) => x.zh === see().title.zh));
+    t.g("p0", "skip");
+  }
+  ok([...order.slice(0, 5)].sort().join() === [...fresh].sort().join(), "the five nobody has seen come first");
+  ok(order.slice(5).join() === met.join(), "then the others, the one met longest ago first");
+  const u = setup(3);
+  u.act("p0", { a: "start", game: "superlatives" });
+  u.g("p0", "start", { met: "everything" });
+  ok(u.view<V<"superlatives">>("p1").phase === "vote", "a list that isn't one starts the night all the same");
+}));
+
 test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const table = (config: Record<string, unknown> = {}) => {
@@ -3907,7 +3932,7 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
-test("punchline: the other language under the answers, brought by one member's phone for the whole table", () => {
+test("punchline: the other language under the answers, brought by one phone for the whole table", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
   type PV = V<"punchline">;
@@ -3978,7 +4003,7 @@ test("punchline: the other language under the answers, brought by one member's p
   lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
   ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
   s.glosser = null;
-  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a phone that brings them none has: it would give the stock ones away");
   t.g("p2", "gloss", { lines: "no" });
   ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
 
@@ -12210,6 +12235,79 @@ test("dj: an ad held the song back (Dec 22): the TV says when it really started,
   advance(1000);
   g("p1", "pause", {});
   ok(!sc("place", { id, at: clock - 5000, was: deck().song!.at }), "paused: nothing");
+});
+
+test("dj: the TV gone in the middle of a night (Dec 23): its song and the 歌单 wait for it where it stopped, the phones know, and it plays on from there", () => {
+  const { e, tv, v, g, sc, deck, land, nothing, advance } = dec21("GO23", ["Amy", "Ben"]);
+  let bar = 4000;
+  const grid = () => ({ x: "grid", at: clock, bar: (bar += 1000), bpm: 125 });
+  e.setScreens(1);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  land();
+  g("p2", "req", { yt: [vid(2), "Second", "B"] });
+  const id = deck().song!.id;
+  ok(!deck().still && !deck().paused, "playing");
+  // refreshed at 1:00: its line closes, the page is back in a moment and waits for a press
+  advance(60_000 - (clock - deck().song!.at));
+  e.setScreens(0, tv);
+  ok(v().deck.still === false && !("goneAt" in v().deck), "its line closed: kept to the room (its Wi-Fi may be back in a second, playing on)");
+  advance(3000);
+  ok(e.screenHello(tv, false) === null, "its page again");
+  e.setScreens(1);
+  ok(sc("still", {}) && deck().still && Math.abs(deck().paused - deck().song!.at - 60_000) < 5, "it plays nothing yet: the song's held at 1:00, where it stopped, not where the clock is");
+  ok(!sc("still", {}), "said again: nothing new");
+  ok(nothing(g("p1", "play")) && nothing(g("p1", "next")) && nothing(g("p2", "prev")) && deck().still, "the phones' player waits for it too");
+  const waiting = (deck().reqs.length + (deck().up ? 1 : 0));
+  g("p1", "req", { yt: [vid(3), "Third", "C"] });
+  ok(deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "songs are asked for as ever");
+  advance(30 * 60_000);
+  ok(deck().song?.id === id && deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "half an hour: nobody's song has gone by unheard");
+  ok(sc("play", {}) && !deck().still && !deck().paused && Math.abs(clock - deck().song!.at - 60_000) < 5, "接着放: on from 1:00");
+  // its Wi-Fi gone for a while: it plays on by itself, and nothing here is touched
+  const at = deck().song!.at;
+  e.setScreens(0, tv);
+  advance(20_000);
+  e.setScreens(1);
+  ok(e.screenAct(tv, grid()) && deck().song!.at === at && !deck().still && !deck().paused, "back on its Wi-Fi: as if it had never gone");
+  // closed for good: at the end of the time a song may take, the room holds instead of going on
+  e.setScreens(0, tv);
+  advance(13 * 60_000);
+  ok(deck().still && deck().song?.id === id && deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "nobody came back: the night waits, with everyone's songs");
+  // another screen takes its place
+  ok(e.screenHello("tv-laptop1", false) === null, "a laptop instead");
+  e.setScreens(1);
+  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().still && !deck().paused, "接着放 there");
+  ok(e.screenAct("tv-laptop1", grid()) && !e.screenAct(tv, { x: "still" }) && !deck().still, "it's the one that plays now; the old one can't stop it");
+  // 暂停 pressed on a phone, then the TV's page opened again: held from the 暂停, and 接着放 carries it on
+  advance(10_000);
+  g("p2", "pause");
+  const into = deck().paused - deck().song!.at;
+  advance(60_000);
+  e.setScreens(0, "tv-laptop1");
+  e.screenHello("tv-laptop1", false);
+  e.setScreens(1);
+  ok(e.screenAct("tv-laptop1", { x: "still" }) && deck().paused - deck().song!.at === into, "held already: from then, not from when the page went");
+  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().paused && clock - deck().song!.at === into, "接着放: on from there");
+});
+
+test("dj: a second screen opened while the TV plays (Dec 23) doesn't stop the music; an older page that plays ends the wait by its bars", () => {
+  const { e, tv, g, sc, deck, land, advance } = dec21("SE23", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  land();
+  sc("grid", { at: clock, bar: 5000, bpm: 125 });
+  e.screenHello("tv-second1", false);
+  e.setScreens(2);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "it plays nothing, and the first does: nothing to hold");
+  advance(5 * 60_000);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "nor when the first has been quiet for a while (the room may have slept through its words)");
+  e.setScreens(1, tv);
+  advance(4000);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "the first's line closed 4 seconds ago: it may be back");
+  advance(5000);
+  ok(e.screenAct("tv-second1", { x: "still" }) && deck().still, "9 seconds: it's gone, and the other waits for a press");
+  e.screenHello(tv, false);
+  e.setScreens(2);
+  ok(e.screenAct(tv, { x: "grid", at: clock, bar: 6000, bpm: 125 }) && !deck().still && !deck().paused, "the first is back and gives its bars: the music plays, whatever its page knows to say");
 });
 
 test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {

@@ -61,6 +61,7 @@
 - `src/data/tunes.ts` 猜歌名的旋律
 - `src/data/straightface.ts` 一本正经的词卡（规则见 `src/shared/straightface/cards.ts`，扩库的任务卡在 `docs/codex-tasks/straightface/`）
 - `src/i18n.ts` 界面上的按钮和提示文字
+- `scripts/found.ts` 搜索引擎里看到的标题和介绍，以及 `/zh/…`、`/en/…` 网页上的「一局怎么玩」「大家常问」（中英文各写各的，不是翻译）。游戏改了规则，这里跟着改；几道题、几个人由 `tests/found.test.ts` 对着游戏自己的数查
 - 公仔（/me/toy）：有哪些零件在 `src/shared/toy.ts`，动作在 `src/account/toy/moves.ts`，零件怎么做、怎么加见 `scripts/toy/README.md`
 - 以前的写实小人（/me/figure，没有入口了）：动作在 `src/account/figure/pose/keys.ts` 里编（页面现解，`pose/rig.ts`，手臂不穿身体；`tests/figure.test.ts` 查），页面上的名字、道具、特效、表情在 `src/account/figure/moves.ts`；捏脸的滑杆、肤色、发型在 `src/account/figure/look.ts`（滑杆也要在 `scripts/figure/human.mjs` 里有）；怎么重做模型见 `scripts/figure/README.md`
 
@@ -137,6 +138,7 @@ python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑�
 python3 scripts/tune_film/takes.py       # 要带上页面自己的声音，用 tune_film/tape.py（猜歌名那 18 秒就是它拍的，README 在同一个文件夹）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
+python3 scripts/wheel_picture_check.py # 命运转盘的图（今晚的转盘）：几张难画的桌子，码用扫码的库读回来，再走一遍发出去、扫开；加 --webkit 是 Safari 的引擎
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
 python3 scripts/ui_inventory.py     # 盘点裸写的颜色、字号、阴影（docs/ui-inventory.md），清理后再跑看数字
 python3 scripts/net_test.py         # 模拟几部手机把联机游戏玩一遍

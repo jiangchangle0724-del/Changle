@@ -1,10 +1,11 @@
+import { bare } from "../i18n";
 import type { Wrong } from "./oops";
 
 // What is said of trouble on a page (oopsSend.ts sends it): where, on what, and which of the site's own lines.
 
 /** Which page, by its address: "g/draw-and-guess/play", "t/undercover". A table's code and a person's number stay here. */
 export function where(path: string, game = ""): string {
-  const [a = "", ...rest] = path.toLowerCase().split("/").filter(Boolean);
+  const [a = "", ...rest] = bare(path).toLowerCase().split("/").filter(Boolean);
   if (!a) return "home";
   if (a === "g" || a === "tools" || a === "games") return [a, ...rest.slice(0, 2)].filter((x) => /^[a-z0-9-]{1,32}$/.test(x)).join("/").slice(0, 60);
   if (a === "t" || a === "tv") return game ? `${a}/${game}` : a;
