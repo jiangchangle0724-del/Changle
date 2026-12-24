@@ -71,15 +71,17 @@ for (const { path, file } of pages)
 // 一个人当裁判 (scripts/openingSerious.ts): its first page is the app's own, drawn while the site is built
 const ALONE = '/g/in-all-seriousness/play?c=solo';
 const ALONE_PARTS = ['.solo-bench > img', '.solo-bench i:nth-child(1)', '.solo-bench i:nth-child(3)', '.solo-hello .sf-title', '.solo-hello .sf-lead', '.solo-hello .sf-note', '.game-actions .btn'];
-for (const { width, height, isMobile, lang } of sizes)
-  test(`${ALONE} at ${width} by ${height}: the first picture is the app's`, async ({ browser }) => {
+// (and with Vancouver's words, where changle.ca/cidian leads)
+for (const at of [ALONE, `${ALONE}_vancouver`])
+ for (const { width, height, isMobile, lang } of sizes)
+  test(`${at} at ${width} by ${height}: the first picture is the app's`, async ({ browser }) => {
     const look = async (app: boolean) => {
       const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile, locale: lang === 'zh' ? 'zh-CN' : 'en-CA', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
       const page = await context.newPage();
       await page.route(url => url.pathname === '/g/in-all-seriousness/play', route => route.fulfill({ path: 'dist/g/in-all-seriousness/play.html', contentType: 'text/html' }));
       await page.route(/rooms\.changle\.ca/, route => route.abort());
       if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
-      await page.goto(ALONE, { waitUntil: 'commit' });
+      await page.goto(at, { waitUntil: 'commit' });
       await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
       await expect(page.locator('.solo-hello .sf-title')).toHaveText(lang === 'zh' ? '一个人当裁判' : 'Be the judge');
       await expect(page.locator('.game-actions .btn')).toHaveText(lang === 'zh' ? '开庭' : 'Begin');

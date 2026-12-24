@@ -1320,6 +1320,13 @@ await test("for one: a day's five are the same for everyone, and the next day's 
     }
     ok(soonest >= 20, `${lang}: a word stays away for weeks (${soonest} days)`);
     ok(seat.every((n) => n > 95 && n < 175), `${lang}: any of the three may be the honest one (${seat.join(" / ")})`);
+    // the day's five out of one pack, for a link that promises them
+    for (let d = day; d < day + 40; d++) {
+      const five = todays(cards, lang, d, "vancouver");
+      ok(new Set(five.map((h) => h.card.id)).size === FIVE && five.every((h) => h.card.pack === "vancouver"), `${lang} ${d}: five words of Vancouver's`);
+      ok(five.every((h, i) => !i || h.card.level >= five[i - 1].card.level), `${lang} ${d}: the easiest first`);
+      ok(!five.some((h) => todays(cards, lang, d + 1, "vancouver").some((x) => x.card.id === h.card.id)), `${lang} ${d}: others the day after`);
+    }
   }
 });
 

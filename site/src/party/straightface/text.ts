@@ -230,6 +230,7 @@ export const S = {
   soloTitle: t("一个人当裁判", "Be the judge"),
   soloLead: t("三个人都说自己知道，只有一个没瞎编。", "Three people swear they know. Only one really does."),
   soloToday: t("今天的五个词，大家都一样", "Today’s five words: the same for everyone"),
+  soloLocal: t("今天的五个温哥华的词，大家都一样", "Today’s five Vancouver words: the same for everyone"),
   soloHad: t("今天的五个，你信对了 {k} 个。再来五个新的", "You got {k} of today’s five. Here are five more"),
   soloStart: t("开庭", "Begin"),
   soloWait: t("词典还在路上", "Fetching the dictionaries"),
@@ -252,6 +253,7 @@ export const S = {
   // (what a friend is sent: today's words are theirs too, so the meanings are blacked out)
   soloQuiz: t("考考朋友", "Quiz a friend"),
   soloQuizWords: t("今天的 {n} 个词，你知道几个？", "Today’s {n} words. How many do you know?"),
+  soloQuizLocal: t("{n} 个温哥华的词，你知道几个？", "{n} Vancouver words. How many do you know?"),
   soloMine: t("我", "Me"),
   soloAgain: t("再来五个", "Five more"),
   soloFriends: t("叫上朋友，换你来编", "Bring friends, and do the lying yourself"),

@@ -46,8 +46,17 @@ function inOrder(cards: SoloCard[], seed: number): SoloCard[] {
   return out;
 }
 
-/** The day's five: the same for everyone, and none comes back until all of its level have been. */
-export function todays(cards: SoloCard[], lang: Lang, day: number): Hearing[] {
+/**
+ * The day's five: the same for everyone, and none comes back until all of its level have been. `pack`: the day's five
+ * out of one pack, for a link that promises those (changle.ca/cidian, the post about Vancouver's words): a pack has
+ * two dozen words at most, so they come round sooner, whatever their level, the easiest first.
+ */
+export function todays(cards: SoloCard[], lang: Lang, day: number, pack?: string): Hearing[] {
+  if (pack) {
+    const line = mulberry32(lang === "zh" ? 11 : 12).shuffle(cards.filter((c) => c.pack === pack));
+    const five = Array.from({ length: WORDS }, (_, i) => line[(day * WORDS + i) % line.length]).sort((a, b) => a.level - b.level);
+    return five.map((c, i) => hearing(c, mulberry32(day * 37 + i)));
+  }
   const taken = new Map<number, number>();
   return LEVELS.map((level, i) => {
     const line = inOrder(

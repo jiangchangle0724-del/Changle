@@ -4,8 +4,8 @@
 /hi /?from=xhs 302
 # ... and 谁是卧底 with 温哥华的词 on (卧底 in pinyin), for the post about them
 /wodi /g/undercover?words=van&from=xhs 302
-# ... and 一本正经 for one (词典 in pinyin): whoever reads a post is alone with their phone
-/cidian /g/in-all-seriousness/play?c=solo&from=xhs 302
+# ... and 一本正经 for one (词典 in pinyin), with the day's five words from Vancouver: whoever reads a post is alone with their phone
+/cidian /g/in-all-seriousness/play?c=solo_vancouver&from=xhs 302
 
 # The apps that run on their own Workers, asked for with something after a "?" and no slash before it:
 # /eat?from=wx from a post, ?fbclid=… added by Facebook, ?from=singlemessage by WeChat. Cloudflare gives

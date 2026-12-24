@@ -55,20 +55,23 @@ const person = (id: string, name: string, c: number, hat?: Hat): Who => ({
   ),
 });
 
-const DAY = "changle.sf.day";
+/** A link may ask for the day's five out of this pack (?c=solo_vancouver, where changle.ca/cidian leads) */
+const LOCAL = "vancouver";
+/** where a phone keeps how the day's five went: those, and Vancouver's */
+const keptAs = (local: boolean) => `changle.sf.day${local ? `.${LOCAL}` : ""}`;
 type Kept = { day: number; lang: string; right: number };
 /** How today's five went on this phone, if they have been played. */
-function playedToday(lang: string): number | null {
+function playedToday(lang: string, local: boolean): number | null {
   try {
-    const k = JSON.parse(localStorage.getItem(DAY) ?? "null") as Kept | null;
+    const k = JSON.parse(localStorage.getItem(keptAs(local)) ?? "null") as Kept | null;
     return k?.day === dayOf(new Date()) && k.lang === lang && typeof k.right === "number" ? k.right : null;
   } catch {
     return null;
   }
 }
-function keepToday(day: number, lang: string, right: number) {
+function keepToday(day: number, lang: string, right: number, local: boolean) {
   try {
-    localStorage.setItem(DAY, JSON.stringify({ day, lang, right } satisfies Kept));
+    localStorage.setItem(keptAs(local), JSON.stringify({ day, lang, right } satisfies Kept));
   } catch {
     /* private mode: tomorrow's are new anyway */
   }
@@ -79,7 +82,7 @@ const PACE = { zh: 58, en: 21 };
 
 type Phase = "hello" | "hear" | "show" | "meaning" | "end";
 
-export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to start with, by their cards' ids (a link about one word: ?c=solo_pineapple-express) */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
+export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to start with, by their cards' ids (a link about one word: ?c=solo_pineapple-express), or "vancouver" */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
   const { lang } = useStore();
   const say = useSay();
   const game = GAME_BY_ID.straightface;
@@ -89,8 +92,9 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
 
   const [phase, setPhase] = useState<Phase>("hello");
   /** today's five, or five others (or those a link asked for) */
-  const [had, setHad] = useState<number | null>(() => playedToday(lang));
-  const [today, setToday] = useState(had === null && !first);
+  const local = first === LOCAL;
+  const [had, setHad] = useState<number | null>(() => playedToday(lang, local));
+  const [today, setToday] = useState(had === null && (local || !first));
   // (the words come while somebody is reading the first page; whoever is quicker begins as soon as they are here)
   const [five, setFive] = useState<Hearing[]>([]);
   const [eager, setEager] = useState(false);
@@ -105,7 +109,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
       const cards = await soloCards(lang);
       if (dealing.current !== mine) return null;
       day.current = dayOf(new Date());
-      return daily ? todays(cards, lang, day.current) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids);
+      return daily ? todays(cards, lang, day.current, local ? LOCAL : undefined) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids);
     } catch {
       if (dealing.current === mine) setLost(true);
       return null;
@@ -134,8 +138,8 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
   }, [here]);
   // (and another language has other words)
   useEffect(() => {
-    const done = playedToday(lang);
-    const daily = done === null && !first;
+    const done = playedToday(lang, local);
+    const daily = done === null && (local || !first);
     setHad(done);
     setToday(daily);
     setFive([]);
@@ -246,7 +250,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
       return;
     }
     if (today) {
-      keepToday(day.current, lang, right);
+      keepToday(day.current, lang, right, local);
       setHad(right);
     }
     setPhase("end");
@@ -292,7 +296,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
 
   if (phase === "hello") {
     return shell(
-      <SoloHello lang={lang} note={today ? say(S.soloToday) : had !== null ? say(S.soloHad, { k: had }) : ""} />,
+      <SoloHello lang={lang} note={today ? say(local ? S.soloLocal : S.soloToday) : had !== null ? say(S.soloHad, { k: had }) : ""} />,
       main(say(lost ? S.soloLost : eager ? S.soloWait : S.soloStart), begin, eager && !lost),
     );
   }
@@ -364,10 +368,10 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
             people: [{ name: say(S.soloMine), kind: self.kind[lang], means: self.means[lang], use: `${say(S.nightUse)} ${self.use[lang]}`, score, color: you.color, first: right === WORDS }],
             // (today's are the same for whoever is sent this: nothing is given away)
             words: words.map(({ main: w, sub, means }, i) => ({ main: w, sub, means, quiz: today, right: verdicts[i] })),
-            wordsHeading: say(today ? S.soloQuizWords : S.soloWordsMore, { n: WORDS }),
+            wordsHeading: say(!today ? S.soloWordsMore : local ? S.soloQuizLocal : S.soloQuizWords, { n: WORDS }),
             scan: say(S.soloScan),
             about: say(S.soloAbout),
-            url: `https://changle.ca/g/${game.slug}/play?c=solo&from=poster`,
+            url: `https://changle.ca/g/${game.slug}/play?c=solo${today && local ? `_${LOCAL}` : ""}&from=poster`,
           })}
         />
         {main(say(S.soloAgain), () => void again())}
