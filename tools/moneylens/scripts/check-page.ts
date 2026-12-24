@@ -83,7 +83,7 @@ try {
   await page.evaluate(`(() => { window.__Worker = window.Worker; window.Worker = function () { throw new DOMException("no workers here", "SecurityError"); }; })()`);
   await page.locator("input[type=file]").setInputFiles(pdfFile);
   await page.getByText("PDF 阅读器在这里启动不了（reader · SecurityError）").waitFor();
-  assert.deepEqual(await lastSummary(), { tool: "moneylens-check", version: 1, read: "page-error", stage: "reader", error: "SecurityError", page: 3 });
+  assert.deepEqual(await lastSummary(), { tool: "moneylens-check", version: 1, read: "page-error", stage: "reader", error: "SecurityError", page: 4 });
   // ...or, as a browser does when a policy stops the worker's script, by an event on a worker that never runs
   await page.evaluate(`(() => { window.Worker = class extends EventTarget { constructor() { super(); setTimeout(() => this.dispatchEvent(new Event("error")), 10); } terminate() {} postMessage() {} }; })()`);
   await page.locator("input[type=file]").setInputFiles(pdfFile);
@@ -96,7 +96,7 @@ try {
   await page.evaluate(`(() => { window.__arrayBuffer = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException("C:\\Users\\A SAMPLE\\statement.csv", "NotReadableError")); })()`);
   await page.locator("input[type=file]").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByText("浏览器没能打开这个文件（open · NotReadableError）").waitFor();
-  assert.deepEqual(await lastSummary(), { tool: "moneylens-check", version: 1, read: "page-error", stage: "open", error: "NotReadableError", page: 3 });
+  assert.deepEqual(await lastSummary(), { tool: "moneylens-check", version: 1, read: "page-error", stage: "open", error: "NotReadableError", page: 4 });
   assert.ok(!(await page.locator("body").innerText()).includes("SAMPLE"), "an error's message was shown");
   await page.evaluate(`(() => { Blob.prototype.arrayBuffer = window.__arrayBuffer; })()`);
 

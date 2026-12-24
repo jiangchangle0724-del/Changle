@@ -116,7 +116,7 @@ test("a date without a year takes the statement's: the latest year that is not p
   assert.equal(refused(readPdfStatement([page(run("Sample Visa", 54, 30), ...head(100), ...line("Oct. 17", "CAFE MAPLE", "4.50", 120))])), "layout-unclear");
   // and a day that is no day is a line that was not read
   const odd = one(readPdfStatement([page(run("Sample Visa", 54, 30), run("Statement date", 54, 60), run("Mar. 5, 2027", 200, 60), ...head(100), ...line("Feb. 29", "CAFE MAPLE", "4.50", 120), ...line("Feb. 28", "CAFE MAPLE", "4.50", 133))]));
-  assert.deepEqual([odd.lines.length, odd.unread, odd.warnings], [1, 1, ["no-closing-balance", "lines-left-out"]]);
+  assert.deepEqual([odd.lines.length, odd.unread, odd.unreadWords, odd.warnings], [1, 1, ["Feb. 29 CAFE MAPLE"], ["no-closing-balance", "lines-left-out"]]);
 });
 
 test("dates in numbers only: the order of month and day is read off the lines, or said to be assumed", () => {
@@ -358,6 +358,7 @@ test("what is not a line is not read as one, and a line that could not be read i
     { posted: "2026-10-24", amount: -100, description: "CAFE MAPLE" },
   ]);
   assert.deepEqual([statement.unread, statement.opening, statement.closing, statement.warnings], [3, undefined, undefined, ["no-closing-balance", "lines-left-out"]]);
+  assert.deepEqual(statement.unreadWords, ["Oct. 20 NO AMOUNT HERE", "Oct. 22 TOO FAR LEFT 7.00", "Oct. 23 STORE 12"]);
   // A statement with no balances is put in the order of its days (one card's lines, then the next card's), and lines
   // of one day stay as they stood. One that lists the newest first is turned round before that.
   const cards = one(readPdfStatement([page(...top, ...head(100), ...line("Oct. 17", "A", "1.00", 120), ...line("Oct. 19", "C", "3.00", 133), ...line("Oct. 17", "B", "2.00", 146), ...line("Oct. 19", "D", "4.00", 159))]));

@@ -3,7 +3,7 @@
  * is written this way (SEC-12, IMP-9): no bank's real statement is in the repository.
  */
 export type MadeRun = { text: string; x: number; y: number; size?: number; /** degrees it is turned to the left: 90 reads up the page */ turn?: number };
-export type MadePage = { width?: number; height?: number; runs: MadeRun[]; /** quarter turns, in degrees, the file says to show the page at */ rotate?: number };
+export type MadePage = { width?: number; height?: number; runs: MadeRun[]; /** quarter turns, in degrees, the file says to show the page at */ rotate?: number; /** what the page draws before its runs, in PDF's own operators */ draws?: string };
 
 const bytesOf = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff);
 
@@ -22,7 +22,7 @@ export function makePdf(pages: readonly MadePage[]): Uint8Array {
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   pages.forEach((page, i) => {
     const [w, h] = [page.width ?? 612, page.height ?? 792];
-    const stream = page.runs.map((run) => `BT /F1 ${run.size ?? 9} Tf ${turned(run.turn)} ${run.x} ${h - run.y} Tm (${run.text.replace(/[\\()]/g, "\\$&")}) Tj ET`).join("\n");
+    const stream = (page.draws ? `${page.draws}\n` : "") + page.runs.map((run) => `BT /F1 ${run.size ?? 9} Tf ${turned(run.turn)} ${run.x} ${h - run.y} Tm (${run.text.replace(/[\\()]/g, "\\$&")}) Tj ET`).join("\n");
     objects[4 + 2 * i] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}]${page.rotate ? ` /Rotate ${page.rotate}` : ""} /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`;
     objects[5 + 2 * i] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   });

@@ -1019,6 +1019,14 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
   );
 }
 
+/** Lines of the file nobody could read: how many, and what the first few say, to look them up by. `adds`: the sums agree without them. */
+function Unread({ statement: { unread, unreadWords = [] }, adds }: { statement: ParsedStatement; adds: boolean }) {
+  return <div class="unread">
+    <Note tone={adds ? "plain" : "warn"}>{t(adds ? "previewUnreadAdds" : "previewUnread", { n: unread })}</Note>
+    {unreadWords.length > 0 && <ul class="unread-words">{unreadWords.map((words, i) => <li key={i}>{words}</li>)}</ul>}
+  </div>;
+}
+
 function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { change: () => void; /** one of several: the way out is back to the list */ listed: boolean; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>; toggle: (i: number) => void; keep: () => void; cancel: () => void }) {
   const { shown, statement } = step;
   const currency = statement.account.currency;
@@ -1037,9 +1045,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
-      <p class="facts">
-        {statement.from && statement.to && <span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>}
-      </p>
+      {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span></p>}
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
       )}
@@ -1050,6 +1056,9 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
       ) : (
         <Note>{t("previewUnchecked")}</Note>
       )}
+      {statement.unread > 0 && <Unread statement={statement} adds={r.status === "reconciled"} />}
+      {statement.warnings.includes("pending-left-out") && <p class="hint">{t("previewPending")}</p>}
+      {statement.warnings.includes("investment-left-out") && <p class="hint">{t("previewInvestment")}</p>}
       <p class="hint">{countsText(shown.counts)}{taking > 0 && shown.fills.length > 0 && <> {t("previewFillsToo", { n: shown.fills.length })}</>}</p>
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}

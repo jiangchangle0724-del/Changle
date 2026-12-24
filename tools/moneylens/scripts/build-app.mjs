@@ -24,6 +24,7 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
+import { spelling } from "./spelled.mjs";
 import { mixer } from "./mix.mjs";
 import { packed } from "./pack.mjs";
 import * as esbuild from "esbuild";
@@ -55,7 +56,7 @@ await icon(512 - 2 * pad).flatten({ background })
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
-licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0\n\n${text}`));
+licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0. Changed: its worker also passes on what a PDF spells out for a glyph.\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
@@ -102,7 +103,7 @@ async function page(metafile, cssName, styles, demo = false) {
 // the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
 // (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
 const hashed = (name, code) => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.js`;
-const plain = (entry) => esbuild.build({ entryPoints: [entry], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const plain = (entry) => esbuild.build({ entryPoints: [entry], plugins: [spelling], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
 const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
 const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
