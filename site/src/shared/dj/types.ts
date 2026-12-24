@@ -412,6 +412,10 @@ export type DeckState = {
   /** the big screen's YouTube player wants a tap on the video before it plays with sound (an
    *  iPhone's or Safari's, the night's first song): the speaker says so, the phones pass it on */
   tap: boolean;
+  /** (Dec 23) no screen plays the night: the TV's page was opened again (or another took its place) and
+   *  waits for a press on 接着放, or it went and nobody came back. The room holds the music where it
+   *  stopped (`paused`), and the phones say what to do; 播放 from the screen that plays ends it */
+  still: boolean;
   /** the table's mixer on the speaker's output (混音台) */
   mixer: MixerState;
   /** the room's own bookkeeping (not sent to the phones): when each phone last had a pad, a pick,
@@ -426,6 +430,8 @@ export type DeckState = {
   gridFrom: string | null;
   gridSetAt: number;
   speakerAt: number;
+  /** when the line of the screen that plays closed (its page shut, its Wi-Fi gone: it may play on), 0 while it's here */
+  goneAt: number;
   decksAt: number;
   srcAt: number;
   crateAt: number;
@@ -510,6 +516,8 @@ export const DECK = {
    *  gives the bars (another screen can take over once it has said nothing for `speakerQuietMs`) */
   gridGapMs: 1000,
   speakerQuietMs: 30_000,
+  /** the speaker's line closed this long ago: another screen can take its place at once (a TV back on its Wi-Fi sooner stays it) */
+  goneMs: 8000,
   /** the countdown: `countFrom` down to 1, `countBeats` beats each (about a second), then DROP for
    *  the cue's beat, the beat before the bar: 17 beats, about 8 seconds at 125 BPM */
   countFrom: 8,
@@ -698,7 +706,9 @@ export type DjCommand =
    *  another is found by its name, once; none, and it plays as the DJ's remix alone */
   | { x: "nosong"; id: string }
   /** the speaker: its YouTube player wants a tap on the video (or doesn't any more) */
-  | { x: "tap"; on: boolean };
+  | { x: "tap"; on: boolean }
+  /** (Dec 23) a screen in the middle of the night that plays nothing yet: its page was opened again and waits for 接着放 */
+  | { x: "still" };
 
 /** Most 🔥 or ❄️ a phone sends: one per this many ms. */
 export const FIRE_GAP_MS = 400;

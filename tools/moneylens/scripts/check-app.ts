@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
+import { dayOnce } from "../tests/pdflayouts";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
@@ -722,7 +723,7 @@ try {
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
-  assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
+  assert.match(shownLines, /Cafe Maple\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await railLanguage(page, "English");
@@ -856,6 +857,24 @@ try {
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
+  // a bank's PDF that prints each day once, and first how a line's money moved, then whom it went to: every line is
+  // there, the sums agree, and a line goes by whom, the statement's own words under it (looked at, and not saved)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.setInputFiles("#statement-file", { name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf(dayOnce())) });
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 10 笔，没有重复。").waitFor();
+  await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
+  await page.getByText("存进：新账户「支票账户 ·1234」", { exact: true }).waitFor();
+  const bankLines = page.locator("ul.lines > li");
+  assert.match(await bankLines.nth(1).innerText(), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
+  // (three on one day, printed once; what says no more than the name is not said again; cash is called what it is)
+  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
+  assert.match(await bankLines.nth(3).innerText(), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
+  assert.match(await bankLines.nth(7).innerText(), /^ATM withdrawal\n/);
+  await screen(page, "import-bank-pdf");
+  await page.getByRole("button", { name: "不存了" }).click();
+  await homeTitle(page).waitFor();
+  console.log("PDF: a bank's statement laid out another way read whole, its lines called by whom, not how");
   // The inbox (IMP-10, assessment 1.33): turned on on the Import screen; a PDF posted the way the iPhone Shortcut does
   // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
@@ -1079,6 +1098,13 @@ try {
   await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
+  // pay goes by who pays it, and opened it says by which of the statement's own words it was filed
+  await searchBox.fill("acme foods");
+  await lines.first().filter({ hasText: "Acme Foods Ltd" }).filter({ hasText: "工资" }).click();
+  await page.getByText("账单上写着「PAYROLL」，按这个分的。", { exact: true }).waitFor();
+  await lines.first().filter({ hasText: "按账单上写的" }).filter({ hasText: "PAYROLL DEPOSIT · ACME FOODS LTD" }).waitFor();
+  await screen(page, "ledger-by-statement");
+  await lines.first().click();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all

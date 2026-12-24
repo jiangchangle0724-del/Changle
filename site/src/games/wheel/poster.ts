@@ -98,7 +98,7 @@ export async function drawWheel(p: WheelPicture): Promise<File> {
     wheelIn(p, front),
     // (somebody's hat didn't come: the picture does without the people)
     guestPics(people.map((x) => ({ ...x, mood: "cheer" as const }))).catch(() => null),
-    QRCode.toCanvas(link, { margin: 2, scale: 10, errorCorrectionLevel: many ? "L" : "M", color: { dark: ink, light: paper } }),
+    QRCode.toCanvas(link, { margin: 1, scale: 10, errorCorrectionLevel: many ? "L" : "M", color: { dark: ink, light: paper } }),
     document.fonts.ready,
   ]);
 
@@ -141,7 +141,7 @@ export async function drawWheel(p: WheelPicture): Promise<File> {
   }
 
   /* ---------- who wrote it, and what to do with it ---------- */
-  const q = many ? 376 : 312;
+  const q = many ? 388 : 312;
   const right = W - 64;
   const foot = H - 56;
   ctx.save();
@@ -150,7 +150,8 @@ export async function drawWheel(p: WheelPicture): Promise<File> {
   ctx.shadowOffsetY = 14;
   box(right - q, foot - q, q, q, 32, paper);
   ctx.restore();
-  ctx.drawImage(qr, right - q + 8, foot - q + 8, q - 16, q - 16);
+  // (inside the card's round corners: its own are square. The card is the rest of the white a code needs round it)
+  ctx.drawImage(qr, right - q + 11, foot - q + 11, q - 22, q - 22);
   if (pics) crew(ctx, pics, people.filter((x) => x !== who), 64, foot - 172, right - q - 64 - 40);
   const ask = zh ? "扫码，转同一个转盘" : "Scan to spin the same wheel";
   text(ask, 64, foot - 110, fit(ask, 48, 600, body, 900), moon, 610, body, 900);

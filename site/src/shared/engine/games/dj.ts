@@ -676,12 +676,26 @@ function hold(s: RoomState, api: Api): boolean {
   return true;
 }
 
+/**
+ * No screen plays the night (Dec 23): it holds where it stopped, `at` (the TV's line closed then), as
+ * 暂停 would, so nobody's song goes by unheard, until a screen plays again (its 播放: `carryOn`).
+ */
+function stand(s: RoomState, at: number, api: Api): boolean {
+  const d = s.deck;
+  if (d.still || !playing(s.phase)) return false;
+  d.still = true;
+  // (held already by someone at the table: from then)
+  if (hold(s, api)) d.paused = Math.min(api.now, Math.max(at, d.song?.at ?? 0));
+  return true;
+}
+
 /** 播放 after 暂停: the song carries on from where it stopped (else the DJ), and what's up next comes up again. */
 function carryOn(s: RoomState, api: Api): boolean {
   const d = s.deck;
   if (!d.paused) return false;
   const held = api.now - d.paused;
   d.paused = 0;
+  d.still = false;
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
     api.timer("song", d.song.at + wholeMs(s));
@@ -1084,7 +1098,7 @@ function sfx(s: RoomState, who: string, g: { [k: string]: unknown }, api: Api): 
 function fromSpeaker(s: RoomState, sid: string, api: Api) {
   const d = s.deck;
   if (d.gridFrom === sid) d.speakerAt = api.now;
-  return !d.gridFrom || d.gridFrom === sid || api.now - d.speakerAt >= DECK.speakerQuietMs;
+  return !d.gridFrom || d.gridFrom === sid || (d.goneAt > 0 && api.now - d.goneAt >= DECK.goneMs) || api.now - d.speakerAt >= DECK.speakerQuietMs;
 }
 
 /** A number inside the range, or null (outside it is nonsense, not something to clamp). */
@@ -1447,8 +1461,8 @@ export const dj: GameDef<RoomState> = {
       case "next":
       case "prev":
       case "songskip": {
-        // the player, anyone at the table (an older page's 切歌: songskip)
-        if (!control(s, g.x === "songskip" ? "next" : g.x, api)) return api.quiet();
+        // the player, anyone at the table (an older page's 切歌: songskip); no screen to play it, nothing to press
+        if (s.deck.still || !control(s, g.x === "songskip" ? "next" : g.x, api)) return api.quiet();
         return;
       }
       case "seek": {
@@ -1597,12 +1611,17 @@ export const dj: GameDef<RoomState> = {
         const d = s.deck;
         // one screen gives the bars (another can take over once it's gone quiet), not too often
         if (!fromSpeaker(s, sid, api)) return false;
-        if (d.gridFrom === sid && api.now - d.gridSetAt < DECK.gridGapMs) return false;
+        // (back on its line: heard again, and saved, as its going was)
+        const back = d.goneAt > 0 || d.still;
+        d.goneAt = 0;
+        // (it gives the bars, so it plays: the night goes on, whether or not its page said 播放)
+        if (d.still) carryOn(s, api);
+        if (d.gridFrom === sid && api.now - d.gridSetAt < DECK.gridGapMs) return back;
         const next = { at: Math.round(at), bar: Math.round(bar), bpm: Math.round(bpm * 100) / 100 };
         const was = d.grid;
         // the same bars, near enough (a twentieth of a beat): nothing to tell (the speaker saying
         // so every 10 s just shows it's still there)
-        if (was && was.bpm === next.bpm && Math.abs(beatAt(was, next.at) - next.bar * 4) < 0.05) return false;
+        if (was && d.gridFrom === sid && was.bpm === next.bpm && Math.abs(beatAt(was, next.at) - next.bar * 4) < 0.05) return back;
         d.grid = next;
         d.gridFrom = sid;
         d.gridSetAt = api.now;
@@ -1742,10 +1761,26 @@ export const dj: GameDef<RoomState> = {
       case "pause":
       case "next":
       case "prev":
-      case "songskip":
-        return fromSpeaker(s, sid, api) && control(s, g.x === "songskip" ? "next" : g.x, api);
+      case "songskip": {
+        if (!fromSpeaker(s, sid, api)) return false;
+        // (接着放 pressed there: it's the one that plays now)
+        if (s.deck.still && g.x === "play") {
+          s.deck.gridFrom = sid;
+          s.deck.speakerAt = api.now;
+          s.deck.goneAt = 0;
+          return carryOn(s, api);
+        }
+        return !s.deck.still && control(s, g.x === "songskip" ? "next" : g.x, api);
+      }
       case "seek":
         return fromSpeaker(s, sid, api) && seek(s, g, api);
+      case "still": {
+        // (Dec 23) the TV's page opened again in the middle of the night, waiting for a press on 接着放:
+        // the same browser's at once; another screen only once the one that played is gone for good
+        const d = s.deck;
+        if (d.gridFrom && d.gridFrom !== sid && !(d.goneAt && api.now - d.goneAt >= DECK.goneMs)) return false;
+        return stand(s, d.goneAt || api.now, api);
+      }
       case "tap": {
         // its YouTube player wants a tap on the video (an iPhone's, the night's first song): the phones say so
         const on = g.on === true;
@@ -1870,6 +1905,12 @@ export const dj: GameDef<RoomState> = {
     return false;
   },
 
+  screenGone(s, sid, api) {
+    norm(s);
+    const d = s.deck;
+    if (d.gridFrom === sid && playing(s.phase) && !d.still) d.goneAt = api.now;
+  },
+
   timer(s, key, _data, api) {
     norm(s);
     if (s.phase === "wait" || s.phase === "end") return;
@@ -1902,7 +1943,9 @@ export const dj: GameDef<RoomState> = {
       return;
     }
     if (key === "song") {
-      songOver(s, api);
+      // (nobody's there to say it ended, and nobody heard it: the night waits for its TV)
+      if (s.deck.goneAt) stand(s, s.deck.goneAt, api);
+      else songOver(s, api);
       return;
     }
     if (key === "now") {
@@ -2017,6 +2060,6 @@ const SONG_ID = /^[a-z0-9]{1,12}$/i;
  * only to them and the host; now everyone reads it, word-filtered as it came in: `fromYt`, `ask`.)
  */
 function deckView(s: RoomState): DeckView {
-  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, lostN: _lostN, ...rest } = s.deck;
+  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, goneAt: _goneAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, lostN: _lostN, ...rest } = s.deck;
   return rest;
 }

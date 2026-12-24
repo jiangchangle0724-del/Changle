@@ -70,6 +70,9 @@ const toTheEnd = (page: Page) =>
   }).toPass({ timeout: 15_000 });
 const placeNames = async (page: Page) => (await listed(page), page.locator(".place h3").allInnerTexts());
 
+/** What the list couldn't do for a line. (On a holiday a line about the day's hours is there as well: on 2026-12-24 these tests took it for one.) */
+const couldNot = (page: Page) => page.locator(".hours-note", { hasNotText: "改营业时间" });
+
 /** 开一桌, in the middle of the table. */
 async function open(page: Page): Promise<string> {
   await page.locator(".start").click();
@@ -1068,10 +1071,10 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   // Nothing in particular is an answer too, here of all places; what we can't tell about a place is said, not pretended.
   await say(page, "随便，饿了");
   await expect(page.locator(".place").first()).toBeVisible();
-  await expect(page.locator(".hours-note")).toHaveCount(0);
+  await expect(couldNot(page)).toHaveCount(0);
   await page.locator(".topbar .back").click();
   await say(page, "找个安静的地方聊天");
-  await expect(page.locator(".hours-note")).toHaveText("「安静」我还挑不出来，先按评分和远近排");
+  await expect(couldNot(page)).toHaveText("「安静」我还挑不出来，先按评分和远近排");
   await page.locator(".topbar .back").click();
 
   // Ten days ahead, by its date: the hours are the usual ones, and it says so.
@@ -1122,7 +1125,7 @@ test("a line asks for parking: the places that have it come first and say which 
   // Asked without it, its details still say where to park; the facts don't.
   await page.locator(".topbar .back").click();
   await say(page, "市中心的日料");
-  await expect(page.locator(".hours-note")).toHaveCount(0);
+  await expect(couldNot(page)).toHaveCount(0);
   const kaze = page.locator(".place", { hasText: "Sushi Kaze" });
   await expect(kaze.locator(".facts .has")).toHaveCount(0);
   await kaze.locator(".more").click();
