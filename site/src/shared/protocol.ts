@@ -560,6 +560,8 @@ export type SuperView = {
 
 export type PunchAnswer = {
   text: string;
+  /** what it says in the other language, once somebody's phone has it (party/punchline/gloss.ts) */
+  gloss?: string;
   /** the rest is filled in at the result */
   by: string | null;
   votes: number | null;
@@ -619,6 +621,8 @@ export type PunchView = {
   titles?: Record<string, TitleId>;
   /** how this table plays it, the host's choice (absent on one phone, and from a server not yet updated) */
   how?: How;
+  /** whose phone has the answers put into the other language (null: nobody's here can; absent on one phone, and from a server not yet updated) */
+  glosser?: string | null;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";

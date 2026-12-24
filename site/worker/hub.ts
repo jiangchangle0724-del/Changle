@@ -26,6 +26,7 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, gate, openCal
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
@@ -358,6 +359,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/words" && m === "POST") return aiWords(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/gloss" && m === "POST") return aiGloss(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
