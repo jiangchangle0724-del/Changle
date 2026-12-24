@@ -11,7 +11,7 @@
 //                               (scripts/styles.mjs): home-<hash>.css… for the page opened first, usual-<hash>.css for
 //                               the usual ones, which comes after it, other-<hash>.css with those few people open
 //   assets/fonts/               the site's two fonts
-//   licences.txt                the fonts' licences
+//   licences.txt                the licences of what others made: the fonts, and the search's table of characters
 //   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
 //   share/sell.jpg              the 开店 page's picture, for a link to it sent on
 //   demo/                       photos for the example shops
@@ -62,8 +62,12 @@ for (const file of await readdir("src/client/demo")) {
   if (file.endsWith(".jpg")) await copyFile(`src/client/demo/${file}`, `${out}/demo/${file}`);
 }
 
-const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
-await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
+const licences = [
+  ...["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`),
+  // (the search's table of characters: src/engine/alike.ts)
+  readFile("src/engine/alike-licence.txt", "utf8").then((text) => `Open Chinese Convert (OpenCC), its dictionaries of characters, changed: https://github.com/BYVoid/OpenCC, Apache License 2.0\n\n${text}`),
+];
+await writeFile(`${out}/licences.txt`, `温村好物 · Van Finds: what others made in it, and its licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 // Scripts, styles and fonts never change under one name: a year, no questions asked.
 await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");

@@ -11,7 +11,7 @@ import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
-import { cleanLine, cleanLines } from "./text";
+import { asCompared, cleanLine, cleanLines } from "./text";
 import { goodTaxes, ratesOf, readTip, taxesOf, type Rates } from "./tax";
 import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
@@ -160,10 +160,11 @@ export type RefusalCode =
 export const TRACK_MAX = 60;
 
 /** What a merchant typed to find an order is in its name or its code, or, with no letters and three
- * digits or more, in its phone: a code's digits never find someone else's phone. */
-export function orderFound(typed: string, order: { name: string; code: string; phone: string }): boolean {
-  const words = typed.normalize("NFKC").trim().toLowerCase();
-  if (!words || order.name.normalize("NFKC").toLowerCase().includes(words) || order.code.toLowerCase().includes(words)) return true;
+ * digits or more, in its phone: a code's digits never find someone else's phone. `plain`: how texts are compared
+ * (陈 finds 陳: src/client/alike.ts). */
+export function orderFound(typed: string, order: { name: string; code: string; phone: string }, plain: (text: string) => string = asCompared): boolean {
+  const words = plain(typed).trim();
+  if (!words || plain(order.name).includes(words) || order.code.toLowerCase().includes(words)) return true;
   const digits = words.replace(/\D/g, "");
   return !/\p{L}/u.test(words) && digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits);
 }

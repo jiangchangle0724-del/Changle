@@ -91,6 +91,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
+import { seeker } from "../engine/alike";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
@@ -170,7 +171,7 @@ import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantBy
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema, reading } from "./schema";
-import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
+import { goodWords, keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
   before,
@@ -553,11 +554,12 @@ async function givenHere(db: D1Database, slug: string, url: URL): Promise<{ key:
   return given?.slug === slug && given.takenBy === null ? { key, until: given.until } : null;
 }
 
-/** Use the merchant's order, with one extra row to tell whether to send a cursor.
- * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
+/** Use the merchant's order, with one extra row to tell whether to send a cursor. What's typed in the shop's own search is looked
+ * for in what a good is called, in both languages (its translations, T82), and however it's written (T127, src/engine/alike.ts). */
 async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId: string }, now: number, after = "", q = "", filtered = false) {
-  const [rows, pasts] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId])]);
-  const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
+  const [rows, pasts, said] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId]), q ? goodWords(db, shopId) : null]);
+  const found = seeker(q);
+  const matches = said ? rows.filter((good) => found([good.name, good.variant, good.section].flatMap((one) => [one, said.get(one) ?? ""]).join(" "))) : rows;
   const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX), new Map([[id, shopId]]), pasts);
   const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
   return { goods: goods.map(({ offerId, ...good }) => good), next };
@@ -574,7 +576,7 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
     const rows = await goodsOf(db, [own.id], ids.length, now, "", ids);
     return json({ goods: rows.map(({ offerId, ...good }) => good) });
   }
-  const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
+  const q = searchQuery(url);
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
   const times = pickupAvailability(db, now, filter, shop.id);

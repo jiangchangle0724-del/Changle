@@ -1162,7 +1162,8 @@ buys, bookings, and the latest reviews and questions on it.
   always there in the shop's own words too.
 * **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
   another way or give back to the translation. Its own wording is never written over, until the text itself changes.
-* The search looks in the translations too ("dumplings" finds 手工水饺).
+* The searches look in the translations too: home's ("dumplings" finds 手工水饺) and, since T127, a shop's own ("cake"
+  in 云朵烘焙).
 * **What's said away from the page** (T103) is in its reader's language too: a buyer's notifications (`inTheirs` in
   `src/server/push.ts`: the names are found in the line by `lineIn`, by the language the phone asked to be told in; a
   shop's own people read them as the shop wrote them), a calendar's event (`?lang=`), and the card a link becomes and
@@ -1172,6 +1173,27 @@ buys, bookings, and the latest reviews and questions on it.
 
 What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
 addresses or orders (the privacy page says so).
+
+## 搜索，怎么写都找得到
+
+One word is written two ways here and one thing has several names: 餃子 and 饺子; 土豆, 薯仔 and 马铃薯 (T127, 2026-12-24;
+`src/engine/alike.ts`). Until then a search in traditional characters found nothing by itself, and waited for Claude.
+
+* **Both are compared in simplified characters**, what's typed and what it's looked for in, one character for one, so
+  what was found can be marked where it is. A character that's a word of its own in both (面 and 麵) counts as one: it
+  finds a little more, never less.
+* **Other names** (`NAMES`): what the mainland, Hong Kong and Taiwan each call it, one line a thing, food nearly all.
+  The longest name in what's typed counts (牛油果 is no butter), and what has the typed name itself comes first. A name
+  that's missing is one more line there.
+* **On the server** (`findGoods` in `src/server/store.ts`): the database puts the simplified character in place of each
+  traditional one that matters to this search (`comparedWith`), 28 at most, as an expression may be a hundred deep. A
+  shop's own search (`catalogPage` in `worker.ts`) reads its goods and compares them in the Worker (`seeker`).
+* **On the phone** (`src/client/alike.ts`): home's shops and group buys, and a merchant's orders, customers and words (陈
+  finds 陳小姐). The table is 16 KB, so it's a script of its own, fetched once somebody types Chinese in a search.
+* The table was made once, from Open Chinese Convert's dictionaries (`STCharacters.txt`, `TSCharacters.txt` of
+  opencc-data 1.4.2, Apache License 2.0: `src/engine/alike-licence.txt`, and `licences.txt` on the site).
+
+What a phone can't work out by itself, pinyin or a thing described, is still 聪明搜索's (`seeAlso` in `worker.ts`).
 
 ## 集点卡
 
