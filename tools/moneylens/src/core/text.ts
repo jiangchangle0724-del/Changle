@@ -34,6 +34,24 @@ export function lastFour(number: string): string {
 }
 
 /**
+ * `text` with every run of `pattern` (global) that may stand where it does changed to what `put` makes of it. `after`
+ * is given what comes before the run. A pattern does not ask that itself, by a lookbehind: an iPhone before iOS 16.4
+ * cannot read one, and shows an empty page instead of the app (tests/older-phones.test.ts).
+ */
+export function swap(text: string, pattern: RegExp, after: (before: string) => boolean, put: (run: string) => string): string {
+  let made = "", from = 0;
+  pattern.lastIndex = 0;
+  for (let m: RegExpExecArray | null; (m = pattern.exec(text)); ) {
+    if (after(text.slice(0, m.index))) {
+      made += text.slice(from, m.index) + put(m[0]);
+      from = pattern.lastIndex;
+    } else pattern.lastIndex = m.index + 1;
+  }
+  return made + text.slice(from);
+}
+const noDigit = (before: string): boolean => !/[\d*]$/.test(before);
+
+/**
  * IMP-6: account and card numbers inside a line of text are cut to their last four digits,
  * written "****1234". Taken for one: seven or more digits in a row; a card number in groups
  * ("4500 1234 5678 9012", "3712-345678-90123"); and a number the bank already masked
@@ -42,19 +60,13 @@ export function lastFour(number: string): string {
  */
 export function maskNumbers(text: string): string {
   // one line of a statement is never this long; past it the text is cut, so the patterns below always finish quickly
-  return text
-    .slice(0, 1000)
-    // already masked by the bank: at least four X, * or • in a row (spaces and dashes between them
-    // allowed), with the card's first digits before them or its last digits after them
-    .replace(/(?<![A-Za-z0-9])(?:\d{4}[ -]?){0,3}\d{0,6}(?:[Xx*\u2022][ -]?){4,}\d*(?![A-Za-z0-9])/g, (run) => {
-      const kept = lastDigits(run);
-      return kept ? `****${kept}` : "****";
-    })
-    // a card number in groups of digits
-    .replace(/(?<![\d*])\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{1,4}(?!\d)/g, (run) => `****${lastFour(run)}`)
-    .replace(/(?<![\d*])\d{4}[ -]\d{6}[ -]\d{5}(?!\d)/g, (run) => `****${lastFour(run)}`)
-    // any long run of digits
-    .replace(/(?<![\d*])\d{7,}(?!\d)/g, (run) => `****${run.slice(-4)}`);
+  let kept = text.slice(0, 1000);
+  // already masked by the bank: at least four X, * or • in a row (spaces and dashes between them
+  // allowed), with the card's first digits before them or its last digits after them
+  kept = swap(kept, /(?:\d{4}[ -]?){0,3}\d{0,6}(?:[Xx*\u2022][ -]?){4,}\d*(?![A-Za-z0-9])/g, (before) => !/[A-Za-z0-9]$/.test(before), (run) => `****${lastDigits(run)}`);
+  // a card number in groups of digits, then any long run of them
+  for (const number of [/\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{1,4}(?!\d)/g, /\d{4}[ -]\d{6}[ -]\d{5}(?!\d)/g, /\d{7,}(?!\d)/g]) kept = swap(kept, number, noDigit, (run) => `****${lastFour(run)}`);
+  return kept;
 }
 
 /** The digits a masked number still shows at its end (none when it ends in a mask character). */

@@ -7,6 +7,7 @@ import { cuePlan } from "../../shared/dramaCue";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
+import { Switch } from "../../ui/Switch";
 import { liveCue, spokenMs, type LiveCue } from "./cues";
 import { Playbill, Roster, useStampDue, type Face } from "./parts";
 import "./cards.css";
@@ -74,7 +75,7 @@ function huntOf(v: DramaView): T {
  * The pill in the corner of the stage: what to watch for, and a tap for the whole story (the set-up,
  * who plays whom, the steps, the twist once it has landed), for anyone who has lost the thread.
  */
-export function StageBill({ v, credit, nameOf, face }: { v: DramaView; credit?: string | null; nameOf: (pid: string) => string; face: Face }) {
+export function StageBill({ v, credit, nameOf, face, onScape }: { v: DramaView; credit?: string | null; nameOf: (pid: string) => string; face: Face; /** 现场声 on or off, if this phone may say */ onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -97,6 +98,11 @@ export function StageBill({ v, credit, nameOf, face }: { v: DramaView; credit?: 
             </p>
           )}
           <Roster v={v} nameOf={nameOf} face={face} />
+          {onScape && (
+            <Switch block on={v.scape !== false} onChange={onScape}>
+              {zh ? "现场声：环境音、音效和配乐" : "Live sound: the place, effects and music"}
+            </Switch>
+          )}
         </div>
       </Sheet>
     </>

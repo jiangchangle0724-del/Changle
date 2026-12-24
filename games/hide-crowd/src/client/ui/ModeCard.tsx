@@ -24,11 +24,11 @@ const SHOTS: Record<Mode, { file: string; shots: number }> = {
   statues: { file: "how-statues.webp", shots: 8 }
 };
 
-/** One of the ways to play, acted out by the crowd's own people. */
-export function ModeFilm(props: { mode: Mode; eager?: boolean }) {
-  const { file, shots } = SHOTS[props.mode];
+/** One of the ways to play, acted out by the crowd's own people. `walk`: a 混战 that's about not being noticed, so they only walk. */
+export function ModeFilm(props: { mode: Mode; walk?: boolean; eager?: boolean }) {
+  const { file, shots } = props.walk ? { file: "how-walk.webp", shots: 8 } : SHOTS[props.mode];
   return (
-    <span class={`film is-${props.mode}`} style={{ "--shots": shots }}>
+    <span class={`film is-${props.walk ? "walk" : props.mode}`} style={{ "--shots": shots }}>
       <img src={art(file)} alt="" width={WIDE * shots} height={TALL} loading={props.eager ? "eager" : "lazy"} decoding="async" draggable={false} />
     </span>
   );
