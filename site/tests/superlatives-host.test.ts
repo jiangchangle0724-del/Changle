@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { TITLES } from "../src/data/superlatives";
-import { HOST, leadIn, nameOf, type Tongue } from "../src/party/superlatives/lines";
+import { HOST, leadIn, nameOf, RECORDED, saidHow, type Tongue } from "../src/party/superlatives/lines";
 
 const at = (lang: Tongue, file = "") => join("public/sounds/superlatives", lang, file);
 
@@ -31,9 +31,17 @@ for (const lang of ["zh", "en"] as const) {
   const heavy = files.filter((f) => statSync(at(lang, f)).size > 45_000);
   assert.deepEqual(heavy, [], `${lang}: every line is quick to fetch`);
 
-  const silent = lines.filter((line) => !files.includes(`${nameOf(line)}.mp3`));
-  console.log(`ok   ${lang}: ${files.length} lines recorded${silent.length ? `, ${silent.length} titles aren't read out: ${silent.join(" / ")}` : ", every title among them"}`);
+  const silent = TITLES.filter((t) => !files.includes(`${nameOf(t[lang])}.mp3`));
+  const bleeped = silent.filter((t) => saidHow(t) === "bleep");
+  const lostToo = silent.filter((t) => !bleeped.includes(t)).map((t) => t[lang]);
+  console.log(`ok   ${lang}: ${files.length} lines recorded, ${bleeped.length} of the 18+ titles bleeped${lostToo.length ? `; not read out: ${lostToo.join(" / ")}` : ""}`);
 }
+
+// what the host does with each title: read out up to RECORDED; the 18+ ones after it bleeped; the table's own left to the table
+for (const lang of ["zh", "en"] as const)
+  for (const [i, t] of TITLES.entries()) assert.equal(existsSync(at(lang, `${nameOf(t[lang])}.mp3`)), i < RECORDED, `${t.zh} (${lang}): RECORDED in lines.ts is where the recordings end`);
+assert.deepEqual([saidHow(TITLES[0]), saidHow(TITLES[TITLES.length - 1]), saidHow({ zh: "今晚最会点歌", en: "今晚最会点歌" })], ["read", "bleep", null]);
+assert.ok(TITLES.every((t) => saidHow(t)), "no title of ours passes in silence");
 
 const at5 = (round: number, o: { year?: boolean; again?: boolean } = {}) => leadIn({ round, total: 5, year: !!o.year, again: !!o.again });
 assert.deepEqual([at5(1), at5(2), at5(4), at5(5)], ["welcome", "next", "next", "last"]);

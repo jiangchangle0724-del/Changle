@@ -100,7 +100,7 @@
   text-wrap: balance;
 }
 /* (two of them side by side on a narrow phone: 喝一口看题 stays on one line) */
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .game-screen:has(.aw) > .game-foot .btn,
   .aw-foot .btn {
     padding-inline: var(--space-3);
@@ -236,6 +236,61 @@
 }
 .aw[data-scene="win"] {
   --aw-dark: 0.3;
+}
+
+/* an 18+ night. 辣: red lamps from the wings. 特辣: neon, the sign's gold gone pink, and the room beats like a heart */
+.aw[data-heat="2"] {
+  --aw-hot: #ff3d2e;
+  --aw-hot-2: #ff8a1f;
+  --aw-lamp: #ffd0b0;
+}
+.aw[data-heat="3"] {
+  --aw-hot: #ff1464;
+  --aw-hot-2: #b01cff;
+  --aw-lamp: #ffc2dc;
+}
+.aw-heat {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 46% at 0% 46%, color-mix(in oklab, var(--aw-hot) 62%, transparent), transparent 72%),
+    radial-gradient(70% 46% at 100% 46%, color-mix(in oklab, var(--aw-hot-2) 58%, transparent), transparent 72%),
+    radial-gradient(90% 34% at 50% 100%, color-mix(in oklab, var(--aw-hot) 60%, transparent), transparent 76%);
+  mix-blend-mode: screen;
+  opacity: 0.62;
+}
+.aw[data-heat="3"] .aw-heat {
+  animation: aw-heart 1.2s var(--ease-out) infinite;
+}
+@keyframes aw-heart {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  9% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.62;
+  }
+  30% {
+    opacity: 0.9;
+  }
+}
+/* (everything that is lit up, but for the trophies: gold is gold) */
+.aw[data-heat="2"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-32deg) saturate(1.45);
+}
+.aw[data-heat="3"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-68deg) saturate(1.35);
+}
+.aw[data-heat="2"] .aw-ribbon {
+  --aw-gold: #ff9a62;
+  --aw-gold-lo: #c2331c;
+}
+.aw[data-heat="3"] .aw-ribbon {
+  --aw-gold: #ff7fb4;
+  --aw-gold-lo: #b3176a;
 }
 
 /* the house curtain: two halves of one picture, drawn apart */
@@ -1798,6 +1853,7 @@ button.aw-star:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .aw[data-heat="3"] .aw-heat,
   .aw-sign-lit,
   .aw-ring > img,
   .aw-doll > img,

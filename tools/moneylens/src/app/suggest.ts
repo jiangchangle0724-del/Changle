@@ -70,7 +70,7 @@ function hintOf(line: Txn, book: Book): { category: string; by: string } | null 
   if (trade && has(trade)) return { category: trade, by: line.trade! };
   const words = fold(line.description), { how, itself } = said(line.description);
   if (line.amount > 0) return /^(?:PAY|PAIE) /.test(words) && has("pay") ? { category: "pay", by: "PAY" } : null;
-  const code = /(?:RLS LOY|LOY RLS|(?<= )(?:INS|MTG|TAX))$/.exec(words)?.[0];
+  const code = /(?:RLS LOY|LOY RLS| (?:INS|MTG|TAX))$/.exec(words)?.[0].trim();
   if (code && has(CODED[code]!)) return { category: CODED[code]!, by: code };
   return itself && WITHDRAWN.test(fold(how)) && has("other") ? { category: "other", by: howName(how) } : null;
 }

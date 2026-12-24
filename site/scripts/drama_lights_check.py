@@ -81,13 +81,13 @@ def main():
         shot(tv, OUT, "02-twist-flash")
         tv.wait_for_timeout(1500)
         shot(tv, OUT, "03-twist-cold")
-        ok(tv.locator(".dm-backdrop .dm-cue-tint").count() == 1, "the set's light goes cold for the rest of the scene")
+        ok(tv.locator('.dm-backdrop .dm-cam[data-step="2"]').count() == 1 and tv.locator(".dm-backdrop .dm-look.is-on").count() == 1, "the set has the light of the third step (drama_scape_check.py has the rest)")
         ok(until(lambda: said(tv)[-2:] == ["twist", f"{scene} twist"], 5000), "the narrator breaks the twist")
         # the next line waits for him
         ok(until(lambda: tv.locator(".tvd-turn").count() == 0, 14000, 60), "then the next line has the stage")
         left = tv.evaluate("() => { const c = window.__dmSaid.at(-1); return Math.round(c.at + c.long * 1000 - performance.now()); }")
         ok(-3500 < left < 150, f"once he's done, and not long after ({-left} ms)")
-        ok(fan.locator(".dm-backdrop .dm-cue-tint").count() == 1, "the phones' little stages turn too")
+        ok(fan.locator('.dm-backdrop .dm-cam[data-step="2"]').count() == 1, "the phones' little stages turn too")
 
         # the lines said, a free minute: its last half beats red
         while phase(host) == "act" and view(host)["cue"]["i"] < view(host)["cue"]["n"]:

@@ -203,7 +203,8 @@ export const W = {
   sentenceFill: { zh: "填上", en: "Fill it in" },
   // 一句话 at the ledger's foot (SayIt.tsx): the row it will be under it, recorded from there, several at once
   sayHow: { zh: "打字，或者按键盘上的麦克风说一句。", en: "Type it, or tap the mic on your keyboard." },
-  sayMany: { zh: "几笔一起记：一行一笔，从聊天里贴过来也行。", en: "Several at once: one per line, or paste them from a chat." },
+  sayMany: { zh: "几笔一口气说完也行：火鸡 180 {a}买的，红酒 60 {b}带的。从聊天里贴过来也行。", en: "Several in one breath: turkey 180 {a} bought, wine 60 {b} brought. Or paste them from a chat." },
+  sayMe: { zh: "我", en: "I" },
   sayEdit: { zh: "改一改", en: "Edit" },
   sayDone: { zh: "记好了", en: "Saved" },
   sayDoneMany: { zh: "记好 {n} 笔", en: "Save {n}" },
@@ -1335,13 +1336,67 @@ export const SENTENCE_SAYS = {
   pauses: ["嗯", "呃", "那个", "um", "uh", "umm", "uhh"],
   punctuation: ["逗号", "句号", "comma", "full stop"],
   /** someone, then one of these: they paid (先, 已经 may come between) */
-  paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
-  /** the same, with nothing more after it (小王请; 小王请假 isn't) */
-  paidAtEnd: ["请"],
+  paidAfter: ["付款", "付了", "付的", "付完了", "付完", "付过了", "付过", "付好了", "付好", "已付", "付", "买单", "买的单", "买了单", "结账", "结的账", "结了账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "掏了", "掏的", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "刷了", "花了", "先给了", "先给的", "代付", "代垫", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "fronted", "picked up the tab", "picked up the bill", "picked up the check", "got the tab", "got the bill", "got the check", "treat", "'s treat", "\u2019s treat"],
+  /** the same, with nothing more after it, or only the sum (小王请, 小王出 180; 小王请假, 小王出差 aren't) */
+  paidAtEnd: ["请", "出"],
+  /** 请, then whom or to what (小王请大家喝奶茶, 小王请吃饭): a treat as well */
+  treats: ["请"],
+  treatsWhom: ["大家", "所有人", "全桌", "全家", "我们大家", "咱们大家", "我们", "咱们"],
+  treatsTo: ["吃", "喝", "看", "唱", "玩"],
   selfTreat: ["我请客", "我 请客"],
-  paidBetween: ["先", "已经", "already"],
+  paidBetween: ["先", "已经", "刚刚", "刚", "也", "又", "还", "去", "顺便", "顺手", "帮忙", "already", "also", "just"],
   /** one of these, then someone: they paid */
-  paidBefore: ["paid by"],
+  paidBefore: ["paid by", "covered by", "bought by", "brought by", "booked by", "ordered by"],
+  /** Someone, then one of these: they went and got it, so they paid, unless the line says who else did (火鸡 180 老王买的, Kevin brought the wine). Not 点的, 要的, 吃的: those say whose it was. */
+  gotAfter: ["买的", "买了", "买来的", "买来", "带的", "带了", "带来的", "带来了", "拿的", "拿了", "拿来的", "订的", "订了", "定的", "定了", "抢的", "抢了", "抢到的", "租的", "租了", "交的", "交了", "代买的", "代买", "给的", "bought", "brought", "got us", "got", "grabbed", "picked up", "ordered", "booked", "spent", "shouted"],
+  /** Between getting it and what it was, no part of that: 老王买了个蛋糕, 带了瓶酒, bought the turkey (small letters: The Bay is a shop); not a word that begins the same (买了点心, 买了瓶装水) */
+  oneOf: ["个", "些", "点儿", "点", "瓶", "只", "份", "盒", "箱", "袋", "张", "条", "件", "双", "束", "杯", "顿", "把", "块", "串", "桶", "趟", "辆"],
+  notOneOf: ["个人", "个体", "点心", "点卡", "点歌", "点菜", "瓶装", "瓶子", "份子", "盒子", "盒饭", "盒装", "箱子", "箱包", "箱装", "袋子", "袋装", "条子", "条幅", "件套", "双人", "双层", "双皮", "双肩", "双拼", "杯子", "杯面", "杯装", "杯垫", "把手", "块茎", "串串", "串烧", "串灯", "桶装"],
+  theOne: ["the", "a", "an", "some"],
+  /** what a Chinese verb ends in once it is done; and what makes one tell which thing it was (小王买的火鸡) */
+  done: "了",
+  whose: "的",
+  /** the same only with nothing after it (外卖 45 老王叫的, 油 70 老王加的; 老王加的菜 may be anyone's) */
+  gotAtEnd: ["叫的", "加的", "充的", "打的"],
+  /** what they got, said again in a word: Kevin bought it */
+  gotThat: ["it", "them", "that"],
+  /** the same with what they got right after it, which is what it was (小王买菜 60: 买菜; 老王打车 24: 打车) */
+  gotWhat: ["去超市", "去菜市场", "去加油", "买", "订", "租", "加油", "加的油", "加了油", "打车", "打的", "打了车", "打了个车", "打了辆车", "叫车", "叫的车", "叫了车", "叫了个车", "叫了辆车", "叫外卖", "叫的外卖", "叫了外卖", "叫了个外卖", "点外卖", "点了外卖", "点了个外卖", "充值", "充的值", "交房租", "交押金", "交定金", "交电费", "交水费", "交网费", "交罚款", "交停车费"],
+  notGot: ["买卖", "订婚", "租客"],
+  /** where they got it, between the two: 老王在超市买的, 老王去 Costco 买菜 */
+  gotAt: ["在", "去", "到", "从", "at", "from"],
+  /** 都是老王付的, after several of them: every one */
+  allOfThem: ["以上都是", "这些都是", "全都是", "全部是", "都是", "全是", "全都", "都", "all", "both"],
+  /** Between one thing and the next, a sum each: 老王买了火鸡 180 和红酒 60, 又买了…, 180 for the turkey and 60 for wine */
+  andAnother: ["还有", "以及", "加上", "另外", "然后", "又", "再", "和", "跟", "与", "及", "and then", "and", "plus", "then", "also", "&", "+"],
+  notAnother: ["和牛", "和果子", "和服", "和食", "和风", "和府", "和平", "跟团", "跟拍", "再见", "又见"],
+  /** the same at the start of the next one, after a comma: 老王买了火鸡 180，然后小美付了打车 24 */
+  thenAnother: ["还有", "以及", "加上", "另外", "然后", "and then", "and", "plus", "then", "also"],
+  /** after a sum that comes before what it was for (老王花了 180 买火鸡, 180 for the turkey) */
+  sumFor: ["买", "的", "for", "on"],
+  /** before a small number, how many it was for: dinner for 2 */
+  forHowMany: ["for"],
+  /** before a small number, the time it was: dinner at 7 */
+  atHour: ["at", "@", "around", "until", "till", "before", "after"],
+  /** (what is put behind a name for it to have paid) */
+  paidSaid: "付的",
+  /** two sums in one line that aren't two expenses: 超市 138，其中酒 40; 原价 200，打完折 150 */
+  oneSum: ["每晚", "一晚", "每天", "一天", "每次", "每人", "人均", "per night", "a night", "each night", "per person", "其中", "包括", "包含", "含", "里面", "原价", "本来", "折后", "打折", "打完折", "找零", "找了", "优惠", "减了", "including", "included", "of which", "originally", "instead of", "change"],
+  /** who came along isn't what was got: 小王带了两个朋友, Jason brought friends */
+  cameAlong: ["朋友", "女友", "男友", "女朋友", "男朋友", "同学", "同事", "孩子", "小孩", "娃", "老婆", "老公", "太太", "家人", "爸妈", "爸", "妈", "人", "狗", "friend", "friends", "girlfriend", "boyfriend", "wife", "husband", "kid", "kids", "family", "people", "dog"],
+  /** what may stand before them: 两个, 他的, his */
+  along: ["个", "位", "只", "些", "他", "她", "的", "自己", "his", "her", "a", "some", "their"],
+  /** a present isn't for whoever gets it to pay back (给小王买的蛋糕; 给小王买的票 is) */
+  presents: ["蛋糕", "礼物", "生日", "花", "红包", "贺卡", "惊喜", "cake", "gift", "present", "flowers", "birthday"],
+  /** whose card it went on: 火锅 186 小美的卡, 刷小美的卡, on Kevin's card (not 小美的卡片) */
+  cardAfter: ["的信用卡", "的卡", "'s credit card", "\u2019s credit card", "'s card", "\u2019s card"],
+  cardBefore: ["刷了", "刷的", "刷", "用了", "用的", "用", "on"],
+  notCard: "片通车座路丁拉",
+  /** One person for another (老王帮我付的, 给小王买的票): it is theirs to pay back, unless it is a present */
+  forSomeone: ["帮忙给", "帮", "替", "给", "为"],
+  onBehalf: ["帮", "替"],
+  /** someone, then one of these: what their part came to, and theirs to pay back (老王那份我先垫了, Kevin's share) */
+  portion: ["的那一份", "那一份", "的那份", "那份", "的份", "'s share", "\u2019s share", "'s part", "\u2019s part", "'s half", "\u2019s half"],
   /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
   notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
   /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */
@@ -1415,9 +1470,13 @@ export const SENTENCE_SAYS = {
   plainUnits: ["刀", "dollars", "dollar", "bucks"],
   /** after a number: a count, not money (4个人, 4 个人, 3 ways); these only right after it (3晚 is three nights, 186 晚饭 is dinner) */
   counts: ["个人", "个", "人", "位", "people", "persons", "guys", "ways", "nights", "days", "times", "pm", "am"],
-  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "杯", "张", "碗", "%"],
+  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "杯", "张", "碗", "瓶", "盒", "箱", "袋", "包", "条", "件", "双", "只", "%"],
+  /** The same with a space before it, when the line has a sum besides (买了 3 瓶酒 60) */
+  countsApart: ["瓶", "盒", "箱", "袋", "包", "条", "件", "双", "只", "份", "杯", "张", "碗", "把", "块"],
+  /** (186只有小王, 60包含小费, 186盒马: no count, for all that the word begins the same) */
+  notCounts: ["只有", "包含", "包括", "包车", "包厢", "盒马", "双方", "点心", "条件"],
   /** between numbers: they add up */
-  plus: ["+", "加"],
+  plus: ["+", "加", "和", "and"],
   /** a currency, by its name, code or sign (codes in any case) */
   currencies: {
     USD: ["美元", "美金", "美刀", "US dollars", "USD", "US$"],

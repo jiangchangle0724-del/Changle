@@ -651,7 +651,7 @@ export function useBooth({
     }
     setStopped(false);
   }, [booth]);
-  // local runs: the checks stop the sound and look for a fresh one (dj_shared_check.py)
+  // local runs: the checks stop the sound and look for a fresh one
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     (window as unknown as { __djSound?: unknown }).__djSound = { renewed: () => booth.renewed, ctx: () => booth.speaker?.ctx ?? null, stopped: () => stopped };
