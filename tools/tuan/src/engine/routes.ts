@@ -72,6 +72,7 @@ export const MERCHANT_ROUTES = {
   custom: "my/s/:shop/customs/:custom",
   makes: "my/s/:shop/custom",
   words: "my/s/:shop/words",
+  top: "my/s/:shop/top",
 } as const;
 
 export type MerchantRoute = keyof typeof MERCHANT_ROUTES;

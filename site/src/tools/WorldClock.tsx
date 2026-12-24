@@ -390,7 +390,8 @@ export function WorldClock({ q = "" }: { q?: string }) {
         ) : (
           <span className="clock-live">
             {fromNowText(shown, now, lang)}
-            {sent && <small>{zh ? "朋友发来的时间" : "a time a friend sent"}</small>}
+            {/* (only as long as it's that time: dragged on, it's one's own) */}
+            {link.at === at && <small>{link.set ? (zh ? "约好的时间" : "the time that's set") : zh ? "朋友发来的时间" : "a time a friend sent"}</small>}
           </span>
         )}
         {at !== null && !shows ? (

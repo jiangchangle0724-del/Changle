@@ -83,6 +83,20 @@ export function withLuck(luck: Luck, who: string, slice: Pick<Slice, "id" | "kin
   return { luck: next };
 }
 
+/** How often each slice has come up tonight, by what it says ("=" in front of it: somebody may write "constructor"). */
+export type Hits = Record<string, number>;
+export const countHit = (hits: Hits | undefined, s: Pick<Slice, "label">): Hits => ({ ...hits, [`=${s.label.zh}`]: (hits?.[`=${s.label.zh}`] ?? 0) + 1 });
+/** The one on this wheel that came up most, twice or more: the table's own words before one of ours that came up as often. */
+export function mostHit(slices: readonly Slice[], hits: Hits | undefined): { i: number; n: number } | null {
+  let best: { i: number; n: number } | null = null;
+  const own = (i: number) => (slices[i].kind === "custom" ? 1 : 0);
+  slices.forEach((s, i) => {
+    const n = s.kind === "again" ? 0 : (hits?.[`=${s.label.zh}`] ?? 0);
+    if (n > 1 && (!best || n > best.n || (n === best.n && own(i) > own(best.i)))) best = { i, n };
+  });
+  return best;
+}
+
 /** The toys a thing to do can have on the disc (their pictures: games/wheel/looks.ts); its id says which (own-sing-3). */
 export const OWN_TOYS = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat", "gift", "nye", "cny"] as const;
 export type OwnToy = (typeof OWN_TOYS)[number];
