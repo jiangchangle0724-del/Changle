@@ -39,6 +39,13 @@ export function loadVoice(lang: Lang) {
   loaded.set(key, p);
 }
 
+/** This language's voice, once it's here (film/sound.ts); null when it can't be had. */
+export async function voiceOf(lang: Lang): Promise<AudioBuffer | null> {
+  loadVoice(lang);
+  const b = bus();
+  return b ? ((await loaded.get(`${lang}@${b.c.sampleRate}`)) ?? null) : null;
+}
+
 let talking: { src: AudioBufferSourceNode; until: number } | null = null;
 
 /** Say a line `after` seconds from now, over whatever was being said. How long it takes, in seconds (0: not said). */

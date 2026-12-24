@@ -57,13 +57,13 @@ export function ding(n: number): void {
  * The line over a list that keeps itself up to date: that it does, the sound to turn on or off
  * (turning it on plays it), and the phone told with it locked (push.tsx). `say`: the page's toast.
  */
-export function DingRow({ say }: { say: (text: string) => void }) {
+export function DingRow({ say, books = false }: { say: (text: string) => void; /** a place that takes bookings, not orders */ books?: boolean }) {
   const [on, setOn] = useState(dingOn);
   return (
     <div class="ding-row">
       <p class="live">
         <span class="live-dot" aria-hidden="true" />
-        {t("dingLive")}
+        {t(books ? "dingLiveBook" : "dingLive")}
       </p>
       <div class="ding-acts">
         <button

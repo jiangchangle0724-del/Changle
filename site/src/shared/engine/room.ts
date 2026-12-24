@@ -354,11 +354,17 @@ export class RoomEngine {
     return null;
   }
 
-  /** How many big screens are watching (the phones go quiet and point at the TV). */
-  setScreens(n: number) {
-    if ((this.d.screens ?? 0) === n) return;
-    this.d.screens = n;
-    this.out.changed = true;
+  /** How many big screens are watching (the phones go quiet and point at the TV). `gone`: the one whose line just closed. */
+  setScreens(n: number, gone?: string) {
+    if ((this.d.screens ?? 0) !== n) {
+      this.d.screens = n;
+      this.out.changed = true;
+    }
+    const def = gone && this.d.game ? this.gameDef()?.def : null;
+    if (def?.screenGone) {
+      def.screenGone(this.d.game!.s, gone!, this.api());
+      this.out.changed = true;
+    }
   }
 
   /** Whether this table's big screen can show another table instead: there is one (else "screen"), and nobody is at the table it shows (else "taken"; who was there last week doesn't count). */

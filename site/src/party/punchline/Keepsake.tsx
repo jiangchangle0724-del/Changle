@@ -65,6 +65,7 @@ export function Keepsake({ v, who }: { v: PunchView; who: Who }) {
       lang,
       prompt: zh ? line.prompt.zh : line.prompt.en,
       line: text,
+      gloss: line.gloss,
       by: { name: who(line.by).name, color: who(line.by).color, mark: line.sweep ? (zh ? `${line.votes} 票，全票通过` : `All ${line.votes} votes`) : zh ? `${line.of} 个人里 ${line.votes} 个投了它` : `${line.votes} of ${line.of} voted for it` },
       sweep: line.sweep,
       king: names ? { name: names, score: zh ? `${v.scores[v.winners![0]] ?? 0} 分` : `${v.scores[v.winners![0]] ?? 0} points` } : null,

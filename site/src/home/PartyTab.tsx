@@ -11,6 +11,7 @@ import { COLLECTION_TITLES, homeSeason, nyeNow, pathOf, type CollectionId } from
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Switch } from "../ui/Switch";
+import { Guide } from "../ui/Guide";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import { Hero } from "./Hero";
@@ -240,6 +241,7 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
           {ui("responsible")}
         </p>
       )}
+      <Guide of="home" />
     </section>
   );
 });

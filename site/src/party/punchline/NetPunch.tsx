@@ -15,6 +15,7 @@ import { Button } from "../../ui/Button";
 import { prop } from "../../ui/props";
 import { Sheet } from "../../ui/Sheet";
 import { useWakeLock } from "../sensors";
+import { mayGloss, useGloss } from "./gloss";
 import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, isHalf, Sent, useIdeas, type Draft } from "./parts";
@@ -57,6 +58,23 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
       haptic(10);
     },
     [g],
+  );
+
+  // the answers in the other language: one phone has them put into it, once they are up, for the whole table
+  const may = mayGloss() && v.how?.gloss !== false && !v.how?.say;
+  const nobody = v.glosser !== undefined && v.glosser !== me && !room?.seats.some((s) => s.id === v.glosser && s.on);
+  const place = Math.max(0, (room?.seats ?? []).filter((s) => s.on).findIndex((s) => s.id === me));
+  useEffect(() => {
+    if (!may || !nobody) return;
+    // (any phone can: the first at the table says so at once, the next only if nobody has by then)
+    const t = window.setTimeout(() => g("gloss", { lines: [] }), place * 400);
+    return () => window.clearTimeout(t);
+  }, [may, nobody, place, g]);
+  useGloss(
+    may && v.glosser === me,
+    m && m.turn === undefined ? m.answers.flatMap((a) => (a.gloss ? [] : [{ text: a.text, ask: m.prompt }])) : [],
+    (room?.seats ?? []).map((s) => s.name),
+    (got) => g("gloss", { lines: Object.entries(got).map(([text, gloss]) => ({ text, gloss })) }),
   );
 
   // what this phone has written: it stays here whatever the screen does meanwhile (a TV coming or going)
@@ -244,7 +262,9 @@ function HowLine({ how }: { how: How }) {
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState(how);
-  const changed = JSON.stringify(mine) !== JSON.stringify(how);
+  // (the line under the answers can come and go without anybody starting over)
+  const [was, now] = [how, mine].map((h) => JSON.stringify({ ...h, gloss: true }));
+  const changed = was !== now;
   return (
     <>
       <button
@@ -270,7 +290,7 @@ function HowLine({ how }: { how: How }) {
             block
             size="lg"
             onClick={() => {
-              if (changed) {
+              if (changed || (mine.gloss !== false) !== (how.gloss !== false)) {
                 g("choose", { ...mine });
                 haptic(12);
               }

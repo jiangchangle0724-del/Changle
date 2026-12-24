@@ -10,7 +10,8 @@
  *
  * Nothing here touches the page or the network: tested on Node (tests/transactions.test.ts).
  */
-import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
+import { aliasFinder, classify, guessMerchant, haystack, phraseOf, previewRule, whoOf, type Classified, type Rule } from "../core/classify";
+import { isMove, moveName, said } from "../core/how";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, monthOf, type Day } from "../core/dates";
@@ -176,9 +177,21 @@ export function noteOn(store: Store, id: string, note: string): Changed {
   return outcome(store.change(id, { note: kept || undefined }));
 }
 
-/** A rule offered from a transaction: the words of its merchant, as a first guess the person can change. */
+/**
+ * A rule offered from a transaction: the words of its merchant, as a first guess the person can change. A rule looks for
+ * its words side by side in a line, so they are words this line has that way: for money moved to somebody with the word
+ * that says so ("E TRANSFER TO MIRA", not every line with a Mira in it), and never a name the wording does not hold.
+ */
 export function ruleWords(txn: Txn): string {
-  return guessMerchant(txn.description).slice(0, PHRASE_MAX);
+  const who = whoOf(txn), guess = guessMerchant(who), { how } = said(txn.description), hay = haystack(txn);
+  const within = (words: string): boolean => words !== "" && hay.includes(` ${words} `);
+  const moved = isMove(how) && who !== txn.description ? fold(`${moveName(how)} ${guess}`) : "";
+  if (within(moved)) return moved.slice(0, PHRASE_MAX);
+  let words = guess;
+  while (!within(words) && words.includes(" ")) words = words.slice(0, words.lastIndexOf(" "));
+  // (one of the big platforms, called by its own name and not as the line writes it: "AMZN MKTP")
+  if (!within(words)) words = fold(who).split(" ", 1)[0]!;
+  return (within(words) ? words : guess).slice(0, PHRASE_MAX);
 }
 
 /** A rule as offered: what it is, and which transactions it would change and how (CLS-2), newest first. Null when its words or category will not do. */
@@ -213,7 +226,9 @@ const HOW_MONEY_MOVES = new Set(["E", "TRANSFER", "TRANSFERS", "TRANSFERT", "ETR
   "PAYMENTS", "PAIEMENT", "PYMT", "PMT", "PAY", "BILL", "DEPOSIT", "DEPOT", "WITHDRAWAL", "RETRAIT", "ATM", "ABM", "CHEQUE", "CHQ", "CHECK", "CASH", "FEE", "FEES", "FRAIS", "INTEREST",
   "SERVICE", "CHARGE", "CHARGES", "MONTHLY", "ACCOUNT", "BANK", "BANKING", "ONLINE", "INTERNET", "MOBILE", "SEND", "SENT", "RECEIVE", "RECEIVED", "MONEY", "REFUND", "ADJUSTMENT", "MISC",
   "DIRECT", "DEBIT", "CREDIT", "MEMO", "BRANCH", "TRANSACTION", "PURCHASE", "POS", "INTERAC", "AUTODEPOSIT", "THANK", "YOU", "MERCI", "PREAUTHORIZED", "ADVANCE", "BALANCE", "REVERSAL",
-  "CORRECTION", "THE", "AND", "INC", "LTD", "CORP", "CO"]);
+  "CORRECTION", "THE", "AND", "INC", "LTD", "CORP", "CO", "POINT", "OF", "SALE", "SALES", "RETAIL", "CONTACTLESS", "FLASH", "TAP", "VISA", "MASTERCARD", "CARD", "ELECTRONIC", "FUNDS",
+  "EFT", "PRE", "AUTHORIZED", "AUTHORISED", "PREAUTHORISED", "RECURRING", "PAYROLL", "SALARY", "MACHINE", "APOS", "OPOS", "FPOS", "IDP", "MERCHANDISE", "ETRNSFR", "UTILITY", "TELEPHONE",
+  "MISCELLANEOUS", "BPY", "MSP", "ACHAT", "FACTURE", "GUICHET", "PAIE"]);
 
 /** Do these words name someone a rule can be learned for without asking: one word at least that is not about how money moves, three letters or more (or not in Latin letters), and not a number? */
 export function learnable(words: string): boolean {
@@ -244,7 +259,10 @@ export function chooseAndLearn(store: Store, id: string, category: string | null
   const { category: _chosen, ...bare } = txn;
   const before = classify(bare, bookOf(store));
   if (before.source === "rule" || before.source === "alias") return { ok: true, learned: null, offer: before.category === category ? null : offer };
-  if (!learnable(offer.rule.text ?? "") || offer.changes.some((change) => change.from.category !== null)) return { ok: true, learned: null, offer };
+  const text = offer.rule.text ?? "";
+  // (one word of somebody's name, away from the words that say it was sent, is in too many other lines)
+  const loose = isMove(said(txn.description).how) && !phraseOf(text).includes(" ");
+  if (!learnable(text) || loose || offer.changes.some((change) => change.from.category !== null)) return { ok: true, learned: null, offer };
   if (!makeRule(store, offer.rule).ok) return { ok: true, learned: null, offer };
   return { ok: true, learned: { rule: offer.rule, filed: offer.changes.length }, offer: null };
 }
@@ -508,7 +526,7 @@ function cityTail(short: string, long: string): boolean {
 
 /** Do two lines name the same charge (C61): the same folded wording, one the other plus a city, or the same known merchant? */
 function sameCharge(a: Txn, b: Txn, book: ReturnType<typeof bookOf>): boolean {
-  const x = fold(a.description), y = fold(b.description);
+  const x = fold(whoOf(a)), y = fold(whoOf(b));
   if (x === y || cityTail(x, y) || cityTail(y, x)) return true;
   const merchant = classify(a, book).merchant;
   return merchant !== undefined && merchant === classify(b, book).merchant;

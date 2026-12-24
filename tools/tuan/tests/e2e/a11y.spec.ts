@@ -21,9 +21,12 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   const buyer = await phone(browser);
   const scan = async (where: string) => expect(await serious(buyer), where).toEqual([]);
 
+  // (with times to book somewhere, home has its days side by side)
+  await start(request, { slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 660, to: 690, length: 30, cap: 9, lead: 0, ahead: 8 } });
   await buyer.goto("/tuan/");
   // (the cards come once the page's data does, and rise in: the scan waits for both)
   await expect(buyer.locator("ul.deck > li").first()).toBeVisible();
+  await expect(buyer.locator(".when-day").first()).toBeVisible();
   await scan("home");
   // searching: the goods found, what was typed marked
   const search = buyer.getByRole("searchbox", { name: "搜店、商品或者团购" });

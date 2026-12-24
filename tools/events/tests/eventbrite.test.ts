@@ -73,6 +73,7 @@ describe("Eventbrite: an organizer's events", () => {
       isFree: false,
       tags: ["tickets"],
       category: "shows",
+      sourceCategories: ["Music"],
       organizer: "Rickshaw Theatre",
       status: "scheduled",
     });

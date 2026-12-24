@@ -1,0 +1,90 @@
+/**
+ * 木头人蹦迪 · 变木头小视频 (Dec 24): the night's best two freezes as a film to send to the group or to 小红书,
+ * upright, a quarter of a minute, with the song, the crack of the wood and 「木头人！」, and at the end the
+ * winner's name with changle.ca under it. Made on this phone from the same floor as the game's, a picture
+ * at a time, and it goes nowhere until its owner sends it. Loaded when somebody asks for one.
+ */
+import type { Lang } from "../../../i18n";
+import { makeFilm, soon, typefaces, type Shooting, type Way } from "../../../film/filming";
+import { recapDate } from "../../../games/recapPoster";
+import { songName } from "../songs";
+import { makePainter, W, type Words } from "./paint";
+import { filmScript, partAt, type Take } from "./script";
+import { filmSound, songsOf } from "./sound";
+import { makeStage, type Cast, type Heard } from "./stage";
+
+export type Reel = { lang: Lang; cast: Cast[]; takes: Take[]; /** whose night it was (null: nobody's, they all kept dancing) */ winner: string | null; /** who kept stillest, then */ stillest: string[]; rounds: number; gel: string };
+
+const FPS = 30;
+const BIG = { wide: W, bits: 8_000_000 };
+const SMALL = { wide: 720, bits: 4_000_000 };
+
+/** The checks make a small film with fewer pictures in it (they draw without a graphics chip). */
+type Dev = { __fzFilm?: { wide?: number; fps?: number } };
+const dev = () => (import.meta.env.DEV ? (window as unknown as Dev).__fzFilm : undefined);
+/** The best first; and one that takes a while is better than none. */
+const ways = (): Way[] => {
+  const small = dev()?.wide;
+  // (18 by 32: whole, even numbers of pixels either way)
+  if (small) return [{ wide: 18 * Math.round(small / 18), bits: small > 400 ? 6_000_000 : 1_500_000, within: Infinity }];
+  return [
+    { ...BIG, within: 26 },
+    { ...SMALL, within: 60 },
+    { ...SMALL, within: Infinity, plain: true },
+  ];
+};
+
+/** The phone took the 3D's graphics away half way (it went off to do something else, or it needed them). */
+class Interrupted extends Error {
+  name = "Interrupted";
+}
+
+function wordsOf(r: Reel): Words {
+  const zh = r.lang === "zh";
+  const name = r.cast.find((p) => p.id === r.winner)?.name;
+  const rounds = `${zh ? `跳了 ${r.rounds} 轮` : `${r.rounds} round${r.rounds === 1 ? "" : "s"}`} · ${recapDate(Date.now())}`;
+  if (name) return { zh, over: zh ? "最后的木头人" : "Last one standing", big: [name], under: rounds };
+  if (r.stillest.length) return { zh, over: zh ? "今晚最稳的木头" : "Stillest of the night", big: r.stillest, under: rounds };
+  return { zh, over: zh ? "今晚这一桌" : "This table", big: [zh ? "都是好木头" : "All good wood"], under: rounds };
+}
+
+/** The film, drawn on `on` as it is made (it's worth watching, faster or slower than life). */
+export async function makeFreezeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting): Promise<Blob> {
+  const script = filmScript(reel.takes);
+  const words = wordsOf(reel);
+  const { zh } = words;
+  const css = getComputedStyle(on);
+  const v = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
+  const gels = { own: reel.gel, list: [reel.gel, v("--gel-pink", "#ff5fa2"), v("--gel-amber", "#ffb82e"), v("--gel-violet", "#b072ff")] as [string, string, string, string], cold: [v("--gel-violet", "#b072ff"), v("--gel-blue", "#5b9bff")] as [string, string] };
+  const said = [...reel.cast.map((p) => p.name), ...script.parts.flatMap((p) => ("take" in p ? [songName(p.take.song)?.[reel.lang] ?? ""] : [])), words.over, ...words.big, words.under].join("");
+  const type = await typefaces(`${said}木头人蹦迪！动了没人动，全是好木头第轮、等人扫码，你也来当木头人♪Freeze Dance! Moved Nobody moved. Good wood Round Scan it. Your turn to be wood changle.ca`);
+  // (they were played tonight: here at once, or on their way while the pictures are drawn)
+  const songs = songsOf(script);
+  const fps = dev()?.fps ?? FPS;
+  return makeFilm(
+    "freeze",
+    on,
+    ways(),
+    async (way) => {
+      const heard: Heard[] = [];
+      let lost = false;
+      const stage = await makeStage(reel.cast, script, reel.winner, { zh, gels, font: type.display, wide: way.wide, plain: !!way.plain, heard: (h) => heard.push(h), lost: () => (lost = true) });
+      const painter = await makePainter(on, script, reel.cast, words, { ...type, night: v("--color-bg", "#0e0c22"), text: v("--color-text", "#f5f4fd"), danger: v("--color-danger", "#ff5d73"), onDanger: v("--color-on-danger", "#0e0c22") });
+      return {
+        secs: script.secs,
+        fps,
+        draw(t) {
+          const tags = stage.show(t);
+          if (lost) throw new Interrupted();
+          painter.draw(t, partAt(script, t), stage.canvas, tags);
+        },
+        mix: async () => filmSound(script, heard, await soon(songs), reel.lang, !!reel.winner),
+        done() {
+          stage.dispose();
+          painter.dispose();
+        },
+      };
+    },
+    how,
+  );
+}

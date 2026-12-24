@@ -277,6 +277,9 @@ export type SkeletonProps = {
   slowText?: ReactNode;
 };
 
+/** A game's own button in its bar: an icon there, the icon and its name behind ⋯ on a phone. */
+export type ExtraAction = { icon: LucideIcon; label: string; onClick: () => void };
+
 /** GameHeader 游戏顶栏: the fixed 56px bar on every game screen: back, the game's name, round or time left, sound, TV view. */
 export type GameHeaderProps = {
   title: T;
@@ -289,8 +292,8 @@ export type GameHeaderProps = {
   onTv?: () => void;
   /** opens the rules */
   onHelp?: () => void;
-  /** one more button, only if a game truly needs it: an icon in the bar, the icon and its name in the ⋯ menu */
-  extra?: { icon: LucideIcon; label: string; onClick: () => void };
+  /** one more button (or two), only if a game truly needs it: an icon in the bar, the icon and its name in the ⋯ menu */
+  extra?: ExtraAction | ExtraAction[];
   /** switch the page's language: 中 | EN, always in the bar, never folded into ⋯ (LangSwitch) */
   onLang?: () => void;
 };

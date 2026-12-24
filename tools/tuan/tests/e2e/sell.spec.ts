@@ -42,6 +42,7 @@ test("开店: the films one at a time in the reader's language, the questions, a
   await expect(page.getByText("现在开店免费，订单也不抽成。")).toBeVisible();
 
   // the way in follows the page down once the first has gone by, and gives way to the last one
+  await page.evaluate(() => scrollTo(0, 0));
   await expect(page.locator(".sell-dock")).toHaveCount(0);
   await page.locator(".sell-money").scrollIntoViewIfNeeded();
   await expect(page.locator(".sell-dock")).toBeVisible();

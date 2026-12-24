@@ -356,6 +356,9 @@ dialog.sheet::backdrop{background:none}
 .save-big[aria-pressed=true]{background:var(--gel-amber);color:var(--night);box-shadow:none}.save-big[aria-pressed=true] svg{color:var(--night);fill:currentColor}
 .btn.wide{min-height:54px;margin-top:12px;background:var(--gel-amber);color:var(--night);font-size:var(--text-md);width:100%}
 .btn svg{font-size:19px}
+.meal{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;margin-top:14px;padding:12px 14px 14px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
+.meal .toy{width:52px;height:52px}.meal h3{font-size:var(--text-md);font-weight:750}.meal p{color:var(--ink-2);font-size:var(--text-sm);line-height:1.45}
+.meal-acts{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:8px}.meal-acts .btn{flex-wrap:wrap;gap:0 7px;margin:0;padding:6px 10px;line-height:1.35}.meal-acts small{color:var(--ink-2);font-size:var(--text-sm);font-weight:500}
 .others{margin-top:20px}.others h3{font-size:var(--text-md);font-weight:800}
 .others ul{margin-top:6px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
 .others a{position:relative;display:grid;gap:0 8px;min-height:56px;align-content:center;padding:8px 40px 8px 16px;line-height:1.4}.others li+li a{box-shadow:0 -.5px 0 var(--hair)}
@@ -401,7 +404,7 @@ dialog.sheet::backdrop{background:none}
 .stub-b b{font-weight:750;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.stub-b small{color:var(--ink-2);font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stub-b i{color:var(--bad-ink);font-weight:700;font-size:var(--text-sm)}
 .stub .rm{position:absolute;right:4px;top:50%;margin-top:-22px;display:grid;place-items:center;width:var(--tap);height:var(--tap);color:var(--ink-3);font-size:18px}
 .mine-acts{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 4px;background:linear-gradient(transparent,var(--bg) 14px)}.mine-acts .btn{margin:0;padding:0 10px}.mine-acts .btn.main{grid-column:1/-1;background:var(--gel-amber);color:var(--night);min-height:54px;font-size:var(--text-md)}
-.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine b{color:var(--ink);font-size:var(--text-lg)}
+.empty-mine{display:grid;justify-items:center;gap:4px;padding:8px 24px 18px;text-align:center;color:var(--ink-2)}.empty-mine :is(b,h2){color:var(--ink);font-size:var(--text-lg);font-weight:800}
 
 /* the die */
 .roll{display:grid;justify-items:center;text-align:center;padding:26px 16px 8px}
@@ -463,7 +466,7 @@ main.two .right .wrap{max-width:640px;margin:0}
 .shelf,.deck ol{scrollbar-width:thin;scrollbar-color:var(--hair) transparent}.shelf::-webkit-scrollbar{display:block;height:8px}
 }
 @media (prefers-reduced-motion:reduce){
-*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
+*,*::before,*::after{animation:none!important;transition-duration:0s!important}
 }
 @media (prefers-reduced-transparency:reduce){:root{--glass:var(--surface)}}
 @media print{.dock,.top,.stage{display:none}}

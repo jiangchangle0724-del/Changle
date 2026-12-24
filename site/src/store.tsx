@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { penaltyIn } from "./games/penalties";
-import { UI, fill, t, type Lang, type T, type UIKey } from "./i18n";
+import { UI, bare, fill, langIn, t, type Lang, type T, type UIKey } from "./i18n";
 import { dressed, numbered, toCount, type Person } from "./lib/crowd";
 import { keepHues } from "./lib/people";
 
@@ -31,14 +31,21 @@ function phoneLang(): Lang {
   }
 }
 
+/** The language of an address that has one in front (/en/g/undercover). It wins over the reader's own for as long as this page is open. */
+const asked = () => (typeof location === "undefined" ? undefined : langIn(location.pathname));
+/** Somebody who has been here before: what they read then stays theirs for the next visit, until they choose. */
+let theirs: Lang | undefined;
+
 function load(): Settings {
-  const fallback: Settings = { lang: phoneLang(), sound: true, music: false, family: false, customPenalty: "", players: [] };
+  const fallback: Settings = { lang: asked() ?? phoneLang(), sound: true, music: false, family: false, customPenalty: "", players: [] };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<Settings>;
+    const own = parsed.lang === "en" || parsed.lang === "zh" ? parsed.lang : undefined;
+    if (asked()) theirs = own;
     return {
-      lang: parsed.lang === "en" || parsed.lang === "zh" ? parsed.lang : fallback.lang,
+      lang: asked() ?? own ?? fallback.lang,
       sound: parsed.sound !== false,
       music: parsed.music === true,
       family: parsed.family === true,
@@ -52,7 +59,7 @@ function load(): Settings {
 
 function save(s: Settings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, JSON.stringify(theirs ? { ...s, lang: theirs } : s));
   } catch {
     /* storage can be unavailable in private windows; the night goes on */
   }
@@ -90,6 +97,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     save(state);
     const zh = state.lang === "zh";
     document.documentElement.lang = zh ? "zh-CN" : "en";
+    // (switched on a page whose address names the other language: that comes off)
+    if (asked() && asked() !== state.lang) history.replaceState(history.state, "", bare(location.pathname) + location.search);
     // (what it is called on a home screen: public/manifest*.webmanifest, and an iPhone reads the meta)
     document.querySelector('link[rel="manifest"]')?.setAttribute("href", `/manifest${zh ? "" : "-en"}.webmanifest`);
     document.querySelector('meta[name$="app-title"]')?.setAttribute("content", zh ? "开席" : "Lazy Susan");
@@ -110,7 +119,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ...state,
-      setLang: (lang) => setState((s) => ({ ...s, lang, customPenalty: penaltyIn(lang, s.customPenalty) })),
+      setLang: (lang) => {
+        theirs = undefined;
+        setState((s) => ({ ...s, lang, customPenalty: penaltyIn(lang, s.customPenalty) }));
+      },
       setSound: (sound) => setState((s) => ({ ...s, sound })),
       setMusic: (music) => setState((s) => ({ ...s, music })),
       setFamily: (family) => setState((s) => ({ ...s, family })),

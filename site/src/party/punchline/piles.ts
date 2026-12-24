@@ -16,11 +16,13 @@ export type Choices = {
   voice: boolean;
   /** two rounds or three (null: by how many are writing) */
   rounds: 2 | 3 | null;
+  /** the other language under the answers */
+  gloss: boolean;
 };
 type Kept = Choices & { seen: { prompts: number[]; named: number[]; finals: number[] } };
 
 const KEY = "changle:punchline";
-const FRESH: Kept = { say: false, packs: [], named: true, voice: true, rounds: null, seen: { prompts: [], named: [], finals: [] } };
+const FRESH: Kept = { say: false, packs: [], named: true, voice: true, rounds: null, gloss: true, seen: { prompts: [], named: [], finals: [] } };
 
 export function readKept(): Kept {
   try {
@@ -32,6 +34,7 @@ export function readKept(): Kept {
       named: raw?.named !== false,
       voice: raw?.voice !== false,
       rounds: raw?.rounds === 2 || raw?.rounds === 3 ? raw.rounds : null,
+      gloss: raw?.gloss !== false,
       seen: { prompts: list(raw?.seen?.prompts, PUNCH_PROMPTS.length), named: list(raw?.seen?.named, PUNCH_NAMED.length), finals: list(raw?.seen?.finals, PUNCH_FINAL.length) },
     };
   } catch {

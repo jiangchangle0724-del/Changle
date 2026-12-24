@@ -6,6 +6,7 @@ import type { ShopCard } from "../../api";
 import { NO_PAY, PAY_WAYS, readPayWays, type PayWays } from "../../engine/pay";
 import { NO_TAX, type ShopTax } from "../../engine/tax";
 import { PERMIT_GROUPS, permitChoices, readPermits, type Permit } from "../../engine/permits";
+import { booksFirst } from "../../engine/shop";
 import { cleanLine } from "../../engine/text";
 import { cents } from "../cents";
 import { t } from "../i18n";
@@ -180,6 +181,8 @@ function PermitChoices({ kind, typed, onChange }: Props & { kind?: ShopKind }) {
 }
 
 export function PermitFields({ typed, onChange, required, foodHint, kind }: Props & { required: boolean; foodHint?: boolean; kind?: ShopKind }) {
+  // (in the asking there's the declaration to tick as well: this one comes once there's something to vouch for)
+  const vouching = !kind || typed.vouch || typed.permits.length > 0 || typed.permit.trim() !== "";
   return (
     <div class="field" role="group" aria-label={t("shopPermitField")}>
       {!kind && <>
@@ -190,18 +193,18 @@ export function PermitFields({ typed, onChange, required, foodHint, kind }: Prop
       <label class="field">
         <span class="field-label">{t("shopPermitNumbers")} {kind && <PublicTag />}</span>
         <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => onChange({ permit: event.currentTarget.value, vouch: false })} />
-        <span class="hint">{t("shopPermitNumbersHint")}</span>
+        <span class="hint">{t(kind && booksFirst(kind) ? "shopPermitNumbersPlace" : "shopPermitNumbersHint")}</span>
         {foodHint && <span class="hint">{t("shopPermitHint")}</span>}
-        {/* (勋章 T75: what a health permit with its number earns the shop) */}
-        <span class="hint">{t("shopPermitBadge")}</span>
+        {/* (勋章 T75: what a health permit with its number earns the shop; a hall hasn't got one to show off, unless it serves food) */}
+        {(kind !== "play" || typed.permits.includes("health")) && <span class="hint">{t("shopPermitBadge")}</span>}
       </label>
-      <label class="choice choice-tick">
+      {vouching && <label class="choice choice-tick permit-vouch">
         <input type="checkbox" name="vouch" checked={typed.vouch} required={required} onChange={(event) => onChange({ vouch: event.currentTarget.checked })} />
         <span class="tick" aria-hidden="true">
           <IconCheck size={14} />
         </span>
         <span class="choice-what">{t("shopVouch")}</span>
-      </label>
+      </label>}
     </div>
   );
 }

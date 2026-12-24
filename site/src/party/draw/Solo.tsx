@@ -135,7 +135,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
   /* ------------------------------------------------------------ a round */
 
   const start = () => {
-    track("start", "draw", "one");
+    // (that it was begun is counted by the shell round it, as for every game: games/GameShell.tsx)
     if (sound) wakeVoice();
     setN(0);
     setDone([]);

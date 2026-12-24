@@ -17,6 +17,7 @@ import { readToy } from "./toy/keep";
 const DOORS: { at: RegExp; art: string; zh: [string, string]; en: [string, string] }[] = [
   { at: /^\/eat(\/|$|\?)/, art: "eat", zh: ["先登录，再选吃什么", "登录一次，这台手机以后都不用再登。你的忌口也会记住。"], en: ["Sign in, then pick where to eat", "Once on this phone, and it remembers what you don't eat."] },
   { at: /^\/go(\/|$|\?)/, art: "go", zh: ["先登录，再看玩什么", "登录一次，这台手机以后都不用再登。收藏的活动跟着账号走。"], en: ["Sign in, then see what's on", "Once on this phone, and what you save follows your account."] },
+  { at: /^\/tuan\/t\/[^?]+\?go=checkout/, art: "tuan", zh: ["登录一下，回来结算", "购物车里的都留着。以后这台手机不用再登，换了手机也找得到订单。"], en: ["Sign in, then check out", "Your cart is waiting. It's just once on this phone, and your orders follow you to a new one."] },
   { at: /^\/tuan(\/|$|\?)/, art: "tuan", zh: ["先登录，再逛好物", "登录一次，这台手机以后都不用再登。订单和优惠都在账号里。"], en: ["Sign in, then shop", "Once on this phone. Your orders and coupons stay with your account."] },
 ];
 

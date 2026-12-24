@@ -150,6 +150,9 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   // 预约时间: the time booked, where there is one (the hours it's ready for say less)
   const slot = slotOf(order);
   const booked = slot ? slotText(slot, lang) : "";
+  // (门牌, T111: never on a locked phone, only that the ticket has it now)
+  const door = place?.exact ? (zh ? "具体地址在你的取货票上" : "The exact address is on your ticket") : "";
+  const joined = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(" · ");
   const [t, b] = ((): [string, string] => {
     if (event === "soon") {
       // (an hour before: the hours alone, and where)
@@ -157,14 +160,14 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
       if (order.how === "pickup") return zh ? ["快到你约的取货时间了", line || where] : ["Your pickup time is coming up", line || where];
       return zh ? ["快到你约的送达时间了", line || where] : ["Your delivery time is coming up", line || where];
     }
-    if (event === "confirmed" && (order.final === null || order.paidAt !== null || amountChanged(order))) return [zh ? "商家确认了你的订单" : "Your order is confirmed", where];
-    if (event === "confirmed") return zh ? ["商家确认了你的订单", `${where} · 付款时在备注里写订单号 ${order.code}`] : ["Your order is confirmed", `${where} · Put ${order.code} in the payment note`];
+    if (event === "confirmed" && (order.final === null || order.paidAt !== null || amountChanged(order))) return [zh ? "商家确认了你的订单" : "Your order is confirmed", joined(where, door)];
+    if (event === "confirmed") return zh ? ["商家确认了你的订单", joined(where, `付款时在备注里写订单号 ${order.code}`, door)] : ["Your order is confirmed", joined(where, `Put ${order.code} in the payment note`, door)];
     if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
     if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
     if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
     // the goods are in
     if (order.how === "pickup") {
-      const line = [place?.name, booked, said || (booked ? "" : place?.hours)].filter(Boolean).join(" · ");
+      const line = joined(place?.name, booked, said || (booked ? "" : place?.hours), door);
       return zh ? ["到货了，可以去取了", line || where] : ["In: ready to pick up", line || where];
     }
     if (post) return zh ? ["到货了，就要寄出", said || where] : ["In: about to be posted", said || where];
@@ -234,6 +237,12 @@ export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan
     bill: () => (zh ? "想结账" : "They'd like the bill"),
   }[one.what]();
   return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
+}
+
+/** 休息几天 (T112): its own people hear, on the last day's afternoon, that it's open again tomorrow: in time to take one more. */
+export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
 }
 
 /** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */
