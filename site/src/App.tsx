@@ -15,6 +15,7 @@ import { AccountProvider, useAccount, useLive, type Ring } from "./account/Accou
 import { LateSheet, ScreenGuard } from "./components/ScreenGuard";
 import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
+import { langIn } from "./i18n";
 import { api } from "./lib/api";
 // every screen that isn't the front door, an online table or the big screen (screens.tsx): the list of them is
 // a file too, or this one would grow by every file of every game
@@ -74,7 +75,7 @@ function Shell() {
   useEffect(() => {
     if (!seasonal || !/MicroMessenger/i.test(navigator.userAgent)) return;
     try {
-      if (localStorage.getItem("lazysusan.settings.v1")) return;
+      if (localStorage.getItem("lazysusan.settings.v1") || langIn(location.pathname)) return;
     } catch { /* no saved preference */ }
     setLang("zh");
   }, []);
@@ -132,7 +133,8 @@ function Shell() {
     openSignIn();
   }, [wantsLogin, openSignIn]);
   useEffect(() => {
-    document.title = titleHere(route, lang) ?? document.title;
+    // (a page in one language has a title of its own, and keeps it for as long as it's that page)
+    if (langIn(location.pathname) !== lang) document.title = titleHere(route, lang) ?? document.title;
   }, [route, lang]);
   useSoloHistory(short ? { kind: "home", tab: "party" } : route);
   useEffect(() => initAudio(), []);

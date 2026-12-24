@@ -12,6 +12,10 @@
   Cache-Control: no-cache
 /g/*
   Cache-Control: no-cache
+/en/*
+  Cache-Control: no-cache
+/zh/*
+  Cache-Control: no-cache
 /tools
   Cache-Control: no-cache
 /tools.html

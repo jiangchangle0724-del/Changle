@@ -1,4 +1,5 @@
 import { API } from "../config";
+import { bare } from "../i18n";
 
 const channels = ["xhs", "wx", "qr", "poster", "venue", "friend"];
 const sources = [...channels, "search", "internal", "other", "direct"];
@@ -47,7 +48,7 @@ function firstPage(landing?: string) {
   try {
     sessionStorage.setItem("changle.src", current);
   } catch { /* count once in memory */ }
-  const part = url.pathname.split("/")[1] || "home";
+  const part = bare(url.pathname).split("/")[1] || "home";
   send("visit", pages.includes(part) ? part : "other", "-", current);
   return current;
 }
