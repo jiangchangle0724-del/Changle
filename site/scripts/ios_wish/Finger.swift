@@ -50,7 +50,8 @@ final class Finger: XCTestCase {
   }
   /// The glass and the button under it are both called 摇一颗: the glass is the tall one.
   var shakes: [XCUIElement] { page.buttons.matching(NSPredicate(format: "label == %@", "摇一颗")).allElementsBoundByIndex.sorted { $0.frame.height > $1.frame.height } }
-  var star: XCUIElement { called("放回去").firstMatch }
+  /// The star that hangs over the jar.
+  var star: XCUIElement { page.buttons.matching(NSPredicate(format: "label == %@", "放回罐子里")).firstMatch }
   /// 我也想要 on the paper: a button that can be on or off is a switch to the iPhone, and this one comes before the
   /// list's (without a paper it's the list's first, and that lies under the bar at the foot of the screen).
   var want: XCUIElement { page.switches.matching(NSPredicate(format: "label CONTAINS %@", "想要")).firstMatch }
