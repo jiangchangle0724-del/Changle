@@ -18,6 +18,8 @@ export const ngSide = (k: number) => NG_SIDES[k] ?? NG_SIDES[0];
 
 /** What an NG was for (`DramaNgRow.whys`): a judge's tap once it has been called. */
 export const NG_WHYS: T[] = [t("笑场了", "Laughing"), t("忘词了", "Forgot a line"), t("词不对", "Wrong words"), t("表情不像", "Wrong face")];
+/** The same in a word, where all four are side by side. */
+export const NG_WHYS_SHORT: T[] = [t("笑场", "Laugh"), t("忘词", "Forgot"), t("词错", "Words"), t("表情", "Face")];
 
 /** A time on the board: 48.3 秒, and past a minute 1 分 12.4 秒. */
 export function ngTime(ms: number, zh: boolean): string {

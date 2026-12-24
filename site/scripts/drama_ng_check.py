@@ -9,7 +9,8 @@ YouTube and Bilibili are pretend ones, as in drama_famous_check.py.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from drama_table import LANG, SHOWS, clear_stamps, fails, join, me, ok, one_phone, phase, pick_show, press, table, tv_page, until, view  # noqa: E402
+from drama_table import LANG, NAMES, clear_stamps, fails, me, ok, one_phone, phase, pick_show, press, table, tv_page, until, view  # noqa: E402
+from party_test import seat_table, start_game  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = next((a for a in sys.argv[1:] if a.startswith("/")), None)
@@ -261,30 +262,53 @@ with sync_playwright() as p:
         for g in [tv, *ph]:
             g.close()
 
-    # 3. a table with no TV: the original is on whichever phone wants it
+    # 3. a table with no TV: the original is on whichever phone wants it, and the host's phone has the sound
     if ONLY in ("", "3"):
-        host = one = None
-        from drama_table import BASE, NAMES  # noqa: E402
-        from party_test import phone  # noqa: E402
-
-        host = phone(b, NAMES[0], LANG, w=375, h=553)
-        yt(host)
-        host.goto(BASE + "#/online", wait_until="networkidle")
-        host.wait_for_timeout(600)
-        make = host.locator("button:has-text('开一桌'), button:has-text('Open a table'), button:has-text('New table')").first
-        if make.count():
-            make.click()
-        until(lambda: (view(host) is not None) or host.evaluate("() => !!window.__room") or "#/r/" in host.url, 9000)
-        code = host.url.split("/r/")[-1][:4] if "/r/" in host.url else ""
-        if not code:
-            print("  (no table without a TV could be opened here)")
-        else:
-            ph = [host] + [join(b, code, x, w=375, h=553) for x in NAMES[1:4]]
-            for g in ph[1:]:
-                yt(g)
-            print("  table", code)
-        for g in [host]:
-            g.close()
+        host, guests, _ = seat_table(b, NAMES[:5], LANG, loud=True)
+        ph = [host, *guests]
+        for g in ph:
+            yt(g)
+        start_game(host, ph, "drama")
+        host.wait_for_selector(".dm-bills")
+        host.wait_for_timeout(900)
+        by = {me(g): g for g in ph}
+        pick_ng(host)
+        press(host)
+        ok(until(lambda: phase(host) == "brief", 9000) and not view(host).get("film"), "nothing plays by itself")
+        a1, a2 = ph[1], ph[2]
+        a1.locator(".dm-film-open").click()
+        a2.locator(".dm-film-open").click()
+        ok(until(lambda: a1.locator(".dm-film-here").is_visible() and a2.locator(".dm-film-here").is_visible(), 6000), "two of them watch it, each on their own phone")
+        a1.wait_for_timeout(6500)
+        a1.locator(".dm-film-here").click()
+        ok(until(lambda: (act(host).get("to") or 0) >= 4, 4000), f"one of them says that's enough ({act(host).get('to')} s)")
+        ok(until(lambda: not a2.locator(".dm-film-here").is_visible(), 9000), "and the other's stops there too")
+        # (a scene with a part for only some of a team: the others help from the side, and can take one)
+        teams = view(host)["ng"]["teams"]
+        first = act(host)["order"][0]
+        spare = [x for x in teams[first] if x not in act(host)["casts"][first]]
+        if spare:
+            g = by[spare[0]]
+            g.locator(".dm-ng-team.is-mine li > button").first.click()
+            ok(until(lambda: spare[0] in act(host)["casts"][first], 3000), "whoever was prompting takes a part")
+        press(host) if not host.locator(".dm-dock .net-wait").count() else None
+        host.locator("button.dm-act-link").last.click()
+        ok(until(lambda: phase(host) == "act", 4000), "the host doesn't wait for the rest")
+        press(host)
+        ok(until(lambda: act(host)["stage"] == "run", 6000), "the host can start them")
+        fits(host, "the host's phone")
+        shoot(host, "18no-tv")
+        judge = by[next(x for x in act(host)["judges"])]
+        judge.wait_for_timeout(700)
+        gone = by[next(x for x in act(host)["casts"][first] if x and by[x] is not host)]
+        gone.close()
+        judge.wait_for_timeout(1500)
+        ok(act(host)["stage"] == "run", "a phone that goes dark in the middle stops nothing")
+        ok(all(not g._errs for g in ph if g is not gone), "no errors")
+        in_order(host, ["learn", f"side{first}", "three", "action"], "the director, on the host's phone")
+        for g in ph:
+            if g is not gone:
+                g.close()
 
     # 4. how it fits: small phones, wide ones, a big table, the TV with four teams
     if ONLY in ("", "4"):

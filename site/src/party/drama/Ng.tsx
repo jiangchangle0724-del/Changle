@@ -1,6 +1,6 @@
 import { Check, Clapperboard, Film, RotateCcw, Shuffle, Star, Timer } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { NG_WHYS, ngClock, ngSide, ngTime } from "../../data/dramaNg";
+import { NG_WHYS, NG_WHYS_SHORT, ngClock, ngSide, ngTime } from "../../data/dramaNg";
 import type { T } from "../../i18n";
 import { haptic } from "../../lib/sfx";
 import { NG_CHECK, NG_MOST, NG_OUT, NG_WINDOW } from "../../shared/dramaTimes";
@@ -333,6 +333,20 @@ export function useCalling(a: NgNow, now: () => number): string[] {
   return on.map((c) => c.pid);
 }
 
+/** How long into the next take a judge can still say what the last NG was for, ms. */
+const WHY_MS = 7000;
+/** Whether the table's clock is still short of `at`, kept up. */
+function useBefore(at: number, now: () => number): boolean {
+  const [, tick] = useState(0);
+  const left = at - now();
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = window.setTimeout(() => tick((n) => n + 1), left + 30);
+    return () => window.clearTimeout(id);
+  }, [at, left > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  return left > 0;
+}
+
 /** What a judge has under their thumb. On the touch, not the release: it's a race against the scene. */
 function NgButton({ onNg, off, on, big }: { onNg: () => void; off?: boolean; on?: boolean; big: string }) {
   const zh = useStore().lang === "zh";
@@ -392,9 +406,11 @@ export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v
   );
   const row = a.rows[a.rows.length - 1];
   const why = a.why === null ? null : NG_WHYS[a.why];
+  // what for: big while they're stopped, and side by side under the button for a moment after
+  const late = useBefore(a.stage === "run" && a.ngs > 0 && a.why === null ? a.at + WHY_MS : 0, now);
   const reasons = judge && (
-    <div className="dm-ng-whys" role="group" aria-label={zh ? "错在哪儿" : "What went wrong"}>
-      {NG_WHYS.map((w, i) => (
+    <div className={`dm-ng-whys ${a.stage === "run" ? "is-late" : ""}`} role="group" aria-label={zh ? "错在哪儿" : "What went wrong"}>
+      {(a.stage === "run" ? NG_WHYS_SHORT : NG_WHYS).map((w, i) => (
         <button key={i} type="button" aria-pressed={a.why === i} disabled={a.why !== null} onClick={() => (haptic(8), send("why", { k: i }))}>
           {tx(w)}
         </button>
@@ -453,7 +469,9 @@ export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v
             <div className="dm-ng-judge">
               {a.stage === "check" && <h2>{zh ? "他们说演完了，有毛病吗？" : "They say that's it. Anything wrong?"}</h2>}
               <NgButton onNg={() => send("ng")} off={spent} on={called} big={spent ? (zh ? "用完了" : "None left") : zh ? "NG！" : "CUT!"} />
-              {spent ? (
+              {late && a.why === null ? (
+                reasons
+              ) : spent ? (
                 <p>{zh ? "三次 NG 用完了，这条怎么演都算。" : "All three cuts are used up. This take counts, however it goes."}</p>
               ) : table ? (
                 <p>{zh ? "台词、表情和原片不一样，就按。" : "The words or the faces aren't right? Press it."}</p>

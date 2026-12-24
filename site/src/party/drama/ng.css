@@ -616,6 +616,16 @@
 .dm-ng-whys button:disabled:not([aria-pressed="true"]) {
   opacity: 0.4;
 }
+/* (under the button, in the place of the line there: nothing moves) */
+.dm-ng-whys.is-late {
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+}
+.dm-ng-whys.is-late button {
+  min-height: 46px;
+  padding: 0;
+  font-size: var(--text-sm);
+}
 .dm-ng-ours {
   display: grid;
   align-content: center;

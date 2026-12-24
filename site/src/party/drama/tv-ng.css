@@ -37,6 +37,29 @@
 .tvd-note svg {
   vertical-align: -5px;
 }
+/* (three or four of them: two by two, and the camera says it shorter) */
+.tvd-ng-sides.n3,
+.tvd-ng-sides.n4 {
+  grid-template-columns: 1fr 1fr;
+}
+.tvd-ng-sides.n3 li,
+.tvd-ng-sides.n4 li {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-content: start;
+  padding: 10px 16px 12px;
+}
+.tvd-ng-sides.n3 strong,
+.tvd-ng-sides.n4 strong {
+  font-size: 28px;
+}
+.tvd-ng-sides.n3 li > span,
+.tvd-ng-sides.n4 li > span {
+  zoom: 0.8;
+}
+.tvd-side:has(.tvd-ng-sides:is(.n3, .n4)) .tvd-cam-note {
+  display: none;
+}
 
 /* ---------- learning it ---------- */
 .tvd-ng-brief {

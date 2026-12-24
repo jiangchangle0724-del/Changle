@@ -44,7 +44,7 @@ export function TvTeams({ v }: { v: DramaView }) {
         ))}
       </ul>
       <p className="tvd-note">
-        <Shuffle size={26} strokeWidth={2.4} aria-hidden="true" /> {v.next?.ok === false ? (zh ? "要 4 个人才能玩，扫码加入" : "It takes four of you. Scan to join") : zh ? "想换队？手机上点自己" : "Other team? Tap yourself on your phone"}
+        <Shuffle size={26} strokeWidth={2.4} aria-hidden="true" /> {v.next?.ok === false ? (zh ? "要 4 个人才能玩，扫码加入" : "It takes four of you. Scan to join") : zh ? "想换队？手机上点自己" : "Swap teams: tap yourself"}
       </p>
     </>
   );

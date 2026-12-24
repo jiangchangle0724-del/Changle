@@ -229,7 +229,7 @@ export function summary(cfg: Config, pen: { isCustom: boolean; text: string }, z
   const out: string[] = [];
   if (cfg.own) out.push(zh ? "台词现写" : "Lines written for you");
   else if (cfg.mode === "show") out.push(cfg.diff === "starter" ? (zh ? "有台词，照着念" : "With lines to read") : cfg.diff === "easy" ? (zh ? "进阶：自己编台词" : "Regular: your own words") : `${diffName(cfg.diff, zh)}${zh ? "：全靠即兴" : ": all improv"}`);
-  if (cfg.mode === "classic" && cfg.way === "ng") out.push(zh ? "不 NG 挑战" : "One-take challenge");
+  if (cfg.mode === "classic" && cfg.way === "ng") out.push(zh ? "不 NG 挑战" : "One take");
   if (cfg.mode === "classic") out.push(zh ? CSET_NAME[cfg.cset ?? "zh"].zh : CSET_NAME[cfg.cset ?? "zh"].en);
   if (cfg.mode === "read") {
     const kinds = (cfg.rkinds ?? []).map((k) => readKind(k)).filter((k): k is NonNullable<typeof k> => !!k);
