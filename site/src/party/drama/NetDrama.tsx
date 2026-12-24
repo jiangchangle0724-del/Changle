@@ -12,6 +12,7 @@ import { Waiting } from "../../online/games/common";
 import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
+import { lookOf, stepOf, useFoley, useStaging } from "./scape";
 import { useDramaMusic, useHeld } from "./score";
 import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull } from "./writer";
 import { useStore } from "../../store";
@@ -152,7 +153,11 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   useEffect(() => {
     if (lost) g("film", { do: "close" });
   }, [lost, g]);
-  useDramaMusic(v, sound && !screen && !listening && !famous.watching, now);
+  // 现场声: every phone has the music, on the same beat; the place and the effects come from the host's
+  const staging = useStaging(v);
+  const quiet = !sound || screen || listening || famous.watching;
+  useDramaMusic(v, !quiet, now, { st: staging, cue });
+  useFoley(v, staging, cue, !quiet && isHost, now);
   // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
   const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
@@ -221,7 +226,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const rising = act_ && now() - (v.endsAt - v.actMs) < 4000;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
-      <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late}>
+      <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late} look={lookOf(staging, stepOf(v, cue))}>
         <Cast
           actors={actors}
           tags={act_ ? moodTags(live, zh) : undefined}

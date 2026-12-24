@@ -1,17 +1,22 @@
 /**
- * Plays 戏精大赏's music (compose.ts): the theme off stage, and on stage the scene's own piece, so
- * the theme is never heard while anyone is acting.
+ * Plays 戏精大赏's music: the theme off stage (compose.ts), and on stage the story's own, so the theme is never heard
+ * while anyone is acting. Since Dec 23 a story has a recorded piece for its mood, and another as the twist has been
+ * told (data/dramaStaging.ts says which moods, dramaFoley.ts which pieces); the composed ones are for 现场声 off, and for
+ * a night the recordings don't arrive.
  *
  * A piece plays on the audio clock from a moment every screen agrees on: the act's first second for
  * the scene's piece, and for the theme a beat that runs from the table clock's zero, so every phone
  * and the big screen play the same note at the same time, and one that comes back from a call or
  * the lock screen falls back in step.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Staging } from "../../data/dramaStaging";
 import { bus, clave, ctxTimeAt, midiHz, noise, note, strike, tone, voice, type Bus, type Inst } from "../../lib/audio/engine";
 import type { DramaView } from "../../shared/protocol";
 import { perfAt } from "../sensors";
 import { actMusic, actPiece, THEME, type Hit, type Piece } from "./compose";
+import { turnOf, type LiveCue } from "./cues";
+import { fetchFoley, fetchSound } from "./scape";
 
 /** Each instrument's loudest, at full strength: a soft band, under the voices. */
 const PEAK: Record<Inst, number> = {
@@ -176,24 +181,160 @@ export function playPiece(piece: Piece, o: { startPerf: number; volume?: number;
 /** The scene's piece sits under the actors' voices. */
 const ACT_VOLUME = 0.75;
 
+/* ------------------------------------------------------------------ the recorded pieces */
+
+/** A recorded piece at its fullest, and once somebody is speaking. */
+const TUNE_VOLUME = 0.5;
+const UNDER = 0.56;
+
+type Tune = { buf: AudioBuffer; from: number; to: number; b: Bus };
+
+/** Which of a mood's pieces tonight: another one each act, the same on every phone. */
+async function tuneFor(mood: string, turn: number): Promise<Tune | null> {
+  const f = await fetchFoley();
+  const b = bus();
+  const list = f?.TUNES[mood];
+  if (!b || !list?.length) return null;
+  const [file, from, to, mark] = list[turn % list.length];
+  const buf = await fetchSound(b, "tune", file, mark);
+  return buf ? { buf, from, to, b } : null;
+}
+const turnNo = (v: Pick<DramaView, "round" | "endsAt">) => v.round + Math.floor(v.endsAt / 86_400_000);
+
+type Tuning = Playing & { level: (to: number, secs: number) => void };
+
+/**
+ * Play a recorded piece. `startPerf` is where its first second falls on this screen's performance clock: in the past,
+ * it joins wherever the piece has got to, going round. In front until `lead` seconds in, then under the voices.
+ */
+function playTune({ buf, from, to, b }: Tune, o: { startPerf: number; fadeIn: number; lead: number }): Tuning {
+  const { c } = b;
+  const out = c.createGain();
+  out.gain.value = 0;
+  out.connect(b.music);
+  let src: { s: AudioBufferSourceNode; g: GainNode; perf: number; at: number } | null = null;
+  let dead = false;
+  const start = () => {
+    const wait = Math.max(0, (o.startPerf - performance.now()) / 1000);
+    const at = c.currentTime + wait + 0.03;
+    const gone = Math.max(0, (performance.now() + 30 - o.startPerf) / 1000);
+    const s = c.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    s.loopStart = from;
+    s.loopEnd = to;
+    const g = c.createGain();
+    g.gain.setValueAtTime(src ? 0 : 1, at);
+    if (src) {
+      // (back in step with the others: one take slides under the other)
+      g.gain.linearRampToValueAtTime(1, at + 0.12);
+      src.g.gain.setTargetAtTime(0, at, 0.04);
+      src.s.stop(at + 0.4);
+    }
+    s.connect(g).connect(out);
+    s.start(at, wait ? 0 : gone < to ? gone : from + ((gone - from) % (to - from)));
+    src = { s, g, perf: performance.now(), at: c.currentTime };
+    return at;
+  };
+  const tick = () => {
+    if (dead || c.state !== "running") return;
+    if (!src) {
+      const at = start();
+      const into = (performance.now() - o.startPerf) / 1000;
+      out.gain.setTargetAtTime(TUNE_VOLUME, at, Math.max(0.04, o.fadeIn / 3));
+      out.gain.setTargetAtTime(TUNE_VOLUME * UNDER, Math.max(at + 0.3, at + o.lead - Math.max(0, into)), 0.9);
+      return;
+    }
+    // the audio clock stood still for a while (a call, the lock screen)
+    const slip = c.currentTime - src.at - (performance.now() - src.perf) / 1000;
+    if (Math.abs(slip) > 0.09) start();
+  };
+  tick();
+  const timer = window.setInterval(tick, 400);
+  const level = (x: number, secs: number) => {
+    const t = c.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.setTargetAtTime(x, t, Math.max(0.02, secs / 3));
+  };
+  return {
+    level: (x, secs) => {
+      if (!dead) level(TUNE_VOLUME * x, secs);
+    },
+    stop(fade = 0.8) {
+      if (dead) return;
+      dead = true;
+      window.clearInterval(timer);
+      level(0, fade);
+      window.setTimeout(() => {
+        try {
+          src?.s.stop();
+        } catch {
+          /* never began */
+        }
+        out.disconnect();
+      }, fade * 1000 + 900);
+    },
+  };
+}
+
 /**
  * The music for where the game is: the theme while the table chooses, reads its cards, votes, sees
- * the reveal (once the drum roll and the spotlight are done) and takes its bow; the scene's own piece
+ * the reveal (once the drum roll and the spotlight are done) and takes its bow; the story's own music
  * from the moment the curtain goes up until the scene ends. `on`: this screen plays it. `tableNow`:
  * the table's clock online, so every screen is on the same beat; without it (one phone) the theme
- * starts from its first bar each time it comes back.
+ * starts from its first bar each time it comes back. `st`, `cue`: how the story is staged, and where the act is.
+ * `alone`: nobody else plays it (the big screen, one phone), so it had better play something.
  */
-export function useDramaMusic(v: DramaView, on: boolean, tableNow?: () => number) {
+export function useDramaMusic(v: DramaView, on: boolean, tableNow?: () => number, { st = null, cue = null, alone = false }: { st?: Staging | null; cue?: LiveCue | null; alone?: boolean } = {}) {
+  const live = v.scape !== false;
   const act = on && v.phase === "act" ? `${v.round}|${actMusic(v).key}` : null;
+  // the second piece, once the twist has been told (the same mood all the way: the same piece goes on)
+  const turned = live && st && st.tune[1] !== st.tune[0] ? turnOf(v) : 0;
+  const playing = useRef<Tuning | null>(null);
+  const phase = useRef(v.phase);
+  phase.current = v.phase;
+  // both pieces on their way while the actors read their cards
+  const deal = on && live && st && (v.phase === "brief" || v.phase === "act") ? `${v.round}|${st.tune.join()}` : null;
+  useEffect(() => {
+    if (deal) for (const mood of new Set(st!.tune)) void tuneFor(mood, turnNo(v));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deal]);
   useEffect(() => {
     if (!act) return;
     const from = v.endsAt - v.actMs;
-    const startPerf = tableNow ? perfAt(from, tableNow()) : performance.now() - (Date.now() - from);
-    const p = playPiece(actPiece(v), { startPerf, volume: ACT_VOLUME, fadeIn: 2.5 });
-    return () => p?.stop(1.2);
-    // once per scene
+    const clock = (at: number) => (tableNow ? perfAt(at, tableNow()) : performance.now() - (Date.now() - at));
+    let over = false;
+    let p: Playing | null = null;
+    const composed = () => {
+      if (!over && !p) p = playPiece(actPiece(v), { startPerf: clock(from), volume: ACT_VOLUME, fadeIn: 2.5 });
+    };
+    if (!live) composed();
+    // (a table whose recordings don't come still has music; with other phones playing, one that can't keeps quiet)
+    const patience = live && alone ? window.setTimeout(composed, 5000) : 0;
+    if (live && st)
+      void tuneFor(st.tune[turned ? 1 : 0], turnNo(v)).then((t) => {
+        if (over || !t) return;
+        window.clearTimeout(patience);
+        p?.stop(0.8);
+        const mine = playTune(t, { startPerf: clock(turned || from), fadeIn: turned ? 0.12 : 1.6, lead: turned ? 3.4 : 4.4 });
+        p = playing.current = mine;
+      });
+    return () => {
+      over = true;
+      window.clearTimeout(patience);
+      playing.current = null;
+      // (at the twist the music stops short, and leaves the stage to the sting)
+      p?.stop(phase.current === "act" && live ? 0.4 : 1.6);
+    };
+    // once per scene, and once more as it turns
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [act]);
+  }, [act, live, !!st, !!turned]);
+  // the last line is said: the music comes up again
+  const free = !!cue?.free;
+  useEffect(() => {
+    if (free) playing.current?.level(0.8, 2.5);
+  }, [free]);
 
   // the theme: one run through choosing and reading the cards, then a fresh one for each vote,
   // reveal and curtain call

@@ -24,6 +24,7 @@ import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
+import { lookOf, stepOf, useFoley, useStaging } from "./scape";
 import { useDramaMusic } from "./score";
 import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { scriptFor } from "./script";
@@ -242,7 +243,10 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the game's theme off stage, the scene's own music on it (a phone that's listening makes no sound of its own)
   // 看原片, on this phone (the game is quiet while it plays); and the steps read out
   const famous = useFamous(v, false, (rest) => act(host, "film", rest), { steps: (on) => act(host, "steps", { on }), say: () => act(host, "cue", { at: v.cue?.i ?? 0, again: true }) });
-  useDramaMusic(v, sound && !listening && !famous.watching);
+  // 现场声 and 活的布景: the place, the effects, the music, and how the set is lit
+  const staging = useStaging(v);
+  useDramaMusic(v, sound && !listening && !famous.watching, undefined, { st: staging, cue, alone: true });
+  useFoley(v, staging, cue, sound && !listening && !famous.watching, Date.now);
   // 抽签: when nobody volunteered, the light goes round the names before the story
   const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, ids.length, briefAt, Date.now);
@@ -273,7 +277,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const late = useLate(onStage && clocked ? v.endsAt - 30_000 : null);
   const stage = (open: boolean, live: boolean, extra?: ReactNode) => (
     <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
-      <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late}>
+      <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late} look={lookOf(staging, stepOf(v, cue))}>
         <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined} />
         <Curtain open={open} rise={onStage && Date.now() - (v.endsAt - v.actMs) < 4000} />
         {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
