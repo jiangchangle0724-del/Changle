@@ -6,6 +6,7 @@ import { priceOf, readList, type Recipe } from "../src/parsers/list";
 import { SITE_LISTS } from "../src/lists";
 import { requestOf, type Window } from "../src/sources";
 import { windowOf } from "../src/time";
+import { readWhen } from "../src/parsers/when";
 import { calm, shown } from "../src/title";
 import type { NormalizedEvent } from "../src/types";
 
@@ -64,7 +65,8 @@ const READ: Record<string, string[]> = {
   ],
   burnaby: [
     "2026-10-21 → 2027-01-11 | Lauraine Mak: 42 folds | Burnaby | arts",
-    "2026-11-25 → 2027-01-04 | Festive Village | Burnaby",
+    "2026-11-25 → 2027-01-04 | Festive Village | Burnaby Village Museum, Burnaby |  | free",
+    "2026-11-27 → 2027-11-26 | Jiangang Su: A Thousand Years in One… | Burnaby | arts",
   ],
   "discover-surrey": [
     "2026-11-26 → 2026-12-28 | Noel Holiday Light Festival & Bright Nights | Surrey",
@@ -250,6 +252,13 @@ describe("a recipe", () => {
     const events = read('<li><a href="/jam"><b>Jam</b></a><i>Dec 24, 8pm</i><li><a href="/jam"><b>Jam</b></a><i>Dec 31, 8pm</i><li><a href="/show?id=7"><b>Show</b></a><i>Dec 3 – Jan 4</i>');
     expect(events.map((e) => e.sourceEventId)).toEqual(["/jam@2026-12-24T20:00", "/jam@2026-12-31T20:00", "/show?id=7"]);
     expect(events[0].start).toBe("2026-12-24T20:00:00-07:00");
+  });
+
+  it("a year of days with its last month left out, the one that's on now; the day after a month's end isn't one", () => {
+    expect(readWhen("Nov 27 - 26", "2026-12-24")).toEqual({ start: "2026-11-27", end: "2027-11-26", allDay: true });
+    expect(readWhen("Nov 27 - 26", "2027-08-01")).toEqual({ start: "2026-11-27", end: "2027-11-26", allDay: true });
+    expect(readWhen("Nov 27 - 29", "2026-11-20")).toEqual({ start: "2026-11-27", end: "2026-11-29", allDay: true });
+    expect(readWhen("Dec 31 - 1", "2026-12-24")).toMatchObject({ start: "2026-12-31", end: null });
   });
 
   it("reads what it costs", () => {
