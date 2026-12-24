@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>swipe</title>
+<style>body{margin:0;font:700 22px system-ui}li{list-style:none;height:90px;display:flex;align-items:center;padding:0 20px}ul{margin:0;padding:0}a{color:#003;font-size:26px}</style></head><body><div id="app"></div>
+<script>
+// A list, scrolled, and a page opened from it, in one document: what shows under the phone's own swipe back to the list?
+const mode = new URLSearchParams(location.search).get("m");
+const log = (what) => navigator.sendBeacon("/log", JSON.stringify({ t: Date.now(), mode, what, y: Math.round(scrollY), sr: history.scrollRestoration }));
+if (mode === "manual") history.scrollRestoration = "manual";
+const app = document.getElementById("app");
+const good = () => { app.innerHTML = '<div style="height:1400px;background:#124;color:#fff;padding:120px 20px">THE GOOD, ' + mode + "</div>"; };
+const list = () => {
+  app.innerHTML = "<ul>" + Array.from({ length: 60 }, (_, i) => `<li style="background:hsl(${i * 24} 80% 75%)">${i + 1}${i === 11 ? ' &nbsp; <a id="go" href="#">open the good</a>' : ""}</li>`).join("") + "</ul>";
+  document.getElementById("go").onclick = (e) => { e.preventDefault(); history.replaceState({ y: scrollY }, ""); log("leaving"); history.pushState({}, "", "?m=" + mode + "&good"); good(); scrollTo(0, 0); log("opened"); };
+};
+const draw = () => (location.search.includes("good") ? good() : list());
+addEventListener("popstate", (e) => {
+  log("popstate, the phone's own turn: " + e.hasUAVisualTransition);
+  draw();
+  if (mode === "manual") scrollTo(0, history.state?.y ?? 0);
+  log("drawn"); requestAnimationFrame(() => log("next frame")); setTimeout(() => log("a second on"), 1000);
+});
+draw(); log("here");
+</script></body></html>

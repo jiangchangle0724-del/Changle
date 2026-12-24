@@ -58,32 +58,20 @@ final class Finger: XCTestCase {
     }
   }
 
-  func test1Buyer() {
+  func test1Swipe() {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }
     sleep(4)
-    open("/tuan/", 25)
-    if let shut = [safari.buttons["xmark.circle.fill"], safari.buttons["关闭"]].first(where: { $0.exists && $0.isHittable }) { shut.tap(); sleep(2) }
-    open("/tuan/", 10)
-    learn()
-    // a good and back, twice, the second time further down the page; there and back again
-    tap("北海道牛奶吐司"); back()
-    safari.swipeUp(); sleep(1); safari.swipeUp(); sleep(2)
-    tap("早上六点出炉", 5); safari.swipeUp(); sleep(2)
-    tap("巴斯克芝士蛋糕"); back(); back(); forward(); back()
-    // the places along the bottom
-    tab("购物车", 3); tab("我的", 3); back(); back()
-    // …and by Safari's own button
-    tab("购物车", 3); mark("the back button"); safari.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回'")).firstMatch.tap(); sleep(4)
-  }
-
-  func test2Merchant() {
-    if safari.state != .runningForeground { safari.activate(); sleep(4) }
-    open("/in", 14)
-    tab("订单"); tap("王小明", 5); back()
-    tab("商品"); tap("店里的商品", 5); back(); back(); back()
-    tap("待确认", 5); back()
-    tab("店铺"); tap("看店铺主页", 6); back(); forward(); back()
-    tap("装修店铺", 6); back()
-    tap("销售报表", 5); back()
+    for mode in ["manual", "auto", "manual", "auto"] {
+      mark("open \(mode)"); safari.open(URL(string: "\(at)/?m=\(mode)")!); sleep(6)
+      if let shut = [safari.buttons["xmark.circle.fill"], safari.buttons["关闭"]].first(where: { $0.exists && $0.isHittable }) { shut.tap(); sleep(2) }
+      _ = page.links.firstMatch.waitForExistence(timeout: 120)
+      let up = safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), down = safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+      up.press(forDuration: 0.05, thenDragTo: down, withVelocity: .slow, thenHoldForDuration: 0.4); sleep(2)
+      let go = page.links["open the good"]
+      if go.exists { let f = go.frame; mark("\(mode): tap the link at \(Int(f.midY))"); safari.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() } else { mark("\(mode): NO LINK") }
+      sleep(4)
+      let a = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)), b = safari.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+      mark("\(mode): swipe back"); a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 1.5); mark("\(mode): let go"); sleep(5)
+    }
   }
 }
