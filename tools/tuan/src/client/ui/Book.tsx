@@ -17,10 +17,10 @@ import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
+import { ApiFail, booted, bookingTail, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
-import { getLang, slotDayWords, t, type Key } from "../i18n";
+import { getLang, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
@@ -29,7 +29,8 @@ import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
-import { Door, QrCode, Stamp, ThereAndThen, TicketHead } from "./Ticket";
+import { FullTime, SeatButton } from "./SeatWait";
+import { Door, QrCode, Stamp, StubDay, ThereAndThen, TicketHead } from "./Ticket";
 import { billText, DayPrices, dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
 
 const DAY_MINUTES = 24 * 60;
@@ -53,12 +54,24 @@ interface Picked {
   people: number;
 }
 
+/** What a link asked for: a time and a kind; from 有位告诉我 (T128) how long too, or any time of a day. */
+interface Asked {
+  at: number | null;
+  kind: string | null;
+  day?: string | null;
+  minutes?: number | null;
+}
 /** Where to start: the time a link asked for, else the first kind on the first day with something free. */
-function firstPick(plan: BookingPlan, held: readonly Held[], now: number, asked: { at: number | null; kind: string | null }): Picked {
+function firstPick(plan: BookingPlan, held: readonly Held[], now: number, asked: Asked): Picked {
   const kind = plan.kinds.find((one) => one.id === asked.kind) ?? plan.kinds[0];
-  const minutes = usualLength(plan, kind);
   const days = bookingDays(plan, now);
+  const long = asked.minutes && lengthsOf(plan, kind).includes(asked.minutes) ? asked.minutes : null;
+  const minutes = long ?? usualLength(plan, kind);
   const wanted = asked.at !== null && days.some((one) => one.day === dayOf(plan, asked.at!)) ? asked.at : null;
+  if (long !== null) {
+    const day = wanted !== null ? dayOf(plan, wanted) : days.find((one) => one.open && one.day === asked.day)?.day;
+    if (day) return { kind: kind.id, day, minutes, at: wanted !== null && startTimes(plan, kind, day, minutes, held, now).some((time) => time.at === wanted && time.free > 0) ? wanted : null, people: 0 };
+  }
   if (wanted !== null) {
     const day = dayOf(plan, wanted);
     // (as long as usual if that's free from then, else the longest that is)
@@ -118,10 +131,10 @@ export function BookView({ slug, query }: { slug: string; query: URLSearchParams
         )}
       </div>
     );
-  return <Sheetful key={was?.booking.code ?? "new"} page={page} was={was} tail={tail} asked={{ at: Number(query.get("at")) || null, kind: query.get("kind") }} onAgain={load} />;
+  return <Sheetful key={was?.booking.code ?? "new"} page={page} was={was} tail={tail} asked={{ at: Number(query.get("at")) || null, kind: query.get("kind"), day: query.get("day"), minutes: Number(query.get("long")) || null }} onAgain={load} />;
 }
 
-function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: BookingPage | null; tail: string | null; asked: { at: number | null; kind: string | null }; onAgain: () => Promise<void> }) {
+function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: BookingPage | null; tail: string | null; asked: Asked; onAgain: () => Promise<void> }) {
   const { plan, shop } = page;
   const now = useClock(page.now);
   // (its own time isn't in its own way: one table of its kind is free where it sits)
@@ -141,6 +154,14 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [problems, setProblems] = useState<{ time?: string; name?: string; phone?: string; form?: string }>({});
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
+  // 有位告诉我 (T128): the full time looked at (one this phone was told of, and somebody was faster, straight away), and a word about it
+  const [full, setFull] = useState<number | null>(() => (asked.minutes && asked.at !== null && picked.at === null ? asked.at : null));
+  const [toast, setToast] = useState<string | null>(() => (full !== null && seatsHere().some((one) => one.slug === shop.slug && one.at === full) ? t("seatGone", { time: clockOf(full) }) : null));
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
   const wide = useWide();
   const form = useRef<HTMLFormElement>(null);
 
@@ -164,11 +185,25 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   // (分时段价格, T90: what it comes to is known once there's a time)
   const priceOf = (at: number) => bookingPrice(kind, at, picked.minutes, plan);
   const price = time ? priceOf(time.at) : kind.rates ? null : priceOf(now);
+  /** (有位告诉我) this day's times for this kind that this phone waits for. */
+  const waited = seatsHere(now).filter((one) => one.slug === shop.slug && one.kind === kind.id && one.day === picked.day && one.at !== null).map((one) => one.at!);
   /** 排队等位 (T85): how the line for this kind stands, where there's one to join. */
   const waits = page.line?.find((one) => one.kind === kind.id && !one.free);
 
+  // (the full time looked at is free now, or for a shorter stay: it's what they wanted)
+  const lately = useRef(held);
+  useEffect(() => {
+    const freed = lately.current !== held;
+    lately.current = held;
+    if (full === null || !times.some((one) => one.at === full && one.free > 0)) return;
+    setPicked((had) => ({ ...had, at: full }));
+    setFull(null);
+    if (freed) setToast(t("seatFreed", { time: clockOf(full) }));
+  }, [times, full]);
+
   const set = (next: Partial<Picked>) => {
     felt();
+    if ("kind" in next || "day" in next || "at" in next) setFull(null);
     setPicked((had) => ({ ...had, ...next }));
     if (problems.time || problems.form) setProblems(({ time: _t, form: _f, ...rest }) => rest);
   };
@@ -200,6 +235,8 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     try {
       const got = was && tail ? await changeBooking(was.booking.code, tail, { do: "move", ...wanted }) : await placeBooking(shop.slug, { key: newKey(), ...wanted, name: name.trim(), phone, note: note.trim() });
       rememberBooking(got);
+      // (they have their time: what they still waited for there that day is somebody else's to have)
+      leaveSeats((one) => one.slug === shop.slug && one.day === picked.day);
       getBooking.seed(got, got.booking.code, got.booking.tail);
       go(`${BASE}/b/${got.booking.code}?${was ? "moved" : "new"}=1`, { replace: true });
     } catch (e) {
@@ -305,9 +342,23 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
               ) : (
                 <p class="hint">{t("bookNever")}</p>
               )}
+              {states.get(picked.day) === "full" && <SeatButton page={page} wanted={{ kind: kind.id, day: picked.day, at: null, minutes: picked.minutes }} say={setToast} onFree={() => void onAgain()} />}
             </div>
           ) : (
-            <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} priceOf={kind.rates && priceOf} onPick={(at) => set({ at })} />
+            <Times
+              times={times}
+              day={picked.day}
+              count={roomOf(plan, kind).count}
+              at={full === null ? picked.at : null}
+              priceOf={kind.rates && priceOf}
+              onPick={(at) => set({ at })}
+              full={{
+                at: full,
+                waits: waited,
+                onPick: (at) => (felt(), setPicked((had) => ({ ...had, at: null })), setFull(full === at ? null : at)),
+                card: full !== null && <FullTime page={page} kind={kind} day={picked.day} at={full} minutes={picked.minutes} times={times} held={held} now={now} onPick={set} say={setToast} onFree={() => void onAgain()} />,
+              }}
+            />
           )}
           {/* (at the door, or on the way: they needn't pick a time at all) */}
           {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
@@ -413,6 +464,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
       </div>
 
       {!wide && foot}
+      <Toast text={toast} />
     </form>
   );
 }
@@ -543,7 +595,6 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
   const coming = booking.status === "new" || booking.status === "confirmed";
   const title: Key = gone ? "bkStageGone" : booking.status === "new" ? "bkStageWait" : booking.status === "here" ? "bkStageHere" : booking.status === "done" ? "bkStageDone" : booking.status === "noshow" ? "bkStageMissed" : "bkStageOk";
   const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
-  const { top, date } = slotDayWords(vancouverDay(booking.at), vancouverDay(now));
   const people = booking.people > 1 ? t("bookPeopleN", { n: booking.people }) : booking.people === 1 ? t("bookPeopleOne") : "";
   const again = `${BASE}/s/${shop.slug}/book?kind=${booking.kind}`;
   return (
@@ -583,10 +634,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
                 <TicketHead name={shop.name} logo={shop.logo} />
               </a>
               <div class="ticket-when">
-                <span class="ticket-day">
-                  <strong>{top}</strong>
-                  <span>{date}</span>
-                </span>
+                <StubDay day={vancouverDay(booking.at)} now={now} />
                 <div class="ticket-facts fact">
                   <strong class="ticket-time">{bookingClock(booking.at, booking.end)}</strong>
                   {/* (after midnight: the night it belongs to, so nobody comes a day late) */}

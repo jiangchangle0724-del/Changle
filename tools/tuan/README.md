@@ -89,7 +89,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`) and finding it however it's written (`alike.ts`). |
 | `src/api.ts` | What a phone and the server say to each other: every shape, every error code. |
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
-| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
+| `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, who waits for one in `seats.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
 | `src/server/who.ts` | Who is signed in: asks the rooms server (below). |
 | `src/server/words.ts`, `src/server/claude.ts` | What shops wrote, in the other language: asked for, kept, and sent with every answer to a buyer; and every question to Claude. |
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
@@ -903,6 +903,17 @@ what it comes to, and people pay there.
   waiting for the site's owner, that it's ready.
 * **With nobody left to come today** the board has the next day somebody booked a tap away, and 今天 names whoever comes
   next, whatever the day (`later` in `boardsToday`, T106): a salon's next booking is often tomorrow's.
+* **有位告诉我** (T128; `src/engine/seats.ts`, `src/server/seats.ts`, the table `seat_waits`; `ui/SeatWait.tsx`): a time
+  that's full can be tapped. Right under its row: the nearest free ones, that time for a shorter stay or for another
+  kind, and a bell. A day with nothing left has the bell too, for any time of it. A row a phone, with where it can be
+  told if it said yes, and nobody's name. When a place frees up (somebody called off, moved or left early, or the shop
+  put in another table: `seatsFreed`, at once; and the timer's every run), the phones that wait for it are told in the order
+  they asked, as many as there are places; if it's still free ten minutes later, the next in line hears too. Nothing is
+  held for anybody. Taken again, they all wait again. Not from eleven at night to eight, unless it's for the next three
+  hours. The notification opens the page with that time picked, or, where somebody was faster, with the card open.
+  我的 has 在等空位, each with how it stands (`POST /tuan/api/seats`), for phones that can't be told too. Whoever books
+  there that day waits no more. The board says how many wait for that day's times (`SeatsWaiting`). A row goes once its
+  time is past.
 * **An example shop's board** is played with: its bookings are made up from the date, the same for
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.

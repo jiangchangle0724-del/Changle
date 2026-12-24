@@ -35,7 +35,7 @@ import { PrivatePicture } from "./PrivatePicture";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { Door, QrCode, Road, Stamp, TicketHead, ThereAndThen } from "./Ticket";
+import { Door, QrCode, Road, Stamp, StubDay, TicketHead, ThereAndThen } from "./Ticket";
 
 /** A step of the sheet: its number, or a tick once it's done (as checkout's). */
 function Step({ id, done, children }: { id: string; done: boolean; children: string }) {
@@ -651,8 +651,6 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
     declined: ["ctStageDeclined", "ctLineDeclined"],
     cancelled: ["ctStageGone", custom.byShop ? "ctByShop" : null],
   } as const satisfies Record<typeof custom.status, readonly [Key, Key | null]>)[custom.status];
-  const today = vancouverDay(page.now);
-  const { top, date } = slotDayWords(custom.day, today);
 
   async function move(what: CustomMove, done: Key) {
     setBusy(true);
@@ -781,10 +779,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
                 <TicketHead name={shop.name} logo={shop.logo} />
               </a>
               <div class="ticket-when">
-                <span class="ticket-day">
-                  <strong>{top}</strong>
-                  <span>{date}</span>
-                </span>
+                <StubDay day={custom.day} now={page.now} />
                 <div class="ticket-facts fact">
                   <strong class="ticket-time">{custom.what}</strong>
                   <h2 class="ticket-place">{t(custom.how)}</h2>

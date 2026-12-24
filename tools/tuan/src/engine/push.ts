@@ -5,6 +5,7 @@
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
 import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
 import { refCustom, type CustomRequest } from "./custom";
+import type { SeatWanted } from "./seats";
 import type { Issue } from "./issue";
 import { visitKind } from "./review";
 import type { Waiter } from "./line";
@@ -227,6 +228,14 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
   const zh = lang === "zh";
   const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
   return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+}
+
+/** 有位告诉我 (T128): a place freed up for a time this phone waits for. (One word a shop: a newer one takes its place.) */
+export function seatMessage(lang: PushLang, shop: { slug: string; name: string }, what: string, wanted: SeatWanted): PushMessage {
+  const zh = lang === "zh";
+  const { kind, day, at, minutes } = wanted;
+  const when = at === null ? dayWords(day, lang) : bookingWhen({ at, end: at + minutes * 60_000 }, lang);
+  return { t: zh ? "有位了，先到先得" : "A spot opened up", b: `${shop.name} · ${what} · ${when}`, u: `/tuan/s/${shop.slug}/book?kind=${kind}&day=${day}&long=${minutes}${at === null ? "" : `&at=${at}`}`, g: `seat-${shop.slug}` };
 }
 
 /** 排队等位 (T85): a shop's phones hear of a number taken: which, for what, how many people, nobody's name. (One word a shop: a newer one takes its place.) */
