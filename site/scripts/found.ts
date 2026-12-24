@@ -468,18 +468,20 @@ const WORDS: Partial<Record<GameId, Found>> = {
     zh: {
       title: "你画我猜网页版：一部手机就能玩",
       about: `三个词挑一个，一分钟画出来，谁猜中谁得分。${over(DRAW_WORDS.length)} 多个词分简单、中等、困难。一部手机传着玩，或者各用各的。{min} 到 {max} 人，免费，不用下载。`,
-      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈，画完看领奖台，所有的画都能存成图片。"],
+      steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈。画完是一条下雨的霓虹街，挂着所有的画，能存成一张海报。"],
       asks: [
         ["画得很丑怎么办？", "画完一笔，手指停住不动，它会自己变直、变圆。两根手指一起点一下是撤销。"],
+        ["朋友不在身边怎么玩？", "画给朋友猜：画好就是一条链接，发到微信里。朋友点开，看它一笔一笔亮起来，猜完画一幅发回来。"],
         ["一个人能玩吗？", "能，画给团子猜：六个词，每个 20 秒，它一边看一边猜。"],
       ],
     },
     en: {
       title: "Draw & Guess: a free drawing game in the browser",
       about: `Pick one of three words, draw it in a minute, and score if anyone gets it. ${over(DRAW_WORDS.length)}+ words, easy to hard. One phone or many, {min} to {max} players, free, no app.`,
-      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn there's a podium, and every drawing can be saved as a picture."],
+      steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn, the drawings all hang in a neon street in the rain, and you can keep it as a poster."],
       asks: [
         ["What if I can't draw?", "Hold still at the end of a line, and it turns into a true line, circle or shape. Two fingers tapped together undo."],
+        ["What if my friend isn't here?", "Draw for a friend: the drawing is a link you send. They watch it light up line by line, guess, and draw one back."],
         ["Can I play alone?", "Yes, draw for Dumpling: six words, 20 seconds each, and it guesses as you draw."],
       ],
     },
