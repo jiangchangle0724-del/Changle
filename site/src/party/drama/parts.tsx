@@ -22,7 +22,7 @@ import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
 import { Living } from "./living";
 import { useWhole } from "./oneLook";
-import { EarSwitch } from "./Reader";
+import { ReadSetup } from "./Reader";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
@@ -488,7 +488,7 @@ function ReadingText({ r }: { r: NonNullable<DramaView["read"]> }) {
  * The reader's own card while they read it over: the title, how to read it and the words, then
  * the button that says they're ready.
  */
-export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean }) {
+export function ReadingCard({ r, onDone, doneLabel, inShell, scape = true, onScape }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean; /** the music and effects, and how to switch them */ scape?: boolean; onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
@@ -498,7 +498,7 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
       {/* (above the words: they should have seen it before the phone asks about its microphone) */}
-      {onDone && <EarSwitch />}
+      {onDone && <ReadSetup scape={scape} onScape={onScape} />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>
