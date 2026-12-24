@@ -265,8 +265,8 @@
     padding-block: var(--space-2);
   }
   .dm-ra-way {
+    grid-template-rows: auto;
     grid-auto-flow: column;
-    align-items: center;
     justify-content: center;
     gap: var(--space-4);
   }
