@@ -3963,6 +3963,196 @@ def t_limbo_fall_single(browser):
     pg.context.close()
 
 
+def marks(pg):
+    """Who has a mark by their name on this stage: their own bar is two notches higher."""
+    return sorted(p["id"] for p in pg.evaluate("() => window.__limbo3d.poses") if p.get("mark") == "↑2")
+
+
+def bar_up(pg):
+    """The angle the stage's bar is at."""
+    return pg.evaluate("() => window.__limbo3d.bar")
+
+
+def t_limbo_ease(browser):
+    # for whoever is stiff, small or old: a bar two notches higher, picked with a tap on them before the game (ease.ts)
+    pg = phone(browser, "ease", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    ok("点小人" in said(pg) and pg.locator(".lb-ease").count() == 0 and marks(pg) == [], "the sign says there is something to tap for, and nobody has it yet")
+    start = pg.get_by_role("button", name="放音乐，开始")
+    where = start.bounding_box()
+
+    def tap(who):
+        p = on_stage(pg, who)
+        pg.touchscreen.tap(p["x"], p["y"])
+
+    tap("p1")
+    ok(until(lambda: pg.locator(".lb-ease").count() == 1, 2000) and "Mia的横杆高两格" in pg.locator(".lb-ease").inner_text(), "Mia is tapped: her switch comes up")
+    ok(not pg.locator(".lb-how li").first.is_visible() and start.bounding_box() == where and "点小人" not in said(pg), "where the three pictures were, and nothing else moves")
+    mine = pg.locator(".lb-ease button")
+    ok(mine.get_attribute("aria-pressed") == "false" and bar_up(pg) == 20, "off, to begin with")
+    mine.click()
+    ok(until(lambda: mine.get_attribute("aria-pressed") == "true" and marks(pg) == ["p1"] and bar_up(pg) == 14, 2000), "on: a mark by her name, and the bar behind them goes up to hers")
+    ok(poses(pg)["p1"] == "wave" and "横杆高两格：Mia" in pg.locator(".lb-set").inner_text(), "she waves, and the line over the button says so")
+    shot(pg, "lb-ease-on")
+    free = pg.locator(".lb-free").bounding_box()
+    pg.touchscreen.tap(free["x"] + 12, free["y"] + 8)
+    ok(until(lambda: pg.locator(".lb-ease").count() == 0 and pg.locator(".lb-how li").first.is_visible(), 2000) and bar_up(pg) == 20, "a tap on nobody: the pictures are back")
+    # the same for everybody, in the sheet with the ways to play
+    pg.locator(".lb-set").click()
+    picks = pg.locator(".lb-pick")
+    ok(until(lambda: picks.count() == 3 and picks.nth(1).is_visible(), 2000) and [p.get_attribute("aria-pressed") for p in picks.all()] == ["false", "true", "false"], "the sheet has everyone's names, Mia's on")
+    pg.wait_for_timeout(500)
+    picks.nth(0).scroll_into_view_if_needed()
+    picks.nth(0).click()
+    ok(until(lambda: marks(pg) == ["p0", "p1"], 2000), "Steve's on too")
+    shot(pg, "lb-ease-sheet")
+    picks.nth(0).click()
+    ok(until(lambda: marks(pg) == ["p1"], 2000), "and off again")
+    pg.keyboard.press("Escape")
+    until(lambda: pg.locator("dialog[open]").count() == 0, 3000)
+    # blind lean has no bar to put higher
+    limbo_mode(pg, "盲仰")
+    tap("p1")
+    pg.wait_for_timeout(300)
+    ok(marks(pg) == [] and pg.locator(".lb-ease").count() == 0 and "高两格" not in pg.locator(".lb-set").inner_text(), "blind lean: no such thing")
+    limbo_mode(pg, "经典")
+    ok(marks(pg) == ["p1"], "back to a game with a bar: Mia still has it")
+
+    start.click()
+    ok(until(lambda: "20°" in said(pg) and "第 1 杆" in said(pg), 3000) and bar_up(pg) == 20, "the first bar comes down where it always is")
+
+    def turn(name, lean, target, how, label="下一个|这一杆结束"):
+        """One player's turn: the bar at their own angle, and how it goes."""
+        ok(their_turn(pg, name) and until(lambda: bar_up(pg) == target and f"{target}°" in pg.locator(".lb-ask").inner_text(), 3000), f"{name}'s turn, and the bar is at {target}°")
+        ok(("高两格" in said(pg)) == (name == "Mia"), f"{'it says why' if name == 'Mia' else 'nothing more to say'}")
+        pg.get_by_role("button", name="准备好了").click()
+        pg.wait_for_selector(".lb .gauge", timeout=6000)
+        ok(gauge_target(pg) == target, f"{name} has to get to {target}°")
+        lean_to(pg, lean)
+        ok(until(lambda: pg.locator(f".lb-verdict.is-{how}").count() == 1, 20000) and f"{target}°" in said(pg), f"{name} at {lean}°: {how}")
+        lean_to(pg, 0)
+        if label:
+            pg.get_by_role("button", name=re.compile(label)).click()
+
+    turn("Steve", 24, 20, "pass")
+    turn("Mia", 16, 14, "pass", None)
+    shot(pg, "lb-ease-under")
+    pg.get_by_role("button", name=re.compile("下一个")).click()
+    turn("Jay", 46, 20, "fail")
+    clear_stamps([pg])
+    turn("Steve", 33, 30, "pass")
+    # a phone that is reloaded in the middle of it still knows whose bar is higher
+    ok(their_turn(pg, "Mia") and until(lambda: bar_up(pg) == 17, 3000), "the second bar, and Mia's is 17°")
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    limbo_up(pg)
+    fake_sensor(pg)
+    pg.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: bar_up(pg) == 17 and "高两格" in said(pg), 4000), "reloaded half way: hers is still two notches up")
+    turn("Mia", 19, 17, "pass")
+    # both under: two notches at once. Then neither: whoever was closest to their own bar takes it
+    ok(until(lambda: "45°" in said(pg), 3000) and bar_up(pg) == 45, "both under: down two, to 45°")
+    turn("Steve", 36, 45, "fail")
+    turn("Mia", 24, 30, "fail")
+    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and "第 3 杆没过去" in pg.locator(".stamp-layer").inner_text() and "Steve" in pg.locator(".stamp-layer").inner_text(), "neither got under: Steve, 9° short of his, drinks (and it's the bar's number, not one of two angles)")
+    clear_stamps([pg])
+    ok(champion(pg, "Mia"), "Mia, 6° short of hers, is champion")
+    ok(until(lambda: pg.locator(".lb-board li").count() == 3, 9000), "and the standings")
+    top = pg.locator(".lb-board li").first.inner_text()
+    ok("Mia" in top and "高两格" in top and "17°" in top and pg.locator(".lb-board .lb-up").count() == 1, f"her own degrees, and why they are fewer ({top!r})")
+    offer = pg.locator(".lb-offer button")
+    ok(offer.count() == 1 and "Jay" in offer.inner_text() and offer.get_attribute("aria-pressed") == "false", "Jay went out at the first bar and sat through the rest: the same for him next time?")
+    offer.click()
+    ok(until(lambda: offer.get_attribute("aria-pressed") == "true", 1000) and pg.locator(".lb-board .lb-up").count() == 1, "yes: for the next game, this one stays as it was")
+    shot(pg, "lb-ease-end")
+    pg.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: pg.locator(".lb[data-phase=setup]").count() == 1 and marks(pg) == ["p1", "p2"], 3000), "play again: Mia has it, and Jay")
+    errors([pg])
+    pg.context.close()
+
+
+def t_limbo_ease_online(browser):
+    # at a table everybody picks it for themselves, and everybody sees who has
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    mia, jay = guests
+    tv = limbo_tv(browser, host)
+    start_game(host, everyone, "limbo")
+    for g in everyone:
+        fake_sensor(g)
+        g.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: len(view(host)["sensors"]) == 3), "three phones can measure")
+    ok(all(marks(g) == [] for g in everyone), "nobody has a higher bar yet")
+    p = on_stage(mia, me(mia))
+    mia.touchscreen.tap(p["x"], p["y"])
+    ok(until(lambda: "我的横杆高两格" in (mia.locator(".lb-ease").inner_text() if mia.locator(".lb-ease").count() else ""), 2000), "Mia taps herself: her switch")
+    p = on_stage(mia, me(jay))
+    mia.touchscreen.tap(p["x"], p["y"])
+    mia.locator(".lb-ease button").click()
+    ok(until(lambda: view(host)["ease"] == [me(mia)], 3000), "on: the table knows it's Mia's, whoever else she taps")
+    ok(until(lambda: all(marks(g) == [me(mia)] for g in everyone + [tv]), 4000), "and there's a mark by her name on every phone and on the big screen")
+    ok("横杆高两格：Mia" in host.locator(".lb-set").inner_text(), "the host's line says so")
+    shot(host, "lb-ease-net")
+    host.get_by_role("button", name="开始", exact=True).click()
+    ok(until(lambda: "14°" in said(mia) and "高两格" in said(mia) and "20°" in said(host), 4000) and bar_up(mia) == 14 and bar_up(host) == 20 and bar_up(tv) == 20, "the first bar: 14° on Mia's phone, 20° on everyone else's")
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=12000)
+    ok(gauge_target(mia) == 14 and gauge_target(host) == 20, "and that is what each phone waits for")
+    # on the big screen they share one bar: at her own angle she is at it
+    lean_to(mia, 12.2)
+    drawn = lambda who: next((x.get("lean") or 0) for x in tv.evaluate("() => window.__limbo3d.poses") if x["id"] == me(who))
+    ok(until(lambda: abs(drawn(mia) - 12 * 20 / 14) < 1.5, 3000), f"on the big screen she leans as near to its bar as she is to her own ({drawn(mia):.1f}° for her 12)")
+    shot(tv, "lb-ease-tv")
+    lean_to(mia, 16)
+    ok(until(lambda: me(mia) in view(host)["passed"], 5000), "Mia at 16°: through")
+    lean_to(host, 24)
+    lean_to(jay, 45)
+    ok(until(lambda: view(host)["phase"] == "result" and view(host)["out"] == [me(jay)], 8000), "Steve at 24° too; Jay goes over backwards")
+    for want, mine, hers in ((30, 33, 19), (38, 28, 22)):
+        for g in everyone:
+            lean_to(g, 0)
+        # (Jay's drink comes up once he has hit the water; the next bar comes by itself)
+        if want == 30:
+            until(lambda: all(g.locator(".stamp-layer").count() for g in everyone), 5000)
+            clear_stamps(everyone)
+        until(lambda: view(host)["phase"] == "go", 12000)
+        for g in (host, mia):
+            g.wait_for_selector(".lb .gauge", timeout=15000)
+        ok(gauge_target(host) == want and gauge_target(mia) == {30: 17, 38: 20}[want], f"the next bar: {want}° for Steve, {int(gauge_target(mia))}° for Mia")
+        lean_to(host, mine)
+        lean_to(mia, hers)
+        ok(until(lambda: me(mia) in view(host)["passed"], 5000), f"Mia at {hers}°: through")
+        ok(until(lambda: view(host)["phase"] != "go", 20000), f"Steve at {mine}°")
+    ok(view(host)["phase"] == "end" and view(host)["winner"] == me(mia), "he isn't: Mia wins")
+    host.wait_for_timeout(700)
+    clear_stamps(everyone)
+    ok(all(until(lambda g=g: g.locator(".lb-board li").count() == 3, 12000) for g in everyone), "the standings on every phone")
+    top = host.locator(".lb-board li").first.inner_text()
+    ok("Mia" in top and "高两格" in top and "20°" in top and "30°" in host.locator(".lb-board li").nth(1).inner_text(), f"with her own degrees, and why they are fewer ({top!r})")
+    offer = jay.locator(".lb-offer button")
+    ok(offer.count() == 1 and "我的横杆高两格" in offer.inner_text() and host.locator(".lb-offer").count() == 0 and mia.locator(".lb-offer").count() == 0, "Jay's own phone asks him if he wants it next time, and nobody else's does")
+    shot(jay, "lb-ease-offer")
+    offer.click()
+    ok(until(lambda: offer.get_attribute("aria-pressed") == "true", 1000) and view(host)["ease"] == [me(mia)], "yes: it waits for the next game")
+    host.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: sorted(view(host).get("ease") or []) == sorted([me(mia), me(jay)]) and marks(host) == sorted([me(mia), me(jay)]), 4000), "the next lobby: Mia and Jay both have it")
+    # a phone remembers it for its player: reloaded, it's still there; and it can be given back
+    mia.reload(wait_until="networkidle")
+    limbo_up(mia)
+    ok(until(lambda: me(mia) in marks(mia), 4000), "Mia's phone reloaded: hers still")
+    p = on_stage(mia, me(mia))
+    mia.touchscreen.tap(p["x"], p["y"])
+    until(lambda: mia.locator(".lb-ease button").count() == 1, 2000)
+    mia.locator(".lb-ease button").click()
+    ok(until(lambda: view(host)["ease"] == [me(jay)], 3000), "and given back")
+    errors(everyone + [tv])
+    tv.close()
+    for g in everyone:
+        g.context.close()
+
+
 def limbo_tv(browser, host):
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     tv = browser.new_page(viewport={"width": 960, "height": 540})
@@ -5052,7 +5242,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

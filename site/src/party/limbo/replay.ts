@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LimboBar, LimboKind, LimboView } from "../../shared/protocol";
-import type { Word } from "./Backdrop";
+import { brief, type Word } from "./Backdrop";
 
 /**
  * 精彩回放: every turn is kept as the phone measured it, moment by moment, and once the game is over the
@@ -98,12 +98,14 @@ export type Tape = ReturnType<typeof makeTape>;
 
 /**
  * The same at a table: everybody's, from where their phones say they are (a few times a second), and this
- * phone's own player's from its sensor (`mine`). `live`: the bar is up and open; `angle` is its.
+ * phone's own player's from its sensor (`mine`). `live`: the bar is up and open; `own` is each one's angle at it.
  */
-export function useNetTape(v: LimboView, live: boolean, bar: LimboBar, angle: number, mine?: { id: string; lean: number; side: number } | null) {
+export function useNetTape(v: LimboView, live: boolean, bar: LimboBar, own: (id: string) => number, mine?: { id: string; lean: number; side: number } | null) {
   const tape = useRef(makeTape());
   const told = useRef(new Set<string>());
   const blind = v.mode === "blind";
+  const at = useRef(own);
+  at.current = own;
   useEffect(() => {
     if (v.phase !== "ready") return;
     tape.current.clear();
@@ -127,9 +129,9 @@ export function useNetTape(v: LimboView, live: boolean, bar: LimboBar, angle: nu
         const key = `${v.startAt}|${id}`;
         if (told.current.has(key)) continue;
         told.current.add(key);
-        tape.current.done(id, { angle, kind: bar.kind, side: bar.kind === "tilt" ? bar.side : 0, how: how === "fail" && v.fell?.includes(id) ? "fall" : how }, performance.now());
+        tape.current.done(id, { angle: at.current(id), kind: bar.kind, side: bar.kind === "tilt" ? bar.side : 0, how: how === "fail" && v.fell?.includes(id) ? "fall" : how }, performance.now());
       }
-  }, [blind, v.phase, v.startAt, v.passed, v.failed, v.fell, angle, bar]);
+  }, [blind, v.phase, v.startAt, v.passed, v.failed, v.fell, bar]);
   return tape;
 }
 
@@ -267,7 +269,7 @@ export function useReplay(on: boolean, list: () => Highlight[]) {
 
 /** What a replay writes on the sky. */
 export function takeWord({ clip, stage, lean }: Take, name: string, zh: boolean): Word {
-  const over = `${zh ? "回放" : "Replay"} · ${clip.title[zh ? 0 : 1]} · ${name}`;
+  const over = `${zh ? "回放" : "Replay"} · ${clip.title[zh ? 0 : 1]} · ${brief(name)}`;
   if (stage === "lean") return { text: `${Math.round(lean)}°`, id: `re-${clip.title[1]}`, fit: "88°", tone: takeLight({ clip, stage, lean, side: 0 }).flood ? "night" : "moon", className: "tabular", over };
   // (a near miss: by how much; one who was deep enough shook or tilted wrong)
   const short = Math.round(clip.angle - clip.top);

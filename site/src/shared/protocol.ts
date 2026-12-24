@@ -970,6 +970,8 @@ export type LimboView = {
   sensors: string[];
   /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
   looks?: Record<string, number>;
+  /** whose own bar is two notches higher than `angle` (engine/games/limbo.ts `angleFor`; not in blind lean). A rooms server from before 2026-12-24 sends none. */
+  ease?: string[];
   winner: string | null;
 };
 
