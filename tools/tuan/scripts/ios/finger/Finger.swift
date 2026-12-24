@@ -55,7 +55,7 @@ final class Finger: XCTestCase {
   }
 
   /// The page that says what the phone tells it (probe.mjs), then 温村好物 itself.
-  func test1Probe() { part = "probe"; walk(URL(string: "http://changle.test:8799/?in=safari")!) }
+  func test1Probe() { part = "probe"; walk(URL(string: "https://changle.test:8799/?in=safari")!) }
 
   func walk(_ address: URL) {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }

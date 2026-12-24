@@ -30,7 +30,13 @@ xcrun simctl boot "$ID"
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"
-node "$HERE/probe.mjs" 8799 "$OUT/probe.log" & 
+(cd "$WORK" && openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 30 -subj "/CN=Probe CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" &&
+  openssl req -newkey rsa:2048 -nodes -keyout own.key -out own.csr -subj "/CN=changle.test" &&
+  printf 'subjectAltName=DNS:changle.test,DNS:rooms.changle.test\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > own.ext &&
+  openssl x509 -req -in own.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out own.pem -days 30 -extfile own.ext) 2>&1 | tail -3
+xcrun simctl keychain "$ID" add-root-cert "$WORK/ca.pem"
+node "$HERE/probe.mjs" 8799 "$OUT/probe.log" "$WORK/own.key" "$WORK/own.pem" &
+sleep 2; curl -s --cacert "$WORK/ca.pem" -o /dev/null -w "the probe answers %{http_code}\n" https://changle.test:8799/
 for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && break; sleep 1; done; stamp "the server is up"
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
 for TONGUE in $TONGUES; do
