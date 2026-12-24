@@ -3575,7 +3575,7 @@ html.is-tv body::before {
 }
 .tv-code {
   /* (always on one line: a code is any four letters, and with an M or a W among them they are half as wide again) */
-  font-size: calc(var(--text-4xl) * 0.82);
+  font-size: var(--text-3xl);
   line-height: 1.1;
   letter-spacing: 0.06em;
   white-space: nowrap;
