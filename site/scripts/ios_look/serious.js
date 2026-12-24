@@ -28,16 +28,24 @@
   let last = 0;
   let from = performance.now();
   const log = [];
+  // (a standstill is the page's own when its timers stand still too; else it's the phone that has yet to draw)
+  let busy = 0;
+  let beat = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    busy = Math.max(busy, now - beat - 20);
+    beat = now;
+  }, 20);
   const tick = (now) => {
     if (last) worst = Math.max(worst, now - last);
     last = now;
     n++;
     if (over) return;
     if (now - from > 1000) {
-      const line = `${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms ${step}`;
+      const line = `${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms${worst > 250 ? ` (page ${Math.round(Math.max(busy, performance.now() - beat - 20))})` : ""} ${step}`;
       say.textContent = line;
-      log.push(line);
-      n = worst = 0;
+      log.push(worst > 800 ? `${line} ${new Date().toTimeString().slice(3, 8)}` : line);
+      n = worst = busy = 0;
       from = now;
     }
     requestAnimationFrame(tick);

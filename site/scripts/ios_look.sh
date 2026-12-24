@@ -65,9 +65,15 @@ if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
   while IFS=$'\t' read -r name page seconds film <&3; do
     if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
+    if [ -n "$film" ]; then
+      # (for one look only) who is busy, second by second, and what in: every WebKit process of the simulator
+      ( sleep 6; ps -Ao pid,comm | grep -i "webkit\|MobileSafari\|backboardd\|SpringBoard\|MTLCompiler" > "$OUT/processes.txt"
+        for p in $(pgrep -f 'com.apple.WebKit.(WebContent|GPU)'); do sample "$p" 100 10 -mayDie -file "$OUT/sample-$p.txt" > /dev/null 2>&1 & done
+        for k in $(seq 1 210); do echo "== $(date +%M:%S)"; ps -Ao pcpu,pid,comm -r | head -9 | tail -8; sleep 0.5; done > "$OUT/busy.txt"; wait ) & SAMPLES=$!
+    fi
     xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep $((seconds * ${SLOW:-1}))
     xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
-    if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
+    if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; wait $SAMPLES 2>/dev/null; fi
   done 3< "$OUT/scenes.tsv"
 fi
 ls -la "$OUT"
