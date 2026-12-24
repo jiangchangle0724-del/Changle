@@ -7,7 +7,7 @@
 // move to come back stays a live target (aria-disabled, not disabled), so a quick second tap still
 // lands on it and is kept from the browser, instead of falling through as a double tap that zooms.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SIMULATION_STEP_MS } from "../../engine";
+import { PUNCH_COOLDOWN_MS, SIMULATION_STEP_MS } from "../../engine";
 import type { ClientMsg, MeView } from "../../room/protocol";
 import { holdOn, onPress, type At } from "../fingers";
 import { t } from "../i18n";
@@ -80,6 +80,8 @@ export function Controls(props: {
   const waits = useRef<Record<"punch" | "blend", () => number>>({ punch: () => 0, blend: () => 0 });
   waits.current = { punch: () => props.me.punchReadyAt - props.offset - wallNow(), blend: () => props.me.blendReadyAt - props.offset - wallNow() };
   const early = useRef(0);
+  /** when the fist will be ready again, if that's longer than any punch takes: a wrong one made it sore */
+  const sore = useRef(0);
   useEffect(() => () => window.clearTimeout(early.current), []);
 
   /** A punch; one pressed just before it's ready again goes the moment it is (a thumb is often that much too soon, and it used to be lost). */
@@ -321,6 +323,9 @@ export function Controls(props: {
 
   const now = wallNow() + props.offset;
   const punchReady = now >= props.me.punchReadyAt;
+  // (a wrong punch: the seconds till the fist is any use again stand where the fist was, till it is)
+  if (props.me.punchReadyAt - now > PUNCH_COOLDOWN_MS + 100) sore.current = props.me.punchReadyAt;
+  const soreFor = props.me.punchReadyAt === sore.current ? Math.ceil((props.me.punchReadyAt - now) / 1000) : 0;
   const blendReady = now >= props.me.blendReadyAt;
   const distracts = props.me.distracts ?? 0;
   // (the transit hall: standing by a light switch, with a pull left, the switches ready)
@@ -397,11 +402,17 @@ export function Controls(props: {
           type="button"
           class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}${punchReady && props.reach && !cue ? " is-reach" : ""}`}
           aria-disabled={!punchReady}
-          aria-label={t(trickster ? "feint" : "punch")}
+          aria-label={soreFor > 0 ? t("punchIn", { n: soreFor }) : t(trickster ? "feint" : "punch")}
           {...onPress(() => punch())}
         >
           {cooling(props.me.punchReadyAt)}
-          <Icon name="fist" size={34} />
+          {soreFor > 0 ? (
+            <b class="move-sore tabular" aria-hidden="true">
+              {soreFor}
+            </b>
+          ) : (
+            <Icon name="fist" size={34} />
+          )}
           <span>{t(trickster ? "feint" : "punch")}</span>
         </button>
       </div>

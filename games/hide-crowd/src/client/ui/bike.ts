@@ -457,7 +457,7 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
       root.updateMatrixWorld(true);
       if (rider) {
         for (const item of posed) item.bone.quaternion.copy(item.rest);
-        rider.update(step, now, 0, "idle", "over", "calm", reduced);
+        rider.update(step, now, 0, "idle", "calm", reduced);
         rider.root.updateMatrixWorld(true);
         seat();
       }
@@ -470,7 +470,7 @@ export function addBike(scene: THREE.Scene, colors: BikeColors, shadow: THREE.Ma
       person.root.rotation.set(0, Math.PI / 2, 0);
       root.add(person.root);
       root.updateMatrixWorld(true);
-      person.update(0, 0, 0, "idle", "over", "calm", true);
+      person.update(0, 0, 0, "idle", "calm", true);
       person.root.updateMatrixWorld(true);
       const find = (name: string) => person.root.getObjectByName(name) ?? null;
       for (const name of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "thigh_l", "thigh_r"]) {

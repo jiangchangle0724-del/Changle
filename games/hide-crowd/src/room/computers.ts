@@ -26,6 +26,7 @@ import {
   crowdStep,
   driftAt,
   inSpot,
+  isDown,
   momentAt,
   stallAt,
   statueBeat,
@@ -261,7 +262,7 @@ export class Computers {
       if (event.id <= this.seenEvent) continue;
       if (event.t === "blast" || event.t === "bike") {
         game.characters.forEach((body, at) => {
-          if (now < body.stunnedUntil && body.pose === "stunned") suspicion.set(at, (suspicion.get(at) ?? 0) + DRILL_STOOD);
+          if (isDown(body, now) && body.pose === "stunned") suspicion.set(at, (suspicion.get(at) ?? 0) + DRILL_STOOD);
         });
         continue;
       }
@@ -372,17 +373,17 @@ export class Computers {
     const hot = game.hot!;
     if (hot.holder === computer.id) {
       const target = brain.chasing !== null ? game.characters[brain.chasing] : undefined;
-      if (!target || now > brain.chaseUntil || now < target.stunnedUntil || target.gone) {
+      if (!target || now > brain.chaseUntil || isDown(target, now) || target.gone) {
         const far = (one: Character, other: Character) => Math.hypot(one.x - other.x, one.y - other.y);
         const nearest = stillIn(game)
           .filter((owner) => owner !== computer.id && !(owner === hot.from && now < hot.safeUntil))
-          .map((owner) => game.characters.findIndex((other) => other.ownerId === owner && now >= other.stunnedUntil))
+          .map((owner) => game.characters.findIndex((other) => other.ownerId === owner && !isDown(other, now)))
           .filter((index) => index >= 0)
           .sort((a, b) => far(game.characters[a], body) - far(game.characters[b], body))[0];
         let pick = nearest ?? null;
         if (nearest !== undefined && Math.random() >= skill.aim) {
           const there = game.characters[nearest];
-          const others = game.characters.map((_, index) => index).filter((index) => index !== at && index !== nearest && now >= game.characters[index].stunnedUntil && far(game.characters[index], there) < 13);
+          const others = game.characters.map((_, index) => index).filter((index) => index !== at && index !== nearest && !isDown(game.characters[index], now) && far(game.characters[index], there) < 13);
           others.sort((a, b) => far(game.characters[a], there) - far(game.characters[b], there));
           pick = others[Math.floor(Math.random() * Math.min(3, others.length))] ?? nearest;
         }
