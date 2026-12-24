@@ -47,6 +47,7 @@ export function FilmSheet(p: {
   latest.current = p;
   const [film, setFilm] = useState<State>(null);
   const [unshared, setUnshared] = useState(false);
+  const [silent, setSilent] = useState(false);
   const screen = useRef<HTMLCanvasElement>(null);
   const work = useRef<AbortController | null>(null);
   const url = useRef("");
@@ -59,6 +60,7 @@ export function FilmSheet(p: {
     url.current = "";
     setFilm(null);
     setUnshared(false);
+    setSilent(false);
   }, []);
   useEffect(() => drop, [drop]);
 
@@ -72,7 +74,7 @@ export function FilmSheet(p: {
       await new Promise((r) => window.setTimeout(r, 60));
       if (c.signal.aborted) return;
       if (!screen.current) throw new Error("nothing to draw on");
-      const blob = await latest.current.make(screen.current, { signal: c.signal, progress: (k) => !c.signal.aborted && setFilm(Math.floor(k * 100)) });
+      const blob = await latest.current.make(screen.current, { signal: c.signal, progress: (k) => !c.signal.aborted && setFilm(Math.floor(k * 100)), silent: () => !c.signal.aborted && setSilent(true) });
       if (c.signal.aborted) return;
       const d = new Date();
       url.current = URL.createObjectURL(blob);
@@ -146,13 +148,13 @@ export function FilmSheet(p: {
   );
   return (
     <Sheet open={open} onClose={p.onClose} lang={lang} gel={p.gel} title={p.title} footer={foot}>
-      <Screen film={film} made={made} none={none} on={open} zh={zh} screen={screen} why={why.current} onAgain={() => void roll()} />
+      <Screen film={film} made={made} none={none} silent={silent} on={open} zh={zh} screen={screen} why={why.current} onAgain={() => void roll()} />
     </Sheet>
   );
 }
 
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
-function Screen({ film, made, none, on, zh, screen, why, onAgain }: { film: State; made: Made | null; none: boolean; on: boolean; zh: boolean; screen: React.RefObject<HTMLCanvasElement | null>; why: string; onAgain: () => void }) {
+function Screen({ film, made, none, silent, on, zh, screen, why, onAgain }: { film: State; made: Made | null; none: boolean; /** nothing here writes sound */ silent: boolean; on: boolean; zh: boolean; screen: React.RefObject<HTMLCanvasElement | null>; why: string; onAgain: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [quiet, setQuiet] = useState(false);
   const [blank, setBlank] = useState(false);
@@ -210,7 +212,7 @@ function Screen({ film, made, none, on, zh, screen, why, onAgain }: { film: Stat
         {made && !blank && (
           <>
             <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} onError={() => setBlank(true)} onTimeUpdate={() => setSeen(true)} aria-label={zh ? "这一局的小视频" : "The film of this game"} />
-            {!still && (
+            {!still && !silent && (
               <button
                 type="button"
                 className="film-sound"
@@ -230,6 +232,7 @@ function Screen({ film, made, none, on, zh, screen, why, onAgain }: { film: Stat
           </>
         )}
       </div>
+      {!none && silent && <p className="hint">{zh ? "这个浏览器写不了声音，视频是静音的" : "This browser can't write sound, so the video is silent"}</p>}
       {!none && <p className="hint">{zh ? "只存在这部手机上，你不发谁也看不到" : "It stays on this phone until you send it"}</p>}
       <span className="ui-visually-hidden" role="status">
         {made ? (zh ? "视频做好了" : "The video is ready") : none ? "" : film !== null ? (zh ? "正在做视频" : "Making the video") : ""}
