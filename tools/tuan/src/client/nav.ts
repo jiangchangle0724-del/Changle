@@ -82,6 +82,31 @@ export function go(url: string, { replace = false } = {}) {
 }
 
 const rows = () => document.querySelectorAll<HTMLElement>("[data-scroll-row]");
+const rowsAt = () => Object.fromEntries(Array.from(rows(), (row) => [row.dataset.scrollRow!, row.scrollLeft]));
+
+/** Where a page is: how far down, and how far its rows are along. */
+interface Place { y: number; rows?: Record<string, number> }
+/** Where this tab's steps were when their document went (over to the merchants' side, or reloaded): by the step's own
+ * key, or by its address where the browser gives none. In this tab's own storage, the last few of them. */
+const LEFT = "tuan.left";
+const stepKey = () => (window as { navigation?: { currentEntry?: { key?: string } | null } }).navigation?.currentEntry?.key || address();
+function placesLeft(): [string, Place][] {
+  try {
+    const all: unknown = JSON.parse(sessionStorage.getItem(LEFT) ?? "[]");
+    return Array.isArray(all) ? all.filter((one) => Array.isArray(one) && typeof one[1]?.y === "number") : [];
+  } catch {
+    return [];
+  }
+}
+function leaveMark() {
+  const key = stepKey();
+  try {
+    sessionStorage.setItem(LEFT, JSON.stringify([...placesLeft().filter(([one]) => one !== key), [key, { y: scrollY, rows: rowsAt() }]].slice(-20)));
+  } catch {
+    // (no storage: the page starts at its top)
+  }
+}
+const leftAt = () => placesLeft().find(([key]) => key === stepKey())?.[1];
 function inSight(el: HTMLElement) {
   const rect = el.getBoundingClientRect();
   return rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
@@ -162,8 +187,56 @@ export function navigate(
   };
   const root = document.documentElement;
   if (!buyer) root.dataset.merchant = "";
-  const previous = history.scrollRestoration;
-  history.scrollRestoration = "manual";
+  // (step.ts: a step is "manual" only while it's arrived at; one kept from an older version may still be)
+  history.scrollRestoration = "auto";
+
+  /** Puts the page where it was left: its scroll, its rows that slide sideways, and what's in sight sharp. A page still
+   * coming (slow network), or drawn from what was kept and still a part short of where it was left (a part that comes
+   * a moment later), gets there once it can. Never against the reader: a touch, a wheel or a key and it's theirs. */
+  function settle(id: number, at: Place, { hash = "", focus = false } = {}) {
+    let focused = !focus;
+    const place = () => {
+      const title = document.querySelector("h1");
+      if (title && !focused) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+        focused = true;
+      }
+      scrollTo(0, at.y);
+      if (buyer && at.rows) {
+        for (const row of rows()) row.scrollLeft = at.rows[row.dataset.scrollRow!] ?? 0;
+      }
+      if (buyer && hash && !at.y) document.getElementById(hash.slice(1))?.scrollIntoView();
+      sharpen();
+      return title && scrollY >= at.y - 1;
+    };
+    if (place()) return;
+    const late = !!document.querySelector("h1") && !document.querySelector("[data-waiting]");
+    const observer = new MutationObserver(() => {
+      if (step !== id || place()) stop();
+    });
+    const grew = new ResizeObserver(() => {
+      if (step !== id || place()) stop();
+    });
+    const theirs = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
+    const stop = () => {
+      observer.disconnect();
+      grew.disconnect();
+      clearTimeout(timer);
+      for (const kind of theirs) removeEventListener(kind, stop);
+      stopWaiting = undefined;
+    };
+    const timer = setTimeout(stop, late ? 1_500 : 10_000);
+    stopWaiting = stop;
+    for (const kind of theirs) addEventListener(kind, stop, { passive: true });
+    observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
+    grew.observe(document.body);
+  }
+
+  // Back from the merchants' side (or from it), or reloaded: the page is a new document, at the place its last one left.
+  const came = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const left = came?.type === "back_forward" || came?.type === "reload" ? leftAt() : undefined;
+  if (left) settle(step, left);
 
   function move(back: boolean, y: number, uaDidIt = false, tile?: HTMLElement | null, link?: HTMLAnchorElement) {
     const path = shown = address();
@@ -206,47 +279,7 @@ export function navigate(
         // Preact draws in a microtask: let it (and what its first layout effects set) finish, in this task.
         for (let i = 0; i < 4; i++) await Promise.resolve();
         if (step !== id) return;
-        let focused = false;
-        const place = () => {
-          const title = document.querySelector("h1");
-          if (title && !focused) {
-            title.tabIndex = -1;
-            title.focus({ preventScroll: true });
-            focused = true;
-          }
-          scrollTo(0, y);
-          if (buyer && saved?.rows) {
-            for (const row of rows()) row.scrollLeft = saved.rows[row.dataset.scrollRow!] ?? 0;
-          }
-          if (buyer && hash && !y) document.getElementById(hash.slice(1))?.scrollIntoView();
-          sharpen();
-          return title && scrollY >= y - 1;
-        };
-        if (!place()) {
-          // A page still coming (slow network), or drawn from what was kept and still a part short of
-          // where it was left (a part that comes a moment later): its title and scroll once they're
-          // there. Never against the reader: a touch, a wheel or a key and it's theirs.
-          const late = !!document.querySelector("h1") && !document.querySelector("[data-waiting]");
-          const observer = new MutationObserver(() => {
-            if (step !== id || place()) stop();
-          });
-          const grew = new ResizeObserver(() => {
-            if (step !== id || place()) stop();
-          });
-          const theirs = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
-          const stop = () => {
-            observer.disconnect();
-            grew.disconnect();
-            clearTimeout(timer);
-            for (const kind of theirs) removeEventListener(kind, stop);
-            stopWaiting = undefined;
-          };
-          const timer = setTimeout(stop, late ? 1_500 : 10_000);
-          stopWaiting = stop;
-          for (const kind of theirs) addEventListener(kind, stop, { passive: true });
-          observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
-          grew.observe(document.body);
-        }
+        settle(id, { y, rows: saved?.rows }, { hash, focus: true });
         if (!picture || !running) return;
         const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
           ?? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
@@ -293,7 +326,7 @@ export function navigate(
       const state = { ...history.state, y: scrollY, pics: picturesInSight() };
       hold(address(), state.pics);
       if (buyer) {
-        state.rows = Object.fromEntries(Array.from(rows(), row => [row.dataset.scrollRow, row.scrollLeft]));
+        state.rows = rowsAt();
         state.tile = tile && inSight(tile) ? url.pathname : undefined;
       }
       history.replaceState(state, "");
@@ -318,6 +351,7 @@ export function navigate(
   document.addEventListener("pointerdown", down);
   document.addEventListener("click", click);
   addEventListener("popstate", pop);
+  addEventListener("pagehide", leaveMark);
   return () => {
     step++;
     stopWaiting?.();
@@ -329,9 +363,9 @@ export function navigate(
     delete root.dataset.arriving;
     delete root.dataset.merchant;
     delete root.dataset.buyerMoved;
-    history.scrollRestoration = previous;
     document.removeEventListener("pointerdown", down);
     document.removeEventListener("click", click);
     removeEventListener("popstate", pop);
+    removeEventListener("pagehide", leaveMark);
   };
 }
