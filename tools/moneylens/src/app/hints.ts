@@ -1,4 +1,5 @@
 import type { Hint } from "../core/classify";
+import { tradeOf, tradeWords, wordsIn } from "../core/trade";
 
 /**
  * Words that usually say what kind of place a line is: "RESTAURANT", "PHARMACY", "PARKING". A line that nothing files
@@ -235,3 +236,26 @@ export const HINTS: readonly Hint[] = [
   { phrase: "PAYCHECK", category: "pay", flow: "in" },
   { phrase: "WAGES", category: "pay", flow: "in" },
 ];
+
+/**
+ * The same for the kind of merchant the bank gives a line (core/trade.ts), where that covers two of our categories or
+ * says little: the likelier one. The first that fits; one with no category ends it, because people file those apart.
+ */
+const TRADES = ([
+  ["subscriptions", "PAY TELEVISION|BILLS SUBSCRIPTIONS|RECURRING BILL|SOFTWARE|COMPUTER (?:NETWORK|PROGRAMMING)|INFORMATION (?:RETRIEVAL )?SERVICES"],
+  ["travel", "TRAVEL ENTERTAINMENT"],
+  ["entertainment", "HOTELS? ENTERTAINMENT|SPORTS CLUBS|^SPORTS$"],
+  ["groceries", "RETAIL GROCERY|EPICERIES?"],
+  ["dining", "FOOD (?:DINING|DRINK)"],
+  ["education", "DANCE HALLS?"],
+  ["health", "HEALTH|SANTE|MEMBERSHIP CLUBS?|MASSAGE"],
+  ["housing", "CONTRACTORS?|LANDSCAPING|REAL ESTATE|EXTERMINATING|JANITORIAL|WAREHOUSING"],
+  [null, "FINANCIAL INSTITUTIONS?|PACKAGE STORES?|LIQUOR|BEAUTY|REPAIR|DEALERS (?:NEW|USED)|UTILITY TRAILERS?"],
+  ["shopping", "STORES?|SHOPS?|RETAIL|CATALOG|DIRECT MARKETERS|HOUSEHOLD|HOME OFFICE"],
+] as const).map(([category, words]) => [category, wordsIn(words)] as const);
+
+/** The likelier category of a trade that leaves a doubt; null for one that leaves none, or says nothing. */
+export function maybeTrade(trade: string): string | null {
+  const said = tradeWords(trade);
+  return tradeOf(trade) ? null : (TRADES.find(([, pattern]) => pattern.test(said))?.[0] ?? null);
+}

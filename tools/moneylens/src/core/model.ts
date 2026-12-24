@@ -27,6 +27,8 @@ export type ParsedLine = {
   memo?: string;
   /** The statement's own word for the kind of line (OFX: DEBIT, CREDIT, POS, XFER, PAYMENT, FEE…), capitals. */
   type?: string;
+  /** What kind of merchant the bank says it is: a card's spending category, or the merchant's trade ("Grocery Stores, Supermarkets"; trade.ts). */
+  trade?: string;
   /** The statement's own identifier for the line (OFX FITID). The same line in another file of the same account carries the same one, at banks that keep them stable. */
   ref?: string;
   /** A cheque number. */
@@ -122,6 +124,8 @@ export type CsvLayout = {
   kind?: number;
   /** The bank's own word for the kind of line. */
   type?: number;
+  /** The bank's own word for the kind of merchant. */
+  trade?: number;
   /** Says whether a line is posted or still pending (ACC-5). */
   status?: number;
   /** The currency of each line, in a file that states it line by line. */
@@ -184,6 +188,7 @@ export type Txn = {
   description: string;
   memo?: string;
   type?: string;
+  trade?: string;
   ref?: string;
   cheque?: string;
   foreign?: { currency: string; amount?: number; rate?: string };

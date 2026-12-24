@@ -2,6 +2,7 @@ import { Delete, Keyboard } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
+import { wide } from "./Word";
 
 /**
  * Guessing without typing (你画我猜 online, from halfway through a round): pieces of the answer among
@@ -47,7 +48,7 @@ export function Tiles({
             key={i}
             type="button"
             className="dg-tile"
-            data-long={[...p].length > 2 ? "" : undefined}
+            style={{ "--w": wide(p).toFixed(2) } as React.CSSProperties}
             disabled={used || sent}
             onClick={() => {
               const next = [...picked, i];

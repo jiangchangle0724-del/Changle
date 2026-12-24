@@ -36,6 +36,9 @@ html[data-turned] .film {
   height: 100%;
   object-fit: cover;
 }
+.film-frame canvas.is-under {
+  visibility: hidden;
+}
 /* (before the first picture is on it) */
 .film-soon {
   position: absolute;
