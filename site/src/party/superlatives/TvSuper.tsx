@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
-import { PACK_NAMES, PACKS } from "../../data/superlatives";
+import { heatOf, PACK_NAMES, PACKS } from "../../data/superlatives";
 import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import type { SuperView } from "../../shared/protocol";
@@ -82,7 +82,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
       round={tag}
       clock={v.phase === "vote" ? <TvClock endsAt={v.endsAt} total={VOTE_MS} sound={sound} /> : v.phase === "ask" ? <TvClock endsAt={v.endsAt} total={ASK_MS} sound={false} /> : v.phase === "dare" ? <TvClock endsAt={v.endsAt} total={DARE_MS} sound={sound} /> : null}
     >
-      <Theatre wide className="is-tv" scene={scene} shut={v.phase === "setup"} quiet={!sound}>
+      <Theatre wide className="is-tv" scene={scene} heat={heatOf(v.packs)} shut={v.phase === "setup"} quiet={!sound}>
         {v.phase === "setup" && (
           <div className="aw-pass tvs-wait">
             <span className="tvs-cup" aria-hidden="true">

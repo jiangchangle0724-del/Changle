@@ -6,7 +6,9 @@
  */
 import { Download, PenLine, Share } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isHotTitle } from "../../data/superlatives";
 import { GAME_BY_ID } from "../../games/registry";
+import { Toggle } from "../../games/Setup";
 import { track } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
@@ -32,7 +34,10 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode, nameless }
   const [made, setMade] = useState<Record<string, Made | null>>({});
   /** the phone said it could share the picture, then didn't */
   const [unshared, setUnshared] = useState(false);
-  const key = `${lang}:${who ?? ""}`;
+  /** 打码: somebody's name beside an 18+ title goes out pixelated, until the table says it needn't */
+  const [cover, setCover] = useState(true);
+  const hot = Object.values(night.titles).some((t) => isHotTitle(t.title)) || Object.values(night.awards).flat().some(isHotTitle);
+  const key = `${lang}:${who ?? ""}:${hot && cover ? "covered" : ""}`;
   const now = made[key];
 
   // (the night is over: what it was doesn't change while the sheet is open, so each picture is made once)
@@ -46,7 +51,7 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode, nameless }
     void (async () => {
       try {
         const { paintNight, pngOf, posterName } = await import("./poster");
-        const png = await pngOf(await paintNight(night, who));
+        const png = await pngOf(await paintNight({ ...night, cover: hot && cover }, who));
         const url = await dataUrlOf(png);
         if (!gone) setMade((m) => ({ ...m, [key]: { file: new File([png], posterName(Date.now()), { type: "image/png" }), url } }));
       } catch {
@@ -114,6 +119,7 @@ export function PosterSheet({ open, who, onWho, onClose, night, mode, nameless }
             <b>{zh ? "写上" : "Add"}</b>
           </button>
         )}
+        {hot && <Toggle label={zh ? "18+ 的称号打码" : "Pixelate the 18+ titles"} note={zh ? "名字还在，称号糊掉，发群里不尴尬" : "The names stay, the titles don't: safe for the group chat"} on={cover} onChange={setCover} />}
         {now === null ? (
           <p className="hint">{zh ? "这台手机画不出图。截个屏也行。" : "This phone couldn't draw the picture. A screenshot works too."}</p>
         ) : (
