@@ -90,7 +90,7 @@ class Wear:
     def necked(s,lv):
         """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
         from head import head
-        h=s.h; H=head(h); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(Y[T[ti]]*b).sum(1)<11.1; return out
+        h=s.h; H=head(h); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); on=np.concatenate([H['face']['low'],H['back']['low']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(on[T[ti]]*b).sum(1)<.985; return out
     def check(s,T):
         """nothing of her that clothes always cover may be in a file: the outfit isn't written"""
         h=s.h; c=h.v[T].mean(1); br=h.on&(h.w('Spine2','Spine1')>.5); bad=np.zeros(len(T),bool); s.meta['cover']=[]

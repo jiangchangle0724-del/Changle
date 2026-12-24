@@ -39,13 +39,13 @@ def blossoms(j,side=1,az=66.,el=33.,mat='white:e4e9f3',pearl='pearl',gem='gem:9c
         c,d=j.out(A(az+a,el+e)); P,I=_petals(c+d*.0004,d*.9+np.array([0,.05,.3]),[0,1,0],z,k=1,cup=.12,wide=.55,turn=q*side); j.put(mat,P,I)
     # strings of pearls: on the lock they lie on
     c0,d0=j.out(A(az+4,el-10)); 
-    for i,(dx,n_) in enumerate(((-.016,7),(-.007,10),(.002,12),(.011,9),(.019,6))):
+    for i,(dx,n_) in enumerate(((-.013,10),(-.005,15),(.003,18),(.010,13),(.016,8))):
         p=c0+np.array([dx*.25*side,-.004,-dx*.95])+d0*.0030; 
         for k in range(n_):
-            y=p[1]-.0040-.0078*k; q=np.array([p[0],y,p[2]]); u=q-HO; # (out over the hair at each height)
+            y=p[1]-.0040-.0051*k; q=np.array([p[0],y,p[2]]); u=q-HO; # (out over the hair at each height)
             v=j.hair-[0,0,HO[2]-.0055]; m=(np.abs(j.hair[:,1]-y)<.006)&(np.sign(j.hair[:,0])==side); a_=np.arctan2(j.hair[m][:,0]*side,j.hair[m][:,2]-HO[2]+.0055); aq=np.arctan2(q[0]*side,q[2]-HO[2]+.0055); near=np.abs(a_-aq)<.10; r=np.percentile(np.hypot(j.hair[m][near][:,0],j.hair[m][near][:,2]-HO[2]+.0055),96) if near.sum()>8 else np.hypot(q[0],q[2]-HO[2]+.0055); q=np.array([side*np.sin(aq)*(r+.0026),y,HO[2]-.0055+np.cos(aq)*(r+.0026)])
             ch=j.chains; bi=min(((np.linalg.norm(np.array(b['at'])+np.array(b['tail'])*.5-q),ci,bj) for ci,c in enumerate(ch) for bj,b in enumerate(c)),key=lambda x:x[0]); top=k==0 or y>max(b['at'][1] for b in ch[bi[1]]); last=k==n_-1
-            P,I=(_drop(q-[0,.004,0],.0034,.012,[0,1,0],d0,nu=8,nv=6) if last else _orb(q,.0021 if k%3 else .0028,nu=7,nv=5)); j.put(gem if last else pearl,P,I,**({} if top else dict(lock=(bi[1],bi[2]))))
+            P,I=(_drop(q-[0,.004,0],.0034,.012,[0,1,0],d0,nu=8,nv=6) if last else _orb(q,.0021 if k%5 else .0027,nu=6,nv=4)); j.put(gem if last else pearl,P,I,**({} if top else dict(lock=(bi[1],bi[2]))))
 def brow(j,mat='white:e4e9f3',gem='gem:9cc6ff',pearl='pearl',part=.95):
     """a chain down her parting, a drop on her brow, a shorter one each side of it"""
     n=78; t=np.linspace(0,1,n); y=np.interp(t,[0,.14,.30,.50,1],[13.75,13.7,13.1,11.6,6.35]); x=np.interp(t,[0,.68,.88,1],[part,part*.95,.10,0.]); g=np.column_stack([x,y,np.interp(t,[0,.14,.30,.50,.72,1],[-2.2,1.2,4.6,7.6,9.6,10.6])]); import sys; from paths import HEADPY; sys.path.insert(0,str(HEADPY)); import beauty

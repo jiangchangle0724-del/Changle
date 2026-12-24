@@ -43,14 +43,18 @@ def soften(a,t,n,k=8):
 def light(w,u,I):
     """how open her skin `u` (triangles I) and each piece she wears is: for her skin what comes back; the pieces are told in their file"""
     # (her arms move most: they shade nothing but themselves, or the shade of an arm at her side would stay on her when it's lifted)
-    h=w.h; V=[h.v[u]]; T=[I]; off=len(u); own={}
+    # (her head over her neck and shoulders)
+    from head import head
+    h=w.h; H=head(h); V=[h.v[u]]; T=[I]; off=len(u); own={}
     for name,(p,t,_) in w.solid.items(): own[name]=(p,t); V.append(p); T.append(t+off); off+=len(p)
     sk=w.meta.get('skirt')
     if sk: g=np.array(sk['at']).reshape(sk['nv'],sk['nu'],3)/1000; V.append(g.reshape(-1,3)); T.append(grid(g,True)+off)
+    top=len(np.concatenate(V)); hd=[]; n0=0
+    for k in ('face','back'): hd.append(H[k]['t']+top+n0); n0+=len(H[k]['p']); V.append(H[k]['p'])
     V=np.concatenate(V); arm=sum(h.fam(s_+x) for s_ in ('Left','Right') for x in ('Arm','ForeArm','Hand'))[u]; isarm=np.zeros(len(V),bool); isarm[:len(u)]=arm>.55; off=len(u)
     net=np.zeros(len(V),bool)      # (a net you see through keeps no light out)
     for name,(p,t) in own.items(): isarm[off:off+len(p)]=name=='nails'; net[off:off+len(p)]=name=='veil'; off+=len(p)
-    A=np.concatenate(T); A=A[~net[A].any(1)]; k=isarm[A].all(1); body,arms=A[~isarm[A].any(1)],A[k]
+    A=np.concatenate(T+hd); A=A[~net[A].any(1)]; k=isarm[A].all(1); body,arms=A[~isarm[A].any(1)],A[k]
     a0,a1=sky(h.v[u],h.n[u],V,body),sky(h.v[u],h.n[u],V,arms); m=ss(arm,.25,.8); a=soften(a0*(1-m)+a1*m,I,len(u),6); T=body
     for name,(p,t) in own.items():
         if name=='nails': continue

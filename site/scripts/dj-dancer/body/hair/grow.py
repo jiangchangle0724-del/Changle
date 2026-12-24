@@ -40,11 +40,11 @@ RAZ=np.radians([0,49,60,75,90,110,130,155,180]); RR=np.array([8.45,8.45,8.62,9.0
 def scalp_mask():
     """per triangle: how much it's scalp (from the photo's own hairline, and the nape)"""
     H=cv2.resize(np.load(R/'albedo.npz')['hair'],(512,512),interpolation=cv2.INTER_AREA)/255.; f=ft[sk][keepT]; uv=d['vt'][f].mean(1); face=uv[:,0]<=1; m=np.zeros(len(T)); i=np.clip((uv[:,0]*512).astype(int),0,511); j=np.clip(((1-uv[:,1])*512).astype(int),0,511); c=b[T].mean(1); m[face]=(H[j[face],i[face]]>.5)*((c[face,1]>7.)|((c[face,1]>1.)&(np.abs(c[face,0])>6.4))); m[~face]=ss(c[~face,1],-4.6,-3.2)*(c[~face,2]<8.5); return m*(c[:,1]>-4.6)
-def grow(P,N,n_step=64,L=None,seed=0,lift=1.,az=None):
-    """locks from roots P, hanging straight (`curl` waves them): (locks, steps, 3), each lock's layer height, where round the head each hangs, which side of her parting"""
+def grow(P,N,n_step=64,L=None,seed=0,lift=1.,az=None,part=1.):
+    """locks from roots P, hanging straight (`curl` waves them): (locks, steps, 3), each lock's layer height, where round the head each hangs, which side of her parting. `part`: how much they go away from it (0: straight back and down)"""
     r=np.random.default_rng(seed); m=len(P); L=np.full(m,46.) if L is None else L; step=L/n_step
     side=np.where(P[:,0]>PART,1.,-1.); top=ss(P[:,1],-4,13.2); near_=np.minimum(np.abs(P[:,0]-PART)+9*(P[:,1]<7),np.linalg.norm((P-CROWN)*[1,.4,1],axis=1)*1.1); rise=.30+.70*ss(near_,.1,3.4); h=(.16+1.02*top**1.6*rise+r.uniform(-.04,.04,m))*lift; behind=ss(-P[:,2],1.5,6.5); fr=1-behind; fro=ss(P[:,2],1.5,6.5)*ss(P[:,1],3.5,8.5)
-    lat=np.column_stack([side,np.zeros(m),np.zeros(m)]); back=np.tile([0.,0,-1],(m,1)); down=np.tile([0.,-1,0],(m,1)); rad=P-CROWN; rad[:,1]=0; rad/=np.linalg.norm(rad,axis=1,keepdims=True)+1e-6
+    lat=np.column_stack([side*np.broadcast_to(part,m),np.zeros(m),np.zeros(m)]); back=np.tile([0.,0,-1],(m,1)); down=np.tile([0.,-1,0],(m,1)); rad=P-CROWN; rad[:,1]=0; rad/=np.linalg.norm(rad,axis=1,keepdims=True)+1e-6
     def run(goal=None):
         f0=lat*(fr*.95)[:,None]+back*(fr*(.45*(1-fro)+.10*fro))[:,None]+rad*(behind*1.)[:,None]+down*.25
         x=P+N*.05; dirn=f0+N*(.95*top*lift*rise+.10)[:,None]; dirn/=np.linalg.norm(dirn,axis=1,keepdims=True); out=[x.copy()]; A=np.full(m,np.nan)

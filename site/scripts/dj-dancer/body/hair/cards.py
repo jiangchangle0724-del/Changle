@@ -49,7 +49,7 @@ def ribbons(G,W,cell,layer,n,roll,seed,prof='main'):
     c0=cell[:,None]/CELLS; pad=.006; fl=(r.random(m)<.5)[:,None]; ul=np.where(fl,c0+pad,c0+1/CELLS-pad); ur=np.where(fl,c0+1/CELLS-pad,c0+pad); ul,ur=[np.broadcast_to(x,S_.shape) for x in (ul,ur)]
     e=np.radians(34); nl,nr_=N2*np.cos(e)-sd2*np.sin(e),N2*np.cos(e)+sd2*np.sin(e); V=np.stack([L_,R_],2).reshape(-1,3); Nn=np.stack([nl,nr_],2).reshape(-1,3); Tt=np.repeat(tg[:,:,None],2,2).reshape(-1,3); UV=np.stack([np.stack([ul,1-S_],-1),np.stack([ur,1-S_],-1)],2).reshape(-1,2); info=np.stack([np.repeat(r.random(m),n*2),np.repeat(S_.ravel(),2),np.ones(m*n*2),np.repeat(hairline(G[:,0]),n*2)],1)
     i0=(np.arange(m)[:,None]*n*2+np.arange(n-1)[None]*2).ravel(); I=np.concatenate([np.column_stack([i0,i0+2,i0+1]),np.column_stack([i0+1,i0+2,i0+3])]); return V,Nn,Tt,UV,info,I
-def build(seed=1,counts=(140,206,146,40,0)):
+def build(seed=1,counts=(140,206,134,40,0)):
     r=np.random.default_rng(seed); m0=scalp_mask(); c=b[T].mean(1); near=np.exp(-(((c-CROWN)**2).sum(1))/14.); part=np.exp(-((c[:,0]-PART)/1.3)**2)*(c[:,1]>8); side_=np.exp(-((c[:,2]-1.2)/3.)**2)*(np.abs(c[:,0])>4.5)*(c[:,1]>3.)*(c[:,1]<10.); base=m0*(1+1.6*near+1.0*part+.35*(c[:,2]<-3)+1.6*side_)+1e-9; raw=[]
     # every layer grown first, then waved together (`curl`), then cut into ribbons
     def put(g,full,*how): raw.append((g,full,how))
@@ -60,6 +60,10 @@ def build(seed=1,counts=(140,206,146,40,0)):
     zz=np.linspace(10.9,-3.4,35); q0=np.array([[PART+sd_*(.07+.24*(k%2)+rg.uniform(0,.05)),20.,z+.18*(k%2)] for z in zz for sd_ in (-1,1) for k in (0,1)]); a_=np.linspace(0,2*np.pi,30,endpoint=False); q0=np.concatenate([q0,[[PART+(.30+.7*(i%2))*np.sin(x),20.,CROWN[2]-.3+(.30+.7*(i%2))*np.cos(x)] for i,x in enumerate(a_) if np.cos(x)<.55]])
     for _ in range(90): D,nn=sdf(q0); q0=q0-np.array([0,1.,0])*np.clip(D,-.5,.5)[:,None]*.8
     D,nn=sdf(q0); r2=np.random.default_rng(31); put(grow(q0-nn*D[:,None],nn,L=r2.uniform(46,55,len(q0)),seed=31,lift=1.0),1.,r2.uniform(1.25,1.8,len(q0)),r2.choice([1,2,3],len(q0)).astype(float),2,21,.06,31)
+    # behind the crown, where the two sides part from each other: straight down between them, or her scalp showed there as a black notch
+    r3=np.random.default_rng(37); x0=np.linspace(-1.,1.,12); q0=np.column_stack([PART+x0*np.where(np.arange(12)%2,.45,1.05),np.full(12,20.),CROWN[2]-np.where(np.arange(12)%2,.25,1.5)+r3.uniform(-.25,.25,12)])
+    for _ in range(90): D,nn=sdf(q0); q0=q0-np.array([0,1.,0])*np.clip(D,-.5,.5)[:,None]*.8
+    D,nn=sdf(q0); put(grow(q0-nn*D[:,None],nn,L=r3.uniform(46,54,len(q0)),seed=37,lift=.74,az=np.pi*(1-.16*np.abs(x0)),part=.42*np.abs(x0)),1.,r3.uniform(1.1,1.6,len(q0)),r3.choice([1,2],len(q0)).astype(float),2,21,.05,37)
     # the locks that frame her face: from the hairline, one beside the next, finely jointed
     bx=np.abs(c[:,0]-PART*.5); H0=cv2.resize(np.load(R/'albedo.npz')['hair'],(512,512),interpolation=cv2.INTER_AREA)/255.; f0=ft[sk][keepT]; uv0=d['vt'][f0].mean(1); fc0=uv0[:,0]<=1; g0=np.hypot(cv2.Sobel(H0,cv2.CV_64F,1,0),cv2.Sobel(H0,cv2.CV_64F,0,1)); g0=cv2.GaussianBlur(g0,(0,0),5); g0/=g0.max(); q1=np.zeros(len(T)); q1[fc0]=g0[np.clip(((1-uv0[fc0,1])*512).astype(int),0,511),np.clip((uv0[fc0,0]*512).astype(int),0,511)]; fw=m0*(q1>.22)*(c[:,2]>1.)*(c[:,1]>5.)+1e-9
     P,N,_,_=sample(T,56,fw,r); u_=np.argsort(np.argsort(-P[:,1]))/56.; put(grow(P,N,L=r.uniform(45,55,56),seed=41,lift=.80,az=A0+np.radians(.5+24.*(1-u_)*r.uniform(.4,1.,56))),1.,r.uniform(1.15,1.7,56),r.choice([2,3,4],56).astype(float),2,28,.05,41)
@@ -98,9 +102,10 @@ if __name__=='__main__':
     # (what lies over her front, less than nothing in the hairline's place, which only a lock's first hairs need: the lights behind her don't reach it)
     info[:,3]=np.where(info[:,1]>.3,-ss(-V[:,1],5.5,10.)*ss(V[:,2],-1.,1.5),info[:,3])
     # the skin's own share of it, for her scalp, forehead, neck and ears
-    sv=at(v[:11248],nv[:11248],start=.8); np.save(BODY/'web/hair_ao.npy',np.clip(sv/np.percentile(sv,99)/.92,0,1))
+    sv=at(v[:11248],nv[:11248],start=.8); lit=lambda x: np.clip(x/np.percentile(sv,99)/.92,0,1)**.6      # (light goes round hair and through it: her neck was the brown of a tan)
+    np.save(BODY/'web/hair_ao.npy',lit(sv))
     # and her neck's, her shoulders' and her back's (she's in her own metres there)
-    bv=(_h.v-_HO)/_HS; bo=np.ones(len(bv)); kb=(bv[:,1]>-52)&_h.on; bo[kb]=np.clip(at(bv[kb],_h.n[kb],start=.9)/np.percentile(sv,99)/.92,0,1); bo=1-(1-bo)*(1-ss(np.abs(bv[:,0]),13,19)); np.save(BODY/'web/body_ao.npy',bo)
+    bv=(_h.v-_HO)/_HS; bo=np.ones(len(bv)); kb=(bv[:,1]>-52)&_h.on; bo[kb]=lit(at(bv[kb],_h.n[kb],start=.9)); bo=1-(1-bo)*(1-ss(np.abs(bv[:,0]),13,19)); np.save(BODY/'web/body_ao.npy',bo)
     buf=bytearray(); meta={}
     for k,a,t_ in (('position',V,'f'),('normal',Nn,'f'),('tangent',Tt,'f'),('uv',UV,'f'),('info',info,'f'),('idx',I,'u')):
         a=np.ascontiguousarray(a.astype(np.float32 if t_=='f' else np.uint32)); meta[k]=dict(off=len(buf),n=int(a.size),type=t_); buf.extend(a.tobytes())

@@ -8,7 +8,7 @@ E=pickle.load(open(R/'eyes.pkl','rb'))
 def s(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
 # the eyes: the ball's size, the lids' length and height over it, their tilt; then the face's
 EYE,LONG,TALL,TILT=1.10,1.035,1.045,np.radians(2.6)
-SLIM,BONE,CHIN,NOSE,MOUTH,EARS,TOP,SEAT=.10,.050,.09,.20,.03,.42,.95,np.radians(8.4)
+SLIM,BONE,CHIN,NOSE,MOUTH,EARS,TOP,SEAT=.10,.050,.09,.27,.03,.42,.95,np.radians(8.4)
 def seat(q):
     """her head forward on her neck: all of it down to her jaw, the neck bending under it"""
     y,z=q[...,1],q[...,2]; jaw=s(z,-1.6,6.6); k=SEAT*s(y,-11.4-1.2*jaw,-3.4-4.4*jaw); y0,z0=-3.3,.4; c,n=np.cos(k),np.sin(k); o=q.copy()
