@@ -69,8 +69,9 @@ test("planned: what's to go is ticked and in order, one left out, moved by hand 
   await expect(grip(first[0])).toBeFocused();
   // …and dragged: the last to the top, the others make room, their numbers with them
   await still(page);
+  // (over it once it holds still: the page may have been scrolling to the row the arrows moved)
+  await grip(first[3]).hover();
   const [from, to] = [(await grip(first[3]).boundingBox())!, (await page.locator("ol.run-rows .run-row").first().boundingBox())!];
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, from.y - 40, { steps: 4 });
   await page.mouse.move(from.x + from.width / 2, to.y + 8, { steps: 8 });
