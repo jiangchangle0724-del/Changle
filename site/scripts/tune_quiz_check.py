@@ -31,7 +31,7 @@ Apple's previews are AAC, which the open-source Chromium can't decode, so each o
 and turned into MP3 on the fly (ffmpeg): the phone loads, decodes, analyses and plays it like a
 real one. Today's charts are left out, so every song is in src/data/songs.ts and the script
 knows the right title. Works against the dev server (a table's state is read from window.__room);
-`solo`, `race` and `daily` work against a production build too (`vite preview`).
+`solo`, `race`, `iphone` and `daily` work against a production build too (`vite preview`, or changle.ca).
 
   python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
@@ -218,6 +218,9 @@ def renderers_mb():
 
 def phone(browser, name, players=None, lang="zh", **more):
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="zh-CN", **more)
+    # (visitor numbers count people, not this: AGENTS.md)
+    ctx.route(re.compile(r"/cdn-cgi/rum|beacon\.min\.js"), lambda r: r.abort())
+    ctx.route(re.compile(r"/api/(ev|oops)$"), lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
     ctx.route("https://audio-ssl.itunes.apple.com/**", serve_preview)
     # no charts today: every song is in songs.ts
     ctx.route("https://itunes.apple.com/**", lambda r: r.fulfill(status=200, body='{"feed": {}}', headers={"content-type": "application/json", "access-control-allow-origin": "*"}))
@@ -235,8 +238,9 @@ def phone(browser, name, players=None, lang="zh", **more):
 
 
 def errors_of(pages):
-    # (nor Chrome's notice about a phone asked to buzz before its first touch)
-    return [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
+    # (nor Chrome's notice about a phone asked to buzz before its first touch, nor, on changle.ca, Cloudflare's own bot
+    # check, which the site's policy refuses)
+    return [(g._name, e) for g in pages for e in g._errs if not any(x in e for x in ("favicon", "WebSocket", "navigator.vibrate", "Executing inline script violates"))]
 
 
 def shot(pg, tag):

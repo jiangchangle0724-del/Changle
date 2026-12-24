@@ -17,9 +17,11 @@ import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ORDER_RE, tidyOrderCode } from "../engine/ids";
 import { buyerPage, BUYER_PAGES } from "../engine/routes";
-import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getNumber, getOffer, getOrderHere, getShop, noteEntry, numbersNow, numberTail, photoUrl, tailOf } from "./api";
+import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getNumber, getOffer, getOrderHere, getShop, noteEntry, numbersNow, numberTail, photoUrl, savedPlaces, tailOf } from "./api";
+import { script } from "./came";
 import { preload, remember, seen } from "./pictures";
 import { getLang, t } from "./i18n";
+import { hasPages } from "./has";
 import { track } from "./track";
 import { NotFound } from "./ui/NotFound";
 import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, tablePages } from "./ui/lazy";
@@ -257,18 +259,27 @@ function unavailable() {
   );
 }
 
+/** 开店 and the halls' page: a page to send on, not one of the app's. Its script came with it, so it's drawn at once. */
+function alone(name: "sell" | "hall") {
+  const draw = () => {
+    const [sell, hall] = [script("sell"), script("hall")];
+    if (name === "sell" && sell) render(<sell.Sell />, root);
+    else if (hall) render(<hall.Hall />, root);
+    hasPages([name]);
+  };
+  if (script(name)) return draw();
+  render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
+  void (name === "sell" ? import("./ui/Sell") : import("./ui/Hall")).then(draw, unavailable);
+}
+
 function start() {
   // An older service worker may fall back to the buyer shell for an offline merchant.
   if (parts[0] === "my") unavailable();
-  else if (parts.length === 1 && parts[0] === "sell") {
-    render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
-    void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
-  } else if (parts.length === 1 && parts[0] === "hall") {
-    render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
-    void import("./ui/Hall").then(({ Hall }) => render(<Hall />, root), unavailable);
-  } else {
+  else if (parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall")) alone(parts[0]);
+  else {
     render(<BuyerApp />, root);
-    restOfPages();
+    // (who runs a shop goes to and fro between this side and their own)
+    restOfPages(() => void (savedPlaces().length && import("./ahead").then(({ bringOther }) => bringOther(), () => {})));
   }
   document.getElementById("tuan-boot")?.remove();
 }

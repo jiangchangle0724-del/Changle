@@ -46,7 +46,9 @@ void RE_Direct_Skin( const in IncidentLight L, const in vec3 P, const in vec3 N,
   vec3 w = vec3( .34, .16, .10 ); vec3 d = clamp( ( nl + w ) / ( 1. + w ), 0., 1. ); d = mix( d, d * d * ( 3. - 2. * d ), .35 );
   float th = skM.g * pow( clamp( dot( V, -L.direction ) * .5 + .5, 0., 1. ), 3. ) * clamp( .35 - nl, 0., 1. );
   // a light from behind her comes through her hair first
-  float blk = mix( 1., pow( clamp( vHo * 1.05, 0., 1. ), 3. ), smoothstep( -.15, .45, - dot( V, L.direction ) ) );
+  float bh_ = smoothstep( -.15, .45, - dot( V, L.direction ) ); float blk = mix( 1., pow( clamp( vHo * 1.05, 0., 1. ), 3. ), bh_ );
+  // and it stays on her edges: what faces the room is behind the rest of her, seen from that light (it casts no shadows)
+  blk *= mix( 1., 1. - .78 * smoothstep( .28, .72, dot( N, V ) ), bh_ );
   o.directDiffuse += L.color * blk * ( d * BRDF_Lambert( m.diffuseContribution ) + th * vec3( .62, .13, .07 ) );
   vec3 irr = saturate( nl ) * L.color * blk;
   PhysicalMaterial q = m; q.roughness = clamp( m.roughness * .62, .12, 1. );
@@ -139,9 +141,13 @@ void RE_Direct_Hair( const in IncidentLight L, const in vec3 P, const in vec3 N,
   float a = dot( normalize( hT + N * ( - .09 + hShift * .20 ) ), H ), b = dot( normalize( hT + N * ( .15 + hShift * .24 ) ), H );
   float s1 = pow( sqrt( max( 1. - a * a, 0. ) ), 110. ), s2 = pow( sqrt( max( 1. - b * b, 0. ) ), 24. ); float f = smoothstep( -.2, .5, nl );
   float k = mix( .30, 1., hAo );
-  o.directDiffuse += L.color * hC * ( w * mix( 1., sl, .6 ) * .55 * k );
-  o.directSpecular += L.color * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.1 + .0024 ) * s2 );
-  float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += L.color * bk * ( hC * 2.1 + .006 ) * hAo * hAo * sl;
+  // (a light from behind her shows round her hair's edges: hair lying on her chest has all of her between it and that light,
+  // and of the hair down her back, seen past her arm, we see the side that lies on her: little of the light comes through)
+  float seen = dot( N, V );
+  vec3 lit = L.color * mix( 1., ( 1. - .6 * smoothstep( .15, .6, seen ) ) * mix( .14, 1., smoothstep( -.45, .1, seen ) ) * ( 1. - .9 * clamp( - vInfo.w, 0., 1. ) ), smoothstep( 0., .35, - dot( V, L.direction ) ) );
+  o.directDiffuse += lit * hC * ( w * mix( 1., sl, .6 ) * .55 * k );
+  o.directSpecular += lit * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.1 + .0024 ) * s2 );
+  float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += lit * bk * ( hC * 2.1 + .006 ) * hAo * hAo * sl;
 }
 #define RE_Direct RE_Direct_Hair
 void main() {`,
@@ -153,8 +159,8 @@ void main() {`,
   // smaller on the screen, thinner hairs: what the small pictures lose is given back
   vec2 tz = vec2( textureSize( uHair, 0 ) ); vec2 dx = dFdx( vHU * tz ), dy = dFdy( vHU * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
   diffuseColor.a = clamp( hx.a * ( 1. + lod * .30 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
-  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .62 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
-  hC = uHTone * mix( .72, 1.34, hx.r ) * mix( .55, 1.08, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
+  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .42 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
+  hC = uHTone * mix( .84, 1.18, hx.r ) * mix( .66, 1.05, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
       )
       .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;")
       .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryViewDir,\s*geometryNormal/g, "getIBLRadiance( geometryViewDir, hN_"))

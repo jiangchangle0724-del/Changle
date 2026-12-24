@@ -14,11 +14,12 @@ import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, LINE_MOVED, lookBookings, myBookings, numbersNow } from "../api";
-import { getLang, slotDayWords, t } from "../i18n";
+import { bookingAhead } from "../going";
+import { getLang, said, slotDayWords, t } from "../i18n";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
 
-export { aboutText, longText, spanText, useClock, whenIn, whenShort } from "./clock";
+export { aboutText, dayIn, longText, spanText, useClock, whenIn, whenShort } from "./clock";
 
 /** "3 张台", "1 table" */
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
@@ -152,7 +153,7 @@ export function WaitHere({ slug, plan, waits }: { slug: string; plan: BookingNow
   return (
     <div class="wait-here">
       <span class="wait-what">
-        <strong>{!plan.live ? t("lineWalkIn") : every ? t("lineAll") : t("lineSome", { names: names.join(getLang() === "en" ? ", " : "、") })}</strong>
+        <strong>{!plan.live ? t("lineWalkIn") : every ? t("lineAll") : t("lineSome", { names: names.map(said).join(getLang() === "en" ? ", " : "、") })}</strong>
         <Facts parts={[n > 0 ? t("lineWaiting", { n }) : t("lineNobody"), abouts.length > 0 && t("lineAbout", { time: aboutText(Math.min(...abouts)) })]} />
       </span>
       <a class={plan.live && every ? "btn btn-primary" : "btn btn-quiet"} href={`${BASE}/s/${slug}/line${waits.length === 1 ? `?kind=${waits[0].kind}` : ""}`}>
@@ -162,7 +163,7 @@ export function WaitHere({ slug, plan, waits }: { slug: string; plan: BookingNow
   );
 }
 
-// ---------- on 我的 and on home ----------
+// ---------- on 我的 and in the cart (a number in a line on home too: it's minutes from its turn) ----------
 
 /** 排队中 (T85): this phone's numbers still waiting, or called, as they last stood; ui/LineWatch.tsx keeps them so. */
 export function MyNumbers() {
@@ -230,14 +231,12 @@ function BookingTicket({ card, now }: { card: BookingCard; now: number }) {
   );
 }
 
-const ahead = (card: BookingCard, now: number): boolean => (card.status === "new" || card.status === "confirmed" || card.status === "here") && card.end > now;
-
 /** This phone's bookings still to come, drawn from what it remembers and then as they stand; nothing where it has none. */
 export function MyBookings() {
   const [cards, setCards] = useState(() => myBookings().map((one) => one.card));
   useEffect(() => {
     const held = myBookings();
-    if (!held.some((one) => ahead(one.card, Date.now()))) return;
+    if (!held.some((one) => bookingAhead(one.card, Date.now()))) return;
     lookBookings(held.map(({ code, tail }) => ({ code, tail }))).then(
       ({ bookings }) => {
         keepBookings(bookings);
@@ -247,7 +246,7 @@ export function MyBookings() {
     );
   }, []);
   const now = Date.now();
-  const coming = cards.filter((card) => ahead(card, now)).sort((a, b) => a.at - b.at);
+  const coming = cards.filter((card) => bookingAhead(card, now)).sort((a, b) => a.at - b.at);
   if (!coming.length) return null;
   return (
     <section class="home-block" aria-labelledby="my-bookings">

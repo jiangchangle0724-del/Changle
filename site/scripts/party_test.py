@@ -1766,6 +1766,63 @@ def t_postit_single(browser):
     pg.context.close()
 
 
+def t_postit_phone(browser):
+    """What only a real iPhone gets: the site's cards about turning it and about its toolbar (they stay away from a browser that a script drives), and the tick under a finger."""
+    ctx = browser.new_context(
+        viewport={"width": 402, "height": 700}, screen={"width": 402, "height": 874}, device_scale_factor=2, has_touch=True, is_mobile=True,
+        user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
+    )
+    pg = ctx.new_page()
+    slow.ease(pg)
+    settings = {"lang": "zh", "sound": False, "music": False, "customPenalty": "", "players": PLAYERS[:2]}
+    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true }); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    pg._errs, pg._name = [], "iphone"
+    # (how much of the least covered of these buttons its tick lies over, in hundredths)
+    ticks = lambda sel: pg.evaluate("(sel) => Math.min(...[...document.querySelectorAll(sel)].map((b) => { const l = b.querySelector('label:has([switch])'); if (!l) return 0; const r = b.getBoundingClientRect(), q = l.getBoundingClientRect(); return Math.round((100 * q.width * q.height) / (r.width * r.height)); }))", sel)
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)) if "ViewTransition" not in str(e) else None)
+    card = lambda: pg.locator(".ui-hint").count() > 0 and pg.locator(".ui-hint").is_visible()
+    pg.goto(BASE + "#/g/postit", wait_until="networkidle")
+    pg.wait_for_selector(".pi-shelf")
+    pg.wait_for_timeout(2300)
+    ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
+    ok(ticks(".pi-shelf-tabs button") > 95, "the whole of a tab ticks under the finger, not only its words")
+    # a long way along the shelf, and turned before it gets there
+    middle = "() => { const t = document.querySelector('.pi-shelf-track').getBoundingClientRect(); const at = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2).closest('.pi-shelf-slot'); return at && at.getAttribute('aria-checked') === 'true' && at.getAttribute('aria-label'); }"
+    pg.get_by_role("radio", name="世界").click()
+    ok(until(lambda: "温哥华" in (pg.evaluate(middle) or "")), "the pad that was asked for stands in the middle, however far it was")
+    pg.evaluate("() => document.querySelector('.pi-shelf-tabs [role=radio]').click()")
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(900)
+    first = pg.locator(".pi-shelf-slot").first.get_attribute("aria-label")
+    ok(until(lambda: pg.evaluate(middle) == first), "and when the phone is turned on the way, too")
+    pg.wait_for_timeout(1500)
+    if card():
+        pg.get_by_role("button", name="知道了").click()
+    pg.set_viewport_size({"width": 402, "height": 700})
+    pg.evaluate("() => sessionStorage.removeItem('changle.hint.toolbar.seen')")
+    pg.get_by_role("button", name="开始", exact=True).click()
+    pg.wait_for_selector(".pass-curtain")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".heads-start", timeout=8000)
+    pg.set_viewport_size({"width": 750, "height": 340})
+    pg.wait_for_timeout(300)
+    pg.locator(".heads-start").click()
+    pg.wait_for_selector(".heads-stage.is-play", timeout=9000)
+    pg.wait_for_timeout(1900)
+    ok(pg.locator(".ui-hint").count() == 1 and not card(), "on a forehead, nothing of the site's stands over the word")
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="暂停").click()
+    ok(ticks(".heads-paused .ui-button") > 95, "and the whole of a button")
+    pg.get_by_role("button", name="这轮到这儿").click()
+    pg.wait_for_selector(".pi-haul", timeout=8000)
+    pg.wait_for_timeout(600)
+    ok(not card(), "nor over the notes afterwards")
+    shot(pg, "pi-iphone")
+    errors([pg])
+    ctx.close()
+
+
 def t_postit_film(browser):
     """回放: the turn filmed by the phone's own camera (a made-up one here), watched back, kept, let go."""
     b = browser.browser_type.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
@@ -4174,7 +4231,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

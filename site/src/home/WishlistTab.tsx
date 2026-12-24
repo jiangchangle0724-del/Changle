@@ -37,10 +37,11 @@ const AGAIN = 60_000;
  * 许愿罐 (changle.ca/wish): a jar of folded stars on the site's table. Each is something somebody would
  * like to play or have. Shake one out and read it, light it if you want it too, or fold one of your own.
  */
-export function WishlistTab({ wish }: { /** arrived at changle.ca/wish/<id>: that star comes out by itself */ wish?: number }) {
+/** `wish`: arrived at changle.ca/wish/<id>, that star comes out by itself; at /wish/new (from a game's 下一道), the paper. */
+export function WishlistTab({ wish }: { wish?: number | "new" }) {
   return (
     <ToastProvider>
-      <Wishes first={wish} />
+      <Wishes first={wish === "new" ? undefined : wish} fresh={wish === "new"} />
     </ToastProvider>
   );
 }
@@ -114,7 +115,7 @@ const toJar = async (sheet = false) => {
 
 const starOf = (w: Wish): JarStar => ({ id: w.id, paper: paper(w), big: 1 + Math.min(0.3, w.votes * 0.04), lit: Math.min(1, w.votes / 9), little: Math.min(5, Math.max(0, w.votes - 1)) });
 
-function Wishes({ first }: { first?: number }) {
+function Wishes({ first, fresh }: { first?: number; fresh: boolean }) {
   const toast = useToast();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -290,13 +291,24 @@ function Wishes({ first }: { first?: number }) {
       },
     );
   };
-  const write = () => {
-    sfx.tap();
-    haptic(8);
+  const paperUp = () => {
     jar.current?.home();
     setAfter(null);
     setWriting(true);
   };
+  const write = () => {
+    sfx.tap();
+    haptic(8);
+    paperUp();
+  };
+  // here to write one: the jar is seen first, then the paper comes up over it
+  useEffect(() => {
+    if (!fresh) return;
+    readdress("/wish");
+    const id = window.setTimeout(paperUp, 600);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
   const landing = useRef<{ id: number; same?: boolean } | null>(null);
   const land = () => {
     const l = landing.current;

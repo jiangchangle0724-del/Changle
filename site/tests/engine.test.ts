@@ -3929,6 +3929,104 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
+test("punchline: the other language under the answers, brought by one member's phone for the whole table", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  type PV = V<"punchline">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  const lines = (pid: string, ...said: [text: string, gloss: unknown][]) => t.g(pid, "gloss", { lines: said.map(([text, gloss]) => ({ text, gloss })) });
+  const under = (pid = "p0") => Object.fromEntries(v(pid).match!.answers.map((x) => [x.text, x.gloss]));
+  /** everybody writes: two of a kind in each language, and a stock line from whoever `stock` is */
+  const write = (stock = "") => {
+    for (const pid of t.ids) for (const m of v(pid).mine) t.g(pid, "answer", pid === stock ? { k: m.k, safety: true, lang: "zh" } : { k: m.k, text: ["p1", "p3"].includes(pid) ? `${pid} says ${m.k}` : `${pid} 说 ${m.k}` });
+  };
+  ok(v().glosser === null && v().how!.gloss === true, "nobody has said they can, and the table would like it");
+  lines("p2", ["p0 说 0", "p0 says 0"]);
+  ok(v().glosser === "p2" && v("p4").glosser === "p2", "a phone says it can, while they write");
+  lines("p3");
+  ok(v().glosser === "p2", "one is enough");
+  write();
+  ok(v().phase === "present" && v().match!.answers.every((x) => x.text && x.gloss === undefined), "nothing was kept from before the answers were up");
+  const [a, b] = v().match!.answers.map((x) => x.text);
+  const next = (t.eng.d.game!.s as { matches: { answers: string[] }[] }).matches[1].answers.find((x) => x !== a && x !== b)!;
+  lines("p3", [a, "from somebody else"]);
+  ok(under()[a] === undefined, "only the phone that said so");
+  const step = v().step;
+  lines("p2", [a, "  A in the\nother language "], [b, b], [next, "too early"], ["nobody wrote this", "x"], [b, 7]);
+  ok(under()[a] === "A in the other language" && under()[b] === undefined && under("p4")[a] === under()[a], `what is up there, for everybody, and never the same words again (${JSON.stringify(under())})`);
+  ok(v().step === step, "the show doesn't start over for it");
+  lines("p2", [a, "a second thought"], [b, "B in the other language"]);
+  ok(under()[a] === "A in the other language" && under()[b] === "B in the other language", "the first one stays");
+  // the vote and the result keep them
+  t.g("p0", "next");
+  ok(v().phase === "vote" && under()[a] === "A in the other language", "there at the vote");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  ok(v().phase === "result" && under()[a] === "A in the other language", "and at the result");
+  t.advance(20_000);
+  ok(v().phase === "present" && under()[next] === undefined, "what came too early wasn't kept");
+  // that phone is gone: another can take over, and not before
+  t.eng.setOnline("p2", false);
+  lines("p3", [next, "N in the other language"]);
+  ok(v().glosser === "p3" && under()[next] === "N in the other language", "somebody else's phone goes on when that one is gone");
+  t.eng.setOnline("p2", true);
+  lines("p2");
+  ok(v().glosser === "p3", "and keeps it");
+  // the night's best lines have theirs
+  for (let i = 0; i < 80 && v().phase !== "end"; i++) {
+    if (v().phase === "write") write("p4");
+    else if (v().phase === "vote") {
+      lines("p3", ...v().match!.answers.map((x): [string, string] => [x.text, /说/.test(x.text) ? `${x.text.length} in English` : "中文"]));
+      for (const pid of t.ids) {
+        const m = v(pid).match!;
+        if (m.canVote) m.answers.map((_, j) => j).filter((j) => j !== m.mine).slice(0, m.maxVotes).forEach((j) => t.g(pid, "vote", { slot: j }));
+      }
+    } else t.advance(15_000);
+  }
+  ok(v().phase === "end" && v().best!.length > 0 && v().best!.filter((x) => x.text).every((x) => !!x.gloss), `the best lines keep them (${JSON.stringify(v().best!.map((x) => [x.text, x.gloss]))})`);
+
+  // again, with a stock line: it has its own, and only at a table that has them at all
+  t.g("p0", "again");
+  ok(v().phase === "write" && v().glosser === "p3", "the same phone does the next game too");
+  const stock = PUNCH_SAFETY[5];
+  const two = v("p1").mine[0].k;
+  const s = t.eng.d.game!.s as { matches: { authors: string[]; answers: string[] }[]; glosser: string | null; gloss: Record<string, string> };
+  ok(!Object.keys(s.gloss).length, "with nothing left of the last one's");
+  write();
+  const typed = s.matches[0].answers[1];
+  s.matches[0].answers[0] = stock.zh;
+  ok(two >= 0 && under()[stock.zh] === undefined, "a stock line brings its own, and not before the others have theirs: that would give it away");
+  lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
+  ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
+  s.glosser = null;
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
+  t.g("p2", "gloss", { lines: "no" });
+  ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
+
+  // the host can do without, before the first prompt has been played, and nobody writes again for that
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  const w = (pid = "p0") => u.view<PV>(pid);
+  u.g("p1", "gloss", { lines: [] });
+  u.g("p1", "answer", { k: w("p1").mine[0].k, text: "先写一句" });
+  const was = w().step;
+  u.g("p0", "choose", { ...w().how!, gloss: false });
+  ok(w().how!.gloss === false && w().step === was && w("p1").mine[0].done, "off, and what was written stays");
+  for (const pid of u.ids) for (const m of w(pid).mine) if (!m.done) u.g(pid, "answer", { k: m.k, text: `${pid} 说 ${m.k}` });
+  const [c] = w().match!.answers.map((x) => x.text);
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }] });
+  ok(w().phase === "present" && w().match!.answers.every((x) => x.gloss === undefined), "then there are none");
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }, null, 3, { text: 9 }] });
+  u.g("p0", "choose", { ...w().how!, gloss: true });
+  ok(w().how!.gloss === true, "and back on, while nothing has been played");
+  u.g("p1", "gloss", { lines: [null, 3, { text: 9 }, { text: c, gloss: "C" }] });
+  ok(w().match!.answers.find((x) => x.text === c)!.gloss === "C", "whatever else is in the message");
+  u.act("p1", { a: "leave" });
+  ok(w().glosser === null, "whoever leaves takes it along");
+  seed = seedWas;
+});
+
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
@@ -7213,9 +7311,10 @@ test("drama: whose stories: the host's groups come first, everyone's fill in, ot
 
 test("drama: every picture the backdrops ask for is there", () => {
   const dir = fileURLToPath(new URL("../public/drama/", import.meta.url));
-  // a scene's own picture is named for a built-in scene
-  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name));
+  // a scene's own picture is named for a built-in scene, a famous one's for it
+  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name)) || (name.startsWith("classic-") && DRAMA_CLASSICS.some((c) => `classic-${c.id}` === name));
   for (const name of DRAMA_DRAWN_ART) ok(known(name) && existsSync(`${dir}${name}.webp`), `${name}: a name the backdrop uses, with its file`);
+  ok(DRAMA_CLASSICS.every((c) => DRAMA_DRAWN_ART.has(`classic-${c.id}`)), "every famous scene has a set of its own");
   for (const k of ["family", "love", "office", "crime", "palace", "show"]) ok(existsSync(`${dir}kind-${k}.webp`), `kind-${k}: the first set's picture`);
   ok(existsSync(`${dir}stage.webp`) && existsSync(`${dir}pk.webp`), "the empty stage and the duel");
 });
@@ -7331,6 +7430,87 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   t.g("p0", "start");
   const v = t.view<V>("p1");
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
+});
+
+test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  const s = () => t.eng.d.game!.s as { cast: string[]; classic: number | null };
+  t.eng.screenHello("tv-1", false);
+  t.eng.setScreens(1);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "classic", cset: "zh", total: 2, steps: false });
+  ok(t.view<V>("p1").steps === false, "the host turns the steps' voice off before the show");
+  t.g("p0", "config", { steps: true });
+  t.g("p1", "want", { want: "act" });
+  t.g("p2", "want", { want: "act" });
+  t.g("p0", "start");
+  let v = t.view<V>("p3");
+  ok(v.phase === "brief" && !v.film && v.steps === true && (v.classic?.clips?.length ?? 0) >= 1, "a famous scene, and where its original is");
+  const cast = [...s().cast];
+  const first = v.endsAt;
+  t.advance(20_000);
+  t.g("p3", "film", { do: "open" });
+  v = t.view<V>("p0");
+  ok(!!v.film && v.film.n === 0 && !v.film.paused && v.film.vol === 70 && v.film.from === 0, "anyone at the table puts it on");
+  t.g("p3", "film", { do: "vol", vol: 90 });
+  t.g("p0", "film", { do: "vol", vol: 400 });
+  ok(t.view<V>("p1").film?.vol === 100, "louder, and no louder than it goes");
+  t.advance(30_000);
+  t.g("p1", "film", { do: "pause" });
+  t.advance(10_000);
+  ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  t.g("p1", "film", { do: "play" });
+  t.advance(30_000);
+  ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
+  for (const c of cast) t.g(c, "ready");
+  ok(t.view<V>("p1").phase === "brief" && !!t.view<V>("p1").film, "even when they've all read their cards");
+  ok(!t.eng.screenAct("tv-1", { x: "film", n: 1, is: "over" }) && !t.eng.screenAct("tv-1", { x: "cut" }), "the big screen only speaks for the clip it's on, and only of that");
+  t.eng.screenAct("tv-1", { x: "film", n: 0, is: "over" });
+  t.eng.flush();
+  v = t.view<V>("p1");
+  ok(v.phase === "act" && !v.film, "it's over: up goes the curtain");
+  // the steps, during the act
+  const out = t.ids.find((id) => !cast.includes(id) && id !== "p0")!;
+  t.g(out, "steps", { on: false });
+  ok(t.view<V>("p1").steps === true, "not the audience's to switch off");
+  t.g(cast[0], "steps", { on: false });
+  ok(t.view<V>("p1").steps === false, "an actor can, in the middle of it");
+  t.g("p0", "steps", { on: true });
+  t.advance(5000);
+  const at = t.view<V>("p1").cue!.at;
+  t.g(cast[0], "cue", { at: 0, again: true });
+  ok(t.view<V>("p1").cue!.i === 0 && t.view<V>("p1").cue!.at > at, "once more: the same step from the top");
+  t.g("p1", "film", { do: "open" });
+  ok(!t.view<V>("p1").film, "no original in the middle of the act");
+  t.g(cast[0], "cut");
+  for (const id of t.ids.filter((x) => !cast.includes(x))) t.g(id, "vote", { stars: Object.fromEntries(cast.map((c) => [c, 4])) });
+  ok(t.view<V>("p1").phase === "reveal", "the stars");
+  t.g("p2", "film", { do: "open" });
+  ok(!!t.view<V>("p1").film, "and then the original, to compare");
+  // one that won't play: the spare, then nothing
+  const n = t.view<V>("p1").classic!.clips!.length;
+  for (let i = 0; i < n; i++) t.eng.screenAct("tv-1", { x: "film", n: i, is: "bad" });
+  t.eng.flush();
+  ok(t.view<V>("p1").film?.say === "bad" && t.view<V>("p1").film?.n === n - 1, "neither plays here: it says so");
+  t.g("p0", "film", { do: "close" });
+  ok(!t.view<V>("p1").film && t.view<V>("p1").phase === "reveal", "closed from a phone");
+  t.g("p2", "film", { do: "open" });
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  ok(t.view<V>("p1").phase === "brief" && !t.view<V>("p1").film, "the next act takes it off");
+
+  // no big screen: whoever is watching on their own phone has the curtain wait for them
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "drama" });
+  u.g("p0", "config", { mode: "classic" });
+  u.g("p0", "start");
+  const ends = u.view<V>("p0").endsAt;
+  u.g("p3", "film", { do: "mine", secs: 120 });
+  ok(u.view<V>("p0").endsAt >= ends + 100_000 - 1000 && !u.view<V>("p0").film, "two minutes of film, and a while to read the card again");
+  u.g("p3", "film", { do: "mine", secs: 99_999 });
+  ok(u.view<V>("p0").endsAt <= clock + 16 * 60_000, "never for ever");
+  ok(u.view<V>("p0").dealtAt! <= clock, "and the lots aren't drawn again for it");
 });
 
 test("drama: read aloud: one reader, the host's set and kinds, the words for everyone once the reading starts, under three stars pays", () => {

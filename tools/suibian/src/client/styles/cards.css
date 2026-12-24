@@ -37,7 +37,11 @@
 .cover .dish { width: auto; height: 86%; }
 /* On a small phone, a lower picture: the first place's two answers show without scrolling. */
 @media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
-@media (max-height: 580px) { .places .cover { height: calc(var(--tap) * 1.8); } }
+@media (max-height: 580px) {
+  .places .cover { height: calc(var(--tap) * 1.8); }
+  /* (what speaks for it: once it's opened) */
+  .places .place:not(.opened) .reasons { display: none; }
+}
 /* The dish kept the photo's place: it goes as the photo comes, or it would show through one that is faded (closed, 否决). */
 .cover.seen > .dish { opacity: 0; }
 .cover .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
@@ -137,6 +141,32 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .details .wait { font-weight: 600; }
 .details .parking { display: flex; align-items: center; gap: var(--space-1); }
 .details .parking svg.lucide { flex: none; width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
+/* What people say. On a folded card a line of it; who said it, and the rest, once it's opened. */
+.face { flex: none; display: inline-grid; place-items: center; width: var(--space-6); height: var(--space-6); overflow: hidden; border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); font-weight: 700; line-height: 1; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.voice { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-2); font-size: var(--text-sm); }
+.voice > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place.compact .voice { display: none; }
+/* (on a small phone the first card's two answers matter more) */
+@media (max-height: 700px) { .places .voice, .deck-card .voice { display: none; } }
+.voices { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
+.voices h4 { margin: 0; font-size: var(--text-sm); font-weight: 700; line-height: var(--leading-tight); }
+.voices h4 small { color: var(--color-text-2); font-size: var(--text-xs); font-weight: 500; }
+.voices .rlinks:empty { display: none; }
+.said { display: grid; gap: var(--space-1); margin: 0; }
+.said figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); line-height: var(--leading-tight); }
+.said figcaption a { position: relative; color: inherit; text-decoration: none; }
+.said figcaption > a, .said figcaption > b { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.said figcaption small { color: var(--color-text-2); font-size: var(--text-xs); }
+.said figcaption small a { text-decoration: underline; text-underline-offset: 0.2em; }
+.said figcaption a::after { content: ""; position: absolute; inset: calc(var(--space-4) * -1) 0; }
+.said .stars { font-size: var(--text-sm); }
+.said .stars svg.lucide { width: var(--space-3); height: var(--space-3); }
+.said blockquote { display: -webkit-box; overflow: hidden; margin: 0; line-height: var(--leading); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+/* What sorts the list. */
+.how-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.how-list li { display: flex; align-items: flex-start; gap: var(--space-3); line-height: var(--leading); }
+.how-list svg.lucide { flex: none; width: var(--space-6); height: var(--space-6); color: var(--color-gel-ink); }
 .summary { display: grid; gap: var(--space-1); }
 .quote { margin: 0; padding: var(--space-3); border-radius: var(--r-field); background: var(--color-tile); }
 .quote cite { font-style: normal; font-size: var(--text-xs); }
@@ -216,7 +246,10 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .place.compact .door + .heat, .place.compact:has(.door) .heat { bottom: calc(var(--space-6) + var(--space-2)); }
 .place.compact .body { gap: var(--space-1); padding: var(--space-3); }
 .place.compact .head h3 { display: -webkit-box; overflow: hidden; font-size: var(--text-md); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.place.compact .stars small { display: none; }
+/* How many rated it goes under the stars: the name keeps its width. */
+.place.compact .head { align-items: flex-start; }
+.place.compact .stars { display: grid; grid-template-columns: auto auto; justify-content: end; }
+.place.compact .stars small { grid-column: 1 / -1; text-align: end; }
 .place.compact .intro { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .place.compact .facts { font-size: var(--text-xs); }
 .place.compact .foot { grid-column: 1 / -1; padding: var(--space-2); }
@@ -229,7 +262,7 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .place-sheet .head h3 { display: none; }
 
 .more-batch { display: grid; gap: var(--space-1); text-align: center; }
-.google { padding-block: var(--space-2); }
+p.google, .list-end { padding-block: var(--space-2); }
 .hint { font-weight: 600; }
 .lead-chip {
   font: inherit;
@@ -259,7 +292,7 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
   .page:has(.deck-stack) { height: 100vh; min-height: 0; overflow: hidden; }
   @supports (height: 100dvh) { .page:has(.deck-stack) { height: 100dvh; } }
 }
-.page:has(.deck-stack) .google { display: none; }
+.page:has(.deck-stack) .list-end { display: none; }
 .deck { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-8); min-height: 0; }
 .deck-stack { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .deck-card { grid-area: 1 / 1; min-height: 0; transform-origin: 50% 100%; will-change: transform; }
@@ -278,8 +311,17 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 /* its foot is always blank: that strip is what shows of the cards behind the top one */
 .deck-card .place::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-8); background: linear-gradient(transparent, var(--color-surface) 40%); }
 .deck-card .foot { display: none; }
-/* On a short screen the wait and the minutes matter more than the lists it's on (a tap on 列表 has them). */
-@media (max-height: 600px) { .deck-card .badges { display: none; } }
+/* On a short screen the card's own words matter more than the notes over it and the lists it's on (a tap on 列表 has them all). */
+@media (max-height: 760px) { .page:has(.deck-stack) .outlook { display: none; } }
+@media (max-height: 620px) {
+  .page:has(.deck-stack) .hours-note, .deck-card .badges, .deck-card .reasons { display: none; }
+  .deck { gap: var(--space-6); }
+  .deck-card .cover { flex-basis: var(--tap); min-height: var(--tap); }
+  /* (its number and 已关门 side by side on what's left of the picture) */
+  .deck-card .cover .rank, .deck-card .door { top: calc((var(--tap) - var(--space-8)) / 2); bottom: auto; }
+  .deck-card .door { left: calc(var(--space-12) + var(--space-1)); }
+  .deck-card .body { gap: var(--space-1); padding-top: var(--space-2); }
+}
 .deck-stamp {
   position: absolute;
   z-index: 1;
@@ -309,7 +351,7 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .deck-button:disabled { opacity: 0.4; cursor: default; }
 
 /* ---------- the radar ---------- */
-.radar { display: grid; justify-items: center; gap: var(--space-2); }
+.radar { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-2); }
 .radar-scope { position: relative; width: min(100%, calc(var(--tap) * 10), 50vh); aspect-ratio: 1; }
 @supports (height: 1svh) {
   .radar-scope { width: min(100%, calc(var(--tap) * 10), 50svh); }

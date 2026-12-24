@@ -2,9 +2,9 @@ import type { T } from "../i18n";
 import type { AwardKey } from "../party/drama/awards";
 
 /**
- * 旁白 (Dec 22): what the narrator says, word for word. scripts/drama_voice.py reads these (and every
- * scene's title, premise and twist) to an open speech model and records it; the game plays the
- * recording, and only where there isn't one yet has the browser's own voice say it.
+ * 旁白 (Dec 22): what the narrator says, word for word. These, every scene's title, premise and twist, and
+ * a famous scene's steps are recorded with a MiniMax voice (scripts/drama_voices.ts, then drama_voice.py); the
+ * game plays the recording, and only where there isn't one yet has the browser's own voice say it.
  *
  * Nobody's name is in here: a recording can't know it. The voice stops where the name goes, the light
  * falls on the face, and the room says it.
@@ -59,6 +59,8 @@ export const SHOW = {
   again: t("台下点戏：换个说法！", "The house says: put it another way!"),
   // (the newsboy's: a voice of his own)
   extra: t("号外！号外！", "Extra! Extra!"),
+  // a famous scene's original, on the big screen before they act it (看原片)
+  original: t("先看一眼原片！", "First, a look at the original!"),
 } satisfies Record<string, T>;
 
 /** Each award, up to where the name goes. What it's for is on the screen (awards.ts), and there are under three seconds. */

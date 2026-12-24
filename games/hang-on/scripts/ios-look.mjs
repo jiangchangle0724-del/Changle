@@ -164,8 +164,12 @@ async function iphone() {
       heard = keep;
       return ok;
     },
-    // 不关机：下一趟接着用
-    quit: () => {},
+    // 不关机：下一趟接着用。游戏还开着的话一直占着机器，simctl 连「有哪些手机」都要等四分钟以上（12-23 两种 Mac 上都是这样，
+    // 横过来那一趟一步都没走成），所以换成一张图，歇一会儿
+    async quit() {
+      await openUrl(d.udid, `${BASE}/hang-on/icon.svg`);
+      await wait(15_000);
+    },
   };
 }
 

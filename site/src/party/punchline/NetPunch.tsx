@@ -15,6 +15,7 @@ import { Button } from "../../ui/Button";
 import { prop } from "../../ui/props";
 import { Sheet } from "../../ui/Sheet";
 import { useWakeLock } from "../sensors";
+import { useGloss, useMayGloss } from "./gloss";
 import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, isHalf, Sent, useIdeas, type Draft } from "./parts";
@@ -57,6 +58,19 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
       haptic(10);
     },
     [g],
+  );
+
+  // the answers in the other language: a member's phone has them put into it, once they are up, for the whole table
+  const may = useMayGloss() && v.how?.gloss !== false && !v.how?.say;
+  const nobody = v.glosser !== undefined && v.glosser !== me && !room?.seats.some((s) => s.id === v.glosser && s.on);
+  useEffect(() => {
+    if (may && nobody) g("gloss", { lines: [] });
+  }, [may, nobody, g]);
+  useGloss(
+    may && v.glosser === me,
+    m && m.turn === undefined ? m.answers.flatMap((a) => (a.gloss ? [] : [{ text: a.text, ask: m.prompt }])) : [],
+    (room?.seats ?? []).map((s) => s.name),
+    (got) => g("gloss", { lines: Object.entries(got).map(([text, gloss]) => ({ text, gloss })) }),
   );
 
   // what this phone has written: it stays here whatever the screen does meanwhile (a TV coming or going)
@@ -226,7 +240,7 @@ function Foot({ v, who, chatting, onDie }: { v: PunchView; who: Who; chatting: b
   const early = !!v.how && v.round === 1 && (v.phase === "write" || (v.how.say && v.phase === "present" && m?.n === 1));
   return (
     <div className={`pn-foot ${chatting ? "is-low" : ""} ${early ? "is-early" : ""}`}>
-      {early && <HowLine how={v.how!} />}
+      {early && <HowLine how={v.how!} glossed={!!v.glosser} />}
       {/* (nobody starts the show over their own half-written answer: that waits till the host's are in) */}
       {!(early && chatting) && (
         <HostRow>
@@ -238,13 +252,15 @@ function Foot({ v, who, chatting, onDie }: { v: PunchView; who: Who; chatting: b
 }
 
 /** The host's: how the table plays it, on one line, and the sheet to change it. Everybody starts over with the change. */
-function HowLine({ how }: { how: How }) {
+function HowLine({ how, glossed }: { how: How; glossed: boolean }) {
   const { g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState(how);
-  const changed = JSON.stringify(mine) !== JSON.stringify(how);
+  // (the line under the answers can come and go without anybody starting over)
+  const [was, now] = [how, mine].map((h) => JSON.stringify({ ...h, gloss: true }));
+  const changed = was !== now;
   return (
     <>
       <button
@@ -270,7 +286,7 @@ function HowLine({ how }: { how: How }) {
             block
             size="lg"
             onClick={() => {
-              if (changed) {
+              if (changed || (mine.gloss !== false) !== (how.gloss !== false)) {
                 g("choose", { ...mine });
                 haptic(12);
               }
@@ -281,7 +297,7 @@ function HowLine({ how }: { how: How }) {
           </Button>
         }
       >
-        <HowForm net how={mine} onChange={(c) => setMine((x) => ({ ...x, ...c }))} />
+        <HowForm net glossed={glossed} how={mine} onChange={(c) => setMine((x) => ({ ...x, ...c }))} />
       </Sheet>
     </>
   );

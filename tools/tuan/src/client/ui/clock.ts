@@ -19,6 +19,12 @@ export function whenShort(at: number, now: number): string {
 /** …said inside a sentence: "opens tomorrow 10:00" */
 export const whenIn = (at: number, now: number): string => (getLang() === "en" ? whenShort(at, now).replace(/^T(oday|omorrow)\b/, "t$1") : whenShort(at, now));
 
+/** A day, said the same way: "明天", "周六 12月26日"; "tomorrow", "Sat Dec 26" */
+export function dayIn(day: string, today: string): string {
+  const { top, date } = slotDayWords(day, today);
+  return top === t("slotToday") || top === t("slotTomorrow") ? (getLang() === "en" ? top.toLowerCase() : top) : `${top} ${date}`;
+}
+
 /** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
 export function useClock(now: number, every = 30_000): number {
   const ahead = useRef(now - Date.now());
