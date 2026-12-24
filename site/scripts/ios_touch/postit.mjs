@@ -27,10 +27,42 @@ const MIDDLE = `(() => {
 })()`;
 /** the page itself hasn't been pulled, scrolled or zoomed, and nothing on it is selected */
 const STILL = `(() => { const v = visualViewport; return Math.abs(scrollY) < 1 && Math.abs(v.offsetTop) < 1 && Math.abs(v.scale - 1) < 0.01 && !String(getSelection()); })()`;
+/** writes down where everything is, whenever something of it changes: ms, page height, seen height, seen from, scrolled, tabs, whole height */
+const WATCH = `(() => {
+  const w = (window.piWatch = { t0: performance.now(), rows: [], on: true });
+  const look = () => {
+    if (!w.on) return;
+    const v = visualViewport, r = document.querySelector(".pi-shelf-tabs")?.getBoundingClientRect(), f = (x) => Math.round(x * 10) / 10;
+    const row = [innerHeight, f(v.height), f(v.offsetTop), f(scrollY), r ? f(r.top + r.height / 2) : null, document.scrollingElement.scrollHeight];
+    if (JSON.stringify(row) !== JSON.stringify(w.rows.at(-1)?.slice(1))) w.rows.push([Math.round(performance.now() - w.t0), ...row]);
+    requestAnimationFrame(look);
+  };
+  look();
+  return 1;
+})()`;
+const SAW = `((piWatch.on = false), piWatch.rows.length > 26 ? [...piWatch.rows.slice(0, 13), ["…"], ...piWatch.rows.slice(-12)] : piWatch.rows)`;
+/** how tall this phone says a screen is: with its bars, without them, now; and what the bars leave free */
+const TALL = `(() => { const e = document.createElement("div"); e.style.cssText = "position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"; document.body.append(e); const h = (x) => ((e.style.height = x), parseFloat(getComputedStyle(e).height)); const out = { svh: h("100svh"), dvh: h("100dvh"), lvh: h("100lvh"), inner: innerHeight, html: document.documentElement.clientHeight, body: document.body.offsetHeight, all: document.scrollingElement.scrollHeight, top: getComputedStyle(e).paddingTop, bottom: getComputedStyle(e).paddingBottom }; e.remove(); return out; })()`;
 const SCORE = `Number(document.querySelector(".heads-score > span:last-child")?.textContent ?? -1)`;
 const LEFT = `Number(document.querySelector(".heads-time")?.textContent ?? -1)`;
 
+/** (a film is only one once it has been stopped: whatever went wrong before that) */
 export default async (h) => {
+  const films = [];
+  const film = (name) => {
+    const stop = h.film(name);
+    let over;
+    films.push(() => (over ??= stop()));
+    return films.at(-1);
+  };
+  try {
+    await evening({ ...h, film });
+  } finally {
+    for (const stop of films) await stop();
+  }
+};
+
+const evening = async (h) => {
   // (GitHub's Macs take minutes over a picture: there the film has to do, and one picture of the keyboard)
   const look = (name) => (REAL ? null : h.shot(name));
   const which = (re) => h.js(`[...document.querySelectorAll("button")].findIndex((b) => ${re}.test(b.textContent.trim()) && b.offsetWidth > 0 && !b.disabled)`);
@@ -60,6 +92,7 @@ export default async (h) => {
   await h.js(EAR);
   await h.wait(1800);
   h.say("the shelf at rest:", await h.fps(), "fps");
+  h.say("heights:", JSON.stringify(await h.js(TALL)));
   await look("1-shelf");
 
   // the shelf under a finger
@@ -74,13 +107,20 @@ export default async (h) => {
     const c = await settled();
     h.check(right(c) && c.name !== b.name, `flicked: on to ${c.name} (${JSON.stringify(c)})`);
   }
+  await h.js(WATCH);
   await h.drag(".pi-shelf-track", [[1, -40], [3, -120]], 260);
+  await h.wait(3500);
   const d = await settled();
-  h.check(right(d) && (await h.js(STILL)), `pushed up: nothing moves (${JSON.stringify(d)})`);
+  h.check(right(d) && (await h.js(STILL)), `pushed up: nothing has moved (${JSON.stringify(d)})`);
+  h.say("where everything was, from the push on:", JSON.stringify(await h.js(SAW)));
+  h.say("heights:", JSON.stringify(await h.js(TALL)));
   let t = await ticks();
-  await h.tap(".pi-shelf-tabs .ui-tab", -1, [0.36, 0]);
-  const own = await settled();
-  h.check(right(own) && /自己写/.test(own.name), `the last tab, tapped beside its words: ${own.name} (${JSON.stringify(own)})`);
+  let own;
+  for (let k = 0; k < 3 && !/自己写/.test(own?.name); k++) {
+    await h.tap(".pi-shelf-tabs .ui-tab", -1, [0.36, 0]);
+    own = await settled();
+    h.check(right(own) && /自己写/.test(own.name), `the last tab, tapped beside its words: ${own.name} (${JSON.stringify(own)}, the finger was at ${JSON.stringify(await h.js("window.touchAt ?? null"))})`);
+  }
   h.check((await ticks()) === t + 1, `and it ticks once (${(await ticks()) - t})`);
 
   // a pad of their own, on the phone's keyboard
