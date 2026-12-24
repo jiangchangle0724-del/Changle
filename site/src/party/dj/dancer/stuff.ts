@@ -67,9 +67,9 @@ void main() {`,
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-  ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .34, 0., 1., 1. );"}`,
+  ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .28, 0., 1., 1. );"}`,
       )
-      .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .34, 0., 1., 1. ), vSeam );" : "float ml_ = n3( vAt * 38. ) - .5, m2_ = n3( vAt * 120. + 7. ) - .5; diffuseColor.rgb *= uTone * ( 1. + ml_ * vec3( .035, .075, .085 ) + m2_ * vec3( .02, .035, .04 ) ); skM.r += ml_ * .16;"}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .28, 0., 1., 1. ), vSeam );" : "float ml_ = n3( vAt * 38. ) - .5, m2_ = n3( vAt * 120. + 7. ) - .5; diffuseColor.rgb *= uTone * ( 1. + ml_ * vec3( .035, .075, .085 ) + m2_ * vec3( .02, .035, .04 ) ); skM.r += ml_ * .16;"}`)
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>${

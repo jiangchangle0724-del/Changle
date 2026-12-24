@@ -52,5 +52,5 @@ def brow(j,mat='white:e4e9f3',gem='gem:9cc6ff',pearl='pearl',part=.95):
     q=beauty.shape(g)*HS+HO; c,nn,_,_=closest(q,j.face,j.ft,j.fn,k=16); nn[nn[:,2]<0]*=-1
     # (where her hair lies over the parting's edge, over that)
     L=c+nn*.0019; l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; n=int(l[-1]/.00235); L,nn=[np.column_stack([np.interp(np.linspace(0,l[-1],n),l,a[:,i]) for i in range(3)]) for a in (L,nn)]
-    for k in range(n): P,I=_orb(L[k],.00105,nu=6,nv=4); j.put(mat,P,I)
+    for k in range(n): P,I=_orb(L[k],.00108,nu=5,nv=3); j.put(mat,P,I)
     e,ne=L[-1],nn[-1]; P,I=_petals(e+ne*.0010,ne,[0,1,0],.0058,turn=0,cup=.3); j.put(mat,P,I); P,I=_orb(e+ne*.0024,.0016); j.put(pearl,P,I); P,I=_drop(e+ne*.0016-np.array([0,.0105,0]),.0036,.0120,[0,1,-.12],ne); j.put(gem,P,I)

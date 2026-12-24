@@ -26,10 +26,12 @@ def put(name,a):
     a=np.ascontiguousarray(a); off=len(buf); buf.extend(a.tobytes()); buf.extend(b'\0'*((4-len(buf)%4)%4)); return dict(off=off,n=int(a.size),type={'float32':'f','uint32':'u','uint16':'h'}[a.dtype.name])
 EX={}
 def E_(n): return d['exs'][ex.index(n)].astype(np.float64)
+# (the smile as the photo had it pulled a little to one side: both halves the same)
+from scipy.spatial import cKDTree as _K; _j=_K(d['v'].astype(float)*[-1,1,1]).query(d['v'].astype(float))[1]; SM=np.load(R/'smile.npy').astype(np.float64); SM=(SM+SM[_j]*[-1,1,1])/2
 # (if her eyes stand wider than the photo's, a blink closes that too)
 wl=wide*(d['v'][:,:1]>0); wr=wide*(d['v'][:,:1]<=0)
 morphs={'blinkL':bk['blink_L']-wl,'blinkR':bk['blink_R']-wr,
- 'soft':(E_('mouthSmile_L')+E_('mouthSmile_R'))*.62+(E_('mouthDimple_L')+E_('mouthDimple_R'))*.22+(E_('cheekSquint_L')+E_('cheekSquint_R'))*.25+(E_('mouthPress_L')+E_('mouthPress_R'))*.12,'smile':np.load(R/'smile.npy').astype(np.float64)-seal,'cheek':E_('cheekSquint_L')+E_('cheekSquint_R'),'squint':E_('eyeSquint_L')+E_('eyeSquint_R'),'browUp':E_('browInnerUp_L')+E_('browInnerUp_R'),'browOut':E_('browOuterUp_L')+E_('browOuterUp_R'),
+ 'soft':(E_('mouthSmile_L')+E_('mouthSmile_R'))*.62+(E_('mouthDimple_L')+E_('mouthDimple_R'))*.22+(E_('cheekSquint_L')+E_('cheekSquint_R'))*.25+(E_('mouthPress_L')+E_('mouthPress_R'))*.12,'smile':SM-seal,'cheek':E_('cheekSquint_L')+E_('cheekSquint_R'),'squint':E_('eyeSquint_L')+E_('eyeSquint_R'),'browUp':E_('browInnerUp_L')+E_('browInnerUp_R'),'browOut':E_('browOuterUp_L')+E_('browOuterUp_R'),
  'open':E_('jawOpen'),'upper':E_('mouthUpperUp_L')+E_('mouthUpperUp_R'),'lower':E_('mouthLowerDown_L')+E_('mouthLowerDown_R'),'stretch':E_('mouthStretch_L')+E_('mouthStretch_R'),'dimple':E_('mouthDimple_L')+E_('mouthDimple_R'),'pucker':E_('mouthPucker'),
  'lookD':E_('eyeLookDown_L')+E_('eyeLookDown_R'),'lookU':E_('eyeLookUp_L')+E_('eyeLookUp_R'),'close':E_('mouthClose')}
 morphs={k:beauty.morph(v0,q.astype(float)) for k,q in morphs.items()}

@@ -64,8 +64,10 @@ bl=np.exp(-(((ax-5.2)*.80+(y-1.35)*-.42)/1.70)**2-(((ax-5.2)*.42+(y-1.35)*.80)/1
 # ---- her lips: rose, deepest inside, the edge soft, the bow kept
 lp=g(lipm,3.2); inside=np.exp(-((y+2.95)/.36)**2); lab=LAB(im); wl=(lipm>.6).astype(np.float32); even=nconv(lab[...,0],wl,20.); lab[...,0]+=lp*((even-lab[...,0])*.35); lab[...,1]+=lp*(1.5+5.*inside); lab[...,2]+=lp*(2.2+.6*inside); lab[...,0]+=lp*(5.-6.*inside); im=RGB(lab)
 co=np.clip(np.exp(-((ax-2.30)/.16)**2-((y+2.80)/.12)**2)*1.2,0,1)*(z>4); im=lay(im,g(co,3.)*.26,[.60,.34,.32])
-gap=sm(y,10.55,11.0)*(1-sm(np.abs(x-1.2),1.2,2.4))*(im.mean(2)>.30); im=lay(im,g(gap,9.)*.35,[.42,.29,.23])
+# (where her hair parts, a line of skin and no more: beside it her roots, dark)
+root=sm(y,10.85,11.6)*sm(np.abs(x-.95),.13,.42)*(1-sm(np.abs(x-.95),4.5,5.5))*(z>0)*on; im=lay(im,g(root,4.)*.94,[.060,.044,.038]); line=sm(y,10.7,11.5)*(1-sm(np.abs(x-.95),.10,.30))*(z>0)*on; im=lay(im,g(line,3.)*.45,[.46,.33,.27])
 im=np.clip(im,0,1); cv2.imwrite(str(BODY/'web/face.png'),(im[...,::-1]*255+.5).astype(np.uint8))
 mk=cv2.imread(str(R/'tex_mask.png')).astype(np.float32); m2=cv2.resize(np.clip(lp*.95+shine*.8,0,1),(mk.shape[1],mk.shape[0]),interpolation=cv2.INTER_AREA)
-br=cv2.resize(np.clip(hb+pb,0,1),(mk.shape[1],mk.shape[0]),interpolation=cv2.INTER_AREA); mk[...,2]=np.maximum(mk[...,2],m2*255*.98)*(1-br*.8); ao_=cv2.resize(np.clip(co*0+np.clip(gauss(2.45,-2.72,.7,.5)*1.4,0,1)*(z>4),0,1).astype(np.float32),(mk.shape[1],mk.shape[0])); mk[...,0]=mk[...,0]+(255-mk[...,0])*ao_*.55; cv2.imwrite(str(BODY/'web/mask.png'),np.clip(mk,0,255).astype(np.uint8))
+rt=cv2.resize(np.clip(g(root,4.)*1.2,0,1),(mk.shape[1],mk.shape[0]),interpolation=cv2.INTER_AREA)      # (hair's roots don't shine as skin does)
+br=cv2.resize(np.clip(hb+pb,0,1),(mk.shape[1],mk.shape[0]),interpolation=cv2.INTER_AREA); mk[...,2]=np.maximum(mk[...,2],m2*255*.98)*(1-br*.8)*(1-rt); ao_=cv2.resize(np.clip(co*0+np.clip(gauss(2.45,-2.72,.7,.5)*1.4,0,1)*(z>4),0,1).astype(np.float32),(mk.shape[1],mk.shape[0])); mk[...,0]=mk[...,0]+(255-mk[...,0])*ao_*.55; cv2.imwrite(str(BODY/'web/mask.png'),np.clip(mk,0,255).astype(np.uint8))
 cv2.imwrite('/tmp/mk.jpg',(cv2.resize(im,(1024,1024),interpolation=cv2.INTER_AREA)[...,::-1]*255).astype(np.uint8)); print('ok',N_,mk.shape)
