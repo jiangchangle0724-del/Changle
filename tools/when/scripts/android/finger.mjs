@@ -77,7 +77,10 @@ async function atRest(what) {
   let [was, since] = ["", Date.now()];
   for (const end = Date.now() + 15000; Date.now() < end && Date.now() - since < 1200; await wait(150)) {
     const { x, top, seen, above } = (await what.count()) ? await at(what) : {};
-    if (`${x} ${top} ${seen} ${above}` !== was) [was, since] = [`${x} ${top} ${seen} ${above}`, Date.now()];
+    // (on its way, but not a frame drawn of it yet, isn't at rest)
+    const moving = await page.evaluate(() => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)));
+    const is = `${x} ${top} ${seen} ${above}${moving ? ` ${Date.now()}` : ""}`;
+    if (is !== was) [was, since] = [is, Date.now()];
   }
 }
 /** The keyboard comes by itself where a sheet opens with a field to type in. */
