@@ -27,7 +27,12 @@ concurrency:
 jobs:
   look:
     if: contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-15-intel
+    # (an experiment: never for main)
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
       - name: Take the label off, so putting it on again runs this again
@@ -54,7 +59,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: when-ios-${{ github.run_id }}
+          name: when-ios-${{ matrix.mac }}-${{ github.run_id }}
           path: ios-when/
           retention-days: 14
 
