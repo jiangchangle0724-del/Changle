@@ -248,7 +248,7 @@ export function Home() {
       adoptKey(made.code, key);
       keepAdminCode(made.code, made.adminCode);
       remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain, seat: false, places: made.state.places });
-      track(before || crew ? "again" : "start");
+      track(before || crew ? "again" : "start", !!places);
       // the same people as before: their names are the new gathering's list (it can do without)
       if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
       try {
