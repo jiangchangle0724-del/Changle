@@ -2,9 +2,9 @@
 """我从来没有's pictures for its card (看图就会, src/games/rules/frames.ts), and the one its link carries when
 somebody shares it, all made of the game's own things: its cards, its gloves and the people of the house.
 
-  python3 scripts/art/prompts_how.py [address] [cards who point family fold show link]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
+  python3 scripts/art/prompts_how.py [address] [cards who more family fold show link]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
 
-Writes public/art/v1/how/prompts-cards.{zh,en}.webp, prompts-who.{zh,en}.webp and prompts-point.webp, 1080 x 454;
+Writes public/art/v1/how/prompts-cards.{zh,en}.webp, prompts-who.{zh,en}.webp and prompts-more.webp, 1080 x 454;
 for 全家版 prompts-family.{zh,en}.webp, prompts-fold.{zh,en}.webp and prompts-show.webp;
 and public/og/never-have-i-ever.png, 1200 x 630. No picture has anyone drinking, so they do for a table with its
 own penalty too. A picture that is live is never changed in place (docs/ART.md): give the new one a new name.
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-WANT = [a for a in ARGS if not a.startswith("http")] or ["cards", "who", "point", "family", "fold", "show", "link"]
+WANT = [a for a in ARGS if not a.startswith("http")] or ["cards", "who", "more", "family", "fold", "show", "link"]
 PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public")
 HOW = os.path.join(PUBLIC, "art/v1/how")
 
@@ -161,15 +161,18 @@ with sync_playwright() as p:
                 {"x": 166, "y": 140, "size": 116, "color": 0, "face": "picked", "spot": "rgba(255,77,109,.62)"},
                 {"x": 374, "y": 140, "size": 116, "color": 4, "face": "hit", "spot": "rgba(255,77,109,.62)"},
             ], "tags": [{"text": has, "x": 166, "y": 58, "fs": 21, "lean": -6}, {"text": has, "x": 374, "y": 58, "fs": 21, "lean": 6}]}, lang)
-    if "point" in WANT:
-        # 3: or everyone points
-        photo(pages["zh"], "point", {"light": BLUE, "people": [
-            {"x": 270, "y": 122, "size": 128, "color": 6, "face": "near", "spot": "rgba(46,176,255,.6)"},
+    if "more" in WANT:
+        # 3: or the other two ways: everyone points at somebody, or wonders who's in the bag (scripts/art/bag.py)
+        photo(pages["zh"], "more", {"light": BLUE, "people": [
+            {"x": 138, "y": 138, "size": 104, "color": 6, "face": "near", "spot": "rgba(46,176,255,.6)"},
+            {"x": 313, "y": 160, "size": 62, "color": 3, "face": "laugh", "lean": -7},
+            {"x": 485, "y": 160, "size": 62, "color": 2, "face": "laugh", "lean": 7},
         ], "gloves": [
-            {"x": 112, "y": 152, "size": 126, "turn": 82},
-            {"x": 428, "y": 152, "size": 126, "turn": -82, "flip": True},
-            {"x": 152, "y": 50, "size": 104, "turn": 114},
-            {"x": 388, "y": 50, "size": 104, "turn": -114, "flip": True},
+            {"x": 50, "y": 156, "size": 84, "turn": 80},
+            {"x": 226, "y": 156, "size": 84, "turn": -80, "flip": True},
+            {"x": 74, "y": 52, "size": 76, "turn": 124},
+            {"x": 202, "y": 52, "size": 76, "turn": -124, "flip": True},
+            {"src": "hero/bag-left", "x": 399, "y": 122, "size": 178, "turn": -3, "z": 4},
         ]})
 
     # 全家版: its own cards; whoever has folds a finger; the first with none left is on stage

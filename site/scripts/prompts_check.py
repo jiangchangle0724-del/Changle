@@ -399,13 +399,16 @@ def who(browser):
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
     def shut():
+        if pg.locator(".game-setup-done button").count():
+            pg.locator(".game-setup-done button").click(timeout=2500)
+            pg.wait_for_timeout(450)
         while pg.locator("dialog[open]").count():
             pg.keyboard.press("Escape")
             pg.wait_for_timeout(450)
 
     for i in range(STEPS):
         s = pg.evaluate(WHO)
-        a = rnd.choices(["main", "aside", "face", "throw", "back", "own", "count", "settings", "away", "reload", "language"], [9, 4, 9, 5, 1.5, 1, 0.6, 1, 0.5, 0.5, 0.4])[0]
+        a = rnd.choices(["main", "aside", "face", "throw", "back", "own", "count", "settings", "away", "reload", "language"], [16, 3, 9, 5, 1, 0.8, 0.5, 0.7, 0.4, 0.4, 0.3])[0]
         did.append(f"{a} {s['phase']}")
         try:
             if a in ("main", "language"):
