@@ -38,14 +38,14 @@ export function Buddy({ look, mood = "easy", i = 0, className = "", small }: { l
 /** how many pads side by side: two people get one each side, four a corner each, and no row is left with one */
 export const padCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 || n === 9 ? 3 : n === 10 || n > 12 ? 5 : 4);
 
-export type Pad = { id: string; name: string; look: Look; score: number; mood: BuddyMood; plus?: number };
+export type Pad = { id: string; name: string; look: Look; score: number; mood: BuddyMood; plus?: number; /** not to be tapped now, awake as they are (一人一首: whoever is guessing can't guess themselves) */ off?: boolean; /** 一人一首: it was theirs */ lit?: boolean };
 
 /**
  * One phone, everyone's buzzer (Dec 21): tap your own 团子 the moment you know the song. First touch
  * wins; no holder of the phone, no judge. The grid keeps every one of them big enough for a hand coming
  * in from across the table.
  */
-export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; onBuzz?: (id: string, i: number) => void; /** they can be hit now */ live: boolean; /** the song's beat: seconds a beat, and how long ago one fell */ beat?: { len: number; since: number } | null; children?: ReactNode }) {
+export function Buzzers({ pads, onBuzz, live, beat, label, children }: { pads: Pad[]; onBuzz?: (id: string, i: number) => void; /** they can be hit now */ live: boolean; /** the song's beat: seconds a beat, and how long ago one fell */ beat?: { len: number; since: number } | null; /** what a tap on them says, when that isn't the buzzer */ label?: string; children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const n = pads.length;
@@ -57,26 +57,26 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
       className={`bz ${live ? "is-live" : ""} ${n > 8 ? "is-crowd" : ""} n${n}`}
       style={{ ["--cols" as string]: cols, ["--rows" as string]: Math.ceil(n / cols), ["--beat" as string]: `${beat?.len ?? 0.6}s`, ["--since" as string]: `${-(beat?.since ?? 0)}s` } as CSSProperties}
       role="group"
-      aria-label={zh ? "抢答：点自己的团子" : "Buzz in: tap your own"}
+      aria-label={label ?? (zh ? "抢答：点自己的团子" : "Buzz in: tap your own")}
     >
       {pads.map((p, i) => (
         <button
           key={p.id}
           type="button"
-          className={`bz-pad is-${p.mood}`}
+          className={`bz-pad is-${p.mood} ${p.off ? "is-off" : ""} ${p.lit ? "is-lit" : ""}`}
           style={{ ["--tc" as string]: p.look.color, gridColumnStart: over && i === n - over ? cols - over + 1 : undefined } as CSSProperties}
-          disabled={p.mood === "out"}
+          disabled={p.mood === "out" || p.off}
           aria-disabled={!live || undefined}
           onPointerDown={(e) => {
             // on the touch, not the release: it's a race
-            if (!live || p.mood === "out") return;
+            if (!live || p.mood === "out" || p.off) return;
             // (an iPhone's tick comes with the click that follows)
             if (!canTick()) e.preventDefault();
             onBuzz?.(p.id, i);
           }}
           onClick={(e) => {
             // a key press comes as a click with no pointer behind it
-            if (e.detail === 0 && live && p.mood !== "out") onBuzz?.(p.id, i);
+            if (e.detail === 0 && live && p.mood !== "out" && !p.off) onBuzz?.(p.id, i);
           }}
         >
           <span className="bz-in">

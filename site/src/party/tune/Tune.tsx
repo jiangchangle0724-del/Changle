@@ -1,5 +1,6 @@
-import { Mic, Play } from "lucide-react";
+import { ListPlus, Mic, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { themeBy, themesFor } from "../../data/ourThemes";
 import { firstRec, REC, recOf, shelf, type RecordId } from "../../data/records";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
@@ -14,6 +15,7 @@ import { setLight } from "../../lib/motion";
 import { seatNumber } from "../../lib/people";
 import { track as count } from "../../lib/track";
 import { useStaysLit } from "../../lib/wakeLock";
+import { eachFor, OURS_LEAST } from "../../shared/ours";
 import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
@@ -25,6 +27,7 @@ import { DAILY_SONGS, dailyIds, dailyPool, dailySeed, dayKey, keepDaily, readDai
 import { sleeveSlide } from "./deckSound";
 import { Finale } from "./Finale";
 import { leaveShelf, type From } from "./flight";
+import { Gather, type GatherKept, type Put } from "./Gather";
 import { HowBody, howSays, keepHow, readHow, type How } from "./How";
 import { looksOf } from "./looks";
 import { Own, type OwnKept } from "./Own";
@@ -36,7 +39,7 @@ import { TuneAction, TuneActionHost } from "./ShellActions";
 import { loadFor } from "./songbook";
 import { specialBy, specialName } from "./specials";
 import { Table, type RoundLog, type TableKept, type Way } from "./Table";
-import { dealSongs, dealTunes, type Track } from "./tracks";
+import { dealOurs, dealSongs, dealTunes, type Track } from "./tracks";
 import "../../styles/party.css";
 
 /** one game on one phone: the record, and how it's played */
@@ -52,8 +55,10 @@ type Game = {
   day: string;
   /** one person, whoever else is on this phone's list */
   alone: boolean;
+  /** 一人一首: the question, how many each, and what everyone put in */
+  ours?: { theme: string; each: number; put: Put[] };
 };
-type Kept = { game: Game; tracks: Track[]; scores: Record<string, number>; table?: TableKept; own?: OwnKept };
+type Kept = { game: Game; tracks: Track[]; scores: Record<string, number>; table?: TableKept; own?: OwnKept; gather?: GatherKept };
 const VERSION = 2;
 
 function ClearTune() {
@@ -83,8 +88,27 @@ export function Tune({ onBack, challenge }: { onBack: () => void; challenge?: st
   );
 }
 
+/** 一人一首's questions this phone has asked lately, the latest last: they come round again after all the others */
+const ASKED = "changle.tune.asked";
+const readAsked = (): string[] => {
+  try {
+    const x = JSON.parse(localStorage.getItem(ASKED) ?? "[]") as unknown;
+    return Array.isArray(x) ? x.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const keepAsked = (ids: string[]) => {
+  try {
+    localStorage.setItem(ASKED, JSON.stringify(ids.slice(-40)));
+  } catch {
+    /* private mode: it just isn't kept */
+  }
+  return ids;
+};
+
 function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | null; code?: string }) {
-  const { players, lang } = useStore();
+  const { players, lang, family } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const [alone, setAlone] = useState(saved?.game.alone ?? false);
@@ -95,16 +119,24 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   }, [players, zh]);
   const people = useMemo(() => (players.length > 1 && !alone ? players : [me]), [players, alone, me]);
   const [today] = useState(() => new Date());
-  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "own" || people.length > 1), [zh, today, people.length]);
+  const many = people.length >= OURS_LEAST;
+  const recs = useMemo(() => shelf(zh, today, true, many).filter((r) => r.kind !== "own" || people.length > 1), [zh, today, people.length, many]);
 
   const [asked, setAsked] = useState<Challenge | null>(() => (saved ? null : code ? readChallenge(code) : null));
-  const [phase, setPhase] = useState<"ask" | "shelf" | "play" | "end">(saved ? "play" : asked ? "ask" : "shelf");
+  const [phase, setPhase] = useState<"ask" | "shelf" | "gather" | "play" | "end">(saved ? (saved.gather ? "gather" : "play") : asked ? "ask" : "shelf");
   const [at, setAt] = useState<RecordId>(saved?.game.rec ?? firstRec(zh));
   const [how, setHow] = useState<How>(readHow);
   const [singer, setSinger] = useState(saved?.game.pool.startsWith("@") ? saved.game.pool.slice(1) : "");
   const [singing, setSinging] = useState(false);
   const [mix, setMix] = useState(DEFAULT_POOL);
   const [daily, setDaily] = useState<DailyDone | null>(readDaily);
+  // 一人一首: the question next in turn, and how many songs each
+  const [askedIds, setAskedIds] = useState(readAsked);
+  const themes = useMemo(() => themesFor(today, askedIds, family), [today, askedIds, family]);
+  const [themeAt, setThemeAt] = useState(0);
+  const theme = themes[themeAt % themes.length];
+  const [each, setEach] = useState(0);
+  const perHead = each || eachFor(people.length);
 
   const [game, setGame] = useState<Game | null>(saved?.game ?? null);
   const [tracks, setTracks] = useState<Track[]>(saved?.tracks ?? []);
@@ -143,6 +175,14 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     setDealt(false);
     setTracks([]);
     if (g.rec === "own") return;
+    if (g.ours) {
+      const all = await dealOurs(g.ours.put, g.hard, g.seed).catch(() => null);
+      if (n !== dealing.current) return;
+      if (!all?.length) return setProblem("offline");
+      setTracks(all);
+      setGame((was) => was && { ...was, total: all.length });
+      return setDealt(true);
+    }
     if (g.way === "tune") {
       setTracks(dealTunes(g.total, g.seed));
       return setDealt(true);
@@ -158,9 +198,9 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
       if (n === dealing.current) setProblem("offline");
     }
   };
-  const start = (g: Game) => {
-    from.current = leaveShelf(refs);
-    sleeveSlide();
+  const start = (g: Game, off?: From) => {
+    from.current = off ?? leaveShelf(refs);
+    if (!off) sleeveSlide();
     first.current = null;
     setRetried(false);
     setGame(g);
@@ -177,6 +217,17 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     if (r.kind === "singer" && !singer) return setSinging(true);
     if (r.kind === "daily" && daily?.day === day && daily.zh === zh) return setPhase("end"), setGame(null);
     const base = { rec: at, seed: newSeed(), challenge: null, day: "", alone, hard: how.level === "hard", total: how.total };
+    if (r.kind === "ours") {
+      leaveShelf(refs);
+      sleeveSlide();
+      first.current = null;
+      setGame({ ...base, pool: "", way: how.level === "snap" ? "snap" : "whole", total: people.length * perHead, ours: { theme: theme.id, each: perHead, put: [] } });
+      setRound(1);
+      setScores({});
+      setAskedIds(keepAsked([...askedIds.filter((x) => x !== theme.id), theme.id]));
+      setThemeAt(0);
+      return setPhase("gather");
+    }
     if (r.kind === "melody") return start({ ...base, pool: "", way: "tune", hard: false });
     if (r.kind === "own") return start({ ...base, pool: "", way: "whole" });
     if (r.kind === "daily") return start({ ...base, pool: dailyPool(zh), way: "whole", hard: false, total: DAILY_SONGS, day, seed: dailySeed(day) });
@@ -184,6 +235,12 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     start({ ...base, pool, way: how.level === "snap" ? "snap" : "whole" });
   };
   const take = (c: Challenge) => start({ rec: recOf("songs", c.pool).id, pool: c.pool, way: c.snap ? "snap" : "whole", hard: c.hard, total: c.ids.length, seed: c.seed, challenge: c, day: "", alone });
+
+  // 一人一首: everyone's song is in, and the record they made goes on
+  const played = (put: Put[], off: From) => {
+    if (game?.ours) start({ ...game, seed: newSeed(), total: new Set(put.map((p) => p.found.id)).size, ours: { ...game.ours, put } }, off);
+  };
+  const onTurn = useCallback((turn: number) => setRound(turn + 1), []);
 
   // a song that's gone from Apple's shelves: a spare in its place, or one fewer
   const rounds = game ? (dealt ? Math.min(game.total, tracks.length) : game.total) : 0;
@@ -231,7 +288,18 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     if (game && !game.day) setAt(recs.some((r) => r.id === game.rec) ? game.rec : firstRec(zh));
     setPhase("shelf");
   };
-  const wrong = useCallback((name: string, then: () => void) => penalty.show({ who: [name], kind: "sip", note: zh ? "猜歌名：抢答错了" : "Name That Tune: wrong answer" }, then), [penalty, zh]);
+  const wrong = useCallback(
+    (name: string, then: () => void, why?: "slip" | "nobody") =>
+      penalty.show(
+        {
+          who: why === "nobody" ? name.split(zh ? "、" : ", ") : [name],
+          kind: "sip",
+          note: why === "slip" ? (zh ? "一人一首：拍了自己放的歌" : "Our Mixtape: slapped on their own song") : why === "nobody" ? (zh ? "一人一首：放的歌没人听过" : "Our Mixtape: nobody knew the song") : zh ? "猜歌名：抢答错了" : "Name That Tune: wrong answer",
+        },
+        then,
+      ),
+    [penalty, zh],
+  );
 
   const rec = REC[game?.rec ?? at];
   /** what the bar and the buttons are coloured by: the record in front, or the one that's on */
@@ -252,12 +320,13 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         const t = tracks.find((x) => x.id === r.id);
         if (!t) return [];
         const c = t.url ? { t: t.t, a: t.by, ae: t.byEn } : tuneChoice(t.id, zh);
-        return [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: t.art, link: t.link, got: got(r) }];
+        return [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: t.art, link: t.link, got: got(r), from: r.by, saw: r.saw ? [r.saw] : [] }];
       }),
       worth: log.map((r) => ({ got: got(r) })),
       day: game?.day ?? "",
+      ours: game?.ours ? { theme: themeBy(game.ours.theme) } : undefined,
       challenge:
-        game && game.way !== "tune"
+        game && game.way !== "tune" && !game.ours
           ? challengeFrom(
               { pool: game.pool, hard: game.hard, snap: game.way === "snap", seed: game.seed },
               { id: best.id, name: best.id === "me" ? "" : best.name },
@@ -294,7 +363,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   // how it's played: the line above the button, as in every game (your own music has nothing to choose,
   // and today's record is the same for everyone)
   const kind = REC[at].kind;
-  const choice = { how, level: kind !== "melody" };
+  const choice = { how, level: kind !== "melody", each: kind === "ours" ? perHead : undefined };
   const setup =
     phase === "shelf" && kind !== "own" && kind !== "daily"
       ? {
@@ -306,6 +375,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
                 setHow(h);
                 keepHow(h);
               }}
+              onEach={setEach}
             />
           ),
         }
@@ -321,6 +391,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         penalty={penalty.call}
         onPenaltyDone={penalty.done}
         status={phase === "play" && game && game.rec !== "own" ? { kind: "round", current: Math.min(round, rounds || 1), total: rounds || undefined } : undefined}
+        roster={phase === "gather" ? { turn: people[Math.min(round, people.length) - 1]?.id, hidden: true } : undefined}
         setup={setup}
         actions={<div className="tb-acts" ref={setHost} />}
         gel={gel}
@@ -344,16 +415,19 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             people={people}
             alone={alone}
             onAlone={setAlone}
+            theme={theme}
+            onTheme={() => setThemeAt((i) => (i + 1) % themes.length)}
           >
             <TuneAction>
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={open}>
-                {REC[at].kind === "singer" && !singer ? <Mic size={19} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-                {REC[at].kind === "singer" && !singer ? (zh ? "选歌手" : "Pick a singer") : REC[at].kind === "daily" && daily?.day === dayKey() && daily.zh === zh ? (zh ? "看今天的成绩" : "Today's score") : zh ? "放这张" : "Put it on"}
+                {REC[at].kind === "singer" && !singer ? <Mic size={19} aria-hidden="true" /> : REC[at].kind === "ours" ? <ListPlus size={20} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+                {REC[at].kind === "singer" && !singer ? (zh ? "选歌手" : "Pick a singer") : REC[at].kind === "ours" ? (zh ? "开始收歌" : "Collect the songs") : REC[at].kind === "daily" && daily?.day === dayKey() && daily.zh === zh ? (zh ? "看今天的成绩" : "Today's score") : zh ? "放这张" : "Put it on"}
               </button>
             </TuneAction>
           </Shelf>
         )}
 
+        {phase === "gather" && game?.ours && <Gather people={people} theme={themeBy(game.ours.theme)} each={game.ours.each} saved={first.current?.gather ?? null} keepWith={(gather) => keepWith({ gather })} onTurn={onTurn} onDone={played} />}
         {phase === "play" && game?.rec === "own" && <Own key={run} rec={rec} people={people} scores={scores} setScores={setScores} saved={first.current?.own ?? null} keepWith={(own) => keepWith({ own })} from={from.current} onWrong={wrong} onEnd={() => finish([])} />}
         {phase === "play" && game && game.rec !== "own" && !problem && (
           <Table
@@ -362,6 +436,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             tracks={tracks}
             rounds={rounds}
             dealt={dealt}
+            theme={game.ours ? themeBy(game.ours.theme) : undefined}
             way={game.way}
             people={playing}
             scores={scores}
