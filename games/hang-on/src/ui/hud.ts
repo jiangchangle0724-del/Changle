@@ -284,10 +284,10 @@ export function hudOf(sim: SimView, o: { playing: boolean; mode: GameMode; me: n
   const gold = o.gold;
   const hold = sim.gold;
   if (o.playing && mode === 'gold' && o.limit && hold)
-    s.score = (el) => renderGoldScore(el, 0, sim.players.map((_, i) => Math.floor(hold.holdT[i] ?? 0)), o.name, color, tr(`抱满 ${hold.need} 秒`, `Hold ${hold.need} s`));
-  else if (o.playing && mode === 'gold' && gold) s.score = (el) => renderGoldScore(el, gold.round, gold.wins, o.name, color);
+    s.score = (el) => renderGoldScore(el, 0, sim.players.map((_, i) => Math.floor(hold.holdT[i] ?? 0)), o.name, color, tr(`抱满 ${hold.need} 秒`, `Hold ${hold.need} s`), o.me);
+  else if (o.playing && mode === 'gold' && gold) s.score = (el) => renderGoldScore(el, gold.round, gold.wins, o.name, color, undefined, o.me);
   const rain = sim.rain;
   if (o.playing && mode === 'rain' && rain)
-    s.score = (el) => renderGoldScore(el, 0, rain.caught.slice(0, sim.players.length), o.name, color, tr(`还剩 ${Math.ceil(rain.left)} 秒`, `${Math.ceil(rain.left)} s left`));
+    s.score = (el) => renderGoldScore(el, 0, rain.caught.slice(0, sim.players.length), o.name, color, tr(`还剩 ${Math.ceil(rain.left)} 秒`, `${Math.ceil(rain.left)} s left`), o.me);
   return s;
 }

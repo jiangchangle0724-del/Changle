@@ -149,6 +149,11 @@
 @container frame (orientation: landscape) {
   .pt { grid-template: 'head side' auto 'pot side' minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.45em 1.4em; max-width: 72em; }
   .pt-side { gap: 0.7em; }
+  /* 手机的字体各不一样，宽的多换一行：再挤也是卡片让，底下的键不能被挤出屏幕 */
+  .pt:not(.fin) .pt-side { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  .pt:not(.fin) .pt-side > * { flex: none; }
+  .pt:not(.fin) .pt-side > .nx { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  .pt-side.less .lead, .pt-side.least .rules { display: none; }
 }
 @container frame (orientation: landscape) and (max-height: 480px) {
   .pt-side { gap: 9px; }
@@ -159,7 +164,7 @@
   .gift { font-size: 12.5px; }
 }
 @container frame (orientation: landscape) and (max-width: 740px) {
-  .pt .lead:not(.gift) { display: none; }
+  .pt .lead:not(.gift), .nx .rules { display: none; }
   .pt.fin .res-side ol li { gap: 5px; padding-right: 7px; }
   .pt.fin .res-side .rk { width: 24px; height: 24px; margin-left: 3px; font-size: 14px; }
   .pt.fin .res-side ol canvas { width: 36px !important; height: 36px !important; }
@@ -172,8 +177,8 @@
   .pt { font-size: 13px; }
   .pt h2 { font-size: 1.75em; }
   .plates { font-size: 0.88em; }
-  .nx { grid-template-columns: 6.4em minmax(0, 1fr); padding-bottom: 0.5em; }
-  .nx p { line-height: 1.35; }
+  .nx { grid-template-columns: 6.4em minmax(0, 1fr); gap: 0.2em 0.75em; padding: 0.45em 0.7em 0.4em 0.5em; }
+  .nx p { line-height: 1.3; }
   .nx .rules, .lead:not(.gift) { display: none; }
   .pt .res-keys > .key.big { min-height: 52px; font-size: 22px; }
 }

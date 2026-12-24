@@ -55,6 +55,8 @@ const fits = (page) =>
     }
     const pot = document.querySelector('#results .pot, #results .hall')?.getBoundingClientRect();
     if (!pot || Math.min(pot.width, pot.height) < 130) bad.push(`锅只剩 ${Math.round(pot?.width ?? 0)}×${Math.round(pot?.height ?? 0)}`);
+    const nx = document.querySelector('#results .nx');
+    if (nx && nx.scrollHeight > nx.clientHeight + 2) bad.push(`下一局的卡片切掉了 ${nx.scrollHeight - nx.clientHeight}`);
     const h2 = document.querySelector('#results h2')?.getBoundingClientRect();
     if (!h2 || h2.top < 0 || h2.right > innerWidth + 1) bad.push('标题出了屏幕');
     return bad;
@@ -125,6 +127,21 @@ try {
     }
     await phase(host, 'playing');
     await sleep(500);
+    if (n === 1) {
+      // 顶上的比分条：谁的数都不能被切掉（12-24 以前四个人就切掉最后一个，手机局里正是房主自己）
+      await host.evaluate(() => (hangOn.sim.rain.left = 30));
+      const cut = [];
+      const was = host.viewportSize();
+      for (const [width, height] of SIZES) {
+        await resize(host, { width, height });
+        await host.evaluate(() => (hangOn.sim.rain.caught = hangOn.sim.players.map((_, i) => 10 + i)));
+        await sleep(1100);
+        const seen = await host.evaluate(() => { const box = document.getElementById('goldScore').getBoundingClientRect(); return [...document.querySelectorAll('#goldScore b')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right - 2; }).length; });
+        if (seen !== 3) cut.push(`${width}×${height} 只看得见 ${seen} 个`);
+      }
+      await resize(host, was);
+      check('接红包的时候，顶上三个人的数都看得见', cut.length === 0, cut.join('；'));
+    }
     // 前四局第 0 个人好，压轴第 2 个人（房主）好
     await hurry(host, n === 5 ? 2 : 0);
     await phase(host, 'results', 30000);
@@ -176,7 +193,8 @@ try {
   await phase(host, 'countdown');
   check('「再来一晚」：从第一局、零分重新开始', (await host.evaluate(() => hangOnParty().at === 0 && hangOnParty().rows.every((r) => !r.got.length))) && (await host.locator('#countLevel').textContent()) === '第 1 局 · 接红包');
 
-  // 下一局是哪一种，卡片上的话长短不一样：都摆一遍，中英文、五种大小（12-24：英文的「一起闯关」在 667×375 上把底下的键挤出去过）
+  // 下一局是哪一种，卡片上的话长短不一样；手机的字体也有宽有窄（安卓能换字体，宽的多换一行）。都摆一遍：中英文、五种大小、两种字体
+  // （12-24：英文的在 667×375 上把底下的键挤出去过）
   for (const lang of ['zh', 'en']) {
     const h = await open(lang === 'zh' ? '小糯米' : 'Dumpling', `/hang-on/?render=0&lang=${lang}&phone=1&fest=none`, 844, 390);
     await ready(h);
@@ -198,10 +216,13 @@ try {
         // 名单对一遍，记分板就照新的再画一次
         hangOn.setKeyboard();
       }, kind);
-      for (const [width, height] of SIZES) {
-        await resize(h, { width, height });
-        await sleep(200);
-        for (const b of await fits(h)) bad.push(`${kind} ${width}×${height} ${b}`);
+      for (const wide of [false, true]) {
+        await h.evaluate((wide) => (wide ? document.documentElement.style.setProperty('--fb', "'DejaVu Sans', Verdana, sans-serif") : document.documentElement.style.removeProperty('--fb')), wide);
+        for (const [width, height] of SIZES) {
+          await resize(h, { width, height });
+          await sleep(150);
+          for (const b of await fits(h)) bad.push(`${kind} ${width}×${height}${wide ? ' 宽字体' : ''} ${b}`);
+        }
       }
     }
     check(`${lang === 'zh' ? '' : '英文的'}记分板：下一局是哪一种都放得下`, bad.length === 0, bad.slice(0, 12).join('；'));

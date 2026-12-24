@@ -101,6 +101,19 @@ export function partyBoard(el: HTMLElement, act: PartyActions): PartyBoard {
   };
   const lobbyKey = (): HTMLButtonElement => key('lobbyBtn2', 'key', [icon('users'), tr('回房间', 'Room')], act.lobby);
 
+  /**
+   * 横着的手机上右边那一列放不下（英文长、安卓换了宽字体）：先不写谁领先，再不写怎么记分，倒数的时候都还会写。
+   * 底下的键一直在。转屏、字体晚到了都重新量。
+   */
+  const fit = (side: HTMLElement): void => {
+    const card = side.querySelector('.nx');
+    const over = (): boolean => side.scrollHeight > side.clientHeight + 1 || (!!card && card.scrollHeight > card.clientHeight + 1);
+    side.classList.remove('less', 'least');
+    if (over()) side.classList.add('less');
+    if (over()) side.classList.add('least');
+  };
+  const watch = new ResizeObserver((list) => list.forEach((e) => fit(e.target as HTMLElement)));
+
   // ---------------------------------------------------------------- 面条记分板
 
   interface Climber {
@@ -200,6 +213,10 @@ export function partyBoard(el: HTMLElement, act: PartyActions): PartyBoard {
         ),
       ),
     );
+
+    watch.disconnect();
+    const side = el.querySelector<HTMLElement>('.pt-side');
+    if (side) watch.observe(side);
 
     const settle = (): void => {
       busy = false;
